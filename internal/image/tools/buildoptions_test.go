@@ -99,6 +99,7 @@ func TestBuildOptionsFor(t *testing.T) {
 		rc := &agenticrc.Config{Build: agenticrc.Build{
 			Bases:          []string{"java"},
 			AptPackages:    []string{"jq"},
+			AquaPackages:   []string{"example/tool@v1.0.0", "example/tool@v1.0.0"},
 			Versions:       map[string]string{"java": "17"},
 			CustomInstalls: []agenticrc.CustomInstall{{Name: "foo"}},
 		}}
@@ -123,6 +124,7 @@ func TestBuildOptionsFor(t *testing.T) {
 			Versions:            map[string]string{"java": "17", "node": "24"},
 			AptPackages:         []string{"jq", "make"},
 			VerifyApt:           true,
+			AquaPackages:        []string{"example/tool@v1.0.0"},
 			NoCache:             true,
 			Pull:                true,
 			CacheFrom:           []string{"type=local,src=/cache"},
@@ -171,7 +173,11 @@ func TestBuildOptionsFor(t *testing.T) {
 }
 
 func TestUpdateOptionsFor(t *testing.T) {
-	rc := &agenticrc.Config{Build: agenticrc.Build{Bases: []string{"java"}, AptPackages: []string{"jq"}}}
+	rc := &agenticrc.Config{Build: agenticrc.Build{
+		Bases:        []string{"java"},
+		AptPackages:  []string{"jq"},
+		AquaPackages: []string{"example/tool@v1.0.0"},
+	}}
 
 	t.Run("config bases and apt are dropped without a flag", func(t *testing.T) {
 		// Act
@@ -180,6 +186,14 @@ func TestUpdateOptionsFor(t *testing.T) {
 		// Assert - the image keeps what it was built with
 		assert.Nil(t, opts.BaseOverride)
 		assert.Nil(t, opts.AptPackages)
+	})
+
+	t.Run("config aqua packages are always dropped", func(t *testing.T) {
+		// Act
+		opts := UpdateOptionsFor(BuildFlags{}, true, true, rc)
+
+		// Assert - the update usecase recovers them from the image label
+		assert.Nil(t, opts.AquaPackages)
 	})
 
 	t.Run("config versions are dropped, flag versions kept", func(t *testing.T) {

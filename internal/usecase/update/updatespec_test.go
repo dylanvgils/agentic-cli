@@ -534,6 +534,7 @@ func Test_recoverOpts(t *testing.T) {
 	info := &docker.ImageInfo{
 		Base:               "node@24,java@21",
 		Apt:                "make",
+		Aqua:               "example/tool@v1.0.0,example/other@v2.0.0",
 		CustomInstalls:     "helm",
 		CustomInstallsHash: hash,
 	}
@@ -544,6 +545,7 @@ func Test_recoverOpts(t *testing.T) {
 	// Assert
 	assert.Contains(t, result.BaseOverride, "java")
 	assert.Equal(t, []string{"make", "cmake"}, result.AptPackages)
+	assert.Equal(t, []string{"example/tool@v1.0.0", "example/other@v2.0.0"}, result.AquaPackages)
 	assert.Equal(t, []agenticrc.CustomInstall{{Name: "helm", Run: []string{"echo helm"}}}, result.CustomInstalls)
 }
 

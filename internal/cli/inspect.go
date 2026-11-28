@@ -34,6 +34,7 @@ type imageDetail struct {
 	version    string `field:"version"`
 	base       string `field:"base"`
 	apt        string `field:"apt"`
+	aqua       string `field:"aqua"`
 	installs   string `field:"installs"`
 	built      string `field:"built"`
 	pulled     string `field:"pulled"`
@@ -110,7 +111,7 @@ func printImageDetail(tool, namespace string) error {
 	return printInfoDetail(info)
 }
 
-// printInfoDetail prints one image's labels, with placeholders for missing ones and no line for an empty apt or installs.
+// printInfoDetail prints one image's labels, with placeholders for missing ones and no line for an empty apt, aqua or installs.
 func printInfoDetail(info *docker.ImageInfo) error {
 	version := info.Version
 	if version == "" {
@@ -146,6 +147,7 @@ func printInfoDetail(info *docker.ImageInfo) error {
 		version:    version,
 		base:       base,
 		apt:        info.Apt,
+		aqua:       info.Aqua,
 		installs:   info.CustomInstalls,
 		built:      built,
 		pulled:     pulled,

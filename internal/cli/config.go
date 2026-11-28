@@ -139,6 +139,7 @@ func projectSections(layers []agenticrc.Layer) []section {
 		{header: "build", fields: []field{
 			listField(layers, "bases", func(rc *agenticrc.Config) []string { return baseNames(rc, versions) }),
 			listField(layers, "apt_packages", func(rc *agenticrc.Config) []string { return rc.Build.AptPackages }),
+			listField(layers, "aqua_packages", func(rc *agenticrc.Config) []string { return rc.Build.AquaPackages }),
 			listField(layers, "custom_installs", customInstallNames),
 		}},
 		{header: "run", fields: append(runLimits,

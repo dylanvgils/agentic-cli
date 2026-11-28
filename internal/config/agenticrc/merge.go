@@ -92,6 +92,7 @@ func appendLists(result, rc *Config) {
 	resRun.Proxy.Integrations = append(resRun.Proxy.Integrations, run.Proxy.Integrations...)
 	resRun.Instructions.Custom = appendInstructions(resRun.Instructions.Custom, run.Instructions.Custom)
 	resBuild.AptPackages = append(resBuild.AptPackages, build.AptPackages...)
+	resBuild.AquaPackages = append(resBuild.AquaPackages, build.AquaPackages...)
 	resBuild.Bases = append(resBuild.Bases, build.Bases...)
 	resBuild.CustomInstalls = append(resBuild.CustomInstalls, build.CustomInstalls...)
 	result.Marketplaces = append(result.Marketplaces, rc.Marketplaces...)

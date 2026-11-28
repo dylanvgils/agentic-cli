@@ -19,6 +19,7 @@ var settingEffects = map[string]string{
 	"namespace":                  "which image set runs are started from",
 	"docker_context":             "which Docker daemon runs the container",
 	"marketplaces":               "plugin repos cloned and mounted into the container",
+	"build.aqua_packages":        "GitHub-released binaries installed into the image",
 	"build.custom_installs":      "shell commands run at build time, unsandboxed",
 	"run.mounts":                 "host paths mounted into the container",
 	"run.env":                    "host environment passed into the container",

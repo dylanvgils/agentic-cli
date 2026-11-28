@@ -24,6 +24,7 @@ type ImageInfo struct {
 	Base               string // agentic.base label
 	VersionArgs        string // agentic.version-args label (layer name@version pairs used to build, e.g. "node@24,java@17")
 	Apt                string // agentic.apt label (comma-separated apt packages)
+	Aqua               string // agentic.aqua label (comma-separated aqua packages)
 	CustomInstalls     string // agentic.custom-installs label (comma-separated custom install names)
 	CustomInstallsHash string // agentic.custom-installs.hash label (key of the stored custom installs)
 	Built              string // agentic.built label
@@ -65,6 +66,7 @@ func (c *Client) InspectImage(name string) (*ImageInfo, error) {
 		Base:               result.Config.Labels[LabelBase],
 		VersionArgs:        result.Config.Labels[LabelVersionArgs],
 		Apt:                result.Config.Labels[LabelApt],
+		Aqua:               result.Config.Labels[LabelAqua],
 		CustomInstalls:     result.Config.Labels[LabelCustomInstalls],
 		CustomInstallsHash: result.Config.Labels[LabelCustomInstallsHash],
 		Built:              result.Config.Labels[LabelBuilt],

@@ -90,6 +90,7 @@ func Test_printProjectConfig(t *testing.T) {
   [build]
     bases: (none)
     apt_packages: (none)
+    aqua_packages: (none)
     custom_installs: (none)
 
   [run]

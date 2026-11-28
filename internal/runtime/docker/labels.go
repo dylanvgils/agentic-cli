@@ -34,8 +34,11 @@ const (
 	LabelVersionArgs = "agentic.version-args"
 
 	// LabelApt records the comma-separated apt packages installed, recovered verbatim by
-	// RecoverApt so `agentic update` can merge in new packages without dropping old ones.
+	// RecoverList so `agentic update` can merge in new packages without dropping old ones.
 	LabelApt = "agentic.apt"
+
+	// LabelAqua records the comma-separated aqua packages installed, recovered by RecoverList for `agentic update`.
+	LabelAqua = "agentic.aqua"
 
 	// LabelCustomInstalls records the comma-separated custom_installs names, for `agentic inspect` and the instructions block.
 	LabelCustomInstalls = "agentic.custom-installs"
@@ -110,10 +113,10 @@ func RecoverVersionArgs(versionArgsLabel string) map[string]string {
 	return versions
 }
 
-// RecoverApt parses an agentic.apt label value into a slice of package names.
-func RecoverApt(aptLabel string) []string {
+// RecoverList parses a comma-separated label value (agentic.apt, agentic.aqua) into a slice of package names.
+func RecoverList(listLabel string) []string {
 	var pkgs []string
-	for pkg := range strings.SplitSeq(aptLabel, ",") {
+	for pkg := range strings.SplitSeq(listLabel, ",") {
 		if pkg = strings.TrimSpace(pkg); pkg != "" {
 			pkgs = append(pkgs, pkg)
 		}
@@ -134,7 +137,7 @@ func RecoveredAptPackages(info *ImageInfo, opts tools.BuildOptions) (merged, rec
 	if opts.AptExact || info.Apt == "" {
 		return opts.AptPackages, nil
 	}
-	recovered = RecoverApt(info.Apt)
+	recovered = RecoverList(info.Apt)
 	return tools.MergePackages(recovered, opts.AptPackages), recovered
 }
 
@@ -215,6 +218,7 @@ func imageLabelPairs(info ImageInfo) []struct{ key, value string } {
 		{LabelBase, info.Base},
 		{LabelVersionArgs, info.VersionArgs},
 		{LabelApt, info.Apt},
+		{LabelAqua, info.Aqua},
 		{LabelCustomInstalls, info.CustomInstalls},
 		{LabelCustomInstallsHash, info.CustomInstallsHash},
 		{LabelBuilt, info.Built},
@@ -260,6 +264,7 @@ func (c *Client) stampImageLabels(image, tool string, opts tools.BuildOptions) {
 		Base:               c.collectBaseLabel(image, opts.BaseOverride),
 		VersionArgs:        buildVersionArgsLabel(layers, opts.Versions),
 		Apt:                strings.Join(opts.AptPackages, ","),
+		Aqua:               strings.Join(opts.AquaPackages, ","),
 		CustomInstalls:     strings.Join(customInstallNames, ","),
 		CustomInstallsHash: agentichome.CustomInstallsHash(opts.CustomInstalls),
 		Built:              buildBuiltLabel(),

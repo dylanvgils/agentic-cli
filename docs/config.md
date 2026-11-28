@@ -77,8 +77,26 @@ Applied by `agentic build`. See [Images](images.md) for what each setting does t
 | ----------------- | -------------- | --------------------------------------------------------------------------- | ------------------------- |
 | `bases`           | list           | Extra runtime layers (e.g. `["java", "dotnet"]`)                            | `--base` / `--base-exact` |
 | `apt_packages`    | list           | Extra Debian packages                                                       | `--apt` / `--apt-exact`   |
+| `aqua_packages`   | list           | CLI tools from the aqua registry. See [below](#aqua-packages).              | -                         |
 | `versions`        | table          | `[build.versions]` pins for `node`, `java`, `dotnet`, `go` or `docker`      | `--<layer>`               |
 | `custom_installs` | list of tables | Tools installed with shell commands. See below.                             | -                         |
+
+### aqua packages
+
+Installs CLI tools from the [aqua registry](https://github.com/aquaproj/aqua-registry), pinned as `<owner>/<name>@<version>`.
+
+```toml
+[build]
+aqua_packages = [
+  "golangci/golangci-lint@v2.15.0",
+  "helm/helm@v3.19.0",
+]
+```
+
+- Verified by whatever the registry entry declares (checksums, attestations, cosign, SLSA). An entry declaring none installs unverified.
+- Only the binaries are copied to `/usr/local/bin`. A tool that needs extra files needs `custom_installs`.
+- Installed before `custom_installs`, so those can use them.
+- The build needs access to GitHub.
 
 ### `[[build.custom_installs]]`
 
@@ -226,7 +244,7 @@ tools = ["claude"]
 The agent can edit `.agenticrc.toml` files in directories it ran in, so changes to these keys in any of them need your approval on the next run. The prompt shows what each changed key controls and its new value. Non-interactive runs fail until approved, and a config file symlinked to another project's asks again.
 
 - `root`, `namespace`, `docker_context`, `marketplaces`
-- `build.custom_installs`
+- `build.aqua_packages`, `build.custom_installs`
 - `run.mounts`, `run.env`, `run.ports`, `run.args`, `run.runtime`
 - `run.proxy.enabled`, `run.proxy.mode`, `run.proxy.backend`, `run.proxy.allowed_hosts`, `run.proxy.allowed_paths`, `run.proxy.credentials`, `run.dind.enabled`
 
@@ -236,7 +254,7 @@ The agent can edit `.agenticrc.toml` files in directories it ran in, so changes 
 
 The file closest to the filesystem root is the _outermost_. The file in `$PWD` is the _innermost_.
 
-- **List keys** (`bases`, `apt_packages`, `custom_installs`, `mounts`, `env`, `ports`, `args` per tool, `proxy.allowed_hosts`, `proxy.allowed_paths`, `proxy.credentials`, `proxy.integrations`, `marketplaces`) add up, outermost first.
+- **List keys** (`bases`, `apt_packages`, `aqua_packages`, `custom_installs`, `mounts`, `env`, `ports`, `args` per tool, `proxy.allowed_hosts`, `proxy.allowed_paths`, `proxy.credentials`, `proxy.integrations`, `marketplaces`) add up, outermost first.
 - **Scalar keys** take the innermost value. Booleans count as scalars, so `enabled = false` in an inner file overrides an outer `true`.
 - **`versions`** is resolved per key, so a child can pin `java` and still inherit `node`. An empty value counts as unset.
 - **`instructions.custom`** adds up like a list, joined by blank lines.
@@ -280,6 +298,7 @@ List settings combine instead:
 | Setting                   | How it combines                                                                     |
 | ------------------------- | ----------------------------------------------------------------------------------- |
 | `bases`, `apt_packages`   | Files (outermost first), then `--base`/`--apt`. Duplicates removed.                 |
+| `aqua_packages`           | Files (outermost first). Duplicates removed.                                        |
 | `mounts`                  | Files and `--volume` combined                                                       |
 | `ports`                   | `--port`, then files. A `--port` replaces a file's port with the same host port; otherwise a host port can only appear once. |
 | `env`                     | Files, then `--env`. The last value for a key wins. Some names are [reserved](usage.md#environment-variables). |

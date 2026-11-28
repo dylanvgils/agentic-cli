@@ -12,7 +12,7 @@ agentic build claude --pull           # refresh base images, keep the rest of th
 
 `--cache-from` and `--cache-to` pass an external build cache to `docker build`, for example `type=registry,ref=registry.example.com/agentic-cache` to share layers between machines or CI runs. Both are repeatable and take [Docker's cache backend syntax](https://docs.docker.com/build/cache/backends/).
 
-`agentic inspect <tool>` shows an image's layers, apt packages, custom installs, tool version, build time, last base-image pull, the agentic version that built it and whether it trusts the [egress proxy](egress-proxy.md) CA.
+`agentic inspect <tool>` shows an image's layers, apt packages, aqua packages, custom installs, tool version, build time, last base-image pull, the agentic version that built it and whether it trusts the [egress proxy](egress-proxy.md) CA.
 
 ## Runtime layers
 
@@ -41,7 +41,7 @@ debian
 ## Versions and updates
 
 - Default versions are built into the binary (see `agentic build --help`). Pin one per build with `--debian`, `--node`, `--java`, `--dotnet`, `--go` or `--docker`, or per project with [`[build.versions]`](config.md#build).
-- `agentic update` reuses the runtimes, versions, apt packages and custom installs the image was built with, and ignores `[build]` in `.agenticrc.toml`. Only an explicit `--base`, `--apt`, `--<layer>` or `--*-exact` flag changes them, and `agentic build` picks up config edits. Unchanged layers stay cached. `--no-cache` rebuilds them anyway.
+- `agentic update` reuses the runtimes, versions, apt packages, aqua packages and custom installs the image was built with, and ignores `[build]` in `.agenticrc.toml`. Only an explicit `--base`, `--apt`, `--<layer>` or `--*-exact` flag changes them, and `agentic build` picks up config edits. Unchanged layers stay cached. `--no-cache` rebuilds them anyway.
 - Custom installs are kept in the [data directory](usage.md#data-directory). If an image's aren't there (built on another machine, by an older agentic, or the directory was wiped), `agentic update` takes their commands from `.agenticrc.toml` and warns about any it can't find.
 - `agentic update` prints `version: X -> Y` (or `X (up to date)`) before it starts.
 - Base images use floating tags, so registries publish patches under the same tag. `agentic update` pulls them at most once every 24h per image, even when the tool is current. `--pull` forces a check and `--pull=false` turns it off. `agentic build` only pulls with `--pull`.
@@ -59,7 +59,7 @@ agentic build claude --apt make,gcc   # or repeat: --apt make --apt gcc
 
 ## Custom installs
 
-For tools that aren't packaged for apt (e.g. `helm`), see [`[[build.custom_installs]]`](config.md#buildcustom_installs).
+For tools that aren't packaged for apt (e.g. `helm`), see [`aqua_packages`](config.md#aqua-packages), or [`[[build.custom_installs]]`](config.md#buildcustom_installs) for anything else.
 
 ## Registry proxy
 

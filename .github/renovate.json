@@ -56,6 +56,22 @@
     {
       "customType": "regex",
       "managerFilePatterns": ["/^internal/image/tools/versions\\.json$/"],
+      "matchStrings": ["\"aqua\":\\s*\"(?<currentValue>[\\d.]+)\""],
+      "depNameTemplate": "aquaproj/aqua",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^internal/image/tools/versions\\.json$/"],
+      "matchStrings": ["\"aqua_registry\":\\s*\"(?<currentValue>[\\d.]+)\""],
+      "depNameTemplate": "aquaproj/aqua-registry",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^internal/image/tools/versions\\.json$/"],
       "matchStrings": ["\"java\":\\s*\"(?<currentValue>[^\"]+)\""],
       "depNameTemplate": "java-jdk",
       "datasourceTemplate": "java-version",
@@ -108,11 +124,10 @@
       "customType": "regex",
       "managerFilePatterns": ["/^\\.agenticrc\\.toml$/"],
       "matchStrings": [
-        "golangci-lint.run/install\\.sh \\| sh -s -- -b /usr/local/bin v(?<currentValue>[\\d.]+)"
+        "\"golangci/golangci-lint@(?<currentValue>v[\\d.]+)\""
       ],
       "depNameTemplate": "golangci/golangci-lint",
-      "datasourceTemplate": "github-releases",
-      "extractVersionTemplate": "^v(?<version>.+)$"
+      "datasourceTemplate": "github-releases"
     },
     {
       "customType": "regex",

@@ -33,6 +33,11 @@
           "items": { "type": "string" },
           "description": "Extra Debian packages to install in the base image. Accumulates across RC layers and with --apt; --apt-exact replaces it entirely instead."
         },
+        "aqua_packages": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[a-zA-Z0-9._-]+(/[a-zA-Z0-9._-]+)+@[a-zA-Z0-9._+-]+$" },
+          "description": "CLI tools from the aqua standard registry, pinned as <owner>/<name>@<version> and verified at build time as the registry declares. Accumulates across RC layers."
+        },
         "versions": {
           "type": "object",
           "description": "Per-layer version pins, written as [build.versions] with node, java, dotnet, go, or docker keys. Innermost value wins per key.",
