@@ -44,16 +44,15 @@ check_one() {
     return 1
   fi
 
-  local tmp
-  tmp=$(mktemp)
-  jq --arg n "$name" --arg c "$actual" '.[$n] = $c' "$CHECKSUMS_FILE" > "$tmp"
-  mv "$tmp" "$CHECKSUMS_FILE"
+  jq --arg n "$name" --arg c "$actual" '.[$n] = $c' "$CHECKSUMS_FILE" > "${TMP_DIR}/checksums.json"
+  cp "${TMP_DIR}/checksums.json" "$CHECKSUMS_FILE"
   echo "$name: updated $expected -> $actual"
 }
 
-# Runs check_one over a newline-separated "<name> <url>" list, tracking failures in $status.
+# Prints section header $1, then runs check_one over a newline-separated "<name> <url>" list, tracking failures in $status.
 run_checks() {
-  local entries="$1"
+  local entries="$2"
+  echo "== $1"
   while read -r name url; do
     [[ -n "$name" ]] || continue
     check_one "$name" "$url" || status=1
@@ -93,7 +92,8 @@ TMP_DIR=$(mktemp -d)
 # shellcheck disable=SC2064 # must expand now, not when the trap fires
 trap "rm -rf '${TMP_DIR}'" EXIT
 
-[[ "$FIX" = true ]] || run_checks "$PINNED_ENTRIES"
-[[ "$PINNED_ONLY" = true ]] || run_checks "$LIVE_ENTRIES"
+[[ "$FIX" = true ]] || run_checks pinned "$PINNED_ENTRIES"
+[[ "$FIX" = true || "$PINNED_ONLY" = true ]] || echo
+[[ "$PINNED_ONLY" = true ]] || run_checks live "$LIVE_ENTRIES"
 
 exit "$status"
