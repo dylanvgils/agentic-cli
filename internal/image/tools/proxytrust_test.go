@@ -12,18 +12,26 @@ import (
 
 func Test_proxyTrustBlock(t *testing.T) {
 	dir := t.TempDir()
-	vars := defaultScriptVars()
+	vars := defaultProxyTrustVars()
 	vars.SystemCABundle = filepath.Join(dir, "system.crt")
 	vars.ProxyCABundle = filepath.Join(dir, "bundle.crt")
 	require.NoError(t, os.WriteFile(vars.SystemCABundle, []byte("test-system-cert\n"), 0o644))
-	probe := printVars(ProxyCAEnvName, "SSL_CERT_FILE", "NODE_EXTRA_CA_CERTS")
+	probe := printVars(append([]string{ProxyCAEnvName}, ProxyTrustEnvNames...)...)
+	// probeOutput is the probe's output with every trust var set to value.
+	probeOutput := func(value string) string {
+		out := ProxyCAEnvName + "=\n"
+		for _, name := range ProxyTrustEnvNames {
+			out += name + "=" + value + "\n"
+		}
+		return out
+	}
 
 	t.Run("appends the CA to the system bundle and points every trust var at it", func(t *testing.T) {
 		// Act
 		out, _ := runScript(t, "proxytrust.sh", vars, probe, ProxyCAEnvName+"=test-proxy-ca")
 
 		// Assert
-		assert.Equal(t, "AGENTIC_PROXY_CA=\nSSL_CERT_FILE="+vars.ProxyCABundle+"\nNODE_EXTRA_CA_CERTS="+vars.ProxyCABundle+"\n", out)
+		assert.Equal(t, probeOutput(vars.ProxyCABundle), out)
 		assert.Equal(t, "test-system-cert\n\ntest-proxy-ca\n", readFile(t, vars.ProxyCABundle))
 	})
 
@@ -35,15 +43,15 @@ func Test_proxyTrustBlock(t *testing.T) {
 		out, _ := runScript(t, "proxytrust.sh", vars, probe)
 
 		// Assert
-		assert.Equal(t, "AGENTIC_PROXY_CA=\nSSL_CERT_FILE=\nNODE_EXTRA_CA_CERTS=\n", out)
+		assert.Equal(t, probeOutput(""), out)
 		assert.NoFileExists(t, vars.ProxyCABundle)
 	})
 }
 
 func Test_javaTrustBlock(t *testing.T) {
 	dir := t.TempDir()
-	vars := defaultScriptVars()
-	vars.JavaTrustStore = filepath.Join(dir, "store")
+	vars := defaultJavaTrustVars()
+	vars.TrustStore = filepath.Join(dir, "store")
 	vars.MsbCA = filepath.Join(dir, "msb-ca.pem")
 	jdk := filepath.Join(dir, "jdk")
 	path := stubCommand(t, filepath.Join(jdk, "bin"), "keytool")
@@ -52,8 +60,8 @@ func Test_javaTrustBlock(t *testing.T) {
 	log := filepath.Join(dir, "keytool.log")
 	env := []string{path, "TEST_LOG=" + log}
 	probe := printVars("JDK_JAVA_OPTIONS")
-	options := "JDK_JAVA_OPTIONS=-Djavax.net.ssl.trustStore=" + vars.JavaTrustStore + " -Djavax.net.ssl.trustStorePassword=changeit"
-	importCert := "-importcert -noprompt -keystore " + vars.JavaTrustStore + " -storepass changeit"
+	options := "JDK_JAVA_OPTIONS=-Djavax.net.ssl.trustStore=" + vars.TrustStore + " -Djavax.net.ssl.trustStorePassword=changeit"
+	importCert := "-importcert -noprompt -keystore " + vars.TrustStore + " -storepass changeit"
 
 	t.Run("imports the proxy CA from stdin and keeps the user's options", func(t *testing.T) {
 		// Act
@@ -66,7 +74,7 @@ func Test_javaTrustBlock(t *testing.T) {
 
 	t.Run("imports the msb CA from its file", func(t *testing.T) {
 		// Arrange
-		resetFiles(t, vars.JavaTrustStore, log)
+		resetFiles(t, vars.TrustStore, log)
 		require.NoError(t, os.WriteFile(vars.MsbCA, []byte("test-msb-ca"), 0o644))
 		t.Cleanup(func() { _ = os.Remove(vars.MsbCA) })
 
@@ -80,14 +88,14 @@ func Test_javaTrustBlock(t *testing.T) {
 
 	t.Run("without a CA changes nothing", func(t *testing.T) {
 		// Arrange
-		resetFiles(t, vars.JavaTrustStore, log)
+		resetFiles(t, vars.TrustStore, log)
 
 		// Act
 		out, _ := runScript(t, "javatrust.sh", vars, probe, env...)
 
 		// Assert
 		assert.Equal(t, "JDK_JAVA_OPTIONS=\n", out)
-		assert.NoFileExists(t, vars.JavaTrustStore)
+		assert.NoFileExists(t, vars.TrustStore)
 	})
 
 	t.Run("warns and starts anyway when keytool fails", func(t *testing.T) {
@@ -108,7 +116,7 @@ func TestToolEntrypoints_trustProxyCA(t *testing.T) {
 
 			// Assert
 			java := strings.Index(result, "export JDK_JAVA_OPTIONS=")
-			unset := strings.Index(result, "unset "+ProxyCAEnvName)
+			unset := strings.Index(result, `unset "$proxy_ca_env"`)
 			execAt := strings.Index(result, "exec "+name)
 			require.NotEqual(t, -1, java)
 			require.NotEqual(t, -1, unset)
@@ -123,7 +131,7 @@ func TestToolEntrypoints_trustProxyCA(t *testing.T) {
 
 			// Assert
 			assert.NotContains(t, result, "JDK_JAVA_OPTIONS")
-			assert.Contains(t, result, "unset "+ProxyCAEnvName)
+			assert.Contains(t, result, `unset "$proxy_ca_env"`)
 		})
 	}
 }

@@ -18,4 +18,6 @@ paths:
   - One `df.Block` per logical phase; independent commands get their own block.
   - A multi-line command is several `Lines` in one block; `Chain: true` for `&&`-chained lines.
   - Pipelines need `pipefailShell` first.
-  - Multi-line entrypoint or heredoc shell goes in `scripts/*.sh`, rendered by `renderScript`/`scriptBlock` with `scriptVars`. Template values only in a header of shell vars at the top (`x={{.X}}`, `x="${ {{- .Env}}:-}"`); plain shell below. One-liners stay Go strings.
+  - Multi-line entrypoint or heredoc shell goes in `scripts/*.sh`, rendered by `renderScript`/`scriptBlock` with the script's own vars struct (`<script>Vars` + `default<Script>Vars()` in the file owning its subject, listed in `Test_renderScript`). One-liners stay Go strings.
+  - Template values only in the Variables section, as lowercase shell vars (`x={{.X}}`, `x="${ {{- .Env}}:-}"`); plain shell below.
+  - Sections: standalone scripts `# --- Variables ---`/`# --- Functions ---`/`# --- Main ---`, fragments joined into an entrypoint `# Variables`/`# Functions`/`# Main` under a one-line purpose comment. Empty sections left out; no `main()`.

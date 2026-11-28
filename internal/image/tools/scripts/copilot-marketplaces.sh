@@ -1,5 +1,9 @@
-marketplaces_dir="$HOME/{{.MarketplacesDir}}"
+# Sync AGENTIC_MARKETPLACES with Copilot's registered marketplaces
 
+# Variables
+marketplaces_dir="$HOME/{{.Dir}}"
+
+# Functions
 # Prints "NAME<tab>PATH" per local marketplace. copilot plugin marketplace list has no --json output, so this parses
 # its "NAME (Local: PATH)" lines. Fragile: the text format is not a stable contract, so simplify (or drop the
 # path-matching) once copilot ships machine-readable list output.
@@ -12,6 +16,7 @@ list_local_marketplaces() {
     }'
 }
 
+# Main
 # Register AGENTIC_MARKETPLACES into Copilot
 # Not idempotent, so skip marketplaces already registered (e.g. from a previous run against the same persisted
 # $HOME/.copilot mount). Matched by local path rather than name, since copilot derives its name from the manifest.

@@ -73,7 +73,7 @@ func claudeEntrypoint(img ImageInfo) df.Heredoc {
 		Blocks: slices.Concat(
 			[]df.Block{
 				{Lines: []string{"#!/usr/bin/env bash", "set -euo pipefail"}},
-				scriptBlock("claude-marketplaces.sh"),
+				scriptBlock("claude-marketplaces.sh", defaultMarketplacesVars()),
 			},
 			trustBlocks(img),
 			integrationBlocks(img),

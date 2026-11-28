@@ -11,6 +11,18 @@ import (
 // mavenPortPlaceholder is the port in the settings template, as Maven can't read it from env.
 const mavenPortPlaceholder = "@AGENTIC_MAVEN_PROXY_PORT@"
 
+// mavenSettingsVars are the values mavensettings.sh references.
+type mavenSettingsVars struct {
+	// PortEnv is the env var with the proxy port for Maven.
+	PortEnv string
+	// PortPlaceholder is the token in SettingsTemplate replaced with the port.
+	PortPlaceholder string
+	// SettingsTemplate is the baked-in Maven settings template.
+	SettingsTemplate string
+	// Settings is where the template is rendered.
+	Settings string
+}
+
 // mavenSettings is the part of Maven's settings.xml agentic sets.
 type mavenSettings struct {
 	XMLName xml.Name     `xml:"settings"`
@@ -64,10 +76,20 @@ func integrationBlocks(img ImageInfo) []df.Block {
 
 // mavenSettingsBlock renders the Maven settings with the proxy port and points Maven at them.
 func mavenSettingsBlock() df.Block {
-	return scriptBlock("mavensettings.sh")
+	return scriptBlock("mavensettings.sh", defaultMavenSettingsVars())
 }
 
 // mavenEnvRef returns Maven's reference to env var name.
 func mavenEnvRef(name string) string {
 	return "${env." + name + "}"
+}
+
+// defaultMavenSettingsVars returns the mavenSettingsVars the images bake in.
+func defaultMavenSettingsVars() mavenSettingsVars {
+	return mavenSettingsVars{
+		PortEnv:          sandbox.MavenProxyPortEnv,
+		PortPlaceholder:  mavenPortPlaceholder,
+		SettingsTemplate: mavenSettingsTemplatePath,
+		Settings:         mavenSettingsPath,
+	}
 }

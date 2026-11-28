@@ -72,7 +72,7 @@ func Test_copilotMarketplaces(t *testing.T) {
 	}, "\n")
 
 	// Act
-	runScript(t, "copilot-marketplaces.sh", defaultScriptVars(), "",
+	runScript(t, "copilot-marketplaces.sh", defaultMarketplacesVars(), "",
 		stubCommand(t, t.TempDir(), "copilot"),
 		"HOME="+home,
 		"TEST_LOG="+log,

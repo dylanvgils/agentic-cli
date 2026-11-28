@@ -1,5 +1,10 @@
+# Sync AGENTIC_MARKETPLACES with Claude's registered marketplaces
+
+# Variables
+marketplaces_dir="$HOME/{{.Dir}}"
+
+# Main
 # Register AGENTIC_MARKETPLACES into the Claude container
-marketplaces_dir="$HOME/{{.MarketplacesDir}}"
 if [[ -n "${AGENTIC_MARKETPLACES:-}" ]]; then
   IFS=',' read -ra marketplace_names <<< "$AGENTIC_MARKETPLACES"
   for name in "${marketplace_names[@]}"; do

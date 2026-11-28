@@ -1,5 +1,7 @@
 #!/bin/sh
 
+# --- Main ---
+
 # msb passes the init its own args, so start dockerd without them
 dockerd &
 pid=$!

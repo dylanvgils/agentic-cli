@@ -69,7 +69,7 @@ func copilotEntrypoint(img ImageInfo) df.Heredoc {
 		Blocks: slices.Concat(
 			[]df.Block{
 				{Lines: []string{"#!/usr/bin/env bash", "set -euo pipefail"}},
-				scriptBlock("copilot-marketplaces.sh"),
+				scriptBlock("copilot-marketplaces.sh", defaultMarketplacesVars()),
 			},
 			trustBlocks(img),
 			integrationBlocks(img),

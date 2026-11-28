@@ -2,7 +2,9 @@ package tools
 
 import (
 	"io/fs"
+	"maps"
 	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 
@@ -12,14 +14,33 @@ import (
 )
 
 func Test_renderScript(t *testing.T) {
-	names, err := fs.Glob(scriptFS, "scripts/*.sh")
-	require.NoError(t, err)
-	require.NotEmpty(t, names)
+	scripts := map[string]any{
+		"claude-marketplaces.sh":  defaultMarketplacesVars(),
+		"copilot-marketplaces.sh": defaultMarketplacesVars(),
+		"dockerd-entrypoint.sh":   defaultDockerdEntrypointVars(),
+		"dockerd-init.sh":         nil,
+		"javatrust.sh":            defaultJavaTrustVars(),
+		"mavensettings.sh":        defaultMavenSettingsVars(),
+		"proxytrust.sh":           defaultProxyTrustVars(),
+	}
 
-	for _, name := range names {
+	t.Run("covers every embedded script", func(t *testing.T) {
+		// Act
+		paths, err := fs.Glob(scriptFS, "scripts/*.sh")
+
+		// Assert
+		require.NoError(t, err)
+		names := make([]string, 0, len(paths))
+		for _, path := range paths {
+			names = append(names, strings.TrimPrefix(path, "scripts/"))
+		}
+		assert.ElementsMatch(t, slices.Collect(maps.Keys(scripts)), names)
+	})
+
+	for name, vars := range scripts {
 		t.Run("renders "+name, func(t *testing.T) {
 			// Act
-			lines := renderScript(strings.TrimPrefix(name, "scripts/"), defaultScriptVars())
+			lines := renderScript(name, vars)
 
 			// Assert
 			assert.NotEmpty(t, lines)
@@ -29,22 +50,27 @@ func Test_renderScript(t *testing.T) {
 
 	t.Run("fills in the vars without a trailing empty line", func(t *testing.T) {
 		// Arrange
-		vars := defaultScriptVars()
-		vars.MavenPortEnv = "TEST_PORT"
-		vars.MavenSettingsTemplate = "/test/template.xml"
+		vars := defaultMavenSettingsVars()
+		vars.PortEnv = "TEST_PORT"
+		vars.SettingsTemplate = "/test/template.xml"
 
 		// Act
 		lines := renderScript("mavensettings.sh", vars)
 
 		// Assert
-		assert.Equal(t, `maven_port="${TEST_PORT:-}"`, lines[1])
-		assert.Equal(t, "maven_template=/test/template.xml", lines[3])
+		assert.Contains(t, lines, `maven_port="${TEST_PORT:-}"`)
+		assert.Contains(t, lines, "maven_template=/test/template.xml")
 		assert.Equal(t, "fi", lines[len(lines)-1])
+	})
+
+	t.Run("panics on vars missing a field the script uses", func(t *testing.T) {
+		// Act + Assert
+		assert.Panics(t, func() { renderScript("mavensettings.sh", defaultMarketplacesVars()) })
 	})
 
 	t.Run("panics on an unknown script", func(t *testing.T) {
 		// Act + Assert
-		assert.Panics(t, func() { renderScript("test-missing.sh", defaultScriptVars()) })
+		assert.Panics(t, func() { renderScript("test-missing.sh", nil) })
 	})
 }
 

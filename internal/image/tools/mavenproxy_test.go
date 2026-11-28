@@ -48,10 +48,10 @@ func Test_mavenSettingsFile(t *testing.T) {
 
 func Test_mavenSettingsBlock(t *testing.T) {
 	dir := t.TempDir()
-	vars := defaultScriptVars()
-	vars.MavenSettingsTemplate = filepath.Join(dir, "template.xml")
-	vars.MavenSettings = filepath.Join(dir, "settings.xml")
-	require.NoError(t, os.WriteFile(vars.MavenSettingsTemplate, []byte("<port>"+mavenPortPlaceholder+"</port>\n"), 0o644))
+	vars := defaultMavenSettingsVars()
+	vars.SettingsTemplate = filepath.Join(dir, "template.xml")
+	vars.Settings = filepath.Join(dir, "settings.xml")
+	require.NoError(t, os.WriteFile(vars.SettingsTemplate, []byte("<port>"+mavenPortPlaceholder+"</port>\n"), 0o644))
 	probe := printVars("MAVEN_ARGS")
 
 	t.Run("renders the port and puts the settings before the user's args", func(t *testing.T) {
@@ -59,20 +59,20 @@ func Test_mavenSettingsBlock(t *testing.T) {
 		out, _ := runScript(t, "mavensettings.sh", vars, probe, sandbox.MavenProxyPortEnv+"=3128", "MAVEN_ARGS=-Dtest=1")
 
 		// Assert
-		assert.Equal(t, "MAVEN_ARGS=--global-settings "+vars.MavenSettings+" -Dtest=1\n", out)
-		assert.Equal(t, "<port>3128</port>\n", readFile(t, vars.MavenSettings))
+		assert.Equal(t, "MAVEN_ARGS=--global-settings "+vars.Settings+" -Dtest=1\n", out)
+		assert.Equal(t, "<port>3128</port>\n", readFile(t, vars.Settings))
 	})
 
 	t.Run("without the port changes nothing", func(t *testing.T) {
 		// Arrange
-		resetFiles(t, vars.MavenSettings)
+		resetFiles(t, vars.Settings)
 
 		// Act
 		out, _ := runScript(t, "mavensettings.sh", vars, probe)
 
 		// Assert
 		assert.Equal(t, "MAVEN_ARGS=\n", out)
-		assert.NoFileExists(t, vars.MavenSettings)
+		assert.NoFileExists(t, vars.Settings)
 	})
 }
 

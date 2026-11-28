@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# --- Variables ---
+
 entrypoint={{.Entrypoint}}
 host_alias={{.HostAlias}}
-config_dir={{.DockerdConfigDir}}
+config_dir={{.ConfigDir}}
+
+# --- Main ---
 
 # Only a run through the proxy sets HTTPS_PROXY
 [[ -n "${HTTPS_PROXY:-}" ]] || exec "$entrypoint" "$@"

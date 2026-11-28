@@ -1,9 +1,12 @@
 # Trust the proxy and msb CAs in Java, which ignores the PEM bundle vars
+
+# Variables
 proxy_ca="${ {{- .ProxyCAEnv}}:-}"
 msb_ca={{.MsbCA}}
-java_trust_store={{.JavaTrustStore}}
-java_store_password={{.JavaTrustStorePassword}}
+java_trust_store={{.TrustStore}}
+java_store_password={{.TrustStorePassword}}
 
+# Functions
 import_ca() {
   keytool -importcert -noprompt -keystore "$java_trust_store" -storepass "$java_store_password" "$@" > /dev/null 2>&1
 }
@@ -22,6 +25,7 @@ build_java_trust_store() {
   fi
 }
 
+# Main
 if [[ -n "$proxy_ca" || -f "$msb_ca" ]]; then
   if build_java_trust_store; then
     java_options="-Djavax.net.ssl.trustStore=$java_trust_store -Djavax.net.ssl.trustStorePassword=$java_store_password"

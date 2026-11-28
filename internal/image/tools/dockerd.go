@@ -23,6 +23,16 @@ const (
 	dockerdConfigDir = "/tmp/agentic-docker"
 )
 
+// dockerdEntrypointVars are the values dockerd-entrypoint.sh references.
+type dockerdEntrypointVars struct {
+	// Entrypoint is the tool's entrypoint the script execs.
+	Entrypoint string
+	// HostAlias is the host's name in a microsandbox guest.
+	HostAlias string
+	// ConfigDir is the DOCKER_CONFIG the proxy config is written to.
+	ConfigDir string
+}
+
 // DockerdImage returns the name of the dockerd image derived from the tool image.
 func DockerdImage(image string) string {
 	return image + "-" + DockerdImageSuffix
@@ -62,11 +72,20 @@ func dockerdStage(parent, user string) df.Stage {
 // dockerdEntrypointScript points inner containers and builds at the proxy in HTTPS_PROXY, like the Docker runtime's
 // DinD client config. They resolve names through dockerd, not the guest's /etc/hosts, so they get the alias's IP.
 func dockerdEntrypointScript() df.Heredoc {
-	return df.Heredoc{Dest: dockerdEntrypoint, Lines: renderScript("dockerd-entrypoint.sh", defaultScriptVars())}
+	return df.Heredoc{Dest: dockerdEntrypoint, Lines: renderScript("dockerd-entrypoint.sh", defaultDockerdEntrypointVars())}
 }
 
 // dockerdInitScript is the VM's PID 1: msb asks it to power off with a signal dockerd may ignore (e.g. SIGRTMIN+4) and
 // then waits for the guest to power off, so it passes any shutdown signal on as SIGTERM and powers off once dockerd exits.
 func dockerdInitScript() df.Heredoc {
-	return df.Heredoc{Dest: DockerdInit, Lines: renderScript("dockerd-init.sh", defaultScriptVars())}
+	return df.Heredoc{Dest: DockerdInit, Lines: renderScript("dockerd-init.sh", nil)}
+}
+
+// defaultDockerdEntrypointVars returns the dockerdEntrypointVars the dockerd image bakes in.
+func defaultDockerdEntrypointVars() dockerdEntrypointVars {
+	return dockerdEntrypointVars{
+		Entrypoint: entrypointPath,
+		HostAlias:  MicrosandboxHostAlias,
+		ConfigDir:  dockerdConfigDir,
+	}
 }

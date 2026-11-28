@@ -212,7 +212,7 @@ func heredocBody(h df.Heredoc) string {
 }
 
 // runScript runs script name, rendered with vars, in bash with only env set, then probe; it returns stdout and stderr.
-func runScript(t *testing.T, name string, vars scriptVars, probe string, env ...string) (string, string) {
+func runScript(t *testing.T, name string, vars any, probe string, env ...string) (string, string) {
 	t.Helper()
 	if _, err := exec.LookPath("bash"); err != nil {
 		t.Skip("bash not available")
