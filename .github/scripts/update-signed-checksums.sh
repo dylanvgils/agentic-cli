@@ -26,9 +26,9 @@ pin() {
 update_nvm() {
   local tag tag_sha commit
   tag="v$(jq -r '.nvm' "$VERSIONS_FILE")"
+  echo "== nvm ${tag}"
 
-  gh release verify "$tag" --repo nvm-sh/nvm >/dev/null
-  echo "nvm: release attestation of ${tag} verified"
+  gh release verify "$tag" --repo nvm-sh/nvm
 
   tag_sha=$(gh api "repos/nvm-sh/nvm/git/ref/tags/${tag}" --jq '.object.sha')
   commit=$(gh api "repos/nvm-sh/nvm/git/tags/${tag_sha}" --jq '.object.sha')
@@ -40,6 +40,7 @@ update_nvm() {
 update_aqua() {
   local version
   version=$(jq -r '.aqua' "$VERSIONS_FILE")
+  echo "== aqua v${version}"
   local release="https://github.com/aquaproj/aqua/releases/download/v${version}"
   local name="aqua_${version}_checksums.txt"
   local file="${TMP_DIR}/${name}"
@@ -54,7 +55,6 @@ update_aqua() {
     --certificate-github-workflow-repository aquaproj/aqua \
     --certificate-github-workflow-ref "refs/tags/v${version}" \
     "$file"
-  echo "aqua: signature of ${name} verified"
 
   pin aqua_amd64 "$(awk '$2 == "aqua_linux_amd64.tar.gz" {print $1}' "$file")"
   pin aqua_arm64 "$(awk '$2 == "aqua_linux_arm64.tar.gz" {print $1}' "$file")"
@@ -71,4 +71,5 @@ TMP_DIR=$(mktemp -d)
 trap "rm -rf '${TMP_DIR}'" EXIT
 
 update_nvm
+echo
 update_aqua
