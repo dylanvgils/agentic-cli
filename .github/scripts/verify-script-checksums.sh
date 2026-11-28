@@ -3,14 +3,15 @@
 #
 # Two kinds of entries:
 #  - pinned: checksum of a specific pinned tool version's install script, at a
-#    version-scoped URL (nvm's install script) - only changes when this repo bumps
-#    that pinned version, so it's safe to check on every PR.
+#    version-scoped URL (nvm's install script, aqua's tarballs) - only changes when this
+#    repo bumps that pinned version, so it's safe to check on every PR. --fix skips
+#    these (update-signed-checksums.sh pins them).
 #  - live: checksum of a stable installer URL's *current* content, not tied to any
 #    pinned tool version (claude/copilot/opencode) - can drift at any time
 #    upstream, so --pinned-only skips these; only the daily scheduled refresh
 #    workflow checks them, not per-PR CI.
 #
-# None of these are signed, so --fix trusts the current download. Signed releases have their own script.
+# The live installers aren't signed, so --fix trusts their current download.
 #
 # Usage: verify-script-checksums.sh [--fix] [--pinned-only] [path-to-versions.json] [path-to-checksums.json]
 set -euo pipefail
@@ -48,7 +49,7 @@ check_one() {
   fi
 
   if [[ "$FIX" = false ]]; then
-    err "$name" "content changed at $url; run with --fix to update"
+    err "$name" "content changed at $url; run make fix-checksums-all to update"
     echo "  pinned:  $expected" >&2
     echo "  current: $actual" >&2
     return 1
@@ -84,8 +85,12 @@ VERSIONS_FILE="${1:-internal/image/tools/versions.json}"
 CHECKSUMS_FILE="${2:-internal/image/tools/checksums.json}"
 
 NVM_VERSION=$(jq -r '.nvm' "$VERSIONS_FILE")
+AQUA_VERSION=$(jq -r '.aqua' "$VERSIONS_FILE")
+AQUA_RELEASE="https://github.com/aquaproj/aqua/releases/download/v${AQUA_VERSION}"
 
-PINNED_ENTRIES="nvm https://raw.githubusercontent.com/nvm-sh/nvm/v${NVM_VERSION}/install.sh"
+PINNED_ENTRIES="nvm https://raw.githubusercontent.com/nvm-sh/nvm/v${NVM_VERSION}/install.sh
+aqua_amd64 ${AQUA_RELEASE}/aqua_linux_amd64.tar.gz
+aqua_arm64 ${AQUA_RELEASE}/aqua_linux_arm64.tar.gz"
 LIVE_ENTRIES="claude_install https://claude.ai/install.sh
 copilot_install https://gh.io/copilot-install
 opencode_install https://opencode.ai/v2/install"
@@ -94,7 +99,7 @@ TMP_DIR=$(mktemp -d)
 # shellcheck disable=SC2064 # must expand now, not when the trap fires
 trap "rm -rf '${TMP_DIR}'" EXIT
 
-run_checks "$PINNED_ENTRIES"
+[[ "$FIX" = true ]] || run_checks "$PINNED_ENTRIES"
 [[ "$PINNED_ONLY" = true ]] || run_checks "$LIVE_ENTRIES"
 
 exit "$status"
