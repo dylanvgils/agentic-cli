@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pins the nvm and aqua checksums in checksums.json from signed upstream data. Needs cosign.
+# Pins the nvm and aqua checksums in checksums.json from signed upstream data. Needs gh and cosign.
 #
 # Usage: update-signed-checksums.sh [path-to-versions.json] [path-to-checksums.json]
 set -euo pipefail
@@ -22,47 +22,16 @@ pin() {
   echo "$1: $2"
 }
 
-# Runs a command, printing its output only when it fails (cosign warns on every expected run).
-quiet() {
-  local output
-  if ! output=$("$@" 2>&1); then
-    echo "$output" >&2
-    return 1
-  fi
-}
-
 # nvm: install.sh at the commit of the tag that GitHub's release attestation signs.
 update_nvm() {
   local tag tag_sha commit
   tag="v$(jq -r '.nvm' "$VERSIONS_FILE")"
-  local api="https://api.github.com/repos/nvm-sh/nvm"
-  local bundle="${TMP_DIR}/nvm.sigstore.json"
 
-  tag_sha=$(curl -fsSL "${api}/git/ref/tags/${tag}" | jq -r '.object.sha')
-  curl -fsSL "${api}/attestations/sha1:${tag_sha}" | jq '.attestations[0].bundle' > "$bundle"
-
-  # GitHub's own Sigstore instance: no SCT, tlog or OIDC issuer; its TUF root comes over HTTPS.
-  curl -fsSL https://tuf-repo.github.com/1.root.json -o "${TMP_DIR}/root.json"
-  TUF_ROOT="${TMP_DIR}/tuf" quiet cosign initialize --mirror https://tuf-repo.github.com --root "${TMP_DIR}/root.json"
-  quiet cosign verify-blob-attestation \
-    --bundle "$bundle" \
-    --digest "$tag_sha" \
-    --digestAlg sha1 \
-    --type https://in-toto.io/attestation/release/v0.2 \
-    --trusted-root "${TMP_DIR}/tuf/tuf-repo.github.com/targets/trusted_root.json" \
-    --use-signed-timestamps \
-    --insecure-ignore-tlog \
-    --insecure-ignore-sct \
-    --certificate-identity https://dotcom.releases.github.com \
-    --certificate-oidc-issuer-regexp '.*'
-  if ! jq -e --arg t "$tag" '.dsseEnvelope.payload | @base64d | fromjson | .predicate
-    | .repository == "nvm-sh/nvm" and .tag == $t' "$bundle" >/dev/null; then
-    echo "nvm: attestation is not for nvm-sh/nvm@${tag}; checksums not updated" >&2
-    exit 1
-  fi
+  gh release verify "$tag" --repo nvm-sh/nvm >/dev/null
   echo "nvm: release attestation of ${tag} verified"
 
-  commit=$(curl -fsSL "${api}/git/tags/${tag_sha}" | jq -r '.object.sha')
+  tag_sha=$(gh api "repos/nvm-sh/nvm/git/ref/tags/${tag}" --jq '.object.sha')
+  commit=$(gh api "repos/nvm-sh/nvm/git/tags/${tag_sha}" --jq '.object.sha')
   curl -fsSL "https://raw.githubusercontent.com/nvm-sh/nvm/${commit}/install.sh" -o "${TMP_DIR}/install.sh"
   pin nvm "$(sha256sum "${TMP_DIR}/install.sh" | cut -d' ' -f1)"
 }
@@ -78,7 +47,7 @@ update_aqua() {
   curl -fsSL "${release}/${name}" -o "$file"
   curl -fsSL "${release}/${name}.sigstore.json" -o "${file}.sigstore.json"
   # Signer is a reusable workflow, so the repo and tag are pinned too.
-  quiet cosign verify-blob \
+  cosign verify-blob \
     --bundle "${file}.sigstore.json" \
     --certificate-identity-regexp '^https://github\.com/suzuki-shunsuke/go-release-workflow/\.github/workflows/release\.yaml@' \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com \
@@ -93,7 +62,9 @@ update_aqua() {
 
 # --- Main ---
 
-command -v cosign >/dev/null || { echo "cosign not found; install it to update the checksums" >&2; exit 1; }
+for tool in gh cosign; do
+  command -v "$tool" >/dev/null || { echo "${tool} not found; install it to update the checksums" >&2; exit 1; }
+done
 
 TMP_DIR=$(mktemp -d)
 # shellcheck disable=SC2064 # must expand now, not when the trap fires
