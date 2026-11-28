@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
@@ -222,6 +223,36 @@ func Test_Service_checkRuntime(t *testing.T) {
 		require.ErrorContains(t, err, "does not support proxy monitor mode (--proxy-monitor)")
 		assert.False(t, checked)
 	})
+
+	for _, tc := range []struct {
+		name string
+		req  Request
+	}{
+		{
+			name: "proxy integrations on msb with the agentic backend flag don't warn",
+			req: msbRequest(Flags{Proxy: precedence.ProxyInput{ProxyFlag: true, Backend: agenticrc.BackendAgentic}}, func(rc *agenticrc.Config) {
+				rc.Run.Proxy.Integrations = []string{"maven"}
+			}),
+		},
+		{
+			name: "proxy integrations on msb with the agentic backend in rc don't warn",
+			req: msbRequest(Flags{Proxy: precedence.ProxyInput{ProxyFlag: true, Integrations: []string{"maven"}}}, func(rc *agenticrc.Config) {
+				rc.Run.Proxy.Backend = agenticrc.BackendAgentic
+			}),
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			errLog := iostreamstest.StubErr(t)
+
+			// Act
+			_, err := newTestService(&fakeDocker{}, &fakeMicrosandbox{}).checkRuntime(tc.req, chooseRuntime(tc.req.Flags, tc.req.Project.Config))
+
+			// Assert
+			require.NoError(t, err)
+			assert.Empty(t, errLog.String())
+		})
+	}
 
 	t.Run("an unknown runtime is an error", func(t *testing.T) {
 		// Arrange

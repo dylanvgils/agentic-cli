@@ -167,7 +167,7 @@
             "integrations": {
               "type": "array",
               "items": { "type": "string", "enum": ["gradle", "maven"] },
-              "description": "Tools that ignore the proxy env vars, routed through the proxy with their own config: maven sets MAVEN_ARGS (needs the java base and Maven 3.9+), gradle sets GRADLE_OPTS. Docker runtime only; microsandbox ignores it. Accumulates across RC layers."
+              "description": "Tools that ignore the proxy env vars, routed through the proxy with their own config: maven sets MAVEN_ARGS (needs the java base and Maven 3.9+), gradle sets GRADLE_OPTS. On microsandbox only with backend \"agentic\"; the native backend ignores it with a warning. Accumulates across RC layers."
             },
             "credentials": {
               "type": "array",
