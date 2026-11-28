@@ -37,18 +37,25 @@ const (
 //   - NODE_EXTRA_CA_CERTS: Node and Bun (Claude Code, Copilot, OpenCode), which ignore the system bundle
 var ProxyTrustEnvNames = []string{"SSL_CERT_FILE", "CURL_CA_BUNDLE", "GIT_SSL_CAINFO", "REQUESTS_CA_BUNDLE", "NODE_EXTRA_CA_CERTS"}
 
+// proxyTrustVars are the values proxytrust.sh references.
+type proxyTrustVars struct {
+	ProxyCAEnv     string
+	SystemCABundle string
+	ProxyCABundle  string
+	TrustEnvNames  []string
+}
+
+// javaTrustVars are the values javatrust.sh references.
+type javaTrustVars struct {
+	ProxyCAEnv         string
+	MsbCA              string
+	TrustStore         string
+	TrustStorePassword string
+}
+
 // proxyTrustBlock is the entrypoint block that builds a CA bundle trusting ProxyCAEnvName and points ProxyTrustEnvNames at it.
 func proxyTrustBlock() df.Block {
-	lines := []string{
-		`if [[ -n "${` + ProxyCAEnvName + `:-}" ]]; then`,
-		`  { cat ` + systemCABundlePath + `; printf '\n%s\n' "$` + ProxyCAEnvName + `"; } > ` + proxyCABundlePath,
-	}
-	for _, name := range ProxyTrustEnvNames {
-		lines = append(lines, `  export `+name+`=`+proxyCABundlePath)
-	}
-	lines = append(lines, "  unset "+ProxyCAEnvName, "fi")
-
-	return df.Block{Comment: "Trust the egress proxy's CA for credential hosts", Lines: lines}
+	return scriptBlock("proxytrust.sh", defaultProxyTrustVars())
 }
 
 // trustBlocks are the entrypoint blocks that trust the proxy CA, adding Java's trust store only on the java extra.
@@ -62,37 +69,30 @@ func trustBlocks(img ImageInfo) []df.Block {
 // javaTrustBlock is the entrypoint block that points Java, which ignores the PEM bundle vars, at a copy of the JDK's
 // cacerts with the proxy and msb CAs added; it must run before proxyTrustBlock unsets ProxyCAEnvName.
 func javaTrustBlock() df.Block {
-	importCert := "keytool -importcert -noprompt -keystore " + javaTrustStorePath + " -storepass " + javaTrustStorePassword
-	options := "-Djavax.net.ssl.trustStore=" + javaTrustStorePath + " -Djavax.net.ssl.trustStorePassword=" + javaTrustStorePassword
-
-	return df.Block{
-		Comment: "Trust the proxy and msb CAs in Java, which ignores the PEM bundle vars",
-		Lines: []string{
-			// set -e doesn't apply inside a function called from if, so each step returns on failure.
-			"build_java_trust_store() {",
-			`  local keytool`,
-			`  keytool="$(readlink -f "$(command -v keytool)")" || return 1`,
-			`  cp "${keytool%/bin/keytool}/lib/security/cacerts" ` + javaTrustStorePath + ` || return 1`,
-			`  chmod u+w ` + javaTrustStorePath + ` || return 1`,
-			`  if [[ -n "${` + ProxyCAEnvName + `:-}" ]]; then`,
-			`    printf '%s\n' "$` + ProxyCAEnvName + `" | ` + importCert + ` -alias agentic-proxy > /dev/null 2>&1 || return 1`,
-			"  fi",
-			`  if [[ -f ` + msbCAPath + ` ]]; then`,
-			`    ` + importCert + ` -alias agentic-msb -file ` + msbCAPath + ` > /dev/null 2>&1 || return 1`,
-			"  fi",
-			"}",
-			`if [[ -n "${` + ProxyCAEnvName + `:-}" || -f ` + msbCAPath + ` ]]; then`,
-			"  if build_java_trust_store; then",
-			`    export JDK_JAVA_OPTIONS="` + options + `${JDK_JAVA_OPTIONS:+ $JDK_JAVA_OPTIONS}"`,
-			"  else",
-			`    echo "warning: Java won't trust the proxy CA" >&2`,
-			"  fi",
-			"fi",
-		},
-	}
+	return scriptBlock("javatrust.sh", defaultJavaTrustVars())
 }
 
 // proxyTrustLabel marks the image as running proxyTrustBlock; add it next to the entrypoint that does.
 func proxyTrustLabel() df.Label {
 	return df.Label{Key: ProxyTrustLabel, Value: "true"}
+}
+
+// defaultProxyTrustVars returns the proxyTrustVars the images bake in.
+func defaultProxyTrustVars() proxyTrustVars {
+	return proxyTrustVars{
+		ProxyCAEnv:     ProxyCAEnvName,
+		SystemCABundle: systemCABundlePath,
+		ProxyCABundle:  proxyCABundlePath,
+		TrustEnvNames:  ProxyTrustEnvNames,
+	}
+}
+
+// defaultJavaTrustVars returns the javaTrustVars the images bake in.
+func defaultJavaTrustVars() javaTrustVars {
+	return javaTrustVars{
+		ProxyCAEnv:         ProxyCAEnvName,
+		MsbCA:              msbCAPath,
+		TrustStore:         javaTrustStorePath,
+		TrustStorePassword: javaTrustStorePassword,
+	}
 }

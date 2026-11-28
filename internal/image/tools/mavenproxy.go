@@ -2,7 +2,6 @@ package tools
 
 import (
 	"encoding/xml"
-	"fmt"
 	"strings"
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
@@ -11,6 +10,14 @@ import (
 
 // mavenPortPlaceholder is the port in the settings template, as Maven can't read it from env.
 const mavenPortPlaceholder = "@AGENTIC_MAVEN_PROXY_PORT@"
+
+// mavenSettingsVars are the values mavensettings.sh references.
+type mavenSettingsVars struct {
+	PortEnv          string
+	PortPlaceholder  string
+	SettingsTemplate string
+	Settings         string
+}
 
 // mavenSettings is the part of Maven's settings.xml agentic sets.
 type mavenSettings struct {
@@ -65,23 +72,20 @@ func integrationBlocks(img ImageInfo) []df.Block {
 
 // mavenSettingsBlock renders the Maven settings with the proxy port and points Maven at them.
 func mavenSettingsBlock() df.Block {
-	return df.Block{
-		Comment: "Render the Maven proxy settings for the maven integration",
-		Lines: []string{
-			fmt.Sprintf(`if [[ -n "${%s:-}" && -f %s ]]; then`, sandbox.MavenProxyPortEnv, mavenSettingsTemplatePath),
-			fmt.Sprintf(`  sed "s/%s/${%s}/" %s > %s`,
-				mavenPortPlaceholder,
-				sandbox.MavenProxyPortEnv,
-				mavenSettingsTemplatePath,
-				mavenSettingsPath,
-			),
-			fmt.Sprintf(`  export MAVEN_ARGS="--global-settings %s${MAVEN_ARGS:+ $MAVEN_ARGS}"`, mavenSettingsPath),
-			"fi",
-		},
-	}
+	return scriptBlock("mavensettings.sh", defaultMavenSettingsVars())
 }
 
 // mavenEnvRef returns Maven's reference to env var name.
 func mavenEnvRef(name string) string {
 	return "${env." + name + "}"
+}
+
+// defaultMavenSettingsVars returns the mavenSettingsVars the images bake in.
+func defaultMavenSettingsVars() mavenSettingsVars {
+	return mavenSettingsVars{
+		PortEnv:          sandbox.MavenProxyPortEnv,
+		PortPlaceholder:  mavenPortPlaceholder,
+		SettingsTemplate: mavenSettingsTemplatePath,
+		Settings:         mavenSettingsPath,
+	}
 }

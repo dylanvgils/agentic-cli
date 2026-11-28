@@ -22,6 +22,11 @@ type installScript struct {
 	After       []df.Block // steps before the PATH check, e.g. moving the binary
 }
 
+// marketplacesVars are the values claude- and copilot-marketplaces.sh reference.
+type marketplacesVars struct {
+	Dir string
+}
+
 // aptInstallRun builds a standard apt update → install --no-install-recommends → cleanup Run block.
 func aptInstallRun(pkgs []string) df.Run {
 	return df.Run{Blocks: []df.Block{
@@ -108,4 +113,9 @@ func marketplaceMount(name, url string) string {
 		path.Join("$CONTAINER_HOME", marketplace.MarketplacesDirName, name),
 		sandbox.VolumeOptions{ReadOnly: true},
 	)
+}
+
+// defaultMarketplacesVars returns the marketplacesVars the images bake in.
+func defaultMarketplacesVars() marketplacesVars {
+	return marketplacesVars{Dir: marketplace.MarketplacesDirName}
 }
