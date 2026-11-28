@@ -10,7 +10,10 @@ func Test_validateRC(t *testing.T) {
 	t.Run("valid config passes", func(t *testing.T) {
 		// Arrange
 		rc := &Config{
-			Build:        Build{CustomInstalls: []CustomInstall{{Name: "helm", Run: []string{"true"}}}},
+			Build: Build{
+				AquaPackages:   []string{"example/tool@v1.0.0"},
+				CustomInstalls: []CustomInstall{{Name: "helm", Run: []string{"true"}}},
+			},
 			Run:          Run{Runtime: "docker"},
 			Marketplaces: []Marketplace{{Name: "acme", URL: "https://example.test/acme.git"}},
 		}
@@ -36,6 +39,11 @@ func Test_validateRC(t *testing.T) {
 			name: "invalid marketplace",
 			rc:   &Config{Marketplaces: []Marketplace{{Name: "acme"}}},
 			want: `marketplace "acme": url must not be empty`,
+		},
+		{
+			name: "invalid aqua package",
+			rc:   &Config{Build: Build{AquaPackages: []string{"example/tool"}}},
+			want: `invalid [build] aqua_packages entry "example/tool": must be <owner>/<name>@<version>`,
 		},
 		{
 			name: "invalid custom install",
@@ -401,6 +409,34 @@ func Test_isRemoteGitURL(t *testing.T) {
 			assert.False(t, ok, url)
 		}
 	})
+}
+
+func Test_validateAquaPackages(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		pkg     string
+		wantErr bool
+	}{
+		{name: "owner and name", pkg: "example/tool@v1.0.0"},
+		{name: "sub-package", pkg: "example/tools/cli@1.2.3-rc.1"},
+		{name: "no version", pkg: "example/tool", wantErr: true},
+		{name: "empty version", pkg: "example/tool@", wantErr: true},
+		{name: "no owner", pkg: "tool@v1.0.0", wantErr: true},
+		{name: "yaml injection", pkg: "example/tool@v1\n  - name: evil/x@v1", wantErr: true},
+		{name: "space", pkg: "example/tool@v1 latest", wantErr: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			err := validateAquaPackages([]string{tc.pkg})
+
+			// Assert
+			if tc.wantErr {
+				assert.Error(t, err)
+			} else {
+				assert.NoError(t, err)
+			}
+		})
+	}
 }
 
 func Test_validateCustomInstalls(t *testing.T) {

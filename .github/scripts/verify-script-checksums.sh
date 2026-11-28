@@ -3,38 +3,54 @@
 #
 # Two kinds of entries:
 #  - pinned: checksum of a specific pinned tool version's install script, at a
-#    version-scoped URL (currently just nvm) - only changes when this repo bumps
+#    version-scoped URL (nvm's install script) - only changes when this repo bumps
 #    that pinned version, so it's safe to check on every PR.
 #  - live: checksum of a stable installer URL's *current* content, not tied to any
 #    pinned tool version (claude/copilot/opencode) - can drift at any time
 #    upstream, so --pinned-only skips these; only the daily scheduled refresh
 #    workflow checks them, not per-PR CI.
 #
-# Usage: verify-install-checksums.sh [--fix] [--pinned-only] [path-to-versions.json] [path-to-checksums.json]
+# None of these are signed, so --fix trusts the current download. Signed releases have their own script.
+#
+# Usage: verify-script-checksums.sh [--fix] [--pinned-only] [path-to-versions.json] [path-to-checksums.json]
 set -euo pipefail
+
+# --- Variables ---
+
+FIX=false
+PINNED_ONLY=false
+status=0
+
+# --- Functions ---
+
+# Prints "<name>: <message>" to stderr.
+err() {
+  echo "$1: $2" >&2
+}
 
 # Checks one "<name> <url>" entry against checksums.json; --fix rewrites it in place.
 check_one() {
   local name="$1" url="$2"
+  local file="${TMP_DIR}/${name}"
   local expected actual
 
-  expected=$(jq -r --arg n "$name" '.[$n]' "$CHECKSUMS_FILE")
-  actual=$(curl -fsSL "$url" | sha256sum | cut -d' ' -f1)
-
-  if [[ -z "$actual" ]]; then
-    echo "$name: failed to fetch $url" >&2
+  if ! curl -fsSL "$url" -o "$file"; then
+    err "$name" "download failed: $url"
     return 1
   fi
 
+  expected=$(jq -r --arg n "$name" '.[$n]' "$CHECKSUMS_FILE")
+  actual=$(sha256sum "$file" | cut -d' ' -f1)
+
   if [[ "$actual" = "$expected" ]]; then
-    echo "$name checksum OK"
+    echo "$name: OK"
     return 0
   fi
 
   if [[ "$FIX" = false ]]; then
-    echo "$name checksum in $CHECKSUMS_FILE is stale"
-    echo "  expected: $expected"
-    echo "  actual:   $actual"
+    err "$name" "content changed at $url; run with --fix to update"
+    echo "  pinned:  $expected" >&2
+    echo "  current: $actual" >&2
     return 1
   fi
 
@@ -42,7 +58,7 @@ check_one() {
   tmp=$(mktemp)
   jq --arg n "$name" --arg c "$actual" '.[$n] = $c' "$CHECKSUMS_FILE" > "$tmp"
   mv "$tmp" "$CHECKSUMS_FILE"
-  echo "$name checksum updated to $actual"
+  echo "$name: updated $expected -> $actual"
 }
 
 # Runs check_one over a newline-separated "<name> <url>" list, tracking failures in $status.
@@ -54,10 +70,8 @@ run_checks() {
   done <<< "$entries"
 }
 
-# --- main ---
+# --- Main ---
 
-FIX=false
-PINNED_ONLY=false
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --fix) FIX=true; shift ;;
@@ -76,7 +90,9 @@ LIVE_ENTRIES="claude_install https://claude.ai/install.sh
 copilot_install https://gh.io/copilot-install
 opencode_install https://opencode.ai/v2/install"
 
-status=0
+TMP_DIR=$(mktemp -d)
+# shellcheck disable=SC2064 # must expand now, not when the trap fires
+trap "rm -rf '${TMP_DIR}'" EXIT
 
 run_checks "$PINNED_ENTRIES"
 [[ "$PINNED_ONLY" = true ]] || run_checks "$LIVE_ENTRIES"

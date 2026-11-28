@@ -24,6 +24,8 @@ var (
 type Versions struct {
 	Node             string `json:"node"`
 	Nvm              string `json:"nvm"`
+	Aqua             string `json:"aqua"`
+	AquaRegistry     string `json:"aqua_registry"`
 	Java             string `json:"java"`
 	Dotnet           string `json:"dotnet"`
 	Go               string `json:"go"`
@@ -36,6 +38,8 @@ type Versions struct {
 // Checksums holds integrity hashes for pinned artifacts that need verification.
 type Checksums struct {
 	Nvm             string `json:"nvm"`
+	AquaAmd64       string `json:"aqua_amd64"`
+	AquaArm64       string `json:"aqua_arm64"`
 	ClaudeInstall   string `json:"claude_install"`
 	CopilotInstall  string `json:"copilot_install"`
 	OpencodeInstall string `json:"opencode_install"`

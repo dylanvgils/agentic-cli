@@ -27,6 +27,11 @@ func TestBuildOptions_Overrides(t *testing.T) {
 			want: []string{"base: (none, exact)", "apt: (none, exact)"},
 		},
 		{
+			name: "aqua list",
+			opts: BuildOptions{AquaPackages: []string{"example/tool@v1.0.0"}},
+			want: []string{"aqua: example/tool@v1.0.0"},
+		},
+		{
 			name: "a list wins over exact",
 			opts: BuildOptions{BaseOverride: []string{"java"}, BaseExact: true},
 			want: []string{"base: java"},
@@ -82,6 +87,25 @@ func Test_composeStages(t *testing.T) {
 		assert.Equal(t, "java", stages[2].From.Image)
 		assert.Equal(t, "tool", stages[3].From.As)
 		assert.Equal(t, "custom-installs", stages[3].From.Image)
+	})
+
+	t.Run("aqua builds from base and its copy stage goes after extras before custom installs", func(t *testing.T) {
+		// Arrange
+		opts := BuildOptions{
+			AquaPackages:   []string{"example/tool@v1.0.0"},
+			CustomInstalls: []agenticrc.CustomInstall{{Name: "helm", Run: []string{"true"}}},
+		}
+
+		// Act
+		stages, err := composeStages("claude", []string{"java"}, opts)
+
+		// Assert
+		require.NoError(t, err)
+		require.Len(t, stages, 6)
+		assert.Equal(t, dockerfile.From{Image: "base", As: "aqua"}, stages[2].From)
+		assert.Equal(t, dockerfile.From{Image: "java", As: "aqua-packages"}, stages[3].From)
+		assert.Equal(t, dockerfile.From{Image: "aqua-packages", As: "custom-installs"}, stages[4].From)
+		assert.Equal(t, "custom-installs", stages[5].From.Image)
 	})
 
 	t.Run("custom installs stage inserted directly after base when no extras", func(t *testing.T) {

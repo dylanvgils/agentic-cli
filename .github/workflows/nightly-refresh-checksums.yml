@@ -18,6 +18,9 @@ jobs:
         with:
           persist-credentials: false
 
+      # Verifies the aqua release signature before its checksums are updated
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
       - name: Refresh installer script checksums
         run: make fix-checksums-all
 

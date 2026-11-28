@@ -19,6 +19,9 @@ var validRCEntryName = regexp.MustCompile(`^[a-zA-Z0-9._-]+$`)
 // the path can't start with ':' so ext::/fd:: transports aren't either.
 var scpGitURL = regexp.MustCompile(`^([^@/\s]+@)?[^@/:\s]{2,}:[^:\s]\S*$`)
 
+// validAquaPackage matches a pinned aqua registry package: <owner>/<name>[/<sub>...]@<version>.
+var validAquaPackage = regexp.MustCompile(`^[a-zA-Z0-9._-]+(/[a-zA-Z0-9._-]+)+@[a-zA-Z0-9._+-]+$`)
+
 // validMemory matches a docker memory size: a number with an optional b, k, m or g unit.
 var validMemory = regexp.MustCompile(`^[0-9]+[bkmgBKMG]?$`)
 
@@ -40,6 +43,10 @@ func validateRC(rc *Config) error {
 		if err := validateMarketplace(marketplace); err != nil {
 			return err
 		}
+	}
+
+	if err := validateAquaPackages(rc.Build.AquaPackages); err != nil {
+		return err
 	}
 
 	return validateCustomInstalls(rc.Build.CustomInstalls)
@@ -184,6 +191,16 @@ func isRemoteGitURL(url string) bool {
 		return strings.HasPrefix(url, "https://") || strings.HasPrefix(url, "ssh://")
 	}
 	return scpGitURL.MatchString(url)
+}
+
+// validateAquaPackages refuses an aqua package that isn't <owner>/<name>@<version>, so every package is pinned.
+func validateAquaPackages(packages []string) error {
+	for _, pkg := range packages {
+		if !validAquaPackage.MatchString(pkg) {
+			return fmt.Errorf("invalid [build] aqua_packages entry %q: must be <owner>/<name>@<version>", pkg)
+		}
+	}
+	return nil
 }
 
 // validateCustomInstalls checks each [[build.custom_installs]] entry and that names are unique within the layer.

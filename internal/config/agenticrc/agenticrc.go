@@ -31,6 +31,7 @@ const (
 type Build struct {
 	Bases          []string          `toml:"bases"`
 	AptPackages    []string          `toml:"apt_packages"`
+	AquaPackages   []string          `toml:"aqua_packages"`
 	Versions       map[string]string `toml:"versions"`
 	CustomInstalls []CustomInstall   `toml:"custom_installs"`
 }

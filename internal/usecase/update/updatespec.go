@@ -236,6 +236,7 @@ func applyPullThrottle(opts tools.BuildOptions, info *docker.ImageInfo, pullExpl
 func recoverOpts(home string, info *docker.ImageInfo, opts tools.BuildOptions) tools.BuildOptions {
 	opts.BaseOverride = docker.RecoveredBaseOverride(info, opts)
 	opts.AptPackages, _ = docker.RecoveredAptPackages(info, opts)
+	opts.AquaPackages = docker.RecoverList(info.Aqua)
 	opts.CustomInstalls = recoverCustomInstalls(home, info, opts.CustomInstalls)
 	return opts
 }

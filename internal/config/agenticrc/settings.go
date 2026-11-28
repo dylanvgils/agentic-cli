@@ -46,6 +46,7 @@ func (c *Config) GuardedSettings() []GuardedSetting {
 		{"namespace", c.Namespace},
 		{"docker_context", c.DockerContext},
 		{"marketplaces", c.Marketplaces},
+		{"build.aqua_packages", c.Build.AquaPackages},
 		{"build.custom_installs", c.Build.CustomInstalls},
 		{"run.mounts", c.Run.Mounts},
 		{"run.env", c.Run.Env},

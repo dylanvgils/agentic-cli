@@ -76,22 +76,24 @@ audit:
 audit-json:
 	@$(GOVULNCHECK) -format json ./...
 
-# Pinned checksums only (nvm and msb) - safe to run on every PR, since these
-# only change when this repo bumps the pinned version itself.
+# Pinned checksums only (nvm and aqua) - safe to run on every PR, since these
+# only change when this repo bumps the pinned version itself. Fixing aqua's needs cosign.
 verify-checksums:
-	.github/scripts/verify-install-checksums.sh --pinned-only
+	.github/scripts/verify-script-checksums.sh --pinned-only
 
 fix-checksums:
-	.github/scripts/verify-install-checksums.sh --fix --pinned-only
+	.github/scripts/verify-script-checksums.sh --fix --pinned-only
+	.github/scripts/update-aqua-checksums.sh
 
 # All checksums, including installer scripts (claude/copilot/opencode) that track a
 # stable "latest" URL and can drift upstream at any time - used by the daily
 # scheduled refresh workflow, not per-PR CI.
 verify-checksums-all:
-	.github/scripts/verify-install-checksums.sh
+	.github/scripts/verify-script-checksums.sh
 
 fix-checksums-all:
-	.github/scripts/verify-install-checksums.sh --fix
+	.github/scripts/verify-script-checksums.sh --fix
+	.github/scripts/update-aqua-checksums.sh
 
 clean:
 	rm -rf bin/ $(BUILD_DIR)

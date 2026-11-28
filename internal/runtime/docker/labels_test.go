@@ -88,7 +88,7 @@ func TestRecoverVersionArgs(t *testing.T) {
 	}
 }
 
-func TestRecoverApt(t *testing.T) {
+func TestRecoverList(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		label string
@@ -100,7 +100,7 @@ func TestRecoverApt(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			result := RecoverApt(tc.label)
+			result := RecoverList(tc.label)
 
 			// Assert
 			assert.Equal(t, tc.want, result)
@@ -210,6 +210,7 @@ func TestImageLabelPairs(t *testing.T) {
 		LabelBase,
 		LabelVersionArgs,
 		LabelApt,
+		LabelAqua,
 		LabelCustomInstalls,
 		LabelCustomInstallsHash,
 		LabelBuilt,

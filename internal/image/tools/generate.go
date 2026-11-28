@@ -22,6 +22,7 @@ type BuildOptions struct {
 	Versions            map[string]string         // layer name → version override, e.g. {"node": "22", "java": "21"}
 	AptPackages         []string                  // additional apt packages to install in the base stage
 	AptExact            bool                      // true when set via --apt-exact: AptPackages is authoritative even if empty, skips rc.Build.AptPackages and per-image label recovery
+	AquaPackages        []string                  // pinned aqua registry packages, installed after any --base extras and before CustomInstalls
 	VerifyApt           bool                      // run pre-build apt-cache check for AptPackages
 	Registry            string                    // registry prefix for base images (e.g. "myregistry.example.com")
 	CustomInstalls      []agenticrc.CustomInstall // non-apt tools installed via arbitrary shell commands, applied after any --base extras
@@ -40,6 +41,9 @@ func (o BuildOptions) Overrides() []string {
 		lines = append(lines, "apt: "+strings.Join(o.AptPackages, ", "))
 	} else if o.AptExact {
 		lines = append(lines, "apt: (none, exact)")
+	}
+	if len(o.AquaPackages) > 0 {
+		lines = append(lines, "aqua: "+strings.Join(o.AquaPackages, ", "))
 	}
 	return lines
 }
@@ -65,6 +69,12 @@ func composeStages(tool string, extras []string, opts BuildOptions) ([]dockerfil
 
 	stages := []dockerfile.Stage{base}
 	stages = append(stages, extraList...)
+
+	if len(opts.AquaPackages) > 0 {
+		copyStage := aquaPackagesStage(prev)
+		stages = append(stages, aquaStage(base.From.As, opts.AquaPackages), copyStage)
+		prev = copyStage.From.As
+	}
 
 	if len(opts.CustomInstalls) > 0 {
 		customStage := customInstallsStage(prev, opts.CustomInstalls)

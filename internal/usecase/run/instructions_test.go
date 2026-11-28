@@ -35,6 +35,7 @@ func Test_Service_buildInstructions(t *testing.T) {
 			return &docker.ImageInfo{
 				Base:           "node@24.2.0,java@21.0.1",
 				Apt:            "make,gcc",
+				Aqua:           "example/tool@v1.0.0",
 				CustomInstalls: "helm",
 				ContainerHome:  "/home/agent",
 			}, nil
