@@ -3,9 +3,9 @@
 #
 # Two kinds of entries:
 #  - pinned: checksum of a specific pinned tool version's install script, at a
-#    version-scoped URL (nvm's install script) - only changes when this repo bumps
-#    that pinned version, so it's safe to check on every PR. --fix skips these
-#    (update-nvm-checksum.sh pins nvm).
+#    version-scoped URL (nvm's install script, aqua's tarballs) - only changes when this
+#    repo bumps that pinned version, so it's safe to check on every PR. --fix skips
+#    these (the update-*-checksum(s).sh scripts pin them).
 #  - live: checksum of a stable installer URL's *current* content, not tied to any
 #    pinned tool version (claude/copilot/opencode) - can drift at any time
 #    upstream, so --pinned-only skips these; only the daily scheduled refresh
@@ -85,8 +85,12 @@ VERSIONS_FILE="${1:-internal/image/tools/versions.json}"
 CHECKSUMS_FILE="${2:-internal/image/tools/checksums.json}"
 
 NVM_VERSION=$(jq -r '.nvm' "$VERSIONS_FILE")
+AQUA_VERSION=$(jq -r '.aqua' "$VERSIONS_FILE")
+AQUA_RELEASE="https://github.com/aquaproj/aqua/releases/download/v${AQUA_VERSION}"
 
-PINNED_ENTRIES="nvm https://raw.githubusercontent.com/nvm-sh/nvm/v${NVM_VERSION}/install.sh"
+PINNED_ENTRIES="nvm https://raw.githubusercontent.com/nvm-sh/nvm/v${NVM_VERSION}/install.sh
+aqua_amd64 ${AQUA_RELEASE}/aqua_linux_amd64.tar.gz
+aqua_arm64 ${AQUA_RELEASE}/aqua_linux_arm64.tar.gz"
 LIVE_ENTRIES="claude_install https://claude.ai/install.sh
 copilot_install https://gh.io/copilot-install
 opencode_install https://opencode.ai/v2/install"
