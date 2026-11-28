@@ -26,7 +26,7 @@ jobs:
           ref: ${{ github.head_ref }}
           fetch-depth: 0
 
-      # Verifies the aqua release signature before its checksums are updated
+      # Verifies the aqua and nvm release signatures before their checksums are updated
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
 
       - name: Update checksums

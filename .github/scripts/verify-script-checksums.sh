@@ -4,13 +4,14 @@
 # Two kinds of entries:
 #  - pinned: checksum of a specific pinned tool version's install script, at a
 #    version-scoped URL (nvm's install script) - only changes when this repo bumps
-#    that pinned version, so it's safe to check on every PR.
+#    that pinned version, so it's safe to check on every PR. --fix skips these
+#    (update-nvm-checksum.sh pins nvm).
 #  - live: checksum of a stable installer URL's *current* content, not tied to any
 #    pinned tool version (claude/copilot/opencode) - can drift at any time
 #    upstream, so --pinned-only skips these; only the daily scheduled refresh
 #    workflow checks them, not per-PR CI.
 #
-# None of these are signed, so --fix trusts the current download. Signed releases have their own script.
+# The live installers aren't signed, so --fix trusts their current download.
 #
 # Usage: verify-script-checksums.sh [--fix] [--pinned-only] [path-to-versions.json] [path-to-checksums.json]
 set -euo pipefail
@@ -48,7 +49,7 @@ check_one() {
   fi
 
   if [[ "$FIX" = false ]]; then
-    err "$name" "content changed at $url; run with --fix to update"
+    err "$name" "content changed at $url; run make fix-checksums-all to update"
     echo "  pinned:  $expected" >&2
     echo "  current: $actual" >&2
     return 1
@@ -94,7 +95,7 @@ TMP_DIR=$(mktemp -d)
 # shellcheck disable=SC2064 # must expand now, not when the trap fires
 trap "rm -rf '${TMP_DIR}'" EXIT
 
-run_checks "$PINNED_ENTRIES"
+[[ "$FIX" = true ]] || run_checks "$PINNED_ENTRIES"
 [[ "$PINNED_ONLY" = true ]] || run_checks "$LIVE_ENTRIES"
 
 exit "$status"
