@@ -39,25 +39,17 @@ var ProxyTrustEnvNames = []string{"SSL_CERT_FILE", "CURL_CA_BUNDLE", "GIT_SSL_CA
 
 // proxyTrustVars are the values proxytrust.sh references.
 type proxyTrustVars struct {
-	// ProxyCAEnv is the env var carrying the proxy CA PEM.
-	ProxyCAEnv string
-	// SystemCABundle is the Debian trust bundle the proxy CA is appended to.
+	ProxyCAEnv     string
 	SystemCABundle string
-	// ProxyCABundle is the bundle the script writes.
-	ProxyCABundle string
-	// TrustEnvNames are the vars pointed at ProxyCABundle.
-	TrustEnvNames []string
+	ProxyCABundle  string
+	TrustEnvNames  []string
 }
 
 // javaTrustVars are the values javatrust.sh references.
 type javaTrustVars struct {
-	// ProxyCAEnv is the env var carrying the proxy CA PEM.
-	ProxyCAEnv string
-	// MsbCA is msb's TLS inspection CA in the guest.
-	MsbCA string
-	// TrustStore is the cacerts copy the CAs are added to.
-	TrustStore string
-	// TrustStorePassword is TrustStore's password.
+	ProxyCAEnv         string
+	MsbCA              string
+	TrustStore         string
 	TrustStorePassword string
 }
 

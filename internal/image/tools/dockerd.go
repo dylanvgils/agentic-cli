@@ -25,12 +25,9 @@ const (
 
 // dockerdEntrypointVars are the values dockerd-entrypoint.sh references.
 type dockerdEntrypointVars struct {
-	// Entrypoint is the tool's entrypoint the script execs.
 	Entrypoint string
-	// HostAlias is the host's name in a microsandbox guest.
-	HostAlias string
-	// ConfigDir is the DOCKER_CONFIG the proxy config is written to.
-	ConfigDir string
+	HostAlias  string
+	ConfigDir  string
 }
 
 // DockerdImage returns the name of the dockerd image derived from the tool image.

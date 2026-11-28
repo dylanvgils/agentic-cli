@@ -13,14 +13,10 @@ const mavenPortPlaceholder = "@AGENTIC_MAVEN_PROXY_PORT@"
 
 // mavenSettingsVars are the values mavensettings.sh references.
 type mavenSettingsVars struct {
-	// PortEnv is the env var with the proxy port for Maven.
-	PortEnv string
-	// PortPlaceholder is the token in SettingsTemplate replaced with the port.
-	PortPlaceholder string
-	// SettingsTemplate is the baked-in Maven settings template.
+	PortEnv          string
+	PortPlaceholder  string
 	SettingsTemplate string
-	// Settings is where the template is rendered.
-	Settings string
+	Settings         string
 }
 
 // mavenSettings is the part of Maven's settings.xml agentic sets.

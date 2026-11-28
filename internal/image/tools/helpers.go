@@ -24,7 +24,6 @@ type installScript struct {
 
 // marketplacesVars are the values claude- and copilot-marketplaces.sh reference.
 type marketplacesVars struct {
-	// Dir is the marketplaces dir under $HOME.
 	Dir string
 }
 
