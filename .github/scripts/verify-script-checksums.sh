@@ -1,17 +1,6 @@
 #!/usr/bin/env bash
-# Verifies (or fixes) installer-script checksums in internal/image/tools/checksums.json.
-#
-# Two kinds of entries:
-#  - pinned: checksum of a specific pinned tool version's install script, at a
-#    version-scoped URL (nvm's install script, aqua's tarballs) - only changes when this
-#    repo bumps that pinned version, so it's safe to check on every PR. --fix skips
-#    these (update-signed-checksums.sh pins them).
-#  - live: checksum of a stable installer URL's *current* content, not tied to any
-#    pinned tool version (claude/copilot/opencode) - can drift at any time
-#    upstream, so --pinned-only skips these; only the daily scheduled refresh
-#    workflow checks them, not per-PR CI.
-#
-# The live installers aren't signed, so --fix trusts their current download.
+# Verifies (or fixes) download checksums in internal/image/tools/checksums.json.
+# --pinned-only skips the live entries; --fix only fixes them.
 #
 # Usage: verify-script-checksums.sh [--fix] [--pinned-only] [path-to-versions.json] [path-to-checksums.json]
 set -euo pipefail
@@ -88,9 +77,14 @@ NVM_VERSION=$(jq -r '.nvm' "$VERSIONS_FILE")
 AQUA_VERSION=$(jq -r '.aqua' "$VERSIONS_FILE")
 AQUA_RELEASE="https://github.com/aquaproj/aqua/releases/download/v${AQUA_VERSION}"
 
+# Pinned "<checksums.json key> <url>" lines: version-scoped URLs that only change with versions.json.
+# update-signed-checksums.sh pins them, so --fix skips them.
 PINNED_ENTRIES="nvm https://raw.githubusercontent.com/nvm-sh/nvm/v${NVM_VERSION}/install.sh
 aqua_amd64 ${AQUA_RELEASE}/aqua_linux_amd64.tar.gz
 aqua_arm64 ${AQUA_RELEASE}/aqua_linux_arm64.tar.gz"
+
+# Live "<checksums.json key> <url>" lines: unversioned installer URLs that can change upstream any time.
+# They aren't signed, so --fix trusts the current download.
 LIVE_ENTRIES="claude_install https://claude.ai/install.sh
 copilot_install https://gh.io/copilot-install
 opencode_install https://opencode.ai/v2/install"

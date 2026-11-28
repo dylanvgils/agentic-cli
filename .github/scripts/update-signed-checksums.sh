@@ -22,6 +22,15 @@ pin() {
   echo "$1: $2"
 }
 
+# Runs a command, printing its output only when it fails (cosign warns on every expected run).
+quiet() {
+  local output
+  if ! output=$("$@" 2>&1); then
+    echo "$output" >&2
+    return 1
+  fi
+}
+
 # nvm: install.sh at the commit of the tag that GitHub's release attestation signs.
 update_nvm() {
   local tag tag_sha commit
@@ -34,8 +43,8 @@ update_nvm() {
 
   # GitHub's own Sigstore instance: no SCT, tlog or OIDC issuer; its TUF root comes over HTTPS.
   curl -fsSL https://tuf-repo.github.com/1.root.json -o "${TMP_DIR}/root.json"
-  TUF_ROOT="${TMP_DIR}/tuf" cosign initialize --mirror https://tuf-repo.github.com --root "${TMP_DIR}/root.json"
-  cosign verify-blob-attestation \
+  TUF_ROOT="${TMP_DIR}/tuf" quiet cosign initialize --mirror https://tuf-repo.github.com --root "${TMP_DIR}/root.json"
+  quiet cosign verify-blob-attestation \
     --bundle "$bundle" \
     --digest "$tag_sha" \
     --digestAlg sha1 \
@@ -51,6 +60,7 @@ update_nvm() {
     echo "nvm: attestation is not for nvm-sh/nvm@${tag}; checksums not updated" >&2
     exit 1
   fi
+  echo "nvm: release attestation of ${tag} verified"
 
   commit=$(curl -fsSL "${api}/git/tags/${tag_sha}" | jq -r '.object.sha')
   curl -fsSL "https://raw.githubusercontent.com/nvm-sh/nvm/${commit}/install.sh" -o "${TMP_DIR}/install.sh"
@@ -68,13 +78,14 @@ update_aqua() {
   curl -fsSL "${release}/${name}" -o "$file"
   curl -fsSL "${release}/${name}.sigstore.json" -o "${file}.sigstore.json"
   # Signer is a reusable workflow, so the repo and tag are pinned too.
-  cosign verify-blob \
+  quiet cosign verify-blob \
     --bundle "${file}.sigstore.json" \
     --certificate-identity-regexp '^https://github\.com/suzuki-shunsuke/go-release-workflow/\.github/workflows/release\.yaml@' \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com \
     --certificate-github-workflow-repository aquaproj/aqua \
     --certificate-github-workflow-ref "refs/tags/v${version}" \
     "$file"
+  echo "aqua: signature of ${name} verified"
 
   pin aqua_amd64 "$(awk '$2 == "aqua_linux_amd64.tar.gz" {print $1}' "$file")"
   pin aqua_arm64 "$(awk '$2 == "aqua_linux_arm64.tar.gz" {print $1}' "$file")"
