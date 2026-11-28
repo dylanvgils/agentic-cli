@@ -5,7 +5,7 @@
 #  - pinned: checksum of a specific pinned tool version's install script, at a
 #    version-scoped URL (nvm's install script, aqua's tarballs) - only changes when this
 #    repo bumps that pinned version, so it's safe to check on every PR. --fix skips
-#    these (the update-*-checksum(s).sh scripts pin them).
+#    these (update-signed-checksums.sh pins them).
 #  - live: checksum of a stable installer URL's *current* content, not tied to any
 #    pinned tool version (claude/copilot/opencode) - can drift at any time
 #    upstream, so --pinned-only skips these; only the daily scheduled refresh

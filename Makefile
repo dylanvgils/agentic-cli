@@ -82,8 +82,7 @@ verify-checksums:
 	.github/scripts/verify-script-checksums.sh --pinned-only
 
 fix-checksums:
-	.github/scripts/update-nvm-checksum.sh
-	.github/scripts/update-aqua-checksums.sh
+	.github/scripts/update-signed-checksums.sh
 
 # All checksums, including installer scripts (claude/copilot/opencode) that track a
 # stable "latest" URL and can drift upstream at any time - used by the daily
@@ -93,8 +92,7 @@ verify-checksums-all:
 
 fix-checksums-all:
 	.github/scripts/verify-script-checksums.sh --fix
-	.github/scripts/update-nvm-checksum.sh
-	.github/scripts/update-aqua-checksums.sh
+	.github/scripts/update-signed-checksums.sh
 
 clean:
 	rm -rf bin/ $(BUILD_DIR)
