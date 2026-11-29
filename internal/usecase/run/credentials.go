@@ -41,8 +41,11 @@ func resolveCredentials(approved approvedConfig, toolHome string) ([]credentials
 	if err != nil {
 		return nil, fmt.Errorf("load credential approvals: %w", err)
 	}
+
+	isCredentials := func(s agenticrc.GuardedSetting) bool { return s.Key == agenticrc.CredentialsSetting }
 	for _, layer := range approved.layers {
-		if slices.ContainsFunc(layer.ChangedSettings(state.ApprovedHashes(layer.Path), agenticrc.PhaseRun), func(s agenticrc.GuardedSetting) bool { return s.Key == agenticrc.CredentialsSetting }) {
+		changed := layer.ChangedSettings(state.ApprovedHashes(layer.Path), agenticrc.PhaseRun)
+		if slices.ContainsFunc(changed, isCredentials) {
 			return nil, fmt.Errorf("proxy credentials in %s are new or changed and not approved", layer.Path)
 		}
 	}
