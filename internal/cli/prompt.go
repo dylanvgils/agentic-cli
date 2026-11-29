@@ -12,7 +12,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/infra/pager"
 )
 
-// ttyPrompter asks the user on the terminal; without one it refuses with a hint on how to approve instead.
+// ttyPrompter asks on the terminal; without one it refuses with a hint.
 type ttyPrompter struct {
 	terminal bool
 }
@@ -36,7 +36,7 @@ func (p ttyPrompter) TrustDir(dir string) error {
 	return nil
 }
 
-// ApproveSettings pages a layer's changed guarded settings and errors unless the user approves them.
+// ApproveSettings pages a layer's changed settings and errors unless approved.
 func (p ttyPrompter) ApproveSettings(layer agenticrc.Layer, changed []agenticrc.GuardedSetting) error {
 	if !p.terminal {
 		return fmt.Errorf("settings in %s that reach outside the container or into its image changed (%s); run interactively to approve them", layer.Path, settingKeys(changed))
@@ -69,7 +69,7 @@ func (p ttyPrompter) ApproveSettings(layer agenticrc.Layer, changed []agenticrc.
 	return nil
 }
 
-// OfferToolUpdate announces an available tool update and, on a terminal, asks whether to apply it now; otherwise it just suggests `agentic update <tool>`.
+// OfferToolUpdate asks whether to apply a tool update; without a terminal it suggests `agentic update <tool>`.
 func (p ttyPrompter) OfferToolUpdate(tool, installed, latest string) bool {
 	if !p.terminal {
 		logging.Infof("%s update available: %s (current: %s) - run: agentic update %s", tool, latest, installed, tool)
@@ -80,7 +80,7 @@ func (p ttyPrompter) OfferToolUpdate(tool, installed, latest string) bool {
 	return confirmed()
 }
 
-// OfferUpgrade announces a newer agentic release and, on a terminal, asks whether to upgrade now; otherwise it just suggests `agentic upgrade`.
+// OfferUpgrade asks whether to upgrade agentic; without a terminal it suggests `agentic upgrade`.
 func (p ttyPrompter) OfferUpgrade(installed, latest string) bool {
 	if !p.terminal {
 		logging.Infof("new release available: %s (current: %s) - run: agentic upgrade", latest, installed)
@@ -117,7 +117,7 @@ func showLine(log *logging.Logger, line valueLine) {
 	}
 }
 
-// confirmed reads one line from iostreams.Default().In and reports whether it is y or Y.
+// confirmed reports whether the next input line is y or Y.
 func confirmed() bool {
 	// Read byte by byte so a later prompt still gets its own line
 	var line []byte

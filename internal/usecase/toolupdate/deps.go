@@ -13,3 +13,8 @@ type Docker interface {
 type Upstream interface {
 	LatestToolVersion(tool, installedLabel string) (latest string, newer bool, ok bool)
 }
+
+// Prompter offers a tool update and reports whether to apply it.
+type Prompter interface {
+	OfferToolUpdate(tool, installed, latest string) bool
+}

@@ -64,7 +64,7 @@ func TestService_Resolve(t *testing.T) {
 			PullExplicit: true,
 			Project:      agenticrc.Project{Config: &agenticrc.Config{}},
 		}
-		plan, err := newTestService(t, d, &fakeUpstream{}).Resolve(req, &fakePrompter{})
+		plan, err := newTestService(t, d, &fakeUpstream{}).Resolve(req, &fakeApprover{})
 
 		// Assert
 		require.NoError(t, err)
@@ -81,7 +81,7 @@ func TestService_Resolve(t *testing.T) {
 		}
 
 		// Act
-		plan, err := newTestService(t, &fakeDocker{}, &fakeUpstream{}).Resolve(req, &fakePrompter{})
+		plan, err := newTestService(t, &fakeDocker{}, &fakeUpstream{}).Resolve(req, &fakeApprover{})
 
 		// Assert
 		require.NoError(t, err)
@@ -99,7 +99,7 @@ func TestService_Resolve(t *testing.T) {
 		}
 
 		// Act
-		_, err := newTestService(t, &fakeDocker{}, &fakeUpstream{}).Resolve(req, refusingPrompter())
+		_, err := newTestService(t, &fakeDocker{}, &fakeUpstream{}).Resolve(req, refusingApprover())
 
 		// Assert
 		require.EqualError(t, err, "settings not approved")
@@ -124,7 +124,7 @@ func TestService_Resolve(t *testing.T) {
 		}
 
 		// Act
-		_, err := newTestService(t, d, &fakeUpstream{}).Resolve(req, refusingPrompter())
+		_, err := newTestService(t, d, &fakeUpstream{}).Resolve(req, refusingApprover())
 
 		// Assert
 		require.EqualError(t, err, "settings not approved", "the unknown tool's image name is never derived")
@@ -414,7 +414,7 @@ func TestService_ApplyRecovered(t *testing.T) {
 		// Act
 		var err error
 		iostreamstest.CaptureErr(t, func() {
-			err = New(d, &fakeUpstream{}, home).ApplyRecovered("claude", "agentic-claude", project, &fakePrompter{})
+			err = New(d, &fakeUpstream{}, home).ApplyRecovered("claude", "agentic-claude", project, &fakeApprover{})
 		})
 
 		// Assert
@@ -431,7 +431,7 @@ func TestService_ApplyRecovered(t *testing.T) {
 		// Act
 		var err error
 		iostreamstest.CaptureErr(t, func() {
-			err = newTestService(t, d, &fakeUpstream{}).ApplyRecovered("claude", "agentic-claude", project, &fakePrompter{})
+			err = newTestService(t, d, &fakeUpstream{}).ApplyRecovered("claude", "agentic-claude", project, &fakeApprover{})
 		})
 
 		// Assert
@@ -448,7 +448,7 @@ func TestService_ApplyRecovered(t *testing.T) {
 		// Act
 		var err error
 		iostreamstest.CaptureErr(t, func() {
-			err = newTestService(t, d, &fakeUpstream{}).ApplyRecovered("claude", "agentic-claude", project, &fakePrompter{})
+			err = newTestService(t, d, &fakeUpstream{}).ApplyRecovered("claude", "agentic-claude", project, &fakeApprover{})
 		})
 
 		// Assert
@@ -463,7 +463,7 @@ func TestService_ApplyRecovered(t *testing.T) {
 		refused := agenticrc.Project{Layers: []agenticrc.Layer{layer}, Config: layer.Config}
 
 		// Act
-		err := newTestService(t, d, &fakeUpstream{}).ApplyRecovered("claude", "agentic-claude", refused, refusingPrompter())
+		err := newTestService(t, d, &fakeUpstream{}).ApplyRecovered("claude", "agentic-claude", refused, refusingApprover())
 
 		// Assert
 		require.EqualError(t, err, "settings not approved")

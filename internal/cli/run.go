@@ -59,7 +59,7 @@ func (u toolUpdates) Offer(req run.ToolUpdate, prompter run.Prompter) error {
 		Tool:  req.Tool,
 		Image: req.Image,
 	}
-	return toolupdate.New(u.docker, u.upstream).Check(check, prompter.OfferToolUpdate, apply)
+	return toolupdate.New(u.docker, u.upstream).Check(check, prompter, apply)
 }
 
 func init() {

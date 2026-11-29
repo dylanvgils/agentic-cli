@@ -11,7 +11,7 @@ import (
 )
 
 func TestCheckContextTrust(t *testing.T) {
-	// contextOf returns approved's docker_context, empty when nothing was approved
+	// contextOf returns approved's docker_context, if any
 	contextOf := func(approved Approved) string {
 		if approved.Config() == nil {
 			return ""
@@ -67,13 +67,10 @@ func TestCheckContextTrust(t *testing.T) {
 			rc := &agenticrc.Config{DockerContext: tc.dockerContext}
 			layer := agenticrc.Layer{Path: filepath.Join(layerDir, ".agenticrc.toml"), Config: rc}
 			project := agenticrc.Project{WorkDir: dir, Layers: []agenticrc.Layer{layer}, Config: rc}
-			var trustAsked []string
-			var settingsAsked [][]string
-			trustDir := recordTrust(&trustAsked, tc.trustErr)
-			approve := recordApprove(&settingsAsked, tc.approveErr)
+			approver := &fakeApprover{trustErr: tc.trustErr, approveErr: tc.approveErr}
 
 			// Act
-			approved, err := CheckContextTrust(project, t.TempDir(), tc.trustFlag, trustDir, approve)
+			approved, err := CheckContextTrust(project, t.TempDir(), tc.trustFlag, approver)
 
 			// Assert
 			if tc.wantErr != "" {
@@ -82,8 +79,8 @@ func TestCheckContextTrust(t *testing.T) {
 				require.NoError(t, err)
 				assert.Equal(t, tc.wantContext, contextOf(approved))
 			}
-			assert.Equal(t, tc.wantTrust, len(trustAsked) == 1, "asked to trust the dir")
-			assert.Equal(t, tc.wantSettings, settingsAsked)
+			assert.Equal(t, tc.wantTrust, len(approver.trustAsked) == 1, "asked to trust the dir")
+			assert.Equal(t, tc.wantSettings, approver.settingsAsked)
 		})
 	}
 }
@@ -128,10 +125,10 @@ func TestCheckTrust(t *testing.T) {
 			if tc.trusted {
 				require.NoError(t, (&State{}).Trust(dir, toolHome))
 			}
-			var trustAsked []string
+			truster := &fakeApprover{trustErr: tc.trustErr}
 
 			// Act
-			err = CheckTrust(dir, toolHome, tc.trustFlag, recordTrust(&trustAsked, tc.trustErr))
+			err = CheckTrust(dir, toolHome, tc.trustFlag, truster)
 
 			// Assert
 			if tc.wantErr != "" {
@@ -139,7 +136,7 @@ func TestCheckTrust(t *testing.T) {
 			} else {
 				require.NoError(t, err)
 			}
-			assert.Equal(t, tc.wantAsked, len(trustAsked) == 1, "asked to trust the dir")
+			assert.Equal(t, tc.wantAsked, len(truster.trustAsked) == 1, "asked to trust the dir")
 			state, err := LoadState(toolHome)
 			require.NoError(t, err)
 			assert.Equal(t, tc.wantTrusted, state.IsTrusted(dir))

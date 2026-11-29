@@ -66,9 +66,9 @@ func New(d Docker, u Upstream, home string) *Service {
 	return &Service{docker: d, upstream: u, home: home}
 }
 
-// Resolve returns the plan for req's scope once prompter approved changed build settings.
-func (s *Service) Resolve(req Request, prompter Prompter) (Plan, error) {
-	approved, err := agentichome.CheckSettings(req.Project, s.home, agenticrc.PhaseBuild, prompter.ApproveSettings)
+// Resolve returns the plan for req's scope once approver approved changed build settings.
+func (s *Service) Resolve(req Request, approver agentichome.SettingsApprover) (Plan, error) {
+	approved, err := agentichome.CheckSettings(req.Project, s.home, agenticrc.PhaseBuild, approver)
 	if err != nil {
 		return Plan{}, err
 	}
@@ -118,10 +118,10 @@ func (s *Service) Apply(plan Plan) error {
 	return nil
 }
 
-// ApplyRecovered rebuilds image with its recovered options once prompter approved changed build settings; it applies
+// ApplyRecovered rebuilds image with its recovered options once approver approved changed build settings; it applies
 // `agentic run`'s update offer.
-func (s *Service) ApplyRecovered(tool, image string, project agenticrc.Project, prompter Prompter) error {
-	approved, err := agentichome.CheckSettings(project, s.home, agenticrc.PhaseBuild, prompter.ApproveSettings)
+func (s *Service) ApplyRecovered(tool, image string, project agenticrc.Project, approver agentichome.SettingsApprover) error {
+	approved, err := agentichome.CheckSettings(project, s.home, agenticrc.PhaseBuild, approver)
 	if err != nil {
 		return err
 	}

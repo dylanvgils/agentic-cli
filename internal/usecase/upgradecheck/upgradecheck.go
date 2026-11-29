@@ -17,9 +17,6 @@ type Service struct {
 	version  string // the installed agentic version
 }
 
-// Confirm tells the user an upgrade from installed to latest is available and reports whether to apply it now.
-type Confirm func(installed, latest string) bool
-
 // New returns a Service that upgrades this build and fetches releases through r.
 func New(r Releases) *Service {
 	return &Service{
@@ -28,9 +25,9 @@ func New(r Releases) *Service {
 	}
 }
 
-// Check checks for a newer release at most once per CheckInterval and applies it when confirm agrees. updated reports
+// Check checks for a newer release at most once per CheckInterval and applies it when prompter accepts. updated reports
 // that the binary was replaced, so the caller should exit; err that applying it failed.
-func (s *Service) Check(home string, confirm Confirm) (updated bool, err error) {
+func (s *Service) Check(home string, prompter Prompter) (updated bool, err error) {
 	if buildinfo.IsDev(s.version) {
 		return false, nil
 	}
@@ -40,7 +37,7 @@ func (s *Service) Check(home string, confirm Confirm) (updated bool, err error) 
 		return false, nil
 	}
 
-	return s.offerUpdate(latest, confirm)
+	return s.offerUpdate(latest, prompter)
 }
 
 // fetchUpdateIfDue fetches the latest version if the check interval has elapsed, saves the check timestamp, and returns (latest, true) if it's newer.
@@ -71,8 +68,8 @@ func (s *Service) fetchUpdateIfDue(home string) (string, bool) {
 }
 
 // offerUpdate applies latest when confirm agrees.
-func (s *Service) offerUpdate(latest string, confirm Confirm) (updated bool, err error) {
-	if !confirm(s.version, latest) {
+func (s *Service) offerUpdate(latest string, prompter Prompter) (updated bool, err error) {
+	if !prompter.OfferUpgrade(s.version, latest) {
 		return false, nil
 	}
 

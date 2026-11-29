@@ -24,7 +24,7 @@ func TestService_Resolve(t *testing.T) {
 		}
 
 		// Act
-		plan, err := New(&fakeDocker{}, t.TempDir()).Resolve(req, &fakePrompter{})
+		plan, err := New(&fakeDocker{}, t.TempDir()).Resolve(req, &fakeApprover{})
 
 		// Assert
 		require.NoError(t, err)
@@ -45,7 +45,7 @@ func TestService_Resolve(t *testing.T) {
 		}
 
 		// Act
-		_, err := New(&fakeDocker{}, t.TempDir()).Resolve(req, &fakePrompter{})
+		_, err := New(&fakeDocker{}, t.TempDir()).Resolve(req, &fakeApprover{})
 
 		// Assert
 		assert.ErrorContains(t, err, "unknown tool")
@@ -60,7 +60,7 @@ func TestService_Resolve(t *testing.T) {
 		}
 
 		// Act
-		_, err := New(&fakeDocker{}, t.TempDir()).Resolve(req, refusingPrompter())
+		_, err := New(&fakeDocker{}, t.TempDir()).Resolve(req, refusingApprover())
 
 		// Assert
 		require.EqualError(t, err, "settings not approved")
@@ -75,7 +75,7 @@ func TestService_Resolve(t *testing.T) {
 		}
 
 		// Act
-		_, err := New(&fakeDocker{}, t.TempDir()).Resolve(req, refusingPrompter())
+		_, err := New(&fakeDocker{}, t.TempDir()).Resolve(req, refusingApprover())
 
 		// Assert
 		require.EqualError(t, err, "settings not approved", "the unknown tool's image name is never derived")

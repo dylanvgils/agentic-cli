@@ -36,3 +36,10 @@ func newTestService(t *testing.T, r Releases) (*Service, *bytes.Buffer) {
 	svc.version = "v1.0.0"
 	return svc, buf
 }
+
+// fakePrompter answers OfferUpgrade with its func.
+type fakePrompter func(installed, latest string) bool
+
+func (f fakePrompter) OfferUpgrade(installed, latest string) bool {
+	return f(installed, latest)
+}
