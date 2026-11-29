@@ -159,8 +159,12 @@ func TestLayer_Approve(t *testing.T) {
 	rc := &Config{Namespace: "work"}
 	rc.Run.Env = []string{"A=1"}
 	layer := Layer{Path: "/example.test/.agenticrc.toml", Config: rc}
-	namespace := ApprovedSetting{Hash: GuardedSetting{Value: "work"}.hash(), Value: json.RawMessage(`"work"`)}
-	build := ApprovedSetting{Hash: GuardedSetting{Value: []string{"jq"}}.hash()}
+	namespaceHash := GuardedSetting{Value: "work"}.hash()
+	envHash := GuardedSetting{Value: rc.Run.Env}.hash()
+	buildHash := GuardedSetting{Value: []string{"jq"}}.hash()
+	namespace := ApprovedSetting{Hash: namespaceHash, Value: json.RawMessage(`"work"`)}
+	env := ApprovedSetting{Hash: envHash, Value: json.RawMessage(`["A=1"]`)}
+	build := ApprovedSetting{Hash: buildHash}
 
 	for _, tc := range []struct {
 		name  string
@@ -172,7 +176,7 @@ func TestLayer_Approve(t *testing.T) {
 			phase: PhaseRun,
 			want: map[string]ApprovedSetting{
 				"namespace":          namespace,
-				"run.env":            {Hash: GuardedSetting{Value: rc.Run.Env}.hash(), Value: json.RawMessage(`["A=1"]`)},
+				"run.env":            env,
 				"build.apt_packages": build,
 			},
 		},
@@ -206,8 +210,12 @@ func TestLayer_ChangedSettings(t *testing.T) {
 	mounts := layerWith(func(rc *Config) { rc.Run.Mounts = []string{"~/.example:/x:rw"} })
 	aqua := layerWith(func(rc *Config) { rc.Build.AquaPackages = []string{"example/tool@v1.0.0"} })
 	approvedMounts := mounts.Approve(nil, PhaseRun)
-	otherMount := map[string]ApprovedSetting{"run.mounts": {Hash: "example-hash", Value: json.RawMessage(`["~/.old:/x:ro"]`)}}
-	notDecodable := map[string]ApprovedSetting{"run.mounts": {Hash: "example-hash", Value: json.RawMessage(`{}`)}}
+	otherMount := map[string]ApprovedSetting{
+		"run.mounts": {Hash: "example-hash", Value: json.RawMessage(`["~/.old:/x:ro"]`)},
+	}
+	notDecodable := map[string]ApprovedSetting{
+		"run.mounts": {Hash: "example-hash", Value: json.RawMessage(`{}`)},
+	}
 
 	for _, tc := range []struct {
 		name     string
@@ -225,21 +233,41 @@ func TestLayer_ChangedSettings(t *testing.T) {
 			name:  "new setting is changed with a zero approved value",
 			layer: mounts,
 			phase: PhaseRun,
-			want:  []GuardedSetting{{Key: "run.mounts", Value: []string{"~/.example:/x:rw"}, Phase: PhaseRun, Approved: []string(nil)}},
+			want: []GuardedSetting{
+				{
+					Key:      "run.mounts",
+					Value:    []string{"~/.example:/x:rw"},
+					Phase:    PhaseRun,
+					Approved: []string(nil),
+				},
+			},
 		},
 		{
 			name:     "changed setting has its decoded approved value",
 			layer:    mounts,
 			approved: otherMount,
 			phase:    PhaseRun,
-			want:     []GuardedSetting{{Key: "run.mounts", Value: []string{"~/.example:/x:rw"}, Phase: PhaseRun, Approved: []string{"~/.old:/x:ro"}}},
+			want: []GuardedSetting{
+				{
+					Key:      "run.mounts",
+					Value:    []string{"~/.example:/x:rw"},
+					Phase:    PhaseRun,
+					Approved: []string{"~/.old:/x:ro"},
+				},
+			},
 		},
 		{
 			name:     "approved value that does not decode is unknown",
 			layer:    mounts,
 			approved: notDecodable,
 			phase:    PhaseRun,
-			want:     []GuardedSetting{{Key: "run.mounts", Value: []string{"~/.example:/x:rw"}, Phase: PhaseRun}},
+			want: []GuardedSetting{
+				{
+					Key:   "run.mounts",
+					Value: []string{"~/.example:/x:rw"},
+					Phase: PhaseRun,
+				},
+			},
 		},
 		{
 			name:     "approved setting is unchanged",
@@ -252,7 +280,14 @@ func TestLayer_ChangedSettings(t *testing.T) {
 			layer:    noMounts,
 			approved: approvedMounts,
 			phase:    PhaseRun,
-			want:     []GuardedSetting{{Key: "run.mounts", Value: []string(nil), Phase: PhaseRun, Approved: []string{"~/.example:/x:rw"}}},
+			want: []GuardedSetting{
+				{
+					Key:      "run.mounts",
+					Value:    []string(nil),
+					Phase:    PhaseRun,
+					Approved: []string{"~/.example:/x:rw"},
+				},
+			},
 		},
 		{
 			name:  "setting of another phase is unchanged",
@@ -263,7 +298,14 @@ func TestLayer_ChangedSettings(t *testing.T) {
 			name:  "setting of the phase is changed",
 			layer: aqua,
 			phase: PhaseBuild,
-			want:  []GuardedSetting{{Key: "build.aqua_packages", Value: []string{"example/tool@v1.0.0"}, Phase: PhaseBuild, Approved: []string(nil)}},
+			want: []GuardedSetting{
+				{
+					Key:      "build.aqua_packages",
+					Value:    []string{"example/tool@v1.0.0"},
+					Phase:    PhaseBuild,
+					Approved: []string(nil),
+				},
+			},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

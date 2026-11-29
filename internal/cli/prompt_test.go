@@ -99,7 +99,11 @@ func Test_ttyPrompter_ApproveSettings(t *testing.T) {
 		settings := []agenticrc.GuardedSetting{
 			{Key: "run.mounts", Value: []string{"~/.example:/x:rw"}},
 			{Key: "run.env", Value: []string(nil)},
-			{Key: "run.proxy.allowed_hosts", Value: []string{"a.example.test", "c.example.test"}, Approved: []string{"a.example.test", "b.example.test"}},
+			{
+				Key:      "run.proxy.allowed_hosts",
+				Value:    []string{"a.example.test", "c.example.test"},
+				Approved: []string{"a.example.test", "b.example.test"},
+			},
 		}
 
 		// Act

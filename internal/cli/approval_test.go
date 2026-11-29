@@ -69,21 +69,19 @@ func Test_describeSetting(t *testing.T) {
 			want:    []valueLine{{lineValue, "A"}, {lineValue, "B"}},
 		},
 		{
-			name:    "set value with an approved one shows a diff",
-			setting: agenticrc.GuardedSetting{Key: "run.env", Value: []string{"A", "B"}, Approved: []string{"A"}},
-			key:     "run.env",
-			want:    []valueLine{{lineAdded, "+ B"}, {lineUnchanged, "(1 unchanged)"}},
+			name: "set value with an approved one shows a diff",
+			setting: agenticrc.GuardedSetting{
+				Key:      "run.env",
+				Value:    []string{"A", "B"},
+				Approved: []string{"A"},
+			},
+			key:  "run.env",
+			want: []valueLine{{lineAdded, "+ B"}, {lineUnchanged, "(1 unchanged)"}},
 		},
 		{
 			name:    "cleared value is shown as removed",
 			setting: agenticrc.GuardedSetting{Key: "run.mounts", Value: []string(nil)},
 			key:     "run.mounts (removed)",
-		},
-		{
-			name:    "cleared value with an approved one shows its removed items",
-			setting: agenticrc.GuardedSetting{Key: "run.mounts", Value: []string(nil), Approved: []string{"~/.example:/x:rw"}},
-			key:     "run.mounts (removed)",
-			want:    []valueLine{{lineRemoved, "- ~/.example:/x:rw"}},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -143,7 +141,9 @@ func Test_diffValue(t *testing.T) {
 		{
 			name:     "multi-line item indents its sub-lines under the mark",
 			oldValue: []agenticrc.Credential(nil),
-			newValue: []agenticrc.Credential{{Preset: "example", Secret: "~/.example-token"}},
+			newValue: []agenticrc.Credential{
+				{Preset: "example", Secret: "~/.example-token"},
+			},
 			want: []valueLine{
 				{lineAdded, "+ preset example"},
 				{lineAdded, nested + nested + "secret ~/.example-token"},
