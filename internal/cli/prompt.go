@@ -19,7 +19,10 @@ var settingEffects = map[string]string{
 	"namespace":                  "which image set runs are started from",
 	"docker_context":             "which Docker daemon runs the container",
 	"marketplaces":               "plugin repos cloned and mounted into the container",
+	"build.bases":                "extra toolchain layers built into the image",
+	"build.apt_packages":         "Debian packages installed into the image",
 	"build.aqua_packages":        "GitHub-released binaries installed into the image",
+	"build.versions":             "toolchain versions installed into the image",
 	"build.custom_installs":      "shell commands run at build time, unsandboxed",
 	"run.mounts":                 "host paths mounted into the container",
 	"run.env":                    "host environment passed into the container",
@@ -62,10 +65,10 @@ func (p ttyPrompter) TrustDir(dir string) error {
 // ApproveSettings shows a layer's changed guarded settings and returns an error unless the user approves them.
 func (p ttyPrompter) ApproveSettings(layer agenticrc.Layer, changed []agenticrc.GuardedSetting) error {
 	if !p.terminal {
-		return fmt.Errorf("settings in %s that reach outside the container changed (%s); run interactively to approve them", layer.Path, settingKeys(changed))
+		return fmt.Errorf("settings in %s that reach outside the container or into its image changed (%s); run interactively to approve them", layer.Path, settingKeys(changed))
 	}
 
-	logging.Infof("%q has new or changed settings that reach outside the container.", layer.Path)
+	logging.Infof("%q has new or changed settings that reach outside the container or into its image.", layer.Path)
 	logging.Info("the agent can edit this file, so approve only changes you made or expect:")
 	for _, setting := range changed {
 		header, values := describeSetting(setting)

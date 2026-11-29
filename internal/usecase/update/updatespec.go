@@ -46,24 +46,32 @@ type Scope struct {
 	All       bool
 }
 
+// Request is the images to update, their options and the config files they came from.
+type Request struct {
+	Scope Scope
+	Opts  tools.BuildOptions
+	// PullExplicit is set by --pull, skipping the pull throttle
+	PullExplicit bool
+	Layers       []agenticrc.Layer
+}
+
 // New returns a Service that talks to Docker through d, looks up the latest tool versions through u and keeps custom
 // installs under home.
 func New(d Docker, u Upstream, home string) *Service {
 	return &Service{docker: d, upstream: u, home: home}
 }
 
-// Resolve returns the plan for scope: every image (All), or the tool in one namespace.
-func (s *Service) Resolve(scope Scope, opts tools.BuildOptions, pullExplicit bool) (Plan, error) {
-	if scope.All {
-		targets, err := s.resolveAll(scope.Tool, opts, pullExplicit)
-		return Plan{Targets: targets}, err
-	}
-
-	target, err := s.resolveTool(scope.Tool, scope.Namespace, opts, pullExplicit)
+// Resolve returns the plan for req's scope once prompter approved changed build settings.
+func (s *Service) Resolve(req Request, prompter Prompter) (Plan, error) {
+	targets, err := s.resolveTargets(req)
 	if err != nil {
 		return Plan{}, err
 	}
-	return Plan{Targets: []Target{target}}, nil
+
+	if err := agentichome.CheckSettings(req.Layers, s.home, agenticrc.PhaseBuild, prompter.ApproveSettings); err != nil {
+		return Plan{}, err
+	}
+	return Plan{Targets: targets}, nil
 }
 
 // DryRun prints each target's Dockerfile, with its recovered options, instead of building it.
@@ -102,14 +110,31 @@ func (s *Service) Apply(plan Plan) error {
 	return nil
 }
 
-// ApplyRecovered rebuilds image for tool with its recovered build options; it's the apply func of `agentic run`'s update
-// prompt.
-func (s *Service) ApplyRecovered(tool, image string, rc *agenticrc.Config) error {
-	opts := tools.BuildOptions{CustomInstalls: rc.Build.CustomInstalls}
+// ApplyRecovered rebuilds image with its recovered options once prompter approved changed build settings; it applies
+// `agentic run`'s update offer.
+func (s *Service) ApplyRecovered(tool, image string, project agenticrc.Project, prompter Prompter) error {
+	if err := agentichome.CheckSettings(project.Layers, s.home, agenticrc.PhaseBuild, prompter.ApproveSettings); err != nil {
+		return err
+	}
+
+	opts := tools.BuildOptions{CustomInstalls: project.Config.Build.CustomInstalls}
 	if info, err := s.docker.InspectImage(image); err == nil && info != nil {
 		opts = recoverOpts(s.home, info, opts)
 	}
 	return s.apply(tool, image, opts)
+}
+
+// resolveTargets returns every image (All) or the tool's image in one namespace.
+func (s *Service) resolveTargets(req Request) ([]Target, error) {
+	if req.Scope.All {
+		return s.resolveAll(req.Scope.Tool, req.Opts, req.PullExplicit)
+	}
+
+	target, err := s.resolveTool(req.Scope.Tool, req.Scope.Namespace, req.Opts, req.PullExplicit)
+	if err != nil {
+		return nil, err
+	}
+	return []Target{target}, nil
 }
 
 // apply rebuilds image for tool, reporting base/apt/version before the build starts.

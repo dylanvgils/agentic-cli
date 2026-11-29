@@ -59,7 +59,8 @@ func TestService_Resolve(t *testing.T) {
 		}}
 
 		// Act
-		plan, err := newTestService(t, d, &fakeUpstream{}).Resolve(Scope{All: true, Tool: "claude"}, tools.BuildOptions{}, true)
+		req := Request{Scope: Scope{All: true, Tool: "claude"}, PullExplicit: true}
+		plan, err := newTestService(t, d, &fakeUpstream{}).Resolve(req, &fakePrompter{})
 
 		// Assert
 		require.NoError(t, err)
@@ -68,13 +69,30 @@ func TestService_Resolve(t *testing.T) {
 	})
 
 	t.Run("single tool scope resolves that tool", func(t *testing.T) {
+		// Arrange
+		req := Request{Scope: Scope{Tool: "claude", Namespace: "agentic"}, PullExplicit: true}
+
 		// Act
-		plan, err := newTestService(t, &fakeDocker{}, &fakeUpstream{}).Resolve(Scope{Tool: "claude", Namespace: "agentic"}, tools.BuildOptions{}, true)
+		plan, err := newTestService(t, &fakeDocker{}, &fakeUpstream{}).Resolve(req, &fakePrompter{})
 
 		// Assert
 		require.NoError(t, err)
 		require.Len(t, plan.Targets, 1)
 		assert.Equal(t, "claude", plan.Targets[0].Name)
+	})
+
+	t.Run("refused build settings stop the update", func(t *testing.T) {
+		// Arrange
+		req := Request{
+			Scope:  Scope{Tool: "claude", Namespace: "agentic"},
+			Layers: []agenticrc.Layer{customInstallLayer(t)},
+		}
+
+		// Act
+		_, err := newTestService(t, &fakeDocker{}, &fakeUpstream{}).Resolve(req, refusingPrompter())
+
+		// Assert
+		require.EqualError(t, err, "settings not approved")
 	})
 }
 
@@ -349,6 +367,7 @@ func Test_Service_apply(t *testing.T) {
 
 func TestService_ApplyRecovered(t *testing.T) {
 	rc := &agenticrc.Config{Build: agenticrc.Build{CustomInstalls: []agenticrc.CustomInstall{{Name: "helm", Run: []string{"true"}}}}}
+	project := agenticrc.Project{Config: rc}
 
 	t.Run("custom installs come from the built image, not rc", func(t *testing.T) {
 		// Arrange
@@ -359,7 +378,9 @@ func TestService_ApplyRecovered(t *testing.T) {
 
 		// Act
 		var err error
-		iostreamstest.CaptureErr(t, func() { err = New(d, &fakeUpstream{}, home).ApplyRecovered("claude", "agentic-claude", rc) })
+		iostreamstest.CaptureErr(t, func() {
+			err = New(d, &fakeUpstream{}, home).ApplyRecovered("claude", "agentic-claude", project, &fakePrompter{})
+		})
 
 		// Assert
 		require.NoError(t, err)
@@ -375,7 +396,7 @@ func TestService_ApplyRecovered(t *testing.T) {
 		// Act
 		var err error
 		iostreamstest.CaptureErr(t, func() {
-			err = newTestService(t, d, &fakeUpstream{}).ApplyRecovered("claude", "agentic-claude", rc)
+			err = newTestService(t, d, &fakeUpstream{}).ApplyRecovered("claude", "agentic-claude", project, &fakePrompter{})
 		})
 
 		// Assert
@@ -392,11 +413,26 @@ func TestService_ApplyRecovered(t *testing.T) {
 		// Act
 		var err error
 		iostreamstest.CaptureErr(t, func() {
-			err = newTestService(t, d, &fakeUpstream{}).ApplyRecovered("claude", "agentic-claude", rc)
+			err = newTestService(t, d, &fakeUpstream{}).ApplyRecovered("claude", "agentic-claude", project, &fakePrompter{})
 		})
 
 		// Assert
 		assert.ErrorContains(t, err, "build failed")
+	})
+
+	t.Run("refused build settings stop the update before building", func(t *testing.T) {
+		// Arrange
+		d := &fakeDocker{}
+		built := stubBuilds(d, nil)
+		layer := customInstallLayer(t)
+		refused := agenticrc.Project{Layers: []agenticrc.Layer{layer}, Config: layer.Config}
+
+		// Act
+		err := newTestService(t, d, &fakeUpstream{}).ApplyRecovered("claude", "agentic-claude", refused, refusingPrompter())
+
+		// Assert
+		require.EqualError(t, err, "settings not approved")
+		assert.Empty(t, built.images)
 	})
 }
 

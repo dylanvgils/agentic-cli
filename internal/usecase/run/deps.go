@@ -44,15 +44,17 @@ type Microsandbox interface {
 
 // ToolUpdate names the tool image a run offers an update for, and where its check state and config live.
 type ToolUpdate struct {
-	Home  string
-	RC    *agenticrc.Config
-	Tool  string
-	Image string
+	Home string
+	RC   *agenticrc.Config
+	// Layers are RC's files, approved before an accepted update builds
+	Layers []agenticrc.Layer
+	Tool   string
+	Image  string
 }
 
-// ToolUpdates offers a due tool update through confirm and applies it when confirm agrees.
+// ToolUpdates offers a due tool update through prompter and applies it when accepted.
 type ToolUpdates interface {
-	Offer(u ToolUpdate, confirm func(tool, installed, latest string) bool) error
+	Offer(u ToolUpdate, prompter Prompter) error
 }
 
 // SidecarImages builds the proxy and dind sidecar images a run needs when they're missing.

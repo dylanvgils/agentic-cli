@@ -16,7 +16,7 @@ type approvedConfig struct {
 	rc     *agenticrc.Config
 }
 
-// CheckContextTrust has the user approve changed settings before a docker_context from a config file picks the Docker daemon, and trust dir first when its own file sets it.
+// CheckContextTrust has the user approve changed shared settings before a docker_context from a config file picks the Docker daemon, and trust dir first when its own file sets it.
 func CheckContextTrust(dir, toolHome string, layers []agenticrc.Layer, trustFlag bool, prompter Prompter) error {
 	if !slices.ContainsFunc(layers, func(l agenticrc.Layer) bool { return l.Config.DockerContext != "" }) {
 		return nil
@@ -27,8 +27,7 @@ func CheckContextTrust(dir, toolHome string, layers []agenticrc.Layer, trustFlag
 			return err
 		}
 	}
-	_, err := checkSettings(agenticrc.Project{Layers: layers}, toolHome, prompter)
-	return err
+	return agentichome.CheckSettings(layers, toolHome, agenticrc.PhaseAny, prompter.ApproveSettings)
 }
 
 // checkTrust errors unless dir is trusted, trusting it first when trustFlag is set or prompter approves.
@@ -51,27 +50,11 @@ func checkTrust(dir, toolHome string, trustFlag bool, prompter Prompter) error {
 	return state.Trust(dir, toolHome)
 }
 
-// checkSettings has prompter approve each layer's guarded settings whenever they change, since the agent can edit any config file in a dir it ran in.
+// checkSettings has prompter approve each layer's changed run settings.
 // The returned approvedConfig is what a run reads its settings from, so none can be used before this approval.
 func checkSettings(project agenticrc.Project, toolHome string, prompter Prompter) (approvedConfig, error) {
-	state, err := agentichome.LoadState(toolHome)
-	if err != nil {
-		return approvedConfig{}, fmt.Errorf("load trust state: %w", err)
-	}
-
-	for _, layer := range project.Layers {
-		changed := layer.ChangedSettings(state.ApprovedHashes(layer.Path))
-		if len(changed) == 0 {
-			continue
-		}
-
-		if err := prompter.ApproveSettings(layer, changed); err != nil {
-			return approvedConfig{}, err
-		}
-
-		if err := state.ApproveSettings(layer.Path, layer.ApprovalHashes(), toolHome); err != nil {
-			return approvedConfig{}, fmt.Errorf("save settings approval: %w", err)
-		}
+	if err := agentichome.CheckSettings(project.Layers, toolHome, agenticrc.PhaseRun, prompter.ApproveSettings); err != nil {
+		return approvedConfig{}, err
 	}
 	return approvedConfig{layers: project.Layers, rc: project.Config}, nil
 }

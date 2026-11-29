@@ -261,20 +261,20 @@ func runPackage(m *testing.M, steps []step) int {
 	return code
 }
 
-// envSteps build the binaries and write the work dir every agentic call needs.
+// envSteps build the binaries and write and approve the work dir every agentic call needs.
 func envSteps() []step {
 	return []step{
 		{"building agentic binary", buildBinary},
 		{"building fake upstream", buildFakeUpstream},
 		{"writing work dir config", writeWorkDir},
+		{"approving work dir settings", approveWorkDir},
 	}
 }
 
-// toolRunSteps set up the env, set's images, approval and a first agentic run.
+// toolRunSteps set up the env, set's images and a first agentic run.
 func toolRunSteps(set ImageSet) []step {
 	steps := append(envSteps(), imageSteps(set)...)
 	return append(steps,
-		step{"approving work dir settings", approveWorkDir},
 		// With --proxy so it also creates agentic-net, the proxy's egress network the tests attach fakes to
 		step{"first agentic run", func() error { return runAgentic("run", "--trust-dir", "--proxy", Tool, "--", "true") }},
 	)

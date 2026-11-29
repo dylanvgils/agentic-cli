@@ -241,14 +241,13 @@ tools = ["claude"]
 
 ## Setting approval
 
-The agent can edit `.agenticrc.toml` files in directories it ran in, so changes to these keys in any of them need your approval on the next run. The prompt shows what each changed key controls and its new value. Non-interactive runs fail until approved, and a config file symlinked to another project's asks again.
+The agent can edit `.agenticrc.toml`, so a changed key below needs your approval before a command uses it. Non-interactive commands fail until approved, and a file symlinked to another project's asks again.
 
-- `root`, `namespace`, `docker_context`, `marketplaces`
-- `build.aqua_packages`, `build.custom_installs`
-- `run.mounts`, `run.env`, `run.ports`, `run.args`, `run.runtime`
-- `run.proxy.enabled`, `run.proxy.mode`, `run.proxy.backend`, `run.proxy.allowed_hosts`, `run.proxy.allowed_paths`, `run.proxy.credentials`, `run.dind.enabled`
-
-`agentic build` and `agentic update` don't ask, so review the diff first.
+| Keys | Asked by |
+| ---- | -------- |
+| `root`, `namespace`, `docker_context` | run, build and update; any command if `docker_context` is set |
+| `build.*` | `agentic build`, `agentic update`, the update `agentic run` offers |
+| `marketplaces`, `run.*` (except limits, `check_updates`, `instructions`, `proxy.integrations`) | `agentic run` |
 
 ## Merge semantics
 

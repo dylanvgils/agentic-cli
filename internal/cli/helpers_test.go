@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
+	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/network/proxy"
@@ -587,6 +588,17 @@ func writeRC(t *testing.T, dir, content string) {
 	require.NoError(t, os.WriteFile(filepath.Join(dir, ".agenticrc.toml"), []byte(content), 0o644))
 }
 
+// writeApprovedRC writes dir's .agenticrc.toml, approved in toolHome.
+func writeApprovedRC(t *testing.T, dir, content string) {
+	t.Helper()
+	writeRC(t, dir, content)
+	project, err := agenticrc.Load(dir)
+	require.NoError(t, err)
+	for _, phase := range []agenticrc.Phase{agenticrc.PhaseBuild, agenticrc.PhaseRun} {
+		require.NoError(t, agentichome.CheckSettings(project.Layers, toolHome, phase, acceptingPrompter{}.ApproveSettings))
+	}
+}
+
 // newTestPsCmd returns a cmd with ps's flags, set to args.
 func newTestPsCmd(t *testing.T, args ...string) *cobra.Command {
 	t.Helper()
@@ -671,3 +683,14 @@ func stubWatchdogs(t *testing.T) *fakeWatchdogs {
 	t.Cleanup(func() { watchdogs = orig })
 	return f
 }
+
+// acceptingPrompter implements run.Prompter, saying yes to everything.
+type acceptingPrompter struct{}
+
+func (acceptingPrompter) TrustDir(string) error { return nil }
+
+func (acceptingPrompter) ApproveSettings(agenticrc.Layer, []agenticrc.GuardedSetting) error {
+	return nil
+}
+
+func (acceptingPrompter) OfferToolUpdate(string, string, string) bool { return true }

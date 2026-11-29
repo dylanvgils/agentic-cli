@@ -46,9 +46,13 @@ type toolUpdates struct {
 }
 
 // Offer implements run.ToolUpdates.
-func (u toolUpdates) Offer(req run.ToolUpdate, confirm func(tool, installed, latest string) bool) error {
+func (u toolUpdates) Offer(req run.ToolUpdate, prompter run.Prompter) error {
+	project := agenticrc.Project{
+		Layers: req.Layers,
+		Config: req.RC,
+	}
 	apply := func(tool, image string) error {
-		return update.New(u.docker, u.upstream, req.Home).ApplyRecovered(tool, image, req.RC)
+		return update.New(u.docker, u.upstream, req.Home).ApplyRecovered(tool, image, project, prompter)
 	}
 	check := toolupdate.Request{
 		Home:  req.Home,
@@ -56,7 +60,7 @@ func (u toolUpdates) Offer(req run.ToolUpdate, confirm func(tool, installed, lat
 		Tool:  req.Tool,
 		Image: req.Image,
 	}
-	return toolupdate.New(u.docker, u.upstream).Check(check, confirm, apply)
+	return toolupdate.New(u.docker, u.upstream).Check(check, prompter.OfferToolUpdate, apply)
 }
 
 func init() {

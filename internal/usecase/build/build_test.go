@@ -16,9 +16,14 @@ func TestService_Resolve(t *testing.T) {
 	t.Run("names each tool's image in the namespace", func(t *testing.T) {
 		// Arrange
 		opts := tools.BuildOptions{NoCache: true}
+		req := Request{
+			Names:     []string{"claude", "copilot"},
+			Namespace: "agentic",
+			Opts:      opts,
+		}
 
 		// Act
-		plan, err := New(&fakeDocker{}, t.TempDir()).Resolve([]string{"claude", "copilot"}, "agentic", opts)
+		plan, err := New(&fakeDocker{}, t.TempDir()).Resolve(req, &fakePrompter{})
 
 		// Assert
 		require.NoError(t, err)
@@ -33,10 +38,25 @@ func TestService_Resolve(t *testing.T) {
 
 	t.Run("unknown tool returns error", func(t *testing.T) {
 		// Act
-		_, err := New(&fakeDocker{}, t.TempDir()).Resolve([]string{"nonexistent"}, "agentic", tools.BuildOptions{})
+		_, err := New(&fakeDocker{}, t.TempDir()).Resolve(Request{Names: []string{"nonexistent"}, Namespace: "agentic"}, &fakePrompter{})
 
 		// Assert
 		assert.ErrorContains(t, err, "unknown tool")
+	})
+
+	t.Run("refused build settings stop the build", func(t *testing.T) {
+		// Arrange
+		req := Request{
+			Names:     []string{"claude"},
+			Namespace: "agentic",
+			Layers:    []agenticrc.Layer{customInstallLayer(t)},
+		}
+
+		// Act
+		_, err := New(&fakeDocker{}, t.TempDir()).Resolve(req, refusingPrompter())
+
+		// Assert
+		require.EqualError(t, err, "settings not approved")
 	})
 }
 

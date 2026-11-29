@@ -150,7 +150,7 @@ func Test_toolUpdates_Offer(t *testing.T) {
 	req := run.ToolUpdate{Home: t.TempDir(), RC: &agenticrc.Config{}, Tool: "claude", Image: "agentic-claude"}
 
 	// Act
-	err := u.Offer(req, func(string, string, string) bool { return true })
+	err := u.Offer(req, acceptingPrompter{})
 
 	// Assert
 	require.NoError(t, err)
