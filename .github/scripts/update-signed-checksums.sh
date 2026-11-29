@@ -11,16 +11,30 @@ CHECKSUMS_FILE="${2:-internal/image/tools/checksums.json}"
 
 # --- Functions ---
 
-# Sets checksums.json key $1 to sha256 $2.
+# Runs a command silently; shows its output only if it fails.
+quiet() {
+  local out
+  if ! out=$("$@" 2>&1); then
+    echo "$out" >&2
+    return 1
+  fi
+}
+
+# Sets checksums.json key $1 to sha256 $2; prints OK or the old and new sha.
 pin() {
-  local key="$1" sha="$2"
+  local key="$1" sha="$2" current
   if [[ ! "$sha" =~ ^[0-9a-f]{64}$ ]]; then
     echo "${key}: not a sha256: '${sha}'; checksums not updated" >&2
     exit 1
   fi
+  current=$(jq -r --arg k "$key" '.[$k]' "$CHECKSUMS_FILE")
+  if [[ "$sha" = "$current" ]]; then
+    echo "${key}: OK"
+    return 0
+  fi
   jq --arg k "$key" --arg v "$sha" '.[$k] = $v' "$CHECKSUMS_FILE" > "${TMP_DIR}/checksums.json"
   cp "${TMP_DIR}/checksums.json" "$CHECKSUMS_FILE"
-  echo "${key}: ${sha}"
+  echo "${key}: updated ${current} -> ${sha}"
 }
 
 # nvm: install.sh at the commit of the tag that GitHub's release attestation signs.
@@ -29,7 +43,7 @@ update_nvm() {
   tag="v$(jq -r '.nvm' "$VERSIONS_FILE")"
   echo "== nvm ${tag}"
 
-  gh release verify "$tag" --repo nvm-sh/nvm
+  quiet gh release verify "$tag" --repo nvm-sh/nvm
 
   tag_sha=$(gh api "repos/nvm-sh/nvm/git/ref/tags/${tag}" --jq '.object.sha')
   commit=$(gh api "repos/nvm-sh/nvm/git/tags/${tag_sha}" --jq '.object.sha')
@@ -49,7 +63,7 @@ update_aqua() {
   curl --proto '=https' --tlsv1.2 -fsSL "${release}/${name}" -o "$file"
   curl --proto '=https' --tlsv1.2 -fsSL "${release}/${name}.sigstore.json" -o "${file}.sigstore.json"
   # Signer is a reusable workflow, so the repo and tag are pinned too.
-  cosign verify-blob \
+  quiet cosign verify-blob \
     --bundle "${file}.sigstore.json" \
     --certificate-identity-regexp '^https://github\.com/suzuki-shunsuke/go-release-workflow/\.github/workflows/release\.yaml@' \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com \
