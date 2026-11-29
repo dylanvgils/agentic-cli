@@ -2,6 +2,7 @@ package logging
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"testing"
 
@@ -20,6 +21,7 @@ func TestLogger_messages(t *testing.T) {
 		{method: "Stepf", write: func(l *Logger) { l.Stepf("building %s image", "claude") }, want: "=> building claude image\n"},
 		{method: "Detail", write: func(l *Logger) { l.Detail("base: java") }, want: "   base: java\n"},
 		{method: "Detailf", write: func(l *Logger) { l.Detailf("version: %s", "1.0.0") }, want: "   version: 1.0.0\n"},
+		{method: "Note", write: func(l *Logger) { l.Note("what it does") }, want: "   what it does\n"},
 		{method: "Info", write: func(l *Logger) { l.Info("starting proxy...") }, want: "agentic: starting proxy...\n"},
 		{method: "Infof", write: func(l *Logger) { l.Infof("starting %s...", "proxy") }, want: "agentic: starting proxy...\n"},
 		{method: "Error", write: func(l *Logger) { l.Error("no docker") }, want: "agentic: error: no docker\n"},
@@ -54,6 +56,39 @@ func TestLogger_Infof(t *testing.T) {
 
 	// Assert - color dims the prefix
 	assert.Equal(t, "\x1b[2magentic: \x1b[0mstarting proxy...\n", buf.String())
+}
+
+func TestLogger_Note(t *testing.T) {
+	// Arrange
+	var buf bytes.Buffer
+	l := newTestLogger(&buf)
+	l.color = true
+
+	// Act
+	l.Note("what it does")
+
+	// Assert
+	assert.Equal(t, "   \x1b[2mwhat it does\x1b[0m\n", buf.String())
+}
+
+func TestLogger_To(t *testing.T) {
+	for _, color := range []bool{false, true} {
+		t.Run(fmt.Sprintf("color %t", color), func(t *testing.T) {
+			// Arrange
+			var orig, other bytes.Buffer
+			l := newTestLogger(&orig)
+			l.color = color
+
+			// Act
+			to := l.To(&other)
+			to.Step("item")
+
+			// Assert
+			assert.Equal(t, color, to.color)
+			assert.Equal(t, "=> item\n", other.String())
+			assert.Empty(t, orig.String())
+		})
+	}
 }
 
 func TestLogger_Blank(t *testing.T) {

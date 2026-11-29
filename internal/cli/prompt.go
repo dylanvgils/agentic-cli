@@ -1,16 +1,21 @@
 package cli
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
+	"github.com/dylanvgils/agentic-cli/internal/infra/pager"
 )
 
 // settingEffects says in a few words what each guarded setting controls, so the prompt shows what approving it allows.
@@ -62,22 +67,31 @@ func (p ttyPrompter) TrustDir(dir string) error {
 	return nil
 }
 
-// ApproveSettings shows a layer's changed guarded settings and returns an error unless the user approves them.
+// ApproveSettings pages a layer's changed guarded settings and errors unless the user approves them.
 func (p ttyPrompter) ApproveSettings(layer agenticrc.Layer, changed []agenticrc.GuardedSetting) error {
 	if !p.terminal {
 		return fmt.Errorf("settings in %s that reach outside the container or into its image changed (%s); run interactively to approve them", layer.Path, settingKeys(changed))
 	}
 
-	logging.Infof("%q has new or changed settings that reach outside the container or into its image.", layer.Path)
-	logging.Info("the agent can edit this file, so approve only changes you made or expect:")
+	var buf bytes.Buffer
+	log := logging.Default().To(&buf)
+	log.Infof("%s has changed settings that reach outside the container.", showText(layer.Path))
+	log.Info("the agent can edit this file - approve only changes you made.")
 	for _, setting := range changed {
-		header, values := describeSetting(setting)
-		logging.Step(header)
+		key, effect, values := describeSetting(setting)
+		log.Blank()
+		log.Step(key)
+		log.Note(effect)
 		for _, value := range values {
-			logging.Detail(value)
+			log.Detail("  " + value)
 		}
 	}
 
+	if err := pager.Show(iostreams.Default(), buf.String()); err != nil {
+		return fmt.Errorf("settings in %s not approved: %w", layer.Path, err)
+	}
+
+	logging.Blank()
 	logging.Prompt("apply these settings? [y/N] ")
 	if !confirmed() {
 		return fmt.Errorf("settings in %s not approved", layer.Path)
@@ -119,16 +133,16 @@ func (p ttyPrompter) ConfirmCachePrune() bool {
 	return confirmed()
 }
 
-// describeCredential summarizes where an entry's secret is sent, plus where it is read from and its env vars, quoting each value so escape sequences print as text.
+// describeCredential says where a secret is sent, with its source and env vars.
 func describeCredential(cred agenticrc.Credential) (string, []string) {
-	target := fmt.Sprintf("preset %q", cred.Preset)
+	target := "preset " + showText(cred.Preset)
 	if cred.Preset == "" {
-		target = fmt.Sprintf("header %q on %s", cred.Header, quoteAll(cred.Hosts))
+		target = "header " + showText(cred.Header) + " on " + showAll(cred.Hosts)
 	}
 
-	details := []string{fmt.Sprintf("secret %q", cred.Secret)}
+	details := []string{"secret " + showText(cred.Secret)}
 	if len(cred.Env) > 0 {
-		details = append(details, "env "+quoteAll(cred.Env))
+		details = append(details, "env "+showAll(cred.Env))
 	}
 	return target, details
 }
@@ -152,13 +166,22 @@ func confirmed() bool {
 	return answer == "y" || answer == "Y"
 }
 
-// quoteAll quotes each value and joins them with commas.
-func quoteAll(values []string) string {
-	quoted := make([]string, len(values))
+// showAll joins values shown with showText.
+func showAll(values []string) string {
+	shown := make([]string, len(values))
 	for i, value := range values {
-		quoted[i] = strconv.Quote(value)
+		shown[i] = showText(value)
 	}
-	return strings.Join(quoted, ", ")
+	return strings.Join(shown, ", ")
+}
+
+// showText quotes s only when needed, so escape sequences print as text.
+func showText(s string) string {
+	notPrint := func(r rune) bool { return !strconv.IsPrint(r) }
+	if s == "" || strings.TrimSpace(s) != s || !utf8.ValidString(s) || strings.ContainsFunc(s, notPrint) {
+		return strconv.Quote(s)
+	}
+	return s
 }
 
 // describeDir adds where dir really leads when it goes through a symlink, e.g. a link the agent planted.
@@ -169,35 +192,42 @@ func describeDir(dir string) string {
 	return dir
 }
 
-// describeSetting renders setting as a header with its key and effect, plus its value lines with one or more per list item; a cleared setting has no values.
-func describeSetting(setting agenticrc.GuardedSetting) (string, []string) {
-	header := setting.Key + " - " + settingEffects[setting.Key]
+// describeSetting returns setting's key, effect and value lines.
+func describeSetting(setting agenticrc.GuardedSetting) (string, string, []string) {
+	effect := settingEffects[setting.Key]
 	if !setting.IsSet() {
-		return header + " (removed)", nil
+		return setting.Key + " (removed)", effect, nil
 	}
-
-	values := []any{setting.Value}
-	if v := reflect.ValueOf(setting.Value); v.Kind() == reflect.Slice {
-		values = make([]any, v.Len())
-		for i := range values {
-			values[i] = v.Index(i).Interface()
-		}
-	}
-
-	var lines []string
-	for _, value := range values {
-		lines = append(lines, describeValue(value)...)
-	}
-	return header, lines
+	return setting.Key, effect, describeValue(setting.Value)
 }
 
-// describeValue renders a custom install as its name with one quoted command per line, a credential as where it is sent with its details below, and any other value as json.
+// describeValue renders value as plain lines, nested ones indented.
 func describeValue(value any) []string {
 	switch value := value.(type) {
+	case string:
+		return []string{showText(value)}
+	case *bool:
+		return []string{strconv.FormatBool(*value)}
+	case map[string]string:
+		var lines []string
+		for _, key := range slices.Sorted(maps.Keys(value)) {
+			lines = append(lines, showText(key)+" = "+showText(value[key]))
+		}
+		return lines
+	case map[string][]string:
+		var lines []string
+		for _, key := range slices.Sorted(maps.Keys(value)) {
+			args := make([]string, len(value[key]))
+			for i, arg := range value[key] {
+				args[i] = showText(arg)
+			}
+			lines = append(lines, showText(key)+": "+strings.Join(args, " "))
+		}
+		return lines
 	case agenticrc.CustomInstall:
-		lines := []string{strconv.Quote(value.Name) + ":"}
+		lines := []string{showText(value.Name) + ":"}
 		for _, command := range value.Run {
-			lines = append(lines, "  "+strconv.Quote(command))
+			lines = append(lines, "  "+showText(command))
 		}
 		return lines
 	case agenticrc.Credential:
@@ -205,6 +235,22 @@ func describeValue(value any) []string {
 		lines := []string{target}
 		for _, detail := range details {
 			lines = append(lines, "  "+detail)
+		}
+		return lines
+	case agenticrc.Marketplace:
+		line := showText(value.Name) + " " + showText(value.URL)
+		if len(value.Tools) > 0 {
+			line += " (tools " + showAll(value.Tools) + ")"
+		}
+		return []string{line}
+	case agenticrc.AllowedPath:
+		return []string{showText(value.Host) + ": " + showAll(value.Paths)}
+	}
+
+	if v := reflect.ValueOf(value); v.Kind() == reflect.Slice {
+		var lines []string
+		for i := range v.Len() {
+			lines = append(lines, describeValue(v.Index(i).Interface())...)
 		}
 		return lines
 	}
