@@ -10,6 +10,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
@@ -40,19 +41,23 @@ type Plan struct {
 
 // Scope describes which tools/images Resolve should target.
 type Scope struct {
-	// Tool is the tool to resolve in Namespace, or the one tool an All resolve narrows to (empty means every tool).
-	Tool      string
-	Namespace string
-	All       bool
+	// Tool is the tool to resolve in the namespace, or the one tool an All resolve narrows to (empty means every tool).
+	Tool string
+	// NamespaceFlag is --namespace; empty defers to the config
+	NamespaceFlag string
+	All           bool
 }
 
-// Request is the images to update, their options and the config files they came from.
+// Request is the images to update, the build flags and the unapproved project.
 type Request struct {
 	Scope Scope
-	Opts  tools.BuildOptions
+	Flags tools.BuildFlags
+	// BaseSet and AptSet: a --base(-exact) or --apt(-exact) flag was given
+	BaseSet bool
+	AptSet  bool
 	// PullExplicit is set by --pull, skipping the pull throttle
 	PullExplicit bool
-	Layers       []agenticrc.Layer
+	Project      agenticrc.Project
 }
 
 // New returns a Service that talks to Docker through d, looks up the latest tool versions through u and keeps custom
@@ -63,12 +68,15 @@ func New(d Docker, u Upstream, home string) *Service {
 
 // Resolve returns the plan for req's scope once prompter approved changed build settings.
 func (s *Service) Resolve(req Request, prompter Prompter) (Plan, error) {
-	targets, err := s.resolveTargets(req)
+	approved, err := agentichome.CheckSettings(req.Project, s.home, agenticrc.PhaseBuild, prompter.ApproveSettings)
 	if err != nil {
 		return Plan{}, err
 	}
 
-	if err := agentichome.CheckSettings(req.Layers, s.home, agenticrc.PhaseBuild, prompter.ApproveSettings); err != nil {
+	namespace := precedence.Namespace(req.Scope.NamespaceFlag, approved.Config())
+	opts := tools.UpdateOptionsFor(req.Flags, req.BaseSet, req.AptSet, approved.Config())
+	targets, err := s.resolveTargets(req, namespace, opts)
+	if err != nil {
 		return Plan{}, err
 	}
 	return Plan{Targets: targets}, nil
@@ -113,24 +121,25 @@ func (s *Service) Apply(plan Plan) error {
 // ApplyRecovered rebuilds image with its recovered options once prompter approved changed build settings; it applies
 // `agentic run`'s update offer.
 func (s *Service) ApplyRecovered(tool, image string, project agenticrc.Project, prompter Prompter) error {
-	if err := agentichome.CheckSettings(project.Layers, s.home, agenticrc.PhaseBuild, prompter.ApproveSettings); err != nil {
+	approved, err := agentichome.CheckSettings(project, s.home, agenticrc.PhaseBuild, prompter.ApproveSettings)
+	if err != nil {
 		return err
 	}
 
-	opts := tools.BuildOptions{CustomInstalls: project.Config.Build.CustomInstalls}
+	opts := tools.BuildOptions{CustomInstalls: approved.Config().Build.CustomInstalls}
 	if info, err := s.docker.InspectImage(image); err == nil && info != nil {
 		opts = recoverOpts(s.home, info, opts)
 	}
 	return s.apply(tool, image, opts)
 }
 
-// resolveTargets returns every image (All) or the tool's image in one namespace.
-func (s *Service) resolveTargets(req Request) ([]Target, error) {
+// resolveTargets returns every image (All) or the tool's image in namespace.
+func (s *Service) resolveTargets(req Request, namespace string, opts tools.BuildOptions) ([]Target, error) {
 	if req.Scope.All {
-		return s.resolveAll(req.Scope.Tool, req.Opts, req.PullExplicit)
+		return s.resolveAll(req.Scope.Tool, opts, req.PullExplicit)
 	}
 
-	target, err := s.resolveTool(req.Scope.Tool, req.Scope.Namespace, req.Opts, req.PullExplicit)
+	target, err := s.resolveTool(req.Scope.Tool, namespace, opts, req.PullExplicit)
 	if err != nil {
 		return nil, err
 	}

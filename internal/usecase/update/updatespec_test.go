@@ -59,7 +59,11 @@ func TestService_Resolve(t *testing.T) {
 		}}
 
 		// Act
-		req := Request{Scope: Scope{All: true, Tool: "claude"}, PullExplicit: true}
+		req := Request{
+			Scope:        Scope{All: true, Tool: "claude"},
+			PullExplicit: true,
+			Project:      agenticrc.Project{Config: &agenticrc.Config{}},
+		}
 		plan, err := newTestService(t, d, &fakeUpstream{}).Resolve(req, &fakePrompter{})
 
 		// Assert
@@ -68,9 +72,13 @@ func TestService_Resolve(t *testing.T) {
 		assert.Equal(t, []docker.ImageFilter{docker.ToolFilter("claude")}, capturedFilters)
 	})
 
-	t.Run("single tool scope resolves that tool", func(t *testing.T) {
+	t.Run("single tool scope resolves that tool in the approved config's namespace", func(t *testing.T) {
 		// Arrange
-		req := Request{Scope: Scope{Tool: "claude", Namespace: "agentic"}, PullExplicit: true}
+		req := Request{
+			Scope:        Scope{Tool: "claude"},
+			PullExplicit: true,
+			Project:      agenticrc.Project{Config: &agenticrc.Config{Namespace: "example"}},
+		}
 
 		// Act
 		plan, err := newTestService(t, &fakeDocker{}, &fakeUpstream{}).Resolve(req, &fakePrompter{})
@@ -79,13 +87,15 @@ func TestService_Resolve(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, plan.Targets, 1)
 		assert.Equal(t, "claude", plan.Targets[0].Name)
+		assert.Equal(t, "example-claude", plan.Targets[0].Image)
 	})
 
 	t.Run("refused build settings stop the update", func(t *testing.T) {
 		// Arrange
+		layer := customInstallLayer(t)
 		req := Request{
-			Scope:  Scope{Tool: "claude", Namespace: "agentic"},
-			Layers: []agenticrc.Layer{customInstallLayer(t)},
+			Scope:   Scope{Tool: "claude"},
+			Project: agenticrc.Project{Layers: []agenticrc.Layer{layer}, Config: layer.Config},
 		}
 
 		// Act
@@ -93,6 +103,31 @@ func TestService_Resolve(t *testing.T) {
 
 		// Assert
 		require.EqualError(t, err, "settings not approved")
+	})
+
+	t.Run("a refused approval returns before any image or option is derived", func(t *testing.T) {
+		// Arrange
+		d := &fakeDocker{
+			inspectImage: func(string) (*docker.ImageInfo, error) {
+				t.Fatal("inspected an image before approval")
+				return nil, nil
+			},
+			listAllImages: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+				t.Fatal("listed images before approval")
+				return nil, nil
+			},
+		}
+		layer := customInstallLayer(t)
+		req := Request{
+			Scope:   Scope{Tool: "nonexistent"},
+			Project: agenticrc.Project{Layers: []agenticrc.Layer{layer}, Config: layer.Config},
+		}
+
+		// Act
+		_, err := newTestService(t, d, &fakeUpstream{}).Resolve(req, refusingPrompter())
+
+		// Assert
+		require.EqualError(t, err, "settings not approved", "the unknown tool's image name is never derived")
 	})
 }
 

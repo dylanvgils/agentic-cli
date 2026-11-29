@@ -53,14 +53,16 @@ func TestCheckSettings(t *testing.T) {
 			toolHome := t.TempDir()
 			parent := t.TempDir()
 			layers := []agenticrc.Layer{buildLayer(parent), buildLayer(filepath.Join(parent, "project"))}
+			project := agenticrc.Project{Layers: layers, Config: layers[1].Config}
 			var keys [][]string
 
 			// Act
-			err := CheckSettings(layers, toolHome, tc.phase, asked(&keys))
+			approved, err := CheckSettings(project, toolHome, tc.phase, asked(&keys))
 
 			// Assert
 			require.NoError(t, err)
 			assert.Equal(t, tc.want, keys)
+			assert.Equal(t, Approved{layers: layers, config: project.Config, phase: tc.phase}, approved)
 			state, err := LoadState(toolHome)
 			require.NoError(t, err)
 			for _, layer := range layers {
@@ -78,7 +80,7 @@ func TestCheckSettings(t *testing.T) {
 		refuse := func(agenticrc.Layer, []agenticrc.GuardedSetting) error { return errors.New("settings not approved") }
 
 		// Act
-		err := CheckSettings([]agenticrc.Layer{layer}, toolHome, agenticrc.PhaseBuild, refuse)
+		_, err := CheckSettings(agenticrc.Project{Layers: []agenticrc.Layer{layer}}, toolHome, agenticrc.PhaseBuild, refuse)
 
 		// Assert
 		require.EqualError(t, err, "settings not approved")

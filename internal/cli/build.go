@@ -47,22 +47,21 @@ func runBuild(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	namespace := resolveNamespace(cmd, project.Config)
-	opts := buildOptsFromFlags(cmd, project.Config)
+	flags := buildInput(cmd)
 	dryRun, _ := cmd.Flags().GetBool(dryRunFlagName)
 	names := args
 	if all, _ := cmd.Flags().GetBool(allFlagName); all {
 		names = tools.Names()
 	}
 
-	warnSkipInstallChecksum(opts)
+	warnSkipInstallChecksum(flags)
 
 	svc := build.New(dockerClient, toolHome)
 	req := build.Request{
-		Names:     names,
-		Namespace: namespace,
-		Opts:      opts,
-		Layers:    project.Layers,
+		Names:         names,
+		NamespaceFlag: namespaceFlag(cmd),
+		Flags:         flags,
+		Project:       project,
 	}
 	plan, err := svc.Resolve(req, newTTYPrompter())
 	if err != nil {

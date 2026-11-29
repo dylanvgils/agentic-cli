@@ -42,7 +42,7 @@ func currentProject(cmd *cobra.Command) (agenticrc.Project, error) {
 	return loadCurrentProject()
 }
 
-// projectNamespace returns the --namespace flag, else the current project's namespace.
+// projectNamespace returns the --namespace flag, else the project's unapproved namespace; never for build or run.
 func projectNamespace(cmd *cobra.Command) (string, error) {
 	project, err := currentProject(cmd)
 	if err != nil {

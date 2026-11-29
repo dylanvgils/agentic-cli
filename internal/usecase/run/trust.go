@@ -7,27 +7,32 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
 )
 
-// approvedConfig is a project's config once checkSettings approved its guarded settings; only checkSettings builds one,
-// so reordering Resolve can't let a run use settings the user hasn't seen.
-type approvedConfig struct {
-	layers []agenticrc.Layer
-	rc     *agenticrc.Config
-}
-
-// CheckContextTrust has the user approve changed shared settings before a docker_context from a config file picks the Docker daemon, and trust dir first when its own file sets it.
-func CheckContextTrust(dir, toolHome string, layers []agenticrc.Layer, trustFlag bool, prompter Prompter) error {
-	if !slices.ContainsFunc(layers, func(l agenticrc.Layer) bool { return l.Config.DockerContext != "" }) {
-		return nil
+// ResolveDockerContext returns flagVal, else the approved config's docker_context, else agentic.json's; a config one needs trust and approval first.
+func ResolveDockerContext(flagVal string, project agenticrc.Project, toolHome string, trustFlag bool, prompter Prompter) (string, error) {
+	if flagVal != "" {
+		return flagVal, nil
 	}
 
+	layers := project.Layers
+	if !slices.ContainsFunc(layers, func(l agenticrc.Layer) bool { return l.Config.DockerContext != "" }) {
+		return precedence.DockerContext("", nil, toolHome), nil
+	}
+
+	dir := project.WorkDir
 	if layer, ok := workspaceLayer(dir, layers); ok && layer.Config.DockerContext != "" {
 		if err := checkTrust(dir, toolHome, trustFlag, prompter); err != nil {
-			return err
+			return "", err
 		}
 	}
-	return agentichome.CheckSettings(layers, toolHome, agenticrc.PhaseAny, prompter.ApproveSettings)
+
+	approved, err := agentichome.CheckSettings(project, toolHome, agenticrc.PhaseAny, prompter.ApproveSettings)
+	if err != nil {
+		return "", err
+	}
+	return precedence.DockerContext("", approved.Config(), toolHome), nil
 }
 
 // checkTrust errors unless dir is trusted, trusting it first when trustFlag is set or prompter approves.
@@ -51,12 +56,9 @@ func checkTrust(dir, toolHome string, trustFlag bool, prompter Prompter) error {
 }
 
 // checkSettings has prompter approve each layer's changed run settings.
-// The returned approvedConfig is what a run reads its settings from, so none can be used before this approval.
-func checkSettings(project agenticrc.Project, toolHome string, prompter Prompter) (approvedConfig, error) {
-	if err := agentichome.CheckSettings(project.Layers, toolHome, agenticrc.PhaseRun, prompter.ApproveSettings); err != nil {
-		return approvedConfig{}, err
-	}
-	return approvedConfig{layers: project.Layers, rc: project.Config}, nil
+// The returned Approved is what a run reads its settings from, so none can be used before this approval.
+func checkSettings(project agenticrc.Project, toolHome string, prompter Prompter) (agentichome.Approved, error) {
+	return agentichome.CheckSettings(project, toolHome, agenticrc.PhaseRun, prompter.ApproveSettings)
 }
 
 // workspaceLayer returns dir's own config file from layers.

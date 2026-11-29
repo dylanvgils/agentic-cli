@@ -4,7 +4,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
@@ -156,35 +155,32 @@ func Test_runUpdate(t *testing.T) {
 	}
 }
 
-// Test_updateOptsFromFlags only checks which flags count as given; the rule itself is covered by TestUpdateOptionsFor in internal/image/tools.
-func Test_updateOptsFromFlags(t *testing.T) {
-	withTempToolHome(t)
-	rc := &agenticrc.Config{Build: agenticrc.Build{Bases: []string{"java"}, AptPackages: []string{"jq"}}}
+// Test_buildFlagsSet only checks which flags count as given; the rule itself is covered by TestUpdateOptionsFor in internal/image/tools.
+func Test_buildFlagsSet(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		flags       map[string]string
+		wantBaseSet bool
+		wantAptSet  bool
+	}{
+		{name: "no flags sets neither"},
+		{name: "each flag pair counts on its own", flags: map[string]string{"apt-exact": "curl"}, wantAptSet: true},
+		{name: "--base counts for bases", flags: map[string]string{"base": "java"}, wantBaseSet: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			cmd := &cobra.Command{Use: "test"}
+			addBuildFlags(cmd)
+			for name, value := range tc.flags {
+				require.NoError(t, cmd.Flags().Set(name, value))
+			}
 
-	t.Run("no flags drops the config bases and apt", func(t *testing.T) {
-		// Arrange
-		cmd := &cobra.Command{Use: "test"}
-		addBuildFlags(cmd)
+			// Act
+			baseSet, aptSet := buildFlagsSet(cmd)
 
-		// Act
-		opts := updateOptsFromFlags(cmd, rc)
-
-		// Assert
-		assert.Nil(t, opts.BaseOverride)
-		assert.Nil(t, opts.AptPackages)
-	})
-
-	t.Run("each flag pair counts on its own", func(t *testing.T) {
-		// Arrange
-		cmd := &cobra.Command{Use: "test"}
-		addBuildFlags(cmd)
-		require.NoError(t, cmd.Flags().Set("apt-exact", "curl"))
-
-		// Act
-		opts := updateOptsFromFlags(cmd, rc)
-
-		// Assert - --apt-exact sets apt only; bases still come from the image
-		assert.Nil(t, opts.BaseOverride)
-		assert.Equal(t, []string{"curl"}, opts.AptPackages)
-	})
+			// Assert
+			assert.Equal(t, tc.wantBaseSet, baseSet)
+			assert.Equal(t, tc.wantAptSet, aptSet)
+		})
+	}
 }

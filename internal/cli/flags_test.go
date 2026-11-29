@@ -3,7 +3,6 @@ package cli
 import (
 	"testing"
 
-	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
@@ -116,19 +115,18 @@ func Test_dindInput(t *testing.T) {
 	assert.Equal(t, precedence.DindInput{NoDindFlag: true}, result)
 }
 
-func Test_buildOptsFromFlags(t *testing.T) {
+func Test_buildInput(t *testing.T) {
 	// Arrange
-	rc := &agenticrc.Config{Build: agenticrc.Build{Bases: []string{"java"}}}
 	cmd := &cobra.Command{Use: "test"}
 	addBuildFlags(cmd)
 	require.NoError(t, cmd.Flags().Set("base-exact", ""))
 
 	// Act
-	opts := buildOptsFromFlags(cmd, rc)
+	flags := buildInput(cmd)
 
-	// Assert - an empty --base-exact produces debian only
-	assert.Empty(t, opts.BaseOverride)
-	assert.True(t, opts.BaseExact)
+	// Assert - an empty --base-exact still sets exact mode, for debian only
+	assert.Equal(t, &[]string{}, flags.BasesExact)
+	assert.Nil(t, flags.AptPackagesExact)
 }
 
 func Test_requireArgOrAll(t *testing.T) {
@@ -190,12 +188,12 @@ func Test_argOrAllExclusive(t *testing.T) {
 func Test_warnSkipInstallChecksum(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
-		opts    tools.BuildOptions
+		flags   tools.BuildFlags
 		wantLog string
 	}{
 		{
 			name:    "warns when the checksum is skipped",
-			opts:    tools.BuildOptions{SkipInstallChecksum: true},
+			flags:   tools.BuildFlags{SkipInstallChecksum: true},
 			wantLog: "agentic: warning: --skip-install-checksum disables install script integrity verification\n",
 		},
 		{
@@ -207,7 +205,7 @@ func Test_warnSkipInstallChecksum(t *testing.T) {
 			logs := iostreamstest.StubErr(t)
 
 			// Act
-			warnSkipInstallChecksum(tc.opts)
+			warnSkipInstallChecksum(tc.flags)
 
 			// Assert
 			assert.Equal(t, tc.wantLog, logs.String())

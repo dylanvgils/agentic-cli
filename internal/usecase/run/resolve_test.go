@@ -46,6 +46,19 @@ func TestService_Resolve(t *testing.T) {
 		assert.Empty(t, entries)
 	})
 
+	t.Run("names the image in the approved config's namespace", func(t *testing.T) {
+		// Arrange
+		req := newResolveRequest(t)
+		req.Project.Config.Namespace = "example"
+
+		// Act
+		plan, err := newTestService(&fakeDocker{inspectImage: built}, nil).Resolve(req, &fakePrompter{})
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, "example-claude", plan.config.Target.ImageName)
+	})
+
 	for _, tc := range []struct {
 		name    string
 		request func(t *testing.T) Request
@@ -281,7 +294,7 @@ func TestService_Resolve(t *testing.T) {
 func Test_Service_offerToolUpdate(t *testing.T) {
 	// Arrange
 	req := newResolveRequest(t)
-	approved := approvedRC(&agenticrc.Config{})
+	approved := approvedProject(t, agenticrc.Project{Config: &agenticrc.Config{}})
 	var got ToolUpdate
 	u := &fakeToolUpdates{offer: func(update ToolUpdate, _ Prompter) error {
 		got = update
@@ -294,7 +307,7 @@ func Test_Service_offerToolUpdate(t *testing.T) {
 
 	// Assert
 	require.NoError(t, err)
-	assert.Same(t, approved.rc, got.RC)
+	assert.Same(t, approved.Config(), got.RC)
 }
 
 func TestCheckProjectDir(t *testing.T) {

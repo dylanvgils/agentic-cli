@@ -126,10 +126,18 @@ func (c RuntimeConfig) WriteInstructions(toolHome, content string) error {
 	return instructions.WriteManaged(filepath.Join(toolHome, ToolsDirName), c.InstructionsHostPath(toolHome), content)
 }
 
+// CheckTool returns an error if name isn't a known tool.
+func CheckTool(name string) error {
+	if _, ok := Configs[name]; !ok {
+		return fmt.Errorf("unknown tool %q, available: %s", name, strings.Join(Names(), ", "))
+	}
+	return nil
+}
+
 // ImageName returns the Docker image name for tool in namespace, or an error if the tool is unknown.
 func ImageName(name, namespace string) (string, error) {
-	if _, ok := Configs[name]; !ok {
-		return "", fmt.Errorf("unknown tool %q, available: %s", name, strings.Join(Names(), ", "))
+	if err := CheckTool(name); err != nil {
+		return "", err
 	}
 	return namespace + "-" + name, nil
 }

@@ -9,19 +9,41 @@ import (
 // ApproveFunc returns an error unless the user approves a layer's changed settings.
 type ApproveFunc func(layer agenticrc.Layer, changed []agenticrc.GuardedSetting) error
 
+// Approved is a project's config once CheckSettings approved it for a phase; only CheckSettings builds one.
+type Approved struct {
+	layers []agenticrc.Layer
+	config *agenticrc.Config
+	phase  agenticrc.Phase
+}
+
+// Config returns the approved merged config.
+func (a Approved) Config() *agenticrc.Config {
+	return a.config
+}
+
+// Layers returns the approved config files.
+func (a Approved) Layers() []agenticrc.Layer {
+	return a.layers
+}
+
+// Phase returns the phase whose settings were approved.
+func (a Approved) Phase() agenticrc.Phase {
+	return a.phase
+}
+
 // CheckSettings has approve confirm each layer's changed phase settings, since the agent can edit them, and records it.
-func CheckSettings(layers []agenticrc.Layer, toolHome string, phase agenticrc.Phase, approve ApproveFunc) error {
+func CheckSettings(project agenticrc.Project, toolHome string, phase agenticrc.Phase, approve ApproveFunc) (Approved, error) {
 	state, err := LoadState(toolHome)
 	if err != nil {
-		return fmt.Errorf("load trust state: %w", err)
+		return Approved{}, fmt.Errorf("load trust state: %w", err)
 	}
 
-	for _, layer := range layers {
+	for _, layer := range project.Layers {
 		if err := checkLayer(state, layer, toolHome, phase, approve); err != nil {
-			return err
+			return Approved{}, err
 		}
 	}
-	return nil
+	return Approved{layers: project.Layers, config: project.Config, phase: phase}, nil
 }
 
 // checkLayer has approve confirm layer's changed phase settings and records them; a no-op when none changed.

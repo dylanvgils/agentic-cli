@@ -3,6 +3,7 @@ package tools
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -23,6 +24,24 @@ func TestNames(t *testing.T) {
 		for _, n := range names {
 			assert.Contains(t, Configs, n)
 		}
+	})
+}
+
+func TestCheckTool(t *testing.T) {
+	t.Run("known tool passes", func(t *testing.T) {
+		// Act
+		err := CheckTool("claude")
+
+		// Assert
+		require.NoError(t, err)
+	})
+
+	t.Run("unknown tool lists the known ones", func(t *testing.T) {
+		// Act
+		err := CheckTool("bogus")
+
+		// Assert
+		require.EqualError(t, err, "unknown tool \"bogus\", available: "+strings.Join(Names(), ", "))
 	})
 }
 

@@ -7,6 +7,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -18,12 +19,13 @@ type Service struct {
 	home   string // agentic data dir, for the custom installs store and update check timestamps
 }
 
-// Request is the tools to build, their options and the config files they came from.
+// Request is the tools to build, the build flags and the unapproved project.
 type Request struct {
-	Names     []string
-	Namespace string
-	Opts      tools.BuildOptions
-	Layers    []agenticrc.Layer
+	Names []string
+	// NamespaceFlag is --namespace; empty defers to the config
+	NamespaceFlag string
+	Flags         tools.BuildFlags
+	Project       agenticrc.Project
 }
 
 // Target is one tool image to build.
@@ -45,19 +47,23 @@ func New(d Docker, home string) *Service {
 
 // Resolve returns the plan to build req's tools once prompter approved changed build settings.
 func (s *Service) Resolve(req Request, prompter Prompter) (Plan, error) {
+	approved, err := agentichome.CheckSettings(req.Project, s.home, agenticrc.PhaseBuild, prompter.ApproveSettings)
+	if err != nil {
+		return Plan{}, err
+	}
+
+	namespace := precedence.Namespace(req.NamespaceFlag, approved.Config())
 	targets := make([]Target, len(req.Names))
 	for i, name := range req.Names {
-		image, err := tools.ImageName(name, req.Namespace)
+		image, err := tools.ImageName(name, namespace)
 		if err != nil {
 			return Plan{}, err
 		}
 		targets[i] = Target{Name: name, Image: image}
 	}
 
-	if err := agentichome.CheckSettings(req.Layers, s.home, agenticrc.PhaseBuild, prompter.ApproveSettings); err != nil {
-		return Plan{}, err
-	}
-	return Plan{Targets: targets, Opts: req.Opts}, nil
+	opts := tools.BuildOptionsFor(req.Flags, approved.Config())
+	return Plan{Targets: targets, Opts: opts}, nil
 }
 
 // DryRun prints each target's Dockerfile instead of building it; labels go to stderr so stdout stays buildable.

@@ -59,29 +59,29 @@ func Test_parseArgs(t *testing.T) {
 		want parsedArgs
 	}{
 		{
-			name: "tool name and image name",
+			name: "tool name",
 			args: []string{"claude"},
-			want: parsedArgs{toolName: "claude", imageName: "agentic-claude", toolArgs: []string{}},
+			want: parsedArgs{toolName: "claude", toolArgs: []string{}},
 		},
 		{
 			name: "tool args",
 			args: []string{"claude", "--flag", "value"},
-			want: parsedArgs{toolName: "claude", imageName: "agentic-claude", toolArgs: []string{"--flag", "value"}},
+			want: parsedArgs{toolName: "claude", toolArgs: []string{"--flag", "value"}},
 		},
 		{
 			name: "dash dash sets skip entrypoint",
 			args: []string{"claude", "--", "bash", "-c", "echo hi"},
-			want: parsedArgs{toolName: "claude", imageName: "agentic-claude", toolArgs: []string{"bash", "-c", "echo hi"}, skipEntrypoint: true},
+			want: parsedArgs{toolName: "claude", toolArgs: []string{"bash", "-c", "echo hi"}, skipEntrypoint: true},
 		},
 		{
 			name: "dash dash no trailing args",
 			args: []string{"claude", "--"},
-			want: parsedArgs{toolName: "claude", imageName: "agentic-claude", toolArgs: []string{}, skipEntrypoint: true},
+			want: parsedArgs{toolName: "claude", toolArgs: []string{}, skipEntrypoint: true},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			result, err := parseArgs(tc.args, "agentic")
+			result, err := parseArgs(tc.args)
 
 			// Assert
 			require.NoError(t, err)
@@ -91,7 +91,7 @@ func Test_parseArgs(t *testing.T) {
 
 	t.Run("unknown tool returns error", func(t *testing.T) {
 		// Act
-		_, err := parseArgs([]string{"bogus"}, "agentic")
+		_, err := parseArgs([]string{"bogus"})
 
 		// Assert
 		assert.ErrorContains(t, err, "bogus")
@@ -108,8 +108,9 @@ func Test_runRequest(t *testing.T) {
 	stubFlag(t, runToolCmd, "registry", "registry.example.test")
 	stubFlag(t, runToolCmd, "proxy", "true")
 	stubFlag(t, runToolCmd, "runtime", "microsandbox")
+	stubFlag(t, runToolCmd, "namespace", "example")
 	inv := invocation{
-		parsedArgs: parsedArgs{toolName: "claude", imageName: "agentic-claude", skipEntrypoint: true},
+		parsedArgs: parsedArgs{toolName: "claude", skipEntrypoint: true},
 		project: agenticrc.Project{
 			WorkDir: "/example.test/project",
 			Config:  &agenticrc.Config{},
@@ -121,7 +122,8 @@ func Test_runRequest(t *testing.T) {
 
 	// Assert - run-only flags land next to the shared runtimeFlags
 	require.NoError(t, err)
-	assert.Equal(t, run.Target{ToolName: "claude", ImageName: "agentic-claude", SkipEntrypoint: true}, req.Target)
+	assert.Equal(t, run.Target{ToolName: "claude", SkipEntrypoint: true}, req.Target)
+	assert.Equal(t, "example", req.Flags.Namespace)
 	assert.Equal(t, "/example.test/project", req.Project.WorkDir)
 	assert.True(t, req.Flags.TrustDir)
 	assert.True(t, req.Flags.DryRun)
