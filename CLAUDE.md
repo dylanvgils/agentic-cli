@@ -36,7 +36,7 @@ All enforced by `depguard` in `.golangci.yml`, except `network/certs`; a new lay
 - Only the DinD sidecar gets extra capabilities, unconfined AppArmor and no `no-new-privileges`; its seccomp filter is never `unconfined`. Never `--privileged`, never the host's Docker socket.
 - With the proxy enabled (`RunSpec.Egress.Mode` not off), the tool's network is `--internal`: the proxy is its only way out.
 - A new `.agenticrc.toml` key:
-  - Goes in `agenticrc.Config.GuardedSettings` if it reaches past the container, else in the unguarded list of `TestConfig_GuardedSettings`.
+  - Goes in `agenticrc.Config.GuardedSettings` with an `Effect` if it reaches past the container, else in the unguarded list of `TestConfig_GuardedSettings`.
   - Needs merge, schema, `agentic config` and `docs/config.md`; `TestSchema_matchesConfig`, `Test_mergeConfigs_everyKey`, `Test_projectSections_everyKey` and `TestConfigDocs_everyKey` catch a miss.
 - Every command that builds or runs reads config only through the `agentichome.Approved` that `agentichome.CheckSettings` returns.
 - Tool volumes come only from `newMountSet` (`internal/usecase/run/mounts.go`), never added to the `RunSpec` around it. `RunSpec.Mounts` are `sandbox.Mount`s parsed once by `sandbox.ParseMount` (`ParseUserMount` for user mounts); runtimes only render them.

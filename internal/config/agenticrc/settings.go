@@ -35,6 +35,8 @@ type GuardedSetting struct {
 	Value any
 	// Phase is the commands that read it
 	Phase Phase
+	// Effect is what approving it allows
+	Effect string
 	// Approved is a changed setting's approved value, nil when unknown
 	Approved any
 }
@@ -70,27 +72,132 @@ func (s GuardedSetting) hash() string {
 // GuardedSettings returns c's keys that can reach the host, the network or other projects, in config file order.
 func (c *Config) GuardedSettings() []GuardedSetting {
 	return []GuardedSetting{
-		{Key: "root", Value: c.Root, Phase: PhaseAny},
-		{Key: "namespace", Value: c.Namespace, Phase: PhaseAny},
-		{Key: "docker_context", Value: c.DockerContext, Phase: PhaseAny},
-		{Key: "marketplaces", Value: c.Marketplaces, Phase: PhaseRun},
-		{Key: "build.bases", Value: c.Build.Bases, Phase: PhaseBuild},
-		{Key: "build.apt_packages", Value: c.Build.AptPackages, Phase: PhaseBuild},
-		{Key: "build.aqua_packages", Value: c.Build.AquaPackages, Phase: PhaseBuild},
-		{Key: "build.versions", Value: c.Build.Versions, Phase: PhaseBuild},
-		{Key: "build.custom_installs", Value: c.Build.CustomInstalls, Phase: PhaseBuild},
-		{Key: "run.mounts", Value: c.Run.Mounts, Phase: PhaseRun},
-		{Key: "run.env", Value: c.Run.Env, Phase: PhaseRun},
-		{Key: "run.ports", Value: c.Run.Ports, Phase: PhaseRun},
-		{Key: "run.args", Value: c.Run.Args, Phase: PhaseRun},
-		{Key: "run.runtime", Value: c.Run.Runtime, Phase: PhaseRun},
-		{Key: "run.proxy.enabled", Value: c.Run.Proxy.Enabled, Phase: PhaseRun},
-		{Key: "run.proxy.mode", Value: c.Run.Proxy.Mode, Phase: PhaseRun},
-		{Key: "run.proxy.backend", Value: c.Run.Proxy.Backend, Phase: PhaseRun},
-		{Key: "run.proxy.allowed_hosts", Value: c.Run.Proxy.AllowedHosts, Phase: PhaseRun},
-		{Key: "run.proxy.allowed_paths", Value: c.Run.Proxy.AllowedPaths, Phase: PhaseRun},
-		{Key: CredentialsSetting, Value: c.Run.Proxy.Credentials, Phase: PhaseRun},
-		{Key: "run.dind.enabled", Value: c.Run.Dind.Enabled, Phase: PhaseRun},
+		{
+			Key:    "root",
+			Value:  c.Root,
+			Phase:  PhaseAny,
+			Effect: "stops loading .agenticrc.toml files above this one",
+		},
+		{
+			Key:    "namespace",
+			Value:  c.Namespace,
+			Phase:  PhaseAny,
+			Effect: "which image set runs are started from",
+		},
+		{
+			Key:    "docker_context",
+			Value:  c.DockerContext,
+			Phase:  PhaseAny,
+			Effect: "which Docker daemon runs the container",
+		},
+		{
+			Key:    "marketplaces",
+			Value:  c.Marketplaces,
+			Phase:  PhaseRun,
+			Effect: "plugin repos cloned and mounted into the container",
+		},
+		{
+			Key:    "build.bases",
+			Value:  c.Build.Bases,
+			Phase:  PhaseBuild,
+			Effect: "extra toolchain layers built into the image",
+		},
+		{
+			Key:    "build.apt_packages",
+			Value:  c.Build.AptPackages,
+			Phase:  PhaseBuild,
+			Effect: "Debian packages installed into the image",
+		},
+		{
+			Key:    "build.aqua_packages",
+			Value:  c.Build.AquaPackages,
+			Phase:  PhaseBuild,
+			Effect: "GitHub-released binaries installed into the image",
+		},
+		{
+			Key:    "build.versions",
+			Value:  c.Build.Versions,
+			Phase:  PhaseBuild,
+			Effect: "toolchain versions installed into the image",
+		},
+		{
+			Key:    "build.custom_installs",
+			Value:  c.Build.CustomInstalls,
+			Phase:  PhaseBuild,
+			Effect: "shell commands run at build time, unsandboxed",
+		},
+		{
+			Key:    "run.mounts",
+			Value:  c.Run.Mounts,
+			Phase:  PhaseRun,
+			Effect: "host paths mounted into the container",
+		},
+		{
+			Key:    "run.env",
+			Value:  c.Run.Env,
+			Phase:  PhaseRun,
+			Effect: "host environment passed into the container",
+		},
+		{
+			Key:    "run.ports",
+			Value:  c.Run.Ports,
+			Phase:  PhaseRun,
+			Effect: "host ports that connect to the container",
+		},
+		{
+			Key:    "run.args",
+			Value:  c.Run.Args,
+			Phase:  PhaseRun,
+			Effect: "extra args passed to the tool",
+		},
+		{
+			Key:    "run.runtime",
+			Value:  c.Run.Runtime,
+			Phase:  PhaseRun,
+			Effect: "whether the tool runs in a Docker container or a microsandbox VM",
+		},
+		{
+			Key:    "run.proxy.enabled",
+			Value:  c.Run.Proxy.Enabled,
+			Phase:  PhaseRun,
+			Effect: "whether egress is limited to the allowlist proxy",
+		},
+		{
+			Key:    "run.proxy.mode",
+			Value:  c.Run.Proxy.Mode,
+			Phase:  PhaseRun,
+			Effect: "whether hosts off the allowlist are blocked or only logged",
+		},
+		{
+			Key:    "run.proxy.backend",
+			Value:  c.Run.Proxy.Backend,
+			Phase:  PhaseRun,
+			Effect: "whether microsandbox enforces the allowlist with its own rules or agentic-proxy",
+		},
+		{
+			Key:    "run.proxy.allowed_hosts",
+			Value:  c.Run.Proxy.AllowedHosts,
+			Phase:  PhaseRun,
+			Effect: "hosts the container may reach",
+		},
+		{
+			Key:    "run.proxy.allowed_paths",
+			Value:  c.Run.Proxy.AllowedPaths,
+			Phase:  PhaseRun,
+			Effect: "paths the container may reach on hosts the proxy decrypts",
+		},
+		{
+			Key:    CredentialsSetting,
+			Value:  c.Run.Proxy.Credentials,
+			Phase:  PhaseRun,
+			Effect: "host secrets the proxy reads and sends to these hosts",
+		},
+		{
+			Key:    "run.dind.enabled",
+			Value:  c.Run.Dind.Enabled,
+			Phase:  PhaseRun,
+			Effect: "whether the container gets its own Docker daemon",
+		},
 	}
 }
 
