@@ -17,15 +17,15 @@ const CredentialsSetting = "run.proxy.credentials"
 type Phase int
 
 const (
-	// PhaseRun is `agentic run`: all but build settings.
-	PhaseRun Phase = iota + 1
 	// PhaseBuild is build, update and a run's update offer: build and shared settings.
-	PhaseBuild
+	PhaseBuild Phase = iota + 1
+	// PhaseRun is `agentic run`: all but build settings.
+	PhaseRun
 	// PhaseAny is any command: shared settings only.
 	PhaseAny
 )
 
-// sharedSettings are read by both run and build.
+// sharedSettings are read by both build and run.
 var sharedSettings = []string{
 	"root",
 	"namespace",
@@ -55,10 +55,10 @@ func (s GuardedSetting) ReadBy(p Phase) bool {
 	shared := slices.Contains(sharedSettings, s.Key)
 	build := strings.HasPrefix(s.Key, "build.")
 	switch p {
-	case PhaseRun:
-		return !build
 	case PhaseBuild:
 		return build || shared
+	case PhaseRun:
+		return !build
 	default:
 		return shared
 	}

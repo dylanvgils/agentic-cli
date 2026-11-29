@@ -114,12 +114,12 @@ func TestGuardedSetting_ReadBy(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		key   string
-		run   bool
 		build bool
+		run   bool
 		any   bool
 	}{
 		{name: "build setting is read by build only", key: "build.custom_installs", build: true},
-		{name: "shared setting is read by every phase", key: "namespace", run: true, build: true, any: true},
+		{name: "shared setting is read by every phase", key: "namespace", build: true, run: true, any: true},
 		{name: "run setting is read by run only", key: "run.mounts", run: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -127,13 +127,13 @@ func TestGuardedSetting_ReadBy(t *testing.T) {
 			setting := GuardedSetting{Key: tc.key}
 
 			// Act
-			run := setting.ReadBy(PhaseRun)
 			build := setting.ReadBy(PhaseBuild)
+			run := setting.ReadBy(PhaseRun)
 			anyPhase := setting.ReadBy(PhaseAny)
 
 			// Assert
-			assert.Equal(t, tc.run, run)
 			assert.Equal(t, tc.build, build)
+			assert.Equal(t, tc.run, run)
 			assert.Equal(t, tc.any, anyPhase)
 		})
 	}

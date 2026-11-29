@@ -129,7 +129,7 @@ func approveSettings(rcPath string) error {
 
 	for _, layer := range project.Layers {
 		if layer.Path == rcPath {
-			hashes := layer.Approve(layer.Approve(nil, agenticrc.PhaseRun), agenticrc.PhaseBuild)
+			hashes := layer.Approve(layer.Approve(nil, agenticrc.PhaseBuild), agenticrc.PhaseRun)
 			return cfg.ApproveSettings(layer.Path, hashes, agenticHome)
 		}
 	}
