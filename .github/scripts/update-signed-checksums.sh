@@ -13,13 +13,14 @@ CHECKSUMS_FILE="${2:-internal/image/tools/checksums.json}"
 
 # Sets checksums.json key $1 to sha256 $2.
 pin() {
-  if [[ ! "$2" =~ ^[0-9a-f]{64}$ ]]; then
-    echo "$1: not a sha256: '$2'; checksums not updated" >&2
+  local key="$1" sha="$2"
+  if [[ ! "$sha" =~ ^[0-9a-f]{64}$ ]]; then
+    echo "${key}: not a sha256: '${sha}'; checksums not updated" >&2
     exit 1
   fi
-  jq --arg k "$1" --arg v "$2" '.[$k] = $v' "$CHECKSUMS_FILE" > "${TMP_DIR}/checksums.json"
+  jq --arg k "$key" --arg v "$sha" '.[$k] = $v' "$CHECKSUMS_FILE" > "${TMP_DIR}/checksums.json"
   cp "${TMP_DIR}/checksums.json" "$CHECKSUMS_FILE"
-  echo "$1: $2"
+  echo "${key}: ${sha}"
 }
 
 # nvm: install.sh at the commit of the tag that GitHub's release attestation signs.
@@ -32,7 +33,7 @@ update_nvm() {
 
   tag_sha=$(gh api "repos/nvm-sh/nvm/git/ref/tags/${tag}" --jq '.object.sha')
   commit=$(gh api "repos/nvm-sh/nvm/git/tags/${tag_sha}" --jq '.object.sha')
-  curl -fsSL "https://raw.githubusercontent.com/nvm-sh/nvm/${commit}/install.sh" -o "${TMP_DIR}/install.sh"
+  curl --proto '=https' --tlsv1.2 -fsSL "https://raw.githubusercontent.com/nvm-sh/nvm/${commit}/install.sh" -o "${TMP_DIR}/install.sh"
   pin nvm "$(sha256sum "${TMP_DIR}/install.sh" | cut -d' ' -f1)"
 }
 
@@ -45,8 +46,8 @@ update_aqua() {
   local name="aqua_${version}_checksums.txt"
   local file="${TMP_DIR}/${name}"
 
-  curl -fsSL "${release}/${name}" -o "$file"
-  curl -fsSL "${release}/${name}.sigstore.json" -o "${file}.sigstore.json"
+  curl --proto '=https' --tlsv1.2 -fsSL "${release}/${name}" -o "$file"
+  curl --proto '=https' --tlsv1.2 -fsSL "${release}/${name}.sigstore.json" -o "${file}.sigstore.json"
   # Signer is a reusable workflow, so the repo and tag are pinned too.
   cosign verify-blob \
     --bundle "${file}.sigstore.json" \
