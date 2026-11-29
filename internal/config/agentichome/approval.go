@@ -26,7 +26,7 @@ func CheckSettings(layers []agenticrc.Layer, toolHome string, phase agenticrc.Ph
 
 // checkLayer has approve confirm layer's changed phase settings and records them; a no-op when none changed.
 func checkLayer(state *State, layer agenticrc.Layer, toolHome string, phase agenticrc.Phase, approve ApproveFunc) error {
-	approved := state.ApprovedHashes(layer.Path)
+	approved := state.ApprovedSettingsOf(layer.Path)
 	changed := layer.ChangedSettings(approved, phase)
 	if len(changed) == 0 {
 		return nil

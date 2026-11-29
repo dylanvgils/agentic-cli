@@ -71,6 +71,43 @@ func TestLogger_Note(t *testing.T) {
 	assert.Equal(t, "   \x1b[2mwhat it does\x1b[0m\n", buf.String())
 }
 
+func TestLogger_Added(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		color bool
+		want  string
+	}{
+		{name: "color wraps the line in green", color: true, want: "   \x1b[32m+ host\x1b[0m\n"},
+		{name: "no color keeps the line plain", want: "   + host\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			var buf bytes.Buffer
+			l := newTestLogger(&buf)
+			l.color = tc.color
+
+			// Act
+			l.Added("+ host")
+
+			// Assert
+			assert.Equal(t, tc.want, buf.String())
+		})
+	}
+}
+
+func TestLogger_Removed(t *testing.T) {
+	// Arrange
+	var buf bytes.Buffer
+	l := newTestLogger(&buf)
+	l.color = true
+
+	// Act
+	l.Removed("- host")
+
+	// Assert
+	assert.Equal(t, "   \x1b[31m- host\x1b[0m\n", buf.String())
+}
+
 func TestLogger_To(t *testing.T) {
 	for _, color := range []bool{false, true} {
 		t.Run(fmt.Sprintf("color %t", color), func(t *testing.T) {

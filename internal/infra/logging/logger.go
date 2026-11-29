@@ -11,9 +11,11 @@ import (
 )
 
 const (
-	prefix   = "agentic: "
-	dimStart = "\x1b[2m"
-	dimEnd   = "\x1b[0m"
+	prefix     = "agentic: "
+	dimStart   = "\x1b[2m"
+	greenStart = "\x1b[32m"
+	redStart   = "\x1b[31m"
+	colorEnd   = "\x1b[0m"
 )
 
 // Logger writes messages to the user on its Streams' Err: steps, details and agentic-prefixed lines. Safe for
@@ -57,10 +59,17 @@ func (l *Logger) Detailf(format string, args ...any) {
 
 // Note writes a dimmed indented line under a step.
 func (l *Logger) Note(msg string) {
-	if l.color {
-		msg = dimStart + msg + dimEnd
-	}
-	l.Detail(msg)
+	l.Detail(l.colored(dimStart, msg))
+}
+
+// Added writes a green indented line under a step.
+func (l *Logger) Added(msg string) {
+	l.Detail(l.colored(greenStart, msg))
+}
+
+// Removed writes a red indented line under a step.
+func (l *Logger) Removed(msg string) {
+	l.Detail(l.colored(redStart, msg))
 }
 
 // To returns a Logger with l's color writing to w.
@@ -149,10 +158,15 @@ func (l *Logger) blank() {
 
 // label returns the agentic prefix, dimmed when color is on.
 func (l *Logger) label() string {
+	return l.colored(dimStart, prefix)
+}
+
+// colored wraps msg in start when color is on.
+func (l *Logger) colored(start, msg string) string {
 	if l.color {
-		return dimStart + prefix + dimEnd
+		return start + msg + colorEnd
 	}
-	return prefix
+	return msg
 }
 
 // useColor reports whether w is a terminal and NO_COLOR is unset or empty.

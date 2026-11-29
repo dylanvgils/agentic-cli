@@ -92,13 +92,14 @@ func Test_ttyPrompter_ApproveSettings(t *testing.T) {
 		assert.Contains(t, err.Error(), "(run.mounts); run interactively")
 	})
 
-	t.Run("tty answers y lists the settings and approves", func(t *testing.T) {
+	t.Run("tty answers y lists the settings and their diffs and approves", func(t *testing.T) {
 		// Arrange
 		iostreamstest.StubIn(t, "y\n")
 		logs := iostreamstest.StubErr(t)
 		settings := []agenticrc.GuardedSetting{
 			{Key: "run.mounts", Value: []string{"~/.example:/x:rw"}},
 			{Key: "run.env", Value: []string(nil)},
+			{Key: "run.proxy.allowed_hosts", Value: []string{"a.example.test", "c.example.test"}, Approved: []string{"a.example.test", "b.example.test"}},
 		}
 
 		// Act
@@ -115,6 +116,12 @@ func Test_ttyPrompter_ApproveSettings(t *testing.T) {
 			"\n" +
 			"=> run.env (removed)\n" +
 			"   " + settingEffects["run.env"] + "\n" +
+			"\n" +
+			"=> run.proxy.allowed_hosts\n" +
+			"   " + settingEffects["run.proxy.allowed_hosts"] + "\n" +
+			"     + c.example.test\n" +
+			"     - b.example.test\n" +
+			"     (1 unchanged)\n" +
 			"\n" +
 			"agentic: apply these settings? [y/N] "
 		assert.Equal(t, want, logs.String())

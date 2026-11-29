@@ -15,6 +15,22 @@ import (
 // nested indents a value's sub-lines under it.
 const nested = "  "
 
+// lineKind is how the prompt shows a value line.
+type lineKind int
+
+const (
+	lineValue lineKind = iota
+	lineAdded
+	lineRemoved
+	lineUnchanged
+)
+
+// valueLine is one line of a setting's value in the prompt.
+type valueLine struct {
+	kind lineKind
+	text string
+}
+
 // settingEffects says in a few words what each guarded setting controls, so the prompt shows what approving it allows.
 var settingEffects = map[string]string{
 	"root":                       "stops loading .agenticrc.toml files above this one",
@@ -40,13 +56,111 @@ var settingEffects = map[string]string{
 	"run.dind.enabled":           "whether the container gets its own Docker daemon",
 }
 
-// describeSetting returns setting's key, effect and value lines.
-func describeSetting(setting agenticrc.GuardedSetting) (string, string, []string) {
-	effect := settingEffects[setting.Key]
+// describeSetting returns setting's key, effect and value lines, as a diff when its approved value is known.
+func describeSetting(setting agenticrc.GuardedSetting) (string, string, []valueLine) {
+	key := setting.Key
 	if !setting.IsSet() {
-		return setting.Key + " (removed)", effect, nil
+		key += " (removed)"
 	}
-	return setting.Key, effect, describeValue(setting.Value)
+	effect := settingEffects[setting.Key]
+
+	if setting.Approved != nil {
+		return key, effect, diffValue(setting.Approved, setting.Value)
+	}
+
+	var lines []valueLine
+	if setting.IsSet() {
+		for _, text := range describeValue(setting.Value) {
+			lines = append(lines, valueLine{lineValue, text})
+		}
+	}
+	return key, effect, lines
+}
+
+// diffValue returns the items added and removed from oldValue to newValue, and a count of the rest.
+func diffValue(oldValue, newValue any) []valueLine {
+	oldItems := valueItems(oldValue)
+	newItems := valueItems(newValue)
+	inOld := countItems(oldItems)
+	inNew := countItems(newItems)
+
+	var lines []valueLine
+	unchanged := 0
+	for _, item := range newItems {
+		key := itemKey(item)
+		if inOld[key] > 0 {
+			inOld[key]--
+			unchanged++
+			continue
+		}
+		lines = append(lines, markItem(lineAdded, "+ ", item)...)
+	}
+	for _, item := range oldItems {
+		key := itemKey(item)
+		if inNew[key] > 0 {
+			inNew[key]--
+			continue
+		}
+		lines = append(lines, markItem(lineRemoved, "- ", item)...)
+	}
+
+	if unchanged > 0 {
+		count := "(" + strconv.Itoa(unchanged) + " unchanged)"
+		lines = append(lines, valueLine{lineUnchanged, count})
+	}
+	return lines
+}
+
+// valueItems splits value into its lines per list element or map entry, or one item for a scalar; none when unset.
+func valueItems(value any) [][]string {
+	setting := agenticrc.GuardedSetting{Value: value}
+	if !setting.IsSet() {
+		return nil
+	}
+
+	v := reflect.ValueOf(value)
+	var items [][]string
+	switch v.Kind() {
+	case reflect.Slice:
+		for i := range v.Len() {
+			elem := v.Index(i).Interface()
+			items = append(items, describeValue(elem))
+		}
+	case reflect.Map:
+		for _, line := range describeValue(value) {
+			items = append(items, []string{line})
+		}
+	default:
+		items = append(items, describeValue(value))
+	}
+	return items
+}
+
+// countItems counts each item by its key.
+func countItems(items [][]string) map[string]int {
+	counts := make(map[string]int, len(items))
+	for _, item := range items {
+		counts[itemKey(item)]++
+	}
+	return counts
+}
+
+// itemKey joins item's lines, so equal items compare equal.
+func itemKey(item []string) string {
+	return strings.Join(item, "\n")
+}
+
+// markItem returns item's lines as kind, the first marked and the rest indented under it.
+func markItem(kind lineKind, mark string, item []string) []valueLine {
+	lines := make([]valueLine, len(item))
+	for i, text := range item {
+		prefix := nested
+		if i == 0 {
+			prefix = mark
+		}
+		lines[i] = valueLine{kind, prefix + text}
+	}
+	return lines
 }
 
 // describeValue renders value as plain lines, sub-lines indented.

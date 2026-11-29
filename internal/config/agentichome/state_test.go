@@ -1,11 +1,13 @@
 package agentichome
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
+	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -14,6 +16,20 @@ func TestLoadState(t *testing.T) {
 	t.Run("no file returns empty state", func(t *testing.T) {
 		// Act
 		state, err := LoadState(t.TempDir())
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, &State{}, state)
+	})
+
+	t.Run("hash-only approvals from before diffs are dropped", func(t *testing.T) {
+		// Arrange
+		home := t.TempDir()
+		legacy := `{"approved_settings":{"/example.test/.agenticrc.toml":{"root":"abc"}}}`
+		require.NoError(t, os.WriteFile(StateFile(home), []byte(legacy), 0o640))
+
+		// Act
+		state, err := LoadState(home)
 
 		// Assert
 		require.NoError(t, err)
@@ -170,31 +186,31 @@ func Test_State_Trust(t *testing.T) {
 	})
 }
 
-func Test_State_ApprovedHashes(t *testing.T) {
+func Test_State_ApprovedSettingsOf(t *testing.T) {
 	path := filepath.Join(t.TempDir(), ".agenticrc.toml")
-	hashes := map[string]string{"run.mounts": "example-hash"}
+	records := map[string]agenticrc.ApprovedSetting{"run.mounts": {Hash: "example-hash"}}
 
 	t.Run("returns what was approved for the file", func(t *testing.T) {
 		// Arrange
 		cfg := &State{}
-		require.NoError(t, cfg.ApproveSettings(path, hashes, t.TempDir()))
+		require.NoError(t, cfg.ApproveSettings(path, records, t.TempDir()))
 
 		// Act
-		approved := cfg.ApprovedHashes(path)
+		approved := cfg.ApprovedSettingsOf(path)
 
 		// Assert
-		assert.Equal(t, hashes, approved)
+		assert.Equal(t, records, approved)
 	})
 
 	t.Run("config file linked to an approved one needs its own approval", func(t *testing.T) {
 		// Arrange
 		cfg := &State{}
-		require.NoError(t, cfg.ApproveSettings(path, hashes, t.TempDir()))
+		require.NoError(t, cfg.ApproveSettings(path, records, t.TempDir()))
 		planted := filepath.Join(t.TempDir(), ".agenticrc.toml")
 		symlinkOrSkip(t, path, planted)
 
 		// Act
-		approved := cfg.ApprovedHashes(planted)
+		approved := cfg.ApprovedSettingsOf(planted)
 
 		// Assert
 		assert.Nil(t, approved)
@@ -203,15 +219,15 @@ func Test_State_ApprovedHashes(t *testing.T) {
 	t.Run("approved file reached through a linked dir keeps its approval", func(t *testing.T) {
 		// Arrange
 		cfg := &State{}
-		require.NoError(t, cfg.ApproveSettings(path, hashes, t.TempDir()))
+		require.NoError(t, cfg.ApproveSettings(path, records, t.TempDir()))
 		link := filepath.Join(t.TempDir(), "link")
 		symlinkOrSkip(t, filepath.Dir(path), link)
 
 		// Act
-		approved := cfg.ApprovedHashes(filepath.Join(link, ".agenticrc.toml"))
+		approved := cfg.ApprovedSettingsOf(filepath.Join(link, ".agenticrc.toml"))
 
 		// Assert
-		assert.Equal(t, hashes, approved)
+		assert.Equal(t, records, approved)
 	})
 }
 
@@ -221,17 +237,17 @@ func Test_State_ApproveSettings(t *testing.T) {
 	dir, err := filepath.EvalSymlinks(t.TempDir())
 	require.NoError(t, err)
 	path := filepath.Join(dir, ".agenticrc.toml")
-	hashes := map[string]string{"namespace": "example-hash"}
+	records := map[string]agenticrc.ApprovedSetting{"namespace": {Hash: "example-hash", Value: json.RawMessage(`"work"`)}}
 	cfg := &State{}
 
 	// Act
-	err = cfg.ApproveSettings(path, hashes, toolHome)
+	err = cfg.ApproveSettings(path, records, toolHome)
 
 	// Assert
 	require.NoError(t, err)
 	reloaded, err := LoadState(toolHome)
 	require.NoError(t, err)
-	assert.Equal(t, hashes, reloaded.ApprovedSettings[path])
+	assert.Equal(t, records, reloaded.SettingApprovals[path])
 }
 
 func TestStateFile(t *testing.T) {

@@ -23,12 +23,20 @@ const (
 	PhaseAny = PhaseBuild | PhaseRun
 )
 
+// ApprovedSetting is a guarded setting the user approved; the hash decides, the value is for the diff.
+type ApprovedSetting struct {
+	Hash  string          `json:"hash"`
+	Value json.RawMessage `json:"value"`
+}
+
 // GuardedSetting is a key of a config file that reaches past the container, so changing it needs the user's approval.
 type GuardedSetting struct {
 	Key   string
 	Value any
 	// Phase is the commands that read it
 	Phase Phase
+	// Approved is a changed setting's approved value, nil when unknown
+	Approved any
 }
 
 // IsSet reports whether the setting has a value; an empty list counts as unset.
@@ -62,63 +70,80 @@ func (s GuardedSetting) hash() string {
 // GuardedSettings returns c's keys that can reach the host, the network or other projects, in config file order.
 func (c *Config) GuardedSettings() []GuardedSetting {
 	return []GuardedSetting{
-		{"root", c.Root, PhaseAny},
-		{"namespace", c.Namespace, PhaseAny},
-		{"docker_context", c.DockerContext, PhaseAny},
-		{"marketplaces", c.Marketplaces, PhaseRun},
-		{"build.bases", c.Build.Bases, PhaseBuild},
-		{"build.apt_packages", c.Build.AptPackages, PhaseBuild},
-		{"build.aqua_packages", c.Build.AquaPackages, PhaseBuild},
-		{"build.versions", c.Build.Versions, PhaseBuild},
-		{"build.custom_installs", c.Build.CustomInstalls, PhaseBuild},
-		{"run.mounts", c.Run.Mounts, PhaseRun},
-		{"run.env", c.Run.Env, PhaseRun},
-		{"run.ports", c.Run.Ports, PhaseRun},
-		{"run.args", c.Run.Args, PhaseRun},
-		{"run.runtime", c.Run.Runtime, PhaseRun},
-		{"run.proxy.enabled", c.Run.Proxy.Enabled, PhaseRun},
-		{"run.proxy.mode", c.Run.Proxy.Mode, PhaseRun},
-		{"run.proxy.backend", c.Run.Proxy.Backend, PhaseRun},
-		{"run.proxy.allowed_hosts", c.Run.Proxy.AllowedHosts, PhaseRun},
-		{"run.proxy.allowed_paths", c.Run.Proxy.AllowedPaths, PhaseRun},
-		{CredentialsSetting, c.Run.Proxy.Credentials, PhaseRun},
-		{"run.dind.enabled", c.Run.Dind.Enabled, PhaseRun},
+		{Key: "root", Value: c.Root, Phase: PhaseAny},
+		{Key: "namespace", Value: c.Namespace, Phase: PhaseAny},
+		{Key: "docker_context", Value: c.DockerContext, Phase: PhaseAny},
+		{Key: "marketplaces", Value: c.Marketplaces, Phase: PhaseRun},
+		{Key: "build.bases", Value: c.Build.Bases, Phase: PhaseBuild},
+		{Key: "build.apt_packages", Value: c.Build.AptPackages, Phase: PhaseBuild},
+		{Key: "build.aqua_packages", Value: c.Build.AquaPackages, Phase: PhaseBuild},
+		{Key: "build.versions", Value: c.Build.Versions, Phase: PhaseBuild},
+		{Key: "build.custom_installs", Value: c.Build.CustomInstalls, Phase: PhaseBuild},
+		{Key: "run.mounts", Value: c.Run.Mounts, Phase: PhaseRun},
+		{Key: "run.env", Value: c.Run.Env, Phase: PhaseRun},
+		{Key: "run.ports", Value: c.Run.Ports, Phase: PhaseRun},
+		{Key: "run.args", Value: c.Run.Args, Phase: PhaseRun},
+		{Key: "run.runtime", Value: c.Run.Runtime, Phase: PhaseRun},
+		{Key: "run.proxy.enabled", Value: c.Run.Proxy.Enabled, Phase: PhaseRun},
+		{Key: "run.proxy.mode", Value: c.Run.Proxy.Mode, Phase: PhaseRun},
+		{Key: "run.proxy.backend", Value: c.Run.Proxy.Backend, Phase: PhaseRun},
+		{Key: "run.proxy.allowed_hosts", Value: c.Run.Proxy.AllowedHosts, Phase: PhaseRun},
+		{Key: "run.proxy.allowed_paths", Value: c.Run.Proxy.AllowedPaths, Phase: PhaseRun},
+		{Key: CredentialsSetting, Value: c.Run.Proxy.Credentials, Phase: PhaseRun},
+		{Key: "run.dind.enabled", Value: c.Run.Dind.Enabled, Phase: PhaseRun},
 	}
 }
 
 // Approve returns approved with l's phase settings recorded; others keep their record.
-func (l Layer) Approve(approved map[string]string, phase Phase) map[string]string {
-	hashes := maps.Clone(approved)
-	if hashes == nil {
-		hashes = make(map[string]string)
+func (l Layer) Approve(approved map[string]ApprovedSetting, phase Phase) map[string]ApprovedSetting {
+	records := maps.Clone(approved)
+	if records == nil {
+		records = make(map[string]ApprovedSetting)
 	}
 	for _, setting := range l.Config.GuardedSettings() {
 		if !setting.ReadBy(phase) {
 			continue
 		}
 		if setting.IsSet() {
-			hashes[setting.Key] = setting.hash()
+			// Config values are plain data and always marshal
+			value, _ := json.Marshal(setting.Value)
+			records[setting.Key] = ApprovedSetting{Hash: setting.hash(), Value: value}
 		} else {
-			delete(hashes, setting.Key)
+			delete(records, setting.Key)
 		}
 	}
-	return hashes
+	return records
 }
 
 // ChangedSettings returns l's phase settings that differ from approved; a missing key counts as approved unset.
-func (l Layer) ChangedSettings(approved map[string]string, phase Phase) []GuardedSetting {
+func (l Layer) ChangedSettings(approved map[string]ApprovedSetting, phase Phase) []GuardedSetting {
 	var changed []GuardedSetting
 	for _, setting := range l.Config.GuardedSettings() {
 		if !setting.ReadBy(phase) {
 			continue
 		}
-		want, ok := approved[setting.Key]
+		record, ok := approved[setting.Key]
 		if !ok {
-			want = GuardedSetting{}.hash()
+			record.Hash = GuardedSetting{}.hash()
 		}
-		if setting.hash() != want {
+		if setting.hash() != record.Hash {
+			setting.Approved = approvedValue(setting, record, ok)
 			changed = append(changed, setting)
 		}
 	}
 	return changed
+}
+
+// approvedValue decodes record as setting's type: the zero value when not recorded, nil when it doesn't decode.
+func approvedValue(setting GuardedSetting, record ApprovedSetting, recorded bool) any {
+	valueType := reflect.TypeOf(setting.Value)
+	if !recorded {
+		return reflect.Zero(valueType).Interface()
+	}
+
+	value := reflect.New(valueType)
+	if err := json.Unmarshal(record.Value, value.Interface()); err != nil {
+		return nil
+	}
+	return value.Elem().Interface()
 }
