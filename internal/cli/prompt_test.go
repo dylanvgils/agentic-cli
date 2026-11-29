@@ -115,15 +115,12 @@ func Test_ttyPrompter_ApproveSettings(t *testing.T) {
 		want := "agentic: /example.test/.agenticrc.toml has changed settings that reach outside the container.\n" +
 			"agentic: the agent can edit this file - approve only changes you made.\n" +
 			"\n" +
-			"=> run.mounts\n" +
-			"   example mounts effect\n" +
+			"=> run.mounts - example mounts effect\n" +
 			"     ~/.example:/x:rw\n" +
 			"\n" +
-			"=> run.env (removed)\n" +
-			"   example env effect\n" +
+			"=> run.env (removed) - example env effect\n" +
 			"\n" +
-			"=> run.proxy.allowed_hosts\n" +
-			"   example hosts effect\n" +
+			"=> run.proxy.allowed_hosts - example hosts effect\n" +
 			"     + c.example.test\n" +
 			"     - b.example.test\n" +
 			"     (1 unchanged)\n" +

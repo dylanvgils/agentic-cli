@@ -49,8 +49,7 @@ func (p ttyPrompter) ApproveSettings(layer agenticrc.Layer, changed []agenticrc.
 	for _, setting := range changed {
 		key, effect, lines := describeSetting(setting)
 		log.Blank()
-		log.Step(key)
-		log.Note(effect)
+		log.StepNote(key, effect)
 		for _, line := range lines {
 			showLine(log, line)
 		}
