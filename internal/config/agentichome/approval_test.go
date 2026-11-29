@@ -29,24 +29,47 @@ func TestCheckSettings(t *testing.T) {
 		}
 	}
 
-	t.Run("asks for and saves only the phase's changed settings", func(t *testing.T) {
-		// Arrange
-		toolHome := t.TempDir()
-		layer := buildLayer(t.TempDir())
-		var keys [][]string
+	for _, tc := range []struct {
+		name  string
+		phase agenticrc.Phase
+		other agenticrc.Phase
+		want  [][]string
+	}{
+		{
+			name:  "build asks each file for its build settings only",
+			phase: agenticrc.PhaseBuild,
+			other: agenticrc.PhaseRun,
+			want:  [][]string{{"build.apt_packages"}, {"build.apt_packages"}},
+		},
+		{
+			name:  "run asks each file for its run settings only",
+			phase: agenticrc.PhaseRun,
+			other: agenticrc.PhaseBuild,
+			want:  [][]string{{"run.mounts"}, {"run.mounts"}},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			toolHome := t.TempDir()
+			parent := t.TempDir()
+			layers := []agenticrc.Layer{buildLayer(parent), buildLayer(filepath.Join(parent, "project"))}
+			var keys [][]string
 
-		// Act
-		err := CheckSettings([]agenticrc.Layer{layer}, toolHome, agenticrc.PhaseBuild, asked(&keys))
+			// Act
+			err := CheckSettings(layers, toolHome, tc.phase, asked(&keys))
 
-		// Assert
-		require.NoError(t, err)
-		assert.Equal(t, [][]string{{"build.apt_packages"}}, keys)
-		state, err := LoadState(toolHome)
-		require.NoError(t, err)
-		approved := state.ApprovedHashes(layer.Path)
-		assert.Empty(t, layer.ChangedSettings(approved, agenticrc.PhaseBuild))
-		assert.NotEmpty(t, layer.ChangedSettings(approved, agenticrc.PhaseRun))
-	})
+			// Assert
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, keys)
+			state, err := LoadState(toolHome)
+			require.NoError(t, err)
+			for _, layer := range layers {
+				approved := state.ApprovedHashes(layer.Path)
+				assert.Empty(t, layer.ChangedSettings(approved, tc.phase))
+				assert.NotEmpty(t, layer.ChangedSettings(approved, tc.other))
+			}
+		})
+	}
 
 	t.Run("refused approval returns its error and saves nothing", func(t *testing.T) {
 		// Arrange
@@ -62,19 +85,5 @@ func TestCheckSettings(t *testing.T) {
 		state, err := LoadState(toolHome)
 		require.NoError(t, err)
 		assert.Nil(t, state.ApprovedHashes(layer.Path))
-	})
-
-	t.Run("every config file is asked about", func(t *testing.T) {
-		// Arrange
-		parent := t.TempDir()
-		layers := []agenticrc.Layer{buildLayer(parent), buildLayer(filepath.Join(parent, "project"))}
-		var keys [][]string
-
-		// Act
-		err := CheckSettings(layers, t.TempDir(), agenticrc.PhaseRun, asked(&keys))
-
-		// Assert
-		require.NoError(t, err)
-		assert.Equal(t, [][]string{{"run.mounts"}, {"run.mounts"}}, keys)
 	})
 }

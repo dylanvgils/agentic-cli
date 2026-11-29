@@ -17,19 +17,27 @@ func CheckSettings(layers []agenticrc.Layer, toolHome string, phase agenticrc.Ph
 	}
 
 	for _, layer := range layers {
-		approved := state.ApprovedHashes(layer.Path)
-		changed := layer.ChangedSettings(approved, phase)
-		if len(changed) == 0 {
-			continue
-		}
-
-		if err := approve(layer, changed); err != nil {
+		if err := checkLayer(state, layer, toolHome, phase, approve); err != nil {
 			return err
 		}
+	}
+	return nil
+}
 
-		if err := state.ApproveSettings(layer.Path, layer.Approve(approved, phase), toolHome); err != nil {
-			return fmt.Errorf("save settings approval: %w", err)
-		}
+// checkLayer has approve confirm layer's changed phase settings and records them; a no-op when none changed.
+func checkLayer(state *State, layer agenticrc.Layer, toolHome string, phase agenticrc.Phase, approve ApproveFunc) error {
+	approved := state.ApprovedHashes(layer.Path)
+	changed := layer.ChangedSettings(approved, phase)
+	if len(changed) == 0 {
+		return nil
+	}
+
+	if err := approve(layer, changed); err != nil {
+		return err
+	}
+
+	if err := state.ApproveSettings(layer.Path, layer.Approve(approved, phase), toolHome); err != nil {
+		return fmt.Errorf("save settings approval: %w", err)
 	}
 	return nil
 }
