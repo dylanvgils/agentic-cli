@@ -31,38 +31,13 @@ type valueLine struct {
 	text string
 }
 
-// settingEffects says in a few words what each guarded setting controls, so the prompt shows what approving it allows.
-var settingEffects = map[string]string{
-	"root":                       "stops loading .agenticrc.toml files above this one",
-	"namespace":                  "which image set runs are started from",
-	"docker_context":             "which Docker daemon runs the container",
-	"marketplaces":               "plugin repos cloned and mounted into the container",
-	"build.bases":                "extra toolchain layers built into the image",
-	"build.apt_packages":         "Debian packages installed into the image",
-	"build.aqua_packages":        "GitHub-released binaries installed into the image",
-	"build.versions":             "toolchain versions installed into the image",
-	"build.custom_installs":      "shell commands run at build time, unsandboxed",
-	"run.mounts":                 "host paths mounted into the container",
-	"run.env":                    "host environment passed into the container",
-	"run.ports":                  "host ports that connect to the container",
-	"run.args":                   "extra args passed to the tool",
-	"run.runtime":                "whether the tool runs in a Docker container or a microsandbox VM",
-	"run.proxy.enabled":          "whether egress is limited to the allowlist proxy",
-	"run.proxy.mode":             "whether hosts off the allowlist are blocked or only logged",
-	"run.proxy.backend":          "whether microsandbox enforces the allowlist with its own rules or agentic-proxy",
-	"run.proxy.allowed_hosts":    "hosts the container may reach",
-	"run.proxy.allowed_paths":    "paths the container may reach on hosts the proxy decrypts",
-	agenticrc.CredentialsSetting: "host secrets the proxy reads and sends to these hosts",
-	"run.dind.enabled":           "whether the container gets its own Docker daemon",
-}
-
 // describeSetting returns setting's key, effect and value lines, as a diff when its approved value is known.
 func describeSetting(setting agenticrc.GuardedSetting) (string, string, []valueLine) {
 	key := setting.Key
 	if !setting.IsSet() {
 		key += " (removed)"
 	}
-	effect := settingEffects[setting.Key]
+	effect := setting.Effect
 
 	if setting.Approved != nil {
 		return key, effect, diffValue(setting.Approved, setting.Value)

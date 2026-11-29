@@ -23,14 +23,15 @@ func TestConfig_GuardedSettings(t *testing.T) {
 
 		// Act
 		settings := rc.GuardedSettings()
+		compared := withoutEffects(settings)
 
 		// Assert
-		assert.Contains(t, settings, GuardedSetting{Key: "run.mounts", Value: []string{"~/.example:/x:rw"}, Phase: PhaseRun})
-		assert.Contains(t, settings, GuardedSetting{Key: "run.runtime", Value: "microsandbox", Phase: PhaseRun})
-		assert.Contains(t, settings, GuardedSetting{Key: "run.args", Value: rc.Run.Args, Phase: PhaseRun})
-		assert.Contains(t, settings, GuardedSetting{Key: "run.proxy.enabled", Value: &disabled, Phase: PhaseRun})
-		assert.Contains(t, settings, GuardedSetting{Key: "run.proxy.backend", Value: BackendAgentic, Phase: PhaseRun})
-		assert.Contains(t, settings, GuardedSetting{Key: CredentialsSetting, Value: rc.Run.Proxy.Credentials, Phase: PhaseRun})
+		assert.Contains(t, compared, GuardedSetting{Key: "run.mounts", Value: []string{"~/.example:/x:rw"}, Phase: PhaseRun})
+		assert.Contains(t, compared, GuardedSetting{Key: "run.runtime", Value: "microsandbox", Phase: PhaseRun})
+		assert.Contains(t, compared, GuardedSetting{Key: "run.args", Value: rc.Run.Args, Phase: PhaseRun})
+		assert.Contains(t, compared, GuardedSetting{Key: "run.proxy.enabled", Value: &disabled, Phase: PhaseRun})
+		assert.Contains(t, compared, GuardedSetting{Key: "run.proxy.backend", Value: BackendAgentic, Phase: PhaseRun})
+		assert.Contains(t, compared, GuardedSetting{Key: CredentialsSetting, Value: rc.Run.Proxy.Credentials, Phase: PhaseRun})
 	})
 
 	t.Run("classifies every config key as guarded or deliberately unguarded", func(t *testing.T) {
@@ -77,6 +78,20 @@ func TestConfig_GuardedSettings(t *testing.T) {
 				assert.True(t, s.ReadBy(PhaseRun), "%s needs a phase that includes run", s.Key)
 			}
 		}
+	})
+
+	t.Run("every setting has an effect", func(t *testing.T) {
+		// Act
+		settings := (&Config{}).GuardedSettings()
+
+		// Assert
+		var missing []string
+		for _, s := range settings {
+			if s.Effect == "" {
+				missing = append(missing, s.Key)
+			}
+		}
+		assert.Empty(t, missing)
 	})
 }
 
@@ -313,7 +328,18 @@ func TestLayer_ChangedSettings(t *testing.T) {
 			changed := tc.layer.ChangedSettings(tc.approved, tc.phase)
 
 			// Assert
-			assert.Equal(t, tc.want, changed)
+			compared := withoutEffects(changed)
+			assert.Equal(t, tc.want, compared)
 		})
 	}
+}
+
+// withoutEffects clears each setting's Effect.
+func withoutEffects(settings []GuardedSetting) []GuardedSetting {
+	var cleared []GuardedSetting
+	for _, setting := range settings {
+		setting.Effect = ""
+		cleared = append(cleared, setting)
+	}
+	return cleared
 }

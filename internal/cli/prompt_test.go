@@ -97,11 +97,12 @@ func Test_ttyPrompter_ApproveSettings(t *testing.T) {
 		iostreamstest.StubIn(t, "y\n")
 		logs := iostreamstest.StubErr(t)
 		settings := []agenticrc.GuardedSetting{
-			{Key: "run.mounts", Value: []string{"~/.example:/x:rw"}},
-			{Key: "run.env", Value: []string(nil)},
+			{Key: "run.mounts", Value: []string{"~/.example:/x:rw"}, Effect: "example mounts effect"},
+			{Key: "run.env", Value: []string(nil), Effect: "example env effect"},
 			{
 				Key:      "run.proxy.allowed_hosts",
 				Value:    []string{"a.example.test", "c.example.test"},
+				Effect:   "example hosts effect",
 				Approved: []string{"a.example.test", "b.example.test"},
 			},
 		}
@@ -115,14 +116,14 @@ func Test_ttyPrompter_ApproveSettings(t *testing.T) {
 			"agentic: the agent can edit this file - approve only changes you made.\n" +
 			"\n" +
 			"=> run.mounts\n" +
-			"   " + settingEffects["run.mounts"] + "\n" +
+			"   example mounts effect\n" +
 			"     ~/.example:/x:rw\n" +
 			"\n" +
 			"=> run.env (removed)\n" +
-			"   " + settingEffects["run.env"] + "\n" +
+			"   example env effect\n" +
 			"\n" +
 			"=> run.proxy.allowed_hosts\n" +
-			"   " + settingEffects["run.proxy.allowed_hosts"] + "\n" +
+			"   example hosts effect\n" +
 			"     + c.example.test\n" +
 			"     - b.example.test\n" +
 			"     (1 unchanged)\n" +

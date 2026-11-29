@@ -64,7 +64,7 @@ func Test_describeSetting(t *testing.T) {
 	}{
 		{
 			name:    "set value without an approved one shows its value lines",
-			setting: agenticrc.GuardedSetting{Key: "run.env", Value: []string{"A", "B"}},
+			setting: agenticrc.GuardedSetting{Key: "run.env", Value: []string{"A", "B"}, Effect: "example effect"},
 			key:     "run.env",
 			want:    []valueLine{{lineValue, "A"}, {lineValue, "B"}},
 		},
@@ -73,6 +73,7 @@ func Test_describeSetting(t *testing.T) {
 			setting: agenticrc.GuardedSetting{
 				Key:      "run.env",
 				Value:    []string{"A", "B"},
+				Effect:   "example effect",
 				Approved: []string{"A"},
 			},
 			key:  "run.env",
@@ -80,7 +81,7 @@ func Test_describeSetting(t *testing.T) {
 		},
 		{
 			name:    "cleared value is shown as removed",
-			setting: agenticrc.GuardedSetting{Key: "run.mounts", Value: []string(nil)},
+			setting: agenticrc.GuardedSetting{Key: "run.mounts", Value: []string(nil), Effect: "example effect"},
 			key:     "run.mounts (removed)",
 		},
 	} {
@@ -90,7 +91,7 @@ func Test_describeSetting(t *testing.T) {
 
 			// Assert
 			assert.Equal(t, tc.key, key)
-			assert.Equal(t, settingEffects[tc.setting.Key], effect)
+			assert.Equal(t, tc.setting.Effect, effect)
 			assert.Equal(t, tc.want, lines)
 		})
 	}
@@ -270,22 +271,6 @@ func Test_showText(t *testing.T) {
 			assert.Equal(t, tc.want, shown)
 		})
 	}
-}
-
-func Test_settingEffects(t *testing.T) {
-	// Arrange
-	settings := (&agenticrc.Config{}).GuardedSettings()
-
-	// Act
-	var missing []string
-	for _, setting := range settings {
-		if settingEffects[setting.Key] == "" {
-			missing = append(missing, setting.Key)
-		}
-	}
-
-	// Assert
-	assert.Empty(t, missing)
 }
 
 func Test_settingKeys(t *testing.T) {
