@@ -15,6 +15,22 @@ import (
 // nested indents a value's sub-lines under it.
 const nested = "  "
 
+// lineKind is how the prompt shows a value line.
+type lineKind int
+
+const (
+	lineValue lineKind = iota
+	lineAdded
+	lineRemoved
+	lineUnchanged
+)
+
+// valueLine is one line of a setting's value in the prompt.
+type valueLine struct {
+	kind lineKind
+	text string
+}
+
 // settingEffects says in a few words what each guarded setting controls, so the prompt shows what approving it allows.
 var settingEffects = map[string]string{
 	"root":                       "stops loading .agenticrc.toml files above this one",
@@ -40,13 +56,113 @@ var settingEffects = map[string]string{
 	"run.dind.enabled":           "whether the container gets its own Docker daemon",
 }
 
-// describeSetting returns setting's key, effect and value lines.
-func describeSetting(setting agenticrc.GuardedSetting) (string, string, []string) {
-	effect := settingEffects[setting.Key]
+// describeSetting returns setting's key, effect and value lines, as a diff when its approved value is known.
+func describeSetting(setting agenticrc.GuardedSetting) (string, string, []valueLine) {
+	key := setting.Key
 	if !setting.IsSet() {
-		return setting.Key + " (removed)", effect, nil
+		key += " (removed)"
 	}
-	return setting.Key, effect, describeValue(setting.Value)
+	effect := settingEffects[setting.Key]
+
+	if setting.Approved != nil {
+		return key, effect, diffValue(setting.Approved, setting.Value)
+	}
+	return key, effect, fullValue(setting)
+}
+
+// fullValue returns setting's value lines, none when unset.
+func fullValue(setting agenticrc.GuardedSetting) []valueLine {
+	if !setting.IsSet() {
+		return nil
+	}
+
+	var lines []valueLine
+	for _, text := range describeValue(setting.Value) {
+		lines = append(lines, valueLine{lineValue, text})
+	}
+	return lines
+}
+
+// diffValue returns the items added and removed from oldValue to newValue, and a count of the rest.
+func diffValue(oldValue, newValue any) []valueLine {
+	oldItems := valueItems(oldValue)
+	newItems := valueItems(newValue)
+	added, unchanged := subtractItems(newItems, oldItems)
+	removed, _ := subtractItems(oldItems, newItems)
+
+	lines := markItems(lineAdded, "+ ", added)
+	lines = append(lines, markItems(lineRemoved, "- ", removed)...)
+	if unchanged > 0 {
+		count := "(" + strconv.Itoa(unchanged) + " unchanged)"
+		lines = append(lines, valueLine{lineUnchanged, count})
+	}
+	return lines
+}
+
+// valueItems splits value into its lines per list element or map entry, or one item for a scalar; none when unset.
+func valueItems(value any) [][]string {
+	setting := agenticrc.GuardedSetting{Value: value}
+	if !setting.IsSet() {
+		return nil
+	}
+
+	v := reflect.ValueOf(value)
+	var items [][]string
+	switch v.Kind() {
+	case reflect.Slice:
+		for i := range v.Len() {
+			elem := v.Index(i).Interface()
+			items = append(items, describeValue(elem))
+		}
+	case reflect.Map:
+		for _, line := range describeValue(value) {
+			items = append(items, []string{line})
+		}
+	default:
+		items = append(items, describeValue(value))
+	}
+	return items
+}
+
+// subtractItems returns the items not in other, each copy matched once, and how many were.
+func subtractItems(items, other [][]string) ([][]string, int) {
+	inOther := make(map[string]int, len(other))
+	for _, item := range other {
+		inOther[itemKey(item)]++
+	}
+
+	var rest [][]string
+	matched := 0
+	for _, item := range items {
+		key := itemKey(item)
+		if inOther[key] > 0 {
+			inOther[key]--
+			matched++
+			continue
+		}
+		rest = append(rest, item)
+	}
+	return rest, matched
+}
+
+// itemKey joins item's lines, so equal items compare equal.
+func itemKey(item []string) string {
+	return strings.Join(item, "\n")
+}
+
+// markItems returns items' lines as kind, each item's first line marked and the rest indented under it.
+func markItems(kind lineKind, mark string, items [][]string) []valueLine {
+	var lines []valueLine
+	for _, item := range items {
+		for i, text := range item {
+			prefix := nested
+			if i == 0 {
+				prefix = mark
+			}
+			lines = append(lines, valueLine{kind, prefix + text})
+		}
+	}
+	return lines
 }
 
 // describeValue renders value as plain lines, sub-lines indented.

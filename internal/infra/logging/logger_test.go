@@ -22,6 +22,8 @@ func TestLogger_messages(t *testing.T) {
 		{method: "Detail", write: func(l *Logger) { l.Detail("base: java") }, want: "   base: java\n"},
 		{method: "Detailf", write: func(l *Logger) { l.Detailf("version: %s", "1.0.0") }, want: "   version: 1.0.0\n"},
 		{method: "Note", write: func(l *Logger) { l.Note("what it does") }, want: "   what it does\n"},
+		{method: "Added", write: func(l *Logger) { l.Added("+ host") }, want: "   + host\n"},
+		{method: "Removed", write: func(l *Logger) { l.Removed("- host") }, want: "   - host\n"},
 		{method: "Info", write: func(l *Logger) { l.Info("starting proxy...") }, want: "agentic: starting proxy...\n"},
 		{method: "Infof", write: func(l *Logger) { l.Infof("starting %s...", "proxy") }, want: "agentic: starting proxy...\n"},
 		{method: "Error", write: func(l *Logger) { l.Error("no docker") }, want: "agentic: error: no docker\n"},
@@ -45,30 +47,30 @@ func TestLogger_messages(t *testing.T) {
 	}
 }
 
-func TestLogger_Infof(t *testing.T) {
-	// Arrange
-	var buf bytes.Buffer
-	l := newTestLogger(&buf)
-	l.color = true
+func TestLogger_color(t *testing.T) {
+	for _, tc := range []struct {
+		method string
+		write  func(*Logger)
+		want   string
+	}{
+		{method: "Infof", write: func(l *Logger) { l.Infof("starting %s...", "proxy") }, want: "\x1b[2magentic: \x1b[0mstarting proxy...\n"},
+		{method: "Note", write: func(l *Logger) { l.Note("what it does") }, want: "   \x1b[2mwhat it does\x1b[0m\n"},
+		{method: "Added", write: func(l *Logger) { l.Added("+ host") }, want: "   \x1b[32m+ host\x1b[0m\n"},
+		{method: "Removed", write: func(l *Logger) { l.Removed("- host") }, want: "   \x1b[31m- host\x1b[0m\n"},
+	} {
+		t.Run(tc.method, func(t *testing.T) {
+			// Arrange
+			var buf bytes.Buffer
+			l := newTestLogger(&buf)
+			l.color = true
 
-	// Act
-	l.Infof("starting %s...", "proxy")
+			// Act
+			tc.write(l)
 
-	// Assert - color dims the prefix
-	assert.Equal(t, "\x1b[2magentic: \x1b[0mstarting proxy...\n", buf.String())
-}
-
-func TestLogger_Note(t *testing.T) {
-	// Arrange
-	var buf bytes.Buffer
-	l := newTestLogger(&buf)
-	l.color = true
-
-	// Act
-	l.Note("what it does")
-
-	// Assert
-	assert.Equal(t, "   \x1b[2mwhat it does\x1b[0m\n", buf.String())
+			// Assert
+			assert.Equal(t, tc.want, buf.String())
+		})
+	}
 }
 
 func TestLogger_To(t *testing.T) {

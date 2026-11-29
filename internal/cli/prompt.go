@@ -47,12 +47,12 @@ func (p ttyPrompter) ApproveSettings(layer agenticrc.Layer, changed []agenticrc.
 	log.Infof("%s has changed settings that reach outside the container.", showText(layer.Path))
 	log.Info("the agent can edit this file - approve only changes you made.")
 	for _, setting := range changed {
-		key, effect, values := describeSetting(setting)
+		key, effect, lines := describeSetting(setting)
 		log.Blank()
 		log.Step(key)
 		log.Note(effect)
-		for _, value := range values {
-			log.Detail(nested + value)
+		for _, line := range lines {
+			showLine(log, line)
 		}
 	}
 
@@ -100,6 +100,21 @@ func (p ttyPrompter) ConfirmCachePrune() bool {
 
 	logging.Prompt("clear Docker's unused build cache, including builds outside agentic? [y/N] ")
 	return confirmed()
+}
+
+// showLine writes a value line, colored by its kind.
+func showLine(log *logging.Logger, line valueLine) {
+	text := nested + line.text
+	switch line.kind {
+	case lineAdded:
+		log.Added(text)
+	case lineRemoved:
+		log.Removed(text)
+	case lineUnchanged:
+		log.Note(text)
+	default:
+		log.Detail(text)
+	}
 }
 
 // confirmed reads one line from iostreams.Default().In and reports whether it is y or Y.

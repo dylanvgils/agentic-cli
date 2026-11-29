@@ -64,7 +64,7 @@ func TestCheckSettings(t *testing.T) {
 			state, err := LoadState(toolHome)
 			require.NoError(t, err)
 			for _, layer := range layers {
-				approved := state.ApprovedHashes(layer.Path)
+				approved := state.ApprovedSettingsOf(layer.Path)
 				assert.Empty(t, layer.ChangedSettings(approved, tc.phase))
 				assert.NotEmpty(t, layer.ChangedSettings(approved, tc.other))
 			}
@@ -84,6 +84,6 @@ func TestCheckSettings(t *testing.T) {
 		require.EqualError(t, err, "settings not approved")
 		state, err := LoadState(toolHome)
 		require.NoError(t, err)
-		assert.Nil(t, state.ApprovedHashes(layer.Path))
+		assert.Nil(t, state.ApprovedSettingsOf(layer.Path))
 	})
 }

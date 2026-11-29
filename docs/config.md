@@ -27,7 +27,7 @@ Agentic records what it learns at `$AGENTIC_HOME/state.json`, apart from your se
 | Key                       | Description                                                               |
 | ------------------------- | ------------------------------------------------------------------------- |
 | `trusted_dirs`            | Directories you trusted, by prompt or `--trust-dir`, stored as real paths |
-| `approved_settings`       | Your [setting approvals](#setting-approval) per `.agenticrc.toml`         |
+| `setting_approvals`       | Your [setting approvals](#setting-approval) per `.agenticrc.toml`         |
 | `last_update_check`       | When agentic last checked for a new release                               |
 | `last_tool_version_check` | When agentic last checked each tool for an update                         |
 
@@ -243,7 +243,7 @@ tools = ["claude"]
 
 The agent can edit `.agenticrc.toml`, so a changed key below needs your approval before a command uses it. Non-interactive commands fail until approved, and a file symlinked to another project's asks again.
 
-The prompt shows each changed key with what it controls, a screen at a time.
+The prompt shows each changed key, what it controls and what was added (`+`) or removed (`-`), a screen at a time.
 
 | Keys | Asked by |
 | ---- | -------- |

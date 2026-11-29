@@ -56,24 +56,114 @@ func Test_describeCredential(t *testing.T) {
 }
 
 func Test_describeSetting(t *testing.T) {
-	t.Run("set value shows its key, effect and value lines", func(t *testing.T) {
-		// Act
-		key, effect, values := describeSetting(agenticrc.GuardedSetting{Key: "run.env", Value: []string{"A", "B"}})
+	for _, tc := range []struct {
+		name    string
+		setting agenticrc.GuardedSetting
+		key     string
+		want    []valueLine
+	}{
+		{
+			name:    "set value without an approved one shows its value lines",
+			setting: agenticrc.GuardedSetting{Key: "run.env", Value: []string{"A", "B"}},
+			key:     "run.env",
+			want:    []valueLine{{lineValue, "A"}, {lineValue, "B"}},
+		},
+		{
+			name: "set value with an approved one shows a diff",
+			setting: agenticrc.GuardedSetting{
+				Key:      "run.env",
+				Value:    []string{"A", "B"},
+				Approved: []string{"A"},
+			},
+			key:  "run.env",
+			want: []valueLine{{lineAdded, "+ B"}, {lineUnchanged, "(1 unchanged)"}},
+		},
+		{
+			name:    "cleared value is shown as removed",
+			setting: agenticrc.GuardedSetting{Key: "run.mounts", Value: []string(nil)},
+			key:     "run.mounts (removed)",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			key, effect, lines := describeSetting(tc.setting)
 
-		// Assert
-		assert.Equal(t, "run.env", key)
-		assert.Equal(t, settingEffects["run.env"], effect)
-		assert.Equal(t, []string{"A", "B"}, values)
-	})
+			// Assert
+			assert.Equal(t, tc.key, key)
+			assert.Equal(t, settingEffects[tc.setting.Key], effect)
+			assert.Equal(t, tc.want, lines)
+		})
+	}
+}
 
-	t.Run("cleared value is shown as removed", func(t *testing.T) {
-		// Act
-		key, _, values := describeSetting(agenticrc.GuardedSetting{Key: "run.mounts", Value: []string(nil)})
+func Test_diffValue(t *testing.T) {
+	enabled := true
+	disabled := false
 
-		// Assert
-		assert.Equal(t, "run.mounts (removed)", key)
-		assert.Empty(t, values)
-	})
+	for _, tc := range []struct {
+		name     string
+		oldValue any
+		newValue any
+		want     []valueLine
+	}{
+		{
+			name:     "list shows added and removed items and counts the rest",
+			oldValue: []string{"a.example.test", "b.example.test", "c.example.test"},
+			newValue: []string{"a.example.test", "c.example.test", "d.example.test"},
+			want: []valueLine{
+				{lineAdded, "+ d.example.test"},
+				{lineRemoved, "- b.example.test"},
+				{lineUnchanged, "(2 unchanged)"},
+			},
+		},
+		{
+			name:     "new list shows every item as added",
+			oldValue: []string(nil),
+			newValue: []string{"a.example.test"},
+			want:     []valueLine{{lineAdded, "+ a.example.test"}},
+		},
+		{
+			name:     "scalar shows the new and old value",
+			oldValue: &disabled,
+			newValue: &enabled,
+			want:     []valueLine{{lineAdded, "+ true"}, {lineRemoved, "- false"}},
+		},
+		{
+			name:     "map compares its entries",
+			oldValue: map[string]string{"go": "1.26", "node": "24"},
+			newValue: map[string]string{"go": "1.27", "node": "24"},
+			want: []valueLine{
+				{lineAdded, "+ go = 1.27"},
+				{lineRemoved, "- go = 1.26"},
+				{lineUnchanged, "(1 unchanged)"},
+			},
+		},
+		{
+			name:     "multi-line item indents its sub-lines under the mark",
+			oldValue: []agenticrc.Credential(nil),
+			newValue: []agenticrc.Credential{
+				{Preset: "example", Secret: "~/.example-token"},
+			},
+			want: []valueLine{
+				{lineAdded, "+ preset example"},
+				{lineAdded, nested + nested + "secret ~/.example-token"},
+			},
+		},
+		{
+			name:     "repeated item counts each copy",
+			oldValue: []string{"A=1"},
+			newValue: []string{"A=1", "A=1"},
+			want:     []valueLine{{lineAdded, "+ A=1"}, {lineUnchanged, "(1 unchanged)"}},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			lines := diffValue(tc.oldValue, tc.newValue)
+
+			// Assert
+			assert.Equal(t, tc.want, lines)
+		})
+	}
 }
 
 func Test_describeValue(t *testing.T) {

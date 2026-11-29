@@ -1,6 +1,7 @@
 package agenticrc
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -24,12 +25,12 @@ func TestConfig_GuardedSettings(t *testing.T) {
 		settings := rc.GuardedSettings()
 
 		// Assert
-		assert.Contains(t, settings, GuardedSetting{"run.mounts", []string{"~/.example:/x:rw"}, PhaseRun})
-		assert.Contains(t, settings, GuardedSetting{"run.runtime", "microsandbox", PhaseRun})
-		assert.Contains(t, settings, GuardedSetting{"run.args", rc.Run.Args, PhaseRun})
-		assert.Contains(t, settings, GuardedSetting{"run.proxy.enabled", &disabled, PhaseRun})
-		assert.Contains(t, settings, GuardedSetting{"run.proxy.backend", BackendAgentic, PhaseRun})
-		assert.Contains(t, settings, GuardedSetting{CredentialsSetting, rc.Run.Proxy.Credentials, PhaseRun})
+		assert.Contains(t, settings, GuardedSetting{Key: "run.mounts", Value: []string{"~/.example:/x:rw"}, Phase: PhaseRun})
+		assert.Contains(t, settings, GuardedSetting{Key: "run.runtime", Value: "microsandbox", Phase: PhaseRun})
+		assert.Contains(t, settings, GuardedSetting{Key: "run.args", Value: rc.Run.Args, Phase: PhaseRun})
+		assert.Contains(t, settings, GuardedSetting{Key: "run.proxy.enabled", Value: &disabled, Phase: PhaseRun})
+		assert.Contains(t, settings, GuardedSetting{Key: "run.proxy.backend", Value: BackendAgentic, Phase: PhaseRun})
+		assert.Contains(t, settings, GuardedSetting{Key: CredentialsSetting, Value: rc.Run.Proxy.Credentials, Phase: PhaseRun})
 	})
 
 	t.Run("classifies every config key as guarded or deliberately unguarded", func(t *testing.T) {
@@ -158,39 +159,43 @@ func TestLayer_Approve(t *testing.T) {
 	rc := &Config{Namespace: "work"}
 	rc.Run.Env = []string{"A=1"}
 	layer := Layer{Path: "/example.test/.agenticrc.toml", Config: rc}
-	namespaceHash := GuardedSetting{Key: "namespace", Value: "work"}.hash()
-	buildHash := GuardedSetting{Key: "build.apt_packages", Value: []string{"jq"}}.hash()
+	namespaceHash := GuardedSetting{Value: "work"}.hash()
+	envHash := GuardedSetting{Value: rc.Run.Env}.hash()
+	buildHash := GuardedSetting{Value: []string{"jq"}}.hash()
+	namespace := ApprovedSetting{Hash: namespaceHash, Value: json.RawMessage(`"work"`)}
+	env := ApprovedSetting{Hash: envHash, Value: json.RawMessage(`["A=1"]`)}
+	build := ApprovedSetting{Hash: buildHash}
 
 	for _, tc := range []struct {
 		name  string
 		phase Phase
-		want  map[string]string
+		want  map[string]ApprovedSetting
 	}{
 		{
-			name:  "records the phase's set settings and keeps the others",
+			name:  "records the phase's set settings with their value and keeps the others",
 			phase: PhaseRun,
-			want: map[string]string{
-				"namespace":          namespaceHash,
-				"run.env":            GuardedSetting{Key: "run.env", Value: rc.Run.Env}.hash(),
-				"build.apt_packages": buildHash,
+			want: map[string]ApprovedSetting{
+				"namespace":          namespace,
+				"run.env":            env,
+				"build.apt_packages": build,
 			},
 		},
 		{
 			name:  "drops the phase's cleared settings",
 			phase: PhaseBuild,
-			want:  map[string]string{"namespace": namespaceHash},
+			want:  map[string]ApprovedSetting{"namespace": namespace},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
-			approved := map[string]string{"build.apt_packages": buildHash}
+			approved := map[string]ApprovedSetting{"build.apt_packages": build}
 
 			// Act
-			hashes := layer.Approve(approved, tc.phase)
+			records := layer.Approve(approved, tc.phase)
 
 			// Assert
-			assert.Equal(t, tc.want, hashes)
-			assert.Equal(t, map[string]string{"build.apt_packages": buildHash}, approved, "approved is left as is")
+			assert.Equal(t, tc.want, records)
+			assert.Equal(t, map[string]ApprovedSetting{"build.apt_packages": build}, approved, "approved is left as is")
 		})
 	}
 }
@@ -205,11 +210,17 @@ func TestLayer_ChangedSettings(t *testing.T) {
 	mounts := layerWith(func(rc *Config) { rc.Run.Mounts = []string{"~/.example:/x:rw"} })
 	aqua := layerWith(func(rc *Config) { rc.Build.AquaPackages = []string{"example/tool@v1.0.0"} })
 	approvedMounts := mounts.Approve(nil, PhaseRun)
+	otherMount := map[string]ApprovedSetting{
+		"run.mounts": {Hash: "example-hash", Value: json.RawMessage(`["~/.old:/x:ro"]`)},
+	}
+	notDecodable := map[string]ApprovedSetting{
+		"run.mounts": {Hash: "example-hash", Value: json.RawMessage(`{}`)},
+	}
 
 	for _, tc := range []struct {
 		name     string
 		layer    Layer
-		approved map[string]string
+		approved map[string]ApprovedSetting
 		phase    Phase
 		want     []GuardedSetting
 	}{
@@ -219,10 +230,44 @@ func TestLayer_ChangedSettings(t *testing.T) {
 			phase: PhaseRun,
 		},
 		{
-			name:  "new setting is changed",
+			name:  "new setting is changed with a zero approved value",
 			layer: mounts,
 			phase: PhaseRun,
-			want:  []GuardedSetting{{"run.mounts", []string{"~/.example:/x:rw"}, PhaseRun}},
+			want: []GuardedSetting{
+				{
+					Key:      "run.mounts",
+					Value:    []string{"~/.example:/x:rw"},
+					Phase:    PhaseRun,
+					Approved: []string(nil),
+				},
+			},
+		},
+		{
+			name:     "changed setting has its decoded approved value",
+			layer:    mounts,
+			approved: otherMount,
+			phase:    PhaseRun,
+			want: []GuardedSetting{
+				{
+					Key:      "run.mounts",
+					Value:    []string{"~/.example:/x:rw"},
+					Phase:    PhaseRun,
+					Approved: []string{"~/.old:/x:ro"},
+				},
+			},
+		},
+		{
+			name:     "approved value that does not decode is unknown",
+			layer:    mounts,
+			approved: notDecodable,
+			phase:    PhaseRun,
+			want: []GuardedSetting{
+				{
+					Key:   "run.mounts",
+					Value: []string{"~/.example:/x:rw"},
+					Phase: PhaseRun,
+				},
+			},
 		},
 		{
 			name:     "approved setting is unchanged",
@@ -235,7 +280,14 @@ func TestLayer_ChangedSettings(t *testing.T) {
 			layer:    noMounts,
 			approved: approvedMounts,
 			phase:    PhaseRun,
-			want:     []GuardedSetting{{"run.mounts", []string(nil), PhaseRun}},
+			want: []GuardedSetting{
+				{
+					Key:      "run.mounts",
+					Value:    []string(nil),
+					Phase:    PhaseRun,
+					Approved: []string{"~/.example:/x:rw"},
+				},
+			},
 		},
 		{
 			name:  "setting of another phase is unchanged",
@@ -246,7 +298,14 @@ func TestLayer_ChangedSettings(t *testing.T) {
 			name:  "setting of the phase is changed",
 			layer: aqua,
 			phase: PhaseBuild,
-			want:  []GuardedSetting{{"build.aqua_packages", []string{"example/tool@v1.0.0"}, PhaseBuild}},
+			want: []GuardedSetting{
+				{
+					Key:      "build.aqua_packages",
+					Value:    []string{"example/tool@v1.0.0"},
+					Phase:    PhaseBuild,
+					Approved: []string(nil),
+				},
+			},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

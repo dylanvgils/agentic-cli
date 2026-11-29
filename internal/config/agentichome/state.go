@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
 )
 
@@ -16,8 +17,8 @@ type State struct {
 	TrustedDirs          []string             `json:"trusted_dirs,omitempty"`
 	LastUpdateCheck      *time.Time           `json:"last_update_check,omitempty"`
 	LastToolVersionCheck map[string]time.Time `json:"last_tool_version_check,omitempty"`
-	// ApprovedSettings maps a .agenticrc.toml path to the hash of each guarded setting the user approved; a missing key was approved unset
-	ApprovedSettings map[string]map[string]string `json:"approved_settings,omitempty"`
+	// SettingApprovals maps a .agenticrc.toml path to its approved guarded settings; a missing key was approved unset
+	SettingApprovals map[string]map[string]agenticrc.ApprovedSetting `json:"setting_approvals,omitempty"`
 }
 
 // LoadState reads $AGENTIC_HOME/state.json, returning an empty State if the file does not exist.
@@ -81,17 +82,17 @@ func (state *State) Trust(dir, toolHome string) error {
 	return state.Save(toolHome)
 }
 
-// ApprovedHashes returns the setting hashes the user last approved for the config file at path.
-func (state *State) ApprovedHashes(path string) map[string]string {
-	return state.ApprovedSettings[approvalKey(path)]
+// ApprovedSettingsOf returns the settings the user last approved for the config file at path.
+func (state *State) ApprovedSettingsOf(path string) map[string]agenticrc.ApprovedSetting {
+	return state.SettingApprovals[approvalKey(path)]
 }
 
-// ApproveSettings records hashes as the approved guarded settings of the config file at path and saves the state.
-func (state *State) ApproveSettings(path string, hashes map[string]string, toolHome string) error {
-	if state.ApprovedSettings == nil {
-		state.ApprovedSettings = make(map[string]map[string]string)
+// ApproveSettings records approved as the guarded settings of the config file at path and saves the state.
+func (state *State) ApproveSettings(path string, approved map[string]agenticrc.ApprovedSetting, toolHome string) error {
+	if state.SettingApprovals == nil {
+		state.SettingApprovals = make(map[string]map[string]agenticrc.ApprovedSetting)
 	}
-	state.ApprovedSettings[approvalKey(path)] = hashes
+	state.SettingApprovals[approvalKey(path)] = approved
 	return state.Save(toolHome)
 }
 
