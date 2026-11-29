@@ -3,7 +3,6 @@ package cli
 import (
 	"strings"
 
-	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/update"
@@ -50,23 +49,25 @@ func runUpdate(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	namespace := resolveNamespace(cmd, project.Config)
-	opts := updateOptsFromFlags(cmd, project.Config)
-	warnSkipInstallChecksum(opts)
+	flags := buildInput(cmd)
+	warnSkipInstallChecksum(flags)
 
 	all, _ := cmd.Flags().GetBool(allFlagName)
 	scope := update.Scope{
-		Tool:      firstArg(args),
-		Namespace: namespace,
-		All:       all,
+		Tool:          firstArg(args),
+		NamespaceFlag: namespaceFlag(cmd),
+		All:           all,
 	}
 
 	svc := update.New(dockerClient, upstreamClient, toolHome)
+	baseSet, aptSet := buildFlagsSet(cmd)
 	req := update.Request{
 		Scope:        scope,
-		Opts:         opts,
+		Flags:        flags,
+		BaseSet:      baseSet,
+		AptSet:       aptSet,
 		PullExplicit: cmd.Flags().Changed("pull"),
-		Layers:       project.Layers,
+		Project:      project,
 	}
 	plan, err := svc.Resolve(req, newTTYPrompter())
 	if err != nil {
@@ -87,12 +88,11 @@ func runUpdate(cmd *cobra.Command, args []string) error {
 	return svc.Apply(plan)
 }
 
-// updateOptsFromFlags returns the build options for an update; see tools.UpdateOptionsFor for why config bases/apt need an explicit flag.
-func updateOptsFromFlags(cmd *cobra.Command, rc *agenticrc.Config) tools.BuildOptions {
-	baseSet := cmd.Flags().Changed("base") || cmd.Flags().Changed(baseExactFlagName)
-	aptSet := cmd.Flags().Changed("apt") || cmd.Flags().Changed(aptExactFlagName)
-
-	return tools.UpdateOptionsFor(buildInput(cmd), baseSet, aptSet, rc)
+// buildFlagsSet reports whether a --base(-exact) and an --apt(-exact) flag was given; see tools.UpdateOptionsFor.
+func buildFlagsSet(cmd *cobra.Command) (baseSet, aptSet bool) {
+	baseSet = cmd.Flags().Changed("base") || cmd.Flags().Changed(baseExactFlagName)
+	aptSet = cmd.Flags().Changed("apt") || cmd.Flags().Changed(aptExactFlagName)
+	return baseSet, aptSet
 }
 
 // logUpdateSummary prints the summary line of images to update.

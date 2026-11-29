@@ -55,10 +55,15 @@ func addVersionFlags(cmd *cobra.Command) {
 	}
 }
 
+// namespaceFlag returns the --namespace flag value, empty when unset.
+func namespaceFlag(cmd *cobra.Command) string {
+	v, _ := cmd.Flags().GetString("namespace")
+	return v
+}
+
 // resolveNamespace returns the effective namespace, preferring the --namespace flag over the rc file value.
 func resolveNamespace(cmd *cobra.Command, rc *agenticrc.Config) string {
-	v, _ := cmd.Flags().GetString("namespace")
-	return precedence.Namespace(v, rc)
+	return precedence.Namespace(namespaceFlag(cmd), rc)
 }
 
 // collectRegistry returns the registry prefix from the --registry flag or the tool home config.
@@ -190,11 +195,6 @@ func runtimeFlags(cmd *cobra.Command) (run.Flags, error) {
 	}, nil
 }
 
-// buildOptsFromFlags constructs a BuildOptions from the command's flags and the project config.
-func buildOptsFromFlags(cmd *cobra.Command, rc *agenticrc.Config) tools.BuildOptions {
-	return tools.BuildOptionsFor(buildInput(cmd), rc)
-}
-
 // buildInput reads the build flags.
 func buildInput(cmd *cobra.Command) tools.BuildFlags {
 	flagBases, _ := cmd.Flags().GetStringSlice("base")
@@ -231,9 +231,9 @@ func collectVersionOverrides(cmd *cobra.Command) map[string]string {
 	return overrides
 }
 
-// warnSkipInstallChecksum warns that opts turns off install script verification.
-func warnSkipInstallChecksum(opts tools.BuildOptions) {
-	if opts.SkipInstallChecksum {
+// warnSkipInstallChecksum warns that flags turn off install script verification.
+func warnSkipInstallChecksum(flags tools.BuildFlags) {
+	if flags.SkipInstallChecksum {
 		logging.Warn("--skip-install-checksum disables install script integrity verification")
 	}
 }

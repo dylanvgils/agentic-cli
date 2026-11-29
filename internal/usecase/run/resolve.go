@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
@@ -23,10 +24,12 @@ type Request struct {
 
 // Flags are a run's command-line settings, before Resolve resolves them against the project config.
 type Flags struct {
-	ToolHome   string
-	TrustDir   bool
-	DryRun     bool
-	Registry   string
+	ToolHome string
+	TrustDir bool
+	DryRun   bool
+	Registry string
+	// Namespace is --namespace; empty defers to the config
+	Namespace  string
 	Proxy      precedence.ProxyInput
 	Dind       precedence.DindInput
 	Volumes    []string
@@ -68,7 +71,12 @@ func (s *Service) Resolve(req Request, prompter Prompter) (*Plan, error) {
 		return nil, err
 	}
 
-	if err := s.requireImage(req.Target.ImageName, req.Target.ToolName); err != nil {
+	// Existence check only, so a missing image errors before any prompt
+	preflightImage, err := imageName(req, req.Project.Config)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.requireImage(preflightImage, req.Target.ToolName); err != nil {
 		return nil, err
 	}
 
@@ -81,7 +89,10 @@ func (s *Service) Resolve(req Request, prompter Prompter) (*Plan, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := requireSameRuntime(choice, req.Flags, approved.rc); err != nil {
+	if req.Target.ImageName, err = imageName(req, approved.Config()); err != nil {
+		return nil, err
+	}
+	if err := requireSameRuntime(choice, req.Flags, approved.Config()); err != nil {
 		return nil, err
 	}
 
@@ -100,7 +111,7 @@ func (s *Service) Resolve(req Request, prompter Prompter) (*Plan, error) {
 }
 
 // checkTool offers a due tool update, unless it's a dry run, and creates the tool's host files.
-func (s *Service) checkTool(req Request, approved approvedConfig, prompter Prompter) error {
+func (s *Service) checkTool(req Request, approved agentichome.Approved, prompter Prompter) error {
 	if !req.Flags.DryRun {
 		if err := s.offerToolUpdate(req, approved, prompter); err != nil {
 			return err
@@ -116,15 +127,20 @@ func (s *Service) checkTool(req Request, approved approvedConfig, prompter Promp
 
 // offerToolUpdate offers a due tool update and applies it when the user accepts; the rebuild reads the approved config,
 // as it can fall back to its guarded custom installs.
-func (s *Service) offerToolUpdate(req Request, approved approvedConfig, prompter Prompter) error {
+func (s *Service) offerToolUpdate(req Request, approved agentichome.Approved, prompter Prompter) error {
 	u := ToolUpdate{
 		Home:   req.Flags.ToolHome,
-		RC:     approved.rc,
-		Layers: approved.layers,
+		RC:     approved.Config(),
+		Layers: approved.Layers(),
 		Tool:   req.Target.ToolName,
 		Image:  req.Target.ImageName,
 	}
 	return s.toolUpdates.Offer(u, prompter)
+}
+
+// imageName returns req's tool image in the namespace from --namespace or rc.
+func imageName(req Request, rc *agenticrc.Config) (string, error) {
+	return tools.ImageName(req.Target.ToolName, precedence.Namespace(req.Flags.Namespace, rc))
 }
 
 // CheckProjectDir refuses a working dir Docker can't bind-mount; run it before reading the dir's config.
@@ -136,8 +152,8 @@ func CheckProjectDir(dir string) error {
 }
 
 // approvedRun resolves req against the approved config on choice's runner r, credentials included.
-func (s *Service) approvedRun(req Request, approved approvedConfig, choice runtimeChoice, r runner) (runConfig, error) {
-	c, err := s.resolveRun(req, approved.rc, choice, r)
+func (s *Service) approvedRun(req Request, approved agentichome.Approved, choice runtimeChoice, r runner) (runConfig, error) {
+	c, err := s.resolveRun(req, approved.Config(), choice, r)
 	if err != nil {
 		return runConfig{}, err
 	}

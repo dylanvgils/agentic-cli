@@ -38,7 +38,7 @@ All enforced by `depguard` in `.golangci.yml`, except `network/certs`; a new lay
 - A new `.agenticrc.toml` key:
   - Goes in `agenticrc.Config.GuardedSettings` if it reaches past the container, else in the unguarded list of `TestConfig_GuardedSettings`.
   - Needs merge, schema, `agentic config` and `docs/config.md`; `TestSchema_matchesConfig`, `Test_mergeConfigs_everyKey`, `Test_projectSections_everyKey` and `TestConfigDocs_everyKey` catch a miss.
-- A run reads config only through the `approvedConfig` that `checkSettings` returns.
+- Every command that builds or runs reads config only through the `agentichome.Approved` that `agentichome.CheckSettings` returns.
 - Tool volumes come only from `newMountSet` (`internal/usecase/run/mounts.go`), never added to the `RunSpec` around it. `RunSpec.Mounts` are `sandbox.Mount`s parsed once by `sandbox.ParseMount` (`ParseUserMount` for user mounts); runtimes only render them.
 - `run.Service.Apply` refuses a `RunSpec` needing a capability the runtime lacks; each runner rechecks mounts right before a process that mounts them starts, nowhere else.
 

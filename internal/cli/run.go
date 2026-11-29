@@ -27,7 +27,6 @@ var runToolCmd = &cobra.Command{
 
 type parsedArgs struct {
 	toolName       string
-	imageName      string
 	toolArgs       []string
 	skipEntrypoint bool
 }
@@ -138,7 +137,7 @@ func parseInvocation(cmd *cobra.Command, args []string) (invocation, error) {
 		return invocation{}, loadErr
 	}
 
-	parsed, err := parseArgs(args, resolveNamespace(cmd, project.Config))
+	parsed, err := parseArgs(args)
 	if err != nil {
 		return invocation{}, err
 	}
@@ -160,13 +159,13 @@ func runRequest(cmd *cobra.Command, inv invocation) (run.Request, error) {
 	flags.TrustDir = flagTrustDir
 	flags.DryRun, _ = cmd.Flags().GetBool(dryRunFlagName)
 	flags.Registry = collectRegistry(cmd)
+	flags.Namespace = namespaceFlag(cmd)
 	flags.Volumes = flagVolumes
 	flags.Env = flagEnv
 
 	return run.Request{
 		Target: run.Target{
 			ToolName:       inv.toolName,
-			ImageName:      inv.imageName,
 			SkipEntrypoint: inv.skipEntrypoint,
 			ToolArgs:       inv.toolArgs,
 		},
@@ -176,11 +175,10 @@ func runRequest(cmd *cobra.Command, inv invocation) (run.Request, error) {
 	}, nil
 }
 
-// parseArgs splits args into the tool, its image in namespace and the tool args; a leading "--" skips the entrypoint.
-func parseArgs(args []string, namespace string) (parsedArgs, error) {
+// parseArgs splits args into the tool and its args; a leading "--" skips the entrypoint.
+func parseArgs(args []string) (parsedArgs, error) {
 	toolName := args[0]
-	imageName, err := tools.ImageName(toolName, namespace)
-	if err != nil {
+	if err := tools.CheckTool(toolName); err != nil {
 		return parsedArgs{}, err
 	}
 
@@ -192,7 +190,6 @@ func parseArgs(args []string, namespace string) (parsedArgs, error) {
 
 	return parsedArgs{
 		toolName:       toolName,
-		imageName:      imageName,
 		toolArgs:       toolArgs,
 		skipEntrypoint: skipEntrypoint,
 	}, nil

@@ -19,7 +19,7 @@ func Test_resolveCredentials(t *testing.T) {
 	t.Run("no credentials resolves nothing", func(t *testing.T) {
 		// Arrange
 		layer := agenticrc.Layer{Path: "/example/.agenticrc.toml", Config: &agenticrc.Config{}}
-		approved := approvedConfig{layers: []agenticrc.Layer{layer}, rc: layer.Config}
+		approved := approvedProject(t, agenticrc.Project{Layers: []agenticrc.Layer{layer}, Config: layer.Config})
 
 		// Act
 		resolved, err := resolveCredentials(approved, t.TempDir())
@@ -32,7 +32,7 @@ func Test_resolveCredentials(t *testing.T) {
 	t.Run("unapproved credentials are refused before reading the secret", func(t *testing.T) {
 		// Arrange
 		layer := credentialLayer(t, "/missing/secret")
-		approved := approvedConfig{layers: []agenticrc.Layer{layer}, rc: layer.Config}
+		approved := approvedProject(t, agenticrc.Project{Layers: []agenticrc.Layer{layer}, Config: layer.Config})
 
 		// Act
 		_, err := resolveCredentials(approved, t.TempDir())
@@ -48,7 +48,7 @@ func Test_resolveCredentials(t *testing.T) {
 		require.NoError(t, os.WriteFile(secret, []byte("test-secret\n"), 0o600))
 		layer := credentialLayer(t, secret)
 		approveSettings(t, layer, toolHome)
-		approved := approvedConfig{layers: []agenticrc.Layer{layer}, rc: layer.Config}
+		approved := approvedProject(t, agenticrc.Project{Layers: []agenticrc.Layer{layer}, Config: layer.Config})
 
 		// Act
 		resolved, err := resolveCredentials(approved, toolHome)

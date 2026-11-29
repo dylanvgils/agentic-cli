@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
-	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/buildinfo"
 	"github.com/dylanvgils/agentic-cli/internal/infra/git"
@@ -112,13 +111,12 @@ func resolveContext(cmd *cobra.Command) error {
 	project, _ := currentProject(cmd)
 
 	flagVal, _ := cmd.Flags().GetString(dockerContextFlagName)
-	if flagVal == "" {
-		if err := run.CheckContextTrust(project.WorkDir, toolHome, project.Layers, flagTrustDir, newTTYPrompter()); err != nil {
-			return err
-		}
+	dockerContext, err := run.ResolveDockerContext(flagVal, project, toolHome, flagTrustDir, newTTYPrompter())
+	if err != nil {
+		return err
 	}
 
-	dockerClient = docker.New(precedence.DockerContext(flagVal, project.Config, toolHome), commandLog)
+	dockerClient = docker.New(dockerContext, commandLog)
 	return nil
 }
 
@@ -152,6 +150,7 @@ func checkGit(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
+	// Only decides whether git is needed; the run reads the approved config
 	if !newRunService().ToolNeedsMarketplaceSync(toolConfig, project.Config, args[0]) {
 		return nil
 	}

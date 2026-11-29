@@ -13,13 +13,14 @@ import (
 )
 
 func TestService_Resolve(t *testing.T) {
-	t.Run("names each tool's image in the namespace", func(t *testing.T) {
+	t.Run("names each tool's image in the approved config's namespace, with options from its flags and config", func(t *testing.T) {
 		// Arrange
-		opts := tools.BuildOptions{NoCache: true}
+		rc := &agenticrc.Config{Namespace: "example"}
+		flags := tools.BuildFlags{NoCache: true}
 		req := Request{
-			Names:     []string{"claude", "copilot"},
-			Namespace: "agentic",
-			Opts:      opts,
+			Names:   []string{"claude", "copilot"},
+			Flags:   flags,
+			Project: agenticrc.Project{Config: rc},
 		}
 
 		// Act
@@ -29,16 +30,22 @@ func TestService_Resolve(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, Plan{
 			Targets: []Target{
-				{Name: "claude", Image: "agentic-claude"},
-				{Name: "copilot", Image: "agentic-copilot"},
+				{Name: "claude", Image: "example-claude"},
+				{Name: "copilot", Image: "example-copilot"},
 			},
-			Opts: opts,
+			Opts: tools.BuildOptionsFor(flags, rc),
 		}, plan)
 	})
 
 	t.Run("unknown tool returns error", func(t *testing.T) {
+		// Arrange
+		req := Request{
+			Names:   []string{"nonexistent"},
+			Project: agenticrc.Project{Config: &agenticrc.Config{}},
+		}
+
 		// Act
-		_, err := New(&fakeDocker{}, t.TempDir()).Resolve(Request{Names: []string{"nonexistent"}, Namespace: "agentic"}, &fakePrompter{})
+		_, err := New(&fakeDocker{}, t.TempDir()).Resolve(req, &fakePrompter{})
 
 		// Assert
 		assert.ErrorContains(t, err, "unknown tool")
@@ -46,10 +53,10 @@ func TestService_Resolve(t *testing.T) {
 
 	t.Run("refused build settings stop the build", func(t *testing.T) {
 		// Arrange
+		layer := customInstallLayer(t)
 		req := Request{
-			Names:     []string{"claude"},
-			Namespace: "agentic",
-			Layers:    []agenticrc.Layer{customInstallLayer(t)},
+			Names:   []string{"claude"},
+			Project: agenticrc.Project{Layers: []agenticrc.Layer{layer}, Config: layer.Config},
 		}
 
 		// Act
@@ -57,6 +64,21 @@ func TestService_Resolve(t *testing.T) {
 
 		// Assert
 		require.EqualError(t, err, "settings not approved")
+	})
+
+	t.Run("a refused approval returns before any image or option is derived", func(t *testing.T) {
+		// Arrange
+		layer := customInstallLayer(t)
+		req := Request{
+			Names:   []string{"nonexistent"},
+			Project: agenticrc.Project{Layers: []agenticrc.Layer{layer}, Config: layer.Config},
+		}
+
+		// Act
+		_, err := New(&fakeDocker{}, t.TempDir()).Resolve(req, refusingPrompter())
+
+		// Assert
+		require.EqualError(t, err, "settings not approved", "the unknown tool's image name is never derived")
 	})
 }
 

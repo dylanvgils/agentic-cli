@@ -595,7 +595,8 @@ func writeApprovedRC(t *testing.T, dir, content string) {
 	project, err := agenticrc.Load(dir)
 	require.NoError(t, err)
 	for _, phase := range []agenticrc.Phase{agenticrc.PhaseBuild, agenticrc.PhaseRun} {
-		require.NoError(t, agentichome.CheckSettings(project.Layers, toolHome, phase, acceptingPrompter{}.ApproveSettings))
+		_, err := agentichome.CheckSettings(project, toolHome, phase, acceptingPrompter{}.ApproveSettings)
+		require.NoError(t, err)
 	}
 }
 

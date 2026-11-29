@@ -60,6 +60,7 @@ func (s *Service) buildInstructions(c runConfig) string {
 
 // PreviewInstructions returns the effective content a run of req would write, without prompting or touching any files.
 func (s *Service) PreviewInstructions(req Request) (string, error) {
+	// Only previews, so the unapproved config is fine
 	choice := chooseRuntime(req.Flags, req.Project.Config)
 	r, err := s.runner(choice.name, choice.backend)
 	if err != nil {

@@ -11,9 +11,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestCheckContextTrust(t *testing.T) {
+func TestResolveDockerContext(t *testing.T) {
 	contextLayer := func(dir string) agenticrc.Layer {
 		return agenticrc.Layer{Path: filepath.Join(dir, ".agenticrc.toml"), Config: &agenticrc.Config{DockerContext: "prod"}}
+	}
+	// contextProject returns dir's project with layer as its only config file
+	contextProject := func(dir string, layer agenticrc.Layer) agenticrc.Project {
+		return agenticrc.Project{WorkDir: dir, Layers: []agenticrc.Layer{layer}, Config: layer.Config}
 	}
 
 	t.Run("context set in the dir's own config asks for trust", func(t *testing.T) {
@@ -22,24 +26,25 @@ func TestCheckContextTrust(t *testing.T) {
 		p := &fakePrompter{trustDir: func(string) error { return errors.New("directory not trusted") }}
 
 		// Act
-		err := CheckContextTrust(dir, t.TempDir(), []agenticrc.Layer{contextLayer(dir)}, false, p)
+		_, err := ResolveDockerContext("", contextProject(dir, contextLayer(dir)), t.TempDir(), false, p)
 
 		// Assert
 		require.EqualError(t, err, "directory not trusted")
 		assert.Equal(t, []string{dir}, p.trustAsked)
 	})
 
-	t.Run("context set in a parent dir's config asks for approval, not trust", func(t *testing.T) {
+	t.Run("context set in a parent dir's config asks for approval, not trust, and is returned", func(t *testing.T) {
 		// Arrange
 		parent := t.TempDir()
 		dir := filepath.Join(parent, "project")
 		p := &fakePrompter{}
 
 		// Act
-		err := CheckContextTrust(dir, t.TempDir(), []agenticrc.Layer{contextLayer(parent)}, false, p)
+		dockerContext, err := ResolveDockerContext("", contextProject(dir, contextLayer(parent)), t.TempDir(), false, p)
 
 		// Assert
 		require.NoError(t, err)
+		assert.Equal(t, "prod", dockerContext)
 		assert.Empty(t, p.trustAsked)
 		assert.Equal(t, [][]string{{"docker_context"}}, p.settingsAsked)
 	})
@@ -50,7 +55,7 @@ func TestCheckContextTrust(t *testing.T) {
 		p := &fakePrompter{approveSettings: func(agenticrc.Layer, []agenticrc.GuardedSetting) error { return errors.New("settings not approved") }}
 
 		// Act
-		err := CheckContextTrust(dir, t.TempDir(), []agenticrc.Layer{contextLayer(dir)}, true, p)
+		_, err := ResolveDockerContext("", contextProject(dir, contextLayer(dir)), t.TempDir(), true, p)
 
 		// Assert
 		require.EqualError(t, err, "settings not approved")
@@ -64,11 +69,28 @@ func TestCheckContextTrust(t *testing.T) {
 		p := &fakePrompter{}
 
 		// Act
-		err := CheckContextTrust(dir, t.TempDir(), []agenticrc.Layer{layer}, false, p)
+		dockerContext, err := ResolveDockerContext("", contextProject(dir, layer), t.TempDir(), false, p)
 
 		// Assert
 		require.NoError(t, err)
+		assert.Empty(t, dockerContext)
 		assert.Empty(t, p.trustAsked)
+		assert.Empty(t, p.settingsAsked)
+	})
+
+	t.Run("the flag wins without asking", func(t *testing.T) {
+		// Arrange
+		dir := t.TempDir()
+		p := &fakePrompter{}
+
+		// Act
+		dockerContext, err := ResolveDockerContext("example", contextProject(dir, contextLayer(dir)), t.TempDir(), false, p)
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, "example", dockerContext)
+		assert.Empty(t, p.trustAsked)
+		assert.Empty(t, p.settingsAsked)
 	})
 }
 
@@ -170,7 +192,8 @@ func Test_checkSettings(t *testing.T) {
 
 			// Assert
 			require.NoError(t, err)
-			assert.Equal(t, approvedConfig{layers: []agenticrc.Layer{layer}, rc: rc}, approved, "the run reads the approved project's config")
+			assert.Same(t, rc, approved.Config(), "the run reads the approved project's config")
+			assert.Equal(t, []agenticrc.Layer{layer}, approved.Layers())
 			assert.Equal(t, tc.want, p.settingsAsked)
 		})
 	}

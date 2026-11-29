@@ -16,7 +16,7 @@ var builtToolNamesFunc = func(cmd *cobra.Command, args []string, _ string) ([]st
 		return nil, cobra.ShellCompDirectiveNoFileComp
 	}
 
-	// Complete from the flag or default namespace when the config is broken (nil Config)
+	// Complete from the flag or default namespace when the config is broken (nil Config); only lists, so unapproved is fine
 	project, _ := currentProject(cmd)
 	namespace := resolveNamespace(cmd, project.Config)
 
