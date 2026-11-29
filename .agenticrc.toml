@@ -47,3 +47,12 @@ allowed_hosts = [
   "docs.docker.com",        # Docker Engine, CLI and Sandboxes docs for WebFetch
   "docs.rancherdesktop.io", # Rancher Desktop docs for WebFetch
 ]
+
+[[run.proxy.allowed_paths]]
+host = "sonarcloud.io"
+paths = [
+  "/project/issues",      # issues page, a JS app that WebFetch can't render
+  "/api/issues/search",   # read-only issues API behind it, e.g. ?componentKeys=agentic-cli
+  "/api/hotspots/search", # read-only security hotspots API
+  "/api/rules/show",      # rule description an issue links to
+]
