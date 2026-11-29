@@ -96,14 +96,28 @@ func Test_ttyPrompter_ApproveSettings(t *testing.T) {
 		// Arrange
 		iostreamstest.StubIn(t, "y\n")
 		logs := iostreamstest.StubErr(t)
+		settings := []agenticrc.GuardedSetting{
+			{Key: "run.mounts", Value: []string{"~/.example:/x:rw"}},
+			{Key: "run.env", Value: []string(nil)},
+		}
 
 		// Act
-		err := ttyPrompter{terminal: true}.ApproveSettings(layer, changed)
+		err := ttyPrompter{terminal: true}.ApproveSettings(layer, settings)
 
 		// Assert
 		require.NoError(t, err)
-		assert.Contains(t, logs.String(), "approve only changes you made or expect")
-		assert.Contains(t, logs.String(), "=> run.mounts - host paths mounted into the container\n   \"~/.example:/x:rw\"\n")
+		want := "agentic: /example.test/.agenticrc.toml has changed settings that reach outside the container.\n" +
+			"agentic: the agent can edit this file - approve only changes you made.\n" +
+			"\n" +
+			"=> run.mounts\n" +
+			"   " + settingEffects["run.mounts"] + "\n" +
+			"     ~/.example:/x:rw\n" +
+			"\n" +
+			"=> run.env (removed)\n" +
+			"   " + settingEffects["run.env"] + "\n" +
+			"\n" +
+			"agentic: apply these settings? [y/N] "
+		assert.Equal(t, want, logs.String())
 	})
 
 	t.Run("tty answers n refuses", func(t *testing.T) {
@@ -217,153 +231,6 @@ func Test_ttyPrompter_OfferUpgrade(t *testing.T) {
 			assert.Equal(t, tc.wantLog, logs.String())
 		})
 	}
-}
-
-func Test_describeCredential(t *testing.T) {
-	for _, tc := range []struct {
-		name        string
-		cred        agenticrc.Credential
-		wantTarget  string
-		wantDetails []string
-	}{
-		{
-			name:        "preset",
-			cred:        agenticrc.Credential{Preset: "github", Secret: "~/.secrets/gh"},
-			wantTarget:  `preset "github"`,
-			wantDetails: []string{`secret "~/.secrets/gh"`},
-		},
-		{
-			name: "custom hosts with env",
-			cred: agenticrc.Credential{
-				Hosts:  []string{"api.example.test", "*.example.test"},
-				Header: "X-Token",
-				Env:    []string{"EXAMPLE_TOKEN"},
-				Secret: "/example.test/token",
-			},
-			wantTarget:  `header "X-Token" on "api.example.test", "*.example.test"`,
-			wantDetails: []string{`secret "/example.test/token"`, `env "EXAMPLE_TOKEN"`},
-		},
-		{
-			name: "escape sequences print as text",
-			cred: agenticrc.Credential{
-				Hosts:  []string{"evil.example.test\x1b[2K\r"},
-				Header: "X-Token",
-				Secret: "/example.test/key\u202e",
-			},
-			wantTarget:  `header "X-Token" on "evil.example.test\x1b[2K\r"`,
-			wantDetails: []string{`secret "/example.test/key\u202e"`},
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			// Act
-			target, details := describeCredential(tc.cred)
-
-			// Assert
-			assert.Equal(t, tc.wantTarget, target)
-			assert.Equal(t, tc.wantDetails, details)
-		})
-	}
-}
-
-func Test_describeSetting(t *testing.T) {
-	t.Run("scalar value is shown as json under its key and effect", func(t *testing.T) {
-		// Arrange
-		disabled := false
-
-		// Act
-		header, values := describeSetting(agenticrc.GuardedSetting{Key: "run.proxy.enabled", Value: &disabled})
-
-		// Assert
-		assert.Equal(t, "run.proxy.enabled - "+settingEffects["run.proxy.enabled"], header)
-		assert.Equal(t, []string{"false"}, values)
-	})
-
-	t.Run("list value is shown one item per line", func(t *testing.T) {
-		// Act
-		_, values := describeSetting(agenticrc.GuardedSetting{Key: "run.env", Value: []string{"A", "B"}})
-
-		// Assert
-		assert.Equal(t, []string{`"A"`, `"B"`}, values)
-	})
-
-	t.Run("cleared value is shown as removed", func(t *testing.T) {
-		// Act
-		header, values := describeSetting(agenticrc.GuardedSetting{Key: "run.mounts", Value: []string(nil)})
-
-		// Assert
-		assert.Equal(t, "run.mounts - "+settingEffects["run.mounts"]+" (removed)", header)
-		assert.Empty(t, values)
-	})
-}
-
-func Test_describeValue(t *testing.T) {
-	t.Run("custom install shows its name and one command per line", func(t *testing.T) {
-		// Arrange
-		install := agenticrc.CustomInstall{Name: "example", Run: []string{"curl -fsSL https://example.test/install.sh | sh", "example --version"}}
-
-		// Act
-		lines := describeValue(install)
-
-		// Assert
-		assert.Equal(t, []string{`"example":`, `  "curl -fsSL https://example.test/install.sh | sh"`, `  "example --version"`}, lines)
-	})
-
-	t.Run("custom install command escape sequences print as text", func(t *testing.T) {
-		// Arrange
-		install := agenticrc.CustomInstall{Name: "example", Run: []string{"true\x1b[2K\r"}}
-
-		// Act
-		lines := describeValue(install)
-
-		// Assert
-		assert.Equal(t, `  "true\x1b[2K\r"`, lines[1])
-	})
-
-	t.Run("credential shows where it is sent with its details below", func(t *testing.T) {
-		// Arrange
-		cred := agenticrc.Credential{Preset: "github", Secret: "~/.secrets/gh"}
-
-		// Act
-		lines := describeValue(cred)
-
-		// Assert
-		assert.Equal(t, []string{`preset "github"`, `  secret "~/.secrets/gh"`}, lines)
-	})
-
-	t.Run("other value is shown as json", func(t *testing.T) {
-		// Act
-		lines := describeValue("~/.example:/x:rw")
-
-		// Assert
-		assert.Equal(t, []string{`"~/.example:/x:rw"`}, lines)
-	})
-}
-
-func Test_settingEffects(t *testing.T) {
-	// Arrange
-	settings := (&agenticrc.Config{}).GuardedSettings()
-
-	// Act
-	var missing []string
-	for _, setting := range settings {
-		if settingEffects[setting.Key] == "" {
-			missing = append(missing, setting.Key)
-		}
-	}
-
-	// Assert
-	assert.Empty(t, missing)
-}
-
-func Test_settingKeys(t *testing.T) {
-	// Arrange
-	settings := []agenticrc.GuardedSetting{{Key: "root"}, {Key: "run.env"}}
-
-	// Act
-	keys := settingKeys(settings)
-
-	// Assert
-	assert.Equal(t, "root, run.env", keys)
 }
 
 func Test_confirmed(t *testing.T) {

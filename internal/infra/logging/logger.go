@@ -55,6 +55,22 @@ func (l *Logger) Detailf(format string, args ...any) {
 	l.Detail(fmt.Sprintf(format, args...))
 }
 
+// Note writes a dimmed indented line under a step.
+func (l *Logger) Note(msg string) {
+	if l.color {
+		msg = dimStart + msg + dimEnd
+	}
+	l.Detail(msg)
+}
+
+// To returns a Logger with l's color writing to w.
+func (l *Logger) To(w io.Writer) *Logger {
+	return &Logger{
+		streams: iostreams.New(l.streams.In, l.streams.Out, w),
+		color:   l.color,
+	}
+}
+
 // Info writes an agentic-prefixed message.
 func (l *Logger) Info(msg string) {
 	l.write(msg+"\n", true)

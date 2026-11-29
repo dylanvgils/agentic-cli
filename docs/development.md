@@ -17,6 +17,7 @@ agentic-cli/
 │   │   ├── hostfs/              # Creates host files and dirs with a permission class's mode (Data, Private, Shared)
 │   │   ├── iostreams/           # Process streams (In, Out, Err) and data writes (Print, Println); the mains set the default
 │   │   ├── logging/             # Messages to the user on Err (Info, Warn, Step, ...)
+│   │   ├── pager/               # Shows long text a screen per key press
 │   │   ├── platform/            # Platform-specific paths and utilities
 │   │   └── selfupdate/          # Downloads and installs new releases from GitHub
 │   ├── config/                  # What agentic is configured with
