@@ -67,43 +67,31 @@ func describeSetting(setting agenticrc.GuardedSetting) (string, string, []valueL
 	if setting.Approved != nil {
 		return key, effect, diffValue(setting.Approved, setting.Value)
 	}
+	return key, effect, fullValue(setting)
+}
+
+// fullValue returns setting's value lines, none when unset.
+func fullValue(setting agenticrc.GuardedSetting) []valueLine {
+	if !setting.IsSet() {
+		return nil
+	}
 
 	var lines []valueLine
-	if setting.IsSet() {
-		for _, text := range describeValue(setting.Value) {
-			lines = append(lines, valueLine{lineValue, text})
-		}
+	for _, text := range describeValue(setting.Value) {
+		lines = append(lines, valueLine{lineValue, text})
 	}
-	return key, effect, lines
+	return lines
 }
 
 // diffValue returns the items added and removed from oldValue to newValue, and a count of the rest.
 func diffValue(oldValue, newValue any) []valueLine {
 	oldItems := valueItems(oldValue)
 	newItems := valueItems(newValue)
-	inOld := countItems(oldItems)
-	inNew := countItems(newItems)
+	added, unchanged := subtractItems(newItems, oldItems)
+	removed, _ := subtractItems(oldItems, newItems)
 
-	var lines []valueLine
-	unchanged := 0
-	for _, item := range newItems {
-		key := itemKey(item)
-		if inOld[key] > 0 {
-			inOld[key]--
-			unchanged++
-			continue
-		}
-		lines = append(lines, markItem(lineAdded, "+ ", item)...)
-	}
-	for _, item := range oldItems {
-		key := itemKey(item)
-		if inNew[key] > 0 {
-			inNew[key]--
-			continue
-		}
-		lines = append(lines, markItem(lineRemoved, "- ", item)...)
-	}
-
+	lines := markItems(lineAdded, "+ ", added)
+	lines = append(lines, markItems(lineRemoved, "- ", removed)...)
 	if unchanged > 0 {
 		count := "(" + strconv.Itoa(unchanged) + " unchanged)"
 		lines = append(lines, valueLine{lineUnchanged, count})
@@ -136,13 +124,25 @@ func valueItems(value any) [][]string {
 	return items
 }
 
-// countItems counts each item by its key.
-func countItems(items [][]string) map[string]int {
-	counts := make(map[string]int, len(items))
-	for _, item := range items {
-		counts[itemKey(item)]++
+// subtractItems returns the items not in other, each copy matched once, and how many were.
+func subtractItems(items, other [][]string) ([][]string, int) {
+	inOther := make(map[string]int, len(other))
+	for _, item := range other {
+		inOther[itemKey(item)]++
 	}
-	return counts
+
+	var rest [][]string
+	matched := 0
+	for _, item := range items {
+		key := itemKey(item)
+		if inOther[key] > 0 {
+			inOther[key]--
+			matched++
+			continue
+		}
+		rest = append(rest, item)
+	}
+	return rest, matched
 }
 
 // itemKey joins item's lines, so equal items compare equal.
@@ -150,15 +150,17 @@ func itemKey(item []string) string {
 	return strings.Join(item, "\n")
 }
 
-// markItem returns item's lines as kind, the first marked and the rest indented under it.
-func markItem(kind lineKind, mark string, item []string) []valueLine {
-	lines := make([]valueLine, len(item))
-	for i, text := range item {
-		prefix := nested
-		if i == 0 {
-			prefix = mark
+// markItems returns items' lines as kind, each item's first line marked and the rest indented under it.
+func markItems(kind lineKind, mark string, items [][]string) []valueLine {
+	var lines []valueLine
+	for _, item := range items {
+		for i, text := range item {
+			prefix := nested
+			if i == 0 {
+				prefix = mark
+			}
+			lines = append(lines, valueLine{kind, prefix + text})
 		}
-		lines[i] = valueLine{kind, prefix + text}
 	}
 	return lines
 }
