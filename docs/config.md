@@ -243,6 +243,8 @@ tools = ["claude"]
 
 The agent can edit `.agenticrc.toml`, so a changed key below needs your approval before a command uses it. Non-interactive commands fail until approved, and a file symlinked to another project's asks again.
 
+The prompt shows each changed key with what it controls, a screen at a time.
+
 | Keys | Asked by |
 | ---- | -------- |
 | `root`, `namespace`, `docker_context` | run, build and update; any command if `docker_context` is set |
