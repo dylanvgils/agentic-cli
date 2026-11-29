@@ -519,8 +519,7 @@ func newSyncingService(d Docker, sync func([]marketplace.Entry, func(marketplace
 // approvedProject returns project approved for a run in a throwaway tool home.
 func approvedProject(t *testing.T, project agenticrc.Project) agentichome.Approved {
 	t.Helper()
-	approve := func(agenticrc.Layer, []agenticrc.GuardedSetting) error { return nil }
-	approved, err := agentichome.CheckSettings(project, t.TempDir(), agenticrc.PhaseRun, approve)
+	approved, err := agentichome.CheckSettings(project, t.TempDir(), agenticrc.PhaseRun, &fakePrompter{})
 	require.NoError(t, err)
 	return approved
 }

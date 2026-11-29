@@ -3,6 +3,7 @@ package run
 import (
 	"io"
 
+	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox"
@@ -73,9 +74,8 @@ type Watchdog interface {
 	Spawn(run sandbox.RunRef) error
 }
 
-// Prompter asks the user to approve what a run needs; a nil error means approved.
+// Prompter approves what a run needs and offers tool updates.
 type Prompter interface {
-	TrustDir(dir string) error
-	ApproveSettings(layer agenticrc.Layer, changed []agenticrc.GuardedSetting) error
+	agentichome.Approver
 	OfferToolUpdate(tool, installed, latest string) bool
 }

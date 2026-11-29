@@ -41,3 +41,10 @@ func newRequest(t *testing.T) Request {
 		Image: "agentic-claude",
 	}
 }
+
+// fakePrompter answers OfferToolUpdate with its func.
+type fakePrompter func(tool, installed, latest string) bool
+
+func (f fakePrompter) OfferToolUpdate(tool, installed, latest string) bool {
+	return f(tool, installed, latest)
+}

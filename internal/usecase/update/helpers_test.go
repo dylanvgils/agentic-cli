@@ -103,21 +103,21 @@ func stubBuilds(d *fakeDocker, err error) *builds {
 	return b
 }
 
-// fakePrompter implements Prompter; a nil approveSettings approves.
-type fakePrompter struct {
+// fakeApprover approves unless approveSettings is set.
+type fakeApprover struct {
 	approveSettings func(layer agenticrc.Layer, changed []agenticrc.GuardedSetting) error
 }
 
-func (f *fakePrompter) ApproveSettings(layer agenticrc.Layer, changed []agenticrc.GuardedSetting) error {
+func (f *fakeApprover) ApproveSettings(layer agenticrc.Layer, changed []agenticrc.GuardedSetting) error {
 	if f.approveSettings == nil {
 		return nil
 	}
 	return f.approveSettings(layer, changed)
 }
 
-// refusingPrompter refuses every setting change.
-func refusingPrompter() *fakePrompter {
-	return &fakePrompter{approveSettings: func(agenticrc.Layer, []agenticrc.GuardedSetting) error {
+// refusingApprover refuses every setting change.
+func refusingApprover() *fakeApprover {
+	return &fakeApprover{approveSettings: func(agenticrc.Layer, []agenticrc.GuardedSetting) error {
 		return errors.New("settings not approved")
 	}}
 }

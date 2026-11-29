@@ -121,8 +121,8 @@ func TestCheck(t *testing.T) {
 	d := &fakeDocker{inspectImage: inspectReturns(&docker.ImageInfo{Version: "1.2.3"}, nil)}
 	newer := fakeUpstream(func(_, _ string) (string, bool, bool) { return "1.3.0", true, true })
 	noopUpdate := func(string, string) error { return nil }
-	confirmYes := func(string, string, string) bool { return true }
-	confirmNo := func(string, string, string) bool { return false }
+	confirmYes := fakePrompter(func(string, string, string) bool { return true })
+	confirmNo := fakePrompter(func(string, string, string) bool { return false })
 	enabled := true
 	disabled := false
 
@@ -162,10 +162,10 @@ func TestCheck(t *testing.T) {
 			return nil
 		}
 		var offered string
-		confirm := func(tool, installed, latest string) bool {
+		confirm := fakePrompter(func(tool, installed, latest string) bool {
 			offered = tool + " " + installed + " -> " + latest
 			return true
-		}
+		})
 
 		// Act
 		err := New(d, newer).Check(newRequest(t), confirm, update)

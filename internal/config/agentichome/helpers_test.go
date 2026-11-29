@@ -18,22 +18,25 @@ func symlinkOrSkip(t *testing.T, target, link string) {
 	require.NoError(t, os.Symlink(target, link))
 }
 
-// recordApprove returns an ApproveFunc recording the changed keys it was shown into keys and returning err.
-func recordApprove(keys *[][]string, err error) ApproveFunc {
-	return func(_ agenticrc.Layer, changed []agenticrc.GuardedSetting) error {
-		var names []string
-		for _, s := range changed {
-			names = append(names, s.Key)
-		}
-		*keys = append(*keys, names)
-		return err
-	}
+// fakeApprover records what it was asked.
+type fakeApprover struct {
+	trustErr   error
+	approveErr error
+
+	trustAsked    []string
+	settingsAsked [][]string
 }
 
-// recordTrust returns a TrustDirFunc recording the dirs it was asked into dirs and returning err.
-func recordTrust(dirs *[]string, err error) TrustDirFunc {
-	return func(dir string) error {
-		*dirs = append(*dirs, dir)
-		return err
+func (f *fakeApprover) TrustDir(dir string) error {
+	f.trustAsked = append(f.trustAsked, dir)
+	return f.trustErr
+}
+
+func (f *fakeApprover) ApproveSettings(_ agenticrc.Layer, changed []agenticrc.GuardedSetting) error {
+	var keys []string
+	for _, setting := range changed {
+		keys = append(keys, setting.Key)
 	}
+	f.settingsAsked = append(f.settingsAsked, keys)
+	return f.approveErr
 }

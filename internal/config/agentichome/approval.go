@@ -6,8 +6,10 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 )
 
-// ApproveFunc returns an error unless the user approves a layer's changed settings.
-type ApproveFunc func(layer agenticrc.Layer, changed []agenticrc.GuardedSetting) error
+// SettingsApprover approves a layer's changed settings.
+type SettingsApprover interface {
+	ApproveSettings(layer agenticrc.Layer, changed []agenticrc.GuardedSetting) error
+}
 
 // Approved is a project's config once CheckSettings approved it for a phase; only CheckSettings builds one.
 type Approved struct {
@@ -31,30 +33,30 @@ func (a Approved) Phase() agenticrc.Phase {
 	return a.phase
 }
 
-// CheckSettings has approve confirm each layer's changed phase settings, since the agent can edit them, and records it.
-func CheckSettings(project agenticrc.Project, toolHome string, phase agenticrc.Phase, approve ApproveFunc) (Approved, error) {
+// CheckSettings has approver confirm each layer's changed phase settings, since the agent can edit them, and records it.
+func CheckSettings(project agenticrc.Project, toolHome string, phase agenticrc.Phase, approver SettingsApprover) (Approved, error) {
 	state, err := LoadState(toolHome)
 	if err != nil {
 		return Approved{}, fmt.Errorf("load trust state: %w", err)
 	}
 
 	for _, layer := range project.Layers {
-		if err := checkLayer(state, layer, toolHome, phase, approve); err != nil {
+		if err := checkLayer(state, layer, toolHome, phase, approver); err != nil {
 			return Approved{}, err
 		}
 	}
 	return Approved{layers: project.Layers, config: project.Config, phase: phase}, nil
 }
 
-// checkLayer has approve confirm layer's changed phase settings and records them; a no-op when none changed.
-func checkLayer(state *State, layer agenticrc.Layer, toolHome string, phase agenticrc.Phase, approve ApproveFunc) error {
+// checkLayer has approver confirm layer's changed phase settings and records them; a no-op when none changed.
+func checkLayer(state *State, layer agenticrc.Layer, toolHome string, phase agenticrc.Phase, approver SettingsApprover) error {
 	approved := state.ApprovedSettingsOf(layer.Path)
 	changed := layer.ChangedSettings(approved, phase)
 	if len(changed) == 0 {
 		return nil
 	}
 
-	if err := approve(layer, changed); err != nil {
+	if err := approver.ApproveSettings(layer, changed); err != nil {
 		return err
 	}
 

@@ -45,9 +45,9 @@ func New(d Docker, home string) *Service {
 	return &Service{docker: d, home: home}
 }
 
-// Resolve returns the plan to build req's tools once prompter approved changed build settings.
-func (s *Service) Resolve(req Request, prompter Prompter) (Plan, error) {
-	approved, err := agentichome.CheckSettings(req.Project, s.home, agenticrc.PhaseBuild, prompter.ApproveSettings)
+// Resolve returns the plan to build req's tools once approver approved changed build settings.
+func (s *Service) Resolve(req Request, approver agentichome.SettingsApprover) (Plan, error) {
+	approved, err := agentichome.CheckSettings(req.Project, s.home, agenticrc.PhaseBuild, approver)
 	if err != nil {
 		return Plan{}, err
 	}

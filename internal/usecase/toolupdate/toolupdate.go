@@ -19,9 +19,6 @@ type Service struct {
 	upstream Upstream
 }
 
-// Confirm tells the user an update from installed to latest is available and reports whether to apply it now.
-type Confirm func(tool, installed, latest string) bool
-
 // Updater installs an update for tool/image, supplied by the caller so this package doesn't need to know how build options are recovered.
 type Updater func(tool, image string) error
 
@@ -38,8 +35,8 @@ func New(d Docker, u Upstream) *Service {
 	return &Service{docker: d, upstream: u}
 }
 
-// Check checks upstream for a newer version of req.Tool at most once per checkInterval and applies it via update when confirm agrees; only a confirmed update that fails returns an error.
-func (s *Service) Check(req Request, confirm Confirm, update Updater) error {
+// Check checks upstream for a newer version of req.Tool at most once per checkInterval and applies it via update when prompter accepts; only a confirmed update that fails returns an error.
+func (s *Service) Check(req Request, prompter Prompter, update Updater) error {
 	if req.RC.Run.CheckUpdates != nil && !*req.RC.Run.CheckUpdates {
 		return nil
 	}
@@ -49,7 +46,7 @@ func (s *Service) Check(req Request, confirm Confirm, update Updater) error {
 		return nil
 	}
 
-	if !confirm(req.Tool, installed, latest) {
+	if !prompter.OfferToolUpdate(req.Tool, installed, latest) {
 		return nil
 	}
 

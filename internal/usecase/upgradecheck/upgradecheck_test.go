@@ -11,7 +11,7 @@ import (
 )
 
 func Test_Service_Check(t *testing.T) {
-	confirmYes := func(string, string) bool { return true }
+	confirmYes := fakePrompter(func(string, string) bool { return true })
 
 	t.Run("skips when version is dev", func(t *testing.T) {
 		// Arrange
@@ -129,10 +129,10 @@ func Test_Service_offerUpdate(t *testing.T) {
 		releases := &fakeReleases{}
 		svc, _ := newTestService(t, releases)
 		var installed, latest string
-		confirm := func(i, l string) bool {
+		confirm := fakePrompter(func(i, l string) bool {
 			installed, latest = i, l
 			return false
-		}
+		})
 
 		// Act
 		updated, err := svc.offerUpdate("v1.1.0", confirm)
@@ -151,7 +151,7 @@ func Test_Service_offerUpdate(t *testing.T) {
 		svc, errOut := newTestService(t, releases)
 
 		// Act
-		updated, err := svc.offerUpdate("v1.1.0", func(string, string) bool { return true })
+		updated, err := svc.offerUpdate("v1.1.0", fakePrompter(func(string, string) bool { return true }))
 
 		// Assert
 		require.NoError(t, err)
@@ -165,7 +165,7 @@ func Test_Service_offerUpdate(t *testing.T) {
 		svc, errOut := newTestService(t, &fakeReleases{updateErr: errors.New("network error")})
 
 		// Act
-		updated, err := svc.offerUpdate("v1.1.0", func(string, string) bool { return true })
+		updated, err := svc.offerUpdate("v1.1.0", fakePrompter(func(string, string) bool { return true }))
 
 		// Assert
 		require.EqualError(t, err, "update failed: network error - run: agentic upgrade")

@@ -99,7 +99,7 @@ func persistentPreRunE(cmd *cobra.Command, args []string) error {
 	}
 
 	if cmd.Parent() != nil && !inCommandChain(cmd, noUpdateCmds) {
-		return restartAfterUpgrade(upgradecheck.New(releasesClient).Check(toolHome, newTTYPrompter().OfferUpgrade))
+		return restartAfterUpgrade(upgradecheck.New(releasesClient).Check(toolHome, newTTYPrompter()))
 	}
 
 	return nil
@@ -112,8 +112,7 @@ func resolveContext(cmd *cobra.Command) error {
 
 	dockerContext, _ := cmd.Flags().GetString(dockerContextFlagName)
 	if dockerContext == "" {
-		prompter := newTTYPrompter()
-		approved, err := agentichome.CheckContextTrust(project, toolHome, flagTrustDir, prompter.TrustDir, prompter.ApproveSettings)
+		approved, err := agentichome.CheckContextTrust(project, toolHome, flagTrustDir, newTTYPrompter())
 		if err != nil {
 			return err
 		}

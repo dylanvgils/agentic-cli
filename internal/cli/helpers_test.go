@@ -595,7 +595,7 @@ func writeApprovedRC(t *testing.T, dir, content string) {
 	project, err := agenticrc.Load(dir)
 	require.NoError(t, err)
 	for _, phase := range []agenticrc.Phase{agenticrc.PhaseBuild, agenticrc.PhaseRun} {
-		_, err := agentichome.CheckSettings(project, toolHome, phase, acceptingPrompter{}.ApproveSettings)
+		_, err := agentichome.CheckSettings(project, toolHome, phase, acceptingPrompter{})
 		require.NoError(t, err)
 	}
 }
@@ -685,7 +685,7 @@ func stubWatchdogs(t *testing.T) *fakeWatchdogs {
 	return f
 }
 
-// acceptingPrompter implements run.Prompter, saying yes to everything.
+// acceptingPrompter says yes to everything.
 type acceptingPrompter struct{}
 
 func (acceptingPrompter) TrustDir(string) error { return nil }
