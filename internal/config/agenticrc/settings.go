@@ -6,36 +6,29 @@ import (
 	"encoding/json"
 	"maps"
 	"reflect"
-	"slices"
-	"strings"
 )
 
 // CredentialsSetting is the guarded key of the proxy credentials, which read host secrets and send them out.
 const CredentialsSetting = "run.proxy.credentials"
 
-// Phase is the commands that read, and so approve, a guarded setting.
+// Phase is a set of commands that read, and so approve, a guarded setting.
 type Phase int
 
 const (
-	// PhaseBuild is build, update and a run's update offer: build and shared settings.
-	PhaseBuild Phase = iota + 1
-	// PhaseRun is `agentic run`: all but build settings.
+	// PhaseBuild is build, update and a run's update offer.
+	PhaseBuild Phase = 1 << iota
+	// PhaseRun is `agentic run`.
 	PhaseRun
-	// PhaseAny is any command: shared settings only.
-	PhaseAny
+	// PhaseAny is every command, for settings both build and run read.
+	PhaseAny = PhaseBuild | PhaseRun
 )
-
-// sharedSettings are read by both build and run.
-var sharedSettings = []string{
-	"root",
-	"namespace",
-	"docker_context",
-}
 
 // GuardedSetting is a key of a config file that reaches past the container, so changing it needs the user's approval.
 type GuardedSetting struct {
 	Key   string
 	Value any
+	// Phase is the commands that read it
+	Phase Phase
 }
 
 // IsSet reports whether the setting has a value; an empty list counts as unset.
@@ -50,18 +43,9 @@ func (s GuardedSetting) IsSet() bool {
 	return !v.IsZero()
 }
 
-// ReadBy reports whether phase p reads the setting.
+// ReadBy reports whether every command in p reads the setting.
 func (s GuardedSetting) ReadBy(p Phase) bool {
-	shared := slices.Contains(sharedSettings, s.Key)
-	build := strings.HasPrefix(s.Key, "build.")
-	switch p {
-	case PhaseBuild:
-		return build || shared
-	case PhaseRun:
-		return !build
-	default:
-		return shared
-	}
+	return s.Phase&p == p
 }
 
 // hash returns the hex SHA-256 of the setting's value, the same for every unset one.
@@ -78,27 +62,27 @@ func (s GuardedSetting) hash() string {
 // GuardedSettings returns c's keys that can reach the host, the network or other projects, in config file order.
 func (c *Config) GuardedSettings() []GuardedSetting {
 	return []GuardedSetting{
-		{"root", c.Root},
-		{"namespace", c.Namespace},
-		{"docker_context", c.DockerContext},
-		{"marketplaces", c.Marketplaces},
-		{"build.bases", c.Build.Bases},
-		{"build.apt_packages", c.Build.AptPackages},
-		{"build.aqua_packages", c.Build.AquaPackages},
-		{"build.versions", c.Build.Versions},
-		{"build.custom_installs", c.Build.CustomInstalls},
-		{"run.mounts", c.Run.Mounts},
-		{"run.env", c.Run.Env},
-		{"run.ports", c.Run.Ports},
-		{"run.args", c.Run.Args},
-		{"run.runtime", c.Run.Runtime},
-		{"run.proxy.enabled", c.Run.Proxy.Enabled},
-		{"run.proxy.mode", c.Run.Proxy.Mode},
-		{"run.proxy.backend", c.Run.Proxy.Backend},
-		{"run.proxy.allowed_hosts", c.Run.Proxy.AllowedHosts},
-		{"run.proxy.allowed_paths", c.Run.Proxy.AllowedPaths},
-		{CredentialsSetting, c.Run.Proxy.Credentials},
-		{"run.dind.enabled", c.Run.Dind.Enabled},
+		{"root", c.Root, PhaseAny},
+		{"namespace", c.Namespace, PhaseAny},
+		{"docker_context", c.DockerContext, PhaseAny},
+		{"marketplaces", c.Marketplaces, PhaseRun},
+		{"build.bases", c.Build.Bases, PhaseBuild},
+		{"build.apt_packages", c.Build.AptPackages, PhaseBuild},
+		{"build.aqua_packages", c.Build.AquaPackages, PhaseBuild},
+		{"build.versions", c.Build.Versions, PhaseBuild},
+		{"build.custom_installs", c.Build.CustomInstalls, PhaseBuild},
+		{"run.mounts", c.Run.Mounts, PhaseRun},
+		{"run.env", c.Run.Env, PhaseRun},
+		{"run.ports", c.Run.Ports, PhaseRun},
+		{"run.args", c.Run.Args, PhaseRun},
+		{"run.runtime", c.Run.Runtime, PhaseRun},
+		{"run.proxy.enabled", c.Run.Proxy.Enabled, PhaseRun},
+		{"run.proxy.mode", c.Run.Proxy.Mode, PhaseRun},
+		{"run.proxy.backend", c.Run.Proxy.Backend, PhaseRun},
+		{"run.proxy.allowed_hosts", c.Run.Proxy.AllowedHosts, PhaseRun},
+		{"run.proxy.allowed_paths", c.Run.Proxy.AllowedPaths, PhaseRun},
+		{CredentialsSetting, c.Run.Proxy.Credentials, PhaseRun},
+		{"run.dind.enabled", c.Run.Dind.Enabled, PhaseRun},
 	}
 }
 
