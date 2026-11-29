@@ -19,6 +19,7 @@ func TestLogger_messages(t *testing.T) {
 	}{
 		{method: "Step", write: func(l *Logger) { l.Step("building image") }, want: "=> building image\n"},
 		{method: "Stepf", write: func(l *Logger) { l.Stepf("building %s image", "claude") }, want: "=> building claude image\n"},
+		{method: "StepNote", write: func(l *Logger) { l.StepNote("run.mounts", "what it does") }, want: "=> run.mounts - what it does\n"},
 		{method: "Detail", write: func(l *Logger) { l.Detail("base: java") }, want: "   base: java\n"},
 		{method: "Detailf", write: func(l *Logger) { l.Detailf("version: %s", "1.0.0") }, want: "   version: 1.0.0\n"},
 		{method: "Note", write: func(l *Logger) { l.Note("what it does") }, want: "   what it does\n"},
@@ -54,6 +55,7 @@ func TestLogger_color(t *testing.T) {
 		want   string
 	}{
 		{method: "Infof", write: func(l *Logger) { l.Infof("starting %s...", "proxy") }, want: "\x1b[2magentic: \x1b[0mstarting proxy...\n"},
+		{method: "StepNote", write: func(l *Logger) { l.StepNote("run.mounts", "what it does") }, want: "=> run.mounts\x1b[2m - what it does\x1b[0m\n"},
 		{method: "Note", write: func(l *Logger) { l.Note("what it does") }, want: "   \x1b[2mwhat it does\x1b[0m\n"},
 		{method: "Added", write: func(l *Logger) { l.Added("+ host") }, want: "   \x1b[32m+ host\x1b[0m\n"},
 		{method: "Removed", write: func(l *Logger) { l.Removed("- host") }, want: "   \x1b[31m- host\x1b[0m\n"},

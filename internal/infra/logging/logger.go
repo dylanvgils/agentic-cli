@@ -47,6 +47,11 @@ func (l *Logger) Stepf(format string, args ...any) {
 	l.Step(fmt.Sprintf(format, args...))
 }
 
+// StepNote writes an "=>" item line followed by a dimmed " - note".
+func (l *Logger) StepNote(name, note string) {
+	l.write("=> "+name+l.colored(dimStart, " - "+note)+"\n", false)
+}
+
 // Detail writes an indented line under a step.
 func (l *Logger) Detail(msg string) {
 	l.write("   "+msg+"\n", false)
