@@ -105,10 +105,13 @@ func Test_checkGit(t *testing.T) {
 }
 
 func Test_resolveContext(t *testing.T) {
-	t.Run("flag sets the context", func(t *testing.T) {
-		// Arrange - keep the repo's own .agenticrc.toml out of the test
-		t.Chdir(t.TempDir())
+	t.Run("flag wins without asking to trust the workspace config", func(t *testing.T) {
+		// Arrange
+		dir := t.TempDir()
+		writeRC(t, dir, `docker_context = "other"`)
+		t.Chdir(dir)
 		restoreDockerClient(t)
+		stubToolHome(t, t.TempDir())
 		cmd := &cobra.Command{}
 		cmd.Flags().String("docker-context", "", "")
 		require.NoError(t, cmd.Flags().Set("docker-context", "prod"))

@@ -81,7 +81,7 @@ func (s *Service) Resolve(req Request, prompter Prompter) (*Plan, error) {
 	}
 
 	// Before anything acts on the project config, which the agent can edit
-	if err := checkTrust(req.Project.WorkDir, home, req.Flags.TrustDir, prompter); err != nil {
+	if err := agentichome.CheckTrust(req.Project.WorkDir, home, req.Flags.TrustDir, prompter.TrustDir); err != nil {
 		return nil, err
 	}
 

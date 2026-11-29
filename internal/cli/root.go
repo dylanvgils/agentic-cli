@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
+	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/buildinfo"
 	"github.com/dylanvgils/agentic-cli/internal/infra/git"
@@ -17,7 +18,6 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/infra/selfupdate"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/migrate"
-	"github.com/dylanvgils/agentic-cli/internal/usecase/run"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/upgradecheck"
 	"github.com/spf13/cobra"
 )
@@ -110,10 +110,14 @@ func resolveContext(cmd *cobra.Command) error {
 	// A broken config (nil Config) doesn't stop commands that don't need it; the ones that do report it
 	project, _ := currentProject(cmd)
 
-	flagVal, _ := cmd.Flags().GetString(dockerContextFlagName)
-	dockerContext, err := run.ResolveDockerContext(flagVal, project, toolHome, flagTrustDir, newTTYPrompter())
-	if err != nil {
-		return err
+	dockerContext, _ := cmd.Flags().GetString(dockerContextFlagName)
+	if dockerContext == "" {
+		prompter := newTTYPrompter()
+		approved, err := agentichome.CheckContextTrust(project, toolHome, flagTrustDir, prompter.TrustDir, prompter.ApproveSettings)
+		if err != nil {
+			return err
+		}
+		dockerContext = precedence.DockerContext("", approved.Config(), toolHome)
 	}
 
 	dockerClient = docker.New(dockerContext, commandLog)

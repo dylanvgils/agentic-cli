@@ -17,17 +17,6 @@ func TestCheckSettings(t *testing.T) {
 		rc.Run.Mounts = []string{"~/.example:/x:rw"}
 		return agenticrc.Layer{Path: filepath.Join(dir, ".agenticrc.toml"), Config: rc}
 	}
-	// asked records the changed keys approve was shown
-	asked := func(keys *[][]string) ApproveFunc {
-		return func(_ agenticrc.Layer, changed []agenticrc.GuardedSetting) error {
-			var names []string
-			for _, s := range changed {
-				names = append(names, s.Key)
-			}
-			*keys = append(*keys, names)
-			return nil
-		}
-	}
 
 	for _, tc := range []struct {
 		name  string
@@ -57,7 +46,7 @@ func TestCheckSettings(t *testing.T) {
 			var keys [][]string
 
 			// Act
-			approved, err := CheckSettings(project, toolHome, tc.phase, asked(&keys))
+			approved, err := CheckSettings(project, toolHome, tc.phase, recordApprove(&keys, nil))
 
 			// Assert
 			require.NoError(t, err)
