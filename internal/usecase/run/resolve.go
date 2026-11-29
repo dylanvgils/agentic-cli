@@ -118,12 +118,13 @@ func (s *Service) checkTool(req Request, approved approvedConfig, prompter Promp
 // as it can fall back to its guarded custom installs.
 func (s *Service) offerToolUpdate(req Request, approved approvedConfig, prompter Prompter) error {
 	u := ToolUpdate{
-		Home:  req.Flags.ToolHome,
-		RC:    approved.rc,
-		Tool:  req.Target.ToolName,
-		Image: req.Target.ImageName,
+		Home:   req.Flags.ToolHome,
+		RC:     approved.rc,
+		Layers: approved.layers,
+		Tool:   req.Target.ToolName,
+		Image:  req.Target.ImageName,
 	}
-	return s.toolUpdates.Offer(u, prompter.OfferToolUpdate)
+	return s.toolUpdates.Offer(u, prompter)
 }
 
 // CheckProjectDir refuses a working dir Docker can't bind-mount; run it before reading the dir's config.

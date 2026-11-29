@@ -1,6 +1,8 @@
 package update
 
 import (
+	"errors"
+	"path/filepath"
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
@@ -99,4 +101,31 @@ func stubBuilds(d *fakeDocker, err error) *builds {
 		return err
 	}
 	return b
+}
+
+// fakePrompter implements Prompter; a nil approveSettings approves.
+type fakePrompter struct {
+	approveSettings func(layer agenticrc.Layer, changed []agenticrc.GuardedSetting) error
+}
+
+func (f *fakePrompter) ApproveSettings(layer agenticrc.Layer, changed []agenticrc.GuardedSetting) error {
+	if f.approveSettings == nil {
+		return nil
+	}
+	return f.approveSettings(layer, changed)
+}
+
+// refusingPrompter refuses every setting change.
+func refusingPrompter() *fakePrompter {
+	return &fakePrompter{approveSettings: func(agenticrc.Layer, []agenticrc.GuardedSetting) error {
+		return errors.New("settings not approved")
+	}}
+}
+
+// customInstallLayer returns a config file with an unapproved custom install.
+func customInstallLayer(t *testing.T) agenticrc.Layer {
+	t.Helper()
+	rc := &agenticrc.Config{}
+	rc.Build.CustomInstalls = []agenticrc.CustomInstall{{Name: "helm", Run: []string{"true"}}}
+	return agenticrc.Layer{Path: filepath.Join(t.TempDir(), ".agenticrc.toml"), Config: rc}
 }

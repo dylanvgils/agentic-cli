@@ -62,7 +62,13 @@ func runUpdate(cmd *cobra.Command, args []string) error {
 	}
 
 	svc := update.New(dockerClient, upstreamClient, toolHome)
-	plan, err := svc.Resolve(scope, opts, cmd.Flags().Changed("pull"))
+	req := update.Request{
+		Scope:        scope,
+		Opts:         opts,
+		PullExplicit: cmd.Flags().Changed("pull"),
+		Layers:       project.Layers,
+	}
+	plan, err := svc.Resolve(req, newTTYPrompter())
 	if err != nil {
 		return err
 	}

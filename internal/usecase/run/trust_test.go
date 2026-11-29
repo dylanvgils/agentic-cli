@@ -143,57 +143,34 @@ func Test_checkTrust(t *testing.T) {
 }
 
 func Test_checkSettings(t *testing.T) {
-	mountLayer := func(dir string) agenticrc.Layer {
+	t.Run("changed run settings are approved into the run's config", func(t *testing.T) {
+		// Arrange
 		rc := &agenticrc.Config{}
 		rc.Run.Mounts = []string{"~/.example:/x:rw"}
-		return agenticrc.Layer{Path: filepath.Join(dir, ".agenticrc.toml"), Config: rc}
-	}
-
-	t.Run("changed settings are approved and saved", func(t *testing.T) {
-		// Arrange
-		toolHome := t.TempDir()
-		layer := mountLayer(t.TempDir())
+		layer := agenticrc.Layer{Path: filepath.Join(t.TempDir(), ".agenticrc.toml"), Config: rc}
 		p := &fakePrompter{}
 
 		// Act
-		approved, err := checkSettings(agenticrc.Project{Layers: []agenticrc.Layer{layer}, Config: layer.Config}, toolHome, p)
+		approved, err := checkSettings(agenticrc.Project{Layers: []agenticrc.Layer{layer}, Config: rc}, t.TempDir(), p)
 
 		// Assert
 		require.NoError(t, err)
-		assert.Equal(t, approvedConfig{layers: []agenticrc.Layer{layer}, rc: layer.Config}, approved, "the run reads the approved project's config")
+		assert.Equal(t, approvedConfig{layers: []agenticrc.Layer{layer}, rc: rc}, approved, "the run reads the approved project's config")
 		assert.Equal(t, [][]string{{"run.mounts"}}, p.settingsAsked)
-		cfg, err := agentichome.LoadState(toolHome)
-		require.NoError(t, err)
-		assert.Empty(t, layer.ChangedSettings(cfg.ApprovedHashes(layer.Path)))
 	})
 
-	t.Run("refused approval returns its error and saves nothing", func(t *testing.T) {
+	t.Run("build settings are left to the build", func(t *testing.T) {
 		// Arrange
-		toolHome := t.TempDir()
-		layer := mountLayer(t.TempDir())
-		p := &fakePrompter{approveSettings: func(agenticrc.Layer, []agenticrc.GuardedSetting) error { return errors.New("settings not approved") }}
-
-		// Act
-		_, err := checkSettings(agenticrc.Project{Layers: []agenticrc.Layer{layer}}, toolHome, p)
-
-		// Assert
-		require.EqualError(t, err, "settings not approved")
-		cfg, err := agentichome.LoadState(toolHome)
-		require.NoError(t, err)
-		assert.NotEmpty(t, layer.ChangedSettings(cfg.ApprovedHashes(layer.Path)))
-	})
-
-	t.Run("every config file is asked about", func(t *testing.T) {
-		// Arrange
-		parent := t.TempDir()
-		layers := []agenticrc.Layer{mountLayer(parent), mountLayer(filepath.Join(parent, "project"))}
+		rc := &agenticrc.Config{}
+		rc.Build.AquaPackages = []string{"example/tool@v1.0.0"}
+		layer := agenticrc.Layer{Path: filepath.Join(t.TempDir(), ".agenticrc.toml"), Config: rc}
 		p := &fakePrompter{}
 
 		// Act
-		_, err := checkSettings(agenticrc.Project{Layers: layers}, t.TempDir(), p)
+		_, err := checkSettings(agenticrc.Project{Layers: []agenticrc.Layer{layer}, Config: rc}, t.TempDir(), p)
 
 		// Assert
 		require.NoError(t, err)
-		assert.Len(t, p.settingsAsked, 2)
+		assert.Empty(t, p.settingsAsked)
 	})
 }

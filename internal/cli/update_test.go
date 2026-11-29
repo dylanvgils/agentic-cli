@@ -139,8 +139,9 @@ func Test_runUpdate(t *testing.T) {
 	} {
 		t.Run(tc.name+", even when empty", func(t *testing.T) {
 			// Arrange - neither the rc's value nor the image's recovered one may survive
+			withTempToolHome(t)
 			dir := t.TempDir()
-			writeRC(t, dir, tc.rc)
+			writeApprovedRC(t, dir, tc.rc)
 			t.Chdir(dir)
 			opts := stubBuildTool(t, tc.info)
 			stubFlag(t, updateCmd, tc.flag, "")

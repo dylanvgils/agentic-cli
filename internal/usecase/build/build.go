@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
+	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -15,6 +16,14 @@ import (
 type Service struct {
 	docker Docker
 	home   string // agentic data dir, for the custom installs store and update check timestamps
+}
+
+// Request is the tools to build, their options and the config files they came from.
+type Request struct {
+	Names     []string
+	Namespace string
+	Opts      tools.BuildOptions
+	Layers    []agenticrc.Layer
 }
 
 // Target is one tool image to build.
@@ -34,17 +43,21 @@ func New(d Docker, home string) *Service {
 	return &Service{docker: d, home: home}
 }
 
-// Resolve returns the plan to build names in namespace.
-func (s *Service) Resolve(names []string, namespace string, opts tools.BuildOptions) (Plan, error) {
-	targets := make([]Target, len(names))
-	for i, name := range names {
-		image, err := tools.ImageName(name, namespace)
+// Resolve returns the plan to build req's tools once prompter approved changed build settings.
+func (s *Service) Resolve(req Request, prompter Prompter) (Plan, error) {
+	targets := make([]Target, len(req.Names))
+	for i, name := range req.Names {
+		image, err := tools.ImageName(name, req.Namespace)
 		if err != nil {
 			return Plan{}, err
 		}
 		targets[i] = Target{Name: name, Image: image}
 	}
-	return Plan{Targets: targets, Opts: opts}, nil
+
+	if err := agentichome.CheckSettings(req.Layers, s.home, agenticrc.PhaseBuild, prompter.ApproveSettings); err != nil {
+		return Plan{}, err
+	}
+	return Plan{Targets: targets, Opts: req.Opts}, nil
 }
 
 // DryRun prints each target's Dockerfile instead of building it; labels go to stderr so stdout stays buildable.

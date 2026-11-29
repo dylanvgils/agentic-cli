@@ -35,10 +35,6 @@ func TestConfig_GuardedSettings(t *testing.T) {
 		// Arrange
 		// These stay inside the container or only shape the image, so changing them needs no approval
 		unguarded := []string{
-			// Build-only, inside the image
-			"build.bases",
-			"build.apt_packages",
-			"build.versions",
 			// Resource limits only shrink what the container gets
 			"run.pids_limit",
 			"run.cpus",
@@ -114,18 +110,75 @@ func Test_GuardedSetting_hash(t *testing.T) {
 	})
 }
 
-func TestLayer_ApprovalHashes(t *testing.T) {
-	// Arrange
-	layer := Layer{Path: "/example.test/.agenticrc.toml", Config: &Config{Namespace: "work"}}
+func TestGuardedSetting_ReadBy(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		key   string
+		run   bool
+		build bool
+		any   bool
+	}{
+		{name: "build setting is read by build only", key: "build.custom_installs", build: true},
+		{name: "shared setting is read by every phase", key: "namespace", run: true, build: true, any: true},
+		{name: "run setting is read by run only", key: "run.mounts", run: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			setting := GuardedSetting{Key: tc.key}
 
-	// Act
-	hashes := layer.ApprovalHashes()
+			// Act
+			run := setting.ReadBy(PhaseRun)
+			build := setting.ReadBy(PhaseBuild)
+			anyPhase := setting.ReadBy(PhaseAny)
 
-	// Assert
-	assert.Equal(t, map[string]string{"namespace": GuardedSetting{"namespace", "work"}.hash()}, hashes)
+			// Assert
+			assert.Equal(t, tc.run, run)
+			assert.Equal(t, tc.build, build)
+			assert.Equal(t, tc.any, anyPhase)
+		})
+	}
+}
+
+func TestLayer_Approve(t *testing.T) {
+	rc := &Config{Namespace: "work"}
+	rc.Run.Env = []string{"A=1"}
+	layer := Layer{Path: "/example.test/.agenticrc.toml", Config: rc}
+	buildHash := GuardedSetting{"build.apt_packages", []string{"jq"}}.hash()
+
+	t.Run("records the phase's set settings and keeps the others", func(t *testing.T) {
+		// Arrange
+		approved := map[string]string{"build.apt_packages": buildHash}
+
+		// Act
+		hashes := layer.Approve(approved, PhaseRun)
+
+		// Assert
+		assert.Equal(t, map[string]string{
+			"namespace":          GuardedSetting{"namespace", "work"}.hash(),
+			"run.env":            GuardedSetting{"run.env", rc.Run.Env}.hash(),
+			"build.apt_packages": buildHash,
+		}, hashes)
+		assert.Equal(t, map[string]string{"build.apt_packages": buildHash}, approved)
+	})
+
+	t.Run("drops the phase's cleared settings", func(t *testing.T) {
+		// Arrange
+		approved := map[string]string{"build.apt_packages": buildHash}
+
+		// Act
+		hashes := layer.Approve(approved, PhaseBuild)
+
+		// Assert
+		assert.Equal(t, map[string]string{"namespace": GuardedSetting{"namespace", "work"}.hash()}, hashes)
+	})
 }
 
 func TestLayer_ChangedSettings(t *testing.T) {
+	aqua := func(packages ...string) Layer {
+		rc := &Config{}
+		rc.Build.AquaPackages = packages
+		return Layer{Path: "/example.test/.agenticrc.toml", Config: rc}
+	}
 	mounts := func(m ...string) Layer {
 		rc := &Config{}
 		rc.Run.Mounts = m
@@ -134,7 +187,7 @@ func TestLayer_ChangedSettings(t *testing.T) {
 
 	t.Run("unset setting never approved is unchanged", func(t *testing.T) {
 		// Act
-		changed := mounts().ChangedSettings(nil)
+		changed := mounts().ChangedSettings(nil, PhaseRun)
 
 		// Assert
 		assert.Empty(t, changed)
@@ -142,7 +195,7 @@ func TestLayer_ChangedSettings(t *testing.T) {
 
 	t.Run("new setting is changed", func(t *testing.T) {
 		// Act
-		changed := mounts("~/.example:/x:rw").ChangedSettings(nil)
+		changed := mounts("~/.example:/x:rw").ChangedSettings(nil, PhaseRun)
 
 		// Assert
 		assert.Equal(t, []GuardedSetting{{"run.mounts", []string{"~/.example:/x:rw"}}}, changed)
@@ -150,10 +203,10 @@ func TestLayer_ChangedSettings(t *testing.T) {
 
 	t.Run("approved setting is unchanged", func(t *testing.T) {
 		// Arrange
-		approved := mounts("~/.example:/x:rw").ApprovalHashes()
+		approved := mounts("~/.example:/x:rw").Approve(nil, PhaseRun)
 
 		// Act
-		changed := mounts("~/.example:/x:rw").ChangedSettings(approved)
+		changed := mounts("~/.example:/x:rw").ChangedSettings(approved, PhaseRun)
 
 		// Assert
 		assert.Empty(t, changed)
@@ -161,12 +214,28 @@ func TestLayer_ChangedSettings(t *testing.T) {
 
 	t.Run("cleared approved setting is changed", func(t *testing.T) {
 		// Arrange
-		approved := mounts("~/.example:/x:rw").ApprovalHashes()
+		approved := mounts("~/.example:/x:rw").Approve(nil, PhaseRun)
 
 		// Act
-		changed := mounts().ChangedSettings(approved)
+		changed := mounts().ChangedSettings(approved, PhaseRun)
 
 		// Assert
 		assert.Equal(t, []GuardedSetting{{"run.mounts", []string(nil)}}, changed)
+	})
+
+	t.Run("setting of another phase is unchanged", func(t *testing.T) {
+		// Act
+		changed := aqua("example/tool@v1.0.0").ChangedSettings(nil, PhaseRun)
+
+		// Assert
+		assert.Empty(t, changed)
+	})
+
+	t.Run("setting of the phase is changed", func(t *testing.T) {
+		// Act
+		changed := aqua("example/tool@v1.0.0").ChangedSettings(nil, PhaseBuild)
+
+		// Assert
+		assert.Equal(t, []GuardedSetting{{"build.aqua_packages", []string{"example/tool@v1.0.0"}}}, changed)
 	})
 }

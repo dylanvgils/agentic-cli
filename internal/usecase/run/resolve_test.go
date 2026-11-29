@@ -23,8 +23,8 @@ func TestService_Resolve(t *testing.T) {
 	}
 
 	// dueUpdate offers an update from 1.0.0 to 2.0.0 through the prompter, as a due update check does
-	dueUpdate := &fakeToolUpdates{offer: func(u ToolUpdate, confirm func(tool, installed, latest string) bool) error {
-		confirm(u.Tool, "1.0.0", "2.0.0")
+	dueUpdate := &fakeToolUpdates{offer: func(u ToolUpdate, prompter Prompter) error {
+		prompter.OfferToolUpdate(u.Tool, "1.0.0", "2.0.0")
 		return nil
 	}}
 
@@ -141,9 +141,9 @@ func TestService_Resolve(t *testing.T) {
 		req := newResolveRequest(t)
 		iostreamstest.StubOut(t)
 		var got ToolUpdate
-		u := &fakeToolUpdates{offer: func(update ToolUpdate, confirm func(tool, installed, latest string) bool) error {
+		u := &fakeToolUpdates{offer: func(update ToolUpdate, prompter Prompter) error {
 			got = update
-			confirm(update.Tool, "1.0.0", "2.0.0")
+			prompter.OfferToolUpdate(update.Tool, "1.0.0", "2.0.0")
 			return nil
 		}}
 		p := &fakePrompter{}
@@ -153,7 +153,7 @@ func TestService_Resolve(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		assert.Equal(t, ToolUpdate{Home: req.Flags.ToolHome, RC: req.Project.Config, Tool: "claude", Image: "agentic-claude"}, got)
+		assert.Equal(t, ToolUpdate{Home: req.Flags.ToolHome, RC: req.Project.Config, Layers: req.Project.Layers, Tool: "claude", Image: "agentic-claude"}, got)
 		assert.Equal(t, []string{"claude"}, p.updatesOffered)
 	})
 
@@ -161,7 +161,7 @@ func TestService_Resolve(t *testing.T) {
 		// Arrange
 		req := newResolveRequest(t)
 		iostreamstest.StubOut(t)
-		u := &fakeToolUpdates{offer: func(ToolUpdate, func(string, string, string) bool) error { return errors.New("update failed") }}
+		u := &fakeToolUpdates{offer: func(ToolUpdate, Prompter) error { return errors.New("update failed") }}
 
 		// Act
 		_, err := newUpdatingService(&fakeDocker{inspectImage: built}, u).Resolve(req, &fakePrompter{})
@@ -283,7 +283,7 @@ func Test_Service_offerToolUpdate(t *testing.T) {
 	req := newResolveRequest(t)
 	approved := approvedRC(&agenticrc.Config{})
 	var got ToolUpdate
-	u := &fakeToolUpdates{offer: func(update ToolUpdate, _ func(string, string, string) bool) error {
+	u := &fakeToolUpdates{offer: func(update ToolUpdate, _ Prompter) error {
 		got = update
 		return nil
 	}}

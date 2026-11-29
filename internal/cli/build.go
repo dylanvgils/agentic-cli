@@ -58,7 +58,13 @@ func runBuild(cmd *cobra.Command, args []string) error {
 	warnSkipInstallChecksum(opts)
 
 	svc := build.New(dockerClient, toolHome)
-	plan, err := svc.Resolve(names, namespace, opts)
+	req := build.Request{
+		Names:     names,
+		Namespace: namespace,
+		Opts:      opts,
+		Layers:    project.Layers,
+	}
+	plan, err := svc.Resolve(req, newTTYPrompter())
 	if err != nil {
 		return err
 	}

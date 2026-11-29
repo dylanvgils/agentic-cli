@@ -185,14 +185,14 @@ func (f *fakeWatchdog) Spawn(run sandbox.RunRef) error {
 
 // fakeToolUpdates implements ToolUpdates; a nil offer succeeds without offering anything.
 type fakeToolUpdates struct {
-	offer func(u ToolUpdate, confirm func(tool, installed, latest string) bool) error
+	offer func(u ToolUpdate, prompter Prompter) error
 }
 
-func (f *fakeToolUpdates) Offer(u ToolUpdate, confirm func(tool, installed, latest string) bool) error {
+func (f *fakeToolUpdates) Offer(u ToolUpdate, prompter Prompter) error {
 	if f.offer == nil {
 		return nil
 	}
-	return f.offer(u, confirm)
+	return f.offer(u, prompter)
 }
 
 // fakeSidecarImages implements SidecarImages; a nil ensure succeeds.
@@ -443,12 +443,12 @@ func credentialLayer(t *testing.T, secret string) agenticrc.Layer {
 	return agenticrc.Layer{Path: filepath.Join(t.TempDir(), ".agenticrc.toml"), Config: rc}
 }
 
-// approveSettings records layer's guarded settings as approved in toolHome's state.json.
+// approveSettings records layer's run settings as approved in toolHome's state.json.
 func approveSettings(t *testing.T, layer agenticrc.Layer, toolHome string) {
 	t.Helper()
 	cfg, err := agentichome.LoadState(toolHome)
 	require.NoError(t, err)
-	require.NoError(t, cfg.ApproveSettings(layer.Path, layer.ApprovalHashes(), toolHome))
+	require.NoError(t, cfg.ApproveSettings(layer.Path, layer.Approve(nil, agenticrc.PhaseRun), toolHome))
 }
 
 // newResolveRequest returns a Request for claude in a fresh home and cwd.

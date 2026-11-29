@@ -111,7 +111,7 @@ How to read it:
 | Credentials | `credentials.Check` in `internal/network/credentials` | Refuses a bad `[[run.proxy.credentials]]` entry before any prompt. |
 | Image | `requireImage` in `image.go` | Fails early when the tool image isn't built, hinting at `--namespace`. |
 | Trust | `checkTrust` in `trust.go` | Asks to trust the working dir, unless it already is or `--trust-dir` is set. |
-| Settings | `checkSettings` in `trust.go` | Asks to approve changed guarded settings; the `approvedConfig` it returns is the only config a run reads. |
+| Settings | `checkSettings` in `trust.go` | Asks to approve changed run settings; the `approvedConfig` it returns is the only config a run reads. |
 | Tool | `checkTool` in `resolve.go` | Offers a due tool update and creates the tool's host files. |
 | Config | `approvedRun` → `resolveRun` in `resolve.go` | Resolves the flags against the approved config and inspects the tool image once, after a possible update, into one `runConfig`, which every later step reads. |
 
