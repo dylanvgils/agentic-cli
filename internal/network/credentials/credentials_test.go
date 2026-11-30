@@ -285,3 +285,34 @@ func TestHosts(t *testing.T) {
 		assert.Empty(t, hosts)
 	})
 }
+
+func Test_readEntrySecret(t *testing.T) {
+	t.Run("reads the secret from its source", func(t *testing.T) {
+		// Arrange
+		path := writeSecret(t, "test-secret\n")
+
+		// Act
+		source, secret, err := readEntrySecret(path)
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, path, source.String())
+		assert.Equal(t, "test-secret", secret)
+	})
+
+	t.Run("refuses an unsupported source", func(t *testing.T) {
+		// Act
+		_, _, err := readEntrySecret("keychain:example")
+
+		// Assert
+		assert.EqualError(t, err, `unsupported secret source "keychain:"`)
+	})
+}
+
+func Test_sourcePath(t *testing.T) {
+	// Act
+	path := sourcePath(fileSource{path: "/secrets/example"})
+
+	// Assert
+	assert.Equal(t, "/secrets/example", path)
+}

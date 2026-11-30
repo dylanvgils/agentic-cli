@@ -93,3 +93,14 @@ func Test_proxyCredentials(t *testing.T) {
 		assert.Empty(t, env)
 	})
 }
+
+func Test_credentialEnv(t *testing.T) {
+	// Arrange
+	cred := sandbox.Credential{Name: "GITHUB_TOKEN", Aliases: []string{"GH_TOKEN"}, HostEnv: []string{"GH_HOST=acme.ghe.com"}}
+
+	// Act
+	env := credentialEnv(cred, "agentic-example")
+
+	// Assert
+	assert.Equal(t, []string{"GITHUB_TOKEN=agentic-example", "GH_TOKEN=agentic-example", "GH_HOST=acme.ghe.com"}, env)
+}

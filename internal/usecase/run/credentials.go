@@ -97,13 +97,21 @@ func checkCredentialEnv(c runConfig, env []string) error {
 
 	for _, r := range c.Egress.Credentials {
 		for _, name := range r.Env {
-			if isReservedEnvName(name, true, c.Dind.Enabled, c.Egress.Integrations) || isProxyTrustEnvName(name) || slices.Contains(hostEnv, name) {
-				return fmt.Errorf("credential env %q is managed by agentic", name)
-			}
-			if slices.ContainsFunc(env, func(entry string) bool { return envKey(entry) == name }) {
-				return fmt.Errorf("--env: %q is set by a proxy credential and cannot be overridden", name)
+			if err := checkCredentialEnvName(c, name, env, hostEnv); err != nil {
+				return err
 			}
 		}
+	}
+	return nil
+}
+
+// checkCredentialEnvName refuses a credential env name agentic manages or env sets.
+func checkCredentialEnvName(c runConfig, name string, env, hostEnv []string) error {
+	if isReservedEnvName(name, true, c.Dind.Enabled, c.Egress.Integrations) || isProxyTrustEnvName(name) || slices.Contains(hostEnv, name) {
+		return fmt.Errorf("credential env %q is managed by agentic", name)
+	}
+	if slices.ContainsFunc(env, func(entry string) bool { return envKey(entry) == name }) {
+		return fmt.Errorf("--env: %q is set by a proxy credential and cannot be overridden", name)
 	}
 	return nil
 }

@@ -135,16 +135,22 @@ func proxyCredentials(creds []sandbox.Credential) ([]proxy.Credential, []string,
 		}
 
 		proxyCreds = append(proxyCreds, proxy.Credential{Hosts: cred.Hosts, Headers: cred.Headers, Placeholder: placeholder, Secret: cred.Secret})
-		for _, name := range append([]string{cred.Name}, cred.Aliases...) {
-			env = append(env, name+"="+placeholder)
-		}
-		env = append(env, cred.HostEnv...)
+		env = append(env, credentialEnv(cred, placeholder)...)
 	}
 
 	if err := proxy.ValidateCredentials(proxyCreds); err != nil {
 		return nil, nil, fmt.Errorf("proxy credentials: %w", err)
 	}
 	return proxyCreds, env, nil
+}
+
+// credentialEnv returns the tool env setting cred's env vars to placeholder, plus its host env.
+func credentialEnv(cred sandbox.Credential, placeholder string) []string {
+	var env []string
+	for _, name := range append([]string{cred.Name}, cred.Aliases...) {
+		env = append(env, name+"="+placeholder)
+	}
+	return append(env, cred.HostEnv...)
 }
 
 // newPlaceholder returns a random placeholder in format that no real header value contains by chance.

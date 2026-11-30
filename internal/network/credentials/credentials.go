@@ -109,18 +109,9 @@ func resolveEntry(entry agenticrc.Credential) (Resolved, error) {
 		return Resolved{}, err
 	}
 
-	source, err := ParseSource(entry.Secret)
+	source, secret, err := readEntrySecret(entry.Secret)
 	if err != nil {
 		return Resolved{}, err
-	}
-	secret, err := readSecret(source)
-	if err != nil {
-		return Resolved{}, err
-	}
-
-	var path string
-	if file, ok := source.(fileSource); ok {
-		path = file.path
 	}
 
 	r := Resolved{
@@ -131,7 +122,7 @@ func resolveEntry(entry agenticrc.Credential) (Resolved, error) {
 		Format:  e.format,
 		Secret:  secret,
 		Source:  source.String(),
-		Path:    path,
+		Path:    sourcePath(source),
 	}
 	if err := proxy.ValidateCredential(validationCredential(r, 0)); err != nil {
 		return Resolved{}, err
@@ -211,6 +202,19 @@ func validationCredential(r Resolved, i int) proxy.Credential {
 	return proxy.Credential{Hosts: r.Hosts, Headers: r.Headers, Placeholder: fmt.Sprintf("agentic-validate-%08d", i), Secret: r.Secret}
 }
 
+// readEntrySecret parses spec and reads its secret.
+func readEntrySecret(spec string) (SecretSource, string, error) {
+	source, err := ParseSource(spec)
+	if err != nil {
+		return nil, "", err
+	}
+	secret, err := readSecret(source)
+	if err != nil {
+		return nil, "", err
+	}
+	return source, secret, nil
+}
+
 // readSecret resolves source and trims surrounding whitespace, rejecting empty or multi-line values.
 func readSecret(source SecretSource) (string, error) {
 	data, err := source.Resolve()
@@ -230,6 +234,14 @@ func readSecret(source SecretSource) (string, error) {
 		}
 	}
 	return secret, nil
+}
+
+// sourcePath returns source's host file, empty for other sources.
+func sourcePath(source SecretSource) string {
+	if file, ok := source.(fileSource); ok {
+		return file.path
+	}
+	return ""
 }
 
 // describe names an entry in errors by its preset or hosts.
