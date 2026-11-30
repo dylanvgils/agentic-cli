@@ -10,27 +10,32 @@ copyright = 'agentic • <a href="https://github.com/dylanvgils/agentic-cli/blob
 
 nav = [
   { "Home" = "README.md" },
-  { "Getting started" = [
+  { "Get started" = [
     { "Overview" = "overview.md" },
     { "Installation" = "installation.md" },
-    { "Usage" = "usage.md" },
+    { "First run" = "first-run.md" },
     { "Comparison" = "comparison.md" },
   ] },
-  { "Configure" = [
-    { "Configuration" = "config.md" },
+  { "Guides" = [
+    { "Shell setup" = "shell-setup.md" },
+    { "Volumes, ports and env vars" = "volumes-and-ports.md" },
     { "Images" = "images.md" },
-    { "Recipes" = "recipes.md" },
-  ] },
-  { "Isolation" = [
-    { "Security model" = "security-model.md" },
     { "Egress proxy" = "egress-proxy.md" },
     { "Credential injection" = "credential-injection.md" },
     { "Docker-in-Docker" = "docker-in-docker.md" },
     { "Microsandbox runtime" = "microsandbox.md" },
+    { "Marketplaces" = "marketplaces.md" },
+    { "Data and disk space" = "disk-space.md" },
+    { "Recipes" = "recipes.md" },
   ] },
   { "Reference" = [
+    { "Commands" = "commands.md" },
+    { "Configuration" = "config.md" },
     { "Volume mounts" = "volume-mounts.md" },
     { "Environment instructions" = "environment-instructions.md" },
+  ] },
+  { "Explanation" = [
+    { "Security model" = "security-model.md" },
   ] },
   { "Contributing" = [
     { "Development" = "development.md" },

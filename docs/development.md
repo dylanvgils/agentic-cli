@@ -168,7 +168,7 @@ Scoped variants (`feat(tool):`) count the same. Dry-run it locally:
 
 ## Debugging
 
-Open a shell in the container with `agentic run <tool> -- bash` ([Usage](usage.md#examples)), then for example:
+Open a shell in the container with `agentic run <tool> -- bash` ([Commands](commands.md#running-a-command)), then for example:
 
 ```bash
 mount | grep -v "^cgroup\|^proc\|^tmpfs"   # what is mounted where

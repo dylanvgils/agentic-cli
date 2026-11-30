@@ -34,7 +34,7 @@ allowed_hosts = ["ghcr.io"]
 
 ## How it stays isolated
 
-- **Tool container**: it keeps all of its [restrictions](security-model.md#layers) and only gains a client cert and the `DOCKER_*` env vars. `DOCKER_HOST`, `DOCKER_TLS_VERIFY`, `DOCKER_CERT_PATH`, `DOCKER_CONFIG` and `DOCKER_CONTEXT` are managed by agentic and can't be overridden.
+- **Tool container**: it keeps all of its [restrictions](security-model.md#layers) and only gains a client cert and the [reserved](volumes-and-ports.md#environment-variables) `DOCKER_*` env vars.
 - **Rootless daemon**: it runs as your user in a user namespace, never `--privileged`. Running agentic as root with `--dind` is refused.
 - **Id mapping**: files that inner containers write to `/workspace` as root are owned by you. All other inner ids map to a range from 2,000,000,000 that no host account owns.
 - **Sidecar privileges**: only the sidecar gets namespace-scoped capabilities, unconfined AppArmor and `/dev/net/tun`, which it needs to create the user namespace.
@@ -42,7 +42,7 @@ allowed_hosts = ["ghcr.io"]
 - **Image**: `agentic-dind` is built locally from `docker:<version>-dind-rootless`, with all setuid/setgid bits removed. Only the id-map helpers get `CAP_SETUID`/`CAP_SETGID`. It is rebuilt with a fresh pull at least weekly.
 - **Mutual TLS**: per-run throwaway certs, and the CA key never touches disk. Inner containers can't drive the daemon unless they bind-mount its socket or certs.
 - **Filesystem**: the daemon sees only `/workspace` (read-only mounts under it stay read-only), not the tool home or anything else.
-- **Cleanup**: images, containers, volumes, certs and Docker config (including `docker login` credentials) are removed when the run ends. After a crash, the next `agentic` run or `agentic clean --all` removes them once they are a few minutes old and agentic has exited.
+- **Cleanup**: images, containers, volumes, certs and Docker config (including `docker login` credentials) are removed when the run ends, also after a crash (see [Leftover risk](security-model.md#leftover-risk)).
 - **Ports**: published ports are reachable from the tool at `agentic-docker:<port>`, never from the host.
 - **Without `--proxy`**: the sidecar shares the tool's per-run network, which has direct internet access, so pulls, builds and inner containers can reach any host.
 - **With `--proxy`**: the sidecar shares the tool's internal network, so pulls, builds and containers go through the allowlist. The Docker CLI config passes the proxy to containers and builds. Docker Hub is allowed automatically; see [Other registries](#other-registries).

@@ -1,6 +1,6 @@
 # Volume mounts
 
-The root filesystem is read-only, so every path a tool writes to is mounted explicitly. This page lists the mounts agentic adds for each tool, and the [checks](#mount-safety) every mount passes. For your own mounts, see [Named volumes](usage.md#named-volumes).
+The root filesystem is read-only, so every path a tool writes to is mounted explicitly. This page lists the mounts agentic adds for each tool, and the [checks](#mount-safety) every mount passes. For your own mounts, see [Named volumes](volumes-and-ports.md#volumes).
 
 ## All tools
 

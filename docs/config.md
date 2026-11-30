@@ -8,7 +8,7 @@ Agentic reads settings from three places:
 
 For a scalar setting, the most specific value wins. List settings add up across all three (see [Precedence](#precedence)). Run `agentic config` to see the merged result for the current directory and which file set each value.
 
-`AGENTIC_HOME` (default `$HOME/.agentic`) is a plain environment variable. It has to be known before any config file can be found.
+`AGENTIC_HOME` ([data directory](disk-space.md#data-directory)) is a plain environment variable, as it has to be known before any config file can be found.
 
 ## `agentic.json`
 
@@ -18,7 +18,7 @@ Stored at `$AGENTIC_HOME/agentic.json`. Edit it with any text editor; agentic on
 | -------------------------- | ------ | ----------------------------------------------------------------------- | ------------------ |
 | `registry`                 | scalar | Registry prefix for base image pulls. See [Registry proxy](images.md#registry-proxy). | `--registry`       |
 | `docker_context`           | scalar | Machine-wide default Docker context. See [Precedence](#precedence).     | `--docker-context` |
-| `log_retention_days`       | scalar | Days to keep [log dirs](usage.md#data-directory). Default: `3`.         | -                  |
+| `log_retention_days`       | scalar | Days to keep [log dirs](disk-space.md#data-directory). Default: `3`.         | -                  |
 
 ## `state.json`
 
@@ -67,7 +67,7 @@ Add a `#:schema` comment on the first line to get validation and autocomplete fr
 | ---------------- | ------ | -------------------------------------------------------------------------------------------- | --------- |
 | `root`           | bool   | Stop the upward directory walk at this file                                                  | -         |
 | `namespace`      | string | Image namespace. Images are named `<namespace>-<tool>`. See [Per-project image set](recipes.md#per-project-image-set). | `agentic` |
-| `docker_context` | string | [Docker context](usage.md#docker-context) to use for this project                            | -         |
+| `docker_context` | string | [Docker context](commands.md#global-flags) to use for this project                            | -         |
 
 ### `[build]`
 
@@ -126,9 +126,9 @@ Applied by `agentic run`.
 
 | Key             | Type   | Description                                                                                                        | CLI flag       | Default    |
 | --------------- | ------ | ------------------------------------------------------------------------------------------------------------------ | -------------- | ---------- |
-| `mounts`        | list   | Bind mounts or named volumes, with the same syntax as [`--volume`](usage.md#named-volumes)                         | `--volume`     | -          |
-| `env`           | list   | `KEY=VALUE`, or bare `KEY` to forward the host value. See [Environment variables](usage.md#environment-variables). | `--env`        | -          |
-| `ports`         | list   | `"PORT"` or `"HOST:GUEST"` to forward from `127.0.0.1`. See [Forwarding ports](usage.md#forwarding-ports).         | `--port`       | -          |
+| `mounts`        | list   | Bind mounts or named volumes, with the same syntax as [`--volume`](volumes-and-ports.md#volumes)                         | `--volume`     | -          |
+| `env`           | list   | `KEY=VALUE`, or bare `KEY` to forward the host value. See [Environment variables](volumes-and-ports.md#environment-variables). | `--env`        | -          |
+| `ports`         | list   | `"PORT"` or `"HOST:GUEST"` to forward from `127.0.0.1`. See [Forwarding ports](volumes-and-ports.md#forwarding-ports).         | `--port`       | -          |
 | `runtime`       | string | `"docker"`, or `"microsandbox"` to run in a [microVM](microsandbox.md)                                             | `--runtime`    | `"docker"` |
 | `pids_limit`    | string | PID limit (ignored by microsandbox)                                                                                | `--pids-limit` | `1024`     |
 | `cpus`          | string | CPU limit, of the container or the [VM](microsandbox.md#whats-different-from-docker)                               | `--cpus`       | `4`        |
@@ -139,7 +139,7 @@ Mount paths support [placeholders](#mount-variable-expansion). Limits in files m
 
 ### `[run.args]`
 
-Extra args passed to a tool on every run, keyed by tool name. They go before the args you give after the tool name. A run with `--` ([another command](usage.md#commands)) leaves them out.
+Extra args passed to a tool on every run, keyed by tool name. They go before the args you give after the tool name. A run with `--` ([a command](commands.md#running-a-command)) leaves them out.
 
 ```toml
 [run.args]
@@ -177,9 +177,9 @@ Always run `go test ./...` before considering a task finished.
 | Key     | Type   | Description                                                                                     |
 | ------- | ------ | ----------------------------------------------------------------------------------------------- |
 | `host`  | string | Required. Exact hostname or IP, no wildcards, port or path.                                     |
-| `paths` | list   | Required. Path patterns starting with `/`: `*` matches one segment, a final `**` everything below. |
+| `paths` | list   | Required. Path patterns starting with `/`.                                                      |
 
-See [Path rules](egress-proxy.md#path-rules) for how patterns match and what's refused.
+See [Path rules](egress-proxy.md#path-rules) for the pattern syntax and what's refused.
 
 ### `[[run.proxy.credentials]]`
 
@@ -220,12 +220,12 @@ secret = "~/.secrets/example_token"
 
 ### `[[marketplaces]]`
 
-Git-based plugin marketplaces to sync on the host and mount read-only into tool containers. See [Marketplaces](usage.md#marketplaces) for how syncing and cleanup work.
+Git plugin repos to share with tools. See [Marketplaces](marketplaces.md).
 
 | Key     | Type   | Description                                                                                     | Default               |
 | ------- | ------ | ----------------------------------------------------------------------------------------------- | --------------------- |
 | `name`  | string | Local name, must match `^[a-zA-Z0-9._-]+$`. Used as the mount path `~/marketplaces/<name>`.     | -                     |
-| `url`   | string | `https://`, `ssh://` or `user@host:path`; local paths and other transports are refused          | -                     |
+| `url`   | string | `https://`, `ssh://` or `user@host:path`. Local paths and other transports are refused, so it can't expose a host path. | -                     |
 | `tools` | list   | Tools to mount it into (`claude`, `copilot`)                                                    | every supporting tool |
 
 ```toml
@@ -302,7 +302,7 @@ List settings combine instead:
 | `aqua_packages`           | Files (outermost first). Duplicates removed.                                        |
 | `mounts`                  | Files and `--volume` combined                                                       |
 | `ports`                   | `--port`, then files. A `--port` replaces a file's port with the same host port; otherwise a host port can only appear once. |
-| `env`                     | Files, then `--env`. The last value for a key wins. Some names are [reserved](usage.md#environment-variables). |
+| `env`                     | Files, then `--env`. The last value for a key wins. Some names are [reserved](volumes-and-ports.md#environment-variables). |
 | `args`                    | Files, then the args after the tool name                                            |
 
 `--base-exact` and `--apt-exact` replace the list instead of adding to it. They ignore config files and, during `agentic update`, the list the image was built with. `--base-exact=` or `--apt-exact=` (empty) means none at all. Each can't be combined with its non-exact flag.

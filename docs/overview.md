@@ -2,13 +2,19 @@
 
 Agentic CLI runs agentic coding tools (Claude Code, GitHub Copilot, OpenCode) in isolated Docker containers, or optionally in a [microVM](microsandbox.md). A tool sees only your workspace and its own config directory. It runs without root and leaves nothing behind when it exits, and in a container the filesystem is read-only.
 
-## Security
+## Features
 
-Containers run read-only as your own user, with all capabilities dropped, no privilege escalation, resource limits, and an isolated network. A tool that needs to write somewhere gets a targeted mount, and nothing else is writable. Opt-in layers add an [egress proxy](egress-proxy.md), [credential injection](credential-injection.md), a [Docker daemon](docker-in-docker.md), and a [microVM](microsandbox.md) in place of the container.
+- **Multiple tools** - Claude Code, GitHub Copilot CLI, OpenCode, run the same way
+- **Isolated by default** - read-only filesystem, no root, dropped capabilities, isolated network
+- **Per-project config** - `.agenticrc.toml` files merge up the directory tree; namespaces keep separate image sets per project
+- **Language runtimes** - add Node.js, Java, .NET or Go on top of the base image, with version pinning
+- **Persistent state** - named volumes survive across container runs
+- **Egress allowlist proxy** - optionally restrict and log a tool's outbound network access
+- **Credential injection** - API keys the agent never sees, only a placeholder
+- **Docker-in-Docker** - optionally give a tool its own Docker daemon, never the host's socket
+- **Microsandbox runtime** - optionally run a tool in a microVM with its own kernel instead of a container
 
-Each run also tells the model about these limits through [environment instructions](environment-instructions.md).
-
-See [Security model](security-model.md) for what each layer stops, and [Volume mounts](volume-mounts.md) for what's mounted.
+See [Security model](security-model.md) for what each layer stops.
 
 ## Motivation
 

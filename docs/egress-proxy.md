@@ -83,12 +83,12 @@ The log still records the real `"decision"` (`"allow"` or `"deny"`), tagged `"en
 - The tool container loses direct internet access. It reaches the outside only through a proxy sidecar on a per-run internal Docker network.
 - `HTTP_PROXY`/`HTTPS_PROXY` (and lowercase variants) are set automatically, plus `NODE_USE_ENV_PROXY=1` so Node's `fetch` and `http` use them too (Node 22.21+ or 24.5+).
 - The proxy image builds on first use, or with `agentic proxy build`. `agentic proxy update` rebuilds it.
-- The sidecar and its network are removed when the run ends. After a crash, the next `agentic` run or `agentic clean --all` removes them once they are a few minutes old and agentic has exited.
+- The sidecar and its network are removed when the run ends, also after a crash (see [Leftover risk](security-model.md#leftover-risk)).
 - `agentic config` shows the resolved proxy settings and which file set them, except the fixed [baseline hosts](#baseline-allowlist).
 
 ### Access log
 
-Blocked hosts are printed at the end of the run. Every attempt is logged as JSON lines in `proxy.jsonl` in the run's [log dir](usage.md#data-directory). To tell a slow upstream from a slow tool:
+Blocked hosts are printed at the end of the run. Every attempt is logged as JSON lines in `proxy.jsonl` in the run's [log dir](disk-space.md#data-directory). To tell a slow upstream from a slow tool:
 
 - `"upstream_connect_ms"`: a tunnel's upstream DNS lookup and connect time, `"dns_ms"` the lookup part.
 - `"event": "close"`: a tunnel's closing line, with `"duration_ms"`, and for an undecrypted tunnel `"bytes_sent"`, `"bytes_received"` and `"closed_by"` (`client` or `upstream`).
@@ -134,9 +134,9 @@ agentic run --proxy --proxy-integration maven,gradle claude
 
 Add the other hosts your build downloads from, such as the Gradle wrapper and plugin portal. A first run with `--proxy-monitor` lists them in the access log.
 
-- **Maven** needs the `java` base and Maven 3.9 or later, directly or through `mvnw`. Your own `~/.m2/settings.xml` and `MAVEN_ARGS` still apply; `AGENTIC_MAVEN_PROXY_*` are set by agentic.
-- **Gradle** works through `gradlew` and the Gradle daemon. Set daemon memory with `org.gradle.jvmargs` in `gradle.properties`, as `GRADLE_OPTS` is set by agentic.
-- The image entrypoint sets up Maven's proxy, so `agentic run <tool> -- <cmd>`, which skips it, runs Maven without it.
+- **Maven** needs the `java` base and Maven 3.9 or later, directly or through `mvnw`. Your own `~/.m2/settings.xml` and `MAVEN_ARGS` still apply.
+- **Gradle** works through `gradlew` and the Gradle daemon. Set daemon memory with `org.gradle.jvmargs` in `gradle.properties`, as `GRADLE_OPTS` is [reserved](volumes-and-ports.md#environment-variables).
+- [`run -- <cmd>`](commands.md#running-a-command) runs Maven without the proxy.
 - Images built by an older agentic need `agentic build` or `agentic update`.
 
 Don't point a tool at an external corporate proxy, because that traffic would skip the allowlist.
@@ -179,4 +179,4 @@ backend = "agentic"
 - Each run gets its own token in the proxy URL. It's never in host process args, but anyone who can read the run's environment can use the proxy while it runs.
 - DNS is blocked, so a tool that ignores the proxy env vars reaches nothing.
 - [Integrations](#tools-that-ignore-proxy-env-vars) work as with Docker; they get the token too.
-- With `--dind`, image pulls, containers and builds in the VM go through the proxy. `agentic run <tool> -- <cmd>` skips the entrypoint that sets this up, so its inner containers get no proxy.
+- With `--dind`, image pulls, containers and builds in the VM go through the proxy, except under [`run -- <cmd>`](commands.md#running-a-command).

@@ -1,0 +1,15 @@
+# Marketplaces
+
+Share git plugin repos (skills, agents, commands, hooks, MCP servers) with your tools. List them under [`[[marketplaces]]`](config.md#marketplaces).
+
+- Before each run, agentic clones or updates each marketplace on the host with your own git auth (`git fetch` + `git reset --hard`), so no credentials enter the container. `git` must be on your `PATH`.
+- A failed first clone fails the run. A failed update warns and reuses the existing clone.
+- Clones live in `$AGENTIC_HOME/marketplaces/<slug>-<hash>/`, one per `url`, shared by every project that uses it.
+- Each clone is mounted read-only at `~/marketplaces/<name>` and registered with the tool. Removing an entry unregisters it on the next run. Copilot only warns when registration fails.
+
+```bash
+agentic marketplace list    # one row per clone and name, with the projects using it (alias: ls, or agentic marketplaces)
+agentic marketplace prune   # remove clones no project uses anymore
+```
+
+`prune` keeps a clone while any project's current config still names it, and leaves clones agentic didn't create alone. `agentic clean` doesn't touch clones.
