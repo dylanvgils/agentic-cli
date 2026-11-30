@@ -324,13 +324,17 @@ func allowedPaths(rc *agenticrc.Config) []string {
 	return rules
 }
 
-// credentialNames returns each of rc's credentials as its preset, or its hosts when it has none.
+// credentialNames returns each of rc's credentials as its preset, with its host when set, or its hosts when it has none.
 func credentialNames(rc *agenticrc.Config) []string {
 	names := make([]string, len(rc.Run.Proxy.Credentials))
 	for i, cred := range rc.Run.Proxy.Credentials {
-		names[i] = cred.Preset
-		if names[i] == "" {
+		switch {
+		case cred.Preset == "":
 			names[i] = strings.Join(cred.Hosts, ", ")
+		case cred.Host != "":
+			names[i] = cred.Preset + " (" + cred.Host + ")"
+		default:
+			names[i] = cred.Preset
 		}
 	}
 	return names

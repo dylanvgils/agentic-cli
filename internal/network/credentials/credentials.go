@@ -3,6 +3,7 @@ package credentials
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
@@ -10,12 +11,17 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
+// tenantLabel matches the one lowercase DNS label a tenant host has below its domain.
+var tenantLabel = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?$`)
+
 // Resolved is one config entry with its secret read.
 type Resolved struct {
 	Hosts   []string
 	Headers []string
 	// Env lists the tool env vars that carry the placeholder
 	Env []string
+	// HostEnv is plain KEY=VALUE tool env the entry sets, e.g. GH_HOST for a tenant host
+	HostEnv []string
 	// Secret is the raw value; never log or print it
 	Secret string
 	// Source describes where the secret came from, for display
@@ -29,6 +35,7 @@ type Resolved struct {
 func Resolve(entries []agenticrc.Credential) ([]Resolved, error) {
 	var resolved []Resolved
 	var all []proxy.Credential
+	var hostEnv []string
 	for i, entry := range entries {
 		r, err := resolveEntry(entry)
 		if err != nil {
@@ -36,8 +43,12 @@ func Resolve(entries []agenticrc.Credential) ([]Resolved, error) {
 		}
 		resolved = append(resolved, r)
 		all = append(all, validationCredential(r, i))
+		hostEnv = append(hostEnv, r.HostEnv...)
 	}
 
+	if err := checkHostEnv(hostEnv); err != nil {
+		return nil, err
+	}
 	if err := proxy.ValidateCredentials(all); err != nil {
 		return nil, fmt.Errorf("credentials: %w", err)
 	}
@@ -47,12 +58,15 @@ func Resolve(entries []agenticrc.Credential) ([]Resolved, error) {
 // Check validates entries without reading any secret: known presets and env names a tool can send the placeholder in. It
 // runs before any prompt; Resolve repeats it.
 func Check(entries []agenticrc.Credential) error {
+	var hostEnv []string
 	for i, entry := range entries {
-		if _, err := checkEntry(entry); err != nil {
+		e, err := checkEntry(entry)
+		if err != nil {
 			return fmt.Errorf("credential %d (%s): %w", i+1, describe(entry), err)
 		}
+		hostEnv = append(hostEnv, e.hostEnv...)
 	}
-	return nil
+	return checkHostEnv(hostEnv)
 }
 
 // Hosts returns the hosts entries cover without reading any secret; an entry with an unknown preset is skipped.
@@ -109,6 +123,7 @@ func resolveEntry(entry agenticrc.Credential) (Resolved, error) {
 		Hosts:   e.hosts,
 		Headers: e.headers,
 		Env:     e.env,
+		HostEnv: e.hostEnv,
 		Secret:  secret,
 		Source:  source.String(),
 		Path:    path,
@@ -120,9 +135,12 @@ func resolveEntry(entry agenticrc.Credential) (Resolved, error) {
 }
 
 // expand returns the entry's hosts, headers and env, from its preset or its own fields; an explicit env
-// replaces a preset's.
+// replaces a preset's, and a host replaces a preset's hosts with its tenant's.
 func expand(entry agenticrc.Credential) (preset, error) {
 	if entry.Preset == "" {
+		if entry.Host != "" {
+			return preset{}, fmt.Errorf("host needs a preset that takes one, e.g. \"github\"")
+		}
 		return preset{hosts: entry.Hosts, headers: []string{entry.Header}, env: entry.Env}, nil
 	}
 
@@ -133,7 +151,44 @@ func expand(entry agenticrc.Credential) (preset, error) {
 	if len(entry.Env) > 0 {
 		p.env = entry.Env
 	}
+	if entry.Host == "" {
+		return p, nil
+	}
+
+	if p.tenant == nil {
+		return preset{}, fmt.Errorf("preset %q doesn't take host", entry.Preset)
+	}
+	return withTenant(p, entry.Host)
+}
+
+// withTenant returns p with its hosts replaced by its tenant's for host, and the tenant env set to host.
+func withTenant(p preset, host string) (preset, error) {
+	t := p.tenant
+	label, ok := strings.CutSuffix(host, "."+t.domain)
+	if !ok || !tenantLabel.MatchString(label) {
+		return preset{}, fmt.Errorf("host %q must be <tenant>.%s: lowercase, without scheme, port, path or wildcard", host, t.domain)
+	}
+
+	hosts := make([]string, len(t.hosts))
+	for i, template := range t.hosts {
+		hosts[i] = strings.ReplaceAll(template, tenantHost, host)
+	}
+	p.hosts = hosts
+	p.hostEnv = []string{t.env + "=" + host}
 	return p, nil
+}
+
+// checkHostEnv refuses hostEnv setting one name to different values, e.g. two tenants' GH_HOST.
+func checkHostEnv(hostEnv []string) error {
+	seen := make(map[string]string)
+	for _, entry := range hostEnv {
+		name, value, _ := strings.Cut(entry, "=")
+		if other, ok := seen[name]; ok && other != value {
+			return fmt.Errorf("credentials set %s to both %s and %s", name, other, value)
+		}
+		seen[name] = value
+	}
+	return nil
 }
 
 // validationCredential returns r as a proxy credential with the i-th stand-in placeholder, so Resolve can check r against

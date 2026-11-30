@@ -533,6 +533,27 @@ func Test_buildCredentialArgs(t *testing.T) {
 		assert.Equal(t, "--env=EXAMPLE_KEY=$MSB_EXAMPLE_TOKEN", args[1])
 	})
 
+	t.Run("sets the host env", func(t *testing.T) {
+		// Arrange
+		rs := sandbox.RunSpec{Credentials: []sandbox.Credential{
+			{
+				Name:    "GITHUB_TOKEN",
+				Hosts:   []string{"acme.ghe.com", "api.acme.ghe.com", "copilot-api.acme.ghe.com"},
+				Headers: []string{"Authorization"},
+				HostEnv: []string{"GH_HOST=acme.ghe.com"},
+			},
+		}}
+
+		// Act
+		args := buildCredentialArgs(rs)
+
+		// Assert
+		assert.Equal(t, []string{
+			"--secret=GITHUB_TOKEN:headers=[authorization]@acme.ghe.com,api.acme.ghe.com,copilot-api.acme.ghe.com",
+			"--env=GH_HOST=acme.ghe.com",
+		}, args)
+	})
+
 	t.Run("no credentials add no flags", func(t *testing.T) {
 		// Act
 		args := buildCredentialArgs(sandbox.RunSpec{})

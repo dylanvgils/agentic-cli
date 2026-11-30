@@ -12,6 +12,7 @@ type Credential struct {
 	Hosts   []string
 	Headers []string // headers the secret may be substituted in
 	Secret  string
+	HostEnv []string // plain KEY=VALUE tool env, not secret, e.g. GH_HOST
 }
 
 // String hides Secret, so printing a credential never leaks it.

@@ -197,6 +197,11 @@
                     "type": "string",
                     "description": "Header the tool sends the placeholder in, e.g. \"Authorization\". Required without preset. Hop-by-hop, Host and Content-Length are refused."
                   },
+                  "host": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?\\.ghe\\.com$",
+                    "description": "GHE.com data-residency tenant, e.g. \"acme.ghe.com\". Only with preset github: covers the tenant's hosts instead of github.com's and sets GH_HOST."
+                  },
                   "env": {
                     "type": "array",
                     "items": { "type": "string" },
@@ -215,7 +220,7 @@
                   },
                   {
                     "required": ["hosts", "header", "env"],
-                    "not": { "required": ["preset"] }
+                    "not": { "anyOf": [{ "required": ["preset"] }, { "required": ["host"] }] }
                   }
                 ]
               }

@@ -117,7 +117,7 @@ func validateCredential(cred Credential) error {
 	}
 
 	// Escape sequences could disguise the entry in the approval prompt
-	fields := append([]string{cred.Preset, cred.Header, cred.Secret}, cred.Hosts...)
+	fields := append([]string{cred.Preset, cred.Header, cred.Host, cred.Secret}, cred.Hosts...)
 	for _, field := range append(fields, cred.Env...) {
 		if strings.ContainsFunc(field, func(r rune) bool { return !unicode.IsPrint(r) }) {
 			return fmt.Errorf("value %q contains control or non-printable characters", field)

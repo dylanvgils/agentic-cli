@@ -17,6 +17,12 @@ func TestResolve(t *testing.T) {
 			env:     []string{"EXAMPLE_TOKEN", "EXAMPLE_KEY"},
 		},
 		"other": {hosts: []string{"api.other.test"}, headers: []string{"X-Api-Key"}, env: []string{"OTHER_TOKEN"}},
+		"tenanted": {
+			hosts:   []string{"api.tenanted.test"},
+			headers: []string{"Authorization"},
+			env:     []string{"TENANT_TOKEN"},
+			tenant:  &tenant{domain: "tenant.test", hosts: []string{tenantHost, "api." + tenantHost}, env: "TENANT_HOST"},
+		},
 	})
 
 	t.Run("preset expands to its hosts, headers and env", func(t *testing.T) {
@@ -68,6 +74,17 @@ func TestResolve(t *testing.T) {
 		assert.Equal(t, []string{"api.other.test"}, resolved[1].Hosts)
 	})
 
+	t.Run("host replaces the preset hosts with its tenant's, keeping an explicit env", func(t *testing.T) {
+		// Act
+		resolved, err := Resolve([]agenticrc.Credential{{Preset: "tenanted", Host: "acme.tenant.test", Env: []string{"CUSTOM_TOKEN"}, Secret: secret}})
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, []string{"acme.tenant.test", "api.acme.tenant.test"}, resolved[0].Hosts)
+		assert.Equal(t, []string{"CUSTOM_TOKEN"}, resolved[0].Env)
+		assert.Equal(t, []string{"TENANT_HOST=acme.tenant.test"}, resolved[0].HostEnv)
+	})
+
 	t.Run("no entries resolve to nothing", func(t *testing.T) {
 		// Act
 		resolved, err := Resolve(nil)
@@ -83,6 +100,8 @@ func TestResolve(t *testing.T) {
 			"credential 1 (api.custom.test)":        {Hosts: []string{"api.custom.test"}, Header: "X Api", Env: []string{"CUSTOM_TOKEN"}, Secret: secret},
 			`invalid env name "BAD-NAME"`:           {Preset: "example", Env: []string{"BAD-NAME"}, Secret: secret},
 			`unsupported secret source "keychain:"`: {Preset: "example", Secret: "keychain:example-item"},
+			`preset "example" doesn't take host`:    {Preset: "example", Host: "acme.tenant.test", Secret: secret},
+			`host needs a preset that takes one`:    {Hosts: []string{"api.custom.test"}, Header: "Authorization", Env: []string{"CUSTOM_TOKEN"}, Host: "acme.tenant.test", Secret: secret},
 		}
 		for want, entry := range cases {
 			// Act
@@ -105,6 +124,34 @@ func TestResolve(t *testing.T) {
 
 		// Assert
 		assert.ErrorContains(t, err, "host api.example.test is listed in more than one credential")
+	})
+
+	t.Run("same tenant in two entries is rejected", func(t *testing.T) {
+		// Arrange
+		entry := agenticrc.Credential{Preset: "tenanted", Host: "acme.tenant.test", Secret: secret}
+
+		// Act
+		_, err := Resolve([]agenticrc.Credential{entry, entry})
+
+		// Assert
+		assert.ErrorContains(t, err, "host acme.tenant.test is listed in more than one credential")
+	})
+
+	t.Run("two tenants are rejected", func(t *testing.T) {
+		// Arrange
+		entries := []agenticrc.Credential{
+			{Preset: "tenanted", Host: "acme.tenant.test", Secret: secret},
+			{Preset: "tenanted", Host: "other.tenant.test", Env: []string{"OTHER_TENANT_TOKEN"}, Secret: secret},
+		}
+
+		// Act
+		_, resolveErr := Resolve(entries)
+		checkErr := Check(entries)
+
+		// Assert
+		want := "credentials set TENANT_HOST to both acme.tenant.test and other.tenant.test"
+		require.EqualError(t, resolveErr, want)
+		assert.EqualError(t, checkErr, want)
 	})
 
 	t.Run("bad secret contents are rejected", func(t *testing.T) {

@@ -32,7 +32,7 @@ type PublishedProxy struct {
 	Token string
 	// CAPEM is the CA cert the tool must trust, nil when the proxy doesn't decrypt.
 	CAPEM []byte
-	// Env is the tool's KEY=VALUE credential placeholders.
+	// Env is the tool's KEY=VALUE credential placeholders and host env.
 	Env []string
 
 	// guard tears the run down; nil when only printed
@@ -129,7 +129,7 @@ func (h proxyHandle) publishedProxy(port string) PublishedProxy {
 		Port:  port,
 		Token: h.token,
 		CAPEM: h.caPEM,
-		Env:   h.placeholderEnv,
+		Env:   h.credentialEnv,
 	}
 }
 

@@ -463,13 +463,14 @@ func Test_credentialNames(t *testing.T) {
 	rc := &agenticrc.Config{Run: agenticrc.Run{Proxy: agenticrc.Proxy{Credentials: []agenticrc.Credential{
 		{Preset: "anthropic", Secret: "~/.secrets/a"},
 		{Hosts: []string{"api.example.test", "upload.example.test"}, Header: "Authorization", Secret: "~/.secrets/b"},
+		{Preset: "github", Host: "acme.ghe.com", Secret: "~/.secrets/c"},
 	}}}}
 
 	// Act
 	result := credentialNames(rc)
 
 	// Assert
-	assert.Equal(t, []string{"anthropic", "api.example.test, upload.example.test"}, result)
+	assert.Equal(t, []string{"anthropic", "api.example.test, upload.example.test", "github (acme.ghe.com)"}, result)
 }
 
 func Test_marketplaceNames(t *testing.T) {
