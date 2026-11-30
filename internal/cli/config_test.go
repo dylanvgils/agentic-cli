@@ -11,7 +11,6 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc/agenticrctest"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
-	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -531,7 +530,7 @@ func Test_showConfig(t *testing.T) {
 
 	// Act
 	var err error
-	out := iostreamstest.CaptureOut(t, func() { err = showConfig(&cobra.Command{}, nil) })
+	out := iostreamstest.CaptureOut(t, func() { err = showConfig(configCmd, nil) })
 
 	// Assert - the global section, then the project layers from the working dir
 	require.NoError(t, err)
@@ -539,6 +538,40 @@ func Test_showConfig(t *testing.T) {
 	assert.Contains(t, out, "Project (.agenticrc.toml, 1 file)")
 	assert.Contains(t, out, "work")
 	assert.Less(t, strings.Index(out, "Global ("), strings.Index(out, "Project ("))
+}
+
+func Test_showConfig_format(t *testing.T) {
+	withTempToolHome(t)
+	dirs := []string{t.TempDir()}
+	dirs = append(dirs, filepath.Join(dirs[0], "sub"))
+	require.NoError(t, os.Mkdir(dirs[1], 0o755))
+	writeRC(t, dirs[0], "root = true\nnamespace = \"outer\"\n[build]\napt_packages = [\"make\"]\n")
+	writeRC(t, dirs[1], "namespace = \"inner\"\n[build]\napt_packages = [\"jq\"]\n")
+	t.Chdir(dirs[1])
+
+	t.Run("toml prints the merged layers as one standalone file", func(t *testing.T) {
+		// Arrange
+		stubFlag(t, configCmd, "format", "toml")
+
+		// Act
+		var err error
+		out := iostreamstest.CaptureOut(t, func() { err = showConfig(configCmd, nil) })
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, "root = true\nnamespace = \"inner\"\n\n[build]\napt_packages = [\"make\", \"jq\"]\n", out)
+	})
+
+	t.Run("unknown format returns error", func(t *testing.T) {
+		// Arrange
+		stubFlag(t, configCmd, "format", "yaml")
+
+		// Act
+		err := showConfig(configCmd, nil)
+
+		// Assert
+		require.ErrorContains(t, err, `unknown --format "yaml"`)
+	})
 }
 
 func TestConfigDocs_everyKey(t *testing.T) {

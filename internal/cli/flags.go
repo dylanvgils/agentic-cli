@@ -24,6 +24,7 @@ const (
 	noDindFlagName       = "no-dind"
 	dryRunFlagName       = "dry-run"
 	allFlagName          = "all"
+	formatFlagName       = "format"
 	allNamespacesUsage   = "operate on all namespaces, not just the active one"
 )
 

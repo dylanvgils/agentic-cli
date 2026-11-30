@@ -171,6 +171,15 @@ func Test_baseLayersFunc(t *testing.T) {
 	})
 }
 
+func Test_configFormatsFunc(t *testing.T) {
+	// Act
+	names, directive := configFormatsFunc(nil, nil, "")
+
+	// Assert
+	assert.Equal(t, []string{"text", "toml"}, names)
+	assert.Equal(t, cobra.ShellCompDirectiveNoFileComp, directive)
+}
+
 func Test_runtimesFunc(t *testing.T) {
 	// Act
 	names, directive := runtimesFunc(nil, nil, "")

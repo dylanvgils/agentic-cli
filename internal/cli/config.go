@@ -3,7 +3,6 @@ package cli
 import (
 	"fmt"
 	"maps"
-	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -15,12 +14,20 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// Values of the config --format flag.
+const (
+	formatText = "text"
+	formatTOML = "toml"
+)
+
 var configCmd = &cobra.Command{
 	Use:   "config",
 	Short: "Show the effective agentic configuration",
-	Long:  `Show the merged configuration from agentic.json and all .agenticrc.toml files.`,
-	Args:  cobra.NoArgs,
-	RunE:  showConfig,
+	Long: `Show the merged configuration from agentic.json and all .agenticrc.toml files.
+
+With --format toml, print only the merged .agenticrc.toml layers as one standalone file, e.g. to share or back it up.`,
+	Args: cobra.NoArgs,
+	RunE: showConfig,
 }
 
 // entry is one shown value and its source: a layer path, or "" for a default.
@@ -52,9 +59,29 @@ func (f field) value() string {
 
 func init() {
 	rootCmd.AddCommand(configCmd)
+	configCmd.Flags().String(formatFlagName, formatText, "output format: "+formatText+" or "+formatTOML)
+	_ = configCmd.RegisterFlagCompletionFunc(formatFlagName, configFormatsFunc)
 }
 
-func showConfig(_ *cobra.Command, _ []string) error {
+func showConfig(cmd *cobra.Command, _ []string) error {
+	project, err := loadCurrentProject()
+	if err != nil {
+		return err
+	}
+
+	format, _ := cmd.Flags().GetString(formatFlagName)
+	switch format {
+	case formatText:
+		return printConfigText(project.Layers)
+	case formatTOML:
+		return printProjectTOML(project.Config)
+	default:
+		return fmt.Errorf("unknown --%s %q: use %s or %s", formatFlagName, format, formatText, formatTOML)
+	}
+}
+
+// printConfigText prints the global config, then the project layers with the source of each value.
+func printConfigText(layers []agenticrc.Layer) error {
 	cliConfig, err := agentichome.LoadConfig(toolHome)
 	if err != nil {
 		return err
@@ -65,19 +92,20 @@ func showConfig(_ *cobra.Command, _ []string) error {
 		return err
 	}
 
-	cwd, err := os.Getwd()
-	if err != nil {
-		return err
-	}
-
-	project, err := agenticrc.Load(cwd)
-	if err != nil {
-		return err
-	}
-
 	printGlobalConfig(toolHome, cliConfig, state)
 	iostreams.Println()
-	printProjectConfig(project.Layers)
+	printProjectConfig(layers)
+	return nil
+}
+
+// printProjectTOML prints rc as a standalone .agenticrc.toml.
+func printProjectTOML(rc *agenticrc.Config) error {
+	out, err := rc.Encode()
+	if err != nil {
+		return err
+	}
+
+	iostreams.Print(out)
 	return nil
 }
 
