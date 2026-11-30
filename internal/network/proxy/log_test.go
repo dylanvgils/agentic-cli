@@ -104,6 +104,35 @@ func TestLogger_Log(t *testing.T) {
 			},
 			wantLine: "proto=https host=api.example.test port=443 decision=allow upstream_connect_ms=42",
 		},
+		{
+			name: "dns time follows the connect time",
+			entry: Entry{
+				Protocol:              ProtocolHTTPS,
+				Host:                  "api.example.test",
+				Port:                  "443",
+				Decision:              DecisionAllow,
+				Enforced:              true,
+				UpstreamConnectMillis: 42,
+				DNSMillis:             40,
+			},
+			wantLine: "proto=https host=api.example.test port=443 decision=allow upstream_connect_ms=42 dns_ms=40",
+		},
+		{
+			name: "closed tunnel leads with its event and ends with what it carried",
+			entry: Entry{
+				Event:          EventClose,
+				Protocol:       ProtocolHTTPS,
+				Host:           "api.example.test",
+				Port:           "443",
+				Decision:       DecisionAllow,
+				Enforced:       true,
+				DurationMillis: 1500,
+				BytesSent:      10,
+				BytesReceived:  20,
+				ClosedBy:       ClosedByUpstream,
+			},
+			wantLine: "event=close proto=https host=api.example.test port=443 decision=allow duration_ms=1500 bytes_sent=10 bytes_received=20 closed_by=upstream",
+		},
 	} {
 		t.Run("records "+tc.name, func(t *testing.T) {
 			// Arrange
@@ -208,4 +237,19 @@ func Test_Entry_refused(t *testing.T) {
 			assert.Equal(t, ReasonPathBlocked, got.Reason)
 		})
 	}
+}
+
+func Test_Entry_closed(t *testing.T) {
+	// Arrange
+	entry := Entry{Host: "api.example.test", Decision: DecisionAllow, UpstreamConnectMillis: 42, DNSMillis: 40}
+
+	// Act
+	got := entry.closed(time.Now().Add(-2 * time.Second))
+
+	// Assert
+	assert.Equal(t, EventClose, got.Event)
+	assert.GreaterOrEqual(t, got.DurationMillis, int64(2000))
+	assert.Zero(t, got.UpstreamConnectMillis)
+	assert.Zero(t, got.DNSMillis)
+	assert.Equal(t, "api.example.test", got.Host)
 }

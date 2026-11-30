@@ -91,6 +91,8 @@ func TestClient_createProxy(t *testing.T) {
 		assert.Contains(t, createArgs, "--network=agentic-run-abc")
 		assert.Contains(t, createArgs, "--read-only")
 		assert.Contains(t, createArgs, "--network-alias=agentic-proxy")
+		assert.Contains(t, createArgs, "--dns-option=timeout:1")
+		assert.Contains(t, createArgs, "--dns-option=attempts:3")
 		assert.Contains(t, createArgs, "--cap-drop=ALL")
 		assert.Contains(t, createArgs, "--security-opt=no-new-privileges:true")
 		assert.Contains(t, createArgs, "--user="+testUser.String(), "runs as the tool's user, who owns its credential files")

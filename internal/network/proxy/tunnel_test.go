@@ -87,33 +87,45 @@ func Test_bufferedConn_Read(t *testing.T) {
 }
 
 func Test_splice(t *testing.T) {
-	// Arrange
-	left, a := net.Pipe()
-	b, right := net.Pipe()
-	done := make(chan struct{})
-	go func() {
-		splice(a, b)
-		close(done)
-	}()
+	for _, tc := range []struct {
+		name         string
+		closeClient  bool
+		wantClosedBy ClosedBy
+	}{
+		{name: "client closing first", closeClient: true, wantClosedBy: ClosedByClient},
+		{name: "upstream closing first", wantClosedBy: ClosedByUpstream},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			client, clientSide := net.Pipe()
+			upstreamSide, upstream := net.Pipe()
+			defer client.Close()   //nolint:errcheck
+			defer upstream.Close() //nolint:errcheck
+			result := make(chan splicedBytes, 1)
+			go func() { result <- splice(clientSide, upstreamSide) }()
 
-	// Act
-	go func() { _, _ = left.Write([]byte("ping")) }()
-	fromLeft := make([]byte, 4)
-	_, errRight := io.ReadFull(right, fromLeft)
-	go func() { _, _ = right.Write([]byte("pong")) }()
-	fromRight := make([]byte, 4)
-	_, errLeft := io.ReadFull(left, fromRight)
-	_ = left.Close()
-	_ = a.Close()
-	<-done
-	_ = b.Close()
-	_ = right.Close()
+			// Act
+			go func() { _, _ = client.Write([]byte("ping")) }()
+			fromClient := make([]byte, 4)
+			_, errUpstream := io.ReadFull(upstream, fromClient)
+			go func() { _, _ = upstream.Write([]byte("pong!")) }()
+			fromUpstream := make([]byte, 5)
+			_, errClient := io.ReadFull(client, fromUpstream)
+			if tc.closeClient {
+				_ = client.Close()
+			} else {
+				_ = upstream.Close()
+			}
+			got := <-result
 
-	// Assert
-	require.NoError(t, errRight)
-	require.NoError(t, errLeft)
-	assert.Equal(t, "ping", string(fromLeft))
-	assert.Equal(t, "pong", string(fromRight))
+			// Assert
+			require.NoError(t, errUpstream)
+			require.NoError(t, errClient)
+			assert.Equal(t, "ping", string(fromClient))
+			assert.Equal(t, "pong!", string(fromUpstream))
+			assert.Equal(t, splicedBytes{sent: 4, received: 5, closedBy: tc.wantClosedBy}, got)
+		})
+	}
 }
 
 func Test_clientClosed(t *testing.T) {

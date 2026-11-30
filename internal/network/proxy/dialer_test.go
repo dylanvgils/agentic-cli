@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func Test_blockedAddr(t *testing.T) {
@@ -51,19 +52,50 @@ func Test_blockedAddr(t *testing.T) {
 	}
 }
 
+func Test_dialTiming_dnsMillis(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		resolved bool
+		want     int64
+	}{
+		{name: "time to the first socket", resolved: true, want: 1000},
+		{name: "zero before any socket", want: 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			ctx, timing := withDialTiming(context.Background())
+			timing.start = time.Now().Add(-time.Second)
+			if tc.resolved {
+				markResolved(ctx)
+				markResolved(ctx)
+			}
+
+			// Act
+			got := timing.dnsMillis()
+
+			// Assert
+			assert.InDelta(t, tc.want, got, 100)
+		})
+	}
+}
+
 func Test_newGuardedDialer(t *testing.T) {
+	// Arrange
+	ctx, timing := withDialTiming(context.Background())
+
 	// Act
 	dialer := newGuardedDialer(blockedAddr)
-	err := dialer.ControlContext(context.Background(), "tcp", "127.0.0.1:443", nil)
+	err := dialer.ControlContext(ctx, "tcp", "127.0.0.1:443", nil)
 
 	// Assert
+	require.ErrorIs(t, err, errBlockedAddr)
 	assert.Equal(t, net.KeepAliveConfig{
 		Enable:   true,
 		Idle:     30 * time.Second,
 		Interval: 10 * time.Second,
 		Count:    3,
 	}, dialer.KeepAliveConfig)
-	assert.ErrorIs(t, err, errBlockedAddr)
+	assert.NotZero(t, timing.resolved.Load(), "marks the lookup done even for a refused address")
 }
 
 func Test_guardAddr(t *testing.T) {

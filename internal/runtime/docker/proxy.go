@@ -243,6 +243,9 @@ func (h proxyHandle) createArgs(rs toolRun, tokenFile string) []string {
 		)
 	}
 	args = append(args,
+		// Go waits 5s per lost DNS query by default
+		arg("dns-option", "timeout:1"),
+		arg("dns-option", "attempts:3"),
 		arg("cap-drop", "ALL"),
 		arg("security-opt", "no-new-privileges:true"),
 		arg("user", h.user.String()),

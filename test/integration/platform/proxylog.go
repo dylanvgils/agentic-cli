@@ -23,11 +23,16 @@ const (
 	ReasonBlockedAddr = "blocked-address"
 	ReasonSNIMismatch = "sni-mismatch"
 	ReasonPathBlocked = "path-blocked"
+
+	EventClose = "close"
+
+	ClosedByClient = "client"
 )
 
 // ProxyEntry is one proxy access log line, with its own tags so a change to the user-facing format fails the tests.
 type ProxyEntry struct {
 	Time                  string `json:"time"`
+	Event                 string `json:"event,omitempty"`
 	Protocol              string `json:"protocol"`
 	Host                  string `json:"host"`
 	Port                  string `json:"port"`
@@ -38,9 +43,14 @@ type ProxyEntry struct {
 	Reason                string `json:"reason,omitempty"`
 	Error                 string `json:"error,omitempty"`
 	UpstreamConnectMillis int64  `json:"upstream_connect_ms,omitempty"`
+	DNSMillis             int64  `json:"dns_ms,omitempty"`
+	DurationMillis        int64  `json:"duration_ms,omitempty"`
+	BytesSent             int64  `json:"bytes_sent,omitempty"`
+	BytesReceived         int64  `json:"bytes_received,omitempty"`
+	ClosedBy              string `json:"closed_by,omitempty"`
 }
 
-// ReadProxyLog returns the entries of the proxy access log at path, without the time, error and upstream connect time, which vary per run.
+// ReadProxyLog returns the entries of the proxy access log at path, without the time, error, timings and byte counts, which vary per run.
 // An unknown key fails, so a new or renamed field needs a ProxyEntry change too.
 func ReadProxyLog(t *testing.T, path string) []ProxyEntry {
 	t.Helper()
@@ -62,6 +72,10 @@ func ReadProxyLog(t *testing.T, path string) []ProxyEntry {
 		entry.Time = ""
 		entry.Error = ""
 		entry.UpstreamConnectMillis = 0
+		entry.DNSMillis = 0
+		entry.DurationMillis = 0
+		entry.BytesSent = 0
+		entry.BytesReceived = 0
 		entries = append(entries, entry)
 	}
 }

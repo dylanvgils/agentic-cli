@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"sync/atomic"
 	"syscall"
 	"time"
 )
@@ -49,6 +50,15 @@ type upstream struct {
 // privateOKKey is the context key for whether a dial may reach private addresses.
 type privateOKKey struct{}
 
+// dialTimingKey is the context key for a dial's *dialTiming.
+type dialTimingKey struct{}
+
+// dialTiming times a dial; its first socket marks the end of the DNS lookup.
+type dialTiming struct {
+	start    time.Time
+	resolved atomic.Int64 // UnixNano, atomic as Happy Eyeballs opens sockets concurrently
+}
+
 // newUpstream returns an upstream refusing the addresses blocked reports.
 func newUpstream(blocked func(addr netip.Addr, privateOK bool) bool) upstream {
 	dialer := newGuardedDialer(blocked)
@@ -63,6 +73,26 @@ func newUpstream(blocked func(addr netip.Addr, privateOK bool) bool) upstream {
 	}
 }
 
+// withDialTiming returns ctx carrying a dialTiming started now.
+func withDialTiming(ctx context.Context) (context.Context, *dialTiming) {
+	timing := &dialTiming{start: time.Now()}
+	return context.WithValue(ctx, dialTimingKey{}, timing), timing
+}
+
+// dnsMillis returns how long the DNS lookup took, 0 if it never finished.
+func (d *dialTiming) dnsMillis() int64 {
+	resolved := d.resolved.Load()
+	if resolved == 0 {
+		return 0
+	}
+	return time.Unix(0, resolved).Sub(d.start).Milliseconds()
+}
+
+// elapsedMillis returns how long since d started.
+func (d *dialTiming) elapsedMillis() int64 {
+	return time.Since(d.start).Milliseconds()
+}
+
 // newGuardedDialer returns a dialer refusing the addresses blocked reports and failing fast on a dead peer.
 func newGuardedDialer(blocked func(addr netip.Addr, privateOK bool) bool) *net.Dialer {
 	guard := guardAddr(blocked)
@@ -75,6 +105,7 @@ func newGuardedDialer(blocked func(addr netip.Addr, privateOK bool) bool) *net.D
 			Count:    3,
 		},
 		ControlContext: func(ctx context.Context, network, address string, raw syscall.RawConn) error {
+			markResolved(ctx)
 			if err := guard(ctx, network, address, raw); err != nil {
 				return err
 			}
@@ -100,6 +131,13 @@ func withPrivateOK(ctx context.Context, ok bool) context.Context {
 func privateOK(ctx context.Context) bool {
 	ok, _ := ctx.Value(privateOKKey{}).(bool)
 	return ok
+}
+
+// markResolved records the end of the DNS lookup once, if ctx has a dialTiming.
+func markResolved(ctx context.Context) {
+	if timing, ok := ctx.Value(dialTimingKey{}).(*dialTiming); ok {
+		timing.resolved.CompareAndSwap(0, time.Now().UnixNano())
+	}
 }
 
 // guardAddr returns a dial control refusing blocked addresses; it runs after DNS, so it sees the real IP.

@@ -1,6 +1,7 @@
 package proxy
 
 import (
+	"bufio"
 	"crypto/tls"
 	"crypto/x509"
 	"fmt"
@@ -141,8 +142,13 @@ func (i *Injector) handshake(w http.ResponseWriter, host string) (*tls.Conn, err
 
 // serve answers requests on the client's TLS conn with handler until it closes.
 func (i *Injector) serve(tlsConn *tls.Conn, handler http.Handler) {
+	conn, err := awaitFirstByte(tlsConn, idleTimeout)
+	if err != nil {
+		return
+	}
+
 	server := newHTTPServer(blockMethods(handler))
-	_ = server.Serve(newOneConnListener(tlsConn))
+	_ = server.Serve(newOneConnListener(conn))
 }
 
 // reverseProxy forwards to host:port with cred's secret swapped in; onResponse sees each response before the scrub.
@@ -168,6 +174,7 @@ func (i *Injector) reverseProxy(host, port string, cred Credential, scrub *strin
 
 // intercept terminates the CONNECT's TLS and serves its requests with cred, checking their paths.
 func (s *Server) intercept(w http.ResponseWriter, entry Entry, cred Credential) {
+	start := time.Now()
 	tlsConn, ok := s.startIntercept(w, entry)
 	if !ok {
 		return
@@ -187,6 +194,7 @@ func (s *Server) intercept(w http.ResponseWriter, entry Entry, cred Credential) 
 		entry.Reason = ReasonNoPlaceholder
 		s.logger.Log(entry)
 	}
+	s.logger.Log(entry.closed(start))
 }
 
 // startIntercept completes the client's TLS handshake, logging a failure.
@@ -251,6 +259,18 @@ func (a *authWatch) response(resp *http.Response) {
 // missedPlaceholder reports an auth failure on a credential tunnel that never sent the placeholder.
 func (a *authWatch) missedPlaceholder(cred Credential) bool {
 	return len(cred.Headers) > 0 && a.sawAuthFailure.Load() && !a.sawPlaceholder.Load()
+}
+
+// awaitFirstByte waits for conn's first byte, so a pre-opened tunnel gets the idle timeout, not the header timeout.
+func awaitFirstByte(conn net.Conn, timeout time.Duration) (net.Conn, error) {
+	reader := bufio.NewReader(conn)
+	_ = conn.SetReadDeadline(time.Now().Add(timeout))
+	_, err := reader.Peek(1)
+	_ = conn.SetReadDeadline(time.Time{})
+	if err != nil {
+		return nil, fmt.Errorf("await first request: %w", err)
+	}
+	return &bufferedConn{Conn: conn, reader: reader}, nil
 }
 
 // blockMethods answers blockedMethods with 405, in any case, as some upstreams ignore it.

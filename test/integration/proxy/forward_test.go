@@ -3,7 +3,9 @@
 package proxy
 
 import (
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/dylanvgils/agentic-cli/test/integration/platform"
 	"github.com/stretchr/testify/assert"
@@ -77,11 +79,16 @@ func TestProxyTunnel(t *testing.T) {
 	// Assert
 	assert.Contains(t, out, "path=/tunnel")
 	assert.Contains(t, out, "status=200")
-	assert.Contains(t, run.log(), platform.ProxyEntry{
+	opened := platform.ProxyEntry{
 		Protocol: platform.ProtocolHTTPS,
 		Host:     allowedHost,
 		Port:     "443",
 		Decision: platform.DecisionAllow,
 		Enforced: true,
-	})
+	}
+	closed := opened
+	closed.Event = platform.EventClose
+	closed.ClosedBy = platform.ClosedByClient
+	assert.Contains(t, run.log(), opened)
+	assert.Eventually(t, func() bool { return slices.Contains(run.log(), closed) }, 5*time.Second, 50*time.Millisecond)
 }

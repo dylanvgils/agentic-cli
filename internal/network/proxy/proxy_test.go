@@ -137,6 +137,26 @@ func TestServerConnect(t *testing.T) {
 		})
 	}
 
+	t.Run("closed tunnel logs what it carried and which side closed it", func(t *testing.T) {
+		// Arrange
+		upstreamHost, upstreamPort := startEchoServer(t)
+		stubDefaultPorts(t, upstreamPort)
+		var logBuf syncBuffer
+		proxy := startProxy(t, allowLocal(NewServer(NewAllowlist(hostRules(upstreamHost)), NewLogger(&logBuf), false, nil)))
+		hello := clientHello(t, "")
+		conn := rawConnect(t, proxy.Listener.Addr().String(), net.JoinHostPort(upstreamHost, upstreamPort))
+		_, err := echoed(t, conn, hello)
+		require.NoError(t, err)
+
+		// Act
+		_ = conn.Close()
+
+		// Assert
+		wantClose := fmt.Sprintf(`"bytes_sent":%d,"bytes_received":%d,"closed_by":"client"}`, len(hello), len(hello))
+		assert.Eventually(t, func() bool { return strings.Contains(logBuf.String(), wantClose) }, 5*time.Second, 10*time.Millisecond)
+		assert.Contains(t, logBuf.String(), `"event":"close","protocol":"https","host":"`+upstreamHost+`"`)
+	})
+
 	t.Run("failed hijack returns a fixed 500 and logs the error once", func(t *testing.T) {
 		// Arrange
 		upstreamHost, upstreamPort := startEchoServer(t)
@@ -472,6 +492,7 @@ func Test_copyResponse(t *testing.T) {
 	assert.Equal(t, http.StatusTeapot, rec.Code)
 	assert.Equal(t, []string{"a", "b"}, rec.Header().Values("X-Test"))
 	assert.Equal(t, "test-body", rec.Body.String())
+	assert.True(t, rec.Flushed, "streams the body as it arrives")
 }
 
 func Test_removeHopHeaders(t *testing.T) {

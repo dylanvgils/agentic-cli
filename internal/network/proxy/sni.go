@@ -50,24 +50,21 @@ func (helloConn) SetReadDeadline(time.Time) error { return nil }
 // SetWriteDeadline does nothing, as writes are dropped.
 func (helloConn) SetWriteDeadline(time.Time) error { return nil }
 
-// checkServerName refuses a tunnel whose SNI isn't the CONNECT host (domain fronting), returning the bytes to replay.
-func (s *Server) checkServerName(client net.Conn, entry Entry) ([]byte, bool) {
+// checkServerName refuses an SNI other than the CONNECT host, returning the bytes to replay, the entry to log and whether to tunnel.
+func (s *Server) checkServerName(client net.Conn, entry Entry) ([]byte, Entry, bool) {
 	serverName, hello, err := readServerName(client)
 	switch {
 	case err != nil && len(hello) == 0 && clientClosed(err):
-		s.logClientClosed(entry, err)
-		return nil, false
+		return nil, entry.closedByClient(err), false
 	case err != nil:
 		entry.Error = err.Error()
 	case !serverNameMatches(serverName, entry.Host):
 		entry.Error = fmt.Sprintf("tls server name %q", serverName)
 	default:
-		s.logger.Log(entry)
-		return hello, true
+		return hello, entry, true
 	}
 
-	s.logger.Log(entry.refused(ReasonSNIMismatch, s.monitor))
-	return hello, s.monitor
+	return hello, entry.refused(ReasonSNIMismatch, s.monitor), s.monitor
 }
 
 // readServerName reads the tunnel's ClientHello and returns its SNI plus the bytes read.
