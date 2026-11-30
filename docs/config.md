@@ -8,7 +8,7 @@ Agentic reads settings from three places:
 
 For a scalar setting, the most specific value wins. List settings add up across all three (see [Precedence](#precedence)). Run `agentic config` to see the merged result for the current directory and which file set each value.
 
-`AGENTIC_HOME` (default `$HOME/.agentic`) is a plain environment variable. It has to be known before any config file can be found.
+`AGENTIC_HOME` ([data directory](disk-space.md#data-directory)) is a plain environment variable, as it has to be known before any config file can be found.
 
 ## `agentic.json`
 
@@ -18,7 +18,7 @@ Stored at `$AGENTIC_HOME/agentic.json`. Edit it with any text editor; agentic on
 | -------------------------- | ------ | ----------------------------------------------------------------------- | ------------------ |
 | `registry`                 | scalar | Registry prefix for base image pulls. See [Registry proxy](images.md#registry-proxy). | `--registry`       |
 | `docker_context`           | scalar | Machine-wide default Docker context. See [Precedence](#precedence).     | `--docker-context` |
-| `log_retention_days`       | scalar | Days to keep [log dirs](usage.md#data-directory). Default: `3`.         | -                  |
+| `log_retention_days`       | scalar | Days to keep [log dirs](disk-space.md#data-directory). Default: `3`.         | -                  |
 
 ## `state.json`
 
@@ -67,58 +67,28 @@ Add a `#:schema` comment on the first line to get validation and autocomplete fr
 | ---------------- | ------ | -------------------------------------------------------------------------------------------- | --------- |
 | `root`           | bool   | Stop the upward directory walk at this file                                                  | -         |
 | `namespace`      | string | Image namespace. Images are named `<namespace>-<tool>`. See [Per-project image set](recipes.md#per-project-image-set). | `agentic` |
-| `docker_context` | string | [Docker context](usage.md#docker-context) to use for this project                            | -         |
+| `docker_context` | string | [Docker context](commands.md#global-flags) to use for this project                            | -         |
 
 ### `[build]`
 
-Applied by `agentic build`. See [Images](images.md) for what each setting does to the image, and what `agentic update` keeps.
+Applied by `agentic build`. See [Images](images.md) for what each does.
 
 | Key               | Type           | Description                                                                 | CLI flag                  |
 | ----------------- | -------------- | --------------------------------------------------------------------------- | ------------------------- |
 | `bases`           | list           | Extra runtime layers (e.g. `["java", "dotnet"]`)                            | `--base` / `--base-exact` |
 | `apt_packages`    | list           | Extra Debian packages                                                       | `--apt` / `--apt-exact`   |
-| `aqua_packages`   | list           | CLI tools from the aqua registry. See [below](#aqua-packages).              | -                         |
+| `aqua_packages`   | list           | CLI tools from the aqua registry, as `<owner>/<name>@<version>`             | -                         |
 | `versions`        | table          | `[build.versions]` pins for `node`, `java`, `dotnet`, `go` or `docker`      | `--<layer>`               |
 | `custom_installs` | list of tables | Tools installed with shell commands. See below.                             | -                         |
 
-### aqua packages
-
-Installs CLI tools from the [aqua registry](https://github.com/aquaproj/aqua-registry), pinned as `<owner>/<name>@<version>`.
-
-```toml
-[build]
-aqua_packages = [
-  "golangci/golangci-lint@v2.15.0",
-  "helm/helm@v3.19.0",
-]
-```
-
-- Verified by whatever the registry entry declares (checksums, attestations, cosign, SLSA). An entry declaring none installs unverified.
-- Only the binaries are copied to `/usr/local/bin`. A tool that needs extra files needs `custom_installs`.
-- Installed before `custom_installs`, so those can use them.
-- The build needs access to GitHub.
-
 ### `[[build.custom_installs]]`
 
-Installs a tool that isn't available through apt (e.g. `helm`, `golangci-lint`).
+Shell commands that install a tool. See [Extra packages and tools](images.md#extra-packages-and-tools).
 
 | Key    | Type   | Description                                                                                        |
 | ------ | ------ | -------------------------------------------------------------------------------------------------- |
 | `name` | string | Identifier, must match `^[a-zA-Z0-9._-]+$` and be unique across all merged files. Shown in the generated `RUN` and in `agentic config`. |
-| `run`  | list   | Shell commands, each its own `RUN` layer, run as-is. No sandboxing, checksum or allowlist: the same trust level as a Dockerfile in the repo. |
-
-```toml
-[[build.custom_installs]]
-name = "helm"
-run = [
-  "curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 -o /tmp/get-helm.sh",
-  "bash /tmp/get-helm.sh",
-]
-```
-
-- These run after the `bases` layers and before the tool install, so they can use any requested runtime (e.g. `go install` with `--base go`).
-- Commands run as root. Install into `/usr/local/bin` or `/opt`, not `$HOME`, because the container user can't use root-owned files in its home.
-- There's no CLI flag for this setting. Editing `run` rebuilds that layer on the next `agentic build`.
+| `run`  | list   | Shell commands, each its own `RUN` layer, run as root as-is.                                       |
 
 ### `[run]`
 
@@ -126,9 +96,9 @@ Applied by `agentic run`.
 
 | Key             | Type   | Description                                                                                                        | CLI flag       | Default    |
 | --------------- | ------ | ------------------------------------------------------------------------------------------------------------------ | -------------- | ---------- |
-| `mounts`        | list   | Bind mounts or named volumes, with the same syntax as [`--volume`](usage.md#named-volumes)                         | `--volume`     | -          |
-| `env`           | list   | `KEY=VALUE`, or bare `KEY` to forward the host value. See [Environment variables](usage.md#environment-variables). | `--env`        | -          |
-| `ports`         | list   | `"PORT"` or `"HOST:GUEST"` to forward from `127.0.0.1`. See [Forwarding ports](usage.md#forwarding-ports).         | `--port`       | -          |
+| `mounts`        | list   | Bind mounts or named volumes, with the same syntax as [`--volume`](volumes-and-ports.md#volumes)                         | `--volume`     | -          |
+| `env`           | list   | `KEY=VALUE`, or bare `KEY` to forward the host value. See [Environment variables](volumes-and-ports.md#environment-variables). | `--env`        | -          |
+| `ports`         | list   | `"PORT"` or `"HOST:GUEST"` to forward from `127.0.0.1`. See [Forwarding ports](volumes-and-ports.md#forwarding-ports).         | `--port`       | -          |
 | `runtime`       | string | `"docker"`, or `"microsandbox"` to run in a [microVM](microsandbox.md)                                             | `--runtime`    | `"docker"` |
 | `pids_limit`    | string | PID limit (ignored by microsandbox)                                                                                | `--pids-limit` | `1024`     |
 | `cpus`          | string | CPU limit, of the container or the [VM](microsandbox.md#whats-different-from-docker)                               | `--cpus`       | `4`        |
@@ -139,7 +109,7 @@ Mount paths support [placeholders](#mount-variable-expansion). Limits in files m
 
 ### `[run.args]`
 
-Extra args passed to a tool on every run, keyed by tool name. They go before the args you give after the tool name. A run with `--` ([another command](usage.md#commands)) leaves them out.
+Extra args passed to a tool on every run, keyed by tool name. They go before the args you give after the tool name. A run with `--` ([a command](commands.md#running-a-command)) leaves them out.
 
 ```toml
 [run.args]
@@ -177,9 +147,9 @@ Always run `go test ./...` before considering a task finished.
 | Key     | Type   | Description                                                                                     |
 | ------- | ------ | ----------------------------------------------------------------------------------------------- |
 | `host`  | string | Required. Exact hostname or IP, no wildcards, port or path.                                     |
-| `paths` | list   | Required. Path patterns starting with `/`: `*` matches one segment, a final `**` everything below. |
+| `paths` | list   | Required. Path patterns starting with `/`.                                                      |
 
-See [Path rules](egress-proxy.md#path-rules) for how patterns match and what's refused.
+See [Path rules](egress-proxy.md#path-rules) for the pattern syntax and what's refused.
 
 ### `[[run.proxy.credentials]]`
 
@@ -197,17 +167,7 @@ See [Path rules](egress-proxy.md#path-rules) for how patterns match and what's r
 | `openai`    | `api.openai.com`: `Authorization`                                                             | `OPENAI_API_KEY`           |
 | `github`    | `api.github.com`, `github.com`, `api.githubcopilot.com`, `api.{individual,business,enterprise}.githubcopilot.com`: `Authorization` | `GITHUB_TOKEN`, `GH_TOKEN` |
 
-```toml
-[[run.proxy.credentials]]
-preset = "anthropic"
-secret = "~/.secrets/anthropic_key"
-
-[[run.proxy.credentials]]
-hosts = ["api.example.com"]
-header = "Authorization"
-env = ["EXAMPLE_TOKEN"]
-secret = "~/.secrets/example_token"
-```
+See [Credential injection](credential-injection.md) for usage.
 
 ### `[run.dind]`
 
@@ -220,12 +180,12 @@ secret = "~/.secrets/example_token"
 
 ### `[[marketplaces]]`
 
-Git-based plugin marketplaces to sync on the host and mount read-only into tool containers. See [Marketplaces](usage.md#marketplaces) for how syncing and cleanup work.
+Git plugin repos to share with tools. See [Marketplaces](marketplaces.md).
 
 | Key     | Type   | Description                                                                                     | Default               |
 | ------- | ------ | ----------------------------------------------------------------------------------------------- | --------------------- |
 | `name`  | string | Local name, must match `^[a-zA-Z0-9._-]+$`. Used as the mount path `~/marketplaces/<name>`.     | -                     |
-| `url`   | string | `https://`, `ssh://` or `user@host:path`; local paths and other transports are refused          | -                     |
+| `url`   | string | `https://`, `ssh://` or `user@host:path`. Local paths and other transports are refused, so it can't expose a host path. | -                     |
 | `tools` | list   | Tools to mount it into (`claude`, `copilot`)                                                    | every supporting tool |
 
 ```toml
@@ -302,7 +262,7 @@ List settings combine instead:
 | `aqua_packages`           | Files (outermost first). Duplicates removed.                                        |
 | `mounts`                  | Files and `--volume` combined                                                       |
 | `ports`                   | `--port`, then files. A `--port` replaces a file's port with the same host port; otherwise a host port can only appear once. |
-| `env`                     | Files, then `--env`. The last value for a key wins. Some names are [reserved](usage.md#environment-variables). |
+| `env`                     | Files, then `--env`. The last value for a key wins. Some names are [reserved](volumes-and-ports.md#environment-variables). |
 | `args`                    | Files, then the args after the tool name                                            |
 
 `--base-exact` and `--apt-exact` replace the list instead of adding to it. They ignore config files and, during `agentic update`, the list the image was built with. `--base-exact=` or `--apt-exact=` (empty) means none at all. Each can't be combined with its non-exact flag.

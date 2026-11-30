@@ -1,0 +1,28 @@
+# Data and disk space
+
+## Data directory
+
+`$AGENTIC_HOME` (default `~/.agentic`) holds:
+
+- `tools/<tool>/` - each tool's state. See [Volume mounts](volume-mounts.md) for the paths.
+- `marketplaces/` - [marketplace](marketplaces.md) clones.
+- `logs/<YYYYMMDD>-<HHMMSS>-<id>/` - one dir per run, kept for [`log_retention_days`](config.md#agenticjson):
+  - `commands.jsonl` - every `docker` and `msb` command of the run, with start time, exit code and duration. `--env` values show as `***`.
+  - `proxy.jsonl` - the proxy's [access log](egress-proxy.md#access-log), with the proxy on.
+- `custom-installs/` - the [custom installs](config.md#buildcustom_installs) each image was built with, for `agentic update`. `agentic clean` removes unused ones.
+
+`--home` overrides it for one command: `agentic --home /opt/agentic run claude`.
+
+## Freeing space
+
+`build`, `update` and `proxy build` remove the untagged images a rebuild leaves behind (`agentic image prune` does just that). To free more:
+
+```bash
+agentic prune           # asks before clearing the build cache
+agentic prune --force   # clears it without asking
+agentic prune --logs    # also removes every run's logs
+```
+
+`prune` removes what interrupted runs left behind (sidecars, run networks) and untagged agentic images, keeping what active runs use. It then clears Docker's unused build cache, including that of your other builds, so the next build may be slower.
+
+To remove tool images, see `agentic clean` in [Commands](commands.md).

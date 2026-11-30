@@ -1,8 +1,6 @@
 # Dockerfile DSL
 
-`internal/image/dockerfile` provides a typed Go DSL for generating Dockerfiles programmatically. Static Dockerfile files do not exist in this project, every image is built from a `dockerfile.File` assembled at build time.
-
-The DSL avoids string templates and raw concatenation: instructions are typed structs, stages are composed values, and every rendered instruction carries a comment pointing back to the Go file and line that produced it.
+`internal/image/dockerfile` builds every image's Dockerfile from typed Go values instead of string templates. Each rendered instruction carries a comment with the Go file and line that produced it.
 
 ## Type system
 
@@ -64,7 +62,7 @@ Add a `Comment` to a block to insert a shell comment before its lines:
 
 ### Heredoc
 
-`Heredoc` (`heredoc.go`) writes a multi-line script using BuildKit's `COPY --chmod=0755 <<'EOF'` syntax. The `--chmod` flag sets the executable bit at copy time, so no separate `RUN chmod +x` is needed and the instruction works correctly regardless of the active `USER` context:
+`Heredoc` (`heredoc.go`) writes a script with BuildKit's `COPY --chmod=0755 <<'EOF'`, executable whatever the active `USER`:
 
 ```go
 Heredoc{
@@ -85,7 +83,7 @@ EOF
 
 ### Located
 
-`Located` (`located.go`) wraps an `Instruction` with a comment naming its source. `StageBuilder.Add()` creates one automatically for each instruction, capturing the Go `file:line` of the call site, so the rendered Dockerfile always shows where each instruction came from. For a human-readable note, use a `Block`'s `Comment` (see [Run](#run)).
+`Located` (`located.go`) wraps an `Instruction` with a comment naming its Go `file:line`. `StageBuilder.Add()` adds it for you. For a human-readable note, use a `Block`'s `Comment`.
 
 ## Stage and File
 
@@ -107,9 +105,7 @@ type File struct {
 
 ## Builder API
 
-`StageBuilder` is the fluent interface for constructing a `Stage`. Every `Add()` call wraps the instruction(s) in `Located` with the calling Go source location automatically.
-
-`Add()` is variadic - pass one instruction or several in a single call:
+`StageBuilder` builds a `Stage`. `Add()` takes one instruction or several:
 
 ```go
 // Single instruction
@@ -160,14 +156,14 @@ RUN apt-get update -yq \
 
 ## Multi-stage composition
 
-Each tool and extra stage is a function that receives `prevStage string` and returns a `df.Stage` that builds FROM it:
+Each tool and extra stage is a function that returns a `df.Stage` built FROM the previous one:
 
 ```go
-func claudeStage(prevStage string) df.Stage {
+func claudeStage(prevStage string, img ImageInfo) df.Stage {
     return df.NewStage(df.From{Image: prevStage, As: "tool"}).
         // ...
         Build()
 }
 ```
 
-`internal/image/tools/generate.go` threads these together - base → extras → tool stage - then calls `File{Stages: stages}.Render()` to produce the final Dockerfile string. The `Stage` field in each tool's `BuildConfig` (`internal/image/tools/tools.go`) is what gets wired into this pipeline.
+`internal/image/tools/generate.go` chains them (base, extras, tool) and renders the `File`. A tool plugs in through the `Stage` field of its `BuildConfig` (`internal/image/tools/tools.go`).
