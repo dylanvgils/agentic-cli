@@ -15,13 +15,23 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// Values of the config --format flag.
+const (
+	formatText = "text"
+	formatTOML = "toml"
+)
+
 var configCmd = &cobra.Command{
 	Use:   "config",
 	Short: "Show the effective agentic configuration",
-	Long:  `Show the merged configuration from agentic.json and all .agenticrc.toml files.`,
-	Args:  cobra.NoArgs,
-	RunE:  showConfig,
+	Long: `Show the merged configuration from agentic.json and all .agenticrc.toml files.
+
+With --format toml, print only the merged .agenticrc.toml layers as one standalone file, e.g. to share or back it up.`,
+	Args: cobra.NoArgs,
+	RunE: showConfig,
 }
+
+var configFormat string
 
 // entry is one shown value and its source: a layer path, or "" for a default.
 type entry struct {
@@ -52,17 +62,13 @@ func (f field) value() string {
 
 func init() {
 	rootCmd.AddCommand(configCmd)
+	configCmd.Flags().StringVar(&configFormat, "format", formatText, "output format: text or toml")
+	_ = configCmd.RegisterFlagCompletionFunc("format", cobra.FixedCompletions([]string{formatText, formatTOML}, cobra.ShellCompDirectiveNoFileComp))
 }
 
 func showConfig(_ *cobra.Command, _ []string) error {
-	cliConfig, err := agentichome.LoadConfig(toolHome)
-	if err != nil {
-		return err
-	}
-
-	state, err := agentichome.LoadState(toolHome)
-	if err != nil {
-		return err
+	if configFormat != formatText && configFormat != formatTOML {
+		return fmt.Errorf("unknown --format %q: use %s or %s", configFormat, formatText, formatTOML)
 	}
 
 	cwd, err := os.Getwd()
@@ -71,6 +77,20 @@ func showConfig(_ *cobra.Command, _ []string) error {
 	}
 
 	project, err := agenticrc.Load(cwd)
+	if err != nil {
+		return err
+	}
+
+	if configFormat == formatTOML {
+		return printProjectTOML(project.Config)
+	}
+
+	cliConfig, err := agentichome.LoadConfig(toolHome)
+	if err != nil {
+		return err
+	}
+
+	state, err := agentichome.LoadState(toolHome)
 	if err != nil {
 		return err
 	}
@@ -119,6 +139,17 @@ func printProjectConfig(layers []agenticrc.Layer) {
 	}
 
 	iostreams.Print(b.String())
+}
+
+// printProjectTOML prints rc as a standalone .agenticrc.toml.
+func printProjectTOML(rc *agenticrc.Config) error {
+	out, err := rc.Encode()
+	if err != nil {
+		return err
+	}
+
+	iostreams.Print(out)
+	return nil
 }
 
 // projectSections resolves every project key against layers, grouped by TOML table.
