@@ -37,7 +37,7 @@ type Resolved struct {
 func Resolve(entries []agenticrc.Credential) ([]Resolved, error) {
 	var resolved []Resolved
 	var all []proxy.Credential
-	var hostEnv []string
+	var env, hostEnv []string
 	for i, entry := range entries {
 		r, err := resolveEntry(entry)
 		if err != nil {
@@ -45,10 +45,11 @@ func Resolve(entries []agenticrc.Credential) ([]Resolved, error) {
 		}
 		resolved = append(resolved, r)
 		all = append(all, validationCredential(r, i))
+		env = append(env, r.Env...)
 		hostEnv = append(hostEnv, r.HostEnv...)
 	}
 
-	if err := checkHostEnv(hostEnv); err != nil {
+	if err := checkEnv(env, hostEnv); err != nil {
 		return nil, err
 	}
 	if err := proxy.ValidateCredentials(all); err != nil {
@@ -60,15 +61,16 @@ func Resolve(entries []agenticrc.Credential) ([]Resolved, error) {
 // Check validates entries without reading any secret: known presets and env names a tool can send the placeholder in. It
 // runs before any prompt; Resolve repeats it.
 func Check(entries []agenticrc.Credential) error {
-	var hostEnv []string
+	var env, hostEnv []string
 	for i, entry := range entries {
 		e, err := checkEntry(entry)
 		if err != nil {
 			return fmt.Errorf("credential %d (%s): %w", i+1, describe(entry), err)
 		}
+		env = append(env, e.env...)
 		hostEnv = append(hostEnv, e.hostEnv...)
 	}
-	return checkHostEnv(hostEnv)
+	return checkEnv(env, hostEnv)
 }
 
 // Hosts returns the hosts entries cover without reading any secret; an entry with an unknown preset is skipped.
@@ -182,8 +184,16 @@ func withTenant(p preset, host string) (preset, error) {
 	return p, nil
 }
 
-// checkHostEnv refuses one name set to two values, e.g. two tenants' GH_HOST.
-func checkHostEnv(hostEnv []string) error {
+// checkEnv refuses a placeholder env name in two entries and a host env name with two values.
+func checkEnv(env, hostEnv []string) error {
+	placeholderEnv := make(map[string]bool)
+	for _, name := range env {
+		if placeholderEnv[name] {
+			return fmt.Errorf("credentials set %s more than once", name)
+		}
+		placeholderEnv[name] = true
+	}
+
 	seen := make(map[string]string)
 	for _, entry := range hostEnv {
 		name, value, _ := strings.Cut(entry, "=")

@@ -142,10 +142,13 @@ func TestResolve(t *testing.T) {
 
 	t.Run("same tenant in two entries is rejected", func(t *testing.T) {
 		// Arrange
-		entry := agenticrc.Credential{Preset: "tenanted", Host: "acme.tenant.test", Secret: secret}
+		entries := []agenticrc.Credential{
+			{Preset: "tenanted", Host: "acme.tenant.test", Secret: secret},
+			{Preset: "tenanted", Host: "acme.tenant.test", Env: []string{"OTHER_TENANT_TOKEN"}, Secret: secret},
+		}
 
 		// Act
-		_, err := Resolve([]agenticrc.Credential{entry, entry})
+		_, err := Resolve(entries)
 
 		// Assert
 		assert.ErrorContains(t, err, "host acme.tenant.test is listed in more than one credential")
@@ -164,6 +167,23 @@ func TestResolve(t *testing.T) {
 
 		// Assert
 		want := "credentials set TENANT_HOST to both acme.tenant.test and other.tenant.test"
+		require.EqualError(t, resolveErr, want)
+		assert.EqualError(t, checkErr, want)
+	})
+
+	t.Run("env name set by two entries is rejected", func(t *testing.T) {
+		// Arrange
+		entries := []agenticrc.Credential{
+			{Preset: "tenanted", Secret: secret},
+			{Preset: "tenanted", Host: "acme.tenant.test", Secret: secret},
+		}
+
+		// Act
+		_, resolveErr := Resolve(entries)
+		checkErr := Check(entries)
+
+		// Assert
+		want := "credentials set TENANT_TOKEN more than once"
 		require.EqualError(t, resolveErr, want)
 		assert.EqualError(t, checkErr, want)
 	})
