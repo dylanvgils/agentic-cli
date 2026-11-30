@@ -19,7 +19,7 @@ Runs agentic coding tools in isolated, read-only Docker containers, or optionall
 - **Docker-in-Docker** - optionally give a tool its own Docker daemon, never the host's socket
 - **Microsandbox runtime** - optionally run a tool in a microVM with its own kernel instead of a container
 
-→ [Full overview and motivation](docs/overview.md)
+→ [Overview and motivation](docs/overview.md)
 
 ## 📋 Requirements
 
@@ -37,40 +37,16 @@ curl -fsSL https://raw.githubusercontent.com/dylanvgils/agentic-cli/main/install
 Invoke-RestMethod https://raw.githubusercontent.com/dylanvgils/agentic-cli/main/install.ps1 | Invoke-Expression
 ```
 
-The installer fetches the latest release for your OS and architecture, verifies the checksum, and installs the binary. Update later with `agentic upgrade`. See [Installation](docs/installation.md) for uninstalling, building from source, and the Windows execution policy note.
+Update later with `agentic upgrade`. See [Installation](docs/installation.md) for verification, uninstalling and building from source.
 
 ## ⚡ Quick start
 
 ```bash
-agentic build claude                  # build the image (once)
-agentic build claude --base node,java # or with extra runtimes
-agentic run claude                    # run it in the current directory, then trust it and sign in
+agentic build claude   # build the image (once)
+agentic run claude     # run it in the current directory, then trust it and sign in
 ```
 
-To run tools directly (`claude` instead of `agentic run claude`) and get `agt` as shorthand for `agentic`, add aliases to your shell config:
-
-```bash
-source <(agentic aliases)   # bash/zsh
-```
-
-See [First run](docs/usage.md#first-run) for the trust prompt and signing in, and [Usage](docs/usage.md) for fish/PowerShell, shell completion, and more examples.
-
-## 🛠️ Commands
-
-| Command                | Description                                            |
-| ---------------------- | ------------------------------------------------------ |
-| `run <tool> [args...]` | Run a tool in an isolated container                    |
-| `build <tool\|--all>`  | Build tool image(s)                                    |
-| `update <tool\|--all>` | Update tool image(s) to the latest tool version        |
-| `clean <tool\|--all>`  | Remove tool image(s), or everything agentic created    |
-| `images`               | List built images                                      |
-| `inspect <tool>`       | Show what's in a tool's image                          |
-| `config`               | Show the merged configuration                          |
-| `ps`                   | List running agentic containers and VMs                |
-| `status`               | Show the Docker and microsandbox backends              |
-| `upgrade`              | Upgrade the agentic binary                             |
-
-Tools: `claude` (Claude Code), `copilot` (GitHub Copilot CLI), `opencode` (OpenCode). See [Usage](docs/usage.md#commands) for every command, and `agentic help <command>` for flags.
+See [First run](docs/first-run.md) for the trust prompt and signing in, [Shell setup](docs/shell-setup.md) to type `claude` instead of `agentic run claude`, and [Commands](docs/commands.md) for every command.
 
 ## 🔒 Security
 
@@ -88,19 +64,12 @@ See [Leftover risk](docs/security-model.md#leftover-risk) for the full list.
 
 Also published at [dylanvgils.github.io/agentic-cli](https://dylanvgils.github.io/agentic-cli/).
 
-- [Overview](docs/overview.md) - what agentic is and why
-- [Comparison](docs/comparison.md) - agentic vs Docker Sandboxes (`sbx`)
-- [Installation](docs/installation.md) - install, uninstall, upgrade, build from source
-- [Usage](docs/usage.md) - commands, examples, env vars, volumes, marketplaces
-- [Images](docs/images.md) - base images, runtimes, versions, apt packages, registry proxy
-- [Configuration](docs/config.md) - `.agenticrc.toml` and `agentic.json` reference
-- [Environment instructions](docs/environment-instructions.md) - what each run tells the model about its sandbox
-- [Volume mounts](docs/volume-mounts.md) - what's mounted into each tool, and mount safety checks
-- [Security model](docs/security-model.md) - isolation layers and leftover risk
-- [Egress proxy](docs/egress-proxy.md) - the allowlist proxy and its access log
-- [Credential injection](docs/credential-injection.md) - API keys the agent never sees
-- [Docker-in-Docker](docs/docker-in-docker.md) - a Docker daemon for the tool, never the host's
-- [Microsandbox runtime](docs/microsandbox.md) - running a tool in a microVM instead of a container
-- [Recipes](docs/recipes.md) - Java, Maven through the proxy, per-project images, Copilot without telemetry
-- [Development](docs/development.md) - contributing, conventions, releasing
-- [Lifecycle](docs/lifecycle.md) - what every command and `agentic run` do, step by step, and where in the code
+**Get started:** [Overview](docs/overview.md) · [Installation](docs/installation.md) · [First run](docs/first-run.md) · [Comparison](docs/comparison.md)
+
+**Guides:** [Shell setup](docs/shell-setup.md) · [Volumes, ports and env vars](docs/volumes-and-ports.md) · [Images](docs/images.md) · [Egress proxy](docs/egress-proxy.md) · [Credential injection](docs/credential-injection.md) · [Docker-in-Docker](docs/docker-in-docker.md) · [Microsandbox runtime](docs/microsandbox.md) · [Marketplaces](docs/marketplaces.md) · [Data and disk space](docs/disk-space.md) · [Recipes](docs/recipes.md)
+
+**Reference:** [Commands](docs/commands.md) · [Configuration](docs/config.md) · [Volume mounts](docs/volume-mounts.md) · [Environment instructions](docs/environment-instructions.md)
+
+**Explanation:** [Security model](docs/security-model.md)
+
+**Contributing:** [Development](docs/development.md) · [Lifecycle](docs/lifecycle.md) · [Dockerfile DSL](docs/dockerfile-dsl.md)
