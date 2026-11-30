@@ -25,8 +25,6 @@ const (
 	ReasonPathBlocked = "path-blocked"
 
 	EventClose = "close"
-
-	ClosedByClient = "client"
 )
 
 // ProxyEntry is one proxy access log line, with its own tags so a change to the user-facing format fails the tests.

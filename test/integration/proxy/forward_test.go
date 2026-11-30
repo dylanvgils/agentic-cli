@@ -88,7 +88,14 @@ func TestProxyTunnel(t *testing.T) {
 	}
 	closed := opened
 	closed.Event = platform.EventClose
-	closed.ClosedBy = platform.ClosedByClient
 	assert.Contains(t, run.log(), opened)
-	assert.Eventually(t, func() bool { return slices.Contains(run.log(), closed) }, 5*time.Second, 50*time.Millisecond)
+	assert.Eventually(t, func() bool { return slices.ContainsFunc(run.log(), isClose(closed)) }, 5*time.Second, 50*time.Millisecond)
+}
+
+// isClose matches want's close entry, ignoring closed_by: the client and upstream race to close a short request.
+func isClose(want platform.ProxyEntry) func(platform.ProxyEntry) bool {
+	return func(entry platform.ProxyEntry) bool {
+		entry.ClosedBy = ""
+		return entry == want
+	}
 }
