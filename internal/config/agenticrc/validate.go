@@ -116,12 +116,10 @@ func validateCredential(cred Credential) error {
 		return fmt.Errorf("set either preset or both hosts and header")
 	}
 
-	// Escape sequences could disguise the entry in the approval prompt
-	fields := append([]string{cred.Preset, cred.Header, cred.Host, cred.Secret}, cred.Hosts...)
-	for _, field := range append(fields, cred.Env...) {
-		if strings.ContainsFunc(field, func(r rune) bool { return !unicode.IsPrint(r) }) {
-			return fmt.Errorf("value %q contains control or non-printable characters", field)
-		}
+	// Escape sequences could disguise the entry in the approval prompt; Sprint covers every field unescaped
+	entry := fmt.Sprint(cred)
+	if strings.ContainsFunc(entry, func(r rune) bool { return !unicode.IsPrint(r) }) {
+		return fmt.Errorf("entry %q contains control or non-printable characters", entry)
 	}
 	return nil
 }

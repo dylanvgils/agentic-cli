@@ -253,6 +253,7 @@ func Test_validateCredential(t *testing.T) {
 			{Preset: "anthropic", Secret: "/s\u001b[2K\rhidden"},
 			{Preset: "anthropic\u0007", Secret: "/s"},
 			{Preset: "anthropic", Env: []string{"KEY\u202e"}, Secret: "/s"},
+			{Preset: "github", Host: "acme.ghe.com\u001b[2K", Secret: "/s"},
 		} {
 			// Act
 			err := validateCredential(cred)
