@@ -7,6 +7,7 @@ import (
 	"strings"
 	"text/template"
 
+	"github.com/dylanvgils/agentic-cli/internal/network/proxy"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -63,14 +64,15 @@ func writeSecretConf(id sandbox.RunID, creds []sandbox.Credential, placeholders 
 	return path, nil
 }
 
-// secretEntries pairs each credential with its placeholder for the secret file.
+// secretEntries pairs each credential with its placeholder and normalized hosts for the secret file.
 func secretEntries(creds []sandbox.Credential, placeholders map[string]string) []secretEntry {
 	entries := make([]secretEntry, 0, len(creds))
 	for _, cred := range creds {
+		hostsOnly := []proxy.Credential{{Hosts: cred.Hosts}}
 		entries = append(entries, secretEntry{
 			Name:        cred.Name,
 			Placeholder: placeholders[cred.Name],
-			Hosts:       cred.Hosts,
+			Hosts:       proxy.CredentialHosts(hostsOnly),
 			Headers:     cred.Headers,
 		})
 	}

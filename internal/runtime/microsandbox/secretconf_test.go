@@ -31,7 +31,7 @@ func Test_writeSecretConf(t *testing.T) {
 	creds := []sandbox.Credential{
 		{
 			Name:    "GITHUB_TOKEN",
-			Hosts:   []string{"acme.ghe.com", "api.acme.ghe.com"},
+			Hosts:   []string{"acme.ghe.com", "API.acme.ghe.com."},
 			Headers: []string{"Authorization"},
 			Secret:  "test-secret",
 		},
