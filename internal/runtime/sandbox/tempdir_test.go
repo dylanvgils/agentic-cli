@@ -93,6 +93,21 @@ func TestCreateRunFile(t *testing.T) {
 	})
 }
 
+func TestWriteRunFile(t *testing.T) {
+	// Arrange
+	t.Setenv("TMPDIR", t.TempDir())
+	require.NoError(t, CreateRunTempDir(testRunID))
+
+	// Act
+	path, err := WriteRunFile(testRunID, "example.env", "EXAMPLE=value\n")
+
+	// Assert
+	require.NoError(t, err)
+	data, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.Equal(t, "EXAMPLE=value\n", string(data))
+}
+
 func TestRemoveRunTempDir(t *testing.T) {
 	t.Run("removes the dir with its files", func(t *testing.T) {
 		// Arrange

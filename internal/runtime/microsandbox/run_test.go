@@ -537,7 +537,11 @@ func Test_buildCredentialArgs(t *testing.T) {
 		{
 			name: "gives aliases their credential's placeholder, then sets the host env",
 			creds: []sandbox.Credential{
-				{Name: "GITHUB_TOKEN", Aliases: []string{"GH_TOKEN"}, HostEnv: []string{"GH_HOST=acme.ghe.com"}},
+				{
+					Name:    "GITHUB_TOKEN",
+					Aliases: []string{"GH_TOKEN"},
+					HostEnv: []string{"GH_HOST=acme.ghe.com"},
+				},
 				{Name: "EXAMPLE_TOKEN", Aliases: []string{"EXAMPLE_KEY"}},
 			},
 			want: []string{

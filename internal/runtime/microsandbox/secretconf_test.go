@@ -29,8 +29,18 @@ func Test_writeSecretConf(t *testing.T) {
 	// Arrange
 	stubRunTempDir(t)
 	creds := []sandbox.Credential{
-		{Name: "GITHUB_TOKEN", Hosts: []string{"acme.ghe.com", "api.acme.ghe.com"}, Headers: []string{"Authorization"}, Secret: "test-secret"},
-		{Name: "OTHER_KEY", Hosts: []string{"api.other.test"}, Headers: []string{"X-Api-Key"}, Secret: "other-secret"},
+		{
+			Name:    "GITHUB_TOKEN",
+			Hosts:   []string{"acme.ghe.com", "api.acme.ghe.com"},
+			Headers: []string{"Authorization"},
+			Secret:  "test-secret",
+		},
+		{
+			Name:    "OTHER_KEY",
+			Hosts:   []string{"api.other.test"},
+			Headers: []string{"X-Api-Key"},
+			Secret:  "other-secret",
+		},
 	}
 	placeholders := map[string]string{"GITHUB_TOKEN": "github_pat_example", "OTHER_KEY": "other_example"}
 

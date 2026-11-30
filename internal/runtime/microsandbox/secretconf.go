@@ -3,7 +3,6 @@ package microsandbox
 import (
 	"embed"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 	"text/template"
@@ -52,27 +51,30 @@ func newPlaceholders(creds []sandbox.Credential) (map[string]string, error) {
 
 // writeSecretConf writes the --secret-conf file for creds; values are ${NAME} refs, never secrets.
 func writeSecretConf(id sandbox.RunID, creds []sandbox.Credential, placeholders map[string]string) (string, error) {
-	entries := make([]secretEntry, 0, len(creds))
-	for _, cred := range creds {
-		entries = append(entries, secretEntry{Name: cred.Name, Placeholder: placeholders[cred.Name], Hosts: cred.Hosts, Headers: cred.Headers})
-	}
-
 	var b strings.Builder
-	if err := secretConfTmpl.Execute(&b, entries); err != nil {
+	if err := secretConfTmpl.Execute(&b, secretEntries(creds, placeholders)); err != nil {
 		return "", fmt.Errorf("render msb secret file: %w", err)
 	}
 
-	f, err := sandbox.CreateRunFile(id, secretConfName)
+	path, err := sandbox.WriteRunFile(id, secretConfName, b.String())
 	if err != nil {
-		return "", fmt.Errorf("create msb secret file: %w", err)
-	}
-	defer func() { _ = f.Close() }()
-
-	if _, err := f.WriteString(b.String()); err != nil {
-		_ = os.Remove(f.Name())
 		return "", fmt.Errorf("write msb secret file: %w", err)
 	}
-	return f.Name(), nil
+	return path, nil
+}
+
+// secretEntries pairs each credential with its placeholder for the secret file.
+func secretEntries(creds []sandbox.Credential, placeholders map[string]string) []secretEntry {
+	entries := make([]secretEntry, 0, len(creds))
+	for _, cred := range creds {
+		entries = append(entries, secretEntry{
+			Name:        cred.Name,
+			Placeholder: placeholders[cred.Name],
+			Hosts:       cred.Hosts,
+			Headers:     cred.Headers,
+		})
+	}
+	return entries
 }
 
 // secretConfPath returns run id's --secret-conf file.

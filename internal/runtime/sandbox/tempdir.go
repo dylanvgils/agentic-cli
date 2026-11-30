@@ -32,6 +32,24 @@ func CreateRunFile(id RunID, name string) (*os.File, error) {
 	return os.OpenFile(filepath.Join(RunTempDir(id), name), os.O_CREATE|os.O_EXCL|os.O_WRONLY, hostfs.Private.File())
 }
 
+// WriteRunFile writes content to a new CreateRunFile file, removing it on failure.
+func WriteRunFile(id RunID, name, content string) (string, error) {
+	f, err := CreateRunFile(id, name)
+	if err != nil {
+		return "", err
+	}
+
+	_, err = f.WriteString(content)
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		_ = os.Remove(f.Name())
+		return "", err
+	}
+	return f.Name(), nil
+}
+
 // RemoveRunTempDir removes run id's temp dir with its files; a missing one is fine.
 func RemoveRunTempDir(id RunID) error {
 	if _, err := ParseRunID(id.String()); err != nil {

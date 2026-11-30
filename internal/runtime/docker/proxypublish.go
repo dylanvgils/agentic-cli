@@ -148,21 +148,11 @@ func (h proxyHandle) writeTokenFile() (path string, remove func(), err error) {
 		return "", noCleanup, nil
 	}
 
-	f, err := sandbox.CreateRunFile(h.id, tokenFileName)
+	path, err = sandbox.WriteRunFile(h.id, tokenFileName, proxy.EnvAuthToken+"="+h.token+"\n")
 	if err != nil {
-		return "", nil, fmt.Errorf("create proxy token file: %w", err)
+		return "", nil, fmt.Errorf("write proxy token file: %w", err)
 	}
-	remove = func() { _ = os.Remove(f.Name()) }
-
-	_, writeErr := f.WriteString(proxy.EnvAuthToken + "=" + h.token + "\n")
-	if closeErr := f.Close(); writeErr == nil {
-		writeErr = closeErr
-	}
-	if writeErr != nil {
-		remove()
-		return "", nil, fmt.Errorf("write proxy token file: %w", writeErr)
-	}
-	return f.Name(), remove, nil
+	return path, func() { _ = os.Remove(path) }, nil
 }
 
 // parsePublishedPort returns the port of the first `docker port` line, e.g. "127.0.0.1:49153".

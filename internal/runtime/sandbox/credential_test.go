@@ -26,8 +26,16 @@ func TestNewPlaceholder(t *testing.T) {
 		format  PlaceholderFormat
 		pattern string
 	}{
-		{name: "default is agentic-prefixed hex", format: "", pattern: `^agentic-[0-9a-f]{24}$`},
-		{name: "github-pat is a fine-grained PAT shape", format: PlaceholderGitHubPAT, pattern: `^github_pat_[A-Za-z0-9]{22}_[A-Za-z0-9]{59}$`},
+		{
+			name:    "default is agentic-prefixed hex",
+			format:  "",
+			pattern: `^agentic-[0-9a-f]{24}$`,
+		},
+		{
+			name:    "github-pat is a fine-grained PAT shape",
+			format:  PlaceholderGitHubPAT,
+			pattern: `^github_pat_[A-Za-z0-9]{22}_[A-Za-z0-9]{59}$`,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
