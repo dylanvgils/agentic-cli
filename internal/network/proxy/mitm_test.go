@@ -12,6 +12,7 @@ import (
 	"net/http/httptrace"
 	"net/http/httputil"
 	"net/textproto"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -685,4 +686,38 @@ func Test_authWatch_missedPlaceholder(t *testing.T) {
 			assert.Equal(t, c.want, got)
 		})
 	}
+}
+
+func Test_awaitFirstByte(t *testing.T) {
+	t.Run("replays the first byte after waiting for it", func(t *testing.T) {
+		// Arrange
+		client, server := net.Pipe()
+		defer client.Close() //nolint:errcheck
+		go func() {
+			time.Sleep(20 * time.Millisecond)
+			_, _ = io.WriteString(client, "GET / HTTP/1.1")
+		}()
+
+		// Act
+		conn, err := awaitFirstByte(server, time.Second)
+		require.NoError(t, err)
+		got := make([]byte, len("GET / HTTP/1.1"))
+		_, readErr := io.ReadFull(conn, got)
+
+		// Assert
+		require.NoError(t, readErr)
+		assert.Equal(t, "GET / HTTP/1.1", string(got))
+	})
+
+	t.Run("gives up after the timeout", func(t *testing.T) {
+		// Arrange
+		client, server := net.Pipe()
+		defer client.Close() //nolint:errcheck
+
+		// Act
+		_, err := awaitFirstByte(server, 10*time.Millisecond)
+
+		// Assert
+		require.ErrorIs(t, err, os.ErrDeadlineExceeded)
+	})
 }

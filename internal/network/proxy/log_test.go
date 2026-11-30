@@ -209,3 +209,79 @@ func Test_Entry_refused(t *testing.T) {
 		})
 	}
 }
+
+func Test_Entry_closed(t *testing.T) {
+	// Arrange
+	entry := Entry{Host: "api.example.test", Decision: DecisionAllow, UpstreamConnectMillis: 42, DNSMillis: 40}
+
+	// Act
+	got := entry.closed(time.Now().Add(-2 * time.Second))
+
+	// Assert
+	assert.Equal(t, EventClose, got.Event)
+	assert.GreaterOrEqual(t, got.DurationMillis, int64(2000))
+	assert.Zero(t, got.UpstreamConnectMillis)
+	assert.Zero(t, got.DNSMillis)
+	assert.Equal(t, "api.example.test", got.Host)
+}
+
+func Test_timingAttrs(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		entry Entry
+		want  []slog.Attr
+	}{
+		{
+			name:  "connect and dns time",
+			entry: Entry{UpstreamConnectMillis: 42, DNSMillis: 40},
+			want:  []slog.Attr{slog.Int64("upstream_connect_ms", 42), slog.Int64("dns_ms", 40)},
+		},
+		{
+			name:  "intercepted tunnel closing with its duration only",
+			entry: Entry{Event: EventClose, DurationMillis: 1500},
+			want:  []slog.Attr{slog.Int64("duration_ms", 1500)},
+		},
+		{
+			name:  "plain tunnel closing with what it carried",
+			entry: Entry{Event: EventClose, DurationMillis: 1500, BytesSent: 10, BytesReceived: 20, ClosedBy: ClosedByUpstream},
+			want: []slog.Attr{
+				slog.Int64("duration_ms", 1500),
+				slog.Int64("bytes_sent", 10),
+				slog.Int64("bytes_received", 20),
+				slog.String("closed_by", "upstream"),
+			},
+		},
+		{
+			name:  "nothing unset",
+			entry: Entry{},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			got := timingAttrs(tc.entry)
+
+			// Assert
+			assert.Equal(t, tc.want, got)
+		})
+	}
+}
+
+func TestLoggedReady(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		logs string
+		want bool
+	}{
+		{name: "ready line", logs: "level=WARN msg=other\nlevel=INFO msg=listening addr=[::]:3128\n", want: true},
+		{name: "other lines only", logs: "level=ERROR msg=\"load proxy CA: bad key\"\n"},
+		{name: "no logs"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			got := LoggedReady(tc.logs)
+
+			// Assert
+			assert.Equal(t, tc.want, got)
+		})
+	}
+}

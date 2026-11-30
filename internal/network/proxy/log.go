@@ -7,6 +7,7 @@ import (
 	"log"
 	"log/slog"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -14,9 +15,20 @@ import (
 // LogFileName is the access log's name in its run's log dir.
 const LogFileName = "proxy.jsonl"
 
+// ReadyMessage is the message the proxy logs once it is listening.
+const ReadyMessage = "listening"
+
 const (
 	DecisionAllow Decision = "allow"
 	DecisionDeny  Decision = "deny"
+)
+
+// EventClose marks a tunnel's closing entry.
+const EventClose Event = "close"
+
+const (
+	ClosedByClient   ClosedBy = "client"
+	ClosedByUpstream ClosedBy = "upstream"
 )
 
 const (
@@ -59,16 +71,24 @@ type Decision string
 // Reason records why an allowed host was still refused or failed.
 type Reason string
 
+// Event is what an entry records; empty for an attempt.
+type Event string
+
+// ClosedBy is the side that ended a tunnel.
+type ClosedBy string
+
 // Protocol records how the client reached the proxy: an HTTP CONNECT tunnel (HTTPS) or a plain HTTP forward.
 type Protocol string
 
 // Entry is a single structured access-log record, emitted as one JSON line per connection attempt.
 type Entry struct {
-	Time     time.Time `json:"time"`
-	Protocol Protocol  `json:"protocol"`
-	Host     string    `json:"host"`
-	Port     string    `json:"port"`
-	Decision Decision  `json:"decision"`
+	Time time.Time `json:"time"`
+	// Event is EventClose on a tunnel's closing entry, which repeats its attempt's fields.
+	Event    Event    `json:"event,omitempty"`
+	Protocol Protocol `json:"protocol"`
+	Host     string   `json:"host"`
+	Port     string   `json:"port"`
+	Decision Decision `json:"decision"`
 	// Enforced reports whether Decision was acted on; always false in monitor mode, where a "deny" is only observed, not blocked.
 	Enforced bool `json:"enforced"`
 	// Intercepted reports whether the tunnel was TLS-terminated for a credential or path rule host; not whether a secret
@@ -82,6 +102,14 @@ type Entry struct {
 	Error string `json:"error,omitempty"`
 	// UpstreamConnectMillis is how long a tunnel's upstream DNS lookup and connect took; omitted under 1ms.
 	UpstreamConnectMillis int64 `json:"upstream_connect_ms,omitempty"`
+	// DNSMillis is the DNS part of UpstreamConnectMillis.
+	DNSMillis int64 `json:"dns_ms,omitempty"`
+	// DurationMillis is how long a closed tunnel was open.
+	DurationMillis int64 `json:"duration_ms,omitempty"`
+	// BytesSent, BytesReceived and ClosedBy describe a closed plain tunnel.
+	BytesSent     int64    `json:"bytes_sent,omitempty"`
+	BytesReceived int64    `json:"bytes_received,omitempty"`
+	ClosedBy      ClosedBy `json:"closed_by,omitempty"`
 }
 
 // Logger writes each entry as a UTC JSON line to an optional file and as a slog "request" record. Concurrency-safe.
@@ -89,6 +117,22 @@ type Logger struct {
 	mutex   sync.Mutex
 	encoder *json.Encoder // nil when no JSON destination is configured
 	now     func() time.Time
+}
+
+// closed returns e as its tunnel's closing entry, open since start.
+func (e Entry) closed(start time.Time) Entry {
+	e.Event = EventClose
+	e.DurationMillis = time.Since(start).Milliseconds()
+	e.UpstreamConnectMillis = 0
+	e.DNSMillis = 0
+	return e
+}
+
+// closedByClient returns e as closed by the client with err.
+func (e Entry) closedByClient(err error) Entry {
+	e.Reason = ReasonClientClosed
+	e.Error = err.Error()
+	return e
 }
 
 // refused returns e denied for reason, enforced unless in monitor mode.
@@ -144,9 +188,17 @@ func DisplayHost(host string) string {
 	return host
 }
 
+// LoggedReady reports whether the proxy's text log output has its ready line.
+func LoggedReady(logs string) bool {
+	return strings.Contains(logs, "msg="+ReadyMessage+" ")
+}
+
 // requestRecord returns entry as an info "request" record stamped with its time, its flags only when set.
 func requestRecord(entry Entry) slog.Record {
 	r := slog.NewRecord(entry.Time, slog.LevelInfo, "request", 0)
+	if entry.Event != "" {
+		r.AddAttrs(slog.String("event", string(entry.Event)))
+	}
 	r.AddAttrs(
 		slog.String("proto", string(entry.Protocol)),
 		slog.String("host", entry.Host),
@@ -165,10 +217,30 @@ func requestRecord(entry Entry) slog.Record {
 	if entry.Reason != "" {
 		r.AddAttrs(slog.String("reason", string(entry.Reason)))
 	}
-	if entry.UpstreamConnectMillis > 0 {
-		r.AddAttrs(slog.Int64("upstream_connect_ms", entry.UpstreamConnectMillis))
-	}
+	r.AddAttrs(timingAttrs(entry)...)
 	return r
+}
+
+// timingAttrs returns entry's set timings and, for a closed tunnel, what it carried.
+func timingAttrs(entry Entry) []slog.Attr {
+	var attrs []slog.Attr
+	if entry.UpstreamConnectMillis > 0 {
+		attrs = append(attrs, slog.Int64("upstream_connect_ms", entry.UpstreamConnectMillis))
+	}
+	if entry.DNSMillis > 0 {
+		attrs = append(attrs, slog.Int64("dns_ms", entry.DNSMillis))
+	}
+	if entry.Event == EventClose {
+		attrs = append(attrs, slog.Int64("duration_ms", entry.DurationMillis))
+	}
+	if entry.ClosedBy != "" {
+		attrs = append(attrs,
+			slog.Int64("bytes_sent", entry.BytesSent),
+			slog.Int64("bytes_received", entry.BytesReceived),
+			slog.String("closed_by", string(entry.ClosedBy)),
+		)
+	}
+	return attrs
 }
 
 // httpErrorLog returns a std logger whose lines become slog errors, for net/http's ErrorLog.

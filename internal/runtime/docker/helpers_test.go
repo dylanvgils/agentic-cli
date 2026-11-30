@@ -504,11 +504,11 @@ func stubProxyDocker(t *testing.T, client *Client, running string, failSubcmds .
 	return func() []dockerCall { return calls }
 }
 
-// stubProxySettleTime sets client's proxy settle time to zero for the duration of the test.
-func stubProxySettleTime(t *testing.T, client *Client) {
+// stubProxyReadyTimeout sets client's proxy ready timeout to zero for the duration of the test.
+func stubProxyReadyTimeout(t *testing.T, client *Client) {
 	t.Helper()
 	orig := client.timing
-	client.timing.proxySettleTime = 0
+	client.timing.proxyReadyTimeout = 0
 	t.Cleanup(func() { client.timing = orig })
 }
 

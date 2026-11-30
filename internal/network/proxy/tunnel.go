@@ -20,6 +20,22 @@ type bufferedConn struct {
 	reader *bufio.Reader
 }
 
+// splicedBytes is what a tunnel carried and which side ended it.
+type splicedBytes struct {
+	sent     int64 // client to upstream
+	received int64 // upstream to client
+	closedBy ClosedBy
+}
+
+// closeEntry returns entry's closing entry for a tunnel open since start that carried b.
+func (b splicedBytes) closeEntry(entry Entry, start time.Time) Entry {
+	closed := entry.closed(start)
+	closed.BytesSent = b.sent
+	closed.BytesReceived = b.received
+	closed.ClosedBy = b.closedBy
+	return closed
+}
+
 // Read drains the buffered bytes, then reads the conn.
 func (c *bufferedConn) Read(p []byte) (int, error) {
 	if c.reader.Buffered() > 0 {
@@ -31,8 +47,7 @@ func (c *bufferedConn) Read(p []byte) (int, error) {
 // tunnel splices the CONNECT to entry's host once its TLS server name checks out.
 func (s *Server) tunnel(w http.ResponseWriter, r *http.Request, entry Entry) {
 	start := time.Now()
-	upstream, err := s.upstream.dialer.DialContext(s.upstreamContext(r, entry.Host), "tcp", net.JoinHostPort(entry.Host, entry.Port)) // NOSONAR - allowlisted host, address guard in the dialer
-	entry.UpstreamConnectMillis = time.Since(start).Milliseconds()
+	upstream, entry, err := s.dialUpstream(r, entry)
 	if err != nil {
 		s.refuseUpstream(w, entry, err)
 		return
@@ -45,15 +60,34 @@ func (s *Server) tunnel(w http.ResponseWriter, r *http.Request, entry Entry) {
 	}
 	defer func() { _ = client.Close() }()
 
-	hello, ok := s.checkServerName(client, entry)
+	hello, entry, ok := s.checkServerName(client, entry)
 	if !ok {
+		s.logger.Log(entry)
 		return
 	}
-	if _, err := upstream.Write(hello); err != nil {
+	if !s.forwardHello(upstream, hello, entry) {
 		return
 	}
 
-	splice(client, upstream)
+	carried := splice(client, upstream)
+	carried.sent += int64(len(hello))
+	s.logger.Log(carried.closeEntry(entry, start))
+}
+
+// dialUpstream connects to entry's host, adding the connect and DNS time to entry.
+func (s *Server) dialUpstream(r *http.Request, entry Entry) (net.Conn, Entry, error) {
+	ctx, timing := withDialTiming(s.upstreamContext(r, entry.Host))
+	conn, err := s.upstream.dialer.DialContext(ctx, "tcp", net.JoinHostPort(entry.Host, entry.Port)) // NOSONAR - allowlisted host, address guard in the dialer
+	entry.UpstreamConnectMillis = timing.elapsedMillis()
+	entry.DNSMillis = timing.dnsMillis()
+	return conn, entry, err
+}
+
+// forwardHello writes the ClientHello upstream, then logs entry, so a slow log doesn't delay the handshake.
+func (s *Server) forwardHello(upstream net.Conn, hello []byte, entry Entry) bool {
+	_, err := upstream.Write(hello)
+	s.logger.Log(entry)
+	return err == nil
 }
 
 // acceptTunnel hijacks the CONNECT and answers 200; on failure it logs and closes.
@@ -89,20 +123,25 @@ func hijack(w http.ResponseWriter) (net.Conn, error) {
 	return conn, nil
 }
 
-// splice copies bytes in both directions until either side closes.
-func splice(a, b net.Conn) {
-	done := make(chan struct{}, 2)
+// splice copies both ways until either side ends, then closes both.
+func splice(client, upstream net.Conn) splicedBytes {
+	var carried splicedBytes
+	done := make(chan ClosedBy, 2)
 
 	go func() {
-		_, _ = io.Copy(a, b)
-		done <- struct{}{}
+		carried.sent, _ = io.Copy(upstream, client)
+		done <- ClosedByClient
 	}()
 	go func() {
-		_, _ = io.Copy(b, a)
-		done <- struct{}{}
+		carried.received, _ = io.Copy(client, upstream)
+		done <- ClosedByUpstream
 	}()
 
+	carried.closedBy = <-done
+	_ = client.Close()
+	_ = upstream.Close()
 	<-done
+	return carried
 }
 
 // clientClosed reports whether a conn error outside a request means the client hung up.

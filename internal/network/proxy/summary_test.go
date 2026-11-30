@@ -96,6 +96,21 @@ func TestReadSummary(t *testing.T) {
 		assert.Equal(t, 3, summary.Attempts, "entries that repeat an attempt aren't counted")
 	})
 
+	t.Run("closing entries count as nothing", func(t *testing.T) {
+		// Arrange
+		path := writeAccessLog(t,
+			`{"host":"evil.com","decision":"deny"}`,
+			`{"event":"close","host":"evil.com","decision":"deny"}`,
+		)
+
+		// Act
+		summary := ReadSummary(path)
+
+		// Assert
+		assert.Equal(t, 1, summary.Denied.Count)
+		assert.Equal(t, 1, summary.Attempts)
+	})
+
 	t.Run("hosts are made safe to print", func(t *testing.T) {
 		// Arrange
 		path := writeAccessLog(t, `{"host":"evil\u202e.test","decision":"deny"}`)

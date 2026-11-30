@@ -42,8 +42,11 @@ func (s Summary) Flagged() bool {
 	return s.Denied.Count > 0 || s.Paths.Count > 0 || s.Refused.Count > 0 || s.Mismatched.Count > 0 || s.Missed.Count > 0
 }
 
-// add counts entry as an attempt unless it repeats one, and under its refusal kind.
+// add counts entry as an attempt unless it repeats one or closes a tunnel, and under its refusal kind.
 func (s *Summary) add(entry Entry) {
+	if entry.Event == EventClose {
+		return
+	}
 	if !entry.repeatsAttempt() {
 		s.Attempts++
 	}

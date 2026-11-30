@@ -88,7 +88,10 @@ The log still records the real `"decision"` (`"allow"` or `"deny"`), tagged `"en
 
 ### Access log
 
-Blocked hosts are printed at the end of the run. Every attempt is logged as JSON lines in `proxy.jsonl` in the run's [log dir](usage.md#data-directory). A tunnel's `"upstream_connect_ms"` is how long its upstream DNS lookup and connect took, to tell a slow upstream from a slow tool.
+Blocked hosts are printed at the end of the run. Every attempt is logged as JSON lines in `proxy.jsonl` in the run's [log dir](usage.md#data-directory). To tell a slow upstream from a slow tool:
+
+- `"upstream_connect_ms"`: a tunnel's upstream DNS lookup and connect time, `"dns_ms"` the lookup part.
+- `"event": "close"`: a tunnel's closing line, with `"duration_ms"`, and for an undecrypted tunnel `"bytes_sent"`, `"bytes_received"` and `"closed_by"` (`client` or `upstream`).
 
 Failed requests get a `"reason"`, with the cause in `"error"`:
 

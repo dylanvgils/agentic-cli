@@ -45,6 +45,11 @@ var hopHeaders = []string{
 	"Upgrade",
 }
 
+// flushWriter flushes each write, so streamed responses (SSE) aren't held back.
+type flushWriter struct {
+	w http.ResponseWriter
+}
+
 // Server is a forward proxy for allowlisted hosts that logs every attempt; monitor mode logs without blocking.
 type Server struct {
 	allow    *Allowlist
@@ -52,6 +57,15 @@ type Server struct {
 	monitor  bool
 	inject   *Injector // nil disables credential injection
 	upstream upstream
+}
+
+// Write writes p and flushes it.
+func (f flushWriter) Write(p []byte) (int, error) {
+	n, err := f.w.Write(p)
+	if err != nil {
+		return n, err
+	}
+	return n, http.NewResponseController(f.w).Flush()
 }
 
 // NewServer builds a Server enforcing allow unless monitor; a nil inject disables injection.
@@ -85,16 +99,9 @@ func (s *Server) handleConnect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// A plain tunnel hides the path, so a path rule host only passes one in monitor mode
-	if s.allow.pathRestricted(host) {
-		blocked := s.markPathBlocked(entry)
-		if blocked.Enforced {
-			s.refusePath(w, blocked)
-			return
-		}
-		s.logger.Log(blocked)
+	if !s.passTunnelPath(w, entry) {
+		return
 	}
-
 	s.tunnel(w, r, entry)
 }
 
@@ -205,9 +212,7 @@ func (s *Server) failProxy(w http.ResponseWriter, entry Entry, err error) {
 
 // logClientClosed logs entry as closed by the client with err.
 func (s *Server) logClientClosed(entry Entry, err error) {
-	entry.Reason = ReasonClientClosed
-	entry.Error = err.Error()
-	s.logger.Log(entry)
+	s.logger.Log(entry.closedByClient(err))
 }
 
 // copyResponse writes resp's status, end-to-end headers and body to w.
@@ -219,7 +224,7 @@ func copyResponse(w http.ResponseWriter, resp *http.Response) {
 		}
 	}
 	w.WriteHeader(resp.StatusCode)
-	_, _ = io.Copy(w, resp.Body)
+	_, _ = io.Copy(flushWriter{w}, resp.Body)
 }
 
 // removeHopHeaders drops hop-by-hop headers, including the ones Connection names.
