@@ -47,7 +47,7 @@ agentic run --dry-run --proxy claude       # print the docker or msb commands, s
 
 - [Proxy integrations](egress-proxy.md#tools-that-ignore-proxy-env-vars): Maven runs without the proxy.
 - [CA trust](credential-injection.md#how-it-works): TLS to credential and path-limited hosts fails.
-- With [agentic-proxy in a VM](egress-proxy.md#agentic-proxy) and `--dind`: inner containers get no proxy.
+- With [agentic-proxy in a VM](egress-proxy.md#with-microsandbox) and `--dind`: inner containers get no proxy.
 - [`[run.args]`](config.md#runargs) are left out.
 
 ## Global flags

@@ -1,6 +1,6 @@
 # Environment instructions
 
-Each run writes a block into the tool's own global instructions file that tells the model about its environment, so it doesn't waste turns on things that fail. The block says the project's own `CLAUDE.md`/`AGENTS.md` wins on conflicts. Configure it with [`[run.instructions]`](config.md#runinstructions).
+Each run writes a block into the tool's global instructions file that tells the model about its sandbox, so it doesn't waste turns on things that fail. The project's own `CLAUDE.md`/`AGENTS.md` wins on conflicts. Configure it with [`[run.instructions]`](config.md#runinstructions).
 
 | Tool        | File                                 |
 | ----------- | ------------------------------------ |
@@ -29,6 +29,6 @@ It takes the same `--proxy`, `--dind`, `--port`, `--runtime` and limit flags as 
 
 ## How the file is handled
 
-The rest of the file is left alone, including notes the tool saves there itself, even with `enabled = false`. Each run works on a private copy of the file, so concurrent runs don't affect each other. Changes made during the run are copied back when the tool exits, or by the [watchdog](security-model.md#leftover-risk) if agentic is killed.
-
-The file must be a regular file: agentic refuses a symlink there, since the tool can write that directory and could otherwise redirect the copy-back to any host file. Reads and writes also stay inside `$AGENTIC_HOME/tools`.
+- The rest of the file is left alone, including notes the tool saves there, even with `enabled = false`.
+- Each run works on a private copy and copies changes back when the tool exits (or the [watchdog](security-model.md#leftover-risk) does), so concurrent runs don't clash.
+- The file must be a regular file inside `$AGENTIC_HOME/tools`; a symlink is refused.

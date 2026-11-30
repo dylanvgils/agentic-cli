@@ -71,54 +71,24 @@ Add a `#:schema` comment on the first line to get validation and autocomplete fr
 
 ### `[build]`
 
-Applied by `agentic build`. See [Images](images.md) for what each setting does to the image, and what `agentic update` keeps.
+Applied by `agentic build`. See [Images](images.md) for what each does.
 
 | Key               | Type           | Description                                                                 | CLI flag                  |
 | ----------------- | -------------- | --------------------------------------------------------------------------- | ------------------------- |
 | `bases`           | list           | Extra runtime layers (e.g. `["java", "dotnet"]`)                            | `--base` / `--base-exact` |
 | `apt_packages`    | list           | Extra Debian packages                                                       | `--apt` / `--apt-exact`   |
-| `aqua_packages`   | list           | CLI tools from the aqua registry. See [below](#aqua-packages).              | -                         |
+| `aqua_packages`   | list           | CLI tools from the aqua registry, as `<owner>/<name>@<version>`             | -                         |
 | `versions`        | table          | `[build.versions]` pins for `node`, `java`, `dotnet`, `go` or `docker`      | `--<layer>`               |
 | `custom_installs` | list of tables | Tools installed with shell commands. See below.                             | -                         |
 
-### aqua packages
-
-Installs CLI tools from the [aqua registry](https://github.com/aquaproj/aqua-registry), pinned as `<owner>/<name>@<version>`.
-
-```toml
-[build]
-aqua_packages = [
-  "golangci/golangci-lint@v2.15.0",
-  "helm/helm@v3.19.0",
-]
-```
-
-- Verified by whatever the registry entry declares (checksums, attestations, cosign, SLSA). An entry declaring none installs unverified.
-- Only the binaries are copied to `/usr/local/bin`. A tool that needs extra files needs `custom_installs`.
-- Installed before `custom_installs`, so those can use them.
-- The build needs access to GitHub.
-
 ### `[[build.custom_installs]]`
 
-Installs a tool that isn't available through apt (e.g. `helm`, `golangci-lint`).
+Shell commands that install a tool. See [Extra packages and tools](images.md#extra-packages-and-tools).
 
 | Key    | Type   | Description                                                                                        |
 | ------ | ------ | -------------------------------------------------------------------------------------------------- |
 | `name` | string | Identifier, must match `^[a-zA-Z0-9._-]+$` and be unique across all merged files. Shown in the generated `RUN` and in `agentic config`. |
-| `run`  | list   | Shell commands, each its own `RUN` layer, run as-is. No sandboxing, checksum or allowlist: the same trust level as a Dockerfile in the repo. |
-
-```toml
-[[build.custom_installs]]
-name = "helm"
-run = [
-  "curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 -o /tmp/get-helm.sh",
-  "bash /tmp/get-helm.sh",
-]
-```
-
-- These run after the `bases` layers and before the tool install, so they can use any requested runtime (e.g. `go install` with `--base go`).
-- Commands run as root. Install into `/usr/local/bin` or `/opt`, not `$HOME`, because the container user can't use root-owned files in its home.
-- There's no CLI flag for this setting. Editing `run` rebuilds that layer on the next `agentic build`.
+| `run`  | list   | Shell commands, each its own `RUN` layer, run as root as-is.                                       |
 
 ### `[run]`
 
@@ -197,17 +167,7 @@ See [Path rules](egress-proxy.md#path-rules) for the pattern syntax and what's r
 | `openai`    | `api.openai.com`: `Authorization`                                                             | `OPENAI_API_KEY`           |
 | `github`    | `api.github.com`, `github.com`, `api.githubcopilot.com`, `api.{individual,business,enterprise}.githubcopilot.com`: `Authorization` | `GITHUB_TOKEN`, `GH_TOKEN` |
 
-```toml
-[[run.proxy.credentials]]
-preset = "anthropic"
-secret = "~/.secrets/anthropic_key"
-
-[[run.proxy.credentials]]
-hosts = ["api.example.com"]
-header = "Authorization"
-env = ["EXAMPLE_TOKEN"]
-secret = "~/.secrets/example_token"
-```
+See [Credential injection](credential-injection.md) for usage.
 
 ### `[run.dind]`
 
