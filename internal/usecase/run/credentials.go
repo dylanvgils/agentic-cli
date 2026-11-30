@@ -86,32 +86,36 @@ func sandboxCredentials(resolved []credentials.Resolved) []sandbox.Credential {
 	return creds
 }
 
-// checkCredentialEnv refuses env entries for the proxy trust vars, and c's credential env names agentic manages or env
-// sets, since a forwarded host value would leak the real secret, and host env names such as GH_HOST.
+// checkCredentialEnv refuses env entries agentic or c's credentials set, since a forwarded host value would leak the real
+// secret, and credential env names agentic manages.
 func checkCredentialEnv(c runConfig, env []string) error {
-	if i := slices.IndexFunc(env, func(entry string) bool { return isProxyTrustEnvName(envKey(entry)) }); i >= 0 {
-		return fmt.Errorf("--env: %q is set by agentic when proxy credentials are configured", envKey(env[i]))
-	}
-
-	var hostEnvNames []string
-	for _, r := range c.Egress.Credentials {
-		for _, entry := range r.HostEnv {
-			name := envKey(entry)
-			hostEnvNames = append(hostEnvNames, name)
-			if slices.ContainsFunc(env, func(entry string) bool { return envKey(entry) == name }) {
-				return fmt.Errorf("--env: %q is set by a proxy credential's host and cannot be overridden", name)
-			}
-		}
+	hostEnv := hostEnvNames(c.Egress.Credentials)
+	if err := checkEnvOverrides(env, hostEnv); err != nil {
+		return err
 	}
 
 	for _, r := range c.Egress.Credentials {
 		for _, name := range r.Env {
-			if isReservedEnvName(name, true, c.Dind.Enabled, c.Egress.Integrations) || isProxyTrustEnvName(name) || slices.Contains(hostEnvNames, name) {
+			if isReservedEnvName(name, true, c.Dind.Enabled, c.Egress.Integrations) || isProxyTrustEnvName(name) || slices.Contains(hostEnv, name) {
 				return fmt.Errorf("credential env %q is managed by agentic", name)
 			}
 			if slices.ContainsFunc(env, func(entry string) bool { return envKey(entry) == name }) {
 				return fmt.Errorf("--env: %q is set by a proxy credential and cannot be overridden", name)
 			}
+		}
+	}
+	return nil
+}
+
+// checkEnvOverrides refuses env entries for the proxy trust vars or hostEnv names.
+func checkEnvOverrides(env, hostEnv []string) error {
+	for _, entry := range env {
+		name := envKey(entry)
+		if isProxyTrustEnvName(name) {
+			return fmt.Errorf("--env: %q is set by agentic when proxy credentials are configured", name)
+		}
+		if slices.Contains(hostEnv, name) {
+			return fmt.Errorf("--env: %q is set by a proxy credential's host and cannot be overridden", name)
 		}
 	}
 	return nil
@@ -135,6 +139,17 @@ func checkCredentialPaths(resolved []credentials.Resolved, mounts mountSet) erro
 	}
 
 	return nil
+}
+
+// hostEnvNames returns the env names creds' hosts set, e.g. GH_HOST.
+func hostEnvNames(creds []credentials.Resolved) []string {
+	var names []string
+	for _, r := range creds {
+		for _, entry := range r.HostEnv {
+			names = append(names, envKey(entry))
+		}
+	}
+	return names
 }
 
 // envKey returns the name part of a KEY=VALUE or bare KEY entry.

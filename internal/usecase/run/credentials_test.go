@@ -238,22 +238,26 @@ func Test_checkCredentialEnv(t *testing.T) {
 	t.Run("refuses a host env name only with a host entry", func(t *testing.T) {
 		for _, tc := range []struct {
 			name    string
-			envName string
+			credEnv []string
 			env     []string
 			want    string
 		}{
-			{name: "env with a value", env: []string{"GH_HOST=other.ghe.com"}, want: `--env: "GH_HOST" is set by a proxy credential's host and cannot be overridden`},
-			{name: "bare env name", env: []string{"GH_HOST"}, want: `--env: "GH_HOST" is set by a proxy credential's host and cannot be overridden`},
-			{name: "credential env name", envName: "GH_HOST", want: `credential env "GH_HOST" is managed by agentic`},
+			{
+				name:    "env entry",
+				credEnv: []string{"GITHUB_TOKEN"},
+				env:     []string{"GH_HOST=other.ghe.com"},
+				want:    `--env: "GH_HOST" is set by a proxy credential's host and cannot be overridden`,
+			},
+			{
+				name:    "credential env name",
+				credEnv: []string{"GITHUB_TOKEN", "GH_HOST"},
+				want:    `credential env "GH_HOST" is managed by agentic`,
+			},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				// Arrange
-				env := []string{"GITHUB_TOKEN"}
-				if tc.envName != "" {
-					env = append(env, tc.envName)
-				}
-				without := runConfig{Egress: egressConfig{Credentials: []credentials.Resolved{{Env: env}}}}
-				with := runConfig{Egress: egressConfig{Credentials: []credentials.Resolved{{Env: env, HostEnv: []string{"GH_HOST=acme.ghe.com"}}}}}
+				without := runConfig{Egress: egressConfig{Credentials: []credentials.Resolved{{Env: tc.credEnv}}}}
+				with := runConfig{Egress: egressConfig{Credentials: []credentials.Resolved{{Env: tc.credEnv, HostEnv: []string{"GH_HOST=acme.ghe.com"}}}}}
 
 				// Act
 				withoutErr := checkCredentialEnv(without, tc.env)

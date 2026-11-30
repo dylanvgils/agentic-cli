@@ -238,20 +238,16 @@ func buildPortArgs(rs sandbox.RunSpec) []string {
 func buildCredentialArgs(rs sandbox.RunSpec) []string {
 	var args []string
 	for _, cred := range rs.Credentials {
-		headers := make([]string, len(cred.Headers))
-		for i, header := range cred.Headers {
-			headers[i] = strings.ToLower(header)
-		}
-
-		spec := cred.Name + ":headers=[" + strings.Join(headers, ",") + "]@" + strings.Join(cred.Hosts, ",")
+		headers := strings.Join(cred.Headers, ",")
+		spec := cred.Name + ":headers=[" + strings.ToLower(headers) + "]@" + strings.Join(cred.Hosts, ",")
 		args = append(args, arg("secret", spec))
 
+		env := make([]string, 0, len(cred.Aliases)+len(cred.HostEnv))
 		for _, alias := range cred.Aliases {
-			args = append(args, arg("env", alias+"="+placeholderPrefix+cred.Name))
+			env = append(env, alias+"="+placeholderPrefix+cred.Name)
 		}
-		for _, entry := range cred.HostEnv {
-			args = append(args, arg("env", entry))
-		}
+		env = append(env, cred.HostEnv...)
+		args = append(args, sandbox.RepeatArg("env", env)...)
 	}
 	return args
 }

@@ -112,6 +112,18 @@ func TestResolve(t *testing.T) {
 		}
 	})
 
+	t.Run("invalid tenant host is rejected", func(t *testing.T) {
+		for _, host := range []string{"https://acme.tenant.test", "acme.tenant.test:443", "*.tenant.test", "a.b.tenant.test", "tenant.test", "ACME.tenant.test", "acme.example.test"} {
+			t.Run(host, func(t *testing.T) {
+				// Act
+				_, err := Resolve([]agenticrc.Credential{{Preset: "tenanted", Host: host, Secret: secret}})
+
+				// Assert
+				assert.EqualError(t, err, `credential 1 (preset tenanted): host "`+host+`" must be <tenant>.tenant.test: lowercase, without scheme, port, path or wildcard`)
+			})
+		}
+	})
+
 	t.Run("host claimed by two entries is rejected", func(t *testing.T) {
 		// Arrange
 		entries := []agenticrc.Credential{
