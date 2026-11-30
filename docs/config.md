@@ -188,8 +188,8 @@ See [Path rules](egress-proxy.md#path-rules) for how patterns match and what's r
 | `preset` | string | `anthropic`, `openai` or `github`. Can't be combined with `hosts` or `header`.                           |
 | `hosts`  | list   | Exact hostnames or IPs, no wildcards. Required without `preset`. A host may appear in only one entry.    |
 | `header` | string | Header the tool sends the placeholder in, e.g. `"Authorization"`. Required without `preset`. Hop-by-hop, `Host` and `Content-Length` are refused. |
-| `host`   | string | `ghe.com` tenant, e.g. `"acme.ghe.com"`. Only with `preset = "github"`, one per config. |
-| `env`    | list   | Tool env vars set to the placeholder. Required without `preset`; replaces a preset's own list. A name may appear in only one entry. |
+| `host`   | string | `ghe.com` tenant, e.g. `"acme.ghe.com"`. Only with `preset = "github"`. One tenant per config, as each sets `GH_HOST`. |
+| `env`    | list   | Tool env vars set to the placeholder. Required without `preset`; replaces a preset's own list. A name may appear in only one entry: for a tenant, use `preset = "github"` with `host` rather than a custom entry repeating `GH_TOKEN`. |
 | `secret` | string | Required. Host file with the secret: an absolute path, or one starting with `~`/`$HOME`. One line, at most 64 KiB. Other sources (`keychain:`) are reserved. |
 
 | Preset      | Hosts and header                                                                              | Env                        |

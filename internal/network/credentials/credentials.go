@@ -50,7 +50,7 @@ func Resolve(entries []agenticrc.Credential) ([]Resolved, error) {
 	}
 
 	if err := checkEnv(env, hostEnv); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("credentials: %w", err)
 	}
 	if err := proxy.ValidateCredentials(all); err != nil {
 		return nil, fmt.Errorf("credentials: %w", err)
@@ -70,7 +70,10 @@ func Check(entries []agenticrc.Credential) error {
 		env = append(env, e.env...)
 		hostEnv = append(hostEnv, e.hostEnv...)
 	}
-	return checkEnv(env, hostEnv)
+	if err := checkEnv(env, hostEnv); err != nil {
+		return fmt.Errorf("credentials: %w", err)
+	}
+	return nil
 }
 
 // Hosts returns the hosts entries cover without reading any secret; an entry with an unknown preset is skipped.
@@ -180,7 +183,7 @@ func checkEnv(env, hostEnv []string) error {
 	placeholderEnv := make(map[string]bool)
 	for _, name := range env {
 		if placeholderEnv[name] {
-			return fmt.Errorf("credentials set %s more than once", name)
+			return fmt.Errorf("%s is set by more than one entry", name)
 		}
 		placeholderEnv[name] = true
 	}
@@ -189,7 +192,7 @@ func checkEnv(env, hostEnv []string) error {
 	for _, entry := range hostEnv {
 		name, value, _ := strings.Cut(entry, "=")
 		if other, ok := seen[name]; ok && other != value {
-			return fmt.Errorf("credentials set %s to both %s and %s", name, other, value)
+			return fmt.Errorf("%s is set to both %s and %s", name, other, value)
 		}
 		seen[name] = value
 	}

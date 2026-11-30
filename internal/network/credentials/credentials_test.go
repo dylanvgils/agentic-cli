@@ -166,7 +166,7 @@ func TestResolve(t *testing.T) {
 		checkErr := Check(entries)
 
 		// Assert
-		want := "credentials set TENANT_HOST to both acme.tenant.test and other.tenant.test"
+		want := "credentials: TENANT_HOST is set to both acme.tenant.test and other.tenant.test"
 		require.EqualError(t, resolveErr, want)
 		assert.EqualError(t, checkErr, want)
 	})
@@ -183,7 +183,7 @@ func TestResolve(t *testing.T) {
 		checkErr := Check(entries)
 
 		// Assert
-		want := "credentials set TENANT_TOKEN more than once"
+		want := "credentials: TENANT_TOKEN is set by more than one entry"
 		require.EqualError(t, resolveErr, want)
 		assert.EqualError(t, checkErr, want)
 	})
