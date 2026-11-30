@@ -44,8 +44,8 @@ type timing struct {
 	dindRunDirGrace time.Duration
 	// sidecarOrphanGrace spares a starting run's sidecars; must outlast dindReadyTimeout.
 	sidecarOrphanGrace time.Duration
-	// proxySettleTime is how long a credentialed proxy must keep running to count as started.
-	proxySettleTime   time.Duration
+	// proxyReadyTimeout is how long a decrypting proxy gets to log its ready line; still running after it counts as started.
+	proxyReadyTimeout time.Duration
 	proxyPollInterval time.Duration
 }
 
@@ -196,7 +196,7 @@ func defaultTiming() timing {
 		dindProgressInterval: 15 * time.Second,
 		dindRunDirGrace:      10 * time.Minute,
 		sidecarOrphanGrace:   5 * time.Minute,
-		proxySettleTime:      500 * time.Millisecond,
+		proxyReadyTimeout:    500 * time.Millisecond,
 		proxyPollInterval:    50 * time.Millisecond,
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -100,9 +101,14 @@ func Run(cfg Config) error {
 		return err
 	}
 
+	listener, err := net.Listen("tcp", cfg.Addr)
+	if err != nil {
+		return err
+	}
+	slog.Info(ReadyMessage, "addr", listener.Addr().String())
+
 	httpServer := newHTTPServer(handler)
-	httpServer.Addr = cfg.Addr
-	return httpServer.ListenAndServe()
+	return httpServer.Serve(listener)
 }
 
 // openLog opens the JSON-lines log file; an empty path means no file (entries are still logged).

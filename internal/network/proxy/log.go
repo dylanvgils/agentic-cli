@@ -7,12 +7,16 @@ import (
 	"log"
 	"log/slog"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
 
 // LogFileName is the access log's name in its run's log dir.
 const LogFileName = "proxy.jsonl"
+
+// ReadyMessage is the message the proxy logs once it is listening.
+const ReadyMessage = "listening"
 
 const (
 	DecisionAllow Decision = "allow"
@@ -182,6 +186,11 @@ func DisplayHost(host string) string {
 		}
 	}
 	return host
+}
+
+// LoggedReady reports whether the proxy's text log output has its ready line.
+func LoggedReady(logs string) bool {
+	return strings.Contains(logs, "msg="+ReadyMessage+" ")
 }
 
 // requestRecord returns entry as an info "request" record stamped with its time, its flags only when set.

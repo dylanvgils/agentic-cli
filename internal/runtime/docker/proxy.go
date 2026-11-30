@@ -329,15 +329,19 @@ func (h proxyHandle) boot() (caPEM []byte, err error) {
 	return caPEM, nil
 }
 
-// checkStarted fails if a decrypting proxy exits within proxySettleTime, e.g. on a CA, credentials or path rules it can't
-// load; only those add a startup step that fails on bad input, so other runs skip the wait.
+// checkStarted fails if a decrypting proxy exits before it logs its ready line, e.g. on a CA, credentials or path rules
+// it can't load; only those add a startup step that fails on bad input, so other runs skip the check. One still running
+// at proxyReadyTimeout passes, as its logs may be unreadable (log driver none).
 func (h proxyHandle) checkStarted() error {
 	if !h.decrypts() {
 		return nil
 	}
 
-	deadline := time.Now().Add(h.client.timing.proxySettleTime)
+	deadline := time.Now().Add(h.client.timing.proxyReadyTimeout)
 	for {
+		if logs, err := h.client.run("logs", h.container); err == nil && proxy.LoggedReady(logs) {
+			return nil
+		}
 		out, err := h.client.run("inspect", arg("format", "{{.State.Running}}"), h.container)
 		if err != nil || strings.TrimSpace(out) != "true" {
 			logs, _ := h.client.run("logs", arg("tail", "20"), h.container)

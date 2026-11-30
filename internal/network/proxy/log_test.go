@@ -265,3 +265,23 @@ func Test_timingAttrs(t *testing.T) {
 		})
 	}
 }
+
+func TestLoggedReady(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		logs string
+		want bool
+	}{
+		{name: "ready line", logs: "level=WARN msg=other\nlevel=INFO msg=listening addr=[::]:3128\n", want: true},
+		{name: "other lines only", logs: "level=ERROR msg=\"load proxy CA: bad key\"\n"},
+		{name: "no logs"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			got := LoggedReady(tc.logs)
+
+			// Assert
+			assert.Equal(t, tc.want, got)
+		})
+	}
+}
