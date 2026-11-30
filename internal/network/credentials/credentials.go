@@ -11,7 +11,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
-// tenantLabel matches the one lowercase DNS label a tenant host has below its domain.
+// tenantLabel matches a tenant host's own lowercase DNS label.
 var tenantLabel = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?$`)
 
 // Resolved is one config entry with its secret read.
@@ -20,7 +20,7 @@ type Resolved struct {
 	Headers []string
 	// Env lists the tool env vars that carry the placeholder
 	Env []string
-	// HostEnv is plain KEY=VALUE tool env the entry sets, e.g. GH_HOST for a tenant host
+	// HostEnv is plain KEY=VALUE tool env, e.g. GH_HOST
 	HostEnv []string
 	// Secret is the raw value; never log or print it
 	Secret string
@@ -135,7 +135,7 @@ func resolveEntry(entry agenticrc.Credential) (Resolved, error) {
 }
 
 // expand returns the entry's hosts, headers and env, from its preset or its own fields; an explicit env
-// replaces a preset's, and a host replaces a preset's hosts with its tenant's.
+// replaces a preset's, and a host its hosts.
 func expand(entry agenticrc.Credential) (preset, error) {
 	if entry.Preset == "" {
 		if entry.Host != "" {
@@ -161,7 +161,7 @@ func expand(entry agenticrc.Credential) (preset, error) {
 	return withTenant(p, entry.Host)
 }
 
-// withTenant returns p with its hosts replaced by its tenant's for host, and the tenant env set to host.
+// withTenant returns p with host's tenant hosts and env.
 func withTenant(p preset, host string) (preset, error) {
 	t := p.tenant
 	label, ok := strings.CutSuffix(host, "."+t.domain)
@@ -178,7 +178,7 @@ func withTenant(p preset, host string) (preset, error) {
 	return p, nil
 }
 
-// checkHostEnv refuses hostEnv setting one name to different values, e.g. two tenants' GH_HOST.
+// checkHostEnv refuses one name set to two values, e.g. two tenants' GH_HOST.
 func checkHostEnv(hostEnv []string) error {
 	seen := make(map[string]string)
 	for _, entry := range hostEnv {

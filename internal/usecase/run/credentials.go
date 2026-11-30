@@ -87,8 +87,7 @@ func sandboxCredentials(resolved []credentials.Resolved) []sandbox.Credential {
 }
 
 // checkCredentialEnv refuses env entries for the proxy trust vars, and c's credential env names agentic manages or env
-// sets, since a forwarded host value would leak the real secret. Names a credential's host sets, e.g. GH_HOST, are
-// refused in env and as credential env.
+// sets, since a forwarded host value would leak the real secret, and host env names such as GH_HOST.
 func checkCredentialEnv(c runConfig, env []string) error {
 	if i := slices.IndexFunc(env, func(entry string) bool { return isProxyTrustEnvName(envKey(entry)) }); i >= 0 {
 		return fmt.Errorf("--env: %q is set by agentic when proxy credentials are configured", envKey(env[i]))

@@ -56,7 +56,7 @@ type proxyHandle struct {
 	monitor     bool
 	credentials []proxy.Credential
 	rules       []proxy.Rule
-	// credentialEnv sets each credential's env vars to its placeholder in the tool, plus its host env
+	// credentialEnv is the tool's placeholder and host env
 	credentialEnv []string
 	// integrationEnv is the proxy integrations' env
 	integrationEnv []string

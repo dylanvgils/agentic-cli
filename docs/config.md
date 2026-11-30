@@ -188,7 +188,7 @@ See [Path rules](egress-proxy.md#path-rules) for how patterns match and what's r
 | `preset` | string | `anthropic`, `openai` or `github`. Can't be combined with `hosts` or `header`.                           |
 | `hosts`  | list   | Exact hostnames or IPs, no wildcards. Required without `preset`. A host may appear in only one entry.    |
 | `header` | string | Header the tool sends the placeholder in, e.g. `"Authorization"`. Required without `preset`. Hop-by-hop, `Host` and `Content-Length` are refused. |
-| `host`   | string | GHE.com data-residency tenant, e.g. `"acme.ghe.com"`. Only with `preset = "github"`: replaces its hosts with the tenant's and sets `GH_HOST`. One tenant per config. |
+| `host`   | string | `ghe.com` tenant, e.g. `"acme.ghe.com"`. Only with `preset = "github"`, one per config. |
 | `env`    | list   | Tool env vars set to the placeholder. Required without `preset`; replaces a preset's own list.          |
 | `secret` | string | Required. Host file with the secret: an absolute path, or one starting with `~`/`$HOME`. One line, at most 64 KiB. Other sources (`keychain:`) are reserved. |
 
@@ -204,7 +204,7 @@ See [Path rules](egress-proxy.md#path-rules) for how patterns match and what's r
 preset = "anthropic"
 secret = "~/.secrets/anthropic_key"
 
-# GHE.com tenant: covers acme.ghe.com, api.acme.ghe.com and copilot-api.acme.ghe.com, sets GH_HOST=acme.ghe.com
+# ghe.com tenant
 [[run.proxy.credentials]]
 preset = "github"
 host = "acme.ghe.com"

@@ -200,7 +200,7 @@
                   "host": {
                     "type": "string",
                     "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?\\.ghe\\.com$",
-                    "description": "GHE.com data-residency tenant, e.g. \"acme.ghe.com\". Only with preset github: covers the tenant's hosts instead of github.com's and sets GH_HOST."
+                    "description": "ghe.com tenant, e.g. \"acme.ghe.com\". Only with preset github; sets GH_HOST."
                   },
                   "env": {
                     "type": "array",

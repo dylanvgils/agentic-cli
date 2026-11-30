@@ -1,6 +1,6 @@
 package credentials
 
-// tenantHost is replaced by an entry's host in a tenant's host templates.
+// tenantHost is replaced by an entry's host.
 const tenantHost = "{host}"
 
 // presets maps a preset name to the hosts, headers and placeholder env it expands to.
@@ -19,8 +19,7 @@ var presets = map[string]preset{
 		hosts: []string{
 			"api.github.com",
 			"github.com",
-			// Copilot API and remote GitHub MCP server, so Copilot's requests with its /login token pass the allowlist;
-			// injection doesn't authenticate Copilot (github/copilot-cli#2431)
+			// Copilot API and remote GitHub MCP server, which Copilot sends the GitHub token to directly
 			"api.githubcopilot.com",
 			"api.individual.githubcopilot.com",
 			"api.business.githubcopilot.com",
@@ -45,18 +44,18 @@ type preset struct {
 	hosts   []string
 	headers []string
 	env     []string
-	// tenant, when set, lets an entry's host replace hosts with the tenant's
+	// tenant, when set, lets an entry set host
 	tenant *tenant
-	// hostEnv is the plain KEY=VALUE tool env expand sets for an entry's host
+	// hostEnv is plain KEY=VALUE tool env for an entry's host
 	hostEnv []string
 }
 
-// tenant is a preset's dedicated-domain variant, e.g. GHE.com data residency.
+// tenant is a preset's per-tenant domain, e.g. ghe.com.
 type tenant struct {
 	// domain is what a host must be one label below
 	domain string
 	// hosts are templates with tenantHost
 	hosts []string
-	// env is set to the host in the tool
+	// env is set to the host
 	env string
 }

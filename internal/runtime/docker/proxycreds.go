@@ -124,7 +124,7 @@ func tarFiles(dir string, files []archiveFile, uid, gid int) ([]byte, error) {
 }
 
 // proxyCredentials gives each credential a random placeholder for this run and returns the proxy's credentials plus the
-// tool env setting each credential's env vars to its placeholder, and its plain host env.
+// tool env setting each credential's env vars to its placeholder, plus its host env.
 func proxyCredentials(creds []sandbox.Credential) ([]proxy.Credential, []string, error) {
 	var proxyCreds []proxy.Credential
 	var env []string

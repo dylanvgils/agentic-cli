@@ -32,17 +32,7 @@ With the [microsandbox runtime](microsandbox.md), msb swaps the secret in itself
 
 - **git**: git over HTTPS sends no credentials, as no git credential helper is set. The `github` preset covers API calls only.
 - **Static keys only**: OAuth logins (Claude subscription, Copilot device flow) keep their token in the tool home. Setting a key's env var (e.g. `ANTHROPIC_API_KEY`) switches the tool to API-key auth.
-- **Copilot**: injection doesn't authenticate Copilot CLI, on github.com or GHE.com, on either runtime. Copilot checks `COPILOT_GITHUB_TOKEN`, `GH_TOKEN` and `GITHUB_TOKEN` itself and ignores a value that doesn't look like a real token, without sending a request ([copilot-cli#2431](https://github.com/github/copilot-cli/issues/2431)). It falls back to its stored `/login` token. Either:
-  - Type `/login` in the tool. For a GHE.com tenant, pick "GitHub Enterprise Cloud with data residency".
-  - Forward a real fine-grained PAT with [`env`](usage.md#environment-variables), and no credentials entry listing that name:
-
-    ```toml
-    [run]
-    env = ["COPILOT_GITHUB_TOKEN", "COPILOT_GH_HOST=acme.ghe.com"]
-    ```
-
-  The `github` preset still lists the Copilot hosts, so Copilot's requests with its own token pass the allowlist.
-- **GHE.com**: set [`host`](config.md#runproxycredentials) on the `github` preset for a data-residency tenant. It covers `gh` and API calls on the tenant and sets `GH_HOST`.
+- **Copilot**: the `github` preset also covers the Copilot API hosts, including the remote GitHub MCP server. With [`host`](config.md#runproxycredentials), it covers the tenant's instead.
 - **Headers only**: a tool that sends the key in the URL or body, or signs requests with it (e.g. AWS SigV4), can't use a placeholder.
 - **Use, not theft**: the agent can't read the key, but it can still make authenticated requests to the key's hosts during the run. `allowed_paths` can limit that to some paths, though a path like GitHub's `/graphql` reaches everything, so a token the provider scopes stays the stronger limit.
 - **Echoed keys**: the proxy swaps the key back to the placeholder in response headers and trailers, also in the Basic-encoded form git sends, but not in bodies. A credential host that echoes the request in its body hands the key to the tool.
