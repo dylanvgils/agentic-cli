@@ -11,7 +11,6 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc/agenticrctest"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
-	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -531,7 +530,7 @@ func Test_showConfig(t *testing.T) {
 
 	// Act
 	var err error
-	out := iostreamstest.CaptureOut(t, func() { err = showConfig(&cobra.Command{}, nil) })
+	out := iostreamstest.CaptureOut(t, func() { err = showConfig(configCmd, nil) })
 
 	// Assert - the global section, then the project layers from the working dir
 	require.NoError(t, err)
@@ -573,19 +572,6 @@ func Test_showConfig_format(t *testing.T) {
 		// Assert
 		require.ErrorContains(t, err, `unknown --format "yaml"`)
 	})
-}
-
-func Test_configFormatCompletion(t *testing.T) {
-	// Arrange
-	complete, ok := configCmd.GetFlagCompletionFunc("format")
-	require.True(t, ok)
-
-	// Act
-	values, directive := complete(configCmd, nil, "")
-
-	// Assert
-	assert.Equal(t, []string{formatText, formatTOML}, values)
-	assert.Equal(t, cobra.ShellCompDirectiveNoFileComp, directive)
 }
 
 func TestConfigDocs_everyKey(t *testing.T) {

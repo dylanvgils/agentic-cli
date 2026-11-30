@@ -97,6 +97,11 @@ func proxyBackendsFunc(_ *cobra.Command, _ []string, _ string) ([]string, cobra.
 	return []string{agenticrc.BackendNative, agenticrc.BackendAgentic}, cobra.ShellCompDirectiveNoFileComp
 }
 
+// configFormatsFunc completes config --format with the output formats.
+func configFormatsFunc(_ *cobra.Command, _ []string, _ string) ([]string, cobra.ShellCompDirective) {
+	return []string{formatText, formatTOML}, cobra.ShellCompDirectiveNoFileComp
+}
+
 // runtimesFunc completes --runtime with every runtime's name.
 func runtimesFunc(_ *cobra.Command, _ []string, _ string) ([]string, cobra.ShellCompDirective) {
 	names := make([]string, len(sandbox.Runtimes))

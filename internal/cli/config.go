@@ -3,7 +3,6 @@ package cli
 import (
 	"fmt"
 	"maps"
-	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -30,8 +29,6 @@ With --format toml, print only the merged .agenticrc.toml layers as one standalo
 	Args: cobra.NoArgs,
 	RunE: showConfig,
 }
-
-var configFormat string
 
 // entry is one shown value and its source: a layer path, or "" for a default.
 type entry struct {
@@ -62,29 +59,29 @@ func (f field) value() string {
 
 func init() {
 	rootCmd.AddCommand(configCmd)
-	configCmd.Flags().StringVar(&configFormat, "format", formatText, "output format: text or toml")
-	_ = configCmd.RegisterFlagCompletionFunc("format", cobra.FixedCompletions([]string{formatText, formatTOML}, cobra.ShellCompDirectiveNoFileComp))
+	configCmd.Flags().String(formatFlagName, formatText, "output format: "+formatText+" or "+formatTOML)
+	_ = configCmd.RegisterFlagCompletionFunc(formatFlagName, configFormatsFunc)
 }
 
-func showConfig(_ *cobra.Command, _ []string) error {
-	if configFormat != formatText && configFormat != formatTOML {
-		return fmt.Errorf("unknown --format %q: use %s or %s", configFormat, formatText, formatTOML)
-	}
-
-	cwd, err := os.Getwd()
+func showConfig(cmd *cobra.Command, _ []string) error {
+	project, err := loadCurrentProject()
 	if err != nil {
 		return err
 	}
 
-	project, err := agenticrc.Load(cwd)
-	if err != nil {
-		return err
-	}
-
-	if configFormat == formatTOML {
+	format, _ := cmd.Flags().GetString(formatFlagName)
+	switch format {
+	case formatText:
+		return printConfigText(project.Layers)
+	case formatTOML:
 		return printProjectTOML(project.Config)
+	default:
+		return fmt.Errorf("unknown --%s %q: use %s or %s", formatFlagName, format, formatText, formatTOML)
 	}
+}
 
+// printConfigText prints the global config, then the project layers with the source of each value.
+func printConfigText(layers []agenticrc.Layer) error {
 	cliConfig, err := agentichome.LoadConfig(toolHome)
 	if err != nil {
 		return err
@@ -97,7 +94,18 @@ func showConfig(_ *cobra.Command, _ []string) error {
 
 	printGlobalConfig(toolHome, cliConfig, state)
 	iostreams.Println()
-	printProjectConfig(project.Layers)
+	printProjectConfig(layers)
+	return nil
+}
+
+// printProjectTOML prints rc as a standalone .agenticrc.toml.
+func printProjectTOML(rc *agenticrc.Config) error {
+	out, err := rc.Encode()
+	if err != nil {
+		return err
+	}
+
+	iostreams.Print(out)
 	return nil
 }
 
@@ -139,17 +147,6 @@ func printProjectConfig(layers []agenticrc.Layer) {
 	}
 
 	iostreams.Print(b.String())
-}
-
-// printProjectTOML prints rc as a standalone .agenticrc.toml.
-func printProjectTOML(rc *agenticrc.Config) error {
-	out, err := rc.Encode()
-	if err != nil {
-		return err
-	}
-
-	iostreams.Print(out)
-	return nil
 }
 
 // projectSections resolves every project key against layers, grouped by TOML table.
