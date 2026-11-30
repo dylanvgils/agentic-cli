@@ -132,6 +132,7 @@ func Test_sandboxCredentials(t *testing.T) {
 		Env:     []string{"EXAMPLE_TOKEN", "EXAMPLE_KEY"},
 		Secret:  "test-secret",
 		HostEnv: []string{"GH_HOST=acme.ghe.com"},
+		Format:  sandbox.PlaceholderGitHubPAT,
 	}}
 
 	// Act
@@ -145,6 +146,7 @@ func Test_sandboxCredentials(t *testing.T) {
 		Headers: []string{"Authorization"},
 		Secret:  "test-secret",
 		HostEnv: []string{"GH_HOST=acme.ghe.com"},
+		Format:  sandbox.PlaceholderGitHubPAT,
 	}}, creds)
 }
 

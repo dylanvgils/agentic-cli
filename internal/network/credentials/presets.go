@@ -1,5 +1,7 @@
 package credentials
 
+import "github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
+
 // tenantHost is replaced by an entry's host.
 const tenantHost = "{host}"
 
@@ -34,7 +36,8 @@ var presets = map[string]preset{
 				"api." + tenantHost,
 				"copilot-api." + tenantHost,
 			},
-			env: "GH_HOST",
+			env:    "GH_HOST",
+			format: sandbox.PlaceholderGitHubPAT,
 		},
 	},
 }
@@ -48,6 +51,8 @@ type preset struct {
 	tenant *tenant
 	// hostEnv is plain KEY=VALUE tool env for an entry's host
 	hostEnv []string
+	// format is the placeholder shape, empty for the default
+	format sandbox.PlaceholderFormat
 }
 
 // tenant is a preset's per-tenant domain, e.g. ghe.com.
@@ -58,4 +63,6 @@ type tenant struct {
 	hosts []string
 	// env is set to the host
 	env string
+	// format is the placeholder shape the tenant's tools require
+	format sandbox.PlaceholderFormat
 }

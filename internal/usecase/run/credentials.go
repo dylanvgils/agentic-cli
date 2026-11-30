@@ -81,6 +81,7 @@ func sandboxCredentials(resolved []credentials.Resolved) []sandbox.Credential {
 			Headers: r.Headers,
 			Secret:  r.Secret,
 			HostEnv: r.HostEnv,
+			Format:  r.Format,
 		})
 	}
 	return creds

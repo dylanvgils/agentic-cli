@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -21,7 +22,7 @@ func TestResolve(t *testing.T) {
 			hosts:   []string{"api.tenanted.test"},
 			headers: []string{"Authorization"},
 			env:     []string{"TENANT_TOKEN"},
-			tenant:  &tenant{domain: "tenant.test", hosts: []string{tenantHost, "api." + tenantHost}, env: "TENANT_HOST"},
+			tenant:  &tenant{domain: "tenant.test", hosts: []string{tenantHost, "api." + tenantHost}, env: "TENANT_HOST", format: "test-format"},
 		},
 	})
 
@@ -83,6 +84,7 @@ func TestResolve(t *testing.T) {
 		assert.Equal(t, []string{"acme.tenant.test", "api.acme.tenant.test"}, resolved[0].Hosts)
 		assert.Equal(t, []string{"CUSTOM_TOKEN"}, resolved[0].Env)
 		assert.Equal(t, []string{"TENANT_HOST=acme.tenant.test"}, resolved[0].HostEnv)
+		assert.Equal(t, sandbox.PlaceholderFormat("test-format"), resolved[0].Format)
 	})
 
 	t.Run("no entries resolve to nothing", func(t *testing.T) {

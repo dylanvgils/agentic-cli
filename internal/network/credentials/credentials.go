@@ -22,6 +22,8 @@ type Resolved struct {
 	Env []string
 	// HostEnv is plain KEY=VALUE tool env, e.g. GH_HOST
 	HostEnv []string
+	// Format is the placeholder shape, empty for the default
+	Format sandbox.PlaceholderFormat
 	// Secret is the raw value; never log or print it
 	Secret string
 	// Source describes where the secret came from, for display
@@ -124,6 +126,7 @@ func resolveEntry(entry agenticrc.Credential) (Resolved, error) {
 		Headers: e.headers,
 		Env:     e.env,
 		HostEnv: e.hostEnv,
+		Format:  e.format,
 		Secret:  secret,
 		Source:  source.String(),
 		Path:    path,
@@ -175,6 +178,7 @@ func withTenant(p preset, host string) (preset, error) {
 	}
 	p.hosts = hosts
 	p.hostEnv = []string{t.env + "=" + host}
+	p.format = t.format
 	return p, nil
 }
 
