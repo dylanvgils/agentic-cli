@@ -79,7 +79,7 @@ func secretEntries(creds []sandbox.Credential, placeholders map[string]string) [
 	return entries
 }
 
-// secretConfPath returns run id's --secret-conf file.
+// secretConfPath returns where writeSecretConf puts run id's file; only tests need it.
 func secretConfPath(id sandbox.RunID) string {
 	return filepath.Join(sandbox.RunTempDir(id), secretConfName)
 }
