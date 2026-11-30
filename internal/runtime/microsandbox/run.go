@@ -27,9 +27,6 @@ const (
 	// projectLabel marks agentic's VMs, so ListRunning can find them.
 	projectLabel = sandbox.LabelProject + "=" + sandbox.LabelProjectVal
 
-	// placeholderPrefix starts the placeholder msb puts in the guest for a secret, e.g. $MSB_GITHUB_TOKEN.
-	placeholderPrefix = "$MSB_"
-
 	// routeNoProxy skips the proxy for loopback.
 	routeNoProxy = "localhost,127.0.0.1"
 
@@ -92,7 +89,19 @@ func (c *Client) run(rs sandbox.RunSpec, route *ProxyRoute) error {
 		envArgs = append(envArgs, arg("runtime-conf", path))
 	}
 
-	args, err := buildRunArgs(rs, envArgs, route)
+	var credArgs []string
+	if route == nil {
+		args, path, err := credentialArgs(rs)
+		if err != nil {
+			return err
+		}
+		if path != "" {
+			defer func() { _ = os.Remove(path) }()
+		}
+		credArgs = args
+	}
+
+	args, err := buildRunArgs(rs, envArgs, credArgs, route)
 	if err != nil {
 		return err
 	}
@@ -127,7 +136,7 @@ func (r *ProxyRoute) hiddenEnv(integrations []string) []string {
 	return append(env, sandbox.IntegrationEnv(integrations, endpoint)...)
 }
 
-// dryRun prints rs's `msb run` command, through route when set, with a placeholder for the env file.
+// dryRun prints rs's `msb run` command, through route when set, with stand-ins for the conf files.
 func dryRun(rs sandbox.RunSpec, route *ProxyRoute) error {
 	if _, err := sandbox.ParseRunID(rs.RunID.String()); err != nil {
 		return err
@@ -138,7 +147,16 @@ func dryRun(rs sandbox.RunSpec, route *ProxyRoute) error {
 		envArgs = append(envArgs, arg("runtime-conf", dryRunEnvConfPlaceholder))
 	}
 
-	args, err := buildRunArgs(rs, envArgs, route)
+	var credArgs []string
+	if route == nil && len(rs.Credentials) > 0 {
+		placeholders, err := newPlaceholders(rs.Credentials)
+		if err != nil {
+			return err
+		}
+		credArgs = buildCredentialArgs(rs, placeholders, dryRunSecretConfPlaceholder)
+	}
+
+	args, err := buildRunArgs(rs, envArgs, credArgs, route)
 	if err != nil {
 		return err
 	}
@@ -146,8 +164,8 @@ func dryRun(rs sandbox.RunSpec, route *ProxyRoute) error {
 	return nil
 }
 
-// buildRunArgs assembles the `msb run` args for rs with its envArgs and route.
-func buildRunArgs(rs sandbox.RunSpec, envArgs []string, route *ProxyRoute) ([]string, error) {
+// buildRunArgs assembles the `msb run` args for rs.
+func buildRunArgs(rs sandbox.RunSpec, envArgs, credArgs []string, route *ProxyRoute) ([]string, error) {
 	limitArgs, err := buildLimitArgs(rs.Limits)
 	if err != nil {
 		return nil, err
@@ -173,9 +191,8 @@ func buildRunArgs(rs sandbox.RunSpec, envArgs []string, route *ProxyRoute) ([]st
 	args = append(args, limitArgs...)
 	args = append(args, envArgs...)
 	args = append(args, buildVolumeArgs(rs)...)
-	if route == nil {
-		args = append(args, buildCredentialArgs(rs)...)
-	} else {
+	args = append(args, credArgs...)
+	if route != nil {
 		args = append(args, sandbox.RepeatArg("env", route.Env)...)
 	}
 	args = append(args, networkArgs...)
@@ -233,18 +250,31 @@ func buildPortArgs(rs sandbox.RunSpec) []string {
 	return args
 }
 
-// buildCredentialArgs maps each credential to a --secret flag msb substitutes only in its headers on its hosts,
-// plus --env flags giving each alias the same placeholder and setting its host env.
-func buildCredentialArgs(rs sandbox.RunSpec) []string {
-	var args []string
-	for _, cred := range rs.Credentials {
-		headers := strings.Join(cred.Headers, ",")
-		spec := cred.Name + ":headers=[" + strings.ToLower(headers) + "]@" + strings.Join(cred.Hosts, ",")
-		args = append(args, arg("secret", spec))
+// credentialArgs returns rs's credential flags and the --secret-conf file it wrote, if any, for the caller to remove.
+func credentialArgs(rs sandbox.RunSpec) (args []string, confPath string, err error) {
+	if len(rs.Credentials) == 0 {
+		return nil, "", nil
+	}
 
+	placeholders, err := newPlaceholders(rs.Credentials)
+	if err != nil {
+		return nil, "", err
+	}
+	confPath, err = writeSecretConf(rs.RunID, rs.Credentials, placeholders)
+	if err != nil {
+		return nil, "", err
+	}
+	return buildCredentialArgs(rs, placeholders, confPath), confPath, nil
+}
+
+// buildCredentialArgs returns the --secret-conf flag plus --env flags giving each alias its credential's placeholder
+// and setting its host env.
+func buildCredentialArgs(rs sandbox.RunSpec, placeholders map[string]string, secretConf string) []string {
+	args := []string{arg("secret-conf", secretConf)}
+	for _, cred := range rs.Credentials {
 		env := make([]string, 0, len(cred.Aliases)+len(cred.HostEnv))
 		for _, alias := range cred.Aliases {
-			env = append(env, alias+"="+placeholderPrefix+cred.Name)
+			env = append(env, alias+"="+placeholders[cred.Name])
 		}
 		env = append(env, cred.HostEnv...)
 		args = append(args, sandbox.RepeatArg("env", env)...)

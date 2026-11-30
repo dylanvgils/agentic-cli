@@ -3,8 +3,6 @@ package docker
 import (
 	"archive/tar"
 	"bytes"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"path"
@@ -16,9 +14,6 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/network/proxy"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
-
-// placeholderPrefix starts every placeholder, so a tool's env shows the value is agentic's stand-in.
-const placeholderPrefix = "agentic-"
 
 // archiveFile is one file written into a tar archive.
 type archiveFile struct {
@@ -129,7 +124,7 @@ func proxyCredentials(creds []sandbox.Credential) ([]proxy.Credential, []string,
 	var proxyCreds []proxy.Credential
 	var env []string
 	for _, cred := range creds {
-		placeholder, err := newPlaceholder(cred.Format)
+		placeholder, err := sandbox.NewPlaceholder(cred.Format)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -151,31 +146,4 @@ func credentialEnv(cred sandbox.Credential, placeholder string) []string {
 		env = append(env, name+"="+placeholder)
 	}
 	return append(env, cred.HostEnv...)
-}
-
-// newPlaceholder returns a random placeholder in format that no real header value contains by chance.
-func newPlaceholder(format sandbox.PlaceholderFormat) (string, error) {
-	if format == sandbox.PlaceholderGitHubPAT {
-		return githubPATPlaceholder()
-	}
-
-	b := make([]byte, 12)
-	if _, err := rand.Read(b); err != nil {
-		return "", fmt.Errorf("generate placeholder: %w", err)
-	}
-	return placeholderPrefix + hex.EncodeToString(b), nil
-}
-
-// githubPATPlaceholder returns a random placeholder laid out like a fine-grained GitHub PAT: github_pat_<22>_<59>.
-func githubPATPlaceholder() (string, error) {
-	b := make([]byte, 22+59)
-	if _, err := rand.Read(b); err != nil {
-		return "", fmt.Errorf("generate placeholder: %w", err)
-	}
-
-	const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
-	for i := range b {
-		b[i] = alphabet[int(b[i])%len(alphabet)]
-	}
-	return "github_pat_" + string(b[:22]) + "_" + string(b[22:]), nil
 }
