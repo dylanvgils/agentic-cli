@@ -1,60 +1,24 @@
 # Development
 
-Working on the CLI requires Go and Make installed locally.
+Working on the CLI needs Go and Make. Architecture, import boundaries, code style and test rules are in [CLAUDE.md](https://github.com/dylanvgils/agentic-cli/blob/main/CLAUDE.md) and `.claude/rules/`; this page covers the workflow.
 
-## Repository structure
+## Repository layout
 
 ```
-agentic-cli/
-├── cmd/
-│   ├── cli/                     # Thin entrypoint for the agentic binary (main.go only)
-│   └── proxy/                   # Thin entrypoint for the agentic-proxy binary (main.go only)
-├── internal/                    # Grouped by layer; a lower layer never imports a higher one (see CLAUDE.md)
-│   ├── infra/                   # Leaf helpers with no domain imports
-│   │   ├── buildinfo/           # Build-time version/commit metadata and dev-build classification
-│   │   ├── cleanup/             # Capture helper for propagating deferred cleanup errors without masking an earlier error
-│   │   ├── git/                 # Thin wrapper over the host git binary (CheckAvailable, Clone, FetchReset)
-│   │   ├── hostfs/              # Creates host files and dirs with a permission class's mode (Data, Private, Shared)
-│   │   ├── iostreams/           # Process streams (In, Out, Err) and data writes (Print, Println); the mains set the default
-│   │   ├── logging/             # Messages to the user on Err (Info, Warn, Step, ...)
-│   │   ├── pager/               # Shows long text a screen per key press
-│   │   ├── platform/            # Platform-specific paths and utilities
-│   │   └── selfupdate/          # Downloads and installs new releases from GitHub
-│   ├── config/                  # What agentic is configured with
-│   │   ├── precedence/          # Puts CLI flags on top of the merged config to give each run setting its effective value
-│   │   └── rc/                  # .agenticrc.toml loading and run spec
-│   ├── image/                   # What goes into the tool images
-│   │   ├── dockerfile/          # Dockerfile DSL (stages, instructions, builder)
-│   │   ├── instructions/        # Merges the managed block into each tool's global instructions file on the host
-│   │   ├── marketplace/         # Syncs git-based plugin marketplace repos onto the host and tracks per-clone usage
-│   │   └── tools/               # Per-tool stage funcs, mounts, setup, and base layers
-│   ├── network/                 # Egress proxy and what it needs
-│   │   ├── certs/               # Per-run throwaway CAs and leaf certs (stdlib only, shared by dind and the proxy)
-│   │   ├── credentials/         # Resolves [[run.proxy.credentials]] presets and secret files into the proxy's header rules (host side)
-│   │   └── proxy/               # Egress allowlist proxy: server, allowlist, JSON-lines logger and log pruning, TLS-terminating credential injection
-│   ├── runtime/                 # Where tools run
-│   │   ├── dind/                # Docker-in-Docker sidecar per-run files: TLS cert dirs, seccomp profile, /etc identity
-│   │   ├── docker/              # *docker.Client: build, run, clean, inspect, volumes, sidecars (proxy, dind)
-│   │   ├── microsandbox/        # Runs the msb CLI as a subprocess
-│   │   └── sandbox/             # Runtime-neutral run spec (RunSpec, limits, egress policy and Docker daemon spec, mount specs) shared by the runtimes
-│   ├── cli/                     # Cobra commands (build, update, clean, image, inspect, run, …)
-│   └── usecase/                 # Business logic extracted out of internal/cli commands (see below)
-│       ├── build/               # Builds (or dry-run prints) tool images for `agentic build`
-│       ├── clean/               # Resolves and removes tool images and global Docker resources for `agentic clean`
-│       ├── migrate/             # Versioned changes to $AGENTIC_HOME's on-disk layout
-│       ├── run/                 # `agentic run`: checks and prompts, the sandbox.RunSpec, and a runner per runtime (docker, microsandbox)
-│       ├── sidecar/             # Builds the proxy and DinD sidecar images and decides when they need a refresh
-│       ├── toolruns/            # Read-only views of tools on the runtimes: running tools for `agentic ps`, tool images for `agentic images`
-│       ├── toolupdate/          # Checks for and applies upstream tool version updates on `agentic run`
-│       ├── update/              # Resolves and applies `agentic update` targets - build-option recovery, --pull throttling
-│       ├── upgradecheck/        # Checks for and offers to apply a newer agentic CLI release, on any command's PersistentPreRunE
-│       └── volumes/             # Lists and removes agentic's named volumes across every runtime
-└── test/integration/            # Black-box tests driving the agentic binary (`integration` build tag), one package per feature
+cmd/cli, cmd/proxy     # entrypoints of the agentic and agentic-proxy binaries
+internal/infra         # leaf helpers: streams, logging, host files, git, self-update
+internal/config        # .agenticrc.toml, agentic.json, state, flag-over-config precedence
+internal/image         # Dockerfile DSL, per-tool stages, instructions, marketplaces
+internal/network       # egress proxy, credentials, per-run certs
+internal/runtime       # where tools run: docker, microsandbox, dind files, runtime-neutral RunSpec
+internal/usecase       # one package per action: build, clean, run, update, ...
+internal/cli           # Cobra commands
+test/integration       # black-box tests of the binary, one package per feature
 ```
 
-Import boundaries are in [CLAUDE.md](https://github.com/dylanvgils/agentic-cli/blob/main/CLAUDE.md#import-boundaries). Dockerfiles are generated in Go, see [Dockerfile DSL](dockerfile-dsl.md).
+Dockerfiles are generated in Go: see [Dockerfile DSL](dockerfile-dsl.md). What each command does step by step is in [Lifecycle](lifecycle.md).
 
-## Build & test
+## Build and test
 
 ```bash
 make build          # compile to bin/agentic
@@ -65,92 +29,54 @@ make test-integration # run every integration test package against a real Docker
 make test-integration PKGS="egress proxy" # run only these packages
 make test-integration MSB=1 # require msb (and KVM) instead of skipping the microsandbox runs
 make test-integration-sandbox # inside an agentic run: every package but images and microsandbox
-make dist           # cross-platform binaries → dist/
+make dist           # cross-platform binaries -> dist/
 make docker-dist    # same via Docker using build/Dockerfile (no local Go needed)
 ```
 
-CI runs `make audit` on every PR and push to main. A nightly workflow also runs it, to catch new advisories against unchanged code, and opens (or comments on) a `security-audit` issue when it finds something. The next passing nightly run closes that issue.
-
-To run the CI checks on a branch without a PR, use **Actions → Validate (reusable) → Run workflow**.
-
-CLI changes take effect after `make build`. Changes to stage funcs in `internal/image/tools/` or `internal/runtime/docker/` need an `agentic build` to rebuild the image.
-
-The environment instructions are pinned by golden files in `internal/usecase/run/testdata/instructions/`. After changing their wording, regenerate the files and review the diff:
+Install `golangci-lint` at the version CI uses:
 
 ```bash
-go test ./internal/usecase/run -run Test_Service_buildInstructions -update
-```
-
-Integration tests build the binary and the images their packages need (slow the first time, cached after), then drive `agentic` like a user would. They skip without Docker, without msb for the microsandbox runs unless `MSB=1`, and without direct internet access for the few that reach a public host (`platform.SkipWithoutInternet`). This repo's `.agenticrc.toml` enables DinD, so they also run inside an agentic container.
-
-CI's smoke job sets `AGENTIC_ITEST_BUILD_CACHE` (`read`, or `write` on `main`) so the tool image builds reuse the GitHub Actions build cache, scoped per ISO week, and then `agentic update` the tools.
-
-`make test-integration` runs the packages in parallel, prints the failures at the end and removes what the run left behind, outside CI also the test images. For one package's live log:
-
-```bash
-go test -tags integration -count=1 -v ./test/integration/proxy
-```
-
-## Conventions
-
-Code style and test rules are in [CLAUDE.md](https://github.com/dylanvgils/agentic-cli/blob/main/CLAUDE.md#code-style). Install `golangci-lint` at the version CI uses:
-
-```bash
-curl -sSfL https://golangci-lint.run/install.sh | sh -s -- -b $(go env GOPATH)/bin v2.12.2
+curl -sSfL https://golangci-lint.run/install.sh | sh -s -- -b $(go env GOPATH)/bin v2.15.0
 # or: brew install golangci-lint
-# or (slower, not recommended upstream): go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.12.2
 ```
+
+- **Integration tests** build the binary and the images they need (slow the first time, cached after), then drive `agentic` like a user. They skip without Docker, without msb unless `MSB=1`, and without direct internet for the few that reach a public host. This repo's `.agenticrc.toml` enables DinD, so they also run inside an agentic container. `make test-integration` runs packages in parallel, prints failures at the end and cleans up; for one package's live log: `go test -tags integration -count=1 -v ./test/integration/proxy`.
+- **Environment instructions** are pinned by golden files in `internal/usecase/run/testdata/instructions/`. After changing the wording, regenerate and review the diff: `go test ./internal/usecase/run -run Test_Service_buildInstructions -update`.
+- **CI** runs `make audit` on every PR and push to main, and nightly to catch new advisories; the nightly opens or comments on a `security-audit` issue and closes it once it passes. Run the CI checks on a branch without a PR via **Actions -> Validate (reusable) -> Run workflow**. The smoke job sets `AGENTIC_ITEST_BUILD_CACHE` (`read`, or `write` on `main`) to reuse the GitHub Actions build cache, scoped per ISO week.
 
 ## Adding a tool or runtime layer
 
-See [tools.md](https://github.com/dylanvgils/agentic-cli/blob/main/.claude/rules/tools.md) in `.claude/rules`.
+See [tools.md](https://github.com/dylanvgils/agentic-cli/blob/main/.claude/rules/tools.md). Each image stores its resolved versions and apt list as labels (`agentic.version-args`, `agentic.apt`), which `agentic update` reads back to rebuild with the same layers.
 
-Each image stores its resolved versions and apt list as labels (`agentic.version-args`, `agentic.apt`, see `internal/runtime/docker/labels.go`). `agentic update` reads them back (`RecoverVersionArgs`, `RecoverApt`) to rebuild with the same layers.
+## Sidecar and derived images
 
-## Docker-in-Docker sidecar image
+| Image | Built | Rebuilt | Removed by |
+| --- | --- | --- | --- |
+| `agentic-dind` | On the first `--dind` run, always with `--pull` (`usecase/sidecar`) | When missing, built by another CLI version, or older than 7 days | `agentic clean --all` |
+| `<image>-dockerd` | On the first `--runtime microsandbox --dind` run, FROM the tool image (`usecase/run`) | When the tool image changes | `agentic clean`, `agentic namespace prune` (first, as it depends on the tool image) |
+| `agentic-proxy` | On the first `--proxy` run (`usecase/sidecar`); never by `agentic build` | Only by `agentic proxy update` (always `--no-cache`) | `agentic proxy clean`, `agentic clean --all` |
 
-`agentic run --dind` builds the global `agentic-dind` image lazily (`ensureDind` in `internal/usecase/sidecar`) from `tools.GenerateDindDockerfile` (see [Image](docker-in-docker.md#how-it-stays-isolated)). It always builds with `--pull` and is rebuilt when missing, built by another CLI version, or older than 7 days (`tools.DindImageMaxAge`). `agentic clean --all` removes it.
+**DinD seccomp:** the sidecar's profile is derived at run time from Docker's default profile, vendored verbatim in `internal/runtime/dind/seccomp_default.json`. To refresh it, re-copy `seccomp/default.json` from [moby/profiles](https://github.com/moby/profiles), update the commit noted next to it, and run the `runtime/dind` tests, which check the derived rules still hold.
 
-The sidecar's seccomp profile is derived at run time (`deriveSeccompProfile`) from Docker's default profile, vendored verbatim in `internal/runtime/dind/seccomp_default.json`. To refresh it, re-copy `seccomp/default.json` from [moby/profiles](https://github.com/moby/profiles) and update the commit noted on `seccompDefault`; `Test_deriveSeccompProfile` checks the derived rules still hold.
-
-## Microsandbox dockerd image
-
-With `--runtime microsandbox --dind`, `ensureDockerdImage` (`internal/usecase/run/microsandbox.go`) builds `<image>-dockerd` (`tools.DockerdImage`) FROM the tool image, adding Docker's daemon and CLI. It's rebuilt when the tool image changes. Because it depends on the tool image, `agentic clean` and `agentic namespace prune` remove it first.
-
-## Run teardown
-
-How every exit path tears a run down is in [Lifecycle](lifecycle.md#teardown).
-
-## Building the proxy image locally
-
-The global `agentic-proxy` image installs the `agentic-proxy` binary from `cmd/proxy`. `agentic build` never builds it; `ensureProxy` in `internal/usecase/sidecar` builds it on the first `--proxy` run.
-
-Released builds `go install` the published `cmd/proxy` module at their own version. Local builds default `VERSION` to `dev`, which makes the proxy Dockerfile compile from the local source tree instead - detected by walking up from `$PWD` looking for the module's `go.mod`, so run these from the repository root. A dev build run inside another checkout would build that checkout's proxy, so don't use dev builds in untrusted repos:
+**Proxy from local source:** released builds `go install` the published `cmd/proxy` at their own version. A dev build (`make build`, `VERSION=dev`) compiles the proxy from the source tree it finds walking up from `$PWD`, so run it from the repo root and never in untrusted repos:
 
 ```bash
-make build                          # compile the CLI binary (version = "dev")
+make build
 ./bin/agentic run --proxy claude    # compiles the proxy from local source on first use
-```
-
-An existing image is never treated as stale. After editing code the proxy links in, rebuild it:
-
-```bash
-./bin/agentic proxy update    # always rebuilds agentic-proxy with --no-cache
+./bin/agentic proxy update          # rebuild after editing code the proxy links in
 ```
 
 ## Docs site
 
-The `docs/` pages are published to GitHub Pages with [Zensical](https://zensical.org) on every push to main (`.github/workflows/docs.yml`); `zensical.toml` holds the nav. Preview locally with Docker:
+`docs/` is published to GitHub Pages with [Zensical](https://zensical.org) on every push to main (`.github/workflows/docs.yml`). Preview locally:
 
 ```bash
 docker run --rm -it -p 8000:8000 -v "$PWD:/docs" "zensical/zensical:$(cut -d= -f3 .github/docs-requirements.in)" serve --dev-addr 0.0.0.0:8000
 ```
 
-A new page needs a `nav` entry in `zensical.toml` next to its line in `docs/README.md`.
-
 ## Releasing
 
-When a PR merges to `main` and CI passes, `.github/scripts/next-tag.sh` tags a release if any commit since the last tag needs one, following [Conventional Commits](https://www.conventionalcommits.org/):
+When a PR merges to `main` and CI passes, `.github/scripts/next-tag.sh` tags a release if any commit since the last tag needs one, following [Conventional Commits](https://www.conventionalcommits.org/). Scoped variants (`feat(tool):`) count the same.
 
 | Commit type                                                         | Bump       |
 | ------------------------------------------------------------------- | ---------- |
@@ -159,8 +85,6 @@ When a PR merges to `main` and CI passes, `.github/scripts/next-tag.sh` tags a r
 | `fix:`, `perf:`, `refactor:`                                        | patch      |
 | `chore:`, `docs:`, `ci:`, `test:`, `style:`, `build:`               | no release |
 
-Scoped variants (`feat(tool):`) count the same. Dry-run it locally:
-
 ```bash
 .github/scripts/next-tag.sh          # next tag based on latest git tag
 .github/scripts/next-tag.sh v0.3.0   # next tag based on a specific tag
@@ -168,7 +92,7 @@ Scoped variants (`feat(tool):`) count the same. Dry-run it locally:
 
 ## Debugging
 
-Open a shell in the container with `agentic run <tool> -- bash` ([Usage](usage.md#examples)), then for example:
+Open a shell in the container with `agentic run <tool> -- bash` (see [Running a command](commands.md#running-a-command)), then for example:
 
 ```bash
 mount | grep -v "^cgroup\|^proc\|^tmpfs"   # what is mounted where
