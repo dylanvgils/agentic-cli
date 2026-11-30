@@ -208,23 +208,30 @@ func requestRecord(entry Entry) slog.Record {
 	if entry.Reason != "" {
 		r.AddAttrs(slog.String("reason", string(entry.Reason)))
 	}
+	r.AddAttrs(timingAttrs(entry)...)
+	return r
+}
+
+// timingAttrs returns entry's set timings and, for a closed tunnel, what it carried.
+func timingAttrs(entry Entry) []slog.Attr {
+	var attrs []slog.Attr
 	if entry.UpstreamConnectMillis > 0 {
-		r.AddAttrs(slog.Int64("upstream_connect_ms", entry.UpstreamConnectMillis))
+		attrs = append(attrs, slog.Int64("upstream_connect_ms", entry.UpstreamConnectMillis))
 	}
 	if entry.DNSMillis > 0 {
-		r.AddAttrs(slog.Int64("dns_ms", entry.DNSMillis))
+		attrs = append(attrs, slog.Int64("dns_ms", entry.DNSMillis))
 	}
 	if entry.Event == EventClose {
-		r.AddAttrs(slog.Int64("duration_ms", entry.DurationMillis))
+		attrs = append(attrs, slog.Int64("duration_ms", entry.DurationMillis))
 	}
 	if entry.ClosedBy != "" {
-		r.AddAttrs(
+		attrs = append(attrs,
 			slog.Int64("bytes_sent", entry.BytesSent),
 			slog.Int64("bytes_received", entry.BytesReceived),
 			slog.String("closed_by", string(entry.ClosedBy)),
 		)
 	}
-	return r
+	return attrs
 }
 
 // httpErrorLog returns a std logger whose lines become slog errors, for net/http's ErrorLog.

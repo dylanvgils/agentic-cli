@@ -12,6 +12,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -154,4 +155,17 @@ func Test_clientClosed(t *testing.T) {
 		// Assert
 		assert.False(t, closed)
 	})
+}
+
+func Test_splicedBytes_closeEntry(t *testing.T) {
+	// Arrange
+	carried := splicedBytes{sent: 10, received: 20, closedBy: ClosedByClient}
+	entry := Entry{Host: "api.example.test", UpstreamConnectMillis: 42}
+
+	// Act
+	got := carried.closeEntry(entry, time.Now())
+
+	// Assert
+	got.DurationMillis = 0 // closed's to test
+	assert.Equal(t, Entry{Event: EventClose, Host: "api.example.test", BytesSent: 10, BytesReceived: 20, ClosedBy: ClosedByClient}, got)
 }

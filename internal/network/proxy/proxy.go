@@ -99,16 +99,9 @@ func (s *Server) handleConnect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// A plain tunnel hides the path, so a path rule host only passes one in monitor mode
-	if s.allow.pathRestricted(host) {
-		blocked := s.markPathBlocked(entry)
-		if blocked.Enforced {
-			s.refusePath(w, blocked)
-			return
-		}
-		s.logger.Log(blocked)
+	if !s.passTunnelPath(w, entry) {
+		return
 	}
-
 	s.tunnel(w, r, entry)
 }
 

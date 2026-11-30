@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"syscall"
+	"time"
 )
 
 // connectEstablished answers a CONNECT the proxy takes over, before the tunnel's first byte.
@@ -26,6 +27,15 @@ type splicedBytes struct {
 	closedBy ClosedBy
 }
 
+// closeEntry returns entry's closing entry for a tunnel open since start that carried b.
+func (b splicedBytes) closeEntry(entry Entry, start time.Time) Entry {
+	closed := entry.closed(start)
+	closed.BytesSent = b.sent
+	closed.BytesReceived = b.received
+	closed.ClosedBy = b.closedBy
+	return closed
+}
+
 // Read drains the buffered bytes, then reads the conn.
 func (c *bufferedConn) Read(p []byte) (int, error) {
 	if c.reader.Buffered() > 0 {
@@ -36,10 +46,8 @@ func (c *bufferedConn) Read(p []byte) (int, error) {
 
 // tunnel splices the CONNECT to entry's host once its TLS server name checks out.
 func (s *Server) tunnel(w http.ResponseWriter, r *http.Request, entry Entry) {
-	ctx, timing := withDialTiming(s.upstreamContext(r, entry.Host))
-	upstream, err := s.upstream.dialer.DialContext(ctx, "tcp", net.JoinHostPort(entry.Host, entry.Port)) // NOSONAR - allowlisted host, address guard in the dialer
-	entry.UpstreamConnectMillis = timing.elapsedMillis()
-	entry.DNSMillis = timing.dnsMillis()
+	start := time.Now()
+	upstream, entry, err := s.dialUpstream(r, entry)
 	if err != nil {
 		s.refuseUpstream(w, entry, err)
 		return
@@ -57,20 +65,29 @@ func (s *Server) tunnel(w http.ResponseWriter, r *http.Request, entry Entry) {
 		s.logger.Log(entry)
 		return
 	}
-
-	// Log after the write, so a slow log doesn't delay the handshake
-	_, err = upstream.Write(hello)
-	s.logger.Log(entry)
-	if err != nil {
+	if !s.forwardHello(upstream, hello, entry) {
 		return
 	}
 
-	spliced := splice(client, upstream)
-	closed := entry.closed(timing.start)
-	closed.BytesSent = int64(len(hello)) + spliced.sent
-	closed.BytesReceived = spliced.received
-	closed.ClosedBy = spliced.closedBy
-	s.logger.Log(closed)
+	carried := splice(client, upstream)
+	carried.sent += int64(len(hello))
+	s.logger.Log(carried.closeEntry(entry, start))
+}
+
+// dialUpstream connects to entry's host, adding the connect and DNS time to entry.
+func (s *Server) dialUpstream(r *http.Request, entry Entry) (net.Conn, Entry, error) {
+	ctx, timing := withDialTiming(s.upstreamContext(r, entry.Host))
+	conn, err := s.upstream.dialer.DialContext(ctx, "tcp", net.JoinHostPort(entry.Host, entry.Port)) // NOSONAR - allowlisted host, address guard in the dialer
+	entry.UpstreamConnectMillis = timing.elapsedMillis()
+	entry.DNSMillis = timing.dnsMillis()
+	return conn, entry, err
+}
+
+// forwardHello writes the ClientHello upstream, then logs entry, so a slow log doesn't delay the handshake.
+func (s *Server) forwardHello(upstream net.Conn, hello []byte, entry Entry) bool {
+	_, err := upstream.Write(hello)
+	s.logger.Log(entry)
+	return err == nil
 }
 
 // acceptTunnel hijacks the CONNECT and answers 200; on failure it logs and closes.
@@ -108,35 +125,23 @@ func hijack(w http.ResponseWriter) (net.Conn, error) {
 
 // splice copies both ways until either side ends, then closes both.
 func splice(client, upstream net.Conn) splicedBytes {
-	type copied struct {
-		n    int64
-		from ClosedBy
-	}
-	done := make(chan copied, 2)
+	var carried splicedBytes
+	done := make(chan ClosedBy, 2)
 
 	go func() {
-		n, _ := io.Copy(upstream, client)
-		done <- copied{n: n, from: ClosedByClient}
+		carried.sent, _ = io.Copy(upstream, client)
+		done <- ClosedByClient
 	}()
 	go func() {
-		n, _ := io.Copy(client, upstream)
-		done <- copied{n: n, from: ClosedByUpstream}
+		carried.received, _ = io.Copy(client, upstream)
+		done <- ClosedByUpstream
 	}()
 
-	first := <-done
+	carried.closedBy = <-done
 	_ = client.Close()
 	_ = upstream.Close()
-	second := <-done
-
-	result := splicedBytes{closedBy: first.from}
-	for _, c := range []copied{first, second} {
-		if c.from == ClosedByClient {
-			result.sent = c.n
-		} else {
-			result.received = c.n
-		}
-	}
-	return result
+	<-done
+	return carried
 }
 
 // clientClosed reports whether a conn error outside a request means the client hung up.

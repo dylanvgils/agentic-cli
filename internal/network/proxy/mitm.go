@@ -125,19 +125,7 @@ func (i *Injector) handshake(w http.ResponseWriter, host string) (*tls.Conn, err
 		return nil, err
 	}
 
-	tlsConn := tls.Server(client, &tls.Config{
-		Certificates: []tls.Certificate{*leaf},
-		NextProtos:   []string{"http/1.1"},
-		MinVersion:   tls.VersionTLS13,
-	})
-
-	_ = client.SetDeadline(time.Now().Add(handshakeTimeout))
-	if err := tlsConn.Handshake(); err != nil {
-		_ = client.Close()
-		return nil, fmt.Errorf("client handshake for %s: %w", host, err)
-	}
-	_ = client.SetDeadline(time.Time{})
-	return tlsConn, nil
+	return serveTLS(client, leaf, host)
 }
 
 // serve answers requests on the client's TLS conn with handler until it closes.
@@ -259,6 +247,23 @@ func (a *authWatch) response(resp *http.Response) {
 // missedPlaceholder reports an auth failure on a credential tunnel that never sent the placeholder.
 func (a *authWatch) missedPlaceholder(cred Credential) bool {
 	return len(cred.Headers) > 0 && a.sawAuthFailure.Load() && !a.sawPlaceholder.Load()
+}
+
+// serveTLS completes the client's TLS handshake on client as host with leaf, closing client if it fails.
+func serveTLS(client net.Conn, leaf *tls.Certificate, host string) (*tls.Conn, error) {
+	tlsConn := tls.Server(client, &tls.Config{
+		Certificates: []tls.Certificate{*leaf},
+		NextProtos:   []string{"http/1.1"},
+		MinVersion:   tls.VersionTLS13,
+	})
+
+	_ = client.SetDeadline(time.Now().Add(handshakeTimeout))
+	if err := tlsConn.Handshake(); err != nil {
+		_ = client.Close()
+		return nil, fmt.Errorf("client handshake for %s: %w", host, err)
+	}
+	_ = client.SetDeadline(time.Time{})
+	return tlsConn, nil
 }
 
 // awaitFirstByte waits for conn's first byte, so a pre-opened tunnel gets the idle timeout, not the header timeout.

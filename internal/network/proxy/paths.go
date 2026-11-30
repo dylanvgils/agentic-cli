@@ -29,9 +29,16 @@ func (s *Server) checkPaths(next http.Handler, entry Entry) http.Handler {
 // passPath reports whether a request to u may go on; monitor mode logs a refused path on its own line first.
 func (s *Server) passPath(w http.ResponseWriter, entry Entry, u *url.URL) bool {
 	blocked, ok := s.pathVerdict(entry, u)
-	if ok {
-		return true
-	}
+	return ok || s.passBlocked(w, blocked)
+}
+
+// passTunnelPath refuses a plain tunnel to a path rule host, as it hides the path; monitor mode only logs it.
+func (s *Server) passTunnelPath(w http.ResponseWriter, entry Entry) bool {
+	return !s.allow.pathRestricted(entry.Host) || s.passBlocked(w, s.markPathBlocked(entry))
+}
+
+// passBlocked refuses a path-blocked entry, or only logs it in monitor mode and lets it pass.
+func (s *Server) passBlocked(w http.ResponseWriter, blocked Entry) bool {
 	if blocked.Enforced {
 		s.refusePath(w, blocked)
 		return false

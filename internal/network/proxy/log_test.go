@@ -104,35 +104,6 @@ func TestLogger_Log(t *testing.T) {
 			},
 			wantLine: "proto=https host=api.example.test port=443 decision=allow upstream_connect_ms=42",
 		},
-		{
-			name: "dns time follows the connect time",
-			entry: Entry{
-				Protocol:              ProtocolHTTPS,
-				Host:                  "api.example.test",
-				Port:                  "443",
-				Decision:              DecisionAllow,
-				Enforced:              true,
-				UpstreamConnectMillis: 42,
-				DNSMillis:             40,
-			},
-			wantLine: "proto=https host=api.example.test port=443 decision=allow upstream_connect_ms=42 dns_ms=40",
-		},
-		{
-			name: "closed tunnel leads with its event and ends with what it carried",
-			entry: Entry{
-				Event:          EventClose,
-				Protocol:       ProtocolHTTPS,
-				Host:           "api.example.test",
-				Port:           "443",
-				Decision:       DecisionAllow,
-				Enforced:       true,
-				DurationMillis: 1500,
-				BytesSent:      10,
-				BytesReceived:  20,
-				ClosedBy:       ClosedByUpstream,
-			},
-			wantLine: "event=close proto=https host=api.example.test port=443 decision=allow duration_ms=1500 bytes_sent=10 bytes_received=20 closed_by=upstream",
-		},
 	} {
 		t.Run("records "+tc.name, func(t *testing.T) {
 			// Arrange
@@ -252,4 +223,45 @@ func Test_Entry_closed(t *testing.T) {
 	assert.Zero(t, got.UpstreamConnectMillis)
 	assert.Zero(t, got.DNSMillis)
 	assert.Equal(t, "api.example.test", got.Host)
+}
+
+func Test_timingAttrs(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		entry Entry
+		want  []slog.Attr
+	}{
+		{
+			name:  "connect and dns time",
+			entry: Entry{UpstreamConnectMillis: 42, DNSMillis: 40},
+			want:  []slog.Attr{slog.Int64("upstream_connect_ms", 42), slog.Int64("dns_ms", 40)},
+		},
+		{
+			name:  "intercepted tunnel closing with its duration only",
+			entry: Entry{Event: EventClose, DurationMillis: 1500},
+			want:  []slog.Attr{slog.Int64("duration_ms", 1500)},
+		},
+		{
+			name:  "plain tunnel closing with what it carried",
+			entry: Entry{Event: EventClose, DurationMillis: 1500, BytesSent: 10, BytesReceived: 20, ClosedBy: ClosedByUpstream},
+			want: []slog.Attr{
+				slog.Int64("duration_ms", 1500),
+				slog.Int64("bytes_sent", 10),
+				slog.Int64("bytes_received", 20),
+				slog.String("closed_by", "upstream"),
+			},
+		},
+		{
+			name:  "nothing unset",
+			entry: Entry{},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			got := timingAttrs(tc.entry)
+
+			// Assert
+			assert.Equal(t, tc.want, got)
+		})
+	}
 }
