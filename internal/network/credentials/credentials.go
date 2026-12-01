@@ -173,7 +173,7 @@ func withTenant(p preset, host string) (preset, error) {
 		hosts[i] = strings.ReplaceAll(template, tenantHost, host)
 	}
 	p.hosts = hosts
-	p.hostEnv = []string{t.env + "=" + host}
+	p.hostEnv = []string{sandbox.EnvEntry(t.env, host)}
 	p.format = t.format
 	return p, nil
 }

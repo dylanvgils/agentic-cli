@@ -2,9 +2,6 @@ package credentials
 
 import "github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 
-// tenantHost is replaced by an entry's host.
-const tenantHost = "{host}"
-
 // presets maps a preset name to the hosts, headers and placeholder env it expands to.
 var presets = map[string]preset{
 	"anthropic": {
