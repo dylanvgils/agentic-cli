@@ -117,7 +117,7 @@ func Test_runAquaSearch(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		assert.Equal(t, 11, strings.Count(out, "example/tool"))
-		assert.Contains(t, logBuf.String(), "agentic: 11 matches - narrow the search to see versions")
+		assert.Equal(t, "agentic: 11 matches - narrow the search to see versions\n\n", logBuf.String())
 	})
 
 	t.Run("no match says so", func(t *testing.T) {

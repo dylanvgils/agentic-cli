@@ -76,10 +76,11 @@ func runAquaSearch(cmd *cobra.Command, args []string) error {
 	}
 
 	if !result.Detailed {
+		logging.Infof("%d matches - narrow the search to see versions", len(result.Packages))
+		logging.Blank()
 		for _, pkg := range result.Packages {
 			iostreams.Println(pkg.Name)
 		}
-		logging.Infof("%d matches - narrow the search to see versions", len(result.Packages))
 		return nil
 	}
 
