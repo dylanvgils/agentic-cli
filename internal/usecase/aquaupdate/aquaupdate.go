@@ -68,12 +68,7 @@ func (s *Service) Resolve(project agenticrc.Project, filter []string, registry s
 		return Plan{}, err
 	}
 
-	for _, file := range files {
-		for i, bump := range file.Bumps {
-			file.Bumps[i].Latest = matchPrefix(bump.Current, latest[bump.Package])
-		}
-	}
-
+	setLatest(files, latest)
 	return Plan{Files: files, Warnings: warnings}, nil
 }
 
@@ -89,70 +84,116 @@ func (s *Service) Apply(plan Plan) error {
 
 // latestVersions returns each package's latest version and aqua's warnings, running aqua once.
 func (s *Service) latestVersions(files []FileBumps, registry string) (map[string]string, []string, error) {
-	seen := map[string]bool{}
-	var packages []string
-	for _, file := range files {
-		for _, bump := range file.Bumps {
-			if !seen[bump.Package] {
-				seen[bump.Package] = true
-				packages = append(packages, bump.Package+"@"+bump.Current)
-			}
-		}
-	}
-
 	if err := s.docker.BuildAquaImage(tools.AquaImage, tools.BuildOptions{Registry: registry}); err != nil {
 		return nil, nil, err
 	}
 
-	config := tools.AquaConfig(packages)
+	config := tools.AquaConfig(uniquePackages(files))
 	updated, log, err := s.docker.AquaUpdate(tools.AquaImage, config)
 	if err != nil {
 		return nil, nil, err
 	}
 
-	latest := map[string]string{}
-	for _, entry := range tools.ParseAquaConfig(updated) {
-		name, version, _ := strings.Cut(entry, "@")
-		latest[name] = version
-	}
-
-	var warnings []string
-	for line := range strings.Lines(log) {
-		if line = strings.TrimSpace(line); line != "" {
-			warnings = append(warnings, line)
-		}
-	}
-
-	return latest, warnings, nil
+	return parseLatest(updated), parseWarnings(log), nil
 }
 
 // collect returns each layer's aqua packages, limited to filter; an unknown filter name is an error.
 func collect(layers []agenticrc.Layer, filter []string) ([]FileBumps, error) {
-	found := map[string]bool{}
 	var files []FileBumps
-
 	for _, layer := range layers {
-		file := FileBumps{Path: layer.Path}
-		for _, entry := range layer.Config.Build.AquaPackages {
-			name, version, _ := strings.Cut(entry, "@")
-			if len(filter) > 0 && !slices.Contains(filter, name) {
-				continue
-			}
-			found[name] = true
-			file.Bumps = append(file.Bumps, Bump{Package: name, Current: version, Latest: version})
+		file := FileBumps{
+			Path:  layer.Path,
+			Bumps: layerBumps(layer, filter),
 		}
 		if len(file.Bumps) > 0 {
 			files = append(files, file)
 		}
 	}
 
-	for _, name := range filter {
-		if !found[name] {
-			return nil, fmt.Errorf("aqua package %s is in no .agenticrc.toml that applies here", name)
+	if err := checkFilter(files, filter); err != nil {
+		return nil, err
+	}
+	return files, nil
+}
+
+// layerBumps returns layer's aqua packages as unchanged bumps, limited to filter when set.
+func layerBumps(layer agenticrc.Layer, filter []string) []Bump {
+	var bumps []Bump
+	for _, entry := range layer.Config.Build.AquaPackages {
+		name, version, _ := strings.Cut(entry, "@")
+		if len(filter) > 0 && !slices.Contains(filter, name) {
+			continue
+		}
+		bumps = append(bumps, Bump{
+			Package: name,
+			Current: version,
+			Latest:  version,
+		})
+	}
+	return bumps
+}
+
+// checkFilter returns an error for the first filter name in none of files.
+func checkFilter(files []FileBumps, filter []string) error {
+	found := map[string]bool{}
+	for _, file := range files {
+		for _, bump := range file.Bumps {
+			found[bump.Package] = true
 		}
 	}
 
-	return files, nil
+	for _, name := range filter {
+		if !found[name] {
+			return fmt.Errorf("aqua package %s is in no .agenticrc.toml that applies here", name)
+		}
+	}
+	return nil
+}
+
+// uniquePackages returns each package's first "<package>@<current>" across files, in order.
+func uniquePackages(files []FileBumps) []string {
+	seen := map[string]bool{}
+	var packages []string
+	for _, file := range files {
+		for _, bump := range file.Bumps {
+			if seen[bump.Package] {
+				continue
+			}
+			seen[bump.Package] = true
+			packages = append(packages, bump.Package+"@"+bump.Current)
+		}
+	}
+	return packages
+}
+
+// parseLatest maps each package in aqua's updated config to its version.
+func parseLatest(updated string) map[string]string {
+	latest := map[string]string{}
+	for _, entry := range tools.ParseAquaConfig(updated) {
+		name, version, _ := strings.Cut(entry, "@")
+		latest[name] = version
+	}
+	return latest
+}
+
+// parseWarnings returns aqua's non-empty log lines.
+func parseWarnings(log string) []string {
+	var warnings []string
+	for line := range strings.Lines(log) {
+		if line = strings.TrimSpace(line); line != "" {
+			warnings = append(warnings, line)
+		}
+	}
+	return warnings
+}
+
+// setLatest sets each bump's latest version in its current v prefix style.
+func setLatest(files []FileBumps, latest map[string]string) {
+	for _, file := range files {
+		for i, bump := range file.Bumps {
+			file.Bumps[i].Latest = matchPrefix(bump.Current, latest[bump.Package])
+		}
+	}
 }
 
 // matchPrefix returns latest with current's v prefix style; "" keeps current.
@@ -217,17 +258,24 @@ func rewrite(text string, bumps []Bump) (string, error) {
 		}
 		done[old] = true
 
-		replaced := false
-		for _, quote := range []string{`"`, `'`} {
-			quoted := quote + old + quote
-			if strings.Contains(text, quoted) {
-				text = strings.ReplaceAll(text, quoted, quote+bump.Package+"@"+bump.Latest+quote)
-				replaced = true
-			}
-		}
+		var replaced bool
+		text, replaced = replaceQuoted(text, old, bump.Package+"@"+bump.Latest)
 		if !replaced {
 			return "", fmt.Errorf("aqua package %s not found; did the file change?", old)
 		}
 	}
 	return text, nil
+}
+
+// replaceQuoted replaces old with replacement wherever it's single- or double-quoted, reporting whether it found any.
+func replaceQuoted(text, old, replacement string) (string, bool) {
+	found := false
+	for _, quote := range []string{`"`, `'`} {
+		quoted := quote + old + quote
+		if strings.Contains(text, quoted) {
+			text = strings.ReplaceAll(text, quoted, quote+replacement+quote)
+			found = true
+		}
+	}
+	return text, found
 }
