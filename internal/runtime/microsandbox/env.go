@@ -33,6 +33,21 @@ func buildEnvArgs(rs sandbox.RunSpec, hidden []string) (flags []string, refs []e
 	return flags, refs
 }
 
+// envArgsWithConf returns rs's env flags and the --runtime-conf file it wrote for forwarded and hidden env, if any, for
+// the caller to remove.
+func envArgsWithConf(rs sandbox.RunSpec, hidden []string) (args []string, confPath string, err error) {
+	args, refs := buildEnvArgs(rs, hidden)
+	if len(refs) == 0 {
+		return args, "", nil
+	}
+
+	confPath, err = writeEnvConf(rs.RunID, refs)
+	if err != nil {
+		return nil, "", err
+	}
+	return append(args, arg("runtime-conf", confPath)), confPath, nil
+}
+
 // splitEnv splits resolved env into --env flags and the forwarded bare keys msb's --env can't take; a key's last
 // entry wins. A non-portable bare key gets its host value as a flag, as msb only substitutes portable names.
 func splitEnv(resolved []string) (flags []string, forwarded []envRef) {
@@ -81,20 +96,14 @@ func writeEnvConf(id sandbox.RunID, refs []envRef) (string, error) {
 		fmt.Fprintf(&b, "  %q: \"${%s}\"\n", ref.guest, ref.source)
 	}
 
-	f, err := sandbox.CreateRunFile(id, envConfName)
+	path, err := sandbox.WriteRunFile(id, envConfName, b.String())
 	if err != nil {
-		return "", fmt.Errorf("create msb env file: %w", err)
-	}
-	defer func() { _ = f.Close() }()
-
-	if _, err := f.WriteString(b.String()); err != nil {
-		_ = os.Remove(f.Name())
 		return "", fmt.Errorf("write msb env file: %w", err)
 	}
-	return f.Name(), nil
+	return path, nil
 }
 
-// envConfPath returns run id's --runtime-conf file.
+// envConfPath returns where writeEnvConf puts run id's file; only tests need it.
 func envConfPath(id sandbox.RunID) string {
 	return filepath.Join(sandbox.RunTempDir(id), envConfName)
 }

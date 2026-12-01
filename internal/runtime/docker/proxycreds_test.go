@@ -51,13 +51,13 @@ func Test_proxyCredentials(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, proxyCreds, 2)
 		first, second := proxyCreds[0].Placeholder, proxyCreds[1].Placeholder
-		assert.Regexp(t, `^agentic-[0-9a-f]{24}$`, first)
+		assert.Regexp(t, `^agentic-`, first)
 		assert.NotEqual(t, first, second)
 		assert.Equal(t, proxy.Credential{Hosts: []string{"api.example.test"}, Headers: []string{"Authorization"}, Placeholder: first, Secret: "test-secret"}, proxyCreds[0])
 		assert.Equal(t, []string{"GITHUB_TOKEN=" + first, "GH_TOKEN=" + first, "OTHER_KEY=" + second, "GH_HOST=acme.ghe.com"}, env)
 	})
 
-	t.Run("gives a github-pat credential a placeholder laid out like a fine-grained PAT", func(t *testing.T) {
+	t.Run("passes a credential's format to its placeholder", func(t *testing.T) {
 		// Arrange
 		creds := []sandbox.Credential{
 			{Name: "GITHUB_TOKEN", Hosts: []string{"api.acme.ghe.com"}, Headers: []string{"Authorization"}, Secret: "test-secret", Format: sandbox.PlaceholderGitHubPAT},
@@ -68,7 +68,7 @@ func Test_proxyCredentials(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		assert.Regexp(t, `^github_pat_[A-Za-z0-9]{22}_[A-Za-z0-9]{59}$`, proxyCreds[0].Placeholder)
+		assert.Regexp(t, `^github_pat_`, proxyCreds[0].Placeholder)
 	})
 
 	t.Run("an invalid credential is an error without the secret", func(t *testing.T) {

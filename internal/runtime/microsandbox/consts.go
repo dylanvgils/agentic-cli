@@ -16,4 +16,7 @@ const (
 
 	// dryRunEnvConfPlaceholder stands in for the forwarded env file in dry-run output, as it isn't written.
 	dryRunEnvConfPlaceholder = "<forwarded env file>"
+
+	// dryRunSecretConfPlaceholder stands in for the unwritten secret file in dry-run output.
+	dryRunSecretConfPlaceholder = "<secret file>"
 )
