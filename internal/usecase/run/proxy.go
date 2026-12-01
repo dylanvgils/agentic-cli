@@ -19,9 +19,9 @@ func proxyRules(c runConfig) []sandbox.AllowRule {
 	return sandbox.AllowWhole(rules)
 }
 
-// proxyIntegrations returns the flag's and rc's proxy integrations when the proxy runs and the runtime supports them.
-func proxyIntegrations(flags precedence.ProxyInput, rc *agenticrc.Config, mode sandbox.EgressMode, features sandbox.Features) []string {
-	if !mode.Enabled() || !features.ProxyIntegrations {
+// proxyIntegrations returns the flag's and rc's proxy integrations when egress goes through the proxy.
+func proxyIntegrations(flags precedence.ProxyInput, rc *agenticrc.Config, mode sandbox.EgressMode, caps sandbox.Capabilities) []string {
+	if !mode.Enabled() || !caps.ProxyIntegrations || !caps.EgressViaProxy {
 		return nil
 	}
 	return precedence.ProxyIntegrations(flags, rc)

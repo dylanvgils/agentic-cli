@@ -31,7 +31,7 @@ type Features struct {
 	CredentialInjection bool
 	// PathRules are allowlist entries for only some paths of a host.
 	PathRules bool
-	// ProxyIntegrations route tools like Maven through the proxy.
+	// ProxyIntegrations get tools like Maven through the egress filter.
 	ProxyIntegrations bool
 	// PidsLimit is a cap on the number of processes.
 	PidsLimit bool
