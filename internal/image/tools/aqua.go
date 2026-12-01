@@ -7,15 +7,6 @@ import (
 )
 
 const (
-	// AquaImageSuffix names the aqua helper image's tool label.
-	AquaImageSuffix = "aqua"
-
-	// AquaImage is the global image `agentic aqua update` runs aqua in.
-	AquaImage = "agentic-" + AquaImageSuffix
-
-	// AquaWorkDir holds aqua's data and config; a tmpfs at run time.
-	AquaWorkDir = "/tmp/aqua"
-
 	// aquaBuildStage installs the aqua packages; only its copied binaries reach the image.
 	aquaBuildStage = "aqua"
 

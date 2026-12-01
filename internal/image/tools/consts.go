@@ -101,3 +101,15 @@ const (
 	// MicrosandboxHostAlias names the host from a microsandbox guest, through the guest's /etc/hosts.
 	MicrosandboxHostAlias = "host.microsandbox.internal"
 )
+
+// aqua helper image.
+const (
+	// AquaImageSuffix names the aqua helper image's tool label.
+	AquaImageSuffix = "aqua"
+
+	// AquaImage is the global image `agentic aqua update` runs aqua in.
+	AquaImage = "agentic-" + AquaImageSuffix
+
+	// AquaWorkDir holds aqua's data and config; a tmpfs at run time.
+	AquaWorkDir = "/tmp/aqua"
+)
