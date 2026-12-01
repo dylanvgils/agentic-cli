@@ -31,7 +31,7 @@ func Test_runAquaUpdate(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange - empty stdin declines whether or not the test runs on a terminal
 			iostreamstest.StubIn(t, "")
-			iostreamstest.StubErr(t)
+			logBuf := iostreamstest.StubErr(t)
 			withTempToolHome(t)
 			dir := t.TempDir()
 			t.Chdir(dir)
@@ -45,7 +45,8 @@ func Test_runAquaUpdate(t *testing.T) {
 
 			// Assert
 			require.NoError(t, err)
-			assert.Contains(t, out, "example/tool  v1.0.0   v1.1.0")
+			assert.Empty(t, out)
+			assert.Contains(t, logBuf.String(), "\n=> "+path+"\n     PACKAGE       CURRENT  LATEST\n   ~ example/tool  v1.0.0   v1.1.0\n\n")
 			data, readErr := os.ReadFile(path)
 			require.NoError(t, readErr)
 			assert.Equal(t, tc.wantFile, string(data))

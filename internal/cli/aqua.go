@@ -1,7 +1,8 @@
 package cli
 
 import (
-	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams"
+	"strings"
+
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/aquaupdate"
 	"github.com/spf13/cobra"
@@ -96,6 +97,7 @@ func printAquaPlan(plan aquaupdate.Plan) error {
 			return err
 		}
 	}
+	logging.Blank()
 
 	if !plan.Changed() {
 		logging.Info("every aqua package is at its latest version")
@@ -103,7 +105,7 @@ func printAquaPlan(plan aquaupdate.Plan) error {
 	return nil
 }
 
-// printAquaFile prints file's path and its bumps as a table.
+// printAquaFile prints file's path as a step after a blank line and its bumps as a table under it, updates marked ~ and the rest dimmed.
 func printAquaFile(file aquaupdate.FileBumps) error {
 	rows := make([]aquaRow, 0, len(file.Bumps))
 	for _, bump := range file.Bumps {
@@ -114,10 +116,21 @@ func printAquaFile(file aquaupdate.FileBumps) error {
 		})
 	}
 
-	iostreams.Println(file.Path)
-	if err := writeTable(iostreams.Default().Out, rows); err != nil {
+	var table strings.Builder
+	if err := writeTable(&table, rows); err != nil {
 		return err
 	}
-	iostreams.Println()
+
+	logging.Blank()
+	logging.Step(file.Path)
+	header, body, _ := strings.Cut(table.String(), "\n")
+	logging.Detail("  " + header)
+	for i, line := range strings.Split(strings.TrimSuffix(body, "\n"), "\n") {
+		if file.Bumps[i].Changed() {
+			logging.Detail("~ " + line)
+		} else {
+			logging.Note("  " + line)
+		}
+	}
 	return nil
 }
