@@ -56,14 +56,9 @@ func TestClient_AquaUpdate(t *testing.T) {
 	}{
 		{
 			name:        "pipes the config in and splits the updated config from aqua's log",
-			out:         "updated\n" + aquaLogMarker + "\nwarning\n",
+			out:         "updated\n--- agentic: aqua log ---\nwarning\n",
 			wantUpdated: "updated\n",
 			wantLog:     "warning\n",
-		},
-		{
-			name:    "output without the log marker is refused",
-			out:     "garbage",
-			wantErr: "aqua update: unexpected output: garbage",
 		},
 		{
 			name:    "failure points at GitHub access",
@@ -108,7 +103,7 @@ func TestClient_AquaList(t *testing.T) {
 	// Assert
 	require.NoError(t, err)
 	args := calls()[0].args
-	assert.Equal(t, []string{aquaOutputScript, "aqua", "list"}, args[len(args)-3:])
+	assert.Equal(t, []string{"agentic-aqua", tools.AquaRun, "list"}, args[len(args)-3:])
 	assert.Equal(t, "config", string(calls()[0].input))
 }
 
@@ -123,7 +118,7 @@ func TestClient_AquaDescribe(t *testing.T) {
 	// Assert
 	require.NoError(t, err)
 	args := calls()[0].args
-	assert.Equal(t, []string{aquaOutputScript, "aqua", "generate", "--detail", "cli/cli", "helm/helm"}, args[len(args)-6:])
+	assert.Equal(t, []string{tools.AquaRun, "generate", "--detail", "cli/cli", "helm/helm"}, args[len(args)-5:])
 }
 
 func Test_aquaRunArgs(t *testing.T) {
@@ -132,7 +127,7 @@ func Test_aquaRunArgs(t *testing.T) {
 		t.Setenv("GITHUB_TOKEN", "")
 
 		// Act
-		args := aquaRunArgs("agentic-aqua", testUser, "script", "list")
+		args := aquaRunArgs("agentic-aqua", testUser, tools.AquaRun, "list")
 
 		// Assert
 		assert.Equal(t, []string{"run", "--rm", "--interactive", "--read-only"}, args[:4])
@@ -145,7 +140,7 @@ func Test_aquaRunArgs(t *testing.T) {
 			assert.Contains(t, args, want)
 		}
 		assert.NotContains(t, args, "--env=GITHUB_TOKEN")
-		assert.Equal(t, []string{"agentic-aqua", "sh", "-c", "script", "aqua", "list"}, args[len(args)-6:])
+		assert.Equal(t, []string{"agentic-aqua", tools.AquaRun, "list"}, args[len(args)-3:])
 	})
 
 	t.Run("passes GITHUB_TOKEN by name only", func(t *testing.T) {
@@ -153,7 +148,7 @@ func Test_aquaRunArgs(t *testing.T) {
 		t.Setenv("GITHUB_TOKEN", "test-secret")
 
 		// Act
-		args := aquaRunArgs("agentic-aqua", testUser, "script")
+		args := aquaRunArgs("agentic-aqua", testUser, tools.AquaUpdate)
 
 		// Assert
 		assert.Contains(t, args, "--env=GITHUB_TOKEN")

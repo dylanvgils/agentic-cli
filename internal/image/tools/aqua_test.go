@@ -70,6 +70,9 @@ func TestGenerateAquaDockerfile(t *testing.T) {
 		"ENV AQUA_ROOT_DIR=/tmp/aqua/root",
 		"ENV AQUA_LOG_LEVEL=warn",
 		"WORKDIR /tmp/aqua",
+		"COPY --chmod=0755 <<'EOF' " + AquaRun,
+		"COPY --chmod=0755 <<'EOF' " + AquaUpdate,
+		"log_marker='" + aquaLogMarker + "'",
 	} {
 		assert.Contains(t, result, want)
 	}
@@ -86,6 +89,26 @@ func TestParseAquaConfig(t *testing.T) {
 
 	// Assert
 	assert.Equal(t, map[string]string{"example/tool": "v1.0.0", "example/other": "2.0.0", "example/third": "v3.0.0"}, result)
+}
+
+func TestParseAquaUpdate(t *testing.T) {
+	t.Run("splits the updated config from aqua's log", func(t *testing.T) {
+		// Act
+		updated, log, err := ParseAquaUpdate("updated\n" + aquaLogMarker + "\nwarning\n")
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, "updated\n", updated)
+		assert.Equal(t, "warning\n", log)
+	})
+
+	t.Run("output without the log marker is refused", func(t *testing.T) {
+		// Act
+		_, _, err := ParseAquaUpdate("garbage")
+
+		// Assert
+		require.EqualError(t, err, "aqua update: unexpected output: garbage")
+	})
 }
 
 func TestParseAquaList(t *testing.T) {

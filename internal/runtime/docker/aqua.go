@@ -12,29 +12,6 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
-// aquaLogMarker separates the updated aqua.yaml from aqua's log in aquaUpdateScript's output.
-const aquaLogMarker = "--- agentic: aqua log ---"
-
-// aquaUpdateScript bumps the packages of the aqua.yaml on stdin and prints it, then aqua's log.
-const aquaUpdateScript = `set -eu
-cat > aqua.yaml
-if ! aqua update --only-package > update.log 2>&1; then
-  cat update.log
-  exit 1
-fi
-cat aqua.yaml
-echo "` + aquaLogMarker + `"
-cat update.log`
-
-// aquaOutputScript runs aqua with its args on the aqua.yaml on stdin and prints the output, aqua's log only on failure.
-const aquaOutputScript = `set -eu
-cat > aqua.yaml
-if ! aqua "$@" > out.txt 2> aqua.log; then
-  cat aqua.log
-  exit 1
-fi
-cat out.txt`
-
 // BuildAquaImage builds the aqua helper image, with its log only in the error.
 func (c *Client) BuildAquaImage(image string, opts tools.BuildOptions) (retErr error) {
 	tmpDir, err := writeTempDockerfile(tools.GenerateAquaDockerfile(opts.Registry))
@@ -54,32 +31,27 @@ func (c *Client) BuildAquaImage(image string, opts tools.BuildOptions) (retErr e
 
 // AquaUpdate bumps config's packages in a throwaway container and returns the new aqua.yaml and aqua's log.
 func (c *Client) AquaUpdate(image, config string) (updated, log string, err error) {
-	out, err := c.runAqua(image, config, aquaUpdateScript)
+	out, err := c.runAqua(image, config, tools.AquaUpdate)
 	if err != nil {
 		return "", "", err
 	}
-
-	updated, log, ok := strings.Cut(out, aquaLogMarker+"\n")
-	if !ok {
-		return "", "", fmt.Errorf("aqua update: unexpected output: %s", out)
-	}
-	return updated, log, nil
+	return tools.ParseAquaUpdate(out)
 }
 
 // AquaList returns `aqua list` for config's registries, run in a throwaway container.
 func (c *Client) AquaList(image, config string) (string, error) {
-	return c.runAqua(image, config, aquaOutputScript, "list")
+	return c.runAqua(image, config, tools.AquaRun, "list")
 }
 
 // AquaDescribe returns `aqua generate --detail` for packages: each one's latest version, description and link.
 func (c *Client) AquaDescribe(image, config string, packages []string) (string, error) {
-	args := append([]string{"generate", "--detail"}, packages...)
-	return c.runAqua(image, config, aquaOutputScript, args...)
+	args := append([]string{tools.AquaRun, "generate", "--detail"}, packages...)
+	return c.runAqua(image, config, args...)
 }
 
-// runAqua runs script with args in a throwaway container, config on its stdin, and returns its output.
-func (c *Client) runAqua(image, config, script string, args ...string) (string, error) {
-	runArgs := aquaRunArgs(image, platform.HostUser(), script, args...)
+// runAqua runs command in a throwaway container, config on its stdin, and returns its output.
+func (c *Client) runAqua(image, config string, command ...string) (string, error) {
+	runArgs := aquaRunArgs(image, platform.HostUser(), command...)
 	out, err := c.runWithStdin(strings.NewReader(config), runArgs...)
 	if err != nil {
 		return "", fmt.Errorf("aqua failed; check that GitHub is reachable, or set GITHUB_TOKEN if rate-limited: %w", err)
@@ -87,8 +59,8 @@ func (c *Client) runAqua(image, config, script string, args ...string) (string, 
 	return out, nil
 }
 
-// aquaRunArgs returns the hardened `docker run` args for script with args.
-func aquaRunArgs(image string, user platform.User, script string, args ...string) []string {
+// aquaRunArgs returns the hardened `docker run` args for command.
+func aquaRunArgs(image string, user platform.User, command ...string) []string {
 	limits := sandbox.DefaultLimits
 	runArgs := []string{
 		"run",
@@ -110,13 +82,6 @@ func aquaRunArgs(image string, user platform.User, script string, args ...string
 		runArgs = append(runArgs, arg("env", "GITHUB_TOKEN"))
 	}
 
-	// aqua is the script's $0, so args are its "$@"
-	runArgs = append(runArgs,
-		image,
-		"sh",
-		"-c",
-		script,
-		"aqua",
-	)
-	return append(runArgs, args...)
+	runArgs = append(runArgs, image)
+	return append(runArgs, command...)
 }

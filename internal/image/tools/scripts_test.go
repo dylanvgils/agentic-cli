@@ -15,6 +15,8 @@ import (
 
 func Test_renderScript(t *testing.T) {
 	scripts := map[string]any{
+		"aqua-run.sh":             nil,
+		"aqua-update.sh":          defaultAquaUpdateVars(),
 		"claude-marketplaces.sh":  defaultMarketplacesVars(),
 		"copilot-marketplaces.sh": defaultMarketplacesVars(),
 		"dockerd-entrypoint.sh":   defaultDockerdEntrypointVars(),
