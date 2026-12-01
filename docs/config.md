@@ -77,7 +77,7 @@ Applied by `agentic build`. See [Images](images.md) for what each does.
 | ----------------- | -------------- | --------------------------------------------------------------------------- | ------------------------- |
 | `bases`           | list           | Extra runtime layers (e.g. `["java", "dotnet"]`)                            | `--base` / `--base-exact` |
 | `apt_packages`    | list           | Extra Debian packages                                                       | `--apt` / `--apt-exact`   |
-| `aqua_packages`   | list           | CLI tools from the aqua registry, as `<owner>/<name>@<version>`             | -                         |
+| `aqua_packages`   | list           | CLI tools from the aqua registry, as `<owner>/<name>@<version>`; [keep them current](images.md#updating-aqua-packages) with `agentic aqua update` | -                         |
 | `versions`        | table          | `[build.versions]` pins for `node`, `java`, `dotnet`, `go` or `docker`      | `--<layer>`               |
 | `custom_installs` | list of tables | Tools installed with shell commands. See below.                             | -                         |
 

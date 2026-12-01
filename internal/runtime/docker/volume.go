@@ -66,7 +66,7 @@ func (c *Client) ensureVolume(name, chownImage string, owner platform.User) erro
 	}
 
 	chownArgs := []string{
-		"run", "--rm",
+		"run", rmFlag,
 		arg("volume", fmt.Sprintf("%s:/vol", name)),
 		arg("user", "root"),
 		chownImage, "chown", owner.String(), "/vol",

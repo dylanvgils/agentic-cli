@@ -1,10 +1,21 @@
 package tools
 
 import (
+	"strings"
+
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
 )
 
 const (
+	// AquaImageSuffix names the aqua helper image's tool label.
+	AquaImageSuffix = "aqua"
+
+	// AquaImage is the global (not namespaced) image `agentic aqua update` runs aqua in.
+	AquaImage = "agentic-" + AquaImageSuffix
+
+	// AquaWorkDir is where the aqua helper image keeps aqua's data and config; a tmpfs on a read-only container.
+	AquaWorkDir = "/tmp/aqua"
+
 	// aquaBuildStage installs the aqua packages; only its copied binaries reach the image.
 	aquaBuildStage = "aqua"
 
@@ -15,34 +26,43 @@ const (
 	aquaConfigDir = "/opt/aqua-config"
 )
 
+// GenerateAquaDockerfile returns the Dockerfile for AquaImage: debian with a pinned, checksum-verified aqua and no packages.
+func GenerateAquaDockerfile(registry string) string {
+	base := debianStage("", registry, []string{"ca-certificates", "curl"})
+	helper := df.NewStage(df.From{Image: base.From.As, As: AquaImageSuffix}).
+		Add(aquaInstall()...).
+		Add(df.Env{Key: "HOME", Value: AquaWorkDir}).
+		Add(df.Env{Key: "AQUA_ROOT_DIR", Value: AquaWorkDir + "/root"}).
+		Add(df.Env{Key: "AQUA_LOG_LEVEL", Value: "warn"}).
+		Add(df.Workdir{Path: AquaWorkDir}).
+		Build()
+	return df.File{Stages: []df.Stage{base, helper}}.Render()
+}
+
+// AquaConfig returns the aqua.yaml aquaStage generates for packages.
+func AquaConfig(packages []string) string {
+	return strings.Join(aquaConfig(packages), "\n") + "\n"
+}
+
+// ParseAquaConfig returns the package entries of an aqua.yaml in AquaConfig's format, e.g. after `aqua update` rewrote it.
+func ParseAquaConfig(content string) []string {
+	var packages []string
+	for line := range strings.Lines(content) {
+		entry, ok := strings.CutPrefix(strings.TrimSpace(line), "- name:")
+		if !ok {
+			continue
+		}
+		entry, _, _ = strings.Cut(entry, " #")
+		packages = append(packages, strings.TrimSpace(entry))
+	}
+	return packages
+}
+
 // aquaStage installs a pinned, checksum-verified aqua and copies the real binaries of packages into aquaOutDir.
 func aquaStage(prevStage string, packages []string) df.Stage {
 	return df.NewStage(df.From{Image: prevStage, As: aquaBuildStage}).
-		Add(df.Arg{Key: "AQUA_VERSION", Default: DefaultVersions.Aqua}).
-		Add(df.Arg{Key: "AQUA_CHECKSUM_AMD64", Default: defaultChecksums.AquaAmd64}).
-		Add(df.Arg{Key: "AQUA_CHECKSUM_ARM64", Default: defaultChecksums.AquaArm64}).
-		Add(df.Arg{Key: "TARGETARCH"}).
-		Add(pipefailShell).
+		Add(aquaInstall()...).
 		Add(df.Env{Key: "AQUA_ROOT_DIR", Value: "/opt/aqua"}).
-		Add(df.Run{Blocks: []df.Block{
-			{
-				Comment: "Pick the pinned checksum for this arch",
-				Lines: []string{
-					`case "${TARGETARCH}" in`,
-					`amd64)  AQUA_SHA="${AQUA_CHECKSUM_AMD64}" ;;`,
-					`arm64)  AQUA_SHA="${AQUA_CHECKSUM_ARM64}" ;;`,
-					`*)      echo "Unsupported arch: ${TARGETARCH}" && exit 1 ;;`,
-					`esac`,
-				},
-			},
-			{Comment: "Download, verify and install aqua", Chain: true, Lines: []string{
-				`curl -fsSL "https://github.com/aquaproj/aqua/releases/download/v${AQUA_VERSION}/aqua_linux_${TARGETARCH}.tar.gz" -o /tmp/aqua.tar.gz`,
-				`echo "${AQUA_SHA}  /tmp/aqua.tar.gz" | sha256sum -c --quiet -`,
-				`echo "aqua archive checksum verified OK"`,
-				`tar -C /usr/local/bin -xzf /tmp/aqua.tar.gz aqua`,
-				`rm /tmp/aqua.tar.gz`,
-			}},
-		}}).
 		Add(df.Heredoc{
 			Dest:  aquaConfigDir + "/aqua.yaml",
 			Mode:  "0644",
@@ -79,4 +99,34 @@ func aquaConfig(packages []string) []string {
 		lines = append(lines, "  - name: "+pkg)
 	}
 	return lines
+}
+
+// aquaInstall downloads the pinned aqua release, checks it against the pinned checksum for the arch and installs it.
+func aquaInstall() []df.Instruction {
+	return []df.Instruction{
+		df.Arg{Key: "AQUA_VERSION", Default: DefaultVersions.Aqua},
+		df.Arg{Key: "AQUA_CHECKSUM_AMD64", Default: defaultChecksums.AquaAmd64},
+		df.Arg{Key: "AQUA_CHECKSUM_ARM64", Default: defaultChecksums.AquaArm64},
+		df.Arg{Key: "TARGETARCH"},
+		pipefailShell,
+		df.Run{Blocks: []df.Block{
+			{
+				Comment: "Pick the pinned checksum for this arch",
+				Lines: []string{
+					`case "${TARGETARCH}" in`,
+					`amd64)  AQUA_SHA="${AQUA_CHECKSUM_AMD64}" ;;`,
+					`arm64)  AQUA_SHA="${AQUA_CHECKSUM_ARM64}" ;;`,
+					`*)      echo "Unsupported arch: ${TARGETARCH}" && exit 1 ;;`,
+					`esac`,
+				},
+			},
+			{Comment: "Download, verify and install aqua", Chain: true, Lines: []string{
+				`curl -fsSL "https://github.com/aquaproj/aqua/releases/download/v${AQUA_VERSION}/aqua_linux_${TARGETARCH}.tar.gz" -o /tmp/aqua.tar.gz`,
+				`echo "${AQUA_SHA}  /tmp/aqua.tar.gz" | sha256sum -c --quiet -`,
+				`echo "aqua archive checksum verified OK"`,
+				`tar -C /usr/local/bin -xzf /tmp/aqua.tar.gz aqua`,
+				`rm /tmp/aqua.tar.gz`,
+			}},
+		}},
+	}
 }

@@ -214,6 +214,14 @@ url = "git@example.com:shared.git"
 	})
 }
 
+func TestParse(t *testing.T) {
+	// Act
+	_, err := Parse("/example.test/.agenticrc.toml", []byte("[build]\naqua_packages = [\"helm/helm\"]\n"))
+
+	// Assert
+	require.EqualError(t, err, `/example.test/.agenticrc.toml: invalid [build] aqua_packages entry "helm/helm": must be <owner>/<name>@<version>`)
+}
+
 func Test_findLayers(t *testing.T) {
 	t.Run("no files", func(t *testing.T) {
 		// Act

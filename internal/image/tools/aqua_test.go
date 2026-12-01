@@ -53,3 +53,39 @@ func Test_aquaConfig(t *testing.T) {
 		"  - name: example/other@v2.0.0",
 	}, lines)
 }
+
+func TestGenerateAquaDockerfile(t *testing.T) {
+	// Act
+	result := GenerateAquaDockerfile("registry.example.test")
+
+	// Assert
+	for _, want := range []string{
+		"FROM registry.example.test/debian:${DEBIAN_VERSION} AS base",
+		"ca-certificates",
+		"curl",
+		"FROM base AS aqua",
+		"ARG AQUA_VERSION=" + DefaultVersions.Aqua,
+		"ARG AQUA_CHECKSUM_AMD64=" + defaultChecksums.AquaAmd64,
+		"ARG AQUA_CHECKSUM_ARM64=" + defaultChecksums.AquaArm64,
+		`sha256sum -c --quiet -`,
+		"ENV HOME=/tmp/aqua",
+		"ENV AQUA_ROOT_DIR=/tmp/aqua/root",
+		"ENV AQUA_LOG_LEVEL=warn",
+		"WORKDIR /tmp/aqua",
+	} {
+		assert.Contains(t, result, want)
+	}
+	assert.NotContains(t, result, "aqua cp")
+}
+
+func TestParseAquaConfig(t *testing.T) {
+	// Arrange
+	packages := []string{"example/tool@v1.0.0", "example/other@2.0.0"}
+	updated := AquaConfig(packages) + "  - name: example/third@v3.0.0 # added\n"
+
+	// Act
+	result := ParseAquaConfig(updated)
+
+	// Assert
+	assert.Equal(t, []string{"example/tool@v1.0.0", "example/other@2.0.0", "example/third@v3.0.0"}, result)
+}

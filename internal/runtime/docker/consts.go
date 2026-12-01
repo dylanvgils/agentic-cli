@@ -24,6 +24,9 @@ const (
 	// readOnlyFlag gives a container a read-only root filesystem.
 	readOnlyFlag = "--read-only"
 
+	// rmFlag removes a container when it exits.
+	rmFlag = "--rm"
+
 	// loopbackNoProxy keeps loopback traffic off the proxy.
 	loopbackNoProxy = "localhost,127.0.0.1"
 )

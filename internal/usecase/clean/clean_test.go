@@ -478,7 +478,7 @@ func Test_cleanSidecarImages(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		assert.Equal(t, []string{tools.DindImage}, cleaned)
+		assert.Equal(t, []string{tools.DindImage, tools.AquaImage}, cleaned)
 	})
 
 	t.Run("running containers list error propagates", func(t *testing.T) {
