@@ -6,14 +6,6 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/infra/version"
 )
 
-const (
-	// minDockerEngine is the oldest Docker Engine a Docker run accepts; older versions are refused.
-	minDockerEngine = "26.0"
-
-	// minMicrosandbox is the oldest msb a microsandbox run accepts; older versions are refused.
-	minMicrosandbox = "0.7.12"
-)
-
 // requireVersion refuses version have of what when it is older than minimum or unreadable.
 func requireVersion(what, have, minimum string) error {
 	ok, err := version.AtLeast(have, minimum)

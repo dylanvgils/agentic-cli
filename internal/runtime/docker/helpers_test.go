@@ -492,7 +492,7 @@ func stubProxyDocker(t *testing.T, client *Client, running string, failSubcmds .
 		switch {
 		case slices.Contains(failSubcmds, args[0]):
 			return "", fmt.Errorf("stub: %s failed", args[0])
-		case len(args) > 1 && args[0] == "network" && args[1] == "inspect" && args[len(args)-1] == NetworkName:
+		case len(args) > 1 && args[0] == "network" && args[1] == "inspect" && args[len(args)-1] == networkName:
 			return sandbox.LabelProjectVal + "\n", nil
 		case len(args) > 1 && args[0] == "network" && args[1] == "inspect":
 			return "172.30.0.0/16 \n", nil

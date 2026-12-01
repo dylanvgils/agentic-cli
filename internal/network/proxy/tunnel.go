@@ -11,9 +11,6 @@ import (
 	"time"
 )
 
-// connectEstablished answers a CONNECT the proxy takes over, before the tunnel's first byte.
-const connectEstablished = "HTTP/1.1 200 Connection Established\r\n\r\n"
-
 // bufferedConn reads what the HTTP server buffered past the CONNECT, such as a pipelined ClientHello, before the conn.
 type bufferedConn struct {
 	net.Conn

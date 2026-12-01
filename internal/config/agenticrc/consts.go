@@ -1,0 +1,23 @@
+package agenticrc
+
+// Shared constants of the package.
+
+const (
+	// DefaultNamespace is the image namespace used when neither a flag nor .agenticrc.toml sets one.
+	DefaultNamespace = "agentic"
+
+	// CredentialsSetting is the guarded key of the proxy credentials, which read host secrets and send them out.
+	CredentialsSetting = "run.proxy.credentials"
+)
+
+// ModeEnforce and ModeMonitor are the only valid Proxy.Mode values, besides unset "" (treated as ModeEnforce).
+const (
+	ModeEnforce = "enforce"
+	ModeMonitor = "monitor"
+)
+
+// BackendNative and BackendAgentic are the only valid Proxy.Backend values, besides unset "" (the runtime's default).
+const (
+	BackendNative  = "native"
+	BackendAgentic = "agentic"
+)

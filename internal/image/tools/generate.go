@@ -94,7 +94,7 @@ func composeStages(tool string, extras []string, opts BuildOptions) ([]dockerfil
 // buildExtraStages chains extra stages (e.g. java, dotnet, go) on base, each building FROM the previous, returning the stages and the final stage name.
 func buildExtraStages(extras []string, versions map[string]string) ([]dockerfile.Stage, string, error) {
 	var stages []dockerfile.Stage
-	prev := "base"
+	prev := baseStageName
 
 	for _, extra := range extras {
 		ver := versions[extra]

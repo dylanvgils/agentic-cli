@@ -148,7 +148,7 @@ func proxyCredentials(creds []sandbox.Credential) ([]proxy.Credential, []string,
 func credentialEnv(cred sandbox.Credential, placeholder string) []string {
 	var env []string
 	for _, name := range append([]string{cred.Name}, cred.Aliases...) {
-		env = append(env, name+"="+placeholder)
+		env = append(env, sandbox.EnvEntry(name, placeholder))
 	}
 	return append(env, cred.HostEnv...)
 }

@@ -6,27 +6,6 @@ import (
 )
 
 const (
-	// ProxyImageSuffix names the proxy image's tool label.
-	ProxyImageSuffix = "proxy"
-
-	// ProxyImage is the proxy sidecar's image name. It is global, not namespaced: content only
-	// depends on CLI version and registry, since allowlist/log config is passed via env vars at run time.
-	ProxyImage = "agentic-" + ProxyImageSuffix
-
-	// ProxyHostAlias and ProxyPort are the proxy sidecar's address on the tool's network.
-	ProxyHostAlias = "agentic-proxy"
-	ProxyPort      = "3128"
-
-	// mavenSettingsTemplatePath is the Maven proxy settings template in java images.
-	mavenSettingsTemplatePath = "/etc/agentic/maven/settings.xml"
-
-	// mavenSettingsPath is where the entrypoint renders the template.
-	mavenSettingsPath = "/tmp/agentic-maven-settings.xml"
-
-	// ProxyModulePath is the module containing the proxy entrypoint (cmd/proxy); must match go.mod's
-	// module line exactly, since buildinfo.DevSourceDir also uses it to locate the dev build context.
-	ProxyModulePath = "github.com/dylanvgils/agentic-cli"
-
 	// proxyPackagePath is the minimal entrypoint go install fetches for a released build, excluding the CLI's docker/tools/cobra code.
 	proxyPackagePath = ProxyModulePath + "/cmd/proxy"
 

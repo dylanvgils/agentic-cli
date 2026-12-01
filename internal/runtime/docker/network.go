@@ -7,9 +7,6 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
-// NetworkName is the shared network proxies reach the internet through; tools never join it.
-const NetworkName = "agentic-net"
-
 // runNetworkPrefix names each run's own network, which its tool and sidecars join.
 const runNetworkPrefix = "agentic-run"
 
@@ -28,10 +25,10 @@ func (c *Client) RemoveNetwork() error {
 	}
 
 	if project != sandbox.LabelProjectVal {
-		return fmt.Errorf("'%s' is not an agentic-managed network", NetworkName)
+		return fmt.Errorf("'%s' is not an agentic-managed network", networkName)
 	}
 
-	attached, err := c.run("network", "inspect", arg("format", "{{len .Containers}}"), NetworkName)
+	attached, err := c.run("network", "inspect", arg("format", "{{len .Containers}}"), networkName)
 	if err != nil {
 		return err
 	}
@@ -39,7 +36,7 @@ func (c *Client) RemoveNetwork() error {
 		return nil
 	}
 
-	_, err = c.run("network", "rm", NetworkName)
+	_, err = c.run("network", "rm", networkName)
 	return err
 }
 
@@ -47,8 +44,8 @@ func (c *Client) RemoveNetwork() error {
 func (c *Client) egressNetworkProject() (string, error) {
 	inspectArgs := []string{
 		"network", "inspect",
-		arg("format", `{{index .Labels "project"}}`),
-		NetworkName,
+		arg("format", projectLabelFormat),
+		networkName,
 	}
 
 	out, err := c.run(inspectArgs...)
@@ -65,7 +62,7 @@ func (c *Client) ensureEgressNetwork() error {
 	createArgs := []string{
 		"network", "create",
 		label(sandbox.LabelProject, sandbox.LabelProjectVal),
-		NetworkName,
+		networkName,
 	}
 
 	_, err := c.run(createArgs...)
@@ -129,7 +126,7 @@ func runNetworkName(id sandbox.RunID) string {
 // checkEgressProject refuses an agentic-net agentic didn't create, given its project label.
 func checkEgressProject(project string) error {
 	if project != sandbox.LabelProjectVal {
-		return fmt.Errorf("'%s' is not an agentic-managed network; remove it or run 'agentic clean'", NetworkName)
+		return fmt.Errorf("'%s' is not an agentic-managed network; remove it or run 'agentic clean'", networkName)
 	}
 	return nil
 }

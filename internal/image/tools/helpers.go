@@ -13,6 +13,12 @@ import (
 // pipefailShell makes RUN fail when any command in a pipeline fails.
 var pipefailShell = df.Shell{Cmd: []string{"/bin/bash", "-o", "pipefail", "-c"}}
 
+// entrypointHeader starts each tool's entrypoint script.
+var entrypointHeader = df.Block{Lines: []string{"#!/usr/bin/env bash", "set -euo pipefail"}}
+
+// tmpEphemeralDir is the /tmp every tool writes to.
+var tmpEphemeralDir = sandbox.EphemeralDir{Path: "/tmp", Size: "1g"}
+
 // installScript is a tool's vendor install script, verified against the ChecksumArg build arg.
 type installScript struct {
 	Tool        string
@@ -30,9 +36,9 @@ type marketplacesVars struct {
 // aptInstallRun builds a standard apt update → install --no-install-recommends → cleanup Run block.
 func aptInstallRun(pkgs []string) df.Run {
 	return df.Run{Blocks: []df.Block{
-		{Lines: []string{"apt-get update -yq"}},
+		{Lines: []string{aptUpdate}},
 		{Lines: append([]string{"apt-get install -yq --no-install-recommends"}, pkgs...)},
-		{Lines: []string{"rm -rf /var/lib/apt/lists/*"}},
+		{Lines: []string{aptCleanup}},
 	}}
 }
 

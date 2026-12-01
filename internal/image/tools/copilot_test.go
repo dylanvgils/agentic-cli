@@ -52,7 +52,7 @@ func TestCopilotStage(t *testing.T) {
 
 	t.Run("verifies install script checksum before running it", func(t *testing.T) {
 		// Assert
-		assert.Contains(t, result, "COPILOT_INSTALL_CHECKSUM="+DefaultChecksums.CopilotInstall)
+		assert.Contains(t, result, "COPILOT_INSTALL_CHECKSUM="+defaultChecksums.CopilotInstall)
 		assert.Contains(t, result, "curl -fsSL https://gh.io/copilot-install -o /tmp/copilot_install.sh")
 	})
 }

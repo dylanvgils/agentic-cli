@@ -90,7 +90,7 @@ func TestClaudeStage(t *testing.T) {
 
 	t.Run("verifies install script checksum before running it", func(t *testing.T) {
 		// Assert
-		assert.Contains(t, result, "CLAUDE_INSTALL_CHECKSUM="+DefaultChecksums.ClaudeInstall)
+		assert.Contains(t, result, "CLAUDE_INSTALL_CHECKSUM="+defaultChecksums.ClaudeInstall)
 		assert.Contains(t, result, "curl -fsSL https://claude.ai/install.sh -o /tmp/claude_install.sh")
 	})
 }

@@ -16,14 +16,8 @@ import (
 )
 
 const (
-	// dindHostAlias is the sidecar's network alias, so DOCKER_HOST is stable across runs.
-	dindHostAlias = "agentic-docker"
-
 	// dindPort is dockerd's TLS port.
 	dindPort = "2376"
-
-	// dindDirName is the subdirectory under the agentic home holding per-run dirs.
-	dindDirName = "dind"
 
 	// dindCertMountDir is the sidecar's DOCKER_TLS_CERTDIR.
 	dindCertMountDir = "/certs"
@@ -114,7 +108,7 @@ func (c *Client) newDindHandle(rs toolRun) (dindHandle, error) {
 func (h dindHandle) runArgs(rs toolRun) []string {
 	args := []string{
 		// No --rm, so a crashed sidecar keeps its logs for waitReady
-		"run", "--detach", "--read-only",
+		"run", "--detach", readOnlyFlag,
 		arg("name", h.container),
 		arg("network", rs.network),
 		arg("network-alias", dindHostAlias),
@@ -124,7 +118,7 @@ func (h dindHandle) runArgs(rs toolRun) []string {
 		arg("memory", rs.Dind.Limits.Memory),
 		// Same user as the tool, so writes to /workspace land as the host user
 		arg("user", h.identity.UserGroup()),
-		arg("env", "HOME="+dind.Home),
+		sandbox.EnvArg("HOME", dind.Home),
 		arg("cap-drop", "ALL"),
 	}
 	args = append(args, ownerLabels(rs.container, rs.RunID)...)
@@ -138,7 +132,7 @@ func (h dindHandle) runArgs(rs toolRun) []string {
 		// dockerd's runtime dir and scratch space
 		arg("tmpfs", "/run:rw,mode=1777"),
 		arg("tmpfs", "/tmp:rw,mode=1777"),
-		arg("env", "DOCKER_TLS_CERTDIR="+dindCertMountDir),
+		sandbox.EnvArg("DOCKER_TLS_CERTDIR", dindCertMountDir),
 		arg("volume", h.certVolume(dind.ServerCertSubdir, dindCertMountDir+"/"+dind.ServerCertSubdir)),
 		// Client cert for waitReady's probe
 		arg("volume", h.certVolume(dind.ClientCertSubdir, dindCertMountDir+"/"+dind.ClientCertSubdir)),
@@ -171,10 +165,10 @@ func (h dindHandle) toolArgs() []string {
 		Target: dindConfigPath,
 	})
 	return []string{
-		arg("env", "DOCKER_HOST=tcp://"+dindHostAlias+":"+dindPort),
-		arg("env", "DOCKER_TLS_VERIFY=1"),
-		arg("env", "DOCKER_CERT_PATH="+dindClientCertPath),
-		arg("env", "DOCKER_CONFIG="+dindConfigPath),
+		sandbox.EnvArg(sandbox.DockerHostEnv, "tcp://"+dindHostAlias+":"+dindPort),
+		sandbox.EnvArg(sandbox.DockerTLSVerifyEnv, "1"),
+		sandbox.EnvArg(sandbox.DockerCertPathEnv, dindClientCertPath),
+		sandbox.EnvArg(sandbox.DockerConfigEnv, dindConfigPath),
 		arg("volume", h.certVolume(dind.ClientCertSubdir, dindClientCertPath)),
 		arg("volume", configDir),
 	}
@@ -194,9 +188,9 @@ func (h dindHandle) waitReady(interrupt <-chan os.Signal) error {
 	clientCerts := dindCertMountDir + "/" + dind.ClientCertSubdir
 	probe := []string{
 		"exec",
-		arg("env", "DOCKER_HOST=tcp://localhost:"+dindPort),
-		arg("env", "DOCKER_TLS_VERIFY=1"),
-		arg("env", "DOCKER_CERT_PATH="+clientCerts),
+		sandbox.EnvArg(sandbox.DockerHostEnv, "tcp://localhost:"+dindPort),
+		sandbox.EnvArg(sandbox.DockerTLSVerifyEnv, "1"),
+		sandbox.EnvArg(sandbox.DockerCertPathEnv, clientCerts),
 		h.container,
 		"timeout", dindProbeTimeout,
 		"docker", "version", arg("format", "{{.Server.Version}}"),
@@ -325,7 +319,7 @@ func writeDindClientConfig(dir string, proxyEnabled bool) error {
 			"default": map[string]string{
 				"httpProxy":  proxyURL,
 				"httpsProxy": proxyURL,
-				"noProxy":    "localhost,127.0.0.1",
+				"noProxy":    loopbackNoProxy,
 			},
 		},
 	}

@@ -17,17 +17,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Mirrors internal/runtime/docker labels; duplicated so the tests stay black-box
-const (
-	labelProject    = "project=agentic-cli"
-	labelOwner      = "agentic.owner"
-	labelStarted    = "agentic.started"
-	labelTimeFormat = "2006-01-02T15:04:05Z"
-)
-
-// labelRun marks the fakes of one package run, so the end-of-run cleanup catches the ones a test's cleanup missed.
-const labelRun = "agentic.itest.run"
-
 // upstreamCAFile is the CA file in a fake upstream's cert dir.
 const upstreamCAFile = "ca.pem"
 

@@ -8,9 +8,6 @@ import (
 	"strings"
 )
 
-// WorkspaceContainerPath is the fixed in-container path the workspace directory is mounted at.
-const WorkspaceContainerPath = "/workspace"
-
 // validVolumeName matches Docker's named volume naming rules (2+ chars: alphanumeric/underscore, then alphanumeric/underscore/dot/dash).
 var validVolumeName = regexp.MustCompile(`^[a-zA-Z0-9_][a-zA-Z0-9_.\-]+$`)
 

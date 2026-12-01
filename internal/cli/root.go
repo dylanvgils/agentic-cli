@@ -22,8 +22,6 @@ import (
 	"github.com/spf13/cobra"
 )
 
-const dockerContextFlagName = "docker-context"
-
 var (
 	// toolHome is the agentic data directory, from the root --home flag.
 	toolHome string
@@ -57,7 +55,7 @@ func init() {
 		defaultHome = env
 	}
 
-	rootCmd.PersistentFlags().StringVar(&toolHome, "home", defaultHome,
+	rootCmd.PersistentFlags().StringVar(&toolHome, homeFlagName, defaultHome,
 		"agentic data directory (overrides $AGENTIC_HOME)")
 	rootCmd.PersistentFlags().String(dockerContextFlagName, "",
 		"Docker context to use (overrides .agenticrc.toml and agentic.json)")

@@ -30,7 +30,7 @@ func buildRunArgs(rs toolRun, sidecarArgs, owner []string) ([]string, error) {
 func buildBaseArgs(rs toolRun, owner []string) []string {
 	args := []string{
 		// Run container read-only, remove when done
-		"run", "--rm", "--read-only",
+		"run", "--rm", readOnlyFlag,
 		// Identify the container in `docker ps`/logs; randomized per run
 		arg("name", rs.container),
 		label(sandbox.LabelProject, sandbox.LabelProjectVal),

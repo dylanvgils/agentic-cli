@@ -25,7 +25,7 @@ const (
 )
 
 // injectPort is the only port intercepted for injection; other ports to a credentialed host tunnel untouched.
-const injectPort = "443"
+const injectPort = portHTTPS
 
 // blockedMethods are refused in an intercepted tunnel: TRACE/TRACK echo the secret, CONNECT would re-tunnel.
 var blockedMethods = []string{http.MethodConnect, http.MethodTrace, "TRACK"}

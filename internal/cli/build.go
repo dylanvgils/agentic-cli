@@ -30,8 +30,8 @@ var buildCmd = &cobra.Command{
 func init() {
 	rootCmd.AddCommand(buildCmd)
 
-	buildCmd.Flags().Bool("no-cache", false, "disable Docker layer cache for a fully fresh build")
-	buildCmd.Flags().Bool("pull", false, "pull the latest base images from the registry before building")
+	buildCmd.Flags().Bool(noCacheFlagName, false, "disable Docker layer cache for a fully fresh build")
+	buildCmd.Flags().Bool(pullFlagName, false, "pull the latest base images from the registry before building")
 	buildCmd.Flags().StringArray("cache-from", nil, "external build cache to import, passed to docker build --cache-from (e.g. type=registry,ref=registry.example.com/cache); repeatable")
 	buildCmd.Flags().StringArray("cache-to", nil, "external build cache to export, passed to docker build --cache-to (e.g. type=registry,ref=registry.example.com/cache,mode=max); repeatable")
 

@@ -28,7 +28,7 @@ var copilotAllowedHosts = []string{
 
 func copilotEphemeralDirs() []sandbox.EphemeralDir {
 	return []sandbox.EphemeralDir{
-		{Path: "/tmp", Size: "1g"},
+		tmpEphemeralDir,
 		{Path: "$CONTAINER_HOME/.cache", Size: "1g"},
 	}
 }
@@ -36,25 +36,25 @@ func copilotEphemeralDirs() []sandbox.EphemeralDir {
 func copilotMounts() []string {
 	return []string{
 		sandbox.VolumeMount("$PWD", sandbox.WorkspaceContainerPath),
-		sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, "copilot"), "$CONTAINER_HOME/.copilot"),
+		sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, toolCopilot), "$CONTAINER_HOME/.copilot"),
 	}
 }
 
 func copilotStage(prevStage string, img ImageInfo) df.Stage {
-	return df.NewStage(df.From{Image: prevStage, As: "tool"}).
+	return df.NewStage(df.From{Image: prevStage, As: toolStage}).
 		Add(pipefailShell).
-		Add(createContainerUser("copilot")...).
-		Add(df.Arg{Key: "COPILOT_INSTALL_CHECKSUM", Default: DefaultChecksums.CopilotInstall}).
+		Add(createContainerUser(toolCopilot)...).
+		Add(df.Arg{Key: "COPILOT_INSTALL_CHECKSUM", Default: defaultChecksums.CopilotInstall}).
 		Add(installScriptRun(installScript{
-			Tool:        "copilot",
+			Tool:        toolCopilot,
 			URL:         "https://gh.io/copilot-install",
 			ChecksumArg: "COPILOT_INSTALL_CHECKSUM",
 		})).
-		Add(versionCheckScript("copilot", "copilot --version")).
+		Add(versionCheckScript(toolCopilot, "copilot --version")).
 		Add(copilotEntrypoint(img)).
 		Add(df.Run{Command: "mkdir -p /home/copilot/.copilot"}).
-		Add(df.User{Name: "copilot"}).
-		Add(df.Env{Key: "TOOL_HOME", Value: "/home/copilot"}).
+		Add(df.User{Name: toolCopilot}).
+		Add(df.Env{Key: sandbox.ToolHomeEnv, Value: "/home/" + toolCopilot}).
 		Add(df.Env{Key: "COPILOT_AUTO_UPDATE", Value: "false"}).
 		Add(df.Workdir{Path: sandbox.WorkspaceContainerPath}).
 		Add(proxyTrustLabel()).
@@ -68,7 +68,7 @@ func copilotEntrypoint(img ImageInfo) df.Heredoc {
 		Dest: entrypointPath,
 		Blocks: slices.Concat(
 			[]df.Block{
-				{Lines: []string{"#!/usr/bin/env bash", "set -euo pipefail"}},
+				entrypointHeader,
 				scriptBlock("copilot-marketplaces.sh", defaultMarketplacesVars()),
 			},
 			trustBlocks(img),
@@ -86,5 +86,5 @@ func copilotLatestVersion() (string, error) {
 }
 
 func setupCopilot(toolHome string) error {
-	return hostfs.Data.MkdirAll(filepath.Join(toolHome, ToolsDirName, "copilot"))
+	return hostfs.Data.MkdirAll(filepath.Join(toolHome, ToolsDirName, toolCopilot))
 }

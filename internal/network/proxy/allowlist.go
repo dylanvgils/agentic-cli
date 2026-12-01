@@ -13,7 +13,7 @@ import (
 const maxHostLen = 253
 
 // DefaultPorts are the only destination ports the proxy allows.
-var DefaultPorts = []string{"80", "443"}
+var DefaultPorts = []string{portHTTP, portHTTPS}
 
 // Allowlist matches hosts exactly or, with a leading "." or "*.", a domain and its subdomains; never by substring.
 type Allowlist struct {

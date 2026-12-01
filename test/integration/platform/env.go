@@ -17,25 +17,6 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 )
 
-const (
-	// Namespace keeps test images apart from the user's own.
-	Namespace = "agentic-itest"
-
-	// Tool is the tool every test runs.
-	Tool = "claude"
-
-	// ToolImage is the test tool's image.
-	ToolImage = Namespace + "-" + Tool
-
-	// LayersNamespace holds the test tool's image with every extra base layer, apart from the plain one the other tests run.
-	LayersNamespace = Namespace + "-layers"
-
-	// Differ from the defaults, so a limit inherited from the host can't pass as applied
-	PidsLimit = "321"
-	Memory    = "300m"
-	CPUs      = "1.5"
-)
-
 // rcContents isolates the work dir from the repo's and user's .agenticrc.toml; netcat is for the network tests.
 var rcContents = fmt.Sprintf(`root = true
 namespace = %q

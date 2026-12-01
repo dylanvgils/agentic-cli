@@ -194,7 +194,7 @@ func runEnv(c runConfig, mounts mountSet, marketplaceNames []string) ([]string, 
 
 	// Tells entrypoint.sh exactly which names to register instead of globbing.
 	if len(marketplaceNames) > 0 {
-		env = append(env, "AGENTIC_MARKETPLACES="+strings.Join(marketplaceNames, ","))
+		env = append(env, sandbox.EnvEntry(sandbox.MarketplacesEnv, strings.Join(marketplaceNames, ",")))
 	}
 
 	return env, nil

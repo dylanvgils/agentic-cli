@@ -52,7 +52,7 @@ func (c *Client) InspectImage(name string) (*ImageInfo, error) {
 		return nil, nil
 	}
 
-	namespace, tool := resolveToolName(name, result.Config.Labels[LabelTool], result.Config.Labels[LabelNamespace])
+	namespace, tool := resolveToolName(name, result.Config.Labels[labelTool], result.Config.Labels[labelNamespace])
 
 	return &ImageInfo{
 		Image:              name,
@@ -62,19 +62,19 @@ func (c *Client) InspectImage(name string) (*ImageInfo, error) {
 		FullID:             result.ID,
 		User:               result.Config.User,
 		ContainerHome:      containerHome(result.Config.Env),
-		Version:            result.Config.Labels[LabelToolVersion],
-		Base:               result.Config.Labels[LabelBase],
-		VersionArgs:        result.Config.Labels[LabelVersionArgs],
-		Apt:                result.Config.Labels[LabelApt],
-		Aqua:               result.Config.Labels[LabelAqua],
-		CustomInstalls:     result.Config.Labels[LabelCustomInstalls],
-		CustomInstallsHash: result.Config.Labels[LabelCustomInstallsHash],
-		Built:              result.Config.Labels[LabelBuilt],
-		Pulled:             result.Config.Labels[LabelPulled],
-		CLIVersion:         result.Config.Labels[LabelCLIVersion],
-		CacheBust:          result.Config.Labels[LabelCacheBust],
-		ProxyTrust:         result.Config.Labels[LabelProxyTrust] == "true",
-		DockerdParent:      result.Config.Labels[LabelDockerdParent],
+		Version:            result.Config.Labels[labelToolVersion],
+		Base:               result.Config.Labels[labelBase],
+		VersionArgs:        result.Config.Labels[labelVersionArgs],
+		Apt:                result.Config.Labels[labelApt],
+		Aqua:               result.Config.Labels[labelAqua],
+		CustomInstalls:     result.Config.Labels[labelCustomInstalls],
+		CustomInstallsHash: result.Config.Labels[labelCustomInstallsHash],
+		Built:              result.Config.Labels[labelBuilt],
+		Pulled:             result.Config.Labels[labelPulled],
+		CLIVersion:         result.Config.Labels[labelCLIVersion],
+		CacheBust:          result.Config.Labels[labelCacheBust],
+		ProxyTrust:         result.Config.Labels[labelProxyTrust] == "true",
+		DockerdParent:      result.Config.Labels[labelDockerdParent],
 		Size:               c.imageSize(name),
 	}, nil
 }
@@ -136,14 +136,14 @@ func BuiltTools(images []*ImageInfo) map[string]bool {
 }
 
 // resolveToolName determines the tool name and namespace for an image, preferring labels over parsing the image name.
-func resolveToolName(image, labelTool, labelNamespace string) (namespace, tool string) {
+func resolveToolName(image, toolLabel, namespaceLabel string) (namespace, tool string) {
 	parsedNamespace, parsedTool, _ := tools.ParseImageName(image)
-	tool = labelTool
+	tool = toolLabel
 	if tool == "" {
 		tool = parsedTool
 	}
 
-	namespace = labelNamespace
+	namespace = namespaceLabel
 	if namespace == "" {
 		namespace = parsedNamespace
 	}

@@ -1,12 +1,5 @@
 package sandbox
 
-// Default resource limits, the last fallback when neither flags nor config set one.
-const (
-	DefaultPidsLimit = "1024"
-	DefaultCPUs      = "4"
-	DefaultMemory    = "4g"
-)
-
 // DefaultLimits groups the default resource limits.
 var DefaultLimits = ResourceLimits{PidsLimit: DefaultPidsLimit, CPUs: DefaultCPUs, Memory: DefaultMemory}
 

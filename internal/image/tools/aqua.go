@@ -19,8 +19,8 @@ const (
 func aquaStage(prevStage string, packages []string) df.Stage {
 	return df.NewStage(df.From{Image: prevStage, As: aquaBuildStage}).
 		Add(df.Arg{Key: "AQUA_VERSION", Default: DefaultVersions.Aqua}).
-		Add(df.Arg{Key: "AQUA_CHECKSUM_AMD64", Default: DefaultChecksums.AquaAmd64}).
-		Add(df.Arg{Key: "AQUA_CHECKSUM_ARM64", Default: DefaultChecksums.AquaArm64}).
+		Add(df.Arg{Key: "AQUA_CHECKSUM_AMD64", Default: defaultChecksums.AquaAmd64}).
+		Add(df.Arg{Key: "AQUA_CHECKSUM_ARM64", Default: defaultChecksums.AquaArm64}).
 		Add(df.Arg{Key: "TARGETARCH"}).
 		Add(pipefailShell).
 		Add(df.Env{Key: "AQUA_ROOT_DIR", Value: "/opt/aqua"}).

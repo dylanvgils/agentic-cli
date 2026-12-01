@@ -6,16 +6,6 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
-// The watchdog command's flags; home and docker-context are the root command's own.
-const (
-	FlagRun           = "run"
-	FlagRuntime       = "runtime"
-	FlagTool          = "tool"
-	FlagHome          = "home"
-	FlagDockerContext = "docker-context"
-	FlagPID           = "pid"
-)
-
 // Target is the run a watchdog guards and the process it waits for.
 type Target struct {
 	sandbox.RunRef

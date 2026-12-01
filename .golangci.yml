@@ -10,6 +10,7 @@ linters:
     - errorlint
     - forbidigo
     - funcorder
+    - goconst
     - gosec
     - nolintlint
     - testifylint
@@ -228,6 +229,11 @@ linters:
           deny:
             - pkg: github.com/dylanvgils/agentic-cli/internal/usecase
               desc: usecases get other usecases injected through deps.go
+    goconst:
+      # Repeated literals become a constant in the package's consts.go. Ignored: Cobra command words and docker/msb
+      # CLI verbs, which read better inline
+      ignore-string-values:
+        - ^(aliases|bash|build|completion|create|esac|fish|list|migrate|network|powershell|prune|run|upgrade|zsh)$
     funcorder:
       # CLAUDE.md file order: constructor right after its type, exported methods before unexported ones
       constructor: true
@@ -275,6 +281,10 @@ linters:
         linters:
           - forbidigo
           - gosec
+      # tests pin literal values on purpose
+      - path: _test\.go$
+        linters:
+          - goconst
       # hostfs is where the modes live
       - path: ^internal/infra/hostfs/
         linters:

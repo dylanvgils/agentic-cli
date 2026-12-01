@@ -10,9 +10,6 @@ import (
 )
 
 const (
-	// dryRunEnvConfPlaceholder stands in for the forwarded env file in dry-run output, as it isn't written.
-	dryRunEnvConfPlaceholder = "<forwarded env file>"
-
 	// guestEnvPrefix renames guest-only values in msb's env, so msb itself ignores them.
 	guestEnvPrefix = "AGENTIC_GUEST_"
 
@@ -55,7 +52,7 @@ func splitEnv(resolved []string) (flags []string, forwarded []envRef) {
 		case sandbox.IsPortableEnvName(key):
 			forwarded = append(forwarded, envRef{guest: key, source: key})
 		default:
-			flags = append(flags, arg("env", key+"="+os.Getenv(key)))
+			flags = append(flags, sandbox.EnvArg(key, os.Getenv(key)))
 		}
 	}
 	return flags, forwarded
@@ -66,7 +63,7 @@ func guestProcessEnv(hidden []string) []string {
 	env := make([]string, 0, len(hidden))
 	for _, entry := range hidden {
 		key, value, _ := strings.Cut(entry, "=")
-		env = append(env, guestEnvName(key)+"="+value)
+		env = append(env, sandbox.EnvEntry(guestEnvName(key), value))
 	}
 	return env
 }
