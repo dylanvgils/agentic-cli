@@ -18,8 +18,8 @@ runs:
       env:
         # sha256 of the release's checksums.sha256, which pins the tarball's checksum in turn;
         # Renovate bumps both
-        MSB_VERSION: v0.8.3
-        MSB_CHECKSUMS_SHA256: ef99f42f3f139e26f23204e0a5bfe1f80e5fba6419c7b68c474ab796970940f6
+        MSB_VERSION: v0.8.4
+        MSB_CHECKSUMS_SHA256: 0cfe497e6c796eba00c84ab61f2a28abe1641e4704ee720ed5c356daf763e743
       run: |
         base="https://github.com/superradcompany/microsandbox/releases/download/$MSB_VERSION"
         curl --proto =https --tlsv1.2 --fail --silent --show-error --location --remote-name "$base/checksums.sha256"
