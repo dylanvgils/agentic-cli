@@ -35,18 +35,19 @@ func AquaConfig(packages []string) string {
 	return strings.Join(aquaConfig(packages), "\n") + "\n"
 }
 
-// ParseAquaConfig returns the package entries of an aqua.yaml in AquaConfig's format.
-func ParseAquaConfig(content string) []string {
-	var packages []string
+// ParseAquaConfig returns each package's version in an aqua.yaml in AquaConfig's format.
+func ParseAquaConfig(content string) map[string]string {
+	versions := map[string]string{}
 	for line := range strings.Lines(content) {
 		entry, ok := strings.CutPrefix(strings.TrimSpace(line), "- name:")
 		if !ok {
 			continue
 		}
 		entry, _, _ = strings.Cut(entry, " #")
-		packages = append(packages, strings.TrimSpace(entry))
+		name, version, _ := strings.Cut(strings.TrimSpace(entry), "@")
+		versions[name] = version
 	}
-	return packages
+	return versions
 }
 
 // aquaStage installs a pinned, checksum-verified aqua and copies the real binaries of packages into aquaOutDir.

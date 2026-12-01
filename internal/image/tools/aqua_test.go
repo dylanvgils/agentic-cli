@@ -84,5 +84,5 @@ func TestParseAquaConfig(t *testing.T) {
 	result := ParseAquaConfig(updated)
 
 	// Assert
-	assert.Equal(t, []string{"example/tool@v1.0.0", "example/other@2.0.0", "example/third@v3.0.0"}, result)
+	assert.Equal(t, map[string]string{"example/tool": "v1.0.0", "example/other": "2.0.0", "example/third": "v3.0.0"}, result)
 }

@@ -94,7 +94,7 @@ func (s *Service) latestVersions(files []FileBumps, registry string) (map[string
 		return nil, nil, err
 	}
 
-	return parseLatest(updated), parseWarnings(log), nil
+	return tools.ParseAquaConfig(updated), parseWarnings(log), nil
 }
 
 // collect returns each layer's aqua packages, limited to filter; an unknown filter name is an error.
@@ -166,16 +166,6 @@ func uniquePackages(files []FileBumps) []string {
 	return packages
 }
 
-// parseLatest maps each package in aqua's updated config to its version.
-func parseLatest(updated string) map[string]string {
-	latest := map[string]string{}
-	for _, entry := range tools.ParseAquaConfig(updated) {
-		name, version, _ := strings.Cut(entry, "@")
-		latest[name] = version
-	}
-	return latest
-}
-
 // parseWarnings returns aqua's non-empty log lines.
 func parseWarnings(log string) []string {
 	var warnings []string
@@ -187,42 +177,15 @@ func parseWarnings(log string) []string {
 	return warnings
 }
 
-// setLatest sets each bump's latest version in its current v prefix style.
+// setLatest sets each bump's latest version as aqua wrote it; a package aqua didn't return keeps its current one.
 func setLatest(files []FileBumps, latest map[string]string) {
 	for _, file := range files {
 		for i, bump := range file.Bumps {
-			file.Bumps[i].Latest = matchPrefix(bump.Current, latest[bump.Package])
+			if version, ok := latest[bump.Package]; ok {
+				file.Bumps[i].Latest = version
+			}
 		}
 	}
-}
-
-// matchPrefix returns latest with current's v prefix style; "" keeps current.
-func matchPrefix(current, latest string) string {
-	if latest == "" {
-		return current
-	}
-
-	bare := trimV(latest)
-	if !startsWithDigit(bare) {
-		return latest
-	}
-	if trimV(current) != current {
-		return "v" + bare
-	}
-	return bare
-}
-
-// trimV drops a leading v before a digit, as in v1.2.3.
-func trimV(version string) string {
-	if rest, ok := strings.CutPrefix(version, "v"); ok && startsWithDigit(rest) {
-		return rest
-	}
-	return version
-}
-
-// startsWithDigit reports whether s starts with 0-9.
-func startsWithDigit(s string) bool {
-	return s != "" && s[0] >= '0' && s[0] <= '9'
 }
 
 // applyFile rewrites file's changed entries, checks it still loads, and writes it.

@@ -23,7 +23,7 @@ func TestService_Resolve(t *testing.T) {
 				opts = o
 				return nil
 			},
-			aquaUpdate: aquaReturns(&configs, []string{"example/one@1.2.0"}, "WARN could not look up\n"),
+			aquaUpdate: aquaReturns(&configs, []string{"example/one@v1.2.0"}, "WARN could not look up\n"),
 		}
 
 		// Act
@@ -137,31 +137,6 @@ func TestPlan_Changed(t *testing.T) {
 	}
 }
 
-func Test_matchPrefix(t *testing.T) {
-	for _, tc := range []struct {
-		name    string
-		current string
-		latest  string
-		want    string
-	}{
-		{name: "v entry keeps a v latest", current: "v1.0.0", latest: "v1.1.0", want: "v1.1.0"},
-		{name: "v entry gets a v added", current: "v1.0.0", latest: "1.1.0", want: "v1.1.0"},
-		{name: "bare entry gets the v dropped", current: "1.0.0", latest: "v1.1.0", want: "1.1.0"},
-		{name: "bare entry keeps a bare latest", current: "1.0.0", latest: "1.1.0", want: "1.1.0"},
-		{name: "non-numeric latest stays as is", current: "v1.0.0", latest: "release-2", want: "release-2"},
-		{name: "a word starting with v isn't a prefix", current: "1.0.0", latest: "version2", want: "version2"},
-		{name: "no latest keeps the current version", current: "v1.0.0", want: "v1.0.0"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			// Act
-			result := matchPrefix(tc.current, tc.latest)
-
-			// Assert
-			assert.Equal(t, tc.want, result)
-		})
-	}
-}
-
 func Test_collect(t *testing.T) {
 	layers := []agenticrc.Layer{
 		rcLayer("/outer/.agenticrc.toml", "example/one@v1.0.0"),
@@ -226,17 +201,6 @@ func Test_uniquePackages(t *testing.T) {
 
 	// Assert
 	assert.Equal(t, []string{"example/one@v1.0.0", "example/two@2.0.0"}, packages)
-}
-
-func Test_parseLatest(t *testing.T) {
-	// Arrange
-	updated := tools.AquaConfig([]string{"example/one@v1.2.0", "example/two@2.1.0"})
-
-	// Act
-	latest := parseLatest(updated)
-
-	// Assert
-	assert.Equal(t, map[string]string{"example/one": "v1.2.0", "example/two": "2.1.0"}, latest)
 }
 
 func Test_parseWarnings(t *testing.T) {
