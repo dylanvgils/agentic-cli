@@ -92,13 +92,13 @@ func (c *Client) listOwned(network bool, args ...string) ([]ownedResource, error
 // ownerLabels tie a container or network to run id and its owner, scoping a pid owner to this host.
 func ownerLabels(owner string, id sandbox.RunID) []string {
 	labels := []string{
-		label(LabelOwner, owner),
-		label(LabelStarted, formatLabelTime(time.Now())),
+		label(labelOwner, owner),
+		label(labelStarted, formatLabelTime(time.Now())),
 		label(sandbox.LabelRun, id.String()),
 	}
 	// A separate label, as older versions read a host in the owner as a dead pid
 	if _, ok := ownerPID(owner); ok && hostname() != "" {
-		labels = append(labels, label(LabelHost, hostname()))
+		labels = append(labels, label(labelHost, hostname()))
 	}
 	return labels
 }
@@ -120,10 +120,10 @@ func parseOwnedRow(line string) (ownedResource, bool) {
 func ownedFormat(nameField string) string {
 	fields := []string{
 		"{{" + nameField + "}}",
-		`{{.Label "` + LabelOwner + `"}}`,
-		`{{.Label "` + LabelStarted + `"}}`,
+		`{{.Label "` + labelOwner + `"}}`,
+		`{{.Label "` + labelStarted + `"}}`,
 		`{{.Label "` + sandbox.LabelRun + `"}}`,
-		`{{.Label "` + LabelHost + `"}}`,
+		`{{.Label "` + labelHost + `"}}`,
 	}
 	return strings.Join(fields, "\t")
 }
@@ -144,7 +144,7 @@ func ownedNetworksArgs() []string {
 		"network", "ls",
 		arg("format", ownedFormat(".Name")),
 		labelFilter(sandbox.LabelProject, sandbox.LabelProjectVal),
-		arg("filter", "label="+LabelOwner),
+		arg("filter", "label="+labelOwner),
 	}
 }
 

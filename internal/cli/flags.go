@@ -14,20 +14,6 @@ import (
 	"github.com/spf13/cobra"
 )
 
-const (
-	baseExactFlagName    = "base-exact"
-	aptExactFlagName     = "apt-exact"
-	noProxyFlagName      = "no-proxy"
-	proxyMonitorFlagName = "proxy-monitor"
-	proxyIntegrationFlag = "proxy-integration"
-	proxyBackendFlag     = "proxy-backend"
-	noDindFlagName       = "no-dind"
-	dryRunFlagName       = "dry-run"
-	allFlagName          = "all"
-	formatFlagName       = "format"
-	allNamespacesUsage   = "operate on all namespaces, not just the active one"
-)
-
 // addNamespaceFlag registers the --namespace flag on the given command.
 func addNamespaceFlag(cmd *cobra.Command) {
 	cmd.Flags().StringP("namespace", "n", "", "image namespace (overrides .agenticrc.toml namespace)")
@@ -200,8 +186,8 @@ func runtimeFlags(cmd *cobra.Command) (run.Flags, error) {
 func buildInput(cmd *cobra.Command) tools.BuildFlags {
 	flagBases, _ := cmd.Flags().GetStringSlice("base")
 	flagApt, _ := cmd.Flags().GetStringSlice("apt")
-	noCache, _ := cmd.Flags().GetBool("no-cache")
-	pull, _ := cmd.Flags().GetBool("pull")
+	noCache, _ := cmd.Flags().GetBool(noCacheFlagName)
+	pull, _ := cmd.Flags().GetBool(pullFlagName)
 	cacheFrom, _ := cmd.Flags().GetStringArray("cache-from")
 	cacheTo, _ := cmd.Flags().GetStringArray("cache-to")
 	skipInstallChecksum, _ := cmd.Flags().GetBool("skip-install-checksum")

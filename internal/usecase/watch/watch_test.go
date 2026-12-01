@@ -32,7 +32,7 @@ func TestService_Watch(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		assert.GreaterOrEqual(t, time.Since(start), childLifetime/2, "waits for the exit")
-		assert.Equal(t, ReadyLine+"\n", out.String())
+		assert.Equal(t, readyLine+"\n", out.String())
 		assert.Equal(t, []sandbox.RunRef{run}, runs.calls)
 	})
 

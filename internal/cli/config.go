@@ -14,12 +14,6 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// Values of the config --format flag.
-const (
-	formatText = "text"
-	formatTOML = "toml"
-)
-
 var configCmd = &cobra.Command{
 	Use:   "config",
 	Short: "Show the effective agentic configuration",

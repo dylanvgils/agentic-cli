@@ -7,14 +7,6 @@ import (
 	"strings"
 )
 
-// Maven proxy endpoint env, read by the image's Maven settings.
-const (
-	MavenProxyHostEnv     = "AGENTIC_MAVEN_PROXY_HOST"
-	MavenProxyPortEnv     = "AGENTIC_MAVEN_PROXY_PORT"
-	MavenProxyUserEnv     = "AGENTIC_MAVEN_PROXY_USER"
-	MavenProxyPasswordEnv = "AGENTIC_MAVEN_PROXY_PASSWORD"
-)
-
 // ProxyEndpoint is the proxy as a tool reaches it; no User means no auth.
 type ProxyEndpoint struct {
 	Host     string
@@ -83,15 +75,15 @@ func gradleEnv(ep ProxyEndpoint) []string {
 	if ep.User != "" {
 		opts = append(opts, "-Djdk.http.auth.tunneling.disabledSchemes=")
 	}
-	return []string{"GRADLE_OPTS=" + strings.Join(opts, " ")}
+	return []string{EnvEntry("GRADLE_OPTS", strings.Join(opts, " "))}
 }
 
 // mavenEnv passes the endpoint to the image's Maven settings.
 func mavenEnv(ep ProxyEndpoint) []string {
 	return []string{
-		MavenProxyHostEnv + "=" + ep.Host,
-		MavenProxyPortEnv + "=" + ep.Port,
-		MavenProxyUserEnv + "=" + ep.User,
-		MavenProxyPasswordEnv + "=" + ep.Password,
+		EnvEntry(MavenProxyHostEnv, ep.Host),
+		EnvEntry(MavenProxyPortEnv, ep.Port),
+		EnvEntry(MavenProxyUserEnv, ep.User),
+		EnvEntry(MavenProxyPasswordEnv, ep.Password),
 	}
 }

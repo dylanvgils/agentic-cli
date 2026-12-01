@@ -156,7 +156,7 @@ func (r *ToolRun) WithIntegrationFlag(names ...string) *ToolRun {
 // InMicrosandbox runs the tool in a microsandbox VM; only Run, RunTool and RunFailing support it, since Start finds the
 // tool through docker.
 func (r *ToolRun) InMicrosandbox() *ToolRun {
-	r.flags = append(r.flags, "--runtime", "microsandbox")
+	r.flags = append(r.flags, "--runtime", runtimeMicrosandbox)
 	return r
 }
 

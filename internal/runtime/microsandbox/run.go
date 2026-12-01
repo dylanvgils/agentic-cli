@@ -18,15 +18,6 @@ import (
 )
 
 const (
-	// DockerDisk is the size of the private disk dockerd keeps its data on, removed with the VM.
-	DockerDisk = "20G"
-
-	// volumePrefix marks agentic's msb named volumes, since msb volumes have no labels.
-	volumePrefix = "agentic-"
-
-	// projectLabel marks agentic's VMs, so ListRunning can find them.
-	projectLabel = sandbox.LabelProject + "=" + sandbox.LabelProjectVal
-
 	// placeholderPrefix starts the placeholder msb puts in the guest for a secret, e.g. $MSB_GITHUB_TOKEN.
 	placeholderPrefix = "$MSB_"
 
@@ -116,7 +107,7 @@ func (r *ProxyRoute) hiddenEnv(integrations []string) []string {
 	url := "http://" + proxy.AuthUser + ":" + r.Token + "@" + tools.MicrosandboxHostAlias + ":" + r.Port // NOSONAR - proxy on host loopback; HTTPS stays TLS via CONNECT
 	env := sandbox.ProxyEnv(url, routeNoProxy)
 	if len(r.CAPEM) > 0 {
-		env = append(env, tools.ProxyCAEnvName+"="+string(r.CAPEM))
+		env = append(env, sandbox.EnvEntry(tools.ProxyCAEnvName, string(r.CAPEM)))
 	}
 	endpoint := sandbox.ProxyEndpoint{
 		Host:     tools.MicrosandboxHostAlias,
@@ -247,7 +238,7 @@ func buildCredentialArgs(rs sandbox.RunSpec) []string {
 		args = append(args, arg("secret", spec))
 
 		for _, alias := range cred.Aliases {
-			args = append(args, arg("env", alias+"="+placeholderPrefix+cred.Name))
+			args = append(args, sandbox.EnvArg(alias, placeholderPrefix+cred.Name))
 		}
 	}
 	return args
@@ -348,7 +339,7 @@ func buildEntrypointArgs(rs sandbox.RunSpec) (args, rest []string, err error) {
 func credentialEnv(rs sandbox.RunSpec) []string {
 	env := make([]string, 0, len(rs.Credentials))
 	for _, cred := range rs.Credentials {
-		env = append(env, cred.Name+"="+cred.Secret)
+		env = append(env, sandbox.EnvEntry(cred.Name, cred.Secret))
 	}
 	return env
 }

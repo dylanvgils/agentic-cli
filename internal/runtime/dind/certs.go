@@ -9,12 +9,6 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/network/certs"
 )
 
-// Subdirectories of a per-run cert dir.
-const (
-	ServerCertSubdir = "server"
-	ClientCertSubdir = "client"
-)
-
 // WriteCerts generates a throwaway CA plus a server and client cert under dir; the CA key never touches disk.
 func WriteCerts(dir string, serverNames []string) error {
 	ca, err := certs.NewCA("agentic dind CA")

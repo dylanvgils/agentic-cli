@@ -10,22 +10,17 @@ import (
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
 )
 
-const (
-	// BaseLayer is the name of the foundational runtime layer.
-	BaseLayer = "debian"
-)
-
 // knownExtras lists the supported extra base layers in alphabetical order.
-var knownExtras = []string{"docker", "dotnet", "go", "java", "node"}
+var knownExtras = []string{layerDocker, layerDotnet, layerGo, layerJava, layerNode}
 
 // LayerFlagDesc maps each runtime layer name to the human-readable label used in its CLI flag description.
 var LayerFlagDesc = map[string]string{
-	"debian": "Debian",
-	"docker": "Docker CLI",
-	"node":   "Node.js",
-	"dotnet": ".NET",
-	"go":     "Go",
-	"java":   "Java (Temurin JDK)",
+	BaseLayer:   "Debian",
+	layerDocker: "Docker CLI",
+	layerNode:   "Node.js",
+	layerDotnet: ".NET",
+	layerGo:     "Go",
+	layerJava:   "Java (Temurin JDK)",
 }
 
 // DebianImageFor returns the standalone debian image used for apt verification, optionally prefixed with registry.
@@ -70,15 +65,15 @@ func baseStage(ver, registry string, pkgs []string) df.Stage {
 // extraStage returns the stage for a named extra layer (docker, dotnet, go, java, node), built FROM prevStage; ver overrides the default version.
 func extraStage(name, prevStage, ver string) (df.Stage, error) {
 	switch name {
-	case "docker":
+	case layerDocker:
 		return dockerStage(prevStage, ver), nil
-	case "dotnet":
+	case layerDotnet:
 		return dotnetStage(prevStage, ver), nil
-	case "go":
+	case layerGo:
 		return goStage(prevStage, ver), nil
-	case "java":
+	case layerJava:
 		return javaStage(prevStage, ver), nil
-	case "node":
+	case layerNode:
 		return nodeStage(prevStage, ver), nil
 	default:
 		return df.Stage{}, fmt.Errorf("unknown base %q (valid: %s)", name, strings.Join(knownExtras, ", "))
@@ -94,7 +89,7 @@ func debianStage(ver, registry string, pkgs []string) df.Stage {
 
 	image := prefixImage(registry, "debian", "${DEBIAN_VERSION}")
 
-	return df.NewStage(df.From{Image: image, As: "base"}).
+	return df.NewStage(df.From{Image: image, As: baseStageName}).
 		AddGlobalArg(versionArg).
 		Add(df.Env{Key: "DEBIAN_FRONTEND", Value: "noninteractive"}).
 		Add(aptInstallRun(pkgs)).
@@ -109,9 +104,9 @@ func nodeStage(prevStage, ver string) df.Stage {
 	}
 
 	nvmArg := df.Arg{Key: "NVM_VERSION", Default: DefaultVersions.Nvm}
-	nvmChecksumArg := df.Arg{Key: "NVM_CHECKSUM", Default: DefaultChecksums.Nvm}
+	nvmChecksumArg := df.Arg{Key: "NVM_CHECKSUM", Default: defaultChecksums.Nvm}
 
-	return df.NewStage(df.From{Image: prevStage, As: "node"}).
+	return df.NewStage(df.From{Image: prevStage, As: layerNode}).
 		Add(versionArg).
 		Add(nvmArg).
 		Add(nvmChecksumArg).
@@ -137,7 +132,7 @@ func nodeStage(prevStage, ver string) df.Stage {
 				`nvm cache clear`,
 			}},
 		}}).
-		Add(versionCheckScript("node", "node --version")).
+		Add(versionCheckScript(layerNode, "node --version")).
 		Build()
 }
 
@@ -162,7 +157,7 @@ func javaStage(prevStage, ver string) df.Stage {
 		versionArg.Default = ver
 	}
 
-	return df.NewStage(df.From{Image: prevStage, As: "java"}).
+	return df.NewStage(df.From{Image: prevStage, As: layerJava}).
 		Add(versionArg).
 		Add(pipefailShell).
 		Add(df.Run{Blocks: []df.Block{
@@ -181,9 +176,9 @@ func javaStage(prevStage, ver string) df.Stage {
 				},
 			},
 			{Comment: "Install Temurin JDK and clean up", Chain: true, Lines: []string{
-				`apt-get update -yq`,
+				aptUpdate,
 				`apt-get install -yq --no-install-recommends "temurin-${JAVA_VERSION}-jdk"`,
-				`rm -rf /var/lib/apt/lists/*`,
+				aptCleanup,
 			}},
 		}}).
 		Add(df.Run{Blocks: []df.Block{
@@ -193,7 +188,7 @@ func javaStage(prevStage, ver string) df.Stage {
 			},
 		}}).
 		Add(mavenSettingsFile()).
-		Add(versionCheckScript("java", "java --version")).
+		Add(versionCheckScript(layerJava, "java --version")).
 		Build()
 }
 
@@ -203,7 +198,7 @@ func dotnetStage(prevStage, ver string) df.Stage {
 		versionArg.Default = ver
 	}
 
-	return df.NewStage(df.From{Image: prevStage, As: "dotnet"}).
+	return df.NewStage(df.From{Image: prevStage, As: layerDotnet}).
 		Add(versionArg).
 		Add(df.Run{Blocks: []df.Block{
 			{
@@ -222,12 +217,12 @@ func dotnetStage(prevStage, ver string) df.Stage {
 				},
 			},
 			{Comment: "Install dotnet SDK and clean up", Chain: true, Lines: []string{
-				`apt-get update -yq`,
+				aptUpdate,
 				`apt-get install -yq --no-install-recommends "dotnet-sdk-${DOTNET_VERSION}"`,
-				`rm -rf /var/lib/apt/lists/*`,
+				aptCleanup,
 			}},
 		}}).
-		Add(versionCheckScript("dotnet", "dotnet --version")).
+		Add(versionCheckScript(layerDotnet, "dotnet --version")).
 		Build()
 }
 
@@ -237,7 +232,7 @@ func goStage(prevStage, ver string) df.Stage {
 		versionArg.Default = ver
 	}
 
-	return df.NewStage(df.From{Image: prevStage, As: "go"}).
+	return df.NewStage(df.From{Image: prevStage, As: layerGo}).
 		Add(versionArg).
 		Add(df.Arg{Key: "TARGETARCH"}).
 		Add(pipefailShell).
@@ -277,7 +272,7 @@ func goStage(prevStage, ver string) df.Stage {
 			}},
 		}}).
 		Add(df.Env{Key: "PATH", Value: "${PATH}:/usr/local/go/bin"}).
-		Add(versionCheckScript("go", "go version")).
+		Add(versionCheckScript(layerGo, "go version")).
 		Build()
 }
 
@@ -288,7 +283,7 @@ func dockerStage(prevStage, ver string) df.Stage {
 		versionArg.Default = ver
 	}
 
-	return df.NewStage(df.From{Image: prevStage, As: "docker"}).
+	return df.NewStage(df.From{Image: prevStage, As: layerDocker}).
 		Add(versionArg).
 		Add(pipefailShell).
 		Add(df.Run{Blocks: []df.Block{
@@ -310,7 +305,7 @@ func dockerStage(prevStage, ver string) df.Stage {
 					`> /etc/apt/sources.list.d/docker.sources`,
 				},
 			},
-			{Lines: []string{`apt-get update -yq`}},
+			{Lines: []string{aptUpdate}},
 			{
 				Comment: "Resolve the newest docker-ce-cli release matching DOCKER_VERSION",
 				Lines: []string{
@@ -326,9 +321,9 @@ func dockerStage(prevStage, ver string) df.Stage {
 			}},
 			{Comment: "Install Docker CLI and plugins and clean up", Chain: true, Lines: []string{
 				`apt-get install -yq --no-install-recommends "docker-ce-cli=${CLI_VERSION}" docker-buildx-plugin docker-compose-plugin`,
-				`rm -rf /var/lib/apt/lists/*`,
+				aptCleanup,
 			}},
 		}}).
-		Add(versionCheckScript("docker", "docker --version")).
+		Add(versionCheckScript(layerDocker, "docker --version")).
 		Build()
 }

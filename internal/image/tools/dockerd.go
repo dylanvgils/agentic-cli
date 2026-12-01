@@ -7,15 +7,6 @@ import (
 )
 
 const (
-	// DockerdImageSuffix names the dockerd image's tool label and is appended to the tool image it derives from.
-	DockerdImageSuffix = "dockerd"
-
-	// DockerdInit is the PID 1 inside a microsandbox VM that runs dockerd and powers the VM off once it stops.
-	DockerdInit = "/usr/local/bin/agentic-dockerd-init"
-
-	// MicrosandboxHostAlias names the host from a microsandbox guest, through the guest's /etc/hosts.
-	MicrosandboxHostAlias = "host.microsandbox.internal"
-
 	// dockerdEntrypoint gives the tool's docker CLI a proxy config, then runs the tool's entrypoint.
 	dockerdEntrypoint = "/usr/local/bin/agentic-dockerd-entrypoint"
 

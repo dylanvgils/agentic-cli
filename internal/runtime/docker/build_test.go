@@ -69,20 +69,20 @@ func TestBuildImage(t *testing.T) {
 			"--build-arg=HOST_UID=" + strconv.Itoa(host.UID),
 			"--build-arg=HOST_GID=" + strconv.Itoa(host.GID),
 			"--label=" + sandbox.LabelProject + "=" + sandbox.LabelProjectVal,
-			"--label=" + LabelCLIVersion + "=" + buildinfo.Version,
-			"--label=" + LabelNamespace + "=ns",
-			"--label=" + LabelTool + "=claude",
+			"--label=" + labelCLIVersion + "=" + buildinfo.Version,
+			"--label=" + labelNamespace + "=ns",
+			"--label=" + labelTool + "=claude",
 		} {
 			assert.Contains(t, args, want)
 		}
-		assert.True(t, hasArgWithPrefix(args, "--label="+LabelBuilt+"="))
+		assert.True(t, hasArgWithPrefix(args, "--label="+labelBuilt+"="))
 		for _, absent := range []string{
 			"--pull",
 			"--no-cache",
 			"--build-arg=CACHEBUST",
 			"--build-arg=SKIP_INSTALL_CHECKSUM",
 			"--build-arg=DEBIAN_VERSION",
-			"--label=" + LabelPulled + "=",
+			"--label=" + labelPulled + "=",
 		} {
 			assert.False(t, hasArgWithPrefix(args, absent), "unexpected %s arg", absent)
 		}
@@ -158,7 +158,7 @@ func TestBuildImage(t *testing.T) {
 			for _, absent := range tc.absent {
 				assert.False(t, hasArgWithPrefix(args, absent), "unexpected %s arg", absent)
 			}
-			assert.Equal(t, tc.opts.Pull || tc.opts.NoCache, hasArgWithPrefix(args, "--label="+LabelPulled+"="), "pulled label only when pulling")
+			assert.Equal(t, tc.opts.Pull || tc.opts.NoCache, hasArgWithPrefix(args, "--label="+labelPulled+"="), "pulled label only when pulling")
 		})
 	}
 }
@@ -232,8 +232,8 @@ func TestBuildProxyImage(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		args, _ := get()
-		assert.Contains(t, args, "--label="+LabelTool+"=proxy")
-		assert.False(t, hasArgWithPrefix(args, "--label="+LabelNamespace+"="))
+		assert.Contains(t, args, "--label="+labelTool+"=proxy")
+		assert.False(t, hasArgWithPrefix(args, "--label="+labelNamespace+"="))
 	})
 
 	for _, tc := range []struct {
@@ -274,7 +274,7 @@ func TestBuildDindImage(t *testing.T) {
 		require.NoError(t, err)
 		args, dockerfile := get()
 		assert.Contains(t, args, "--tag=agentic-dind")
-		assert.Contains(t, args, "--label="+LabelTool+"=dind")
+		assert.Contains(t, args, "--label="+labelTool+"=dind")
 		assert.Contains(t, dockerfile, "setcap cap_setuid=ep /usr/bin/newuidmap")
 		assert.Contains(t, args, "--pull")
 	})
@@ -306,8 +306,8 @@ func TestBuildDockerdImage(t *testing.T) {
 		require.NoError(t, err)
 		args, dockerfile := get()
 		assert.Contains(t, args, "--tag=agentic-claude-dockerd")
-		assert.Contains(t, args, "--label="+LabelTool+"=dockerd")
-		assert.Contains(t, args, "--label="+LabelDockerdParent+"=sha256:0f0f0f0f0f0f")
+		assert.Contains(t, args, "--label="+labelTool+"=dockerd")
+		assert.Contains(t, args, "--label="+labelDockerdParent+"=sha256:0f0f0f0f0f0f")
 		assert.Contains(t, dockerfile, "FROM agentic-claude AS dockerd")
 		assert.Contains(t, dockerfile, "USER claude\n")
 		assert.NotContains(t, args, "--pull")
