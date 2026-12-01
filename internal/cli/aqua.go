@@ -16,10 +16,8 @@ var aquaCmd = &cobra.Command{
 var aquaUpdateCmd = &cobra.Command{
 	Use:   "update [package...]",
 	Short: "Bump pinned aqua packages to their latest versions",
-	Long: "Look up the latest version of each [build] aqua_packages entry in the .agenticrc.toml files that apply to the\n" +
-		"current directory, show them per file and, after confirmation, write each bump back into the file it came from.\n" +
-		"aqua runs in a throwaway container and needs access to GitHub; set GITHUB_TOKEN to avoid rate limits.\n" +
-		"Run agentic build afterwards to install the new versions.",
+	Long: "Bump each [build] aqua_packages entry to its latest version in its own .agenticrc.toml, after confirmation.\n" +
+		"aqua needs GitHub; set GITHUB_TOKEN to avoid rate limits. Run agentic build afterwards.",
 	Example: `  agentic aqua update
   agentic aqua update helm/helm
   agentic aqua update --dry-run
@@ -60,26 +58,26 @@ func runAquaUpdate(cmd *cobra.Command, args []string) error {
 	if err := printAquaPlan(plan); err != nil {
 		return err
 	}
-
-	if !plan.Changed() {
-		return nil
-	}
-
-	dryRun, _ := cmd.Flags().GetBool(dryRunFlagName)
-	yes, _ := cmd.Flags().GetBool("yes")
-	if dryRun {
-		return nil
-	}
-	if !yes && !newTTYPrompter().ConfirmAquaUpdate() {
+	if !plan.Changed() || !confirmAquaUpdate(cmd) {
 		return nil
 	}
 
 	if err := service.Apply(plan); err != nil {
 		return err
 	}
-
 	logging.Info("updated - run: agentic build <tool> to install the new versions (agentic update keeps the image's packages)")
 	return nil
+}
+
+// confirmAquaUpdate reports whether to write the updates: never on --dry-run, always on --yes, else asks.
+func confirmAquaUpdate(cmd *cobra.Command) bool {
+	dryRun, _ := cmd.Flags().GetBool(dryRunFlagName)
+	if dryRun {
+		return false
+	}
+
+	yes, _ := cmd.Flags().GetBool("yes")
+	return yes || newTTYPrompter().ConfirmAquaUpdate()
 }
 
 // printAquaPlan prints aqua's warnings and a table per file, or that nothing changes.
@@ -94,19 +92,32 @@ func printAquaPlan(plan aquaupdate.Plan) error {
 	}
 
 	for _, file := range plan.Files {
-		rows := make([]aquaRow, 0, len(file.Bumps))
-		for _, bump := range file.Bumps {
-			rows = append(rows, aquaRow{pkg: bump.Package, current: bump.Current, latest: bump.Latest})
-		}
-		iostreams.Println(file.Path)
-		if err := writeTable(iostreams.Default().Out, rows); err != nil {
+		if err := printAquaFile(file); err != nil {
 			return err
 		}
-		iostreams.Println()
 	}
 
 	if !plan.Changed() {
 		logging.Info("every aqua package is at its latest version")
 	}
+	return nil
+}
+
+// printAquaFile prints file's path and its bumps as a table.
+func printAquaFile(file aquaupdate.FileBumps) error {
+	rows := make([]aquaRow, 0, len(file.Bumps))
+	for _, bump := range file.Bumps {
+		rows = append(rows, aquaRow{
+			pkg:     bump.Package,
+			current: bump.Current,
+			latest:  bump.Latest,
+		})
+	}
+
+	iostreams.Println(file.Path)
+	if err := writeTable(iostreams.Default().Out, rows); err != nil {
+		return err
+	}
+	iostreams.Println()
 	return nil
 }
