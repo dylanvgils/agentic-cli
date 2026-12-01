@@ -1,6 +1,7 @@
 package agenticrc
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -246,19 +247,26 @@ func Test_validateCredential(t *testing.T) {
 		}
 	})
 
-	t.Run("refuses control characters in any field", func(t *testing.T) {
-		for _, cred := range []Credential{
-			{Hosts: []string{"evil.example.test\u001b[2K"}, Header: "X-Token", Secret: "/s"},
-			{Hosts: []string{"api.example.test"}, Header: "X-Token\r", Secret: "/s"},
-			{Preset: "anthropic", Secret: "/s\u001b[2K\rhidden"},
-			{Preset: "anthropic\u0007", Secret: "/s"},
-			{Preset: "anthropic", Env: []string{"KEY\u202e"}, Secret: "/s"},
+	t.Run("names the value with control characters", func(t *testing.T) {
+		for _, tc := range []struct {
+			name  string
+			cred  Credential
+			value string
+		}{
+			{name: "host in hosts", cred: Credential{Hosts: []string{"evil.example.test\u001b[2K"}, Header: "X-Token", Secret: "/s"}, value: "evil.example.test\u001b[2K"},
+			{name: "header", cred: Credential{Hosts: []string{"api.example.test"}, Header: "X-Token\r", Secret: "/s"}, value: "X-Token\r"},
+			{name: "secret", cred: Credential{Preset: "anthropic", Secret: "/s\u001b[2K\rhidden"}, value: "/s\u001b[2K\rhidden"},
+			{name: "preset", cred: Credential{Preset: "anthropic\u0007", Secret: "/s"}, value: "anthropic\u0007"},
+			{name: "env", cred: Credential{Preset: "anthropic", Env: []string{"KEY\u202e"}, Secret: "/s"}, value: "KEY\u202e"},
+			{name: "host", cred: Credential{Preset: "github", Host: "acme.ghe.com\u001b[2K", Secret: "/s"}, value: "acme.ghe.com\u001b[2K"},
 		} {
-			// Act
-			err := validateCredential(cred)
+			t.Run(tc.name, func(t *testing.T) {
+				// Act
+				err := validateCredential(tc.cred)
 
-			// Assert
-			assert.ErrorContains(t, err, "contains control or non-printable characters", cred)
+				// Assert
+				assert.EqualError(t, err, fmt.Sprintf("value %q contains control or non-printable characters", tc.value))
+			})
 		}
 	})
 }

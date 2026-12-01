@@ -37,11 +37,11 @@ func Test_tarFiles(t *testing.T) {
 }
 
 func Test_proxyCredentials(t *testing.T) {
-	t.Run("gives each credential its own placeholder in the proxy and the tool env", func(t *testing.T) {
+	t.Run("gives each credential its own placeholder in the proxy and the tool env, plus its host env", func(t *testing.T) {
 		// Arrange
 		creds := []sandbox.Credential{
 			{Name: "GITHUB_TOKEN", Aliases: []string{"GH_TOKEN"}, Hosts: []string{"api.example.test"}, Headers: []string{"Authorization"}, Secret: "test-secret"},
-			{Name: "OTHER_KEY", Hosts: []string{"other.example.test"}, Headers: []string{"X-Api-Key"}, Secret: "other-secret"},
+			{Name: "OTHER_KEY", Hosts: []string{"other.example.test"}, Headers: []string{"X-Api-Key"}, Secret: "other-secret", HostEnv: []string{"GH_HOST=acme.ghe.com"}},
 		}
 
 		// Act
@@ -54,7 +54,21 @@ func Test_proxyCredentials(t *testing.T) {
 		assert.Regexp(t, `^agentic-[0-9a-f]{24}$`, first)
 		assert.NotEqual(t, first, second)
 		assert.Equal(t, proxy.Credential{Hosts: []string{"api.example.test"}, Headers: []string{"Authorization"}, Placeholder: first, Secret: "test-secret"}, proxyCreds[0])
-		assert.Equal(t, []string{"GITHUB_TOKEN=" + first, "GH_TOKEN=" + first, "OTHER_KEY=" + second}, env)
+		assert.Equal(t, []string{"GITHUB_TOKEN=" + first, "GH_TOKEN=" + first, "OTHER_KEY=" + second, "GH_HOST=acme.ghe.com"}, env)
+	})
+
+	t.Run("gives a github-pat credential a placeholder laid out like a fine-grained PAT", func(t *testing.T) {
+		// Arrange
+		creds := []sandbox.Credential{
+			{Name: "GITHUB_TOKEN", Hosts: []string{"api.acme.ghe.com"}, Headers: []string{"Authorization"}, Secret: "test-secret", Format: sandbox.PlaceholderGitHubPAT},
+		}
+
+		// Act
+		proxyCreds, _, err := proxyCredentials(creds)
+
+		// Assert
+		require.NoError(t, err)
+		assert.Regexp(t, `^github_pat_[A-Za-z0-9]{22}_[A-Za-z0-9]{59}$`, proxyCreds[0].Placeholder)
 	})
 
 	t.Run("an invalid credential is an error without the secret", func(t *testing.T) {
@@ -78,4 +92,15 @@ func Test_proxyCredentials(t *testing.T) {
 		assert.Empty(t, proxyCreds)
 		assert.Empty(t, env)
 	})
+}
+
+func Test_credentialEnv(t *testing.T) {
+	// Arrange
+	cred := sandbox.Credential{Name: "GITHUB_TOKEN", Aliases: []string{"GH_TOKEN"}, HostEnv: []string{"GH_HOST=acme.ghe.com"}}
+
+	// Act
+	env := credentialEnv(cred, "agentic-example")
+
+	// Assert
+	assert.Equal(t, []string{"GITHUB_TOKEN=agentic-example", "GH_TOKEN=agentic-example", "GH_HOST=acme.ghe.com"}, env)
 }

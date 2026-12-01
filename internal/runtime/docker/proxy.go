@@ -44,8 +44,8 @@ type proxyHandle struct {
 	monitor     bool
 	credentials []proxy.Credential
 	rules       []proxy.Rule
-	// placeholderEnv sets each credential's env vars to its placeholder in the tool
-	placeholderEnv []string
+	// credentialEnv is the tool's placeholder and host env
+	credentialEnv []string
 	// integrationEnv is the proxy integrations' env
 	integrationEnv []string
 	clientNets     []string
@@ -63,7 +63,7 @@ func (c *Client) newProxyHandle(rs toolRun) (proxyHandle, error) {
 		return proxyHandle{}, errNoHostUser
 	}
 
-	creds, placeholderEnv, err := proxyCredentials(rs.Credentials)
+	creds, credentialEnv, err := proxyCredentials(rs.Credentials)
 	if err != nil {
 		return proxyHandle{}, err
 	}
@@ -88,7 +88,7 @@ func (c *Client) newProxyHandle(rs toolRun) (proxyHandle, error) {
 		monitor:        rs.Egress.Mode == sandbox.EgressMonitor,
 		credentials:    creds,
 		rules:          rules,
-		placeholderEnv: placeholderEnv,
+		credentialEnv:  credentialEnv,
 		integrationEnv: sandbox.IntegrationEnv(rs.Egress.Integrations, sidecar),
 		user:           *rs.User,
 	}, nil
@@ -107,7 +107,7 @@ func (h proxyHandle) decrypts() bool {
 // toolEnvArgs returns the --env flags the tool needs with this proxy: its URL, CA trust, placeholders and integrations.
 func (h proxyHandle) toolEnvArgs(dind bool) []string {
 	args := append(proxyEnvArgs(dind), h.trustArgs()...)
-	for _, entry := range slices.Concat(h.placeholderEnv, h.integrationEnv) {
+	for _, entry := range slices.Concat(h.credentialEnv, h.integrationEnv) {
 		args = append(args, arg("env", entry))
 	}
 	return args

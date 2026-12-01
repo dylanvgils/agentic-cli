@@ -224,6 +224,11 @@ func TestLayer_ChangedSettings(t *testing.T) {
 	noMounts := layerWith(func(*Config) {})
 	mounts := layerWith(func(rc *Config) { rc.Run.Mounts = []string{"~/.example:/x:rw"} })
 	aqua := layerWith(func(rc *Config) { rc.Build.AquaPackages = []string{"example/tool@v1.0.0"} })
+	tenantCreds := func(host string) []Credential {
+		return []Credential{{Preset: "github", Host: host, Secret: "/example.test/key"}}
+	}
+	otherTenant := layerWith(func(rc *Config) { rc.Run.Proxy.Credentials = tenantCreds("other.ghe.com") })
+	approvedTenant := layerWith(func(rc *Config) { rc.Run.Proxy.Credentials = tenantCreds("acme.ghe.com") }).Approve(nil, PhaseRun)
 	approvedMounts := mounts.Approve(nil, PhaseRun)
 	otherMount := map[string]ApprovedSetting{
 		"run.mounts": {Hash: "example-hash", Value: json.RawMessage(`["~/.old:/x:ro"]`)},
@@ -301,6 +306,20 @@ func TestLayer_ChangedSettings(t *testing.T) {
 					Value:    []string(nil),
 					Phase:    PhaseRun,
 					Approved: []string{"~/.example:/x:rw"},
+				},
+			},
+		},
+		{
+			name:     "credential with a changed host is changed",
+			layer:    otherTenant,
+			approved: approvedTenant,
+			phase:    PhaseRun,
+			want: []GuardedSetting{
+				{
+					Key:      CredentialsSetting,
+					Value:    tenantCreds("other.ghe.com"),
+					Phase:    PhaseRun,
+					Approved: tenantCreds("acme.ghe.com"),
 				},
 			},
 		},

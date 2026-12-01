@@ -42,7 +42,7 @@ type ProxyRoute struct {
 	Token string
 	// CAPEM is the proxy CA, nil when it doesn't decrypt.
 	CAPEM []byte
-	// Env is the guest's credential placeholders.
+	// Env is the guest's credential placeholders and host env.
 	Env []string
 }
 
@@ -225,21 +225,20 @@ func buildPortArgs(rs sandbox.RunSpec) []string {
 }
 
 // buildCredentialArgs maps each credential to a --secret flag msb substitutes only in its headers on its hosts,
-// plus an --env flag giving each alias the same placeholder.
+// plus --env flags giving each alias the same placeholder and setting its host env.
 func buildCredentialArgs(rs sandbox.RunSpec) []string {
 	var args []string
 	for _, cred := range rs.Credentials {
-		headers := make([]string, len(cred.Headers))
-		for i, header := range cred.Headers {
-			headers[i] = strings.ToLower(header)
-		}
-
-		spec := cred.Name + ":headers=[" + strings.Join(headers, ",") + "]@" + strings.Join(cred.Hosts, ",")
+		headers := strings.Join(cred.Headers, ",")
+		spec := cred.Name + ":headers=[" + strings.ToLower(headers) + "]@" + strings.Join(cred.Hosts, ",")
 		args = append(args, arg("secret", spec))
 
+		env := make([]string, 0, len(cred.Aliases)+len(cred.HostEnv))
 		for _, alias := range cred.Aliases {
-			args = append(args, sandbox.EnvArg(alias, placeholderPrefix+cred.Name))
+			env = append(env, sandbox.EnvEntry(alias, placeholderPrefix+cred.Name))
 		}
+		env = append(env, cred.HostEnv...)
+		args = append(args, sandbox.RepeatArg("env", env)...)
 	}
 	return args
 }
