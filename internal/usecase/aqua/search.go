@@ -22,26 +22,41 @@ func (s *Service) Search(term, registry string) (SearchResult, error) {
 	}
 
 	config := tools.AquaConfig(nil)
-	out, err := s.docker.AquaList(tools.AquaImage, config)
+	names, err := s.matchingNames(config, term)
 	if err != nil {
 		return SearchResult{}, err
 	}
 
-	names := matching(tools.ParseAquaList(out), term)
 	if len(names) == 0 || len(names) > detailLimit {
 		return SearchResult{Packages: namesOnly(names)}, nil
 	}
 
-	out, err = s.docker.AquaDescribe(tools.AquaImage, config, names)
+	packages, err := s.describe(config, names)
 	if err != nil {
 		return SearchResult{}, err
 	}
+	return SearchResult{
+		Packages: packages,
+		Detailed: true,
+	}, nil
+}
 
-	packages, err := tools.ParseAquaGenerate(out)
+// matchingNames returns the names in config's registries that contain term, ignoring case.
+func (s *Service) matchingNames(config, term string) ([]string, error) {
+	out, err := s.docker.AquaList(tools.AquaImage, config)
 	if err != nil {
-		return SearchResult{}, err
+		return nil, err
 	}
-	return SearchResult{Packages: packages, Detailed: true}, nil
+	return matching(tools.ParseAquaList(out), term), nil
+}
+
+// describe returns names with their latest version and description.
+func (s *Service) describe(config string, names []string) ([]tools.AquaPackage, error) {
+	out, err := s.docker.AquaDescribe(tools.AquaImage, config, names)
+	if err != nil {
+		return nil, err
+	}
+	return tools.ParseAquaGenerate(out)
 }
 
 // matching returns the names containing term, ignoring case.
