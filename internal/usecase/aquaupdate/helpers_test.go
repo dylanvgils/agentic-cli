@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/stretchr/testify/require"
 )
@@ -50,5 +51,13 @@ func aquaReturns(configs *[]string, updated []string, log string) func(string, s
 	return func(_, config string) (string, string, error) {
 		*configs = append(*configs, config)
 		return tools.AquaConfig(updated), log, nil
+	}
+}
+
+// rcLayer returns a layer at path pinning packages.
+func rcLayer(path string, packages ...string) agenticrc.Layer {
+	return agenticrc.Layer{
+		Path:   path,
+		Config: &agenticrc.Config{Build: agenticrc.Build{AquaPackages: packages}},
 	}
 }

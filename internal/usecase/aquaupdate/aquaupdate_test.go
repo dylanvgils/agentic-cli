@@ -1,7 +1,6 @@
 package aquaupdate
 
 import (
-	"os"
 	"path/filepath"
 	"testing"
 
@@ -12,19 +11,11 @@ import (
 )
 
 func TestService_Resolve(t *testing.T) {
-	outer := t.TempDir()
-	middle := filepath.Join(outer, "middle")
-	inner := filepath.Join(middle, "inner")
-	require.NoError(t, os.MkdirAll(inner, 0o700))
-	writeRC(t, outer, "root = true\n[build]\naqua_packages = [\"example/outer@v1.0.0\"]\n")
-	middlePath := writeRC(t, middle, "root = true\n[build]\naqua_packages = [\"example/one@v1.0.0\", \"example/two@2.0.0\"]\n")
-	innerPath := writeRC(t, inner, "[build]\naqua_packages = [\"example/one@v1.1.0\", \"example/three@v3.0.0\"]\n")
-	project, err := agenticrc.Load(inner)
-	require.NoError(t, err)
-	latest := []string{"example/one@v1.2.0", "example/two@v2.1.0", "example/three@v3.0.0"}
-
-	t.Run("collects each file's own packages up to root = true and asks aqua once on the registry's base", func(t *testing.T) {
+	t.Run("runs aqua on the registry's base and returns each file's bumps with aqua's warnings", func(t *testing.T) {
 		// Arrange
+		project := agenticrc.Project{Layers: []agenticrc.Layer{
+			rcLayer("/example.test/.agenticrc.toml", "example/one@v1.0.0"),
+		}}
 		var configs []string
 		var opts tools.BuildOptions
 		d := &fakeDocker{
@@ -32,7 +23,7 @@ func TestService_Resolve(t *testing.T) {
 				opts = o
 				return nil
 			},
-			aquaUpdate: aquaReturns(&configs, latest, "WARN could not look up\n\n"),
+			aquaUpdate: aquaReturns(&configs, []string{"example/one@1.2.0"}, "WARN could not look up\n"),
 		}
 
 		// Act
@@ -41,47 +32,14 @@ func TestService_Resolve(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		assert.Equal(t, Plan{
-			Files: []FileBumps{
-				{Path: middlePath, Bumps: []Bump{
-					{Package: "example/one", Current: "v1.0.0", Latest: "v1.2.0"},
-					{Package: "example/two", Current: "2.0.0", Latest: "2.1.0"},
-				}},
-				{Path: innerPath, Bumps: []Bump{
-					{Package: "example/one", Current: "v1.1.0", Latest: "v1.2.0"},
-					{Package: "example/three", Current: "v3.0.0", Latest: "v3.0.0"},
-				}},
-			},
+			Files: []FileBumps{{
+				Path:  "/example.test/.agenticrc.toml",
+				Bumps: []Bump{{Package: "example/one", Current: "v1.0.0", Latest: "v1.2.0"}},
+			}},
 			Warnings: []string{"WARN could not look up"},
 		}, plan)
-		assert.Equal(t, []string{tools.AquaConfig([]string{"example/one@v1.0.0", "example/two@2.0.0", "example/three@v3.0.0"})}, configs)
+		assert.Equal(t, []string{tools.AquaConfig([]string{"example/one@v1.0.0"})}, configs)
 		assert.Equal(t, tools.BuildOptions{Registry: "registry.example.test"}, opts)
-	})
-
-	t.Run("filter limits the run to the named packages", func(t *testing.T) {
-		// Arrange
-		var configs []string
-		d := &fakeDocker{aquaUpdate: aquaReturns(&configs, []string{"example/two@2.1.0"}, "")}
-
-		// Act
-		plan, err := New(d).Resolve(project, []string{"example/two"}, "")
-
-		// Assert
-		require.NoError(t, err)
-		assert.Equal(t, []FileBumps{{Path: middlePath, Bumps: []Bump{{Package: "example/two", Current: "2.0.0", Latest: "2.1.0"}}}}, plan.Files)
-		assert.Equal(t, []string{tools.AquaConfig([]string{"example/two@2.0.0"})}, configs)
-	})
-
-	t.Run("filter naming a package in no file fails before running aqua", func(t *testing.T) {
-		// Arrange
-		var configs []string
-		d := &fakeDocker{aquaUpdate: aquaReturns(&configs, nil, "")}
-
-		// Act
-		_, err := New(d).Resolve(project, []string{"example/outer"}, "")
-
-		// Assert
-		require.EqualError(t, err, "aqua package example/outer is in no .agenticrc.toml that applies here")
-		assert.Empty(t, configs)
 	})
 
 	t.Run("no aqua packages skips aqua", func(t *testing.T) {
@@ -204,28 +162,151 @@ func Test_matchPrefix(t *testing.T) {
 	}
 }
 
+func Test_collect(t *testing.T) {
+	layers := []agenticrc.Layer{
+		rcLayer("/outer/.agenticrc.toml", "example/one@v1.0.0"),
+		rcLayer("/middle/.agenticrc.toml"),
+		rcLayer("/inner/.agenticrc.toml", "example/two@2.0.0"),
+	}
+
+	for _, tc := range []struct {
+		name    string
+		filter  []string
+		want    []FileBumps
+		wantErr string
+	}{
+		{
+			name: "returns each layer with aqua packages, in layer order",
+			want: []FileBumps{
+				{Path: "/outer/.agenticrc.toml", Bumps: []Bump{{Package: "example/one", Current: "v1.0.0", Latest: "v1.0.0"}}},
+				{Path: "/inner/.agenticrc.toml", Bumps: []Bump{{Package: "example/two", Current: "2.0.0", Latest: "2.0.0"}}},
+			},
+		},
+		{
+			name:    "a filter name in no layer is an error",
+			filter:  []string{"example/other"},
+			wantErr: "aqua package example/other is in no .agenticrc.toml that applies here",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			files, err := collect(layers, tc.filter)
+
+			// Assert
+			if tc.wantErr != "" {
+				require.EqualError(t, err, tc.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, files)
+		})
+	}
+}
+
+func Test_layerBumps(t *testing.T) {
+	// Arrange
+	layer := rcLayer("/example.test/.agenticrc.toml", "example/one@v1.0.0", "example/two@2.0.0")
+
+	// Act
+	bumps := layerBumps(layer, []string{"example/two"})
+
+	// Assert
+	assert.Equal(t, []Bump{{Package: "example/two", Current: "2.0.0", Latest: "2.0.0"}}, bumps)
+}
+
+func Test_uniquePackages(t *testing.T) {
+	// Arrange
+	files := []FileBumps{
+		{Bumps: []Bump{{Package: "example/one", Current: "v1.0.0"}, {Package: "example/two", Current: "2.0.0"}}},
+		{Bumps: []Bump{{Package: "example/one", Current: "v1.1.0"}}},
+	}
+
+	// Act
+	packages := uniquePackages(files)
+
+	// Assert
+	assert.Equal(t, []string{"example/one@v1.0.0", "example/two@2.0.0"}, packages)
+}
+
+func Test_parseLatest(t *testing.T) {
+	// Arrange
+	updated := tools.AquaConfig([]string{"example/one@v1.2.0", "example/two@2.1.0"})
+
+	// Act
+	latest := parseLatest(updated)
+
+	// Assert
+	assert.Equal(t, map[string]string{"example/one": "v1.2.0", "example/two": "2.1.0"}, latest)
+}
+
+func Test_parseWarnings(t *testing.T) {
+	// Act
+	warnings := parseWarnings("WARN one\n\n  WARN two  \n")
+
+	// Assert
+	assert.Equal(t, []string{"WARN one", "WARN two"}, warnings)
+}
+
 func Test_rewrite(t *testing.T) {
-	t.Run("replaces only the exact quoted entry", func(t *testing.T) {
-		// Arrange
-		text := `["example/one@1.2", "example/one@1.2.3", 'example/one@1.2']`
-		bumps := []Bump{{Package: "example/one", Current: "1.2", Latest: "1.4"}}
+	bump := Bump{Package: "example/one", Current: "1.2", Latest: "1.4"}
 
-		// Act
-		result, err := rewrite(text, bumps)
+	for _, tc := range []struct {
+		name    string
+		text    string
+		bumps   []Bump
+		want    string
+		wantErr string
+	}{
+		{
+			name: "replaces each changed entry once and skips unchanged ones",
+			text: `["example/one@1.2", "example/two@2.0", "example/one@1.2"]`,
+			bumps: []Bump{
+				bump,
+				{Package: "example/two", Current: "2.0", Latest: "2.0"},
+				bump,
+			},
+			want: `["example/one@1.4", "example/two@2.0", "example/one@1.4"]`,
+		},
+		{
+			name:    "a changed entry missing from the text is an error",
+			text:    `["example/one@1.3"]`,
+			bumps:   []Bump{bump},
+			wantErr: "aqua package example/one@1.2 not found; did the file change?",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			result, err := rewrite(tc.text, tc.bumps)
 
-		// Assert
-		require.NoError(t, err)
-		assert.Equal(t, `["example/one@1.4", "example/one@1.2.3", 'example/one@1.4']`, result)
-	})
+			// Assert
+			if tc.wantErr != "" {
+				require.EqualError(t, err, tc.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, result)
+		})
+	}
+}
 
-	t.Run("a changed entry missing from the text is an error", func(t *testing.T) {
-		// Arrange
-		bumps := []Bump{{Package: "example/one", Current: "1.2", Latest: "1.4"}}
+func Test_replaceQuoted(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		text      string
+		want      string
+		wantFound bool
+	}{
+		{name: "double quotes", text: `["example/one@1.2"]`, want: `["example/one@1.4"]`, wantFound: true},
+		{name: "single quotes", text: `['example/one@1.2']`, want: `['example/one@1.4']`, wantFound: true},
+		{name: "a longer version isn't a match", text: `["example/one@1.2.3"]`, want: `["example/one@1.2.3"]`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			result, found := replaceQuoted(tc.text, "example/one@1.2", "example/one@1.4")
 
-		// Act
-		_, err := rewrite(`["example/one@1.3"]`, bumps)
-
-		// Assert
-		require.EqualError(t, err, "aqua package example/one@1.2 not found; did the file change?")
-	})
+			// Assert
+			assert.Equal(t, tc.want, result)
+			assert.Equal(t, tc.wantFound, found)
+		})
+	}
 }
