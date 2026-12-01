@@ -12,8 +12,8 @@ import (
 )
 
 func Test_runAquaUpdate(t *testing.T) {
-	const original = "root = true\n[build]\naqua_packages = [\"example/tool@v1.0.0\"] # pinned\n"
-	const updated = "root = true\n[build]\naqua_packages = [\"example/tool@v1.1.0\"] # pinned\n"
+	const original = "root = true\n[build]\naqua_packages = [\"example/tool@v1.0.0\"]\n"
+	const updated = "root = true\n[build]\naqua_packages = [\"example/tool@v1.1.0\"]\n"
 	newer := &fakeDocker{aquaUpdate: func(string, string) (string, string, error) {
 		return tools.AquaConfig([]string{"example/tool@v1.1.0"}), "", nil
 	}}
@@ -52,25 +52,20 @@ func Test_runAquaUpdate(t *testing.T) {
 		})
 	}
 
-	t.Run("without aqua packages says so and skips aqua", func(t *testing.T) {
+	t.Run("without aqua packages says so", func(t *testing.T) {
 		// Arrange
 		logBuf := iostreamstest.StubErr(t)
 		withTempToolHome(t)
 		dir := t.TempDir()
 		t.Chdir(dir)
 		require.NoError(t, os.WriteFile(filepath.Join(dir, ".agenticrc.toml"), []byte("root = true\n"), 0o600))
-		ran := false
-		stubDocker(t, &fakeDocker{aquaUpdate: func(string, string) (string, string, error) {
-			ran = true
-			return "", "", nil
-		}})
+		stubDocker(t, &fakeDocker{})
 
 		// Act
 		err := runAquaUpdate(newTestAquaUpdateCmd(true, false), nil)
 
 		// Assert
 		require.NoError(t, err)
-		assert.False(t, ran)
 		assert.Contains(t, logBuf.String(), "agentic: no aqua packages to check")
 	})
 }

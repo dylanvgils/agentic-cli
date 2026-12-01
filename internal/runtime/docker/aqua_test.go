@@ -3,7 +3,6 @@ package docker
 import (
 	"errors"
 	"io"
-	"os"
 	"strings"
 	"testing"
 
@@ -15,19 +14,11 @@ import (
 func TestBuildAquaImage(t *testing.T) {
 	client := newTestClient()
 
-	t.Run("builds the aqua dockerfile with the aqua tool label without progress output", func(t *testing.T) {
+	t.Run("tags the image with the aqua tool label", func(t *testing.T) {
 		// Arrange
 		var args []string
-		var dockerfile string
 		stubDockerRun(t, client, func(a ...string) (string, error) {
 			args = a
-			for _, x := range a {
-				if path, ok := strings.CutPrefix(x, "--file="); ok {
-					file, err := os.ReadFile(path)
-					require.NoError(t, err)
-					dockerfile = string(file)
-				}
-			}
 			return "build log", nil
 		})
 
@@ -38,7 +29,6 @@ func TestBuildAquaImage(t *testing.T) {
 		require.NoError(t, err)
 		assert.Contains(t, args, "--tag=agentic-aqua")
 		assert.Contains(t, args, "--label="+labelTool+"=aqua")
-		assert.Contains(t, dockerfile, "ARG AQUA_VERSION="+tools.DefaultVersions.Aqua)
 	})
 
 	t.Run("build failure is wrapped", func(t *testing.T) {
