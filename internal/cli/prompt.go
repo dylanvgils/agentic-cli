@@ -90,6 +90,17 @@ func (p ttyPrompter) OfferUpgrade(installed, latest string) bool {
 	return confirmed()
 }
 
+// ConfirmAquaUpdate asks before writing aqua package updates; without a terminal it writes nothing.
+func (p ttyPrompter) ConfirmAquaUpdate() bool {
+	if !p.terminal {
+		logging.Info("wrote nothing - run: agentic aqua update --yes to write the updates")
+		return false
+	}
+
+	logging.Prompt("write these updates? [y/N] ")
+	return confirmed()
+}
+
 // ConfirmCachePrune asks before clearing Docker's build cache; without a terminal it keeps it.
 func (p ttyPrompter) ConfirmCachePrune() bool {
 	if !p.terminal {
