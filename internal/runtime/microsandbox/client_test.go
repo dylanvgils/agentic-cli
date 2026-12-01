@@ -37,12 +37,13 @@ func TestClient_Capabilities(t *testing.T) {
 					Dind:                true,
 					CredentialInjection: true,
 					PortsWithProxy:      true,
+					ProxyIntegrations:   true,
 				},
 				Isolation: sandbox.Isolation{Boundary: sandbox.BoundaryVM},
 			},
 		},
 		{
-			name:         "agentic-proxy adds monitor, path rules, integrations and proxy egress and injection",
+			name:         "agentic-proxy adds monitor, path rules and proxy egress and injection",
 			agenticProxy: true,
 			want: sandbox.Capabilities{
 				Features: sandbox.Features{
