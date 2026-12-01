@@ -111,7 +111,7 @@ func Test_aquaUpdateArgs(t *testing.T) {
 			"--cap-drop=ALL",
 			"--security-opt=no-new-privileges:true",
 			"--user=1000:1000",
-			"--tmpfs=" + tools.AquaWorkDir,
+			"--tmpfs=" + tools.AquaWorkDir + ":mode=1777",
 		} {
 			assert.Contains(t, args, want)
 		}

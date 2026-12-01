@@ -69,7 +69,7 @@ func aquaUpdateArgs(image string, user platform.User) []string {
 		arg("cap-drop", "ALL"),
 		arg("security-opt", "no-new-privileges:true"),
 		arg("user", user.String()),
-		arg("tmpfs", sandbox.TmpfsMount(tools.AquaWorkDir, sandbox.TmpfsOptions{})),
+		arg("tmpfs", sandbox.TmpfsMount(tools.AquaWorkDir, sandbox.TmpfsOptions{Mode: "1777"})),
 	}
 
 	// Name only, so the token stays out of the args and the command log
