@@ -26,6 +26,16 @@ cat aqua.yaml
 echo "` + aquaLogMarker + `"
 cat update.log`
 
+// aquaOutputScript reads aqua.yaml from stdin and prints the output of aqua run with the script's args; aqua's log only on
+// failure.
+const aquaOutputScript = `set -eu
+cat > aqua.yaml
+if ! aqua "$@" > out.txt 2> aqua.log; then
+  cat aqua.log
+  exit 1
+fi
+cat out.txt`
+
 // BuildAquaImage builds the aqua helper image; a cached build is cheap, and a pinned aqua bump changes its args.
 func (c *Client) BuildAquaImage(image string, opts tools.BuildOptions) (retErr error) {
 	tmpDir, err := writeTempDockerfile(tools.GenerateAquaDockerfile(opts.Registry))
@@ -46,9 +56,9 @@ func (c *Client) BuildAquaImage(image string, opts tools.BuildOptions) (retErr e
 // AquaUpdate runs `aqua update --only-package` on config in a throwaway container of image and returns the updated
 // aqua.yaml and aqua's log, which has warnings such as a package it couldn't look up.
 func (c *Client) AquaUpdate(image, config string) (updated, log string, err error) {
-	out, err := c.runWithStdin(strings.NewReader(config), aquaUpdateArgs(image, platform.HostUser())...)
+	out, err := c.runAqua(image, config, aquaUpdateScript)
 	if err != nil {
-		return "", "", fmt.Errorf("aqua update failed; check that GitHub is reachable, or set GITHUB_TOKEN if rate-limited: %w", err)
+		return "", "", err
 	}
 
 	updated, log, ok := strings.Cut(out, aquaLogMarker+"\n")
@@ -58,10 +68,32 @@ func (c *Client) AquaUpdate(image, config string) (updated, log string, err erro
 	return updated, log, nil
 }
 
-// aquaUpdateArgs returns the hardened `docker run` args for AquaUpdate: read-only, no capabilities, writes only to a tmpfs.
-func aquaUpdateArgs(image string, user platform.User) []string {
+// AquaList runs `aqua list` on config's registries in a throwaway container of image and returns its output.
+func (c *Client) AquaList(image, config string) (string, error) {
+	return c.runAqua(image, config, aquaOutputScript, "list")
+}
+
+// AquaDescribe runs `aqua generate --detail` for packages on config's registries in a throwaway container of image and
+// returns its output: each package with its latest version, description and link.
+func (c *Client) AquaDescribe(image, config string, packages []string) (string, error) {
+	args := append([]string{"generate", "--detail"}, packages...)
+	return c.runAqua(image, config, aquaOutputScript, args...)
+}
+
+// runAqua runs script with args in a throwaway container of image, config on its stdin, and returns its output.
+func (c *Client) runAqua(image, config, script string, args ...string) (string, error) {
+	out, err := c.runWithStdin(strings.NewReader(config), aquaRunArgs(image, platform.HostUser(), script, args...)...)
+	if err != nil {
+		return "", fmt.Errorf("aqua failed; check that GitHub is reachable, or set GITHUB_TOKEN if rate-limited: %w", err)
+	}
+	return out, nil
+}
+
+// aquaRunArgs returns the hardened `docker run` args for script with args: read-only, no capabilities, writes only to a
+// tmpfs.
+func aquaRunArgs(image string, user platform.User, script string, args ...string) []string {
 	limits := sandbox.DefaultLimits
-	args := []string{
+	runArgs := []string{
 		"run", "--rm", "--interactive", "--read-only",
 		label(sandbox.LabelProject, sandbox.LabelProjectVal),
 		arg("pids-limit", limits.PidsLimit),
@@ -70,13 +102,15 @@ func aquaUpdateArgs(image string, user platform.User) []string {
 		arg("cap-drop", "ALL"),
 		arg("security-opt", "no-new-privileges:true"),
 		arg("user", user.String()),
-		arg("tmpfs", sandbox.TmpfsMount(tools.AquaWorkDir, sandbox.TmpfsOptions{})),
+		// Writable for the host user; the image's dir is root's
+		arg("tmpfs", sandbox.TmpfsMount(tools.AquaWorkDir, sandbox.TmpfsOptions{Mode: "1777"})),
 	}
 
 	// Name only, so the token stays out of the args and the command log
 	if os.Getenv("GITHUB_TOKEN") != "" {
-		args = append(args, arg("env", "GITHUB_TOKEN"))
+		runArgs = append(runArgs, arg("env", "GITHUB_TOKEN"))
 	}
 
-	return append(args, image, "sh", "-c", aquaUpdateScript)
+	runArgs = append(runArgs, image, "sh", "-c", script, "aqua")
+	return append(runArgs, args...)
 }

@@ -1,8 +1,10 @@
-package aquaupdate
+package aqua
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
@@ -13,6 +15,8 @@ import (
 type fakeDocker struct {
 	buildAquaImage func(image string, opts tools.BuildOptions) error
 	aquaUpdate     func(image, config string) (string, string, error)
+	aquaList       func(image, config string) (string, error)
+	aquaDescribe   func(image, config string, packages []string) (string, error)
 }
 
 func (f *fakeDocker) BuildAquaImage(image string, opts tools.BuildOptions) error {
@@ -27,6 +31,20 @@ func (f *fakeDocker) AquaUpdate(image, config string) (string, string, error) {
 		return "", "", nil
 	}
 	return f.aquaUpdate(image, config)
+}
+
+func (f *fakeDocker) AquaList(image, config string) (string, error) {
+	if f.aquaList == nil {
+		return "", nil
+	}
+	return f.aquaList(image, config)
+}
+
+func (f *fakeDocker) AquaDescribe(image, config string, packages []string) (string, error) {
+	if f.aquaDescribe == nil {
+		return "", nil
+	}
+	return f.aquaDescribe(image, config, packages)
 }
 
 // writeRC writes content as dir's .agenticrc.toml and returns its path.
@@ -51,4 +69,13 @@ func aquaReturns(configs *[]string, updated []string, log string) func(string, s
 		*configs = append(*configs, config)
 		return tools.AquaConfig(updated), log, nil
 	}
+}
+
+// manyPackages returns `aqua list` output with n example packages.
+func manyPackages(n int) string {
+	var b strings.Builder
+	for i := range n {
+		fmt.Fprintf(&b, "standard,example/tool%d\n", i)
+	}
+	return b.String()
 }

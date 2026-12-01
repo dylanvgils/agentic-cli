@@ -1,5 +1,4 @@
-// Package aquaupdate bumps the pinned [build] aqua_packages of each .agenticrc.toml to their latest versions.
-package aquaupdate
+package aqua
 
 import (
 	"fmt"
@@ -31,11 +30,6 @@ type Plan struct {
 	Warnings []string
 }
 
-// Service finds and writes aqua package updates.
-type Service struct {
-	docker Docker
-}
-
 // Changed reports whether b moves to another version.
 func (b Bump) Changed() bool {
 	return b.Current != b.Latest
@@ -49,11 +43,6 @@ func (p Plan) Changed() bool {
 		}
 	}
 	return false
-}
-
-// New returns a Service that runs aqua through d.
-func New(d Docker) *Service {
-	return &Service{docker: d}
 }
 
 // Resolve looks up the latest version of each aqua package in project's layers, only those named in filter when set;
