@@ -58,12 +58,14 @@ func stubMsb(t *testing.T, script string) {
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 }
 
-// msbCall records what a stubbed RunInteractive got; conf is the --runtime-conf file's content, read while it exists.
+// msbCall records a stubbed RunInteractive call, with the conf files' content read while they exist.
 type msbCall struct {
-	env      []string
-	args     []string
-	confPath string
-	conf     string
+	env            []string
+	args           []string
+	confPath       string
+	conf           string
+	secretConfPath string
+	secretConf     string
 }
 
 // stubRun returns a Client whose Run records its args and returns out and err.
@@ -81,14 +83,13 @@ func stubRunInteractive() (*Client, *msbCall) {
 	call := &msbCall{}
 	client := newTestClient(&fakeRunner{runInteractive: func(env []string, args ...string) error {
 		call.env, call.args = env, args
-		for _, a := range args {
-			if path, ok := strings.CutPrefix(a, "--runtime-conf="); ok {
-				data, err := os.ReadFile(path)
-				call.confPath, call.conf = path, string(data)
-				return err
-			}
+		var err error
+		call.confPath, call.conf, err = readConfArg(args, "--runtime-conf=")
+		if err != nil {
+			return err
 		}
-		return nil
+		call.secretConfPath, call.secretConf, err = readConfArg(args, "--secret-conf=")
+		return err
 	}})
 	return client, call
 }
@@ -167,4 +168,15 @@ func (s *fakeImageStore) inspectResult() error {
 		return nil
 	}
 	return exec.Command("false").Run()
+}
+
+// readConfArg reads the file the arg with prefix names, if any.
+func readConfArg(args []string, prefix string) (path, content string, err error) {
+	for _, a := range args {
+		if path, ok := strings.CutPrefix(a, prefix); ok {
+			data, err := os.ReadFile(path)
+			return path, string(data), err
+		}
+	}
+	return "", "", nil
 }

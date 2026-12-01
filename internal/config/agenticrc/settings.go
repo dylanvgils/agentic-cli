@@ -8,9 +8,6 @@ import (
 	"reflect"
 )
 
-// CredentialsSetting is the guarded key of the proxy credentials, which read host secrets and send them out.
-const CredentialsSetting = "run.proxy.credentials"
-
 // Phase is a set of commands that read, and so approve, a guarded setting.
 type Phase int
 

@@ -12,21 +12,6 @@ import (
 
 const rcFilename = ".agenticrc.toml"
 
-// DefaultNamespace is the image namespace used when neither a flag nor .agenticrc.toml sets one.
-const DefaultNamespace = "agentic"
-
-// ModeEnforce and ModeMonitor are the only valid Proxy.Mode values, besides unset "" (treated as ModeEnforce).
-const (
-	ModeEnforce = "enforce"
-	ModeMonitor = "monitor"
-)
-
-// BackendNative and BackendAgentic are the only valid Proxy.Backend values, besides unset "" (the runtime's default).
-const (
-	BackendNative  = "native"
-	BackendAgentic = "agentic"
-)
-
 // Build holds build-time settings from a .agenticrc.toml file.
 type Build struct {
 	Bases          []string          `toml:"bases,omitempty"`
@@ -87,6 +72,8 @@ type Credential struct {
 	Preset string   `toml:"preset,omitempty"`
 	Hosts  []string `toml:"hosts,omitempty"`
 	Header string   `toml:"header,omitempty"`
+	// Host is a preset's tenant, e.g. acme.ghe.com for github
+	Host string `toml:"host,omitempty"`
 	// Env lists tool env vars set to a placeholder so tools that require a key still start
 	Env []string `toml:"env,omitempty"`
 	// Secret is where the value is read from, e.g. a file path

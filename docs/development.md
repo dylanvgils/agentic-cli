@@ -55,7 +55,7 @@ See [tools.md](https://github.com/dylanvgils/agentic-cli/blob/main/.claude/rules
 | `agentic-dind` | On the first `--dind` run, always with `--pull` (`usecase/sidecar`) | When missing, built by another CLI version, or older than 7 days | `agentic clean --all` |
 | `<image>-dockerd` | On the first `--runtime microsandbox --dind` run, FROM the tool image (`usecase/run`) | When the tool image changes | `agentic clean`, `agentic namespace prune` (first, as it depends on the tool image) |
 | `agentic-proxy` | On the first `--proxy` run (`usecase/sidecar`); never by `agentic build` | Only by `agentic proxy update` (always `--no-cache`) | `agentic proxy clean`, `agentic clean --all` |
-| `agentic-aqua` | By every `agentic aqua update` (`usecase/aqua`), cached | When the pinned aqua version or Debian base changes | `agentic clean --all` |
+| `agentic-aqua` | By every `agentic aqua` command (`usecase/aqua`), cached | When the pinned aqua version or Debian base changes | `agentic clean --all` |
 
 **DinD seccomp:** the sidecar's profile is derived at run time from Docker's default profile, vendored verbatim in `internal/runtime/dind/seccomp_default.json`. To refresh it, re-copy `seccomp/default.json` from [moby/profiles](https://github.com/moby/profiles), update the commit noted next to it, and run the `runtime/dind` tests, which check the derived rules still hold.
 

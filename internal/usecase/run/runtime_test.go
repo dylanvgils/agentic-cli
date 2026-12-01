@@ -235,6 +235,22 @@ func Test_Service_checkRuntime(t *testing.T) {
 		assert.ErrorContains(t, err, `unknown runtime "podman"`)
 	})
 
+	t.Run("integrations on native msb rules don't warn", func(t *testing.T) {
+		// Arrange
+		errLog := iostreamstest.StubErr(t)
+		req := newResolveRequest(t)
+		req.Flags.Runtime = sandbox.RuntimeMicrosandbox
+		req.Flags.Proxy.ProxyFlag = true
+		req.Flags.Proxy.Integrations = []string{"maven"}
+
+		// Act
+		_, err := newTestService(&fakeDocker{}, &fakeMicrosandbox{}).checkRuntime(req, chooseRuntime(req.Flags, req.Project.Config))
+
+		// Assert
+		require.NoError(t, err)
+		assert.NotContains(t, errLog.String(), "integration")
+	})
+
 	t.Run("microsandbox runs its own checks", func(t *testing.T) {
 		// Arrange
 		req := newResolveRequest(t)

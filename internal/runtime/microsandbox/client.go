@@ -56,6 +56,7 @@ func (c *Client) Capabilities(agenticProxy bool) sandbox.Capabilities {
 			Dind:                true,
 			CredentialInjection: true,
 			PortsWithProxy:      true,
+			ProxyIntegrations:   true, // no proxy settings needed
 			// No DindLimits: dockerd shares the VM's CPUs and memory
 		},
 		// The VM boundary stands in for a read-only root and dropped capabilities: the guest keeps a writable root
@@ -67,7 +68,6 @@ func (c *Client) Capabilities(agenticProxy bool) sandbox.Capabilities {
 		caps.PathRules = true
 		caps.CredentialsViaProxy = true
 		caps.EgressViaProxy = true
-		caps.ProxyIntegrations = true
 	}
 	return caps
 }

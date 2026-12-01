@@ -131,6 +131,8 @@ func Test_sandboxCredentials(t *testing.T) {
 		Headers: []string{"Authorization"},
 		Env:     []string{"EXAMPLE_TOKEN", "EXAMPLE_KEY"},
 		Secret:  "test-secret",
+		HostEnv: []string{"GH_HOST=acme.ghe.com"},
+		Format:  sandbox.PlaceholderGitHubPAT,
 	}}
 
 	// Act
@@ -143,6 +145,8 @@ func Test_sandboxCredentials(t *testing.T) {
 		Hosts:   []string{"api.example.test", "git.example.test"},
 		Headers: []string{"Authorization"},
 		Secret:  "test-secret",
+		HostEnv: []string{"GH_HOST=acme.ghe.com"},
+		Format:  sandbox.PlaceholderGitHubPAT,
 	}}, creds)
 }
 
@@ -231,6 +235,41 @@ func Test_checkCredentialEnv(t *testing.T) {
 		// Assert
 		require.NoError(t, without)
 		assert.ErrorContains(t, with, "managed by agentic")
+	})
+
+	t.Run("refuses a host env name only with a host entry", func(t *testing.T) {
+		for _, tc := range []struct {
+			name    string
+			credEnv []string
+			env     []string
+			want    string
+		}{
+			{
+				name:    "env entry",
+				credEnv: []string{"GITHUB_TOKEN"},
+				env:     []string{"GH_HOST=other.ghe.com"},
+				want:    `--env: "GH_HOST" is set by a proxy credential's host and cannot be overridden`,
+			},
+			{
+				name:    "credential env name",
+				credEnv: []string{"GITHUB_TOKEN", "GH_HOST"},
+				want:    `credential env "GH_HOST" is managed by agentic`,
+			},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				// Arrange
+				without := runConfig{Egress: egressConfig{Credentials: []credentials.Resolved{{Env: tc.credEnv}}}}
+				with := runConfig{Egress: egressConfig{Credentials: []credentials.Resolved{{Env: tc.credEnv, HostEnv: []string{"GH_HOST=acme.ghe.com"}}}}}
+
+				// Act
+				withoutErr := checkCredentialEnv(without, tc.env)
+				withErr := checkCredentialEnv(with, tc.env)
+
+				// Assert
+				require.NoError(t, withoutErr)
+				assert.EqualError(t, withErr, tc.want)
+			})
+		}
 	})
 }
 

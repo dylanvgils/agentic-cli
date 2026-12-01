@@ -34,8 +34,8 @@ var updateCmd = &cobra.Command{
 func init() {
 	rootCmd.AddCommand(updateCmd)
 
-	updateCmd.Flags().Bool("no-cache", false, "also rebuild base layers (fully fresh build)")
-	updateCmd.Flags().Bool("pull", true, "pull the latest base images, at most once every 24h per image (--pull=false to skip, e.g. offline; --pull to force a check now)")
+	updateCmd.Flags().Bool(noCacheFlagName, false, "also rebuild base layers (fully fresh build)")
+	updateCmd.Flags().Bool(pullFlagName, true, "pull the latest base images, at most once every 24h per image (--pull=false to skip, e.g. offline; --pull to force a check now)")
 
 	addBuildFlags(updateCmd)
 	addDryRunFlag(updateCmd, "print the generated Dockerfile instead of building")
@@ -66,7 +66,7 @@ func runUpdate(cmd *cobra.Command, args []string) error {
 		Flags:        flags,
 		BaseSet:      baseSet,
 		AptSet:       aptSet,
-		PullExplicit: cmd.Flags().Changed("pull"),
+		PullExplicit: cmd.Flags().Changed(pullFlagName),
 		Project:      project,
 	}
 	plan, err := svc.Resolve(req, newTTYPrompter())

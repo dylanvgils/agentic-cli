@@ -221,7 +221,7 @@ func (s *Service) resolveRun(req Request, rc *agenticrc.Config, choice runtimeCh
 		Egress: egressConfig{
 			Mode:         proxyMode,
 			Backend:      choice.backend,
-			Integrations: proxyIntegrations(flags.Proxy, rc, proxyMode, caps.Features),
+			Integrations: proxyIntegrations(flags.Proxy, rc, proxyMode, caps),
 		},
 		Limits: limits,
 		Dind: sandbox.DindSpec{

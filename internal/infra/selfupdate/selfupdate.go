@@ -17,10 +17,9 @@ import (
 )
 
 const (
-	CheckInterval   = 24 * time.Hour
+	checkInterval   = 24 * time.Hour
 	releasesBaseURL = "https://github.com/dylanvgils/agentic-cli/releases/download"
 
-	binaryName   = "agentic"
 	checksumFile = "checksums.txt"
 )
 
@@ -54,7 +53,7 @@ func ShouldCheck(lastCheck *time.Time) bool {
 	if lastCheck == nil {
 		return true
 	}
-	return time.Since(*lastCheck) >= CheckInterval
+	return time.Since(*lastCheck) >= checkInterval
 }
 
 // IsNewer reports whether latest is a different version than current; false if either is empty or current is a pre-release (contains "-").

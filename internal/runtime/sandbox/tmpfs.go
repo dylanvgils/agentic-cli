@@ -6,7 +6,7 @@ import "strings"
 type TmpfsOptions struct {
 	Exec bool
 	Size string
-	// Mode is the mount's permissions, e.g. "1777"; empty copies those of the image's dir
+	// Mode is the mount's permissions, e.g. "1777"; empty copies the image dir's
 	Mode string
 }
 

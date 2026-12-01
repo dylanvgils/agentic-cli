@@ -70,3 +70,4 @@ Names agentic manages are refused:
 | `DOCKER_HOST`, `DOCKER_TLS_VERIFY`, `DOCKER_CERT_PATH`, `DOCKER_CONFIG`, `DOCKER_CONTEXT` | With [`--dind`](docker-in-docker.md) |
 | `AGENTIC_MAVEN_PROXY_*`, `GRADLE_OPTS` | With the `maven` and `gradle` [proxy integrations](egress-proxy.md#tools-that-ignore-proxy-env-vars) |
 | The CA trust vars and each entry's `env` names | With [credential injection](credential-injection.md#how-it-works) |
+| `GH_HOST` | With a credential [`host`](config.md#runproxycredentials) |

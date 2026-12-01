@@ -37,7 +37,7 @@ func TestStartProxy(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		assert.NotNil(t, findCall(get(), "create"))
-		assert.NotNil(t, findCall(get(), "network", "connect", NetworkName, handle.container))
+		assert.NotNil(t, findCall(get(), "network", "connect", networkName, handle.container))
 		assert.NotEmpty(t, handle.caPEM)
 	})
 
@@ -180,7 +180,7 @@ func TestClient_createProxy(t *testing.T) {
 		var calls []dockerCall
 		stubDockerRun(t, client, func(args ...string) (string, error) {
 			calls = append(calls, dockerCall{args: args})
-			if args[len(args)-1] == NetworkName {
+			if args[len(args)-1] == networkName {
 				return sandbox.LabelProjectVal + "\n", nil
 			}
 			return "", nil
@@ -285,7 +285,7 @@ func Test_proxyHandle_toolEnvArgs(t *testing.T) {
 	t.Run("adds the placeholders and integrations' env", func(t *testing.T) {
 		// Arrange
 		h := proxyHandle{
-			placeholderEnv: []string{"EXAMPLE_API_KEY=placeholder"},
+			credentialEnv:  []string{"EXAMPLE_API_KEY=placeholder"},
 			integrationEnv: []string{"MAVEN_ARGS=--example"},
 		}
 
@@ -348,7 +348,7 @@ func Test_proxyHandle_boot(t *testing.T) {
 		assert.Equal(t, []string{"cp", "--archive", "-", handle.container + ":" + proxyRunMountDir}, stdin()[0].args)
 		assert.Nil(t, findCall(calls[:callsAtCopy], "start", handle.container), "credentials must be in place before the proxy starts")
 		assert.NotNil(t, findCall(calls[callsAtCopy:], "start", handle.container))
-		assert.Equal(t, []string{"network", "connect", NetworkName, handle.container}, findCall(calls, "network", "connect"))
+		assert.Equal(t, []string{"network", "connect", networkName, handle.container}, findCall(calls, "network", "connect"))
 
 		files := readTar(t, stdin()[0].input)
 		for _, name := range []string{proxy.CACertFile, proxy.CAKeyFile, proxyCredentialsFile} {
@@ -434,7 +434,7 @@ func Test_proxyHandle_boot(t *testing.T) {
 		require.NoError(t, err)
 		assert.Empty(t, stdin())
 		assert.Empty(t, caPEM)
-		assert.NotNil(t, findCall(get(), "network", "connect", NetworkName, handle.container))
+		assert.NotNil(t, findCall(get(), "network", "connect", networkName, handle.container))
 	})
 }
 
@@ -523,7 +523,7 @@ func Test_dryRunProxy(t *testing.T) {
 	assert.Contains(t, out, proxy.EnvClientNets+"="+dryRunClientNetsPlaceholder)
 	_, connect, _ := strings.Cut(out, "docker network")
 	assert.Contains(t, connect, "connect")
-	assert.Contains(t, connect, NetworkName)
+	assert.Contains(t, connect, networkName)
 	assert.NotContains(t, connect, "docker create", "the proxy joins the egress network after it is created")
 	assert.NotContains(t, out, "test-secret")
 	assert.Empty(t, calls())

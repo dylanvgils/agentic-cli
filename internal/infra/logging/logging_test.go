@@ -46,6 +46,7 @@ func Test_packageMessages(t *testing.T) {
 		{name: "Stepf", write: func() { Stepf("building %s image", "claude") }, want: "=> building claude image\n"},
 		{name: "Detail", write: func() { Detail("base: java") }, want: "   base: java\n"},
 		{name: "Detailf", write: func() { Detailf("version: %s", "1.0.0") }, want: "   version: 1.0.0\n"},
+		{name: "Note", write: func() { Note("unchanged") }, want: "   unchanged\n"},
 		{name: "Info", write: func() { Info("starting proxy...") }, want: "agentic: starting proxy...\n"},
 		{name: "Infof", write: func() { Infof("starting %s...", "proxy") }, want: "agentic: starting proxy...\n"},
 		{name: "Error", write: func() { Error("no docker") }, want: "agentic: error: no docker\n"},

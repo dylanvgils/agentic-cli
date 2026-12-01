@@ -116,14 +116,23 @@ func validateCredential(cred Credential) error {
 		return fmt.Errorf("set either preset or both hosts and header")
 	}
 
-	// Escape sequences could disguise the entry in the approval prompt
-	fields := append([]string{cred.Preset, cred.Header, cred.Secret}, cred.Hosts...)
-	for _, field := range append(fields, cred.Env...) {
-		if strings.ContainsFunc(field, func(r rune) bool { return !unicode.IsPrint(r) }) {
-			return fmt.Errorf("value %q contains control or non-printable characters", field)
-		}
+	// Escape sequences could disguise the entry in the approval prompt; Sprint covers every field unescaped
+	if entry := fmt.Sprint(cred); !isPrintable(entry) {
+		return unprintableCredential(cred, entry)
 	}
 	return nil
+}
+
+// unprintableCredential names cred's first value with a non-printable character, or the whole entry if none has one.
+func unprintableCredential(cred Credential, entry string) error {
+	values := append([]string{cred.Preset, cred.Header, cred.Host, cred.Secret}, cred.Hosts...)
+	values = append(values, cred.Env...)
+	for _, value := range values {
+		if !isPrintable(value) {
+			return fmt.Errorf("value %q contains control or non-printable characters", value)
+		}
+	}
+	return fmt.Errorf("entry %q contains control or non-printable characters", entry)
 }
 
 // validateAllowedPath checks the rule's host is a single exact name and each of its paths is a valid pattern; the proxy
@@ -248,4 +257,9 @@ func duplicateInstall(installs []CustomInstall) (string, bool) {
 		seen[install.Name] = true
 	}
 	return "", false
+}
+
+// isPrintable reports whether s has only printable characters.
+func isPrintable(s string) bool {
+	return !strings.ContainsFunc(s, func(r rune) bool { return !unicode.IsPrint(r) })
 }

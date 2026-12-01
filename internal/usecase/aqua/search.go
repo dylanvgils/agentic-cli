@@ -15,8 +15,7 @@ type SearchResult struct {
 	Detailed bool
 }
 
-// Search returns the aqua registry packages whose name contains term, ignoring case; up to detailLimit matches come with
-// their latest version and description. registry prefixes the helper image's base, as in builds.
+// Search returns the registry packages whose name contains term, ignoring case, detailed up to detailLimit matches.
 func (s *Service) Search(term, registry string) (SearchResult, error) {
 	if err := s.docker.BuildAquaImage(tools.AquaImage, tools.BuildOptions{Registry: registry}); err != nil {
 		return SearchResult{}, err

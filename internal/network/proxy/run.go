@@ -15,25 +15,6 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/network/certs"
 )
 
-// Environment variables the host passes to the proxy container; internal wiring, not user config.
-const (
-	EnvRules       = "AGENTIC_PROXY_RULES"       // JSON allow rule list (see LoadRules)
-	EnvLog         = "AGENTIC_PROXY_LOG"         // JSON-lines access-log path
-	EnvAddr        = "AGENTIC_PROXY_ADDR"        // listen address, required
-	EnvTZOffset    = "AGENTIC_PROXY_TZ_OFFSET"   // host UTC offset in seconds, for log times
-	EnvMonitor     = "AGENTIC_PROXY_MONITOR"     // "true" to log without enforcing the allowlist
-	EnvCADir       = "AGENTIC_PROXY_CA_DIR"      // dir holding CACertFile and CAKeyFile
-	EnvCredentials = "AGENTIC_PROXY_CREDENTIALS" // JSON credential list path (see LoadCredentials)
-	EnvClientNets  = "AGENTIC_PROXY_CLIENT_NETS" // comma-separated CIDRs allowed to use the proxy; it or EnvAuthToken required with credentials
-	EnvAuthToken   = "AGENTIC_PROXY_AUTH_TOKEN"  // token clients must send as AuthUser's Proxy-Authorization password
-)
-
-// Files in the EnvCADir directory.
-const (
-	CACertFile = "ca.pem"
-	CAKeyFile  = "ca-key.pem"
-)
-
 // ConfigFromEnv builds a Config from the proxy environment variables.
 func ConfigFromEnv() (Config, error) {
 	rules, err := LoadRules(os.Getenv(EnvRules))

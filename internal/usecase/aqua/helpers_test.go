@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/stretchr/testify/require"
 )
@@ -63,11 +64,19 @@ func readFile(t *testing.T, path string) string {
 	return string(data)
 }
 
-// aquaReturns returns an AquaUpdate func that answers with an aqua.yaml of updated and log, recording each config it got.
+// aquaReturns fakes AquaUpdate with updated and log, recording each config.
 func aquaReturns(configs *[]string, updated []string, log string) func(string, string) (string, string, error) {
 	return func(_, config string) (string, string, error) {
 		*configs = append(*configs, config)
 		return tools.AquaConfig(updated), log, nil
+	}
+}
+
+// rcLayer returns a layer at path pinning packages.
+func rcLayer(path string, packages ...string) agenticrc.Layer {
+	return agenticrc.Layer{
+		Path:   path,
+		Config: &agenticrc.Config{Build: agenticrc.Build{AquaPackages: packages}},
 	}
 }
 

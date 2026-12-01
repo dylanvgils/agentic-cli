@@ -16,12 +16,6 @@ const (
 	subIDCount = 65536
 )
 
-// userName and Home match the upstream image's rootless user.
-const (
-	userName = "rootless"
-	Home     = "/home/" + userName
-)
-
 // IdentityFiles are the generated /etc files mounted over the image's own.
 var IdentityFiles = []string{"passwd", "group", "subuid", "subgid"}
 

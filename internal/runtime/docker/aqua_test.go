@@ -3,7 +3,6 @@ package docker
 import (
 	"errors"
 	"io"
-	"os"
 	"strings"
 	"testing"
 
@@ -15,19 +14,11 @@ import (
 func TestBuildAquaImage(t *testing.T) {
 	client := newTestClient()
 
-	t.Run("builds the aqua dockerfile with the aqua tool label without progress output", func(t *testing.T) {
+	t.Run("tags the image with the aqua tool label", func(t *testing.T) {
 		// Arrange
 		var args []string
-		var dockerfile string
 		stubDockerRun(t, client, func(a ...string) (string, error) {
 			args = a
-			for _, x := range a {
-				if path, ok := strings.CutPrefix(x, "--file="); ok {
-					file, err := os.ReadFile(path)
-					require.NoError(t, err)
-					dockerfile = string(file)
-				}
-			}
 			return "build log", nil
 		})
 
@@ -37,8 +28,7 @@ func TestBuildAquaImage(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		assert.Contains(t, args, "--tag=agentic-aqua")
-		assert.Contains(t, args, "--label="+LabelTool+"=aqua")
-		assert.Contains(t, dockerfile, "ARG AQUA_VERSION="+tools.DefaultVersions.Aqua)
+		assert.Contains(t, args, "--label="+labelTool+"=aqua")
 	})
 
 	t.Run("build failure is wrapped", func(t *testing.T) {
@@ -56,47 +46,55 @@ func TestBuildAquaImage(t *testing.T) {
 func TestClient_AquaUpdate(t *testing.T) {
 	client := newTestClient()
 
-	t.Run("pipes the config in and splits the updated config from aqua's log", func(t *testing.T) {
-		// Arrange
-		var input string
-		stubDockerRunWithStdin(t, client, func(r io.Reader, _ ...string) (string, error) {
-			data, err := io.ReadAll(r)
+	for _, tc := range []struct {
+		name        string
+		out         string
+		runErr      error
+		wantUpdated string
+		wantLog     string
+		wantErr     string
+	}{
+		{
+			name:        "pipes the config in and splits the updated config from aqua's log",
+			out:         "updated\n" + aquaLogMarker + "\nwarning\n",
+			wantUpdated: "updated\n",
+			wantLog:     "warning\n",
+		},
+		{
+			name:    "output without the log marker is refused",
+			out:     "garbage",
+			wantErr: "aqua update: unexpected output: garbage",
+		},
+		{
+			name:    "failure points at GitHub access",
+			runErr:  errors.New("boom"),
+			wantErr: "aqua failed; check that GitHub is reachable, or set GITHUB_TOKEN if rate-limited: boom",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			var input string
+			stubDockerRunWithStdin(t, client, func(r io.Reader, _ ...string) (string, error) {
+				data, err := io.ReadAll(r)
+				require.NoError(t, err)
+				input = string(data)
+				return tc.out, tc.runErr
+			})
+
+			// Act
+			updated, log, err := client.AquaUpdate("agentic-aqua", "config")
+
+			// Assert
+			assert.Equal(t, "config", input)
+			if tc.wantErr != "" {
+				require.EqualError(t, err, tc.wantErr)
+				return
+			}
 			require.NoError(t, err)
-			input = string(data)
-			return "updated\n" + aquaLogMarker + "\nwarning\n", nil
+			assert.Equal(t, tc.wantUpdated, updated)
+			assert.Equal(t, tc.wantLog, log)
 		})
-
-		// Act
-		updated, log, err := client.AquaUpdate("agentic-aqua", "config")
-
-		// Assert
-		require.NoError(t, err)
-		assert.Equal(t, "updated\n", updated)
-		assert.Equal(t, "warning\n", log)
-		assert.Equal(t, "config", input)
-	})
-
-	t.Run("output without the log marker is refused", func(t *testing.T) {
-		// Arrange
-		stubDockerRunWithStdin(t, client, func(io.Reader, ...string) (string, error) { return "garbage", nil })
-
-		// Act
-		_, _, err := client.AquaUpdate("agentic-aqua", "config")
-
-		// Assert
-		require.EqualError(t, err, "aqua update: unexpected output: garbage")
-	})
-
-	t.Run("failure points at GitHub access", func(t *testing.T) {
-		// Arrange
-		stubDockerRunWithStdinCapture(t, client, errors.New("boom"))
-
-		// Act
-		_, _, err := client.AquaUpdate("agentic-aqua", "config")
-
-		// Assert
-		require.EqualError(t, err, "aqua failed; check that GitHub is reachable, or set GITHUB_TOKEN if rate-limited: boom")
-	})
+	}
 }
 
 func TestClient_AquaList(t *testing.T) {

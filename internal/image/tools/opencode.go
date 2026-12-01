@@ -26,29 +26,29 @@ var opencodeAllowedHosts = []string{
 
 func opencodeEphemeralDirs() []sandbox.EphemeralDir {
 	return []sandbox.EphemeralDir{
-		{Path: "/tmp", Size: "1g"},
+		tmpEphemeralDir,
 	}
 }
 
 func opencodeMounts() []string {
 	return []string{
 		sandbox.VolumeMount("$PWD", sandbox.WorkspaceContainerPath),
-		sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, "opencode", "data"), "$CONTAINER_HOME/.opencode"),
-		sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, "opencode", "share"), "$CONTAINER_HOME/.local/share/opencode"),
-		sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, "opencode", "state"), "$CONTAINER_HOME/.local/state/opencode"),
-		sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, "opencode", "cache"), "$CONTAINER_HOME/.cache/opencode"),
-		sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, "opencode", "config"), "$CONTAINER_HOME/.config/opencode"),
+		sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, toolOpencode, "data"), "$CONTAINER_HOME/.opencode"),
+		sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, toolOpencode, "share"), "$CONTAINER_HOME/.local/share/opencode"),
+		sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, toolOpencode, "state"), "$CONTAINER_HOME/.local/state/opencode"),
+		sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, toolOpencode, "cache"), "$CONTAINER_HOME/.cache/opencode"),
+		sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, toolOpencode, "config"), "$CONTAINER_HOME/.config/opencode"),
 	}
 }
 
 func opencodeStage(prevStage string, img ImageInfo) df.Stage {
-	return df.NewStage(df.From{Image: prevStage, As: "tool"}).
+	return df.NewStage(df.From{Image: prevStage, As: toolStage}).
 		Add(pipefailShell).
-		Add(createContainerUser("opencode")...).
+		Add(createContainerUser(toolOpencode)...).
 		Add(opencodeEntrypoint(img)).
-		Add(df.Arg{Key: "OPENCODE_INSTALL_CHECKSUM", Default: DefaultChecksums.OpencodeInstall}).
+		Add(df.Arg{Key: "OPENCODE_INSTALL_CHECKSUM", Default: defaultChecksums.OpencodeInstall}).
 		Add(installScriptRun(installScript{
-			Tool:        "opencode",
+			Tool:        toolOpencode,
 			URL:         "https://opencode.ai/v2/install",
 			ChecksumArg: "OPENCODE_INSTALL_CHECKSUM",
 			Args:        []string{"--no-modify-path"},
@@ -57,9 +57,9 @@ func opencodeStage(prevStage string, img ImageInfo) df.Stage {
 				{Lines: []string{"rm -rf /root/.opencode"}},
 			},
 		})).
-		Add(versionCheckScript("opencode", "opencode --version")).
-		Add(df.User{Name: "opencode"}).
-		Add(df.Env{Key: "TOOL_HOME", Value: "/home/opencode"}).
+		Add(versionCheckScript(toolOpencode, "opencode --version")).
+		Add(df.User{Name: toolOpencode}).
+		Add(df.Env{Key: sandbox.ToolHomeEnv, Value: "/home/" + toolOpencode}).
 		Add(df.Env{Key: "OPENCODE_DISABLE_AUTOUPDATE", Value: "true"}).
 		Add(df.Workdir{Path: sandbox.WorkspaceContainerPath}).
 		Add(proxyTrustLabel()).
@@ -73,7 +73,7 @@ func opencodeEntrypoint(img ImageInfo) df.Heredoc {
 		Dest: entrypointPath,
 		Blocks: slices.Concat(
 			[]df.Block{
-				{Lines: []string{"#!/usr/bin/env bash", "set -euo pipefail"}},
+				entrypointHeader,
 			},
 			trustBlocks(img),
 			integrationBlocks(img),
@@ -91,7 +91,7 @@ func opencodeLatestVersion() (string, error) {
 
 func setupOpencode(toolHome string) error {
 	for _, sub := range []string{"data", "share", "state", "cache", "config"} {
-		if err := hostfs.Data.MkdirAll(filepath.Join(toolHome, ToolsDirName, "opencode", sub)); err != nil {
+		if err := hostfs.Data.MkdirAll(filepath.Join(toolHome, ToolsDirName, toolOpencode, sub)); err != nil {
 			return err
 		}
 	}

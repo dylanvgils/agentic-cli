@@ -46,31 +46,42 @@ func Test_proxyIntegrations(t *testing.T) {
 	rc := &agenticrc.Config{}
 	flags := precedence.ProxyInput{Integrations: []string{"maven"}}
 
+	viaProxy := sandbox.Capabilities{
+		Features:  sandbox.Features{ProxyIntegrations: true},
+		Isolation: sandbox.Isolation{EgressViaProxy: true},
+	}
+
 	for _, tc := range []struct {
-		name     string
-		mode     sandbox.EgressMode
-		features sandbox.Features
-		want     []string
+		name string
+		mode sandbox.EgressMode
+		caps sandbox.Capabilities
+		want []string
 	}{
 		{
-			name:     "returns them with the proxy on a runtime that supports them",
-			mode:     sandbox.EgressEnforce,
-			features: sandbox.Features{ProxyIntegrations: true},
-			want:     []string{"maven"},
+			name: "returns them with the proxy on a runtime routing egress through it",
+			mode: sandbox.EgressEnforce,
+			caps: viaProxy,
+			want: []string{"maven"},
 		},
 		{
-			name:     "none without the proxy",
-			mode:     sandbox.EgressOff,
-			features: sandbox.Features{ProxyIntegrations: true},
+			name: "none without the proxy",
+			mode: sandbox.EgressOff,
+			caps: viaProxy,
 		},
 		{
 			name: "none on a runtime without them",
 			mode: sandbox.EgressEnforce,
+			caps: sandbox.Capabilities{Isolation: sandbox.Isolation{EgressViaProxy: true}},
+		},
+		{
+			name: "none on a runtime filtering the network itself",
+			mode: sandbox.EgressEnforce,
+			caps: sandbox.Capabilities{Features: sandbox.Features{ProxyIntegrations: true}},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			integrations := proxyIntegrations(flags, rc, tc.mode, tc.features)
+			integrations := proxyIntegrations(flags, rc, tc.mode, tc.caps)
 
 			// Assert
 			assert.Equal(t, tc.want, integrations)

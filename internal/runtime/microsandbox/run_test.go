@@ -50,6 +50,7 @@ func TestClient_Run(t *testing.T) {
 
 	t.Run("passes credential secrets in msb's env, never in its args", func(t *testing.T) {
 		// Arrange
+		stubRunTempDir(t)
 		client, call := stubRunInteractive()
 
 		// Act
@@ -83,6 +84,24 @@ func TestClient_Run(t *testing.T) {
 		assert.Equal(t, "env:\n  \"EXAMPLE_TOKEN\": \"${EXAMPLE_TOKEN}\"\n", call.conf)
 		assert.Equal(t, envConfPath(testRunID), call.confPath)
 		assert.NoFileExists(t, call.confPath)
+	})
+
+	t.Run("passes credentials through a secret-conf file removed after the run", func(t *testing.T) {
+		// Arrange
+		stubRunTempDir(t)
+		client, call := stubRunInteractive()
+
+		// Act
+		err := client.Run(sandbox.RunSpec{
+			RunID:       testRunID,
+			Image:       "agentic-claude",
+			Credentials: creds,
+		})
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, secretConfPath(testRunID), call.secretConfPath)
+		assert.NoFileExists(t, call.secretConfPath)
 	})
 
 	t.Run("routes through the proxy with the token only in msb's env", func(t *testing.T) {
@@ -149,6 +168,7 @@ func TestClient_Run(t *testing.T) {
 func TestClient_DryRun(t *testing.T) {
 	t.Run("prints the command without running it or its secrets", func(t *testing.T) {
 		// Arrange
+		stubRunTempDir(t)
 		client := newTestClient(&fakeRunner{})
 		creds := []sandbox.Credential{
 			{Name: "EXAMPLE_TOKEN", Hosts: []string{"api.example.test"}, Headers: []string{"Authorization"}, Secret: "test-secret"},
@@ -162,8 +182,9 @@ func TestClient_DryRun(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		assert.Regexp(t, `(?s)^msb run \\\n.*  agentic-claude\n$`, out)
-		assert.Contains(t, out, "--secret=EXAMPLE_TOKEN:headers=[authorization]@api.example.test")
+		assert.Contains(t, out, "--secret-conf="+dryRunSecretConfPlaceholder)
 		assert.NotContains(t, out, "test-secret")
+		assert.NoFileExists(t, secretConfPath(testRunID))
 	})
 
 	t.Run("shows a placeholder for the env file and writes none", func(t *testing.T) {
@@ -222,7 +243,7 @@ func Test_buildRunArgs(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			args, err := buildRunArgs(tc.rs, nil, nil)
+			args, err := buildRunArgs(tc.rs, nil, nil, nil)
 
 			// Assert
 			require.NoError(t, err)
@@ -242,7 +263,7 @@ func Test_buildRunArgs(t *testing.T) {
 		}
 
 		// Act
-		args, err := buildRunArgs(rs, []string{"--runtime-conf=/example.test/env.yaml"}, nil)
+		args, err := buildRunArgs(rs, []string{"--runtime-conf=/example.test/env.yaml"}, nil, nil)
 
 		// Assert
 		require.NoError(t, err)
@@ -267,7 +288,7 @@ func Test_buildRunArgs(t *testing.T) {
 		rs := sandbox.RunSpec{Image: "img", EphemeralDirs: []sandbox.EphemeralDir{{Path: "/tmp", Size: "1g"}}}
 
 		// Act
-		args, err := buildRunArgs(rs, nil, nil)
+		args, err := buildRunArgs(rs, nil, nil, nil)
 
 		// Assert
 		require.NoError(t, err)
@@ -279,7 +300,7 @@ func Test_buildRunArgs(t *testing.T) {
 		rs := sandbox.RunSpec{Image: "img", Limits: sandbox.ResourceLimits{CPUs: "many"}}
 
 		// Act
-		_, err := buildRunArgs(rs, nil, nil)
+		_, err := buildRunArgs(rs, nil, nil, nil)
 
 		// Assert
 		assert.ErrorContains(t, err, `invalid cpus "many"`)
@@ -503,43 +524,45 @@ func Test_buildPortArgs(t *testing.T) {
 }
 
 func Test_buildCredentialArgs(t *testing.T) {
-	t.Run("binds each secret to its lowercased headers and hosts", func(t *testing.T) {
-		// Arrange
-		rs := sandbox.RunSpec{Credentials: []sandbox.Credential{
-			{Name: "EXAMPLE_TOKEN", Hosts: []string{"api.example.test", "git.example.test"}, Headers: []string{"Authorization"}, Secret: "test-secret"},
-			{Name: "OTHER_KEY", Hosts: []string{"api.other.test"}, Headers: []string{"X-Api-Key", "Authorization"}, Secret: "test-secret"},
-		}}
+	for _, tc := range []struct {
+		name  string
+		creds []sandbox.Credential
+		want  []string
+	}{
+		{
+			name:  "passes the secret file",
+			creds: []sandbox.Credential{{Name: "EXAMPLE_TOKEN"}},
+			want:  []string{"--secret-conf=/example.test/secrets.yaml"},
+		},
+		{
+			name: "gives aliases their credential's placeholder, then sets the host env",
+			creds: []sandbox.Credential{
+				{
+					Name:    "GITHUB_TOKEN",
+					Aliases: []string{"GH_TOKEN"},
+					HostEnv: []string{"GH_HOST=acme.ghe.com"},
+				},
+				{Name: "EXAMPLE_TOKEN", Aliases: []string{"EXAMPLE_KEY"}},
+			},
+			want: []string{
+				"--secret-conf=/example.test/secrets.yaml",
+				"--env=GH_TOKEN=github_pat_example",
+				"--env=GH_HOST=acme.ghe.com",
+				"--env=EXAMPLE_KEY=agentic-example",
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			placeholders := map[string]string{"GITHUB_TOKEN": "github_pat_example", "EXAMPLE_TOKEN": "agentic-example"}
 
-		// Act
-		args := buildCredentialArgs(rs)
+			// Act
+			args := buildCredentialArgs(sandbox.RunSpec{Credentials: tc.creds}, placeholders, "/example.test/secrets.yaml")
 
-		// Assert
-		assert.Equal(t, []string{
-			"--secret=EXAMPLE_TOKEN:headers=[authorization]@api.example.test,git.example.test",
-			"--secret=OTHER_KEY:headers=[x-api-key,authorization]@api.other.test",
-		}, args)
-	})
-
-	t.Run("gives aliases the same placeholder", func(t *testing.T) {
-		// Arrange
-		rs := sandbox.RunSpec{Credentials: []sandbox.Credential{
-			{Name: "EXAMPLE_TOKEN", Aliases: []string{"EXAMPLE_KEY"}, Hosts: []string{"api.example.test"}, Headers: []string{"Authorization"}},
-		}}
-
-		// Act
-		args := buildCredentialArgs(rs)
-
-		// Assert
-		assert.Equal(t, "--env=EXAMPLE_KEY=$MSB_EXAMPLE_TOKEN", args[1])
-	})
-
-	t.Run("no credentials add no flags", func(t *testing.T) {
-		// Act
-		args := buildCredentialArgs(sandbox.RunSpec{})
-
-		// Assert
-		assert.Empty(t, args)
-	})
+			// Assert
+			assert.Equal(t, tc.want, args)
+		})
+	}
 }
 
 func Test_credentialEnv(t *testing.T) {

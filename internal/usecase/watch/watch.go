@@ -11,9 +11,6 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
-// ReadyLine is printed once the watchdog holds its handle.
-const ReadyLine = "ready"
-
 // teardownTimeout bounds the teardown, so a hung runtime can't keep the watchdog alive forever.
 const teardownTimeout = 2 * time.Minute
 
@@ -50,7 +47,7 @@ func (s *Service) Watch(t Target) error {
 	defer func() { _ = h.Close() }()
 
 	// The run waits for this line, so it only starts once its exit is watched
-	iostreams.Println(ReadyLine)
+	iostreams.Println(readyLine)
 	if err := h.Wait(); err != nil {
 		return err
 	}

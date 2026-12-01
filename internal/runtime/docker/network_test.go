@@ -44,7 +44,7 @@ func TestRemoveNetwork(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		assert.Equal(t, []string{"network", "rm", NetworkName}, findCall(get(), "network", "rm"))
+		assert.Equal(t, []string{"network", "rm", networkName}, findCall(get(), "network", "rm"))
 	})
 
 	t.Run("keeps the network while containers are attached", func(t *testing.T) {
@@ -113,7 +113,7 @@ func Test_ensureEgressNetwork(t *testing.T) {
 		require.NoError(t, err)
 		calls := get()
 		require.Len(t, calls, 2)
-		assert.Equal(t, []string{"network", "create", "--label=project=agentic-cli", NetworkName}, calls[1].args)
+		assert.Equal(t, []string{"network", "create", "--label=project=agentic-cli", networkName}, calls[1].args)
 	})
 
 	t.Run("create fails returns error", func(t *testing.T) {

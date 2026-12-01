@@ -12,9 +12,6 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 )
 
-// nested indents a value's sub-lines under it.
-const nested = "  "
-
 // lineKind is how the prompt shows a value line.
 type lineKind int
 

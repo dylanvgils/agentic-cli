@@ -3,6 +3,7 @@ package credentials
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
@@ -10,12 +11,19 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
+// tenantLabel matches a tenant host's own lowercase DNS label.
+var tenantLabel = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?$`)
+
 // Resolved is one config entry with its secret read.
 type Resolved struct {
 	Hosts   []string
 	Headers []string
 	// Env lists the tool env vars that carry the placeholder
 	Env []string
+	// HostEnv is plain KEY=VALUE tool env, e.g. GH_HOST
+	HostEnv []string
+	// Format is the placeholder shape, empty for the default
+	Format sandbox.PlaceholderFormat
 	// Secret is the raw value; never log or print it
 	Secret string
 	// Source describes where the secret came from, for display
@@ -29,6 +37,7 @@ type Resolved struct {
 func Resolve(entries []agenticrc.Credential) ([]Resolved, error) {
 	var resolved []Resolved
 	var all []proxy.Credential
+	var env, hostEnv []string
 	for i, entry := range entries {
 		r, err := resolveEntry(entry)
 		if err != nil {
@@ -36,8 +45,13 @@ func Resolve(entries []agenticrc.Credential) ([]Resolved, error) {
 		}
 		resolved = append(resolved, r)
 		all = append(all, validationCredential(r, i))
+		env = append(env, r.Env...)
+		hostEnv = append(hostEnv, r.HostEnv...)
 	}
 
+	if err := checkEnv(env, hostEnv); err != nil {
+		return nil, fmt.Errorf("credentials: %w", err)
+	}
 	if err := proxy.ValidateCredentials(all); err != nil {
 		return nil, fmt.Errorf("credentials: %w", err)
 	}
@@ -47,10 +61,17 @@ func Resolve(entries []agenticrc.Credential) ([]Resolved, error) {
 // Check validates entries without reading any secret: known presets and env names a tool can send the placeholder in. It
 // runs before any prompt; Resolve repeats it.
 func Check(entries []agenticrc.Credential) error {
+	var env, hostEnv []string
 	for i, entry := range entries {
-		if _, err := checkEntry(entry); err != nil {
+		e, err := checkEntry(entry)
+		if err != nil {
 			return fmt.Errorf("credential %d (%s): %w", i+1, describe(entry), err)
 		}
+		env = append(env, e.env...)
+		hostEnv = append(hostEnv, e.hostEnv...)
+	}
+	if err := checkEnv(env, hostEnv); err != nil {
+		return fmt.Errorf("credentials: %w", err)
 	}
 	return nil
 }
@@ -91,27 +112,20 @@ func resolveEntry(entry agenticrc.Credential) (Resolved, error) {
 		return Resolved{}, err
 	}
 
-	source, err := ParseSource(entry.Secret)
+	source, secret, err := readEntrySecret(entry.Secret)
 	if err != nil {
 		return Resolved{}, err
-	}
-	secret, err := readSecret(source)
-	if err != nil {
-		return Resolved{}, err
-	}
-
-	var path string
-	if file, ok := source.(fileSource); ok {
-		path = file.path
 	}
 
 	r := Resolved{
 		Hosts:   e.hosts,
 		Headers: e.headers,
 		Env:     e.env,
+		HostEnv: e.hostEnv,
+		Format:  e.format,
 		Secret:  secret,
 		Source:  source.String(),
-		Path:    path,
+		Path:    sourcePath(source),
 	}
 	if err := proxy.ValidateCredential(validationCredential(r, 0)); err != nil {
 		return Resolved{}, err
@@ -120,9 +134,12 @@ func resolveEntry(entry agenticrc.Credential) (Resolved, error) {
 }
 
 // expand returns the entry's hosts, headers and env, from its preset or its own fields; an explicit env
-// replaces a preset's.
+// replaces a preset's, and a host its hosts.
 func expand(entry agenticrc.Credential) (preset, error) {
 	if entry.Preset == "" {
+		if entry.Host != "" {
+			return preset{}, fmt.Errorf("host needs a preset that takes one, e.g. \"github\"")
+		}
 		return preset{hosts: entry.Hosts, headers: []string{entry.Header}, env: entry.Env}, nil
 	}
 
@@ -133,13 +150,72 @@ func expand(entry agenticrc.Credential) (preset, error) {
 	if len(entry.Env) > 0 {
 		p.env = entry.Env
 	}
+	if entry.Host == "" {
+		return p, nil
+	}
+
+	if p.tenant == nil {
+		return preset{}, fmt.Errorf("preset %q doesn't take host", entry.Preset)
+	}
+	return withTenant(p, entry.Host)
+}
+
+// withTenant returns p with host's tenant hosts and env.
+func withTenant(p preset, host string) (preset, error) {
+	t := p.tenant
+	label, ok := strings.CutSuffix(host, "."+t.domain)
+	if !ok || !tenantLabel.MatchString(label) {
+		return preset{}, fmt.Errorf("host %q must be <tenant>.%s: lowercase, without scheme, port, path or wildcard", host, t.domain)
+	}
+
+	hosts := make([]string, len(t.hosts))
+	for i, template := range t.hosts {
+		hosts[i] = strings.ReplaceAll(template, tenantHost, host)
+	}
+	p.hosts = hosts
+	p.hostEnv = []string{sandbox.EnvEntry(t.env, host)}
+	p.format = t.format
 	return p, nil
+}
+
+// checkEnv refuses a placeholder env name in two entries and a host env name with two values.
+func checkEnv(env, hostEnv []string) error {
+	placeholderEnv := make(map[string]bool)
+	for _, name := range env {
+		if placeholderEnv[name] {
+			return fmt.Errorf("%s is set by more than one entry", name)
+		}
+		placeholderEnv[name] = true
+	}
+
+	seen := make(map[string]string)
+	for _, entry := range hostEnv {
+		name, value, _ := strings.Cut(entry, "=")
+		if other, ok := seen[name]; ok && other != value {
+			return fmt.Errorf("%s is set to both %s and %s", name, other, value)
+		}
+		seen[name] = value
+	}
+	return nil
 }
 
 // validationCredential returns r as a proxy credential with the i-th stand-in placeholder, so Resolve can check r against
 // the proxy's rules before the runtime draws the real placeholders.
 func validationCredential(r Resolved, i int) proxy.Credential {
 	return proxy.Credential{Hosts: r.Hosts, Headers: r.Headers, Placeholder: fmt.Sprintf("agentic-validate-%08d", i), Secret: r.Secret}
+}
+
+// readEntrySecret parses spec and reads its secret.
+func readEntrySecret(spec string) (SecretSource, string, error) {
+	source, err := ParseSource(spec)
+	if err != nil {
+		return nil, "", err
+	}
+	secret, err := readSecret(source)
+	if err != nil {
+		return nil, "", err
+	}
+	return source, secret, nil
 }
 
 // readSecret resolves source and trims surrounding whitespace, rejecting empty or multi-line values.
@@ -161,6 +237,14 @@ func readSecret(source SecretSource) (string, error) {
 		}
 	}
 	return secret, nil
+}
+
+// sourcePath returns source's host file, empty for other sources.
+func sourcePath(source SecretSource) string {
+	if file, ok := source.(fileSource); ok {
+		return file.path
+	}
+	return ""
 }
 
 // describe names an entry in errors by its preset or hosts.

@@ -29,11 +29,18 @@ type event struct {
 // slowest is how many tests the summary lists by duration.
 const slowest = 10
 
+// Test results, as go test -json actions.
+const (
+	actionPass = "pass"
+	actionFail = "fail"
+	actionSkip = "skip"
+)
+
 // colors are the ANSI codes per result.
 var colors = map[string]string{
-	"pass": "\x1b[32m",
-	"fail": "\x1b[31m",
-	"skip": "\x1b[33m",
+	actionPass: "\x1b[32m",
+	actionFail: "\x1b[31m",
+	actionSkip: "\x1b[33m",
 }
 
 // options are the command's flags plus what main detects about stdout.
@@ -91,13 +98,13 @@ func (f *formatter) handle(e event) {
 		if f.opts.groups {
 			buffer(f.logs, e.Package).WriteString(e.Output)
 		}
-	case "pass", "skip", "fail":
+	case actionPass, actionSkip, actionFail:
 		f.finish(e, k)
 	}
 }
 
 func (f *formatter) finish(e event, k string) {
-	if e.Test == "" && e.Action == "skip" {
+	if e.Test == "" && e.Action == actionSkip {
 		// A package without test files (cmd/*, platform) has nothing to report.
 		delete(f.outputs, k)
 		delete(f.logs, e.Package)
@@ -109,10 +116,10 @@ func (f *formatter) finish(e event, k string) {
 		f.tests++
 		f.timings = append(f.timings, timing{key: k, elapsed: e.Elapsed})
 	}
-	if e.Action == "skip" && e.Test != "" {
+	if e.Action == actionSkip && e.Test != "" {
 		f.skipped++
 	}
-	if e.Action == "fail" {
+	if e.Action == actionFail {
 		f.failed = append(f.failed, k)
 	} else {
 		delete(f.outputs, k)
@@ -162,15 +169,15 @@ func (f *formatter) summary(took time.Duration) bool {
 		if hasFailedChild(f.failed, k) {
 			continue
 		}
-		fmt.Fprintf(f.out, "%s %s\n", f.paint("fail", "--- FAIL"), k)
+		fmt.Fprintf(f.out, "%s %s\n", f.paint(actionFail, "--- FAIL"), k)
 		fmt.Fprint(f.out, withoutMarkers(buffer(f.outputs, k).String()))
 	}
 	f.printSlowest()
 	fmt.Fprintln(f.out)
 	ok := len(f.failed) == 0 && f.packages > 0
-	result := "fail"
+	result := actionFail
 	if ok {
-		result = "pass"
+		result = actionPass
 	}
 	done := fmt.Sprintf("DONE %d packages, %d tests, %d skipped, %d failed in %s",
 		f.packages, f.tests, f.skipped, len(f.failed), took.Round(time.Second))

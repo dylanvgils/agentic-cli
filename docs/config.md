@@ -77,7 +77,7 @@ Applied by `agentic build`. See [Images](images.md) for what each does.
 | ----------------- | -------------- | --------------------------------------------------------------------------- | ------------------------- |
 | `bases`           | list           | Extra runtime layers (e.g. `["java", "dotnet"]`)                            | `--base` / `--base-exact` |
 | `apt_packages`    | list           | Extra Debian packages                                                       | `--apt` / `--apt-exact`   |
-| `aqua_packages`   | list           | CLI tools from the aqua registry, as `<owner>/<name>@<version>`; [keep them current](images.md#updating-aqua-packages) with `agentic aqua update` | -                         |
+| `aqua_packages`   | list           | CLI tools from the aqua registry, as `<owner>/<name>@<version>`. See [updating](images.md#updating-aqua-packages). | -                         |
 | `versions`        | table          | `[build.versions]` pins for `node`, `java`, `dotnet`, `go` or `docker`      | `--<layer>`               |
 | `custom_installs` | list of tables | Tools installed with shell commands. See below.                             | -                         |
 
@@ -158,7 +158,8 @@ See [Path rules](egress-proxy.md#path-rules) for the pattern syntax and what's r
 | `preset` | string | `anthropic`, `openai` or `github`. Can't be combined with `hosts` or `header`.                           |
 | `hosts`  | list   | Exact hostnames or IPs, no wildcards. Required without `preset`. A host may appear in only one entry.    |
 | `header` | string | Header the tool sends the placeholder in, e.g. `"Authorization"`. Required without `preset`. Hop-by-hop, `Host` and `Content-Length` are refused. |
-| `env`    | list   | Tool env vars set to the placeholder. Required without `preset`; replaces a preset's own list.          |
+| `host`   | string | `ghe.com` tenant, e.g. `"acme.ghe.com"`, only with `preset = "github"` and once per config. |
+| `env`    | list   | Tool env vars set to the placeholder. Required without `preset`; replaces a preset's own list. A name may appear in only one entry. |
 | `secret` | string | Required. Host file with the secret: an absolute path, or one starting with `~`/`$HOME`. One line, at most 64 KiB. Other sources (`keychain:`) are reserved. |
 
 | Preset      | Hosts and header                                                                              | Env                        |
@@ -166,6 +167,7 @@ See [Path rules](egress-proxy.md#path-rules) for the pattern syntax and what's r
 | `anthropic` | `api.anthropic.com`: `X-Api-Key`                                                              | `ANTHROPIC_API_KEY`        |
 | `openai`    | `api.openai.com`: `Authorization`                                                             | `OPENAI_API_KEY`           |
 | `github`    | `api.github.com`, `github.com`, `api.githubcopilot.com`, `api.{individual,business,enterprise}.githubcopilot.com`: `Authorization` | `GITHUB_TOKEN`, `GH_TOKEN` |
+| `github` with `host` | `<host>`, `api.<host>`, `copilot-api.<host>`: `Authorization`                       | `GITHUB_TOKEN`, `GH_TOKEN`, plus `GH_HOST=<host>` |
 
 See [Credential injection](credential-injection.md) for usage.
 

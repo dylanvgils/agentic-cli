@@ -37,7 +37,7 @@ func TestOpencodeStage(t *testing.T) {
 	result := renderStage(opencodeStage("base", ImageInfo{}))
 
 	// Assert - verifies the install script checksum before running it
-	assert.Contains(t, result, "OPENCODE_INSTALL_CHECKSUM="+DefaultChecksums.OpencodeInstall)
+	assert.Contains(t, result, "OPENCODE_INSTALL_CHECKSUM="+defaultChecksums.OpencodeInstall)
 	assert.Contains(t, result, "curl -fsSL https://opencode.ai/v2/install -o /tmp/opencode_install.sh")
 	assert.Contains(t, result, "bash /tmp/opencode_install.sh --no-modify-path")
 }

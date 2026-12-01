@@ -106,24 +106,24 @@ func dockerdImageBuildArgs(tmpDir, image string, parent *ImageInfo) []string {
 	return []string{
 		"build",
 		label(sandbox.LabelProject, sandbox.LabelProjectVal),
-		label(LabelBuilt, buildBuiltLabel()),
-		label(LabelCLIVersion, buildinfo.Version),
-		label(LabelTool, tools.DockerdImageSuffix),
-		label(LabelDockerdParent, parent.FullID),
+		label(labelBuilt, buildBuiltLabel()),
+		label(labelCLIVersion, buildinfo.Version),
+		label(labelTool, tools.DockerdImageSuffix),
+		label(labelDockerdParent, parent.FullID),
 		arg("tag", image),
 		arg("file", filepath.Join(tmpDir, "Dockerfile")),
 		tmpDir,
 	}
 }
 
-// globalImageBuildArgs computes the docker build args for a global, non-namespaced image: proxy, Docker sidecar, aqua helper.
+// globalImageBuildArgs returns the build args for a global (non-namespaced) image.
 func globalImageBuildArgs(dockerfilePath, image, toolLabel, context string, opts tools.BuildOptions) []string {
 	args := []string{
 		"build",
 		label(sandbox.LabelProject, sandbox.LabelProjectVal),
-		label(LabelBuilt, buildBuiltLabel()),
-		label(LabelCLIVersion, buildinfo.Version),
-		label(LabelTool, toolLabel),
+		label(labelBuilt, buildBuiltLabel()),
+		label(labelCLIVersion, buildinfo.Version),
+		label(labelTool, toolLabel),
 	}
 
 	if opts.NoCache {
@@ -193,10 +193,10 @@ func buildImageArgs(tmpDir, image, tool string, opts tools.BuildOptions) []strin
 	args := []string{
 		"build",
 		label(sandbox.LabelProject, sandbox.LabelProjectVal),
-		label(LabelBuilt, buildBuiltLabel()),
-		label(LabelCLIVersion, buildinfo.Version),
-		label(LabelNamespace, namespace),
-		label(LabelTool, tool),
+		label(labelBuilt, buildBuiltLabel()),
+		label(labelCLIVersion, buildinfo.Version),
+		label(labelNamespace, namespace),
+		label(labelTool, tool),
 	}
 
 	if opts.NoCache {
@@ -206,7 +206,7 @@ func buildImageArgs(tmpDir, image, tool string, opts tools.BuildOptions) []strin
 	}
 
 	if opts.NoCache || opts.Pull {
-		args = append(args, arg("pull"), label(LabelPulled, buildPulledLabel()))
+		args = append(args, arg("pull"), label(labelPulled, buildPulledLabel()))
 	}
 
 	if opts.SkipInstallChecksum {

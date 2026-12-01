@@ -45,6 +45,11 @@ func Detailf(format string, args ...any) {
 	Default().Detailf(format, args...)
 }
 
+// Note calls Default().Note.
+func Note(msg string) {
+	Default().Note(msg)
+}
+
 // Info calls Default().Info.
 func Info(msg string) {
 	Default().Info(msg)

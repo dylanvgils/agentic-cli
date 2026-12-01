@@ -15,7 +15,7 @@ import (
 // aquaLogMarker separates the updated aqua.yaml from aqua's log in aquaUpdateScript's output.
 const aquaLogMarker = "--- agentic: aqua log ---"
 
-// aquaUpdateScript reads aqua.yaml from stdin, bumps its packages (not the registry) and prints it, then aqua's log.
+// aquaUpdateScript bumps the packages of the aqua.yaml on stdin and prints it, then aqua's log.
 const aquaUpdateScript = `set -eu
 cat > aqua.yaml
 if ! aqua update --only-package > update.log 2>&1; then
@@ -26,8 +26,7 @@ cat aqua.yaml
 echo "` + aquaLogMarker + `"
 cat update.log`
 
-// aquaOutputScript reads aqua.yaml from stdin and prints the output of aqua run with the script's args; aqua's log only on
-// failure.
+// aquaOutputScript runs aqua with its args on the aqua.yaml on stdin and prints the output, aqua's log only on failure.
 const aquaOutputScript = `set -eu
 cat > aqua.yaml
 if ! aqua "$@" > out.txt 2> aqua.log; then
@@ -36,8 +35,7 @@ if ! aqua "$@" > out.txt 2> aqua.log; then
 fi
 cat out.txt`
 
-// BuildAquaImage builds the aqua helper image quietly, its log only in the error; a cached build is cheap, and a pinned
-// aqua bump changes its args.
+// BuildAquaImage builds the aqua helper image, with its log only in the error.
 func (c *Client) BuildAquaImage(image string, opts tools.BuildOptions) (retErr error) {
 	tmpDir, err := writeTempDockerfile(tools.GenerateAquaDockerfile(opts.Registry))
 	if err != nil {
@@ -54,8 +52,7 @@ func (c *Client) BuildAquaImage(image string, opts tools.BuildOptions) (retErr e
 	return nil
 }
 
-// AquaUpdate runs `aqua update --only-package` on config in a throwaway container of image and returns the updated
-// aqua.yaml and aqua's log, which has warnings such as a package it couldn't look up.
+// AquaUpdate bumps config's packages in a throwaway container and returns the new aqua.yaml and aqua's log.
 func (c *Client) AquaUpdate(image, config string) (updated, log string, err error) {
 	out, err := c.runAqua(image, config, aquaUpdateScript)
 	if err != nil {
@@ -69,19 +66,18 @@ func (c *Client) AquaUpdate(image, config string) (updated, log string, err erro
 	return updated, log, nil
 }
 
-// AquaList runs `aqua list` on config's registries in a throwaway container of image and returns its output.
+// AquaList returns `aqua list` for config's registries, run in a throwaway container.
 func (c *Client) AquaList(image, config string) (string, error) {
 	return c.runAqua(image, config, aquaOutputScript, "list")
 }
 
-// AquaDescribe runs `aqua generate --detail` for packages on config's registries in a throwaway container of image and
-// returns its output: each package with its latest version, description and link.
+// AquaDescribe returns `aqua generate --detail` for packages: each one's latest version, description and link.
 func (c *Client) AquaDescribe(image, config string, packages []string) (string, error) {
 	args := append([]string{"generate", "--detail"}, packages...)
 	return c.runAqua(image, config, aquaOutputScript, args...)
 }
 
-// runAqua runs script with args in a throwaway container of image, config on its stdin, and returns its output.
+// runAqua runs script with args in a throwaway container, config on its stdin, and returns its output.
 func (c *Client) runAqua(image, config, script string, args ...string) (string, error) {
 	out, err := c.runWithStdin(strings.NewReader(config), aquaRunArgs(image, platform.HostUser(), script, args...)...)
 	if err != nil {
@@ -90,12 +86,11 @@ func (c *Client) runAqua(image, config, script string, args ...string) (string, 
 	return out, nil
 }
 
-// aquaRunArgs returns the hardened `docker run` args for script with args: read-only, no capabilities, writes only to a
-// tmpfs.
+// aquaRunArgs returns the hardened `docker run` args for script with args.
 func aquaRunArgs(image string, user platform.User, script string, args ...string) []string {
 	limits := sandbox.DefaultLimits
 	runArgs := []string{
-		"run", "--rm", "--interactive", "--read-only",
+		"run", rmFlag, "--interactive", readOnlyFlag,
 		label(sandbox.LabelProject, sandbox.LabelProjectVal),
 		arg("pids-limit", limits.PidsLimit),
 		arg("cpus", limits.CPUs),
@@ -103,7 +98,6 @@ func aquaRunArgs(image string, user platform.User, script string, args ...string
 		arg("cap-drop", "ALL"),
 		arg("security-opt", "no-new-privileges:true"),
 		arg("user", user.String()),
-		// Writable for the host user; the image's dir is root's
 		arg("tmpfs", sandbox.TmpfsMount(tools.AquaWorkDir, sandbox.TmpfsOptions{Mode: "1777"})),
 	}
 

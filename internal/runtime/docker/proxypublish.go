@@ -32,7 +32,7 @@ type PublishedProxy struct {
 	Token string
 	// CAPEM is the CA cert the tool must trust, nil when the proxy doesn't decrypt.
 	CAPEM []byte
-	// Env is the tool's KEY=VALUE credential placeholders.
+	// Env is the tool's KEY=VALUE credential placeholders and host env.
 	Env []string
 
 	// guard tears the run down; nil when only printed
@@ -129,7 +129,7 @@ func (h proxyHandle) publishedProxy(port string) PublishedProxy {
 		Port:  port,
 		Token: h.token,
 		CAPEM: h.caPEM,
-		Env:   h.placeholderEnv,
+		Env:   h.credentialEnv,
 	}
 }
 
@@ -148,21 +148,11 @@ func (h proxyHandle) writeTokenFile() (path string, remove func(), err error) {
 		return "", noCleanup, nil
 	}
 
-	f, err := sandbox.CreateRunFile(h.id, tokenFileName)
+	path, err = sandbox.WriteRunFile(h.id, tokenFileName, sandbox.EnvEntry(proxy.EnvAuthToken, h.token)+"\n")
 	if err != nil {
-		return "", nil, fmt.Errorf("create proxy token file: %w", err)
+		return "", nil, fmt.Errorf("write proxy token file: %w", err)
 	}
-	remove = func() { _ = os.Remove(f.Name()) }
-
-	_, writeErr := f.WriteString(proxy.EnvAuthToken + "=" + h.token + "\n")
-	if closeErr := f.Close(); writeErr == nil {
-		writeErr = closeErr
-	}
-	if writeErr != nil {
-		remove()
-		return "", nil, fmt.Errorf("write proxy token file: %w", writeErr)
-	}
-	return f.Name(), remove, nil
+	return path, func() { _ = os.Remove(path) }, nil
 }
 
 // parsePublishedPort returns the port of the first `docker port` line, e.g. "127.0.0.1:49153".

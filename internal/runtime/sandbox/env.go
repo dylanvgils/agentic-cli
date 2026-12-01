@@ -12,14 +12,11 @@ import (
 // envFlagPrefix starts each --env flag EnvArgs builds.
 const envFlagPrefix = "--env="
 
-// ProxyCAEnvName carries the proxy CA cert PEM into the tool, which agentic sets when proxy credentials are configured.
-const ProxyCAEnvName = "AGENTIC_PROXY_CA"
-
 // configEnvNames are env vars agentic sets for every run.
 var configEnvNames = []string{
-	"TOOL_HOME",            // the tool's state dir in the container
-	"CONTAINER_HOME",       // the container user's home
-	"AGENTIC_MARKETPLACES", // names of the mounted plugin marketplaces
+	ToolHomeEnv,
+	"CONTAINER_HOME", // the container user's home
+	MarketplacesEnv,
 	ProxyCAEnvName,
 }
 
@@ -37,11 +34,11 @@ var proxyEnvNames = []string{
 
 // dindEnvNames point the tool's docker CLI at its Docker daemon; overriding one would bypass it.
 var dindEnvNames = []string{
-	"DOCKER_HOST",
-	"DOCKER_TLS_VERIFY",
-	"DOCKER_CERT_PATH",
+	DockerHostEnv,
+	DockerTLSVerifyEnv,
+	DockerCertPathEnv,
 	"DOCKER_CONTEXT", // a context would pick another daemon
-	"DOCKER_CONFIG",  // a config could set a context or credential helpers
+	DockerConfigEnv,  // a config could set a context or credential helpers
 }
 
 // portableEnvName matches a portable environment variable name.
@@ -65,16 +62,26 @@ func IsReservedEnvName(key string, proxy, dind bool) bool {
 		(dind && slices.Contains(dindEnvNames, key))
 }
 
+// EnvEntry returns key=value.
+func EnvEntry(key, value string) string {
+	return key + "=" + value
+}
+
+// EnvArg returns the --env flag setting key to value.
+func EnvArg(key, value string) string {
+	return Arg("env", EnvEntry(key, value))
+}
+
 // ProxyEnv returns the env pointing a tool at the proxy at url; NODE_USE_ENV_PROXY makes Node read it.
 func ProxyEnv(url, noProxy string) []string {
 	return []string{
-		"HTTP_PROXY=" + url,
-		"HTTPS_PROXY=" + url,
-		"http_proxy=" + url,
-		"https_proxy=" + url,
-		"NO_PROXY=" + noProxy,
-		"no_proxy=" + noProxy,
-		"NODE_USE_ENV_PROXY=1",
+		EnvEntry("HTTP_PROXY", url),
+		EnvEntry("HTTPS_PROXY", url),
+		EnvEntry("http_proxy", url),
+		EnvEntry("https_proxy", url),
+		EnvEntry("NO_PROXY", noProxy),
+		EnvEntry("no_proxy", noProxy),
+		EnvEntry("NODE_USE_ENV_PROXY", "1"),
 	}
 }
 
@@ -117,7 +124,7 @@ func terminalEnv() []string {
 	var resolved []string
 	for _, key := range terminalEnvNames {
 		if val := os.Getenv(key); val != "" {
-			resolved = append(resolved, key+"="+val)
+			resolved = append(resolved, EnvEntry(key, val))
 		}
 	}
 	return resolved
@@ -126,7 +133,7 @@ func terminalEnv() []string {
 // timezoneEnv returns TZ for the host timezone tz, or nothing when it couldn't be detected.
 func timezoneEnv(tz string) []string {
 	if tz != "" {
-		return []string{"TZ=" + tz}
+		return []string{EnvEntry("TZ", tz)}
 	}
 	return nil
 }

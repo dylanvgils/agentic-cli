@@ -47,7 +47,7 @@ func (c *Client) ListVolumeNames() ([]string, error) {
 
 // RemoveVolume validates that the named volume is agentic-managed, then removes it.
 func (c *Client) RemoveVolume(name string) error {
-	out, err := c.run("volume", "inspect", arg("format", `{{index .Labels "project"}}`), name)
+	out, err := c.run("volume", "inspect", arg("format", projectLabelFormat), name)
 	if err != nil || strings.TrimSpace(out) != sandbox.LabelProjectVal {
 		return fmt.Errorf("'%s' is not an agentic-managed volume", name)
 	}
@@ -66,7 +66,7 @@ func (c *Client) ensureVolume(name, chownImage string, owner platform.User) erro
 	}
 
 	chownArgs := []string{
-		"run", "--rm",
+		"run", rmFlag,
 		arg("volume", fmt.Sprintf("%s:/vol", name)),
 		arg("user", "root"),
 		chownImage, "chown", owner.String(), "/vol",

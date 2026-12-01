@@ -319,7 +319,7 @@ func imageSteps(set ImageSet) []step {
 func microsandboxLoadStep() step {
 	run := func(namespace string) step {
 		return step{namespace + "-" + Tool, func() error {
-			return runAgentic("run", "--trust-dir", "--runtime", "microsandbox", "--namespace", namespace, Tool, "--", "true")
+			return runAgentic("run", "--trust-dir", "--runtime", runtimeMicrosandbox, "--namespace", namespace, Tool, "--", "true")
 		}}
 	}
 	loads := []step{

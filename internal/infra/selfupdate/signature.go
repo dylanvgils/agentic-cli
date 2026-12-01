@@ -13,10 +13,9 @@ import (
 )
 
 const (
-	bundleSuffix  = ".sigstore.json"
-	certIdentity  = "https://github.com/dylanvgils/agentic-cli/.github/workflows/nightly-release.yml@refs/heads/main"
-	certIssuer    = "https://token.actions.githubusercontent.com"
-	cosignTimeout = time.Minute
+	bundleSuffix = ".sigstore.json"
+	certIdentity = "https://github.com/dylanvgils/agentic-cli/.github/workflows/nightly-release.yml@refs/heads/main"
+	certIssuer   = "https://token.actions.githubusercontent.com"
 
 	// firstSignedVersion is the first release published with a signature bundle.
 	firstSignedVersion = "v0.53.0"

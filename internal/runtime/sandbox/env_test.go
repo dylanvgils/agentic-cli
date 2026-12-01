@@ -52,6 +52,22 @@ func TestIsReservedEnvName(t *testing.T) {
 	})
 }
 
+func TestEnvEntry(t *testing.T) {
+	// Act
+	entry := EnvEntry("KEY", "a=b")
+
+	// Assert
+	assert.Equal(t, "KEY=a=b", entry)
+}
+
+func TestEnvArg(t *testing.T) {
+	// Act
+	flag := EnvArg("KEY", "value")
+
+	// Assert
+	assert.Equal(t, "--env=KEY=value", flag)
+}
+
 func TestProxyEnv(t *testing.T) {
 	t.Run("points every proxy var at url", func(t *testing.T) {
 		// Act

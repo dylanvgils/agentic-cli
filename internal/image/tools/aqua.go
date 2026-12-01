@@ -9,15 +9,6 @@ import (
 )
 
 const (
-	// AquaImageSuffix names the aqua helper image's tool label.
-	AquaImageSuffix = "aqua"
-
-	// AquaImage is the global (not namespaced) image `agentic aqua update` runs aqua in.
-	AquaImage = "agentic-" + AquaImageSuffix
-
-	// AquaWorkDir is where the aqua helper image keeps aqua's data and config; a tmpfs on a read-only container.
-	AquaWorkDir = "/tmp/aqua"
-
 	// aquaBuildStage installs the aqua packages; only its copied binaries reach the image.
 	aquaBuildStage = "aqua"
 
@@ -26,6 +17,9 @@ const (
 
 	// aquaConfigDir holds the generated aqua.yaml; aqua reads it from the working directory.
 	aquaConfigDir = "/opt/aqua-config"
+
+	// aquaUnknownVersion is the version `aqua generate` prints when it can't look up the latest one.
+	aquaUnknownVersion = "[SET PACKAGE VERSION]"
 )
 
 // AquaPackage is an aqua registry package as `aqua generate --detail` describes it.
@@ -36,7 +30,7 @@ type AquaPackage struct {
 	Link        string
 }
 
-// GenerateAquaDockerfile returns the Dockerfile for AquaImage: debian with a pinned, checksum-verified aqua and no packages.
+// GenerateAquaDockerfile returns AquaImage's Dockerfile: debian with a pinned, verified aqua.
 func GenerateAquaDockerfile(registry string) string {
 	base := debianStage("", registry, []string{"ca-certificates", "curl"})
 	helper := df.NewStage(df.From{Image: base.From.As, As: AquaImageSuffix}).
@@ -54,18 +48,19 @@ func AquaConfig(packages []string) string {
 	return strings.Join(aquaConfig(packages), "\n") + "\n"
 }
 
-// ParseAquaConfig returns the package entries of an aqua.yaml in AquaConfig's format, e.g. after `aqua update` rewrote it.
-func ParseAquaConfig(content string) []string {
-	var packages []string
+// ParseAquaConfig returns each package's version in an aqua.yaml in AquaConfig's format.
+func ParseAquaConfig(content string) map[string]string {
+	versions := map[string]string{}
 	for line := range strings.Lines(content) {
 		entry, ok := strings.CutPrefix(strings.TrimSpace(line), "- name:")
 		if !ok {
 			continue
 		}
 		entry, _, _ = strings.Cut(entry, " #")
-		packages = append(packages, strings.TrimSpace(entry))
+		name, version, _ := strings.Cut(strings.TrimSpace(entry), "@")
+		versions[name] = version
 	}
-	return packages
+	return versions
 }
 
 // ParseAquaList returns the package names of `aqua list` output, "<registry>,<owner>/<name>" per line.
@@ -79,11 +74,7 @@ func ParseAquaList(out string) []string {
 	return names
 }
 
-// aquaUnknownVersion is what `aqua generate` prints as the version of a package whose latest version it couldn't look up.
-const aquaUnknownVersion = "[SET PACKAGE VERSION]"
-
-// ParseAquaGenerate reads the packages of `aqua generate --detail` output, each named "<owner>/<name>@<version>"; a version
-// aqua couldn't look up is empty.
+// ParseAquaGenerate returns the packages of `aqua generate --detail` output; a version aqua couldn't look up is empty.
 func ParseAquaGenerate(out string) ([]AquaPackage, error) {
 	var entries []struct {
 		Name        string `yaml:"name"`
@@ -153,12 +144,12 @@ func aquaConfig(packages []string) []string {
 	return lines
 }
 
-// aquaInstall downloads the pinned aqua release, checks it against the pinned checksum for the arch and installs it.
+// aquaInstall installs the pinned aqua release after checking its checksum.
 func aquaInstall() []df.Instruction {
 	return []df.Instruction{
 		df.Arg{Key: "AQUA_VERSION", Default: DefaultVersions.Aqua},
-		df.Arg{Key: "AQUA_CHECKSUM_AMD64", Default: DefaultChecksums.AquaAmd64},
-		df.Arg{Key: "AQUA_CHECKSUM_ARM64", Default: DefaultChecksums.AquaArm64},
+		df.Arg{Key: "AQUA_CHECKSUM_AMD64", Default: defaultChecksums.AquaAmd64},
+		df.Arg{Key: "AQUA_CHECKSUM_ARM64", Default: defaultChecksums.AquaArm64},
 		df.Arg{Key: "TARGETARCH"},
 		pipefailShell,
 		df.Run{Blocks: []df.Block{
