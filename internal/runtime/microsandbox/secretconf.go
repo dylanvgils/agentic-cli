@@ -11,13 +11,8 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
-const (
-	// dryRunSecretConfPlaceholder stands in for the unwritten secret file in dry-run output.
-	dryRunSecretConfPlaceholder = "<secret file>"
-
-	// secretConfName is the --secret-conf file in the run temp dir.
-	secretConfName = "msb-secrets.yaml"
-)
+// secretConfName is the --secret-conf file in the run temp dir.
+const secretConfName = "msb-secrets.yaml"
 
 // templateFS holds the msb conf file templates.
 //

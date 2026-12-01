@@ -148,7 +148,7 @@ func (h proxyHandle) writeTokenFile() (path string, remove func(), err error) {
 		return "", noCleanup, nil
 	}
 
-	path, err = sandbox.WriteRunFile(h.id, tokenFileName, proxy.EnvAuthToken+"="+h.token+"\n")
+	path, err = sandbox.WriteRunFile(h.id, tokenFileName, sandbox.EnvEntry(proxy.EnvAuthToken, h.token)+"\n")
 	if err != nil {
 		return "", nil, fmt.Errorf("write proxy token file: %w", err)
 	}
