@@ -33,3 +33,16 @@ func TestAquaUpdate(t *testing.T) {
 	assert.NotContains(t, string(data), "golangci/golangci-lint@v2.0.0")
 	assert.Regexp(t, `"golangci/golangci-lint@v2\.\d+\.\d+"`, string(data))
 }
+
+// TestAquaSearch checks agentic aqua search finds a registry package with its latest version through the real aqua helper container.
+func TestAquaSearch(t *testing.T) {
+	// Arrange
+	platform.SkipWithoutInternet(t, "api.github.com")
+
+	// Act
+	out, err := platform.AgenticCmd("aqua", "search", "golangci/golangci-lint").CombinedOutput()
+
+	// Assert
+	require.NoError(t, err, string(out))
+	assert.Regexp(t, `golangci/golangci-lint@v2\.\d+\.\d+`, string(out))
+}

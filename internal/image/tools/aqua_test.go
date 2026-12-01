@@ -5,6 +5,7 @@ import (
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func Test_aquaStage(t *testing.T) {
@@ -69,6 +70,9 @@ func TestGenerateAquaDockerfile(t *testing.T) {
 		"ENV AQUA_ROOT_DIR=/tmp/aqua/root",
 		"ENV AQUA_LOG_LEVEL=warn",
 		"WORKDIR /tmp/aqua",
+		"COPY --chmod=0755 <<'EOF' " + AquaRun,
+		"COPY --chmod=0755 <<'EOF' " + AquaUpdate,
+		"log_marker='" + aquaLogMarker + "'",
 	} {
 		assert.Contains(t, result, want)
 	}
@@ -85,4 +89,63 @@ func TestParseAquaConfig(t *testing.T) {
 
 	// Assert
 	assert.Equal(t, map[string]string{"example/tool": "v1.0.0", "example/other": "2.0.0", "example/third": "v3.0.0"}, result)
+}
+
+func TestParseAquaUpdate(t *testing.T) {
+	t.Run("splits the updated config from aqua's log", func(t *testing.T) {
+		// Act
+		updated, log, err := ParseAquaUpdate("updated\n" + aquaLogMarker + "\nwarning\n")
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, "updated\n", updated)
+		assert.Equal(t, "warning\n", log)
+	})
+
+	t.Run("output without the log marker is refused", func(t *testing.T) {
+		// Act
+		_, _, err := ParseAquaUpdate("garbage")
+
+		// Assert
+		require.EqualError(t, err, "aqua update: unexpected output: garbage")
+	})
+}
+
+func TestParseAquaList(t *testing.T) {
+	// Act
+	result := ParseAquaList("standard,cli/cli\nstandard,helm/helm\n\nnot a package\n")
+
+	// Assert
+	assert.Equal(t, []string{"cli/cli", "helm/helm"}, result)
+}
+
+func TestParseAquaGenerate(t *testing.T) {
+	t.Run("reads name, version, description and link, with no version where aqua had none", func(t *testing.T) {
+		// Arrange
+		out := `- name: cli/cli@v2.2.0
+  description: 'GitHub''s official command line tool: gh'
+  link: https://github.com/cli/cli
+- name: example/tool
+- name: example/unknown@[SET PACKAGE VERSION]
+`
+
+		// Act
+		result, err := ParseAquaGenerate(out)
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, []AquaPackage{
+			{Name: "cli/cli", Version: "v2.2.0", Description: "GitHub's official command line tool: gh", Link: "https://github.com/cli/cli"},
+			{Name: "example/tool"},
+			{Name: "example/unknown"},
+		}, result)
+	})
+
+	t.Run("invalid YAML is an error", func(t *testing.T) {
+		// Act
+		_, err := ParseAquaGenerate("- name: [")
+
+		// Assert
+		require.ErrorContains(t, err, "aqua generate output: ")
+	})
 }

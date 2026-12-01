@@ -1,9 +1,11 @@
 package tools
 
 import (
+	"fmt"
 	"strings"
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
+	"gopkg.in/yaml.v3"
 )
 
 const (
@@ -15,7 +17,26 @@ const (
 
 	// aquaConfigDir holds the generated aqua.yaml; aqua reads it from the working directory.
 	aquaConfigDir = "/opt/aqua-config"
+
+	// aquaLogMarker separates the updated aqua.yaml from aqua's log in AquaUpdate's output.
+	aquaLogMarker = "--- agentic: aqua log ---"
+
+	// aquaUnknownVersion is the version `aqua generate` prints when it can't look up the latest one.
+	aquaUnknownVersion = "[SET PACKAGE VERSION]"
 )
+
+// aquaUpdateVars are the values aqua-update.sh references.
+type aquaUpdateVars struct {
+	LogMarker string
+}
+
+// AquaPackage is an aqua registry package as `aqua generate --detail` describes it.
+type AquaPackage struct {
+	Name        string
+	Version     string
+	Description string
+	Link        string
+}
 
 // GenerateAquaDockerfile returns AquaImage's Dockerfile: debian with a pinned, verified aqua.
 func GenerateAquaDockerfile(registry string) string {
@@ -25,6 +46,8 @@ func GenerateAquaDockerfile(registry string) string {
 		Add(df.Env{Key: "HOME", Value: AquaWorkDir}).
 		Add(df.Env{Key: "AQUA_ROOT_DIR", Value: AquaWorkDir + "/root"}).
 		Add(df.Env{Key: "AQUA_LOG_LEVEL", Value: "warn"}).
+		Add(df.Heredoc{Dest: AquaRun, Lines: renderScript("aqua-run.sh", nil)}).
+		Add(df.Heredoc{Dest: AquaUpdate, Lines: renderScript("aqua-update.sh", defaultAquaUpdateVars())}).
 		Add(df.Workdir{Path: AquaWorkDir}).
 		Build()
 	return df.File{Stages: []df.Stage{base, helper}}.Render()
@@ -48,6 +71,53 @@ func ParseAquaConfig(content string) map[string]string {
 		versions[name] = version
 	}
 	return versions
+}
+
+// ParseAquaUpdate splits AquaUpdate's output into the updated aqua.yaml and aqua's log.
+func ParseAquaUpdate(out string) (updated, log string, err error) {
+	updated, log, ok := strings.Cut(out, aquaLogMarker+"\n")
+	if !ok {
+		return "", "", fmt.Errorf("aqua update: unexpected output: %s", out)
+	}
+	return updated, log, nil
+}
+
+// ParseAquaList returns the package names of `aqua list` output, "<registry>,<owner>/<name>" per line.
+func ParseAquaList(out string) []string {
+	var names []string
+	for line := range strings.Lines(out) {
+		if _, name, ok := strings.Cut(strings.TrimSpace(line), ","); ok {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
+// ParseAquaGenerate returns the packages of `aqua generate --detail` output; a version aqua couldn't look up is empty.
+func ParseAquaGenerate(out string) ([]AquaPackage, error) {
+	var entries []struct {
+		Name        string `yaml:"name"`
+		Description string `yaml:"description"`
+		Link        string `yaml:"link"`
+	}
+	if err := yaml.Unmarshal([]byte(out), &entries); err != nil {
+		return nil, fmt.Errorf("aqua generate output: %w", err)
+	}
+
+	packages := make([]AquaPackage, 0, len(entries))
+	for _, entry := range entries {
+		name, version, _ := strings.Cut(entry.Name, "@")
+		if version == aquaUnknownVersion {
+			version = ""
+		}
+		packages = append(packages, AquaPackage{
+			Name:        name,
+			Version:     version,
+			Description: entry.Description,
+			Link:        entry.Link,
+		})
+	}
+	return packages, nil
 }
 
 // aquaStage installs a pinned, checksum-verified aqua and copies the real binaries of packages into aquaOutDir.
@@ -121,4 +191,9 @@ func aquaInstall() []df.Instruction {
 			}},
 		}},
 	}
+}
+
+// defaultAquaUpdateVars returns the aquaUpdateVars the aqua image bakes in.
+func defaultAquaUpdateVars() aquaUpdateVars {
+	return aquaUpdateVars{LogMarker: aquaLogMarker}
 }

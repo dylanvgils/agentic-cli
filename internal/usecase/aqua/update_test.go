@@ -1,4 +1,4 @@
-package aquaupdate
+package aqua
 
 import (
 	"path/filepath"

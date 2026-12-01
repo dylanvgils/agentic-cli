@@ -1,13 +1,15 @@
 package cli
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
-	"github.com/dylanvgils/agentic-cli/internal/usecase/aquaupdate"
+	"github.com/dylanvgils/agentic-cli/internal/usecase/aqua"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -94,19 +96,19 @@ func Test_confirmAquaUpdate(t *testing.T) {
 func Test_printAquaPlan(t *testing.T) {
 	for _, tc := range []struct {
 		name string
-		plan aquaupdate.Plan
+		plan aqua.Plan
 		want string
 	}{
 		{
 			name: "without files says there's nothing to check",
-			plan: aquaupdate.Plan{Warnings: []string{"WARN could not look up"}},
+			plan: aqua.Plan{Warnings: []string{"WARN could not look up"}},
 			want: "agentic: warning: WARN could not look up\nagentic: no aqua packages to check\n",
 		},
 		{
 			name: "everything at latest prints the table, then says so",
-			plan: aquaupdate.Plan{Files: []aquaupdate.FileBumps{{
+			plan: aqua.Plan{Files: []aqua.FileBumps{{
 				Path:  "/example.test/.agenticrc.toml",
-				Bumps: []aquaupdate.Bump{{Package: "example/one", Current: "v1.0.0", Latest: "v1.0.0"}},
+				Bumps: []aqua.Bump{{Package: "example/one", Current: "v1.0.0", Latest: "v1.0.0"}},
 			}}},
 			want: "\n=> /example.test/.agenticrc.toml\n" +
 				"     PACKAGE      CURRENT  LATEST\n" +
@@ -131,9 +133,9 @@ func Test_printAquaPlan(t *testing.T) {
 func Test_printAquaFile(t *testing.T) {
 	// Arrange
 	logBuf := iostreamstest.StubErr(t)
-	file := aquaupdate.FileBumps{
+	file := aqua.FileBumps{
 		Path: "/example.test/.agenticrc.toml",
-		Bumps: []aquaupdate.Bump{
+		Bumps: []aqua.Bump{
 			{Package: "example/one", Current: "v1.0.0", Latest: "v1.1.0"},
 			{Package: "example/other", Current: "2.0.0", Latest: "2.0.0"},
 		},
@@ -148,4 +150,64 @@ func Test_printAquaFile(t *testing.T) {
 		"     PACKAGE        CURRENT  LATEST\n"+
 		"   ~ example/one    v1.0.0   v1.1.0\n"+
 		"     example/other  2.0.0    2.0.0\n", logBuf.String())
+}
+
+func Test_runAquaSearch(t *testing.T) {
+	listed := &fakeDocker{aquaList: func(string, string) (string, error) {
+		return "standard,helm/helm\nstandard,helmfile/helmfile\n", nil
+	}}
+
+	t.Run("few matches show a table of pinned entries and descriptions", func(t *testing.T) {
+		// Arrange
+		iostreamstest.StubErr(t)
+		withTempToolHome(t)
+		stubDocker(t, listed)
+		stubDocker(t, &fakeDocker{aquaDescribe: func(string, string, []string) (string, error) {
+			return "- name: helm/helm@v3.19.0\n  description: Kubernetes package manager\n- name: helmfile/helmfile@[SET PACKAGE VERSION]\n", nil
+		}})
+
+		// Act
+		var err error
+		out := iostreamstest.CaptureOut(t, func() { err = runAquaSearch(newTestAquaSearchCmd(), []string{"helm"}) })
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, "PACKAGE            DESCRIPTION\nhelm/helm@v3.19.0  Kubernetes package manager\nhelmfile/helmfile  -\n", out)
+	})
+
+	t.Run("many matches list names only and ask to narrow the search", func(t *testing.T) {
+		// Arrange
+		logBuf := iostreamstest.StubErr(t)
+		withTempToolHome(t)
+		var list strings.Builder
+		for i := range 11 {
+			fmt.Fprintf(&list, "standard,example/tool%d\n", i)
+		}
+		stubDocker(t, &fakeDocker{aquaList: func(string, string) (string, error) { return list.String(), nil }})
+
+		// Act
+		var err error
+		out := iostreamstest.CaptureOut(t, func() { err = runAquaSearch(newTestAquaSearchCmd(), []string{"example"}) })
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, 11, strings.Count(out, "example/tool"))
+		assert.Equal(t, "agentic: 11 matches - narrow the search to see versions\n\n", logBuf.String())
+	})
+
+	t.Run("no match says so", func(t *testing.T) {
+		// Arrange
+		logBuf := iostreamstest.StubErr(t)
+		withTempToolHome(t)
+		stubDocker(t, listed)
+
+		// Act
+		var err error
+		out := iostreamstest.CaptureOut(t, func() { err = runAquaSearch(newTestAquaSearchCmd(), []string{"terraform"}) })
+
+		// Assert
+		require.NoError(t, err)
+		assert.Empty(t, out)
+		assert.Contains(t, logBuf.String(), `agentic: no aqua packages match "terraform"`)
+	})
 }

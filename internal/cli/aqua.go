@@ -3,8 +3,10 @@ package cli
 import (
 	"strings"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
-	"github.com/dylanvgils/agentic-cli/internal/usecase/aquaupdate"
+	"github.com/dylanvgils/agentic-cli/internal/usecase/aqua"
 	"github.com/spf13/cobra"
 )
 
@@ -12,6 +14,18 @@ var aquaCmd = &cobra.Command{
 	Use:   "aqua",
 	Short: "Manage the aqua packages pinned in .agenticrc.toml",
 	Args:  cobra.NoArgs,
+}
+
+var aquaSearchCmd = &cobra.Command{
+	Use:   "search <term>",
+	Short: "Search the aqua registry for packages",
+	Long: "List the aqua registry packages whose <owner>/<name> contains term, ignoring case. Up to 10 matches show their\n" +
+		"latest version and description, ready to add to [build] aqua_packages. aqua runs in a throwaway container and\n" +
+		"needs access to GitHub; set GITHUB_TOKEN to avoid rate limits.",
+	Example: `  agentic aqua search helm
+  agentic aqua search golangci-lint`,
+	Args: cobra.ExactArgs(1),
+	RunE: runAquaSearch,
 }
 
 var aquaUpdateCmd = &cobra.Command{
@@ -26,6 +40,12 @@ var aquaUpdateCmd = &cobra.Command{
 	RunE: runAquaUpdate,
 }
 
+// aquaSearchRow is one registry package in the search table.
+type aquaSearchRow struct {
+	entry       string `table:"PACKAGE"`
+	description string `table:"DESCRIPTION"`
+}
+
 // aquaRow is one aqua package in the update table.
 type aquaRow struct {
 	pkg     string `table:"PACKAGE"`
@@ -35,12 +55,32 @@ type aquaRow struct {
 
 func init() {
 	rootCmd.AddCommand(aquaCmd)
-	aquaCmd.AddCommand(aquaUpdateCmd)
+	aquaCmd.AddCommand(aquaSearchCmd, aquaUpdateCmd)
+
+	addRegistryFlag(aquaSearchCmd)
 
 	aquaUpdateCmd.Flags().Bool("yes", false, "write the updates without asking")
 
 	addDryRunFlag(aquaUpdateCmd, "only show the available updates")
 	addRegistryFlag(aquaUpdateCmd)
+}
+
+func runAquaSearch(cmd *cobra.Command, args []string) error {
+	result, err := aqua.New(dockerClient).Search(args[0], collectRegistry(cmd))
+	if err != nil {
+		return err
+	}
+
+	switch {
+	case len(result.Packages) == 0:
+		logging.Infof("no aqua packages match %q", args[0])
+		return nil
+	case !result.Detailed:
+		printAquaNames(result.Packages)
+		return nil
+	default:
+		return writeTable(iostreams.Default().Out, aquaSearchRows(result.Packages))
+	}
 }
 
 func runAquaUpdate(cmd *cobra.Command, args []string) error {
@@ -50,7 +90,7 @@ func runAquaUpdate(cmd *cobra.Command, args []string) error {
 	}
 
 	logging.Info("checking aqua packages for updates")
-	service := aquaupdate.New(dockerClient)
+	service := aqua.New(dockerClient)
 	plan, err := service.Resolve(project, args, collectRegistry(cmd))
 	if err != nil {
 		return err
@@ -63,6 +103,11 @@ func runAquaUpdate(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
+	return applyAquaPlan(service, plan)
+}
+
+// applyAquaPlan writes plan's updates and says how to install them.
+func applyAquaPlan(service *aqua.Service, plan aqua.Plan) error {
 	if err := service.Apply(plan); err != nil {
 		return err
 	}
@@ -81,8 +126,33 @@ func confirmAquaUpdate(cmd *cobra.Command) bool {
 	return yes || newTTYPrompter().ConfirmAquaUpdate()
 }
 
+// printAquaNames prints the match count, then one package name per line.
+func printAquaNames(packages []tools.AquaPackage) {
+	logging.Infof("%d matches - narrow the search to see versions", len(packages))
+	logging.Blank()
+	for _, pkg := range packages {
+		iostreams.Println(pkg.Name)
+	}
+}
+
+// aquaSearchRows returns a table row per package, pinned as <owner>/<name>@<version> when the version is known.
+func aquaSearchRows(packages []tools.AquaPackage) []aquaSearchRow {
+	rows := make([]aquaSearchRow, 0, len(packages))
+	for _, pkg := range packages {
+		entry := pkg.Name
+		if pkg.Version != "" {
+			entry += "@" + pkg.Version
+		}
+		rows = append(rows, aquaSearchRow{
+			entry:       entry,
+			description: pkg.Description,
+		})
+	}
+	return rows
+}
+
 // printAquaPlan prints aqua's warnings and a table per file, or that nothing changes.
-func printAquaPlan(plan aquaupdate.Plan) error {
+func printAquaPlan(plan aqua.Plan) error {
 	for _, warning := range plan.Warnings {
 		logging.Warn(warning)
 	}
@@ -106,7 +176,7 @@ func printAquaPlan(plan aquaupdate.Plan) error {
 }
 
 // printAquaFile prints file's path as a step and its table under it, updates marked ~ and the rest dimmed.
-func printAquaFile(file aquaupdate.FileBumps) error {
+func printAquaFile(file aqua.FileBumps) error {
 	table, err := aquaTable(file.Bumps)
 	if err != nil {
 		return err
@@ -127,7 +197,7 @@ func printAquaFile(file aquaupdate.FileBumps) error {
 }
 
 // aquaTable renders bumps as a table, one row per bump in order.
-func aquaTable(bumps []aquaupdate.Bump) (string, error) {
+func aquaTable(bumps []aqua.Bump) (string, error) {
 	rows := make([]aquaRow, 0, len(bumps))
 	for _, bump := range bumps {
 		rows = append(rows, aquaRow{

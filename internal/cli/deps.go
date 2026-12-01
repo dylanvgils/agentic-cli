@@ -6,7 +6,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/infra/selfupdate"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox"
-	"github.com/dylanvgils/agentic-cli/internal/usecase/aquaupdate"
+	"github.com/dylanvgils/agentic-cli/internal/usecase/aqua"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/build"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/clean"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/run"
@@ -41,7 +41,7 @@ var (
 
 // dockerAPI is the subset of *docker.Client the cli and the usecases it calls use.
 type dockerAPI interface {
-	aquaupdate.Docker
+	aqua.Docker
 	build.Docker
 	clean.Docker
 	update.Docker

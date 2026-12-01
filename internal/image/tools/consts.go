@@ -107,9 +107,15 @@ const (
 	// AquaImageSuffix names the aqua helper image's tool label.
 	AquaImageSuffix = "aqua"
 
-	// AquaImage is the global image `agentic aqua update` runs aqua in.
+	// AquaImage is the global image the `agentic aqua` commands run aqua in.
 	AquaImage = "agentic-" + AquaImageSuffix
 
 	// AquaWorkDir holds aqua's data and config; a tmpfs at run time.
 	AquaWorkDir = "/tmp/aqua"
+
+	// AquaRun runs aqua with its args on the aqua.yaml on stdin and prints the output.
+	AquaRun = "/usr/local/bin/agentic-aqua-run"
+
+	// AquaUpdate bumps the aqua.yaml on stdin and prints it, then aqua's log; ParseAquaUpdate splits them.
+	AquaUpdate = "/usr/local/bin/agentic-aqua-update"
 )

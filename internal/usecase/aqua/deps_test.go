@@ -1,4 +1,4 @@
-package aquaupdate
+package aqua
 
 import (
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"

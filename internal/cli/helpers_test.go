@@ -31,6 +31,8 @@ type fakeDocker struct {
 	buildDindImage        func(image string, opts tools.BuildOptions) error
 	buildAquaImage        func(image string, opts tools.BuildOptions) error
 	aquaUpdate            func(image, config string) (string, string, error)
+	aquaList              func(image, config string) (string, error)
+	aquaDescribe          func(image, config string, packages []string) (string, error)
 	inspectImage          func(string) (*docker.ImageInfo, error)
 	listAllImages         func(...docker.ImageFilter) ([]*docker.ImageInfo, error)
 	cleanImage            func(string) error
@@ -104,6 +106,20 @@ func (f *fakeDocker) AquaUpdate(image, config string) (string, string, error) {
 		return "", "", nil
 	}
 	return f.aquaUpdate(image, config)
+}
+
+func (f *fakeDocker) AquaList(image, config string) (string, error) {
+	if f.aquaList == nil {
+		return "", nil
+	}
+	return f.aquaList(image, config)
+}
+
+func (f *fakeDocker) AquaDescribe(image, config string, packages []string) (string, error) {
+	if f.aquaDescribe == nil {
+		return "", nil
+	}
+	return f.aquaDescribe(image, config, packages)
 }
 
 func (f *fakeDocker) InspectImage(name string) (*docker.ImageInfo, error) {
@@ -273,6 +289,12 @@ func (f *fakeDocker) overlay(o *fakeDocker) {
 	}
 	if o.aquaUpdate != nil {
 		f.aquaUpdate = o.aquaUpdate
+	}
+	if o.aquaList != nil {
+		f.aquaList = o.aquaList
+	}
+	if o.aquaDescribe != nil {
+		f.aquaDescribe = o.aquaDescribe
 	}
 	if o.inspectImage != nil {
 		f.inspectImage = o.inspectImage
@@ -569,6 +591,13 @@ func newTestCleanCmd() *cobra.Command {
 	cmd := &cobra.Command{}
 	addNamespaceFlag(cmd)
 	addAllFlag(cmd, "")
+	return cmd
+}
+
+// newTestAquaSearchCmd returns a command with aqua search's flags.
+func newTestAquaSearchCmd() *cobra.Command {
+	cmd := &cobra.Command{}
+	addRegistryFlag(cmd)
 	return cmd
 }
 

@@ -39,7 +39,7 @@ debian
 | Need | Use |
 | --- | --- |
 | A Debian package | `--apt make,gcc` or `apt_packages`. Checked with `apt-cache show` before the build. |
-| A CLI tool in the [aqua registry](https://github.com/aquaproj/aqua-registry) | `aqua_packages`, pinned as `<owner>/<name>@<version>` |
+| A CLI tool in the [aqua registry](https://github.com/aquaproj/aqua-registry) | `aqua_packages`, pinned as `<owner>/<name>@<version>`; find one with `agentic aqua search <term>` |
 | Anything else | `[[build.custom_installs]]` shell commands |
 
 `--base` and `--apt` add to the config's lists; `--base-exact` and `--apt-exact` replace them (see [Precedence](config.md#precedence)).
@@ -56,7 +56,7 @@ run = [
 ]
 ```
 
-- **aqua packages** are verified by whatever their registry entry declares (checksums, attestations, cosign, SLSA); an entry declaring none installs unverified. Only the binaries are copied to `/usr/local/bin`. The build needs access to GitHub.
+- **aqua packages** are verified by whatever their registry entry declares (checksums, attestations, cosign, SLSA); an entry declaring none installs unverified. Only the binaries are copied to `/usr/local/bin`. The build needs access to GitHub. `agentic aqua search` shows the latest version and description of up to 10 matches, ready to paste.
 - **Custom installs** run as root, as-is, with the trust of a Dockerfile in the repo: no sandbox, checksum or allowlist. Install into `/usr/local/bin` or `/opt`, not `$HOME`. Each command is its own layer, rebuilt when you edit it.
 - Order: runtimes, then aqua packages, then custom installs, then the tool, so each step can use the ones before (e.g. `go install` with `--base go`).
 
