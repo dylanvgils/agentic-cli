@@ -79,7 +79,8 @@ func (c *Client) AquaDescribe(image, config string, packages []string) (string, 
 
 // runAqua runs script with args in a throwaway container, config on its stdin, and returns its output.
 func (c *Client) runAqua(image, config, script string, args ...string) (string, error) {
-	out, err := c.runWithStdin(strings.NewReader(config), aquaRunArgs(image, platform.HostUser(), script, args...)...)
+	runArgs := aquaRunArgs(image, platform.HostUser(), script, args...)
+	out, err := c.runWithStdin(strings.NewReader(config), runArgs...)
 	if err != nil {
 		return "", fmt.Errorf("aqua failed; check that GitHub is reachable, or set GITHUB_TOKEN if rate-limited: %w", err)
 	}
@@ -90,7 +91,10 @@ func (c *Client) runAqua(image, config, script string, args ...string) (string, 
 func aquaRunArgs(image string, user platform.User, script string, args ...string) []string {
 	limits := sandbox.DefaultLimits
 	runArgs := []string{
-		"run", rmFlag, "--interactive", readOnlyFlag,
+		"run",
+		rmFlag,
+		"--interactive",
+		readOnlyFlag,
 		label(sandbox.LabelProject, sandbox.LabelProjectVal),
 		arg("pids-limit", limits.PidsLimit),
 		arg("cpus", limits.CPUs),
@@ -106,6 +110,13 @@ func aquaRunArgs(image string, user platform.User, script string, args ...string
 		runArgs = append(runArgs, arg("env", "GITHUB_TOKEN"))
 	}
 
-	runArgs = append(runArgs, image, "sh", "-c", script, "aqua")
+	// aqua is the script's $0, so args are its "$@"
+	runArgs = append(runArgs,
+		image,
+		"sh",
+		"-c",
+		script,
+		"aqua",
+	)
 	return append(runArgs, args...)
 }

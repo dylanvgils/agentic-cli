@@ -3,6 +3,7 @@ package cli
 import (
 	"strings"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/aqua"
@@ -70,32 +71,16 @@ func runAquaSearch(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	if len(result.Packages) == 0 {
+	switch {
+	case len(result.Packages) == 0:
 		logging.Infof("no aqua packages match %q", args[0])
 		return nil
-	}
-
-	if !result.Detailed {
-		logging.Infof("%d matches - narrow the search to see versions", len(result.Packages))
-		logging.Blank()
-		for _, pkg := range result.Packages {
-			iostreams.Println(pkg.Name)
-		}
+	case !result.Detailed:
+		printAquaNames(result.Packages)
 		return nil
+	default:
+		return writeTable(iostreams.Default().Out, aquaSearchRows(result.Packages))
 	}
-
-	rows := make([]aquaSearchRow, 0, len(result.Packages))
-	for _, pkg := range result.Packages {
-		entry := pkg.Name
-		if pkg.Version != "" {
-			entry += "@" + pkg.Version
-		}
-		rows = append(rows, aquaSearchRow{
-			entry:       entry,
-			description: pkg.Description,
-		})
-	}
-	return writeTable(iostreams.Default().Out, rows)
 }
 
 func runAquaUpdate(cmd *cobra.Command, args []string) error {
@@ -118,6 +103,11 @@ func runAquaUpdate(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
+	return applyAquaPlan(service, plan)
+}
+
+// applyAquaPlan writes plan's updates and says how to install them.
+func applyAquaPlan(service *aqua.Service, plan aqua.Plan) error {
 	if err := service.Apply(plan); err != nil {
 		return err
 	}
@@ -134,6 +124,31 @@ func confirmAquaUpdate(cmd *cobra.Command) bool {
 
 	yes, _ := cmd.Flags().GetBool("yes")
 	return yes || newTTYPrompter().ConfirmAquaUpdate()
+}
+
+// printAquaNames prints the match count, then one package name per line.
+func printAquaNames(packages []tools.AquaPackage) {
+	logging.Infof("%d matches - narrow the search to see versions", len(packages))
+	logging.Blank()
+	for _, pkg := range packages {
+		iostreams.Println(pkg.Name)
+	}
+}
+
+// aquaSearchRows returns a table row per package, pinned as <owner>/<name>@<version> when the version is known.
+func aquaSearchRows(packages []tools.AquaPackage) []aquaSearchRow {
+	rows := make([]aquaSearchRow, 0, len(packages))
+	for _, pkg := range packages {
+		entry := pkg.Name
+		if pkg.Version != "" {
+			entry += "@" + pkg.Version
+		}
+		rows = append(rows, aquaSearchRow{
+			entry:       entry,
+			description: pkg.Description,
+		})
+	}
+	return rows
 }
 
 // printAquaPlan prints aqua's warnings and a table per file, or that nothing changes.
