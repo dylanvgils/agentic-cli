@@ -30,8 +30,8 @@ func TestAquaUpdate(t *testing.T) {
 	require.NoError(t, err, string(out))
 	data, readErr := os.ReadFile(rcPath)
 	require.NoError(t, readErr)
-	assert.NotContains(t, string(data), "golangci/golangci-lint@v2.0.0")
-	assert.Regexp(t, `"golangci/golangci-lint@v2\.\d+\.\d+"`, string(data))
+	assert.NotContains(t, string(data), "golangci/golangci-lint@v2.0.0", string(out))
+	assert.Regexp(t, `"golangci/golangci-lint@v2\.\d+\.\d+"`, string(data), string(out))
 }
 
 // TestAquaSearch checks agentic aqua search finds a registry package with its latest version through the real aqua helper container.

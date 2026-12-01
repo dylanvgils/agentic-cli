@@ -44,6 +44,19 @@ func TestStreams_print(t *testing.T) {
 	}
 }
 
+func TestStreams_style(t *testing.T) {
+	// Arrange
+	s, _ := newTestStreams()
+
+	// Act
+	out := s.OutStyle()
+	err := s.ErrStyle()
+
+	// Assert
+	assert.Equal(t, NewStyle(false), out)
+	assert.Equal(t, NewStyle(false), err)
+}
+
 func TestStreams_IsTerminal(t *testing.T) {
 	t.Run("non-file reader", func(t *testing.T) {
 		// Arrange

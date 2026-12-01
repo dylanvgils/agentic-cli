@@ -146,4 +146,6 @@ jobs:
         env:
           # Only main writes the cache; PRs read it, so their copies can't evict it
           AGENTIC_ITEST_BUILD_CACHE: ${{ matrix.build-cache && (github.ref == 'refs/heads/main' && 'write' || 'read') || '' }}
+          # aqua's release lookups hit GitHub's anonymous rate limit on shared runner IPs
+          GITHUB_TOKEN: ${{ github.token }}
         run: make test-integration MSB=1 PKGS="${{ matrix.pkgs }}"

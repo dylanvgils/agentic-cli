@@ -190,7 +190,7 @@ func printAquaFile(file aqua.FileBumps) error {
 		if file.Bumps[i].Changed() {
 			logging.Detail("~ " + line)
 		} else {
-			logging.Note("  " + line)
+			logging.Dimmed("  " + line)
 		}
 	}
 	return nil

@@ -121,7 +121,7 @@ func showLine(log *logging.Logger, line valueLine) {
 	case lineRemoved:
 		log.Removed(text)
 	case lineUnchanged:
-		log.Note(text)
+		log.Dimmed(text)
 	default:
 		log.Detail(text)
 	}

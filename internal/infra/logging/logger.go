@@ -3,37 +3,29 @@ package logging
 import (
 	"fmt"
 	"io"
-	"os"
 	"sync"
 
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams"
-	"golang.org/x/term"
 )
 
-const (
-	prefix     = "agentic: "
-	dimStart   = "\x1b[2m"
-	greenStart = "\x1b[32m"
-	redStart   = "\x1b[31m"
-	colorEnd   = "\x1b[0m"
-)
+const prefix = "agentic: "
 
 // Logger writes messages to the user on its Streams' Err: steps, details and agentic-prefixed lines. Safe for
 // concurrent use.
 type Logger struct {
 	mutex   sync.Mutex
 	streams *iostreams.Streams
-	color   bool
+	style   iostreams.Style
 
 	// pending is set once an agentic-prefixed line is written and cleared by Blank.
 	pending bool
 }
 
-// New returns a Logger writing to s.Err, dimming the agentic prefix when Err is a terminal.
+// New returns a Logger writing to s.Err in its Err style.
 func New(s *iostreams.Streams) *Logger {
 	return &Logger{
 		streams: s,
-		color:   useColor(s.Err),
+		style:   s.ErrStyle(),
 	}
 }
 
@@ -49,7 +41,7 @@ func (l *Logger) Stepf(format string, args ...any) {
 
 // StepNote writes an "=>" item line followed by a dimmed " - note".
 func (l *Logger) StepNote(name, note string) {
-	l.write("=> "+name+l.colored(dimStart, " - "+note)+"\n", false)
+	l.write("=> "+name+l.style.Dim(" - "+note)+"\n", false)
 }
 
 // Detail writes an indented line under a step.
@@ -62,26 +54,26 @@ func (l *Logger) Detailf(format string, args ...any) {
 	l.Detail(fmt.Sprintf(format, args...))
 }
 
-// Note writes a dimmed indented line under a step.
-func (l *Logger) Note(msg string) {
-	l.Detail(l.colored(dimStart, msg))
+// Dimmed writes a dimmed indented line under a step.
+func (l *Logger) Dimmed(msg string) {
+	l.Detail(l.style.Dim(msg))
 }
 
 // Added writes a green indented line under a step.
 func (l *Logger) Added(msg string) {
-	l.Detail(l.colored(greenStart, msg))
+	l.Detail(l.style.Green(msg))
 }
 
 // Removed writes a red indented line under a step.
 func (l *Logger) Removed(msg string) {
-	l.Detail(l.colored(redStart, msg))
+	l.Detail(l.style.Red(msg))
 }
 
-// To returns a Logger with l's color writing to w.
+// To returns a Logger with l's style writing to w.
 func (l *Logger) To(w io.Writer) *Logger {
 	return &Logger{
 		streams: iostreams.New(l.streams.In, l.streams.Out, w),
-		color:   l.color,
+		style:   l.style,
 	}
 }
 
@@ -161,25 +153,7 @@ func (l *Logger) blank() {
 	l.pending = false
 }
 
-// label returns the agentic prefix, dimmed when color is on.
+// label returns the dimmed agentic prefix.
 func (l *Logger) label() string {
-	return l.colored(dimStart, prefix)
-}
-
-// colored wraps msg in start when color is on.
-func (l *Logger) colored(start, msg string) string {
-	if l.color {
-		return start + msg + colorEnd
-	}
-	return msg
-}
-
-// useColor reports whether w is a terminal and NO_COLOR is unset or empty.
-func useColor(w io.Writer) bool {
-	if os.Getenv("NO_COLOR") != "" {
-		return false
-	}
-
-	f, ok := w.(*os.File)
-	return ok && term.IsTerminal(int(f.Fd()))
+	return l.style.Dim(prefix)
 }

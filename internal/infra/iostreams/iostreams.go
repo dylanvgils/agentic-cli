@@ -19,18 +19,23 @@ type Streams struct {
 	In  io.Reader // where input comes from, such as prompt answers
 	Out io.Writer // where data goes: what a script would pipe, such as tables and dry-run output
 	Err io.Writer // where messages and subprocess progress go, kept out of piped data
+
+	outColor bool
+	errColor bool
 }
 
 func init() {
 	std.Store(New(strings.NewReader(""), io.Discard, io.Discard))
 }
 
-// New returns Streams over in, out and err.
+// New returns Streams over in, out and err, coloring each output that is a terminal unless NO_COLOR is set.
 func New(in io.Reader, out, err io.Writer) *Streams {
 	return &Streams{
-		In:  in,
-		Out: out,
-		Err: err,
+		In:       in,
+		Out:      out,
+		Err:      err,
+		outColor: useColor(out),
+		errColor: useColor(err),
 	}
 }
 
@@ -52,6 +57,16 @@ func (s *Streams) Printf(format string, args ...any) {
 // Println writes a and a newline to Out like fmt.Println; with no args it writes a blank line.
 func (s *Streams) Println(a ...any) {
 	fmt.Fprintln(s.Out, a...)
+}
+
+// OutStyle returns the Style for text written to Out.
+func (s *Streams) OutStyle() Style {
+	return NewStyle(s.outColor)
+}
+
+// ErrStyle returns the Style for text written to Err.
+func (s *Streams) ErrStyle() Style {
+	return NewStyle(s.errColor)
 }
 
 // IsTerminal reports whether In is an interactive terminal.
