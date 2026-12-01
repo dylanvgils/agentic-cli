@@ -105,25 +105,16 @@ func printAquaPlan(plan aquaupdate.Plan) error {
 	return nil
 }
 
-// printAquaFile prints file's path as a step after a blank line and its bumps as a table under it, updates marked ~ and the rest dimmed.
+// printAquaFile prints file's path as a step and its table under it, updates marked ~ and the rest dimmed.
 func printAquaFile(file aquaupdate.FileBumps) error {
-	rows := make([]aquaRow, 0, len(file.Bumps))
-	for _, bump := range file.Bumps {
-		rows = append(rows, aquaRow{
-			pkg:     bump.Package,
-			current: bump.Current,
-			latest:  bump.Latest,
-		})
-	}
-
-	var table strings.Builder
-	if err := writeTable(&table, rows); err != nil {
+	table, err := aquaTable(file.Bumps)
+	if err != nil {
 		return err
 	}
 
 	logging.Blank()
 	logging.Step(file.Path)
-	header, body, _ := strings.Cut(table.String(), "\n")
+	header, body, _ := strings.Cut(table, "\n")
 	logging.Detail("  " + header)
 	for i, line := range strings.Split(strings.TrimSuffix(body, "\n"), "\n") {
 		if file.Bumps[i].Changed() {
@@ -133,4 +124,22 @@ func printAquaFile(file aquaupdate.FileBumps) error {
 		}
 	}
 	return nil
+}
+
+// aquaTable renders bumps as a table, one row per bump in order.
+func aquaTable(bumps []aquaupdate.Bump) (string, error) {
+	rows := make([]aquaRow, 0, len(bumps))
+	for _, bump := range bumps {
+		rows = append(rows, aquaRow{
+			pkg:     bump.Package,
+			current: bump.Current,
+			latest:  bump.Latest,
+		})
+	}
+
+	var table strings.Builder
+	if err := writeTable(&table, rows); err != nil {
+		return "", err
+	}
+	return table.String(), nil
 }
