@@ -204,19 +204,19 @@ func TestImageLabelPairs(t *testing.T) {
 	// Assert - a new LabelXxx constant must be added here to be picked up by
 	// stampLabels; this fails loudly instead of letting it silently drift.
 	assert.ElementsMatch(t, []string{
-		LabelNamespace,
-		LabelTool,
-		LabelToolVersion,
-		LabelBase,
-		LabelVersionArgs,
-		LabelApt,
-		LabelAqua,
-		LabelCustomInstalls,
-		LabelCustomInstallsHash,
-		LabelBuilt,
-		LabelPulled,
-		LabelCLIVersion,
-		LabelCacheBust,
+		labelNamespace,
+		labelTool,
+		labelToolVersion,
+		labelBase,
+		labelVersionArgs,
+		labelApt,
+		labelAqua,
+		labelCustomInstalls,
+		labelCustomInstallsHash,
+		labelBuilt,
+		labelPulled,
+		labelCLIVersion,
+		labelCacheBust,
 	}, keys)
 }
 
@@ -248,16 +248,16 @@ func TestStampLabels(t *testing.T) {
 	assert.Equal(t, []string{
 		"build",
 		"--label=" + sandbox.LabelProject + "=" + sandbox.LabelProjectVal,
-		"--label=" + LabelNamespace + "=agentic",
-		"--label=" + LabelTool + "=claude",
-		"--label=" + LabelToolVersion + "=1.2.3",
-		"--label=" + LabelBase + "=node@24.0.0",
-		"--label=" + LabelVersionArgs + "=node@24",
-		"--label=" + LabelApt + "=make,gcc",
-		"--label=" + LabelCustomInstalls + "=helm",
-		"--label=" + LabelBuilt + "=2026-08-21T00:00:00Z",
-		"--label=" + LabelPulled + "=2026-08-20T00:00:00Z",
-		"--label=" + LabelCLIVersion + "=1.0.0",
+		"--label=" + labelNamespace + "=agentic",
+		"--label=" + labelTool + "=claude",
+		"--label=" + labelToolVersion + "=1.2.3",
+		"--label=" + labelBase + "=node@24.0.0",
+		"--label=" + labelVersionArgs + "=node@24",
+		"--label=" + labelApt + "=make,gcc",
+		"--label=" + labelCustomInstalls + "=helm",
+		"--label=" + labelBuilt + "=2026-08-21T00:00:00Z",
+		"--label=" + labelPulled + "=2026-08-20T00:00:00Z",
+		"--label=" + labelCLIVersion + "=1.0.0",
 		"--tag=agentic-claude",
 		"-",
 	}, capturedArgs)
@@ -291,17 +291,17 @@ func TestStampImageLabels(t *testing.T) {
 		client.stampImageLabels("myproject-claude", "claude", opts)
 
 		// Assert
-		assert.Contains(t, capturedArgs, "--label="+LabelNamespace+"=myproject")
-		assert.Contains(t, capturedArgs, "--label="+LabelTool+"=claude")
-		assert.Contains(t, capturedArgs, "--label="+LabelToolVersion+"=21.0.1")
-		assert.Contains(t, capturedArgs, "--label="+LabelBase+"=java@21.0.1")
-		assert.Contains(t, capturedArgs, "--label="+LabelVersionArgs+"="+tools.BaseLayer+"@"+tools.DefaultVersions.Debian+",java@17")
-		assert.Contains(t, capturedArgs, "--label="+LabelApt+"=make,gcc")
-		assert.Contains(t, capturedArgs, "--label="+LabelCustomInstalls+"=helm,golangci-lint")
-		assert.Contains(t, capturedArgs, "--label="+LabelCustomInstallsHash+"="+agentichome.CustomInstallsHash(installs))
-		assert.Contains(t, capturedArgs, "--label="+LabelCacheBust+"=2026-08-21T07:18:37Z")
-		assert.True(t, hasArgWithPrefix(capturedArgs, "--label="+LabelBuilt+"="))
-		assert.True(t, hasArgWithPrefix(capturedArgs, "--label="+LabelCLIVersion+"="))
+		assert.Contains(t, capturedArgs, "--label="+labelNamespace+"=myproject")
+		assert.Contains(t, capturedArgs, "--label="+labelTool+"=claude")
+		assert.Contains(t, capturedArgs, "--label="+labelToolVersion+"=21.0.1")
+		assert.Contains(t, capturedArgs, "--label="+labelBase+"=java@21.0.1")
+		assert.Contains(t, capturedArgs, "--label="+labelVersionArgs+"="+tools.BaseLayer+"@"+tools.DefaultVersions.Debian+",java@17")
+		assert.Contains(t, capturedArgs, "--label="+labelApt+"=make,gcc")
+		assert.Contains(t, capturedArgs, "--label="+labelCustomInstalls+"=helm,golangci-lint")
+		assert.Contains(t, capturedArgs, "--label="+labelCustomInstallsHash+"="+agentichome.CustomInstallsHash(installs))
+		assert.Contains(t, capturedArgs, "--label="+labelCacheBust+"=2026-08-21T07:18:37Z")
+		assert.True(t, hasArgWithPrefix(capturedArgs, "--label="+labelBuilt+"="))
+		assert.True(t, hasArgWithPrefix(capturedArgs, "--label="+labelCLIVersion+"="))
 	})
 
 	t.Run("omits labels for unset options and a failed version detection", func(t *testing.T) {
@@ -312,7 +312,7 @@ func TestStampImageLabels(t *testing.T) {
 		client.stampImageLabels("agentic-claude", "claude", tools.BuildOptions{})
 
 		// Assert
-		for _, key := range []string{LabelToolVersion, LabelApt, LabelCustomInstalls, LabelCacheBust} {
+		for _, key := range []string{labelToolVersion, labelApt, labelCustomInstalls, labelCacheBust} {
 			assert.False(t, hasArgWithPrefix(capturedArgs, "--label="+key+"="), "unexpected %s label in args", key)
 		}
 	})

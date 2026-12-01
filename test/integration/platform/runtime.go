@@ -12,9 +12,9 @@ var (
 	dockerRuntime = Runtime{Name: "docker"}
 
 	microsandboxRuntime = Runtime{
-		Name: "microsandbox",
+		Name: runtimeMicrosandbox,
 		flags: []string{
-			"--runtime", "microsandbox",
+			"--runtime", runtimeMicrosandbox,
 			"--proxy-backend", "agentic",
 		},
 	}

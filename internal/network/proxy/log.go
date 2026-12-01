@@ -12,12 +12,6 @@ import (
 	"time"
 )
 
-// LogFileName is the access log's name in its run's log dir.
-const LogFileName = "proxy.jsonl"
-
-// ReadyMessage is the message the proxy logs once it is listening.
-const ReadyMessage = "listening"
-
 const (
 	DecisionAllow Decision = "allow"
 	DecisionDeny  Decision = "deny"

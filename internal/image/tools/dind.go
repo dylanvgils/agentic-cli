@@ -1,21 +1,10 @@
 package tools
 
 import (
-	"time"
-
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
 )
 
 const (
-	// DindImageSuffix names the Docker sidecar image's tool label.
-	DindImageSuffix = "dind"
-
-	// DindImage is the global (not namespaced) Docker-in-Docker sidecar image.
-	DindImage = "agentic-" + DindImageSuffix
-
-	// DindImageMaxAge is how old the sidecar image may get before a run rebuilds it.
-	DindImageMaxAge = 7 * 24 * time.Hour
-
 	// dindUser is the upstream image's preconfigured rootless user.
 	dindUser = "rootless"
 )

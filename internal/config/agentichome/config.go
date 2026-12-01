@@ -9,9 +9,6 @@ import (
 	"time"
 )
 
-// Env names the variable that overrides the agentic data dir.
-const Env = "AGENTIC_HOME"
-
 // defaultLogRetentionDays is how long log dirs are kept when agentic.json sets no retention.
 const defaultLogRetentionDays = 3
 

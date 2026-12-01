@@ -2,15 +2,15 @@ package tools
 
 // layerPackages lists the apt packages each layer needs; extras declare only what "base" doesn't already have.
 var layerPackages = map[string][]string{
-	"base":   {"curl", "wget", "git", "gpg", "ca-certificates", "tzdata", "jq", "python3"},
-	"dotnet": {"apt-transport-https"},
-	"java":   {"apt-transport-https"},
-	"node":   {"libatomic1"},
+	baseStageName: {"curl", "wget", "git", "gpg", "ca-certificates", "tzdata", "jq", "python3"},
+	layerDotnet:   {"apt-transport-https"},
+	layerJava:     {"apt-transport-https"},
+	layerNode:     {"libatomic1"},
 }
 
 // BasePackages returns the apt packages installed on every image, regardless of extras or user configuration.
 func BasePackages() []string {
-	return append([]string(nil), layerPackages["base"]...)
+	return append([]string(nil), layerPackages[baseStageName]...)
 }
 
 // MergePackages appends additional to base, deduplicating while preserving declaration order.
@@ -36,7 +36,7 @@ func collectPackages(extras, userPkgs []string) []string {
 // expandPackages expands layer names to their package lists.
 func expandPackages(extras []string) []string {
 	var all []string
-	for _, name := range append([]string{"base"}, extras...) {
+	for _, name := range append([]string{baseStageName}, extras...) {
 		all = append(all, layerPackages[name]...)
 	}
 	return all

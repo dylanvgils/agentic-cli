@@ -9,28 +9,7 @@ import (
 	"net/textproto"
 	"slices"
 	"strings"
-	"time"
 )
-
-const (
-	// dialTimeout bounds how long the proxy waits to establish an upstream connection.
-	dialTimeout = 30 * time.Second
-
-	// handshakeTimeout bounds a TLS handshake, the tunnel's ClientHello read and a client request's headers.
-	handshakeTimeout = 30 * time.Second
-
-	// idleTimeout closes client connections left idle between requests.
-	idleTimeout = 90 * time.Second
-
-	// upstreamUserTimeout fails an upstream connection whose sent data stays unacknowledged, so a dead peer can't hang a tunnel.
-	upstreamUserTimeout = 30 * time.Second
-
-	// pingTimeout bounds an upstream HTTP/2 health-check ping.
-	pingTimeout = 15 * time.Second
-)
-
-// proxyFailedText is the fixed body of a 500, so the tool never sees the proxy's internal error.
-const proxyFailedText = "agentic proxy error"
 
 // hopHeaders are per-connection (RFC 9110 7.6.1), so the proxy never forwards them.
 var hopHeaders = []string{
@@ -238,9 +217,9 @@ func removeHopHeaders(h http.Header) {
 // defaultPort returns the port for a URL without one: 443 for https, else 80.
 func defaultPort(scheme string) string {
 	if strings.EqualFold(scheme, "https") {
-		return "443"
+		return portHTTPS
 	}
-	return "80"
+	return portHTTP
 }
 
 // splitHostPort separates "host:port", returning an empty port when none is present.

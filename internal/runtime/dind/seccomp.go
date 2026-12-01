@@ -9,9 +9,6 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
 )
 
-// SeccompFileName is the per-run profile's name inside the run dir.
-const SeccompFileName = "seccomp.json"
-
 // errnoENOSYS makes a syscall look unimplemented, which runc tolerates.
 const errnoENOSYS = 38
 

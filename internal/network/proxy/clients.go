@@ -9,9 +9,6 @@ import (
 	"slices"
 )
 
-// AuthUser is the user name a client sends with the auth token, e.g. http://agentic:<token>@host:port.
-const AuthUser = "agentic"
-
 // restrictClients refuses requests from outside nets, so only containers on the proxy's per-run network can use it.
 func restrictClients(next http.Handler, nets []*net.IPNet) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

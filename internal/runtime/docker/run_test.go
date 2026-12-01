@@ -33,7 +33,7 @@ func TestClient_DryRun(t *testing.T) {
 	head, tool, _ := strings.Cut(out, "docker run")
 	assert.True(t, strings.HasPrefix(head, "docker network"), "the network comes first, as the sidecars join it")
 	assert.Contains(t, head, "docker create", "the proxy comes before the tool")
-	assert.NotContains(t, tool, "--label="+LabelOwner+"=", "a printed command isn't swept")
+	assert.NotContains(t, tool, "--label="+labelOwner+"=", "a printed command isn't swept")
 	assert.Empty(t, calls())
 }
 
@@ -170,7 +170,7 @@ func TestClient_RunTool(t *testing.T) {
 		require.NoError(t, err)
 		args := get()
 		assert.True(t, hasArgWithPrefix(args, "--network=agentic-run-"), "even a plain run gets its own network")
-		assert.False(t, hasArg(args, "--network="+NetworkName), "runs must not share a network")
+		assert.False(t, hasArg(args, "--network="+networkName), "runs must not share a network")
 		assert.True(t, hasArgWithPrefix(args, "--name=agentic-claude-"))
 	})
 
@@ -184,7 +184,7 @@ func TestClient_RunTool(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		args := get()
-		assert.Contains(t, args, "--label="+LabelOwner+"="+pidOwner(sandbox.RuntimeDocker, os.Getpid()))
+		assert.Contains(t, args, "--label="+labelOwner+"="+pidOwner(sandbox.RuntimeDocker, os.Getpid()))
 	})
 
 	t.Run("proxy mode keeps the tool off the egress network and injects proxy env", func(t *testing.T) {
@@ -202,7 +202,7 @@ func TestClient_RunTool(t *testing.T) {
 		require.NoError(t, err)
 		args := get()
 		assert.True(t, hasArgWithPrefix(args, "--network=agentic-run-"), "tool should attach to the internal run net")
-		assert.False(t, hasArg(args, "--network="+NetworkName), "tool should not be on the egress net directly")
+		assert.False(t, hasArg(args, "--network="+networkName), "tool should not be on the egress net directly")
 		assert.True(t, hasArgWithPrefix(args, "--env=HTTPS_PROXY="), "tool should get HTTPS_PROXY")
 	})
 
