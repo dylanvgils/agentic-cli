@@ -1,6 +1,8 @@
 package tools
 
 import (
+	"strings"
+
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
 )
 
@@ -15,34 +17,44 @@ const (
 	aquaConfigDir = "/opt/aqua-config"
 )
 
+// GenerateAquaDockerfile returns AquaImage's Dockerfile: debian with a pinned, verified aqua.
+func GenerateAquaDockerfile(registry string) string {
+	base := debianStage("", registry, []string{"ca-certificates", "curl"})
+	helper := df.NewStage(df.From{Image: base.From.As, As: AquaImageSuffix}).
+		Add(aquaInstall()...).
+		Add(df.Env{Key: "HOME", Value: AquaWorkDir}).
+		Add(df.Env{Key: "AQUA_ROOT_DIR", Value: AquaWorkDir + "/root"}).
+		Add(df.Env{Key: "AQUA_LOG_LEVEL", Value: "warn"}).
+		Add(df.Workdir{Path: AquaWorkDir}).
+		Build()
+	return df.File{Stages: []df.Stage{base, helper}}.Render()
+}
+
+// AquaConfig returns the aqua.yaml aquaStage generates for packages.
+func AquaConfig(packages []string) string {
+	return strings.Join(aquaConfig(packages), "\n") + "\n"
+}
+
+// ParseAquaConfig returns each package's version in an aqua.yaml in AquaConfig's format.
+func ParseAquaConfig(content string) map[string]string {
+	versions := map[string]string{}
+	for line := range strings.Lines(content) {
+		entry, ok := strings.CutPrefix(strings.TrimSpace(line), "- name:")
+		if !ok {
+			continue
+		}
+		entry, _, _ = strings.Cut(entry, " #")
+		name, version, _ := strings.Cut(strings.TrimSpace(entry), "@")
+		versions[name] = version
+	}
+	return versions
+}
+
 // aquaStage installs a pinned, checksum-verified aqua and copies the real binaries of packages into aquaOutDir.
 func aquaStage(prevStage string, packages []string) df.Stage {
 	return df.NewStage(df.From{Image: prevStage, As: aquaBuildStage}).
-		Add(df.Arg{Key: "AQUA_VERSION", Default: DefaultVersions.Aqua}).
-		Add(df.Arg{Key: "AQUA_CHECKSUM_AMD64", Default: defaultChecksums.AquaAmd64}).
-		Add(df.Arg{Key: "AQUA_CHECKSUM_ARM64", Default: defaultChecksums.AquaArm64}).
-		Add(df.Arg{Key: "TARGETARCH"}).
-		Add(pipefailShell).
+		Add(aquaInstall()...).
 		Add(df.Env{Key: "AQUA_ROOT_DIR", Value: "/opt/aqua"}).
-		Add(df.Run{Blocks: []df.Block{
-			{
-				Comment: "Pick the pinned checksum for this arch",
-				Lines: []string{
-					`case "${TARGETARCH}" in`,
-					`amd64)  AQUA_SHA="${AQUA_CHECKSUM_AMD64}" ;;`,
-					`arm64)  AQUA_SHA="${AQUA_CHECKSUM_ARM64}" ;;`,
-					`*)      echo "Unsupported arch: ${TARGETARCH}" && exit 1 ;;`,
-					`esac`,
-				},
-			},
-			{Comment: "Download, verify and install aqua", Chain: true, Lines: []string{
-				`curl -fsSL "https://github.com/aquaproj/aqua/releases/download/v${AQUA_VERSION}/aqua_linux_${TARGETARCH}.tar.gz" -o /tmp/aqua.tar.gz`,
-				`echo "${AQUA_SHA}  /tmp/aqua.tar.gz" | sha256sum -c --quiet -`,
-				`echo "aqua archive checksum verified OK"`,
-				`tar -C /usr/local/bin -xzf /tmp/aqua.tar.gz aqua`,
-				`rm /tmp/aqua.tar.gz`,
-			}},
-		}}).
 		Add(df.Heredoc{
 			Dest:  aquaConfigDir + "/aqua.yaml",
 			Mode:  "0644",
@@ -79,4 +91,34 @@ func aquaConfig(packages []string) []string {
 		lines = append(lines, "  - name: "+pkg)
 	}
 	return lines
+}
+
+// aquaInstall installs the pinned aqua release after checking its checksum.
+func aquaInstall() []df.Instruction {
+	return []df.Instruction{
+		df.Arg{Key: "AQUA_VERSION", Default: DefaultVersions.Aqua},
+		df.Arg{Key: "AQUA_CHECKSUM_AMD64", Default: defaultChecksums.AquaAmd64},
+		df.Arg{Key: "AQUA_CHECKSUM_ARM64", Default: defaultChecksums.AquaArm64},
+		df.Arg{Key: "TARGETARCH"},
+		pipefailShell,
+		df.Run{Blocks: []df.Block{
+			{
+				Comment: "Pick the pinned checksum for this arch",
+				Lines: []string{
+					`case "${TARGETARCH}" in`,
+					`amd64)  AQUA_SHA="${AQUA_CHECKSUM_AMD64}" ;;`,
+					`arm64)  AQUA_SHA="${AQUA_CHECKSUM_ARM64}" ;;`,
+					`*)      echo "Unsupported arch: ${TARGETARCH}" && exit 1 ;;`,
+					`esac`,
+				},
+			},
+			{Comment: "Download, verify and install aqua", Chain: true, Lines: []string{
+				`curl -fsSL "https://github.com/aquaproj/aqua/releases/download/v${AQUA_VERSION}/aqua_linux_${TARGETARCH}.tar.gz" -o /tmp/aqua.tar.gz`,
+				`echo "${AQUA_SHA}  /tmp/aqua.tar.gz" | sha256sum -c --quiet -`,
+				`echo "aqua archive checksum verified OK"`,
+				`tar -C /usr/local/bin -xzf /tmp/aqua.tar.gz aqua`,
+				`rm /tmp/aqua.tar.gz`,
+			}},
+		}},
+	}
 }

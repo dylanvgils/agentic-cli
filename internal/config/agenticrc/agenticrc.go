@@ -163,6 +163,25 @@ func Load(workDir string) (Project, error) {
 	}, nil
 }
 
+// Parse decodes and validates data as the .agenticrc.toml at path, which only names it in errors.
+func Parse(path string, data []byte) (*Config, error) {
+	rc := &Config{}
+	md, err := toml.Decode(string(data), rc)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+
+	if keys := md.Undecoded(); len(keys) > 0 {
+		return nil, fmt.Errorf("%s: unknown keys: %v", path, keys)
+	}
+
+	if err := validateRC(rc); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+
+	return rc, nil
+}
+
 // findLayers returns the .agenticrc.toml layers that Load merges, ordered outermost-to-innermost, each paired with its source path.
 func findLayers(startDir string) ([]Layer, error) {
 	paths := collectPaths(startDir)
@@ -205,19 +224,9 @@ func collectPaths(startDir string) []string {
 }
 
 func loadRC(path string) (*Config, error) {
-	rc := &Config{}
-	md, err := toml.DecodeFile(path, rc)
+	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
-
-	if keys := md.Undecoded(); len(keys) > 0 {
-		return nil, fmt.Errorf("%s: unknown keys: %v", path, keys)
-	}
-
-	if err := validateRC(rc); err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
-	}
-
-	return rc, nil
+	return Parse(path, data)
 }

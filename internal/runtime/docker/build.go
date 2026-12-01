@@ -60,7 +60,7 @@ func (c *Client) BuildProxyImage(image, version, sourceDir string, opts tools.Bu
 	}
 
 	dockerfilePath := filepath.Join(tmpDir, "Dockerfile")
-	if err := c.runProgress(sidecarImageBuildArgs(dockerfilePath, image, tools.ProxyImageSuffix, context, opts)...); err != nil {
+	if err := c.runProgress(globalImageBuildArgs(dockerfilePath, image, tools.ProxyImageSuffix, context, opts)...); err != nil {
 		return fmt.Errorf("proxy image: %w", err)
 	}
 
@@ -78,7 +78,7 @@ func (c *Client) BuildDindImage(image string, opts tools.BuildOptions) (retErr e
 
 	opts.Pull = true
 	dockerfilePath := filepath.Join(tmpDir, "Dockerfile")
-	if err := c.runProgress(sidecarImageBuildArgs(dockerfilePath, image, tools.DindImageSuffix, tmpDir, opts)...); err != nil {
+	if err := c.runProgress(globalImageBuildArgs(dockerfilePath, image, tools.DindImageSuffix, tmpDir, opts)...); err != nil {
 		return fmt.Errorf("docker sidecar image: %w", err)
 	}
 
@@ -116,8 +116,8 @@ func dockerdImageBuildArgs(tmpDir, image string, parent *ImageInfo) []string {
 	}
 }
 
-// sidecarImageBuildArgs computes the docker build args for a global, non-namespaced sidecar image.
-func sidecarImageBuildArgs(dockerfilePath, image, toolLabel, context string, opts tools.BuildOptions) []string {
+// globalImageBuildArgs returns the build args for a global (non-namespaced) image.
+func globalImageBuildArgs(dockerfilePath, image, toolLabel, context string, opts tools.BuildOptions) []string {
 	args := []string{
 		"build",
 		label(sandbox.LabelProject, sandbox.LabelProjectVal),

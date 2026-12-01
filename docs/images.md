@@ -68,6 +68,36 @@ run = [
 - Base images use floating tags. `agentic update` pulls them at most once every 24h per image; `--pull` forces it and `--pull=false` turns it off. `agentic build` only pulls with `--pull`.
 - `agentic run` checks for a newer tool version at most every 6 hours and, in a terminal, offers to update first. Turn it off with `check_updates = false` under `[run]`.
 
+### Updating aqua packages
+
+`agentic aqua update` bumps each `aqua_packages` entry to its latest release in its own `.agenticrc.toml`, keeping comments and formatting. It asks before writing.
+
+```bash
+agentic aqua update                                      # show updates per file, then ask
+agentic aqua update helm/helm                            # only these packages
+agentic aqua update --dry-run                            # only show
+GITHUB_TOKEN=$(gh auth token) agentic aqua update --yes  # avoid rate limits, don't ask
+```
+
+- aqua runs in a throwaway container that needs GitHub; `GITHUB_TOKEN` avoids rate limits.
+- A package aqua couldn't look up shows as up to date, with aqua's warning above the table.
+- Run `agentic build <tool>` afterwards and approve the changed `[build]` settings; `agentic update` keeps the old packages.
+
+In a repo, Renovate can bump the pins with a custom manager, for `<owner>/<name>` entries released on GitHub:
+
+```json
+{
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/(^|/)\\.agenticrc\\.toml$/"],
+      "matchStrings": ["[\"'](?<depName>[\\w.-]+/[\\w.-]+)@(?<currentValue>[^\"']+)[\"']"],
+      "datasourceTemplate": "github-releases"
+    }
+  ]
+}
+```
+
 ## Registry proxy
 
 To pull base images through a registry proxy (Harbor, Nexus, Artifactory, an ECR pull-through cache), run `docker login` for it and set `registry` in [`agentic.json`](config.md#agenticjson), or pass `--registry` for one build:
