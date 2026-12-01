@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -17,6 +18,12 @@ func TestResolve(t *testing.T) {
 			env:     []string{"EXAMPLE_TOKEN", "EXAMPLE_KEY"},
 		},
 		"other": {hosts: []string{"api.other.test"}, headers: []string{"X-Api-Key"}, env: []string{"OTHER_TOKEN"}},
+		"tenanted": {
+			hosts:   []string{"api.tenanted.test"},
+			headers: []string{"Authorization"},
+			env:     []string{"TENANT_TOKEN"},
+			tenant:  &tenant{domain: "tenant.test", hosts: []string{tenantHost, "api." + tenantHost}, env: "TENANT_HOST", format: "test-format"},
+		},
 	})
 
 	t.Run("preset expands to its hosts, headers and env", func(t *testing.T) {
@@ -68,6 +75,18 @@ func TestResolve(t *testing.T) {
 		assert.Equal(t, []string{"api.other.test"}, resolved[1].Hosts)
 	})
 
+	t.Run("host replaces the preset hosts with its tenant's, keeping an explicit env", func(t *testing.T) {
+		// Act
+		resolved, err := Resolve([]agenticrc.Credential{{Preset: "tenanted", Host: "acme.tenant.test", Env: []string{"CUSTOM_TOKEN"}, Secret: secret}})
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, []string{"acme.tenant.test", "api.acme.tenant.test"}, resolved[0].Hosts)
+		assert.Equal(t, []string{"CUSTOM_TOKEN"}, resolved[0].Env)
+		assert.Equal(t, []string{"TENANT_HOST=acme.tenant.test"}, resolved[0].HostEnv)
+		assert.Equal(t, sandbox.PlaceholderFormat("test-format"), resolved[0].Format)
+	})
+
 	t.Run("no entries resolve to nothing", func(t *testing.T) {
 		// Act
 		resolved, err := Resolve(nil)
@@ -83,6 +102,8 @@ func TestResolve(t *testing.T) {
 			"credential 1 (api.custom.test)":        {Hosts: []string{"api.custom.test"}, Header: "X Api", Env: []string{"CUSTOM_TOKEN"}, Secret: secret},
 			`invalid env name "BAD-NAME"`:           {Preset: "example", Env: []string{"BAD-NAME"}, Secret: secret},
 			`unsupported secret source "keychain:"`: {Preset: "example", Secret: "keychain:example-item"},
+			`preset "example" doesn't take host`:    {Preset: "example", Host: "acme.tenant.test", Secret: secret},
+			`host needs a preset that takes one`:    {Hosts: []string{"api.custom.test"}, Header: "Authorization", Env: []string{"CUSTOM_TOKEN"}, Host: "acme.tenant.test", Secret: secret},
 		}
 		for want, entry := range cases {
 			// Act
@@ -90,6 +111,18 @@ func TestResolve(t *testing.T) {
 
 			// Assert
 			assert.ErrorContains(t, err, want)
+		}
+	})
+
+	t.Run("invalid tenant host is rejected", func(t *testing.T) {
+		for _, host := range []string{"https://acme.tenant.test", "acme.tenant.test:443", "*.tenant.test", "a.b.tenant.test", "tenant.test", "ACME.tenant.test", "acme.example.test"} {
+			t.Run(host, func(t *testing.T) {
+				// Act
+				_, err := Resolve([]agenticrc.Credential{{Preset: "tenanted", Host: host, Secret: secret}})
+
+				// Assert
+				assert.EqualError(t, err, `credential 1 (preset tenanted): host "`+host+`" must be <tenant>.tenant.test: lowercase, without scheme, port, path or wildcard`)
+			})
 		}
 	})
 
@@ -105,6 +138,54 @@ func TestResolve(t *testing.T) {
 
 		// Assert
 		assert.ErrorContains(t, err, "host api.example.test is listed in more than one credential")
+	})
+
+	t.Run("same tenant in two entries is rejected", func(t *testing.T) {
+		// Arrange
+		entries := []agenticrc.Credential{
+			{Preset: "tenanted", Host: "acme.tenant.test", Secret: secret},
+			{Preset: "tenanted", Host: "acme.tenant.test", Env: []string{"OTHER_TENANT_TOKEN"}, Secret: secret},
+		}
+
+		// Act
+		_, err := Resolve(entries)
+
+		// Assert
+		assert.ErrorContains(t, err, "host acme.tenant.test is listed in more than one credential")
+	})
+
+	t.Run("two tenants are rejected", func(t *testing.T) {
+		// Arrange
+		entries := []agenticrc.Credential{
+			{Preset: "tenanted", Host: "acme.tenant.test", Secret: secret},
+			{Preset: "tenanted", Host: "other.tenant.test", Env: []string{"OTHER_TENANT_TOKEN"}, Secret: secret},
+		}
+
+		// Act
+		_, resolveErr := Resolve(entries)
+		checkErr := Check(entries)
+
+		// Assert
+		want := "credentials: TENANT_HOST is set to both acme.tenant.test and other.tenant.test"
+		require.EqualError(t, resolveErr, want)
+		assert.EqualError(t, checkErr, want)
+	})
+
+	t.Run("env name set by two entries is rejected", func(t *testing.T) {
+		// Arrange
+		entries := []agenticrc.Credential{
+			{Preset: "tenanted", Secret: secret},
+			{Preset: "tenanted", Host: "acme.tenant.test", Secret: secret},
+		}
+
+		// Act
+		_, resolveErr := Resolve(entries)
+		checkErr := Check(entries)
+
+		// Assert
+		want := "credentials: TENANT_TOKEN is set by more than one entry"
+		require.EqualError(t, resolveErr, want)
+		assert.EqualError(t, checkErr, want)
 	})
 
 	t.Run("bad secret contents are rejected", func(t *testing.T) {
@@ -203,4 +284,35 @@ func TestHosts(t *testing.T) {
 		// Assert
 		assert.Empty(t, hosts)
 	})
+}
+
+func Test_readEntrySecret(t *testing.T) {
+	t.Run("reads the secret from its source", func(t *testing.T) {
+		// Arrange
+		path := writeSecret(t, "test-secret\n")
+
+		// Act
+		source, secret, err := readEntrySecret(path)
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, path, source.String())
+		assert.Equal(t, "test-secret", secret)
+	})
+
+	t.Run("refuses an unsupported source", func(t *testing.T) {
+		// Act
+		_, _, err := readEntrySecret("keychain:example")
+
+		// Assert
+		assert.EqualError(t, err, `unsupported secret source "keychain:"`)
+	})
+}
+
+func Test_sourcePath(t *testing.T) {
+	// Act
+	path := sourcePath(fileSource{path: "/secrets/example"})
+
+	// Assert
+	assert.Equal(t, "/secrets/example", path)
 }

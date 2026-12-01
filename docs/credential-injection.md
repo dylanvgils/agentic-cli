@@ -12,6 +12,12 @@ Credential injection keeps API keys out of the tool. The tool gets a random plac
    preset = "anthropic"
    secret = "~/.secrets/anthropic_key"
 
+   # ghe.com tenant
+   [[run.proxy.credentials]]
+   preset = "github"
+   host = "acme.ghe.com"
+   secret = "~/.secrets/ghe_pat"
+
    [[run.proxy.credentials]]
    hosts = ["api.example.com"]
    header = "Authorization"
@@ -37,7 +43,7 @@ With the [microsandbox runtime](microsandbox.md), msb swaps the key in itself, u
 - **Static keys only**: OAuth logins (Claude subscription, Copilot device flow) keep their token in the tool home, where the agent can read it. Setting a key's env var (e.g. `ANTHROPIC_API_KEY`) switches the tool to API-key auth.
 - **Headers only**: a key sent in the URL or body, or used to sign requests (e.g. AWS SigV4), can't be a placeholder.
 - **git**: git over HTTPS sends no credentials, as no credential helper is set. The `github` preset covers API calls only.
-- **Copilot**: the `github` preset covers the Copilot API hosts and the remote GitHub MCP server. GHE.com data-residency tenants need a custom entry for their own Copilot hosts.
+- **Copilot**: the `github` preset covers the Copilot API hosts and the remote GitHub MCP server. With [`host`](config.md#runproxycredentials), it covers a `ghe.com` tenant's instead, with a PAT-shaped placeholder that secret scanners may flag. On msb, that needs [`backend = "agentic"`](egress-proxy.md#with-microsandbox).
 - **Use, not theft**: the agent can't read the key but can still use it on its hosts during the run. `allowed_paths` narrows that, but a path like GitHub's `/graphql` reaches everything, so a token the provider scopes is the stronger limit.
 - **Echoed keys**: the proxy swaps the key back in response headers and trailers, not in bodies. A host that echoes the request in its body hands the key to the tool.
 - **CA trust gaps**: [`run -- <cmd>`](commands.md#running-a-command) and containers started through `--dind` don't trust the CA, so TLS to credential and path-limited hosts fails there.

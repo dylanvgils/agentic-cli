@@ -124,20 +124,18 @@ func tarFiles(dir string, files []archiveFile, uid, gid int) ([]byte, error) {
 }
 
 // proxyCredentials gives each credential a random placeholder for this run and returns the proxy's credentials plus the
-// tool env setting each credential's env vars to its placeholder.
+// tool env setting each credential's env vars to its placeholder, plus its host env.
 func proxyCredentials(creds []sandbox.Credential) ([]proxy.Credential, []string, error) {
 	var proxyCreds []proxy.Credential
 	var env []string
 	for _, cred := range creds {
-		placeholder, err := newPlaceholder()
+		placeholder, err := newPlaceholder(cred.Format)
 		if err != nil {
 			return nil, nil, err
 		}
 
 		proxyCreds = append(proxyCreds, proxy.Credential{Hosts: cred.Hosts, Headers: cred.Headers, Placeholder: placeholder, Secret: cred.Secret})
-		for _, name := range append([]string{cred.Name}, cred.Aliases...) {
-			env = append(env, sandbox.EnvEntry(name, placeholder))
-		}
+		env = append(env, credentialEnv(cred, placeholder)...)
 	}
 
 	if err := proxy.ValidateCredentials(proxyCreds); err != nil {
@@ -146,11 +144,38 @@ func proxyCredentials(creds []sandbox.Credential) ([]proxy.Credential, []string,
 	return proxyCreds, env, nil
 }
 
-// newPlaceholder returns a random placeholder no real header value contains by chance.
-func newPlaceholder() (string, error) {
+// credentialEnv returns the tool env setting cred's env vars to placeholder, plus its host env.
+func credentialEnv(cred sandbox.Credential, placeholder string) []string {
+	var env []string
+	for _, name := range append([]string{cred.Name}, cred.Aliases...) {
+		env = append(env, sandbox.EnvEntry(name, placeholder))
+	}
+	return append(env, cred.HostEnv...)
+}
+
+// newPlaceholder returns a random placeholder in format that no real header value contains by chance.
+func newPlaceholder(format sandbox.PlaceholderFormat) (string, error) {
+	if format == sandbox.PlaceholderGitHubPAT {
+		return githubPATPlaceholder()
+	}
+
 	b := make([]byte, 12)
 	if _, err := rand.Read(b); err != nil {
 		return "", fmt.Errorf("generate placeholder: %w", err)
 	}
 	return placeholderPrefix + hex.EncodeToString(b), nil
+}
+
+// githubPATPlaceholder returns a random placeholder laid out like a fine-grained GitHub PAT: github_pat_<22>_<59>.
+func githubPATPlaceholder() (string, error) {
+	b := make([]byte, 22+59)
+	if _, err := rand.Read(b); err != nil {
+		return "", fmt.Errorf("generate placeholder: %w", err)
+	}
+
+	const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+	for i := range b {
+		b[i] = alphabet[int(b[i])%len(alphabet)]
+	}
+	return "github_pat_" + string(b[:22]) + "_" + string(b[22:]), nil
 }

@@ -72,6 +72,8 @@ type Credential struct {
 	Preset string   `toml:"preset,omitempty"`
 	Hosts  []string `toml:"hosts,omitempty"`
 	Header string   `toml:"header,omitempty"`
+	// Host is a preset's tenant, e.g. acme.ghe.com for github
+	Host string `toml:"host,omitempty"`
 	// Env lists tool env vars set to a placeholder so tools that require a key still start
 	Env []string `toml:"env,omitempty"`
 	// Secret is where the value is read from, e.g. a file path

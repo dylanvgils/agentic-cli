@@ -285,7 +285,7 @@ func Test_proxyHandle_toolEnvArgs(t *testing.T) {
 	t.Run("adds the placeholders and integrations' env", func(t *testing.T) {
 		// Arrange
 		h := proxyHandle{
-			placeholderEnv: []string{"EXAMPLE_API_KEY=placeholder"},
+			credentialEnv:  []string{"EXAMPLE_API_KEY=placeholder"},
 			integrationEnv: []string{"MAVEN_ARGS=--example"},
 		}
 
