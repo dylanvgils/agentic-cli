@@ -3,6 +3,7 @@ package docker
 import (
 	"errors"
 	"io"
+	"os"
 	"strings"
 	"testing"
 
@@ -14,16 +15,27 @@ import (
 func TestBuildAquaImage(t *testing.T) {
 	client := newTestClient()
 
-	t.Run("builds the aqua dockerfile with the aqua tool label", func(t *testing.T) {
+	t.Run("builds the aqua dockerfile with the aqua tool label without progress output", func(t *testing.T) {
 		// Arrange
-		get := stubRunInteractiveCapture(t, client)
+		var args []string
+		var dockerfile string
+		stubDockerRun(t, client, func(a ...string) (string, error) {
+			args = a
+			for _, x := range a {
+				if path, ok := strings.CutPrefix(x, "--file="); ok {
+					file, err := os.ReadFile(path)
+					require.NoError(t, err)
+					dockerfile = string(file)
+				}
+			}
+			return "build log", nil
+		})
 
 		// Act
 		err := client.BuildAquaImage("agentic-aqua", tools.BuildOptions{})
 
 		// Assert
 		require.NoError(t, err)
-		args, dockerfile := get()
 		assert.Contains(t, args, "--tag=agentic-aqua")
 		assert.Contains(t, args, "--label="+LabelTool+"=aqua")
 		assert.Contains(t, dockerfile, "ARG AQUA_VERSION="+tools.DefaultVersions.Aqua)
@@ -31,7 +43,7 @@ func TestBuildAquaImage(t *testing.T) {
 
 	t.Run("build failure is wrapped", func(t *testing.T) {
 		// Arrange
-		stubRunInteractiveError(t, client, errors.New("boom"))
+		stubDockerRunFixed(t, client, "", errors.New("boom"))
 
 		// Act
 		err := client.BuildAquaImage("agentic-aqua", tools.BuildOptions{})

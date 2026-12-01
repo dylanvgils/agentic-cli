@@ -461,7 +461,7 @@ func TestService_Prune(t *testing.T) {
 	})
 }
 
-func Test_cleanSidecarImages(t *testing.T) {
+func Test_cleanGlobalImages(t *testing.T) {
 	t.Run("keeps a sidecar image an active run uses", func(t *testing.T) {
 		// Arrange
 		var cleaned []string
@@ -474,7 +474,7 @@ func Test_cleanSidecarImages(t *testing.T) {
 
 		// Act
 		var err error
-		iostreamstest.CaptureErr(t, func() { err = New("/agentic-home", d).cleanSidecarImages() })
+		iostreamstest.CaptureErr(t, func() { err = New("/agentic-home", d).cleanGlobalImages() })
 
 		// Assert
 		require.NoError(t, err)
@@ -488,7 +488,7 @@ func Test_cleanSidecarImages(t *testing.T) {
 		}
 
 		// Act
-		err := New("/agentic-home", d).cleanSidecarImages()
+		err := New("/agentic-home", d).cleanGlobalImages()
 
 		// Assert
 		assert.ErrorContains(t, err, "docker error")

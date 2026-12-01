@@ -141,11 +141,11 @@ func (s *Service) removeSharedResources() error {
 		return err
 	}
 
-	// Interrupted runs go first, so only active runs keep the sidecar images
+	// Interrupted runs go first, so only active runs keep the global images
 	if _, err := s.docker.SweepRuns(s.home); err != nil {
 		return err
 	}
-	if err := s.cleanSidecarImages(); err != nil {
+	if err := s.cleanGlobalImages(); err != nil {
 		return err
 	}
 
@@ -153,8 +153,8 @@ func (s *Service) removeSharedResources() error {
 	return s.docker.RemoveNetwork()
 }
 
-// cleanSidecarImages removes the proxy, dind and aqua images, keeping those an active run uses.
-func (s *Service) cleanSidecarImages() error {
+// cleanGlobalImages removes the global proxy, dind and aqua images, keeping those an active run uses.
+func (s *Service) cleanGlobalImages() error {
 	inUse, err := s.imagesInUse()
 	if err != nil {
 		return err
