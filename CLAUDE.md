@@ -76,6 +76,7 @@ All enforced by `depguard` in `.golangci.yml`, except `network/certs`; a new lay
 - All IO goes through `internal/infra/iostreams` (`Streams` with `In`, `Out`, `Err`) and `internal/infra/logging` (a `Logger` writing to a `Streams`' `Err`), `slog` style with package funcs on `Default()`. Only `iostreams.System()` names `os.Std*`; mains set it with `iostreams.SetDefault` (`forbidigo`).
 - Data goes to stdout through `iostreams.Print`/`Printf`/`Println`, never `logging`, so piped or `eval`ed output stays untouched. Raw `iostreams.Default().Out`/`.Err` only where a writer is needed (tables, subprocesses, Cobra).
 - Messages (`Step`, `Detail`, `Info`, `Warn`, `Error`, `Prompt`) go to stderr through `logging`.
+- Color comes only from an `iostreams.Style` (`Streams.OutStyle`/`ErrStyle`), never raw ANSI codes; it is off unless the stream is a terminal and `NO_COLOR` is unset.
 - Dry-run output uses `sandbox.PrintDryRun`/`PrintDryRunText` from one `DryRun` path per client, never an `if dryRun` in a real one.
 - Plain func for a fixed string, `f` form only when formatting. No `\n` in text: blank lines are `iostreams.Println()` / `logging.Blank()`.
 - `Step`/`Detail` for items. Action commands print one `Info` summary first (single-object actions only that); display commands none. During `agentic run` or before another command's output, use `Info`/`Warn`/`Prompt`.
