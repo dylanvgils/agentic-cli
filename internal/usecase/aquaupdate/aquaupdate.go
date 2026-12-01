@@ -56,8 +56,7 @@ func New(d Docker) *Service {
 	return &Service{docker: d}
 }
 
-// Resolve looks up the latest version of each aqua package in project's layers, only those named in filter when set;
-// registry prefixes the helper image's base, as in builds.
+// Resolve finds the latest version of each aqua package in project, only those in filter when set.
 func (s *Service) Resolve(project agenticrc.Project, filter []string, registry string) (Plan, error) {
 	files, err := collect(project.Layers, filter)
 	if err != nil || len(files) == 0 {
@@ -88,7 +87,7 @@ func (s *Service) Apply(plan Plan) error {
 	return nil
 }
 
-// latestVersions runs aqua once over every package in files and returns each package's latest version and aqua's warnings.
+// latestVersions returns each package's latest version and aqua's warnings, running aqua once.
 func (s *Service) latestVersions(files []FileBumps, registry string) (map[string]string, []string, error) {
 	seen := map[string]bool{}
 	var packages []string
@@ -127,7 +126,7 @@ func (s *Service) latestVersions(files []FileBumps, registry string) (map[string
 	return latest, warnings, nil
 }
 
-// collect returns each layer's own aqua packages, limited to filter when set; a filter name in no layer is an error.
+// collect returns each layer's aqua packages, limited to filter; an unknown filter name is an error.
 func collect(layers []agenticrc.Layer, filter []string) ([]FileBumps, error) {
 	found := map[string]bool{}
 	var files []FileBumps
@@ -156,7 +155,7 @@ func collect(layers []agenticrc.Layer, filter []string) ([]FileBumps, error) {
 	return files, nil
 }
 
-// matchPrefix returns latest in current's style: with a leading v when current has one, else without; "" keeps current.
+// matchPrefix returns latest with current's v prefix style; "" keeps current.
 func matchPrefix(current, latest string) string {
 	if latest == "" {
 		return current
@@ -185,7 +184,7 @@ func startsWithDigit(s string) bool {
 	return s != "" && s[0] >= '0' && s[0] <= '9'
 }
 
-// applyFile rewrites file's changed entries in its text, checks the result still loads, and writes it.
+// applyFile rewrites file's changed entries, checks it still loads, and writes it.
 func applyFile(file FileBumps) error {
 	if !slices.ContainsFunc(file.Bumps, Bump.Changed) {
 		return nil
@@ -208,7 +207,7 @@ func applyFile(file FileBumps) error {
 	return hostfs.Data.WriteFile(file.Path, []byte(text))
 }
 
-// rewrite replaces each changed entry's quoted "<package>@<current>" in text, so comments and formatting stay as they are.
+// rewrite replaces each changed "<package>@<current>" in text, keeping comments and formatting.
 func rewrite(text string, bumps []Bump) (string, error) {
 	done := map[string]bool{}
 	for _, bump := range bumps {

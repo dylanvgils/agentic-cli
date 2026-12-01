@@ -10,10 +10,10 @@ const (
 	// AquaImageSuffix names the aqua helper image's tool label.
 	AquaImageSuffix = "aqua"
 
-	// AquaImage is the global (not namespaced) image `agentic aqua update` runs aqua in.
+	// AquaImage is the global image `agentic aqua update` runs aqua in.
 	AquaImage = "agentic-" + AquaImageSuffix
 
-	// AquaWorkDir is where the aqua helper image keeps aqua's data and config; a tmpfs on a read-only container.
+	// AquaWorkDir holds aqua's data and config; a tmpfs at run time.
 	AquaWorkDir = "/tmp/aqua"
 
 	// aquaBuildStage installs the aqua packages; only its copied binaries reach the image.
@@ -26,7 +26,7 @@ const (
 	aquaConfigDir = "/opt/aqua-config"
 )
 
-// GenerateAquaDockerfile returns the Dockerfile for AquaImage: debian with a pinned, checksum-verified aqua and no packages.
+// GenerateAquaDockerfile returns AquaImage's Dockerfile: debian with a pinned, verified aqua.
 func GenerateAquaDockerfile(registry string) string {
 	base := debianStage("", registry, []string{"ca-certificates", "curl"})
 	helper := df.NewStage(df.From{Image: base.From.As, As: AquaImageSuffix}).
@@ -44,7 +44,7 @@ func AquaConfig(packages []string) string {
 	return strings.Join(aquaConfig(packages), "\n") + "\n"
 }
 
-// ParseAquaConfig returns the package entries of an aqua.yaml in AquaConfig's format, e.g. after `aqua update` rewrote it.
+// ParseAquaConfig returns the package entries of an aqua.yaml in AquaConfig's format.
 func ParseAquaConfig(content string) []string {
 	var packages []string
 	for line := range strings.Lines(content) {
@@ -101,7 +101,7 @@ func aquaConfig(packages []string) []string {
 	return lines
 }
 
-// aquaInstall downloads the pinned aqua release, checks it against the pinned checksum for the arch and installs it.
+// aquaInstall installs the pinned aqua release after checking its checksum.
 func aquaInstall() []df.Instruction {
 	return []df.Instruction{
 		df.Arg{Key: "AQUA_VERSION", Default: DefaultVersions.Aqua},

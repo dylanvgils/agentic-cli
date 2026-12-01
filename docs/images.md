@@ -70,7 +70,7 @@ run = [
 
 ### Updating aqua packages
 
-`agentic aqua update` bumps each `aqua_packages` entry to its latest release, in the `.agenticrc.toml` it came from. It shows a table per file and asks before writing, keeping comments, formatting and the entry's `v` style.
+`agentic aqua update` bumps each `aqua_packages` entry to its latest release in its own `.agenticrc.toml`, keeping comments and formatting. It asks before writing.
 
 ```bash
 agentic aqua update                                      # show updates per file, then ask
@@ -79,11 +79,11 @@ agentic aqua update --dry-run                            # only show
 GITHUB_TOKEN=$(gh auth token) agentic aqua update --yes  # avoid rate limits, don't ask
 ```
 
-- aqua runs in a throwaway read-only container that needs GitHub. Set `GITHUB_TOKEN` to avoid GitHub's rate limits.
+- aqua runs in a throwaway container that needs GitHub; `GITHUB_TOKEN` avoids rate limits.
 - A package aqua couldn't look up shows as up to date, with aqua's warning above the table.
-- Run `agentic build <tool>` afterwards; `agentic update` keeps the packages the image was built with. The build asks you to approve the changed `[build]` settings again.
+- Run `agentic build <tool>` afterwards and approve the changed `[build]` settings; `agentic update` keeps the old packages.
 
-For a `.agenticrc.toml` committed to a repo, Renovate can bump the pins with a custom manager. It covers `<owner>/<name>` entries released on GitHub; others need their own rule.
+In a repo, Renovate can bump the pins with a custom manager, for `<owner>/<name>` entries released on GitHub:
 
 ```json
 {

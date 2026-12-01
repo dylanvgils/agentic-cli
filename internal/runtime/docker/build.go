@@ -116,7 +116,7 @@ func dockerdImageBuildArgs(tmpDir, image string, parent *ImageInfo) []string {
 	}
 }
 
-// globalImageBuildArgs computes the docker build args for a global, non-namespaced image: proxy, Docker sidecar, aqua helper.
+// globalImageBuildArgs returns the build args for a global (non-namespaced) image.
 func globalImageBuildArgs(dockerfilePath, image, toolLabel, context string, opts tools.BuildOptions) []string {
 	args := []string{
 		"build",

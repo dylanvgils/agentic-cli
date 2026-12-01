@@ -15,7 +15,7 @@ import (
 // aquaLogMarker separates the updated aqua.yaml from aqua's log in aquaUpdateScript's output.
 const aquaLogMarker = "--- agentic: aqua log ---"
 
-// aquaUpdateScript reads aqua.yaml from stdin, bumps its packages (not the registry) and prints it, then aqua's log.
+// aquaUpdateScript bumps the packages of the aqua.yaml on stdin and prints it, then aqua's log.
 const aquaUpdateScript = `set -eu
 cat > aqua.yaml
 if ! aqua update --only-package > update.log 2>&1; then
@@ -26,8 +26,7 @@ cat aqua.yaml
 echo "` + aquaLogMarker + `"
 cat update.log`
 
-// BuildAquaImage builds the aqua helper image quietly, its log only in the error; a cached build is cheap, and a pinned
-// aqua bump changes its args.
+// BuildAquaImage builds the aqua helper image, with its log only in the error.
 func (c *Client) BuildAquaImage(image string, opts tools.BuildOptions) (retErr error) {
 	tmpDir, err := writeTempDockerfile(tools.GenerateAquaDockerfile(opts.Registry))
 	if err != nil {
@@ -44,8 +43,7 @@ func (c *Client) BuildAquaImage(image string, opts tools.BuildOptions) (retErr e
 	return nil
 }
 
-// AquaUpdate runs `aqua update --only-package` on config in a throwaway container of image and returns the updated
-// aqua.yaml and aqua's log, which has warnings such as a package it couldn't look up.
+// AquaUpdate bumps config's packages in a throwaway container and returns the new aqua.yaml and aqua's log.
 func (c *Client) AquaUpdate(image, config string) (updated, log string, err error) {
 	out, err := c.runWithStdin(strings.NewReader(config), aquaUpdateArgs(image, platform.HostUser())...)
 	if err != nil {
@@ -59,7 +57,7 @@ func (c *Client) AquaUpdate(image, config string) (updated, log string, err erro
 	return updated, log, nil
 }
 
-// aquaUpdateArgs returns the hardened `docker run` args for AquaUpdate: read-only, no capabilities, writes only to a tmpfs.
+// aquaUpdateArgs returns the hardened `docker run` args for AquaUpdate.
 func aquaUpdateArgs(image string, user platform.User) []string {
 	limits := sandbox.DefaultLimits
 	args := []string{

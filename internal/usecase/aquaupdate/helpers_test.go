@@ -45,7 +45,7 @@ func readFile(t *testing.T, path string) string {
 	return string(data)
 }
 
-// aquaReturns returns an AquaUpdate func that answers with an aqua.yaml of updated and log, recording each config it got.
+// aquaReturns fakes AquaUpdate with updated and log, recording each config.
 func aquaReturns(configs *[]string, updated []string, log string) func(string, string) (string, string, error) {
 	return func(_, config string) (string, string, error) {
 		*configs = append(*configs, config)

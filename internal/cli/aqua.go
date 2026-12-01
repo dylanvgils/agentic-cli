@@ -82,7 +82,7 @@ func runAquaUpdate(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-// printAquaPlan warns about aqua's warnings and prints a table per file, or that there's nothing to update.
+// printAquaPlan prints aqua's warnings and a table per file, or that nothing changes.
 func printAquaPlan(plan aquaupdate.Plan) error {
 	for _, warning := range plan.Warnings {
 		logging.Warn(warning)
