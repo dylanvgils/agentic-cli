@@ -65,7 +65,7 @@ func Test_nodeStage(t *testing.T) {
 	require.NoError(t, err)
 	result := renderStage(stage)
 	assert.Contains(t, result, "NVM_VERSION="+DefaultVersions.Nvm)
-	assert.Contains(t, result, "NVM_CHECKSUM="+DefaultChecksums.Nvm)
+	assert.Contains(t, result, "NVM_CHECKSUM="+defaultChecksums.Nvm)
 	assert.Contains(t, result, "NVM_DIR=/usr/local/nvm")
 	assert.Contains(t, result, "nvm-sh/nvm/v${NVM_VERSION}/install.sh")
 	for _, bin := range []string{"node", "npm", "npx"} {

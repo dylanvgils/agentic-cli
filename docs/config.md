@@ -6,7 +6,7 @@ Agentic reads settings from three places:
 - `.agenticrc.toml` files hold per-directory settings.
 - CLI flags hold per-run settings.
 
-For a scalar setting, the most specific value wins. List settings add up across all three (see [Precedence](#precedence)). Run `agentic config` to see the merged result for the current directory and which file set each value.
+For a scalar setting, the most specific value wins. List settings add up across all three (see [Precedence](#precedence)). Run `agentic config` to see the merged result for the current directory and which file set each value, or `agentic config --format toml` to [export it](#merge-semantics).
 
 `AGENTIC_HOME` ([data directory](disk-space.md#data-directory)) is a plain environment variable, as it has to be known before any config file can be found.
 
@@ -245,6 +245,12 @@ cpus = "8"
 ```
 
 Result: `apt_packages = ["make", "gcc"]` and `cpus = "8"`.
+
+To share or back up the merged result, export it as one standalone file. It holds only the keys your files set, with `root = true` so parent files don't merge in again:
+
+```bash
+agentic config --format toml > agenticrc-backup.toml
+```
 
 ## Precedence
 

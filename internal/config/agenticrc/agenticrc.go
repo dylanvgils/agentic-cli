@@ -12,126 +12,111 @@ import (
 
 const rcFilename = ".agenticrc.toml"
 
-// DefaultNamespace is the image namespace used when neither a flag nor .agenticrc.toml sets one.
-const DefaultNamespace = "agentic"
-
-// ModeEnforce and ModeMonitor are the only valid Proxy.Mode values, besides unset "" (treated as ModeEnforce).
-const (
-	ModeEnforce = "enforce"
-	ModeMonitor = "monitor"
-)
-
-// BackendNative and BackendAgentic are the only valid Proxy.Backend values, besides unset "" (the runtime's default).
-const (
-	BackendNative  = "native"
-	BackendAgentic = "agentic"
-)
-
 // Build holds build-time settings from a .agenticrc.toml file.
 type Build struct {
-	Bases          []string          `toml:"bases"`
-	AptPackages    []string          `toml:"apt_packages"`
-	AquaPackages   []string          `toml:"aqua_packages"`
-	Versions       map[string]string `toml:"versions"`
-	CustomInstalls []CustomInstall   `toml:"custom_installs"`
+	Bases          []string          `toml:"bases,omitempty"`
+	AptPackages    []string          `toml:"apt_packages,omitempty"`
+	AquaPackages   []string          `toml:"aqua_packages,omitempty"`
+	Versions       map[string]string `toml:"versions,omitempty"`
+	CustomInstalls []CustomInstall   `toml:"custom_installs,omitempty"`
 }
 
 // Run holds runtime settings from a .agenticrc.toml file.
 type Run struct {
-	Mounts []string `toml:"mounts"`
-	Env    []string `toml:"env"`
-	Ports  []string `toml:"ports"`
+	Mounts []string `toml:"mounts,omitempty"`
+	Env    []string `toml:"env,omitempty"`
+	Ports  []string `toml:"ports,omitempty"`
 	// Args are extra args per tool name, passed before the args given on the command line
-	Args         map[string][]string `toml:"args"`
-	Runtime      string              `toml:"runtime"`
-	Proxy        Proxy               `toml:"proxy"`
-	Dind         Dind                `toml:"dind"`
-	Instructions Instructions        `toml:"instructions"`
+	Args         map[string][]string `toml:"args,omitempty"`
+	Runtime      string              `toml:"runtime,omitempty"`
+	Proxy        Proxy               `toml:"proxy,omitempty"`
+	Dind         Dind                `toml:"dind,omitempty"`
+	Instructions Instructions        `toml:"instructions,omitempty"`
 	// Tool limits
 	Limits
 	// CheckUpdates is a pointer so an inner config can explicitly disable a check an outer one enabled; nil or true means it runs.
-	CheckUpdates *bool `toml:"check_updates"`
+	CheckUpdates *bool `toml:"check_updates,omitempty"`
 }
 
 // Instructions holds environment-instructions settings from a .agenticrc.toml file.
 type Instructions struct {
 	// Enabled is a pointer so an inner config can explicitly disable a block enabled by an outer one.
-	Enabled *bool `toml:"enabled"`
+	Enabled *bool `toml:"enabled,omitempty"`
 	// Custom is free text appended after the generated sections; layers concatenate rather than override.
-	Custom string `toml:"custom"`
+	Custom string `toml:"custom,omitempty"`
 }
 
 // Proxy holds egress-proxy settings from a .agenticrc.toml file. Enabled is a pointer so an inner config can explicitly disable a proxy an outer one enabled.
 type Proxy struct {
-	Enabled      *bool    `toml:"enabled"`
-	AllowedHosts []string `toml:"allowed_hosts"`
+	Enabled      *bool    `toml:"enabled,omitempty"`
+	AllowedHosts []string `toml:"allowed_hosts,omitempty"`
 	// Mode selects how the proxy enforces AllowedHosts: "enforce" (default) blocks disallowed hosts, "monitor" only logs the verdict.
-	Mode string `toml:"mode"`
+	Mode string `toml:"mode,omitempty"`
 	// Backend picks what enforces AllowedHosts on microsandbox: "native" (default) msb rules or "agentic" agentic-proxy.
-	Backend     string       `toml:"backend"`
-	Credentials []Credential `toml:"credentials"`
+	Backend     string       `toml:"backend,omitempty"`
+	Credentials []Credential `toml:"credentials,omitempty"`
 	// AllowedPaths allows only some paths on hosts not in AllowedHosts; the proxy decrypts them to check each request
-	AllowedPaths []AllowedPath `toml:"allowed_paths"`
+	AllowedPaths []AllowedPath `toml:"allowed_paths,omitempty"`
 	// Integrations route tools like Maven through the proxy
-	Integrations []string `toml:"integrations"`
+	Integrations []string `toml:"integrations,omitempty"`
 }
 
 // AllowedPath allows requests to Host whose path matches one of Paths (see pathpattern.Match).
 type AllowedPath struct {
-	Host  string   `toml:"host"`
-	Paths []string `toml:"paths"`
+	Host  string   `toml:"host,omitempty"`
+	Paths []string `toml:"paths,omitempty"`
 }
 
 // Credential declares a secret swapped in for a placeholder the tool sends in a header; set either Preset or Hosts+Header.
 type Credential struct {
-	Preset string   `toml:"preset"`
-	Hosts  []string `toml:"hosts"`
-	Header string   `toml:"header"`
+	Preset string   `toml:"preset,omitempty"`
+	Hosts  []string `toml:"hosts,omitempty"`
+	Header string   `toml:"header,omitempty"`
 	// Host is a preset's tenant, e.g. acme.ghe.com for github
-	Host string `toml:"host"`
+	Host string `toml:"host,omitempty"`
 	// Env lists tool env vars set to a placeholder so tools that require a key still start
-	Env []string `toml:"env"`
+	Env []string `toml:"env,omitempty"`
 	// Secret is where the value is read from, e.g. a file path
-	Secret string `toml:"secret"`
+	Secret string `toml:"secret,omitempty"`
 }
 
 // Dind holds Docker-in-Docker sidecar settings from a .agenticrc.toml file.
 type Dind struct {
 	// Pointer so an inner config can disable what an outer one enabled
-	Enabled *bool `toml:"enabled"`
+	Enabled *bool `toml:"enabled,omitempty"`
 	// Sidecar limits; empty inherits the tool's
 	Limits
 }
 
 // Limits holds the pids_limit, cpus and memory keys shared by [run] and [run.dind].
 type Limits struct {
-	PidsLimit string `toml:"pids_limit"`
-	CPUs      string `toml:"cpus"`
-	Memory    string `toml:"memory"`
+	PidsLimit string `toml:"pids_limit,omitempty"`
+	CPUs      string `toml:"cpus,omitempty"`
+	Memory    string `toml:"memory,omitempty"`
 }
 
 // Marketplace declares one git-based plugin marketplace to sync and mount into tool containers.
 type Marketplace struct {
-	Name string `toml:"name" json:"name"`
-	URL  string `toml:"url" json:"url"`
+	Name string `toml:"name,omitempty" json:"name"`
+	URL  string `toml:"url,omitempty" json:"url"`
 	// Tools restricts which tools this marketplace is mounted into; empty means every tool.
-	Tools []string `toml:"tools" json:"tools,omitempty"`
+	Tools []string `toml:"tools,omitempty" json:"tools,omitempty"`
 }
 
 // CustomInstall declares one non-apt tool to install via arbitrary shell commands, applied unconditionally at build time (no --<name> gate).
 type CustomInstall struct {
-	Name string   `toml:"name" json:"name"`
-	Run  []string `toml:"run" json:"run"`
+	Name string   `toml:"name,omitempty" json:"name"`
+	Run  []string `toml:"run,omitempty" json:"run"`
 }
 
 // Config holds the parsed contents of a .agenticrc.toml project config file.
 type Config struct {
-	Root          bool          `toml:"root"`
-	Namespace     string        `toml:"namespace"`
-	DockerContext string        `toml:"docker_context"`
-	Build         Build         `toml:"build"`
-	Run           Run           `toml:"run"`
-	Marketplaces  []Marketplace `toml:"marketplaces"`
+	Root          bool          `toml:"root,omitempty"`
+	Namespace     string        `toml:"namespace,omitempty"`
+	DockerContext string        `toml:"docker_context,omitempty"`
+	Build         Build         `toml:"build,omitempty"`
+	Run           Run           `toml:"run,omitempty"`
+	Marketplaces  []Marketplace `toml:"marketplaces,omitempty"`
 }
 
 // Layer pairs a parsed .agenticrc.toml with the path it was loaded from.

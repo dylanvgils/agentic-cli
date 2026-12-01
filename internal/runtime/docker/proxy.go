@@ -19,20 +19,8 @@ import (
 )
 
 const (
-	// proxyURL is the proxy's address for the tool's proxy settings.
-	proxyURL = "http://" + tools.ProxyHostAlias + ":" + tools.ProxyPort // NOSONAR - proxy on the internal network; HTTPS stays TLS via CONNECT
-
-	// proxyRunMountDir is the proxy's anonymous volume holding the CA and credentials, copied in before it starts.
-	proxyRunMountDir = "/run/agentic-proxy"
-
-	// proxyCredentialsSubdir is the proxy-owned dir in proxyRunMountDir holding the files, so the proxy can delete them once loaded.
-	proxyCredentialsSubdir = "credentials"
-
 	// proxyCredentialsDir is proxyCredentialsSubdir inside the proxy container.
 	proxyCredentialsDir = proxyRunMountDir + "/" + proxyCredentialsSubdir
-
-	// proxyCredentialsFile holds the credential list in proxyCredentialsDir.
-	proxyCredentialsFile = "credentials.json"
 
 	// proxyLogMountDir is where the run's log file is mounted inside the proxy.
 	proxyLogMountDir = "/var/log/agentic-proxy"
@@ -129,7 +117,7 @@ func (h proxyHandle) toolEnvArgs(dind bool) []string {
 // tools.ProxyHostAlias so the URL is stable despite the container name being randomized per run.
 // NO_PROXY excludes loopback (and the dind sidecar) only - not a security boundary; the internal network blocks every other route.
 func proxyEnvArgs(dind bool) []string {
-	noProxy := "localhost,127.0.0.1"
+	noProxy := loopbackNoProxy
 	if dind {
 		// Otherwise the docker CLI would route DOCKER_HOST through the proxy
 		noProxy += "," + dindHostAlias
@@ -229,11 +217,11 @@ func (h proxyHandle) createArgs(rs toolRun, tokenFile string) []string {
 	_, tzOffset := time.Now().Zone()
 
 	// No --rm, so a proxy that exits on start keeps its logs for checkStarted
-	args := []string{"create", "--read-only", arg("name", h.container)}
+	args := []string{"create", readOnlyFlag, arg("name", h.container)}
 	if h.published() {
 		args = append(args,
-			arg("network", NetworkName),
-			arg("publish", "127.0.0.1::"+tools.ProxyPort),
+			arg("network", networkName),
+			arg("publish", sandbox.PortLoopback+"::"+tools.ProxyPort),
 		)
 	} else {
 		args = append(args,
@@ -256,11 +244,11 @@ func (h proxyHandle) createArgs(rs toolRun, tokenFile string) []string {
 	// Validated plain data, so it always marshals
 	rulesJSON, _ := json.Marshal(h.rules)
 	args = append(args,
-		arg("env", proxy.EnvAddr+"=:"+tools.ProxyPort),
-		arg("env", proxy.EnvRules+"="+string(rulesJSON)),
-		arg("env", proxy.EnvLog+"="+containerLog),
-		arg("env", proxy.EnvTZOffset+"="+strconv.Itoa(tzOffset)),
-		arg("env", proxy.EnvMonitor+"="+strconv.FormatBool(h.monitor)),
+		sandbox.EnvArg(proxy.EnvAddr, ":"+tools.ProxyPort),
+		sandbox.EnvArg(proxy.EnvRules, string(rulesJSON)),
+		sandbox.EnvArg(proxy.EnvLog, containerLog),
+		sandbox.EnvArg(proxy.EnvTZOffset, strconv.Itoa(tzOffset)),
+		sandbox.EnvArg(proxy.EnvMonitor, strconv.FormatBool(h.monitor)),
 		// Only this run's file, so the proxy can't touch other logs
 		arg("volume", h.logPath+":"+containerLog),
 	)
@@ -275,13 +263,13 @@ func (h proxyHandle) createArgs(rs toolRun, tokenFile string) []string {
 		if clientNets == "" {
 			clientNets = dryRunClientNetsPlaceholder
 		}
-		args = append(args, arg("env", proxy.EnvClientNets+"="+clientNets))
+		args = append(args, sandbox.EnvArg(proxy.EnvClientNets, clientNets))
 	}
 
 	if h.decrypts() {
 		args = append(args,
-			arg("env", proxy.EnvCADir+"="+proxyCredentialsDir),
-			arg("env", proxy.EnvCredentials+"="+proxyCredentialsDir+"/"+proxyCredentialsFile),
+			sandbox.EnvArg(proxy.EnvCADir, proxyCredentialsDir),
+			sandbox.EnvArg(proxy.EnvCredentials, proxyCredentialsDir+"/"+proxyCredentialsFile),
 			// Anonymous, so it is removed with the container; the proxy deletes the secret files once loaded
 			arg("volume", proxyRunMountDir),
 		)
@@ -292,7 +280,7 @@ func (h proxyHandle) createArgs(rs toolRun, tokenFile string) []string {
 
 // connectArgs builds the `docker network connect` arguments joining the proxy to the shared egress network.
 func (h proxyHandle) connectArgs() []string {
-	return []string{"network", "connect", NetworkName, h.container}
+	return []string{"network", "connect", networkName, h.container}
 }
 
 // createLogFile creates the run's empty log file, so Docker bind-mounts a file instead of creating a root-owned dir.
@@ -324,7 +312,7 @@ func (h proxyHandle) boot() (caPEM []byte, err error) {
 		return caPEM, nil
 	}
 	if _, err := h.client.run(h.connectArgs()...); err != nil {
-		return nil, fmt.Errorf("connect proxy to %s: %w", NetworkName, err)
+		return nil, fmt.Errorf("connect proxy to %s: %w", networkName, err)
 	}
 	return caPEM, nil
 }

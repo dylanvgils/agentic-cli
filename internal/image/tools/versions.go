@@ -16,8 +16,8 @@ var (
 	// DefaultVersions holds the versions from the embedded versions.json.
 	DefaultVersions = mustDecode[Versions](versionsJSON, "versions.json")
 
-	// DefaultChecksums holds the hashes from the embedded checksums.json.
-	DefaultChecksums = mustDecode[Checksums](checksumsJSON, "checksums.json")
+	// defaultChecksums holds the hashes from the embedded checksums.json.
+	defaultChecksums = mustDecode[Checksums](checksumsJSON, "checksums.json")
 )
 
 // Versions holds the default version strings for each runtime layer plus pinned tags for utility base images.
@@ -48,17 +48,17 @@ type Checksums struct {
 // ForLayer returns the default version string for the named runtime layer, or "" for unknown names.
 func (v Versions) ForLayer(name string) string {
 	switch name {
-	case "debian":
+	case BaseLayer:
 		return v.Debian
-	case "node":
+	case layerNode:
 		return v.Node
-	case "java":
+	case layerJava:
 		return v.Java
-	case "dotnet":
+	case layerDotnet:
 		return v.Dotnet
-	case "go":
+	case layerGo:
 		return v.Go
-	case "docker":
+	case layerDocker:
 		return v.Docker
 	default:
 		return ""

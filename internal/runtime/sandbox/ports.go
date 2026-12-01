@@ -8,9 +8,6 @@ import (
 	"strings"
 )
 
-// PortLoopback is the only host address ports are published on.
-const PortLoopback = "127.0.0.1"
-
 // PortMapping forwards TCP port Host on the host's loopback to port Guest in the sandbox.
 type PortMapping struct {
 	Host  uint16

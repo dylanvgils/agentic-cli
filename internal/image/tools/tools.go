@@ -13,20 +13,9 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
-const (
-	// ToolsDirName is the subdirectory under $TOOL_HOME where each tool's persistent state lives.
-	ToolsDirName = "tools"
-
-	// toolHomeVar is the host-side mount placeholder for the agentic data directory.
-	toolHomeVar = "$TOOL_HOME"
-
-	// entrypointPath is each tool image's entrypoint script.
-	entrypointPath = "/usr/local/bin/entrypoint.sh"
-)
-
 // Configs maps tool names to their container configuration.
 var Configs = map[string]ToolConfig{
-	"claude": {
+	toolClaude: {
 		Build: BuildConfig{
 			Stage:         claudeStage,
 			LatestVersion: claudeLatestVersion,
@@ -42,7 +31,7 @@ var Configs = map[string]ToolConfig{
 			InstructionsContainerPath: claudeInstructionsContainerPath,
 		},
 	},
-	"copilot": {
+	toolCopilot: {
 		Build: BuildConfig{
 			Stage:         copilotStage,
 			LatestVersion: copilotLatestVersion,
@@ -57,7 +46,7 @@ var Configs = map[string]ToolConfig{
 			InstructionsContainerPath: copilotInstructionsContainerPath,
 		},
 	},
-	"opencode": {
+	toolOpencode: {
 		Build: BuildConfig{
 			Stage:         opencodeStage,
 			LatestVersion: opencodeLatestVersion,

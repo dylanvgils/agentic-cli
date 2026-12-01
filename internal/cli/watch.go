@@ -7,9 +7,6 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// watchCmdName names the hidden command a run reruns agentic as, to tear the run down once it exits.
-const watchCmdName = "__watch"
-
 var watchCmd = &cobra.Command{
 	Use:               watchCmdName,
 	Short:             "Tear a run down once its agentic process exits",

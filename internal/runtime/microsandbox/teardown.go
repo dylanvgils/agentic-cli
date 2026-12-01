@@ -49,5 +49,5 @@ func (c *Client) stopRunVMs(id sandbox.RunID) error {
 
 // runLabel returns run id's VM label.
 func runLabel(id sandbox.RunID) string {
-	return sandbox.LabelRun + "=" + id.String()
+	return sandbox.LabelEntry(sandbox.LabelRun, id.String())
 }

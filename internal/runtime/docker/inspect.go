@@ -3,6 +3,8 @@ package docker
 import (
 	"encoding/json"
 	"strings"
+
+	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
 type imageInspectResult struct {
@@ -28,10 +30,10 @@ func (c *Client) inspectImage(name string) (*imageInspectResult, error) {
 	return &result, nil
 }
 
-// containerHome returns the TOOL_HOME entry of env, the first one when several, else "/root".
+// containerHome returns the sandbox.ToolHomeEnv entry of env, the first one when several, else "/root".
 func containerHome(env []string) string {
 	for _, entry := range env {
-		if home, ok := strings.CutPrefix(entry, "TOOL_HOME="); ok {
+		if home, ok := strings.CutPrefix(entry, sandbox.ToolHomeEnv+"="); ok {
 			return home
 		}
 	}

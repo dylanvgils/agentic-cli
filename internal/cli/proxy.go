@@ -40,7 +40,7 @@ func init() {
 	rootCmd.AddCommand(proxyCmd)
 	proxyCmd.AddCommand(proxyBuildCmd, proxyUpdateCmd, proxyCleanCmd)
 
-	proxyBuildCmd.Flags().Bool("no-cache", false, "disable Docker layer cache for a fully fresh build")
+	proxyBuildCmd.Flags().Bool(noCacheFlagName, false, "disable Docker layer cache for a fully fresh build")
 
 	addRegistryFlag(proxyBuildCmd)
 	addRegistryFlag(proxyUpdateCmd)
@@ -49,7 +49,7 @@ func init() {
 }
 
 func runProxyBuild(cmd *cobra.Command, _ []string) error {
-	noCache, _ := cmd.Flags().GetBool("no-cache")
+	noCache, _ := cmd.Flags().GetBool(noCacheFlagName)
 	return runProxyBuildOrUpdate(cmd, noCache)
 }
 

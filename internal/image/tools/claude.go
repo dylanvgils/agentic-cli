@@ -29,36 +29,36 @@ var claudeAllowedHosts = []string{
 
 func claudeEphemeralDirs() []sandbox.EphemeralDir {
 	return []sandbox.EphemeralDir{
-		{Path: "/tmp", Size: "1g"},
+		tmpEphemeralDir,
 	}
 }
 
 func claudeMounts() []string {
 	return []string{
 		sandbox.VolumeMount("$PWD", sandbox.WorkspaceContainerPath),
-		sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, "claude", "data"), "$CONTAINER_HOME/.claude"),
-		sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, "claude", ".claude.json"), "$CONTAINER_HOME/.claude.json"),
+		sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, toolClaude, "data"), "$CONTAINER_HOME/.claude"),
+		sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, toolClaude, ".claude.json"), "$CONTAINER_HOME/.claude.json"),
 	}
 }
 
 func claudeStage(prevStage string, img ImageInfo) df.Stage {
-	return df.NewStage(df.From{Image: prevStage, As: "tool"}).
+	return df.NewStage(df.From{Image: prevStage, As: toolStage}).
 		Add(pipefailShell).
-		Add(createContainerUser("claude")...).
+		Add(createContainerUser(toolClaude)...).
 		Add(claudeEntrypoint(img)).
-		Add(df.User{Name: "claude"}).
+		Add(df.User{Name: toolClaude}).
 		Add(df.Env{Key: "PATH", Value: "/home/claude/.local/bin:${PATH}"}).
-		Add(df.Arg{Key: "CLAUDE_INSTALL_CHECKSUM", Default: DefaultChecksums.ClaudeInstall}).
+		Add(df.Arg{Key: "CLAUDE_INSTALL_CHECKSUM", Default: defaultChecksums.ClaudeInstall}).
 		Add(installScriptRun(installScript{
-			Tool:        "claude",
+			Tool:        toolClaude,
 			URL:         "https://claude.ai/install.sh",
 			ChecksumArg: "CLAUDE_INSTALL_CHECKSUM",
 			After: []df.Block{
 				{Lines: []string{`mkdir -p "/home/claude/.claude"`}},
 			},
 		})).
-		Add(versionCheckScript("claude", "claude --version")).
-		Add(df.Env{Key: "TOOL_HOME", Value: "/home/claude"}).
+		Add(versionCheckScript(toolClaude, "claude --version")).
+		Add(df.Env{Key: sandbox.ToolHomeEnv, Value: "/home/" + toolClaude}).
 		Add(df.Env{Key: "DISABLE_AUTOUPDATER", Value: "1"}).
 		Add(df.Workdir{Path: sandbox.WorkspaceContainerPath}).
 		Add(proxyTrustLabel()).
@@ -72,7 +72,7 @@ func claudeEntrypoint(img ImageInfo) df.Heredoc {
 		Dest: entrypointPath,
 		Blocks: slices.Concat(
 			[]df.Block{
-				{Lines: []string{"#!/usr/bin/env bash", "set -euo pipefail"}},
+				entrypointHeader,
 				scriptBlock("claude-marketplaces.sh", defaultMarketplacesVars()),
 			},
 			trustBlocks(img),
@@ -90,11 +90,11 @@ func claudeLatestVersion() (string, error) {
 }
 
 func setupClaude(toolHome string) error {
-	if err := hostfs.Data.MkdirAll(filepath.Join(toolHome, ToolsDirName, "claude", "data")); err != nil {
+	if err := hostfs.Data.MkdirAll(filepath.Join(toolHome, ToolsDirName, toolClaude, "data")); err != nil {
 		return err
 	}
 
-	jsonPath := filepath.Join(toolHome, ToolsDirName, "claude", ".claude.json")
+	jsonPath := filepath.Join(toolHome, ToolsDirName, toolClaude, ".claude.json")
 	if _, err := os.Stat(jsonPath); os.IsNotExist(err) {
 		return hostfs.Data.WriteFile(jsonPath, []byte("{}"))
 	}
