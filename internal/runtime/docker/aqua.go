@@ -26,7 +26,8 @@ cat aqua.yaml
 echo "` + aquaLogMarker + `"
 cat update.log`
 
-// BuildAquaImage builds the aqua helper image; a cached build is cheap, and a pinned aqua bump changes its args.
+// BuildAquaImage builds the aqua helper image quietly, its log only in the error; a cached build is cheap, and a pinned
+// aqua bump changes its args.
 func (c *Client) BuildAquaImage(image string, opts tools.BuildOptions) (retErr error) {
 	tmpDir, err := writeTempDockerfile(tools.GenerateAquaDockerfile(opts.Registry))
 	if err != nil {
@@ -36,7 +37,7 @@ func (c *Client) BuildAquaImage(image string, opts tools.BuildOptions) (retErr e
 	defer cleanup.Capture(&retErr, removeTempDir(tmpDir))
 
 	dockerfilePath := filepath.Join(tmpDir, "Dockerfile")
-	if err := c.runProgress(sidecarImageBuildArgs(dockerfilePath, image, tools.AquaImageSuffix, tmpDir, opts)...); err != nil {
+	if _, err := c.run(globalImageBuildArgs(dockerfilePath, image, tools.AquaImageSuffix, tmpDir, opts)...); err != nil {
 		return fmt.Errorf("aqua image (downloads aqua from GitHub; check that it is reachable): %w", err)
 	}
 
