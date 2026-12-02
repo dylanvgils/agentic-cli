@@ -38,6 +38,9 @@ const (
 	// ToolsDirName is the subdirectory under $TOOL_HOME where each tool's persistent state lives.
 	ToolsDirName = "tools"
 
+	// globalImagePrefix starts each global (not namespaced) helper image's name.
+	globalImagePrefix = "agentic-"
+
 	// toolHomeVar is the host-side mount placeholder for the agentic data directory.
 	toolHomeVar = "$TOOL_HOME"
 
@@ -64,7 +67,7 @@ const (
 
 	// ProxyImage is the proxy sidecar's image name. It is global, not namespaced: content only
 	// depends on CLI version and registry, since allowlist/log config is passed via env vars at run time.
-	ProxyImage = "agentic-" + ProxyImageSuffix
+	ProxyImage = globalImagePrefix + ProxyImageSuffix
 
 	// ProxyHostAlias and ProxyPort are the proxy sidecar's address on the tool's network.
 	ProxyHostAlias = "agentic-proxy"
@@ -87,7 +90,7 @@ const (
 	DindImageSuffix = "dind"
 
 	// DindImage is the global (not namespaced) Docker-in-Docker sidecar image.
-	DindImage = "agentic-" + DindImageSuffix
+	DindImage = globalImagePrefix + DindImageSuffix
 
 	// DindImageMaxAge is how old the sidecar image may get before a run rebuilds it.
 	DindImageMaxAge = 7 * 24 * time.Hour
@@ -108,7 +111,7 @@ const (
 	AquaImageSuffix = "aqua"
 
 	// AquaImage is the global image the `agentic aqua` commands run aqua in.
-	AquaImage = "agentic-" + AquaImageSuffix
+	AquaImage = globalImagePrefix + AquaImageSuffix
 
 	// AquaWorkDir holds aqua's data and config; a tmpfs at run time.
 	AquaWorkDir = "/tmp/aqua"
