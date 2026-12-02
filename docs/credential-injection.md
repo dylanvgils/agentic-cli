@@ -40,9 +40,9 @@ agentic secret list                              # alias: ls; names, backends an
 agentic secret remove github                     # alias: rm
 ```
 
-- **Where**: the OS keychain (macOS Keychain, Windows Credential Manager, or the Secret Service through `secret-tool` on Linux). Where none works, such as headless Linux or WSL, the value goes to a private file in the [data directory](disk-space.md#data-directory), with a warning. `--file` picks the file on purpose.
-- **Replacing**: `set` on an existing name asks first; `--yes` skips that, and is needed when the value is piped in.
-- **Expiry**: `--expires` records the date the secret stops working; `list` shows it.
+- **Where**: the OS keychain (macOS Keychain, Windows Credential Manager, Secret Service on Linux). Where none works, such as headless Linux or WSL, a private file in the [data directory](disk-space.md#data-directory), with a warning. `--file` forces the file.
+- **Replacing**: `set` asks before replacing a secret; `--yes` skips that, and is needed when piping the value in.
+- **Expiry**: `--expires` records when the secret stops working; `list` shows it.
 
 ## How it works
 

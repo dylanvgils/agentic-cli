@@ -52,7 +52,7 @@ func TestStore_Set(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, tc.wantBackend, entry.Backend)
 			assert.Equal(t, expires, entry.Expires)
-			value, err := store.backend(tc.wantBackend).Get("github")
+			value, err := store.backendFor(tc.wantBackend).Get("github")
 			require.NoError(t, err)
 			assert.Equal(t, []byte("test-secret"), value)
 			wantStderr := ""
@@ -221,7 +221,7 @@ func TestStore_Remove(t *testing.T) {
 
 			// Assert
 			require.NoError(t, err)
-			_, err = store.backend(entry.Backend).Get("github")
+			_, err = store.backendFor(entry.Backend).Get("github")
 			require.Error(t, err)
 			entries, err := store.List()
 			require.NoError(t, err)

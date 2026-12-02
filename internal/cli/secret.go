@@ -13,16 +13,13 @@ import (
 var secretCmd = &cobra.Command{
 	Use:   "secret",
 	Short: "Manage stored secrets, such as fine-grained GitHub tokens",
-	Long: "Manage named secrets, such as API tokens. Values live in the OS keychain (macOS Keychain,\n" +
-		"Secret Service through secret-tool, Windows Credential Manager), or in a private file in agentic home where none works.",
-	Args: cobra.NoArgs,
+	Long:  "Manage named secrets in the OS keychain, or in a private file in agentic home where none works.",
+	Args:  cobra.NoArgs,
 }
 
 var secretSetCmd = &cobra.Command{
 	Use:   "set <name>",
-	Short: "Store a secret, read hidden from the terminal or from stdin",
-	Long: "Store a secret under name, replacing an existing one after confirmation. The value is read without echo on a\n" +
-		"terminal, else from stdin; it must be one line.",
+	Short: "Store a one-line secret, read hidden from the terminal or from stdin",
 	Example: `  agentic secret set github --expires 2027-03-01
   agentic secret set aqua < ~/aqua-token
   gh auth token | agentic secret set github --yes  # gh's token can reach every repo you can`,
@@ -75,8 +72,7 @@ func runSecretSet(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	store := newSecretStore()
-	if err := confirmSecretReplace(cmd, store, name); err != nil {
+	if err := confirmSecretReplace(cmd, name); err != nil {
 		return err
 	}
 
@@ -88,7 +84,7 @@ func runSecretSet(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("read secret: %w", err)
 	}
 
-	entry, err := store.Set(name, value, opts)
+	entry, err := secretStore.Set(name, value, opts)
 	if err != nil {
 		return err
 	}
@@ -97,7 +93,7 @@ func runSecretSet(cmd *cobra.Command, args []string) error {
 }
 
 func runSecretList(_ *cobra.Command, _ []string) error {
-	entries, err := newSecretStore().List()
+	entries, err := secretStore.List()
 	if err != nil {
 		return err
 	}
@@ -120,16 +116,11 @@ func runSecretList(_ *cobra.Command, _ []string) error {
 }
 
 func runSecretRemove(_ *cobra.Command, args []string) error {
-	if err := newSecretStore().Remove(args[0]); err != nil {
+	if err := secretStore.Remove(args[0]); err != nil {
 		return err
 	}
 	logging.Infof("removed secret %s", args[0])
 	return nil
-}
-
-// newSecretStore returns the secret store in agentic home over the OS keychain.
-func newSecretStore() *secretstore.Store {
-	return secretstore.New(toolHome, secretKeychain)
 }
 
 // secretSetOptions returns the store options from set's flags.
@@ -150,14 +141,13 @@ func secretSetOptions(cmd *cobra.Command) (secretstore.SetOptions, error) {
 	return opts, nil
 }
 
-// confirmSecretReplace asks before replacing an existing secret, unless --yes; without a terminal it refuses, since
-// stdin carries the value.
-func confirmSecretReplace(cmd *cobra.Command, store *secretstore.Store, name string) error {
+// confirmSecretReplace asks before replacing an existing secret unless --yes; without a terminal it refuses.
+func confirmSecretReplace(cmd *cobra.Command, name string) error {
 	if yes, _ := cmd.Flags().GetBool("yes"); yes {
 		return nil
 	}
 
-	_, exists, err := store.Lookup(name)
+	_, exists, err := secretStore.Lookup(name)
 	if err != nil || !exists {
 		return err
 	}
@@ -181,7 +171,7 @@ func secretNamesFunc(_ *cobra.Command, args []string, _ string) ([]string, cobra
 		return nil, cobra.ShellCompDirectiveNoFileComp
 	}
 
-	entries, err := newSecretStore().List()
+	entries, err := secretStore.List()
 	if err != nil {
 		return nil, cobra.ShellCompDirectiveNoFileComp
 	}

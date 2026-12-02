@@ -9,11 +9,6 @@ import (
 // systemKeychain stores secrets in the OS keychain through go-keyring.
 type systemKeychain struct{}
 
-// SystemKeychain returns the OS keychain.
-func SystemKeychain() Keychain {
-	return systemKeychain{}
-}
-
 // Set stores value under name.
 func (systemKeychain) Set(name string, value []byte) error {
 	return keyring.Set(service, name, string(value))

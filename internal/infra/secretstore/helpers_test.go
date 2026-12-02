@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// fakeKeychain is an in-memory Keychain; setErr and deleteErr make Set and Delete fail.
+// fakeKeychain is an in-memory backend; setErr and deleteErr make Set and Delete fail.
 type fakeKeychain struct {
 	setErr    error
 	deleteErr error
@@ -43,5 +43,5 @@ func (k *fakeKeychain) Delete(name string) error {
 func newTestStore(t *testing.T) (*Store, *fakeKeychain) {
 	t.Helper()
 	keychain := &fakeKeychain{values: map[string][]byte{}}
-	return New(t.TempDir(), keychain), keychain
+	return newStore(t.TempDir(), keychain), keychain
 }

@@ -75,8 +75,7 @@ func (s *Streams) IsTerminal() bool {
 	return ok && term.IsTerminal(int(f.Fd()))
 }
 
-// ReadHidden reads a line from In without echoing it when In is a terminal, else all of In up to limit bytes; it fails
-// past limit.
+// ReadHidden reads a line without echo from a terminal, else up to limit bytes from In.
 func (s *Streams) ReadHidden(limit int64) ([]byte, error) {
 	var data []byte
 	var err error

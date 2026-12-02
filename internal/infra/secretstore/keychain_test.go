@@ -10,7 +10,7 @@ import (
 
 func TestSystemKeychain(t *testing.T) {
 	keyring.MockInit()
-	keychain := SystemKeychain()
+	keychain := systemKeychain{}
 
 	t.Run("round-trips a value", func(t *testing.T) {
 		// Arrange

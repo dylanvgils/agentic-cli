@@ -12,7 +12,7 @@ import (
 func Test_runSecretSet(t *testing.T) {
 	t.Run("stores piped input and says how to refer to it", func(t *testing.T) {
 		// Arrange
-		keychain := stubSecretStore(t)
+		stubSecretStore(t)
 		iostreamstest.StubIn(t, "test-secret\n")
 		stubFlag(t, secretSetCmd, "expires", "2027-03-01")
 		errLog := iostreamstest.StubErr(t)
@@ -22,17 +22,17 @@ func Test_runSecretSet(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		assert.Equal(t, []byte("test-secret"), keychain.values["github"])
+		assertStoredSecret(t, "github", "test-secret")
 		assert.Equal(t, "agentic: stored secret github (keychain)\n", errLog.String())
-		entry, _, err := newSecretStore().Lookup("github")
+		entry, _, err := secretStore.Lookup("github")
 		require.NoError(t, err)
 		assert.Equal(t, "2027-03-01", formatExpiry(entry.Expires))
 	})
 
 	t.Run("refuses to replace a secret without a terminal or --yes", func(t *testing.T) {
 		// Arrange
-		keychain := stubSecretStore(t)
-		_, err := newSecretStore().Set("github", []byte("old-secret"), secretstore.SetOptions{})
+		stubSecretStore(t)
+		_, err := secretStore.Set("github", []byte("old-secret"), secretstore.SetOptions{})
 		require.NoError(t, err)
 		iostreamstest.StubIn(t, "new-secret\n")
 
@@ -41,13 +41,13 @@ func Test_runSecretSet(t *testing.T) {
 
 		// Assert
 		require.EqualError(t, err, "secret github exists; pass --yes to replace it")
-		assert.Equal(t, []byte("old-secret"), keychain.values["github"])
+		assertStoredSecret(t, "github", "old-secret")
 	})
 
 	t.Run("replaces a secret with --yes", func(t *testing.T) {
 		// Arrange
-		keychain := stubSecretStore(t)
-		_, err := newSecretStore().Set("github", []byte("old-secret"), secretstore.SetOptions{})
+		stubSecretStore(t)
+		_, err := secretStore.Set("github", []byte("old-secret"), secretstore.SetOptions{})
 		require.NoError(t, err)
 		iostreamstest.StubIn(t, "new-secret\n")
 		iostreamstest.StubErr(t)
@@ -58,7 +58,7 @@ func Test_runSecretSet(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		assert.Equal(t, []byte("new-secret"), keychain.values["github"])
+		assertStoredSecret(t, "github", "new-secret")
 	})
 
 	for _, tc := range []struct {
@@ -100,7 +100,7 @@ func Test_runSecretList(t *testing.T) {
 	t.Run("lists the secrets in a table", func(t *testing.T) {
 		// Arrange
 		stubSecretStore(t)
-		_, err := newSecretStore().Set("github", []byte("test-secret"), secretstore.SetOptions{})
+		_, err := secretStore.Set("github", []byte("test-secret"), secretstore.SetOptions{})
 		require.NoError(t, err)
 		var listErr error
 
@@ -130,8 +130,8 @@ func Test_runSecretList(t *testing.T) {
 
 func Test_runSecretRemove(t *testing.T) {
 	// Arrange
-	keychain := stubSecretStore(t)
-	_, err := newSecretStore().Set("github", []byte("test-secret"), secretstore.SetOptions{})
+	stubSecretStore(t)
+	_, err := secretStore.Set("github", []byte("test-secret"), secretstore.SetOptions{})
 	require.NoError(t, err)
 	errLog := iostreamstest.StubErr(t)
 
@@ -140,6 +140,8 @@ func Test_runSecretRemove(t *testing.T) {
 
 	// Assert
 	require.NoError(t, err)
-	assert.Empty(t, keychain.values)
+	_, found, err := secretStore.Lookup("github")
+	require.NoError(t, err)
+	assert.False(t, found)
 	assert.Equal(t, "agentic: removed secret github\n", errLog.String())
 }

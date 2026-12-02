@@ -12,6 +12,8 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
+	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore"
+	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore/secretstoretest"
 	"github.com/dylanvgils/agentic-cli/internal/network/proxy"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox"
@@ -19,6 +21,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/usecase/run"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/watch"
 	"github.com/spf13/cobra"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -756,35 +759,19 @@ func (acceptingPrompter) ApproveSettings(agenticrc.Layer, []agenticrc.GuardedSet
 
 func (acceptingPrompter) OfferToolUpdate(string, string, string) bool { return true }
 
-// fakeKeychain is an in-memory secretstore.Keychain.
-type fakeKeychain struct {
-	values map[string][]byte
-}
-
-func (k *fakeKeychain) Available() bool { return true }
-
-func (k *fakeKeychain) Set(name string, value []byte) error {
-	k.values[name] = value
-	return nil
-}
-
-func (k *fakeKeychain) Get(name string) ([]byte, error) {
-	return k.values[name], nil
-}
-
-func (k *fakeKeychain) Delete(name string) error {
-	delete(k.values, name)
-	return nil
-}
-
-// stubSecretStore points toolHome at a temp dir and secretKeychain at a fresh fakeKeychain.
-func stubSecretStore(t *testing.T) *fakeKeychain {
+// assertStoredSecret asserts secretStore holds want under name.
+func assertStoredSecret(t *testing.T, name, want string) {
 	t.Helper()
-	stubToolHome(t, t.TempDir())
+	value, _, err := secretStore.Get(name)
+	require.NoError(t, err)
+	assert.Equal(t, []byte(want), value)
+}
 
-	orig := secretKeychain
-	keychain := &fakeKeychain{values: map[string][]byte{}}
-	secretKeychain = keychain
-	t.Cleanup(func() { secretKeychain = orig })
-	return keychain
+// stubSecretStore points secretStore at a temp home over a fresh in-memory keychain.
+func stubSecretStore(t *testing.T) {
+	t.Helper()
+	secretstoretest.StubKeychain(t)
+	orig := secretStore
+	secretStore = secretstore.New(t.TempDir())
+	t.Cleanup(func() { secretStore = orig })
 }
