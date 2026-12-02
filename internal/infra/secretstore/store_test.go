@@ -2,8 +2,6 @@ package secretstore
 
 import (
 	"errors"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -20,7 +18,7 @@ func TestStore_Set(t *testing.T) {
 		expires := time.Date(2027, 3, 1, 0, 0, 0, 0, time.UTC)
 
 		// Act
-		entry, err := store.Set("github", []byte("  test-secret\n"), SetOptions{Expires: expires})
+		entry, err := store.Set("github", []byte("test-secret"), SetOptions{Expires: expires})
 
 		// Assert
 		require.NoError(t, err)
@@ -59,7 +57,7 @@ func TestStore_Set(t *testing.T) {
 		assert.Contains(t, stderr.String(), "keychain unavailable (no secret service); storing secret github unencrypted in "+store.file.path("github"))
 	})
 
-	t.Run("replaces an entry and removes its value from the old backend", func(t *testing.T) {
+	t.Run("removes the value an earlier Set left in the other backend", func(t *testing.T) {
 		// Arrange
 		store, keychain := newTestStore(t)
 		_, err := store.Set("github", []byte("old-secret"), SetOptions{})
@@ -71,54 +69,35 @@ func TestStore_Set(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		assert.Empty(t, keychain.values)
-		entries, err := store.List()
-		require.NoError(t, err)
-		require.Len(t, entries, 1)
-		assert.Equal(t, BackendFile, entries[0].Backend)
 	})
 
-	for _, tc := range []struct {
-		name    string
-		secret  string
-		value   []byte
-		wantErr string
-	}{
-		{
-			name:    "refuses an invalid name",
-			secret:  "GitHub.token",
-			value:   []byte("test-secret"),
-			wantErr: `invalid secret name "GitHub.token": use up to 63 lowercase letters, digits, - and _, starting with a letter or digit`,
-		},
-		{
-			name:    "refuses an empty value",
-			secret:  "github",
-			value:   []byte(" \n"),
-			wantErr: "secret is empty",
-		},
-		{
-			name:    "refuses a multi-line value",
-			secret:  "github",
-			value:   []byte("line-one\nline-two"),
-			wantErr: "secret contains line breaks or control characters",
-		},
-		{
-			name:    "refuses an oversized value",
-			secret:  "github",
-			value:   []byte(strings.Repeat("a", MaxValueSize+1)),
-			wantErr: "secret is larger than 65536 bytes",
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			// Arrange
-			store, _ := newTestStore(t)
+	t.Run("warns when the old copy can't be removed", func(t *testing.T) {
+		// Arrange
+		store, keychain := newTestStore(t)
+		_, err := store.Set("github", []byte("old-secret"), SetOptions{})
+		require.NoError(t, err)
+		keychain.deleteErr = errors.New("keychain locked")
+		stderr := iostreamstest.StubErr(t)
 
-			// Act
-			_, err := store.Set(tc.secret, tc.value, SetOptions{})
+		// Act
+		entry, err := store.Set("github", []byte("new-secret"), SetOptions{File: true})
 
-			// Assert
-			require.EqualError(t, err, tc.wantErr)
-		})
-	}
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, BackendFile, entry.Backend)
+		assert.Contains(t, stderr.String(), "could not remove the old keychain copy of secret github: keychain locked")
+	})
+
+	t.Run("refuses an invalid secret", func(t *testing.T) {
+		// Arrange
+		store, _ := newTestStore(t)
+
+		// Act
+		_, err := store.Set("github", []byte(" \n"), SetOptions{})
+
+		// Assert
+		require.EqualError(t, err, "secret is empty")
+	})
 }
 
 func TestStore_Get(t *testing.T) {
@@ -223,34 +202,117 @@ func TestStore_Remove(t *testing.T) {
 }
 
 func TestStore_List(t *testing.T) {
-	t.Run("sorts by name", func(t *testing.T) {
-		// Arrange
-		store, _ := newTestStore(t)
-		for _, name := range []string{"zeta", "alpha"} {
-			_, err := store.Set(name, []byte("test-secret"), SetOptions{})
-			require.NoError(t, err)
-		}
+	// Arrange
+	store, _ := newTestStore(t)
+	entry, err := store.Set("github", []byte("test-secret"), SetOptions{})
+	require.NoError(t, err)
 
+	// Act
+	entries, err := store.List()
+
+	// Assert
+	require.NoError(t, err)
+	assert.Equal(t, []Entry{entry}, entries)
+}
+
+func TestCheckName(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		secret  string
+		wantErr string
+	}{
+		{
+			name:   "accepts lowercase letters, digits, - and _",
+			secret: "github_pat-2",
+		},
+		{
+			name:    "refuses uppercase and dots",
+			secret:  "GitHub.token",
+			wantErr: `invalid secret name "GitHub.token": use up to 63 lowercase letters, digits, - and _, starting with a letter or digit`,
+		},
+		{
+			name:    "refuses a leading dash",
+			secret:  "-github",
+			wantErr: `invalid secret name "-github": use up to 63 lowercase letters, digits, - and _, starting with a letter or digit`,
+		},
+		{
+			name:    "refuses a name over 63 characters",
+			secret:  strings.Repeat("a", 64),
+			wantErr: `invalid secret name "` + strings.Repeat("a", 64) + `": use up to 63 lowercase letters, digits, - and _, starting with a letter or digit`,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			err := CheckName(tc.secret)
+
+			// Assert
+			if tc.wantErr == "" {
+				require.NoError(t, err)
+				return
+			}
+			require.EqualError(t, err, tc.wantErr)
+		})
+	}
+}
+
+func Test_checkSecret(t *testing.T) {
+	t.Run("refuses an invalid name", func(t *testing.T) {
 		// Act
-		entries, err := store.List()
+		_, err := checkSecret("GitHub", []byte("test-secret"))
+
+		// Assert
+		require.ErrorContains(t, err, `invalid secret name "GitHub"`)
+	})
+
+	t.Run("returns the checked value", func(t *testing.T) {
+		// Act
+		value, err := checkSecret("github", []byte(" test-secret\n"))
 
 		// Assert
 		require.NoError(t, err)
-		require.Len(t, entries, 2)
-		assert.Equal(t, "alpha", entries[0].Name)
-		assert.Equal(t, "zeta", entries[1].Name)
+		assert.Equal(t, []byte("test-secret"), value)
 	})
+}
 
-	t.Run("refuses a corrupt index", func(t *testing.T) {
-		// Arrange
-		store, _ := newTestStore(t)
-		require.NoError(t, os.MkdirAll(store.dir, 0o700))
-		require.NoError(t, os.WriteFile(filepath.Join(store.dir, indexFile), []byte("{"), 0o600))
+func Test_checkValue(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		value   []byte
+		want    []byte
+		wantErr string
+	}{
+		{
+			name:  "trims surrounding whitespace",
+			value: []byte("  test-secret\n"),
+			want:  []byte("test-secret"),
+		},
+		{
+			name:    "refuses an empty value",
+			value:   []byte(" \n"),
+			wantErr: "secret is empty",
+		},
+		{
+			name:    "refuses a multi-line value",
+			value:   []byte("line-one\nline-two"),
+			wantErr: "secret contains line breaks or control characters",
+		},
+		{
+			name:    "refuses an oversized value",
+			value:   []byte(strings.Repeat("a", MaxValueSize+1)),
+			wantErr: "secret is larger than 65536 bytes",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			got, err := checkValue(tc.value)
 
-		// Act
-		_, err := store.List()
-
-		// Assert
-		require.ErrorContains(t, err, "parse secret index")
-	})
+			// Assert
+			if tc.wantErr != "" {
+				require.EqualError(t, err, tc.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, got)
+		})
+	}
 }

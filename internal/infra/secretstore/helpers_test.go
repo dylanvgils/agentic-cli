@@ -5,10 +5,11 @@ import (
 	"testing"
 )
 
-// fakeKeychain is an in-memory Keychain; setErr makes Set fail.
+// fakeKeychain is an in-memory Keychain; setErr and deleteErr make Set and Delete fail.
 type fakeKeychain struct {
-	setErr error
-	values map[string][]byte
+	setErr    error
+	deleteErr error
+	values    map[string][]byte
 }
 
 // Set stores value unless setErr is set.
@@ -29,8 +30,11 @@ func (k *fakeKeychain) Get(name string) ([]byte, error) {
 	return value, nil
 }
 
-// Delete removes name's value.
+// Delete removes name's value unless deleteErr is set.
 func (k *fakeKeychain) Delete(name string) error {
+	if k.deleteErr != nil {
+		return k.deleteErr
+	}
 	delete(k.values, name)
 	return nil
 }

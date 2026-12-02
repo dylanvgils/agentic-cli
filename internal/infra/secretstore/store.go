@@ -3,18 +3,12 @@ package secretstore
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
-	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
-	"strings"
 	"time"
 
-	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 )
 
@@ -77,15 +71,11 @@ func New(agenticHome string, keychain Keychain) *Store {
 
 // Set stores value under name, in the keychain unless opts.File is set or the keychain fails, and returns its entry.
 func (s *Store) Set(name string, value []byte, opts SetOptions) (Entry, error) {
-	if err := CheckName(name); err != nil {
-		return Entry{}, err
-	}
-	trimmed, err := checkValue(value)
+	trimmed, err := checkSecret(name, value)
 	if err != nil {
 		return Entry{}, err
 	}
-
-	index, err := s.loadIndex()
+	idx, err := s.loadIndex()
 	if err != nil {
 		return Entry{}, err
 	}
@@ -94,13 +84,7 @@ func (s *Store) Set(name string, value []byte, opts SetOptions) (Entry, error) {
 	if err != nil {
 		return Entry{}, err
 	}
-
-	// Drop a value left in the other backend by an earlier Set; the new one is stored already
-	if old, ok := find(index, name); ok && old.Backend != backend {
-		if err := s.backend(old.Backend).Delete(name); err != nil {
-			logging.Warnf("could not remove the old %s copy of secret %s: %v", old.Backend, name, err)
-		}
-	}
+	s.dropOldCopy(idx, name, backend)
 
 	entry := Entry{
 		Name:    name,
@@ -108,9 +92,7 @@ func (s *Store) Set(name string, value []byte, opts SetOptions) (Entry, error) {
 		Updated: time.Now().UTC().Truncate(time.Second),
 		Expires: opts.Expires,
 	}
-	index = slices.DeleteFunc(index, func(e Entry) bool { return e.Name == name })
-	index = append(index, entry)
-	if err := s.saveIndex(index); err != nil {
+	if err := s.saveIndex(idx.put(entry)); err != nil {
 		return Entry{}, err
 	}
 	return entry, nil
@@ -118,11 +100,11 @@ func (s *Store) Set(name string, value []byte, opts SetOptions) (Entry, error) {
 
 // Lookup returns name's entry, and whether the store holds it.
 func (s *Store) Lookup(name string) (Entry, bool, error) {
-	index, err := s.loadIndex()
+	idx, err := s.loadIndex()
 	if err != nil {
 		return Entry{}, false, err
 	}
-	entry, ok := find(index, name)
+	entry, ok := idx.find(name)
 	return entry, ok, nil
 }
 
@@ -145,11 +127,11 @@ func (s *Store) Get(name string) ([]byte, Entry, error) {
 
 // Remove deletes name's value and entry; ErrNotFound when the store doesn't hold it.
 func (s *Store) Remove(name string) error {
-	index, err := s.loadIndex()
+	idx, err := s.loadIndex()
 	if err != nil {
 		return err
 	}
-	entry, ok := find(index, name)
+	entry, ok := idx.find(name)
 	if !ok {
 		return fmt.Errorf("%w: %s", ErrNotFound, name)
 	}
@@ -157,18 +139,12 @@ func (s *Store) Remove(name string) error {
 	if err := s.backend(entry.Backend).Delete(name); err != nil {
 		return fmt.Errorf("remove secret %s from %s: %w", name, entry.Backend, err)
 	}
-	index = slices.DeleteFunc(index, func(e Entry) bool { return e.Name == name })
-	return s.saveIndex(index)
+	return s.saveIndex(idx.without(name))
 }
 
 // List returns every entry, sorted by name.
 func (s *Store) List() ([]Entry, error) {
-	index, err := s.loadIndex()
-	if err != nil {
-		return nil, err
-	}
-	slices.SortFunc(index, func(a, b Entry) int { return strings.Compare(a.Name, b.Name) })
-	return index, nil
+	return s.loadIndex()
 }
 
 // write stores value in the keychain, or in a file when forced or the keychain fails, and returns where it went.
@@ -187,6 +163,17 @@ func (s *Store) write(name string, value []byte, forceFile bool) (Backend, error
 	return BackendFile, nil
 }
 
+// dropOldCopy removes the value an earlier Set left in another backend, warning on failure: the new one is stored already.
+func (s *Store) dropOldCopy(idx index, name string, backend Backend) {
+	old, ok := idx.find(name)
+	if !ok || old.Backend == backend {
+		return
+	}
+	if err := s.backend(old.Backend).Delete(name); err != nil {
+		logging.Warnf("could not remove the old %s copy of secret %s: %v", old.Backend, name, err)
+	}
+}
+
 // backend returns the backend holding values stored with b.
 func (s *Store) backend(b Backend) Keychain {
 	if b == BackendKeychain {
@@ -195,49 +182,20 @@ func (s *Store) backend(b Backend) Keychain {
 	return s.file
 }
 
-// loadIndex reads the index; a missing one is empty.
-func (s *Store) loadIndex() ([]Entry, error) {
-	data, err := os.ReadFile(s.indexPath())
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("read secret index: %w", err)
-	}
-
-	var index []Entry
-	if err := json.Unmarshal(data, &index); err != nil {
-		return nil, fmt.Errorf("parse secret index %s: %w", s.indexPath(), err)
-	}
-	return index, nil
-}
-
-// saveIndex writes index atomically.
-func (s *Store) saveIndex(index []Entry) error {
-	data, err := json.MarshalIndent(index, "", "  ")
-	if err != nil {
-		return fmt.Errorf("encode secret index: %w", err)
-	}
-	if err := hostfs.Private.MkdirAll(s.dir); err != nil {
-		return fmt.Errorf("create secret store: %w", err)
-	}
-	if err := hostfs.Private.ReplaceFile(s.indexPath(), data); err != nil {
-		return fmt.Errorf("write secret index: %w", err)
-	}
-	return nil
-}
-
-// indexPath returns the index file's path.
-func (s *Store) indexPath() string {
-	return filepath.Join(s.dir, indexFile)
-}
-
 // CheckName refuses a name that isn't lowercase letters, digits, - and _, starting with a letter or digit.
 func CheckName(name string) error {
 	if !validName.MatchString(name) {
 		return fmt.Errorf("invalid secret name %q: use up to 63 lowercase letters, digits, - and _, starting with a letter or digit", name)
 	}
 	return nil
+}
+
+// checkSecret checks name and value, and returns value trimmed.
+func checkSecret(name string, value []byte) ([]byte, error) {
+	if err := CheckName(name); err != nil {
+		return nil, err
+	}
+	return checkValue(value)
 }
 
 // checkValue trims value and refuses an empty, oversized or multi-line one.
@@ -256,13 +214,4 @@ func checkValue(value []byte) ([]byte, error) {
 		}
 	}
 	return trimmed, nil
-}
-
-// find returns name's entry in index.
-func find(index []Entry, name string) (Entry, bool) {
-	i := slices.IndexFunc(index, func(e Entry) bool { return e.Name == name })
-	if i < 0 {
-		return Entry{}, false
-	}
-	return index[i], true
 }
