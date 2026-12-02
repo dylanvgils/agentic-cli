@@ -6,11 +6,13 @@ import (
 	"os"
 
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore"
+	"github.com/dylanvgils/agentic-cli/internal/network/credentials"
 )
 
-// tokenSecret is the stored secret aqua uses as its GitHub token.
-const tokenSecret = "aqua"
+// tokenSpec is the secret aqua uses as its GitHub token.
+const tokenSpec = "store:aqua"
 
 // Service runs aqua in a throwaway container to search packages and find updates.
 type Service struct {
@@ -50,13 +52,15 @@ func (s *Service) githubToken() (string, error) {
 		return token, nil
 	}
 
-	value, entry, err := s.secrets.Get(tokenSecret)
+	token, notice, err := credentials.ResolveSecret(tokenSpec, s.secrets)
 	if errors.Is(err, secretstore.ErrNotFound) {
 		return "", nil
 	}
 	if err != nil {
 		return "", err
 	}
-	entry.WarnExpiry()
-	return string(value), nil
+	if notice != "" {
+		logging.Warn(notice)
+	}
+	return token, nil
 }

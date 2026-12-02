@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
+	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -68,11 +68,12 @@ func Test_fileSource_Resolve(t *testing.T) {
 		source := fileSource{path: writeSecret(t, "test-secret\n")}
 
 		// Act
-		data, err := source.Resolve()
+		data, notice, err := source.Resolve()
 
 		// Assert
 		require.NoError(t, err)
 		assert.Equal(t, "test-secret\n", string(data))
+		assert.Empty(t, notice)
 	})
 
 	for _, tc := range []struct {
@@ -82,14 +83,14 @@ func Test_fileSource_Resolve(t *testing.T) {
 	}{
 		{name: "missing file is an error", path: func(t *testing.T) string { return filepath.Join(t.TempDir(), "missing") }, wantErr: "read secret"},
 		{name: "directory is rejected", path: func(t *testing.T) string { return t.TempDir() }, wantErr: "not a regular file"},
-		{name: "oversized file is rejected", path: func(t *testing.T) string { return writeSecret(t, strings.Repeat("a", maxSecretSize+1)) }, wantErr: "larger than"},
+		{name: "oversized file is rejected", path: func(t *testing.T) string { return writeSecret(t, strings.Repeat("a", secretstore.MaxValueSize+1)) }, wantErr: "larger than"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			source := fileSource{path: tc.path(t)}
 
 			// Act
-			_, err := source.Resolve()
+			_, _, err := source.Resolve()
 
 			// Assert
 			assert.ErrorContains(t, err, tc.wantErr)
@@ -103,25 +104,25 @@ func Test_storeSource_Resolve(t *testing.T) {
 		source := storeSource{name: "github", secrets: fakeStore{"github": "test-secret"}}
 
 		// Act
-		data, err := source.Resolve()
+		data, notice, err := source.Resolve()
 
 		// Assert
 		require.NoError(t, err)
 		assert.Equal(t, "test-secret", string(data))
+		assert.Empty(t, notice)
 	})
 
-	t.Run("warns when the secret has expired", func(t *testing.T) {
+	t.Run("returns a notice when the secret has expired", func(t *testing.T) {
 		// Arrange
 		store := fakeStore{"github": "test-secret", expiredKey: "github"}
 		source := storeSource{name: "github", secrets: store}
-		stderr := iostreamstest.StubErr(t)
 
 		// Act
-		_, err := source.Resolve()
+		_, notice, err := source.Resolve()
 
 		// Assert
 		require.NoError(t, err)
-		assert.Equal(t, "agentic: warning: secret github expired on 2020-01-01; replace it with: agentic secret set github\n", stderr.String())
+		assert.Equal(t, "secret github expired on 2020-01-01; replace it with: agentic secret set github", notice)
 	})
 
 	t.Run("passes a store error on", func(t *testing.T) {
@@ -129,7 +130,7 @@ func Test_storeSource_Resolve(t *testing.T) {
 		source := storeSource{name: "github", secrets: fakeStore{}}
 
 		// Act
-		_, err := source.Resolve()
+		_, _, err := source.Resolve()
 
 		// Assert
 		require.EqualError(t, err, "secret not found: github")

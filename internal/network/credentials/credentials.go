@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore"
 	"github.com/dylanvgils/agentic-cli/internal/network/proxy"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
@@ -35,6 +36,8 @@ type Resolved struct {
 	Source string
 	// Path is the host file the secret was read from, empty for non-file sources
 	Path string
+	// Notice is a warning for the user about the secret, e.g. that it expires soon; empty when there is none
+	Notice string
 }
 
 // Resolve checks entries and reads their secrets.
@@ -61,6 +64,13 @@ func Resolve(entries []agenticrc.Credential, secrets Store) ([]Resolved, error) 
 		return nil, fmt.Errorf("credentials: %w", err)
 	}
 	return resolved, nil
+}
+
+// ResolveSecret reads the secret spec names, a store:<name> or a file path, from secrets or the host, and returns it with
+// a notice for the user, e.g. that it expires soon.
+func ResolveSecret(spec string, secrets Store) (string, string, error) {
+	_, secret, notice, err := resolver{secrets: secrets}.readEntrySecret(spec)
+	return secret, notice, err
 }
 
 // Check validates entries without reading any secret: known presets and env names a tool can send the placeholder in. It
@@ -117,7 +127,7 @@ func (res resolver) resolveEntry(entry agenticrc.Credential) (Resolved, error) {
 		return Resolved{}, err
 	}
 
-	source, secret, err := res.readEntrySecret(entry.Secret)
+	source, secret, notice, err := res.readEntrySecret(entry.Secret)
 	if err != nil {
 		return Resolved{}, err
 	}
@@ -131,6 +141,7 @@ func (res resolver) resolveEntry(entry agenticrc.Credential) (Resolved, error) {
 		Secret:  secret,
 		Source:  source.String(),
 		Path:    sourcePath(source),
+		Notice:  notice,
 	}
 	if err := proxy.ValidateCredential(validationCredential(r, 0)); err != nil {
 		return Resolved{}, err
@@ -210,38 +221,31 @@ func validationCredential(r Resolved, i int) proxy.Credential {
 	return proxy.Credential{Hosts: r.Hosts, Headers: r.Headers, Placeholder: fmt.Sprintf("agentic-validate-%08d", i), Secret: r.Secret}
 }
 
-// readEntrySecret parses spec and reads its secret.
-func (res resolver) readEntrySecret(spec string) (SecretSource, string, error) {
+// readEntrySecret parses spec and reads its secret and notice.
+func (res resolver) readEntrySecret(spec string) (SecretSource, string, string, error) {
 	source, err := res.parseSource(spec)
 	if err != nil {
-		return nil, "", err
+		return nil, "", "", err
 	}
-	secret, err := readSecret(source)
+	secret, notice, err := readSecret(source)
 	if err != nil {
-		return nil, "", err
+		return nil, "", "", err
 	}
-	return source, secret, nil
+	return source, secret, notice, nil
 }
 
-// readSecret resolves source and trims surrounding whitespace, rejecting empty or multi-line values.
-func readSecret(source SecretSource) (string, error) {
-	data, err := source.Resolve()
+// readSecret resolves source and checks its value, returning it trimmed with source's notice.
+func readSecret(source SecretSource) (string, string, error) {
+	data, notice, err := source.Resolve()
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 
-	secret := strings.TrimSpace(string(data))
-	if secret == "" {
-		return "", fmt.Errorf("secret %s is empty", source)
+	secret, err := secretstore.CheckValue(source.String(), data)
+	if err != nil {
+		return "", "", err
 	}
-
-	// A single-line token is all a header can carry; this also refuses key files and other multi-line secrets
-	for _, c := range secret {
-		if c < 0x20 || c == 0x7f {
-			return "", fmt.Errorf("secret %s contains line breaks or control characters", source)
-		}
-	}
-	return secret, nil
+	return string(secret), notice, nil
 }
 
 // sourcePath returns source's host file, empty for other sources.

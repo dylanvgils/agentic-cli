@@ -18,7 +18,7 @@ func Test_fileSource_Resolve_fifo(t *testing.T) {
 	source := fileSource{path: path}
 
 	// Act
-	_, err := source.Resolve()
+	_, _, err := source.Resolve()
 
 	// Assert
 	assert.ErrorContains(t, err, "not a regular file")

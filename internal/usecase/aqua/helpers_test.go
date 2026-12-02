@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
@@ -53,10 +54,11 @@ func (f *fakeDocker) AquaDescribe(token, config string, packages []string) (stri
 	return f.aquaDescribe(config, packages)
 }
 
-// fakeSecrets is an in-memory Secrets of name to value; err fails every Get.
+// fakeSecrets is an in-memory Secrets of name to value, each expiring on expires; err fails every Get.
 type fakeSecrets struct {
-	values map[string]string
-	err    error
+	values  map[string]string
+	expires time.Time
+	err     error
 }
 
 func (f fakeSecrets) Get(name string) ([]byte, secretstore.Entry, error) {
@@ -67,7 +69,7 @@ func (f fakeSecrets) Get(name string) ([]byte, secretstore.Entry, error) {
 	if !ok {
 		return nil, secretstore.Entry{}, secretstore.ErrNotFound
 	}
-	return []byte(value), secretstore.Entry{Name: name}, nil
+	return []byte(value), secretstore.Entry{Name: name, Expires: f.expires}, nil
 }
 
 // writeRC writes content as dir's .agenticrc.toml and returns its path.

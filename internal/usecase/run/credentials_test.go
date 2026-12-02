@@ -352,6 +352,18 @@ func Test_checkCredentialPaths(t *testing.T) {
 	})
 }
 
+func Test_warnNotices(t *testing.T) {
+	// Arrange
+	stderr := iostreamstest.StubErr(t)
+	creds := []credentials.Resolved{{Notice: "secret github expires on 2027-03-01"}, {}}
+
+	// Act
+	warnNotices(creds)
+
+	// Assert
+	assert.Equal(t, "agentic: warning: secret github expires on 2027-03-01\n", stderr.String())
+}
+
 func Test_checkProxyTrust(t *testing.T) {
 	target := Target{ToolName: "claude", ImageName: "agentic-claude"}
 

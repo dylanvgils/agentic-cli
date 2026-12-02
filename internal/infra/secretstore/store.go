@@ -241,22 +241,23 @@ func checkSecret(name string, value []byte) ([]byte, error) {
 	if err := CheckName(name); err != nil {
 		return nil, err
 	}
-	return checkValue(value)
+	return CheckValue(name, value)
 }
 
-// checkValue trims value and refuses an empty, oversized or multi-line one.
-func checkValue(value []byte) ([]byte, error) {
+// CheckValue trims value and refuses an empty, oversized or multi-line one; errors name the secret by source. A
+// single-line token is all a header can carry, so this also refuses key files and other multi-line secrets.
+func CheckValue(source string, value []byte) ([]byte, error) {
 	if len(value) > MaxValueSize {
-		return nil, fmt.Errorf("secret is larger than %d bytes", MaxValueSize)
+		return nil, fmt.Errorf("secret %s is larger than %d bytes", source, MaxValueSize)
 	}
 
 	trimmed := bytes.TrimSpace(value)
 	if len(trimmed) == 0 {
-		return nil, fmt.Errorf("secret is empty")
+		return nil, fmt.Errorf("secret %s is empty", source)
 	}
 	for _, c := range trimmed {
 		if c < 0x20 || c == 0x7f {
-			return nil, fmt.Errorf("secret contains line breaks or control characters")
+			return nil, fmt.Errorf("secret %s contains line breaks or control characters", source)
 		}
 	}
 	return trimmed, nil

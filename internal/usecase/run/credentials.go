@@ -178,3 +178,12 @@ func describeInjection(creds []credentials.Resolved) string {
 	}
 	return strings.Join(parts, "; ")
 }
+
+// warnNotices warns with each credential's secret notice, e.g. that it expires soon.
+func warnNotices(creds []credentials.Resolved) {
+	for _, cred := range creds {
+		if cred.Notice != "" {
+			logging.Warn(cred.Notice)
+		}
+	}
+}

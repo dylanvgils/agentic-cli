@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -87,9 +88,12 @@ func TestResolve(t *testing.T) {
 		assert.Equal(t, sandbox.PlaceholderFormat("test-format"), resolved[0].Format)
 	})
 
-	t.Run("reads a store secret", func(t *testing.T) {
+	t.Run("reads a store secret with its notice", func(t *testing.T) {
+		// Arrange
+		store := fakeStore{"github": "test-secret", expiredKey: "github"}
+
 		// Act
-		resolved, err := Resolve([]agenticrc.Credential{{Preset: "example", Secret: "store:github"}}, fakeStore{"github": "test-secret"})
+		resolved, err := Resolve([]agenticrc.Credential{{Preset: "example", Secret: "store:github"}}, store)
 
 		// Assert
 		require.NoError(t, err)
@@ -97,6 +101,7 @@ func TestResolve(t *testing.T) {
 		assert.Equal(t, "test-secret", resolved[0].Secret)
 		assert.Equal(t, "store:github", resolved[0].Source)
 		assert.Empty(t, resolved[0].Path)
+		assert.Equal(t, "secret github expired on 2020-01-01; replace it with: agentic secret set github", resolved[0].Notice)
 	})
 
 	t.Run("no entries resolve to nothing", func(t *testing.T) {
@@ -298,13 +303,53 @@ func TestHosts(t *testing.T) {
 	})
 }
 
+func TestResolveSecret(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		spec       func(t *testing.T) string
+		wantNotice string
+	}{
+		{
+			name:       "reads a store secret with its expiry notice",
+			spec:       func(*testing.T) string { return "store:github" },
+			wantNotice: "secret github expired on 2020-01-01; replace it with: agentic secret set github",
+		},
+		{
+			name: "reads a file without a notice",
+			spec: func(t *testing.T) string { return writeSecret(t, "test-secret\n") },
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			spec := tc.spec(t)
+			store := fakeStore{"github": "test-secret", expiredKey: "github"}
+
+			// Act
+			secret, notice, err := ResolveSecret(spec, store)
+
+			// Assert
+			require.NoError(t, err)
+			assert.Equal(t, "test-secret", secret)
+			assert.Equal(t, tc.wantNotice, notice)
+		})
+	}
+
+	t.Run("passes a store error on", func(t *testing.T) {
+		// Act
+		_, _, err := ResolveSecret("store:aqua", fakeStore{})
+
+		// Assert
+		require.ErrorIs(t, err, secretstore.ErrNotFound)
+	})
+}
+
 func Test_resolver_readEntrySecret(t *testing.T) {
 	t.Run("reads the secret from its source", func(t *testing.T) {
 		// Arrange
 		path := writeSecret(t, "test-secret\n")
 
 		// Act
-		source, secret, err := resolver{}.readEntrySecret(path)
+		source, secret, _, err := resolver{}.readEntrySecret(path)
 
 		// Assert
 		require.NoError(t, err)
@@ -314,7 +359,7 @@ func Test_resolver_readEntrySecret(t *testing.T) {
 
 	t.Run("refuses an unsupported source", func(t *testing.T) {
 		// Act
-		_, _, err := resolver{}.readEntrySecret("keychain:example")
+		_, _, _, err := resolver{}.readEntrySecret("keychain:example")
 
 		// Assert
 		assert.EqualError(t, err, `unsupported secret source "keychain:"`)

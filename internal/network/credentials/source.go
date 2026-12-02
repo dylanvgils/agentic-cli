@@ -7,12 +7,10 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore"
 )
-
-// maxSecretSize caps how much of a secret file is read; real tokens are far smaller.
-const maxSecretSize = 64 * 1024
 
 // sourceScheme matches a "scheme:" prefix of two or more characters, so Windows drive letters are not schemes.
 var sourceScheme = regexp.MustCompile(`^([a-zA-Z][a-zA-Z0-9+.-]+):`)
@@ -24,7 +22,8 @@ type Store interface {
 
 // SecretSource yields a secret's raw value.
 type SecretSource interface {
-	Resolve() ([]byte, error)
+	// Resolve returns the raw value and a notice to show the user, e.g. that it expires soon; empty when there is none
+	Resolve() ([]byte, string, error)
 	// String describes the source for display; it never contains the secret
 	String() string
 }
@@ -34,37 +33,37 @@ type fileSource struct {
 	path string
 }
 
-// Resolve reads the file, refusing anything but a regular file of at most maxSecretSize bytes.
-func (s fileSource) Resolve() ([]byte, error) {
+// Resolve reads the file, refusing anything but a regular file of at most secretstore.MaxValueSize bytes.
+func (s fileSource) Resolve() ([]byte, string, error) {
 	// Check before opening: opening a FIFO blocks until a writer appears
 	info, err := os.Stat(s.path)
 	if err != nil {
-		return nil, fmt.Errorf("read secret: %w", err)
+		return nil, "", fmt.Errorf("read secret: %w", err)
 	}
 	if err := checkRegular(info); err != nil {
-		return nil, fmt.Errorf("read secret %s: %w", s.path, err)
+		return nil, "", fmt.Errorf("read secret %s: %w", s.path, err)
 	}
 
 	file, err := os.Open(s.path)
 	if err != nil {
-		return nil, fmt.Errorf("read secret: %w", err)
+		return nil, "", fmt.Errorf("read secret: %w", err)
 	}
 	defer func() { _ = file.Close() }()
 
 	// Check again in case the path was swapped after the first check
 	info, err = file.Stat()
 	if err != nil {
-		return nil, fmt.Errorf("read secret %s: %w", s.path, err)
+		return nil, "", fmt.Errorf("read secret %s: %w", s.path, err)
 	}
 	if err := checkRegular(info); err != nil {
-		return nil, fmt.Errorf("read secret %s: %w", s.path, err)
+		return nil, "", fmt.Errorf("read secret %s: %w", s.path, err)
 	}
 
 	data, err := readLimited(file)
 	if err != nil {
-		return nil, fmt.Errorf("read secret %s: %w", s.path, err)
+		return nil, "", fmt.Errorf("read secret %s: %w", s.path, err)
 	}
-	return data, nil
+	return data, "", nil
 }
 
 // String returns the file path.
@@ -78,14 +77,13 @@ type storeSource struct {
 	secrets Store
 }
 
-// Resolve returns the stored value, warning when it expires soon.
-func (s storeSource) Resolve() ([]byte, error) {
+// Resolve returns the stored value, with a notice when it has expired or expires soon.
+func (s storeSource) Resolve() ([]byte, string, error) {
 	value, entry, err := s.secrets.Get(s.name)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	entry.WarnExpiry()
-	return value, nil
+	return value, entry.ExpiryNotice(time.Now()), nil
 }
 
 // String returns the store reference.
@@ -149,14 +147,14 @@ func checkRegular(info os.FileInfo) error {
 	return nil
 }
 
-// readLimited reads file, failing if it holds more than maxSecretSize bytes.
+// readLimited reads file, failing if it holds more than secretstore.MaxValueSize bytes.
 func readLimited(file *os.File) ([]byte, error) {
-	data, err := io.ReadAll(io.LimitReader(file, maxSecretSize+1))
+	data, err := io.ReadAll(io.LimitReader(file, secretstore.MaxValueSize+1))
 	if err != nil {
 		return nil, err
 	}
-	if len(data) > maxSecretSize {
-		return nil, fmt.Errorf("larger than %d bytes", maxSecretSize)
+	if len(data) > secretstore.MaxValueSize {
+		return nil, fmt.Errorf("larger than %d bytes", secretstore.MaxValueSize)
 	}
 	return data, nil
 }

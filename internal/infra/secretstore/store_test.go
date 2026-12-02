@@ -119,7 +119,7 @@ func TestStore_Set(t *testing.T) {
 		_, err := store.Set("github", []byte(" \n"), SetOptions{})
 
 		// Assert
-		require.EqualError(t, err, "secret is empty")
+		require.EqualError(t, err, "secret github is empty")
 	})
 }
 
@@ -427,7 +427,7 @@ func Test_checkSecret(t *testing.T) {
 	}
 }
 
-func Test_checkValue(t *testing.T) {
+func TestCheckValue(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		value   []byte
@@ -442,22 +442,22 @@ func Test_checkValue(t *testing.T) {
 		{
 			name:    "refuses an empty value",
 			value:   []byte(" \n"),
-			wantErr: "secret is empty",
+			wantErr: "secret github is empty",
 		},
 		{
 			name:    "refuses a multi-line value",
 			value:   []byte("line-one\nline-two"),
-			wantErr: "secret contains line breaks or control characters",
+			wantErr: "secret github contains line breaks or control characters",
 		},
 		{
 			name:    "refuses an oversized value",
 			value:   []byte(strings.Repeat("a", MaxValueSize+1)),
-			wantErr: "secret is larger than 65536 bytes",
+			wantErr: "secret github is larger than 65536 bytes",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			got, err := checkValue(tc.value)
+			got, err := CheckValue("github", tc.value)
 
 			// Assert
 			if tc.wantErr != "" {
