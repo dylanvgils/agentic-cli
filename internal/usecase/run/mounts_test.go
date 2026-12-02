@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
+	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -176,38 +177,60 @@ func Test_mountSet_checkSymlinks(t *testing.T) {
 
 func Test_mountSet_checkConfigNotMounted(t *testing.T) {
 	toolHome := t.TempDir()
+	store := secretstore.Dir(toolHome)
+	require.NoError(t, os.Mkdir(store, 0o700))
 
-	t.Run("mounts beside agentic.json are accepted", func(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		spec    string
+		wantErr string
+	}{
+		{
+			name: "mount beside agentic.json and the store is accepted",
+			spec: "$TOOL_HOME/tools/claude/data:$CONTAINER_HOME/.claude",
+		},
+		{
+			name:    "mount containing agentic.json is refused",
+			spec:    "$TOOL_HOME:/agentic",
+			wantErr: "mount " + toolHome + " would expose " + agentichome.ConfigFile(toolHome) + " to the tool container; mount a path that doesn't overlap it",
+		},
+		{
+			name:    "mount of state.json itself is refused",
+			spec:    "$TOOL_HOME/state.json:/state.json",
+			wantErr: "mount " + agentichome.StateFile(toolHome) + " would expose " + agentichome.StateFile(toolHome) + " to the tool container; mount a path that doesn't overlap it",
+		},
+		{
+			name:    "mount inside the secret store is refused",
+			spec:    "$TOOL_HOME/secrets/github:/github",
+			wantErr: "mount " + filepath.Join(store, "github") + " would expose " + store + " to the tool container; mount a path that doesn't overlap it",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			mounts := mountSet{mounts: parseMounts(t, toolHome, tc.spec), toolHome: toolHome}
+
+			// Act
+			err := mounts.checkConfigNotMounted()
+
+			// Assert
+			if tc.wantErr == "" {
+				require.NoError(t, err)
+				return
+			}
+			require.EqualError(t, err, tc.wantErr)
+		})
+	}
+
+	t.Run("workspace mount of a cwd inside the secret store is refused", func(t *testing.T) {
 		// Arrange
-		mounts := mountSet{mounts: parseMounts(t, toolHome, "$TOOL_HOME/tools/claude/data:$CONTAINER_HOME/.claude"), toolHome: toolHome}
+		t.Chdir(store)
+		mounts := mountSet{mounts: parseMounts(t, toolHome, "$PWD:/workspace"), toolHome: toolHome}
 
 		// Act
 		err := mounts.checkConfigNotMounted()
 
 		// Assert
-		assert.NoError(t, err)
-	})
-
-	t.Run("mount containing agentic.json is refused", func(t *testing.T) {
-		// Arrange
-		mounts := mountSet{mounts: parseMounts(t, toolHome, "$TOOL_HOME:/agentic"), toolHome: toolHome}
-
-		// Act
-		err := mounts.checkConfigNotMounted()
-
-		// Assert
-		assert.EqualError(t, err, "mount "+toolHome+" would expose "+agentichome.ConfigFile(toolHome)+" to the tool container; mount a narrower path")
-	})
-
-	t.Run("mount of state.json itself is refused", func(t *testing.T) {
-		// Arrange
-		mounts := mountSet{mounts: parseMounts(t, toolHome, "$TOOL_HOME/state.json:/state.json"), toolHome: toolHome}
-
-		// Act
-		err := mounts.checkConfigNotMounted()
-
-		// Assert
-		assert.EqualError(t, err, "mount "+agentichome.StateFile(toolHome)+" would expose "+agentichome.StateFile(toolHome)+" to the tool container; mount a narrower path")
+		require.ErrorContains(t, err, " would expose "+store+" to the tool container")
 	})
 }
 

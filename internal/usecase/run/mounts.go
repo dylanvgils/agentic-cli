@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
+	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -47,7 +48,8 @@ func (m mountSet) hostPaths() []string {
 	return paths
 }
 
-// checkMounts refuses unresolvable mounts, mounts through a workspace symlink and mounts exposing agentic.json or state.json.
+// checkMounts refuses unresolvable mounts, mounts through a workspace symlink and mounts exposing agentic.json, state.json
+// or the secret store.
 func (m mountSet) checkMounts() error {
 	if err := m.checkResolvable(); err != nil {
 		return err
@@ -96,11 +98,20 @@ func (m mountSet) checkSymlinks() error {
 	return nil
 }
 
-// checkConfigNotMounted refuses any mount exposing agentic.json or state.json, so the agent can't change machine-wide settings, trust dirs or approve settings itself.
+// checkConfigNotMounted refuses any mount containing or inside agentic.json, state.json or the secret store, so the agent
+// can't change machine-wide settings, trust dirs, approve settings itself or read file-backed secrets. The $PWD workspace
+// mount makes this refuse a cwd inside them too.
 func (m mountSet) checkConfigNotMounted() error {
-	for _, file := range []string{agentichome.ConfigFile(m.toolHome), agentichome.StateFile(m.toolHome)} {
-		if root, ok := findRoot(file, m.hostPaths()); ok {
-			return fmt.Errorf("mount %s would expose %s to the tool container; mount a narrower path", root, file)
+	protected := []string{
+		agentichome.ConfigFile(m.toolHome),
+		agentichome.StateFile(m.toolHome),
+		secretstore.Dir(m.toolHome),
+	}
+	for _, path := range protected {
+		for _, root := range m.hostPaths() {
+			if within(path, root) || within(root, path) {
+				return fmt.Errorf("mount %s would expose %s to the tool container; mount a path that doesn't overlap it", root, path)
+			}
 		}
 	}
 	return nil
