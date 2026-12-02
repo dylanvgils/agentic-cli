@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
+	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -47,7 +48,8 @@ func (m mountSet) hostPaths() []string {
 	return paths
 }
 
-// checkMounts refuses unresolvable mounts, mounts through a workspace symlink and mounts exposing agentic.json or state.json.
+// checkMounts refuses unresolvable mounts, mounts through a workspace symlink and mounts exposing agentic.json, state.json
+// or the secret store.
 func (m mountSet) checkMounts() error {
 	if err := m.checkResolvable(); err != nil {
 		return err
@@ -55,7 +57,10 @@ func (m mountSet) checkMounts() error {
 	if err := m.checkSymlinks(); err != nil {
 		return err
 	}
-	return m.checkConfigNotMounted()
+	if err := m.checkConfigNotMounted(); err != nil {
+		return err
+	}
+	return m.checkSecretsNotMounted()
 }
 
 // checkResolvable refuses host paths agentic can't fully resolve or that lead into /proc, since the daemon may follow links there the other checks can't see, e.g. /proc/1/root.
@@ -102,6 +107,26 @@ func (m mountSet) checkConfigNotMounted() error {
 		if root, ok := findRoot(file, m.hostPaths()); ok {
 			return fmt.Errorf("mount %s would expose %s to the tool container; mount a narrower path", root, file)
 		}
+	}
+	return nil
+}
+
+// checkSecretsNotMounted refuses a mount containing or inside the secret store, and a cwd inside it, so the agent can't
+// read file-backed secrets or change the index.
+func (m mountSet) checkSecretsNotMounted() error {
+	store := secretstore.Dir(m.toolHome)
+	for _, root := range m.hostPaths() {
+		if within(store, root) || within(root, store) {
+			return fmt.Errorf("mount %s would expose secret store %s to the tool container; mount a path outside it", root, store)
+		}
+	}
+
+	cwd, err := os.Getwd()
+	if err != nil {
+		return err
+	}
+	if within(cwd, store) {
+		return fmt.Errorf("current directory %s is inside secret store %s; run agentic from another directory", cwd, store)
 	}
 	return nil
 }

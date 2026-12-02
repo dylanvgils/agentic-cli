@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
+	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -208,6 +209,63 @@ func Test_mountSet_checkConfigNotMounted(t *testing.T) {
 
 		// Assert
 		assert.EqualError(t, err, "mount "+agentichome.StateFile(toolHome)+" would expose "+agentichome.StateFile(toolHome)+" to the tool container; mount a narrower path")
+	})
+}
+
+func Test_mountSet_checkSecretsNotMounted(t *testing.T) {
+	toolHome := t.TempDir()
+	store := secretstore.Dir(toolHome)
+
+	for _, tc := range []struct {
+		name    string
+		spec    string
+		wantErr string
+	}{
+		{
+			name: "mount beside the store is accepted",
+			spec: "$TOOL_HOME/tools/claude/data:$CONTAINER_HOME/.claude",
+		},
+		{
+			name:    "mount containing the store is refused",
+			spec:    "$TOOL_HOME:/agentic",
+			wantErr: "mount " + toolHome + " would expose secret store " + store + " to the tool container; mount a path outside it",
+		},
+		{
+			name:    "mount inside the store is refused",
+			spec:    "$TOOL_HOME/secrets/github:/github",
+			wantErr: "mount " + filepath.Join(store, "github") + " would expose secret store " + store + " to the tool container; mount a path outside it",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			mounts := mountSet{mounts: parseMounts(t, toolHome, tc.spec), toolHome: toolHome}
+
+			// Act
+			err := mounts.checkSecretsNotMounted()
+
+			// Assert
+			if tc.wantErr == "" {
+				require.NoError(t, err)
+				return
+			}
+			require.EqualError(t, err, tc.wantErr)
+		})
+	}
+
+	t.Run("cwd inside the store is refused", func(t *testing.T) {
+		// Arrange
+		home := t.TempDir()
+		dir := secretstore.Dir(home)
+		require.NoError(t, os.Mkdir(dir, 0o700))
+		t.Chdir(dir)
+		cwd, err := os.Getwd()
+		require.NoError(t, err)
+
+		// Act
+		err = mountSet{toolHome: home}.checkSecretsNotMounted()
+
+		// Assert
+		require.EqualError(t, err, "current directory "+cwd+" is inside secret store "+dir+"; run agentic from another directory")
 	})
 }
 

@@ -67,7 +67,7 @@ func New(agenticHome string) *Store {
 
 // newStore returns the store in agenticHome over keychain.
 func newStore(agenticHome string, keychain backend) *Store {
-	dir := filepath.Join(agenticHome, storeDir)
+	dir := Dir(agenticHome)
 	return &Store{
 		dir:      dir,
 		keychain: keychain,
@@ -215,6 +215,11 @@ func (s *Store) backendFor(b Backend) backend {
 		return s.keychain
 	}
 	return s.file
+}
+
+// Dir returns the store's dir in agenticHome.
+func Dir(agenticHome string) string {
+	return filepath.Join(agenticHome, storeDir)
 }
 
 // CheckName refuses a name that isn't lowercase letters, digits, - and _, starting with a letter or digit.
