@@ -21,31 +21,50 @@ func TestFileBackend_Set(t *testing.T) {
 	info, err := os.Stat(file.path("github"))
 	require.NoError(t, err)
 	assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+	data, err := os.ReadFile(file.path("github"))
+	require.NoError(t, err)
+	assert.Equal(t, []byte("test-secret"), data)
+}
+
+func TestFileBackend_Get(t *testing.T) {
+	// Arrange
+	file := fileBackend{dir: t.TempDir()}
+	require.NoError(t, os.WriteFile(file.path("github"), []byte("test-secret"), 0o600))
+
+	// Act
 	value, err := file.Get("github")
+
+	// Assert
 	require.NoError(t, err)
 	assert.Equal(t, []byte("test-secret"), value)
 }
 
 func TestFileBackend_Delete(t *testing.T) {
-	file := fileBackend{dir: t.TempDir()}
+	for _, tc := range []struct {
+		name   string
+		exists bool
+	}{
+		{
+			name:   "removes the file",
+			exists: true,
+		},
+		{
+			name: "succeeds for a missing file",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			file := fileBackend{dir: t.TempDir()}
+			if tc.exists {
+				require.NoError(t, os.WriteFile(file.path("github"), []byte("test-secret"), 0o600))
+			}
 
-	t.Run("removes the file", func(t *testing.T) {
-		// Arrange
-		require.NoError(t, file.Set("github", []byte("test-secret")))
+			// Act
+			err := file.Delete("github")
 
-		// Act
-		err := file.Delete("github")
-
-		// Assert
-		require.NoError(t, err)
-		assert.NoFileExists(t, file.path("github"))
-	})
-
-	t.Run("succeeds for a missing file", func(t *testing.T) {
-		// Act
-		err := file.Delete("missing")
-
-		// Assert
-		require.NoError(t, err)
-	})
+			// Assert
+			require.NoError(t, err)
+			assert.NoFileExists(t, file.path("github"))
+		})
+	}
 }

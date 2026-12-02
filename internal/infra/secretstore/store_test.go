@@ -12,50 +12,56 @@ import (
 )
 
 func TestStore_Set(t *testing.T) {
-	t.Run("stores in the keychain", func(t *testing.T) {
-		// Arrange
-		store, keychain := newTestStore(t)
-		expires := time.Date(2027, 3, 1, 0, 0, 0, 0, time.UTC)
+	expires := time.Date(2027, 3, 1, 0, 0, 0, 0, time.UTC)
 
-		// Act
-		entry, err := store.Set("github", []byte("test-secret"), SetOptions{Expires: expires})
+	for _, tc := range []struct {
+		name        string
+		opts        SetOptions
+		setErr      error
+		wantBackend Backend
+		wantWarning bool
+	}{
+		{
+			name:        "stores in the keychain",
+			opts:        SetOptions{Expires: expires},
+			wantBackend: BackendKeychain,
+		},
+		{
+			name:        "stores in a file with --file",
+			opts:        SetOptions{File: true, Expires: expires},
+			wantBackend: BackendFile,
+		},
+		{
+			name:        "falls back to a file with a warning when the keychain fails",
+			opts:        SetOptions{Expires: expires},
+			setErr:      errors.New("no secret service"),
+			wantBackend: BackendFile,
+			wantWarning: true,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			store, keychain := newTestStore(t)
+			keychain.setErr = tc.setErr
+			stderr := iostreamstest.StubErr(t)
 
-		// Assert
-		require.NoError(t, err)
-		assert.Equal(t, BackendKeychain, entry.Backend)
-		assert.Equal(t, expires, entry.Expires)
-		assert.Equal(t, []byte("test-secret"), keychain.values["github"])
-		assert.NoFileExists(t, store.file.path("github"))
-	})
+			// Act
+			entry, err := store.Set("github", []byte("test-secret"), tc.opts)
 
-	t.Run("stores in a file with --file", func(t *testing.T) {
-		// Arrange
-		store, keychain := newTestStore(t)
-
-		// Act
-		entry, err := store.Set("aqua", []byte("test-secret"), SetOptions{File: true})
-
-		// Assert
-		require.NoError(t, err)
-		assert.Equal(t, BackendFile, entry.Backend)
-		assert.Empty(t, keychain.values)
-		assert.FileExists(t, store.file.path("aqua"))
-	})
-
-	t.Run("falls back to a file with a warning when the keychain fails", func(t *testing.T) {
-		// Arrange
-		store, keychain := newTestStore(t)
-		keychain.setErr = errors.New("no secret service")
-		stderr := iostreamstest.StubErr(t)
-
-		// Act
-		entry, err := store.Set("github", []byte("test-secret"), SetOptions{})
-
-		// Assert
-		require.NoError(t, err)
-		assert.Equal(t, BackendFile, entry.Backend)
-		assert.Contains(t, stderr.String(), "keychain unavailable (no secret service); storing secret github unencrypted in "+store.file.path("github"))
-	})
+			// Assert
+			require.NoError(t, err)
+			assert.Equal(t, tc.wantBackend, entry.Backend)
+			assert.Equal(t, expires, entry.Expires)
+			value, err := store.backend(tc.wantBackend).Get("github")
+			require.NoError(t, err)
+			assert.Equal(t, []byte("test-secret"), value)
+			wantStderr := ""
+			if tc.wantWarning {
+				wantStderr = "agentic: warning: keychain unavailable (no secret service); storing secret github unencrypted in " + store.file.path("github") + "\n"
+			}
+			assert.Equal(t, wantStderr, stderr.String())
+		})
+	}
 
 	t.Run("removes the value an earlier Set left in the other backend", func(t *testing.T) {
 		// Arrange
@@ -85,7 +91,7 @@ func TestStore_Set(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		assert.Equal(t, BackendFile, entry.Backend)
-		assert.Contains(t, stderr.String(), "could not remove the old keychain copy of secret github: keychain locked")
+		assert.Equal(t, "agentic: warning: could not remove the old keychain copy of secret github: keychain locked\n", stderr.String())
 	})
 
 	t.Run("refuses an invalid secret", func(t *testing.T) {
@@ -101,25 +107,34 @@ func TestStore_Set(t *testing.T) {
 }
 
 func TestStore_Get(t *testing.T) {
-	t.Run("returns the value from its backend", func(t *testing.T) {
-		// Arrange
-		store, _ := newTestStore(t)
-		_, err := store.Set("github", []byte("keychain-secret"), SetOptions{})
-		require.NoError(t, err)
-		_, err = store.Set("aqua", []byte("file-secret"), SetOptions{File: true})
-		require.NoError(t, err)
+	for _, tc := range []struct {
+		name string
+		opts SetOptions
+	}{
+		{
+			name: "returns the value from the keychain",
+			opts: SetOptions{},
+		},
+		{
+			name: "returns the value from a file",
+			opts: SetOptions{File: true},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			store, _ := newTestStore(t)
+			stored, err := store.Set("github", []byte("test-secret"), tc.opts)
+			require.NoError(t, err)
 
-		// Act
-		fromKeychain, _, keychainErr := store.Get("github")
-		fromFile, entry, fileErr := store.Get("aqua")
+			// Act
+			value, entry, err := store.Get("github")
 
-		// Assert
-		require.NoError(t, keychainErr)
-		require.NoError(t, fileErr)
-		assert.Equal(t, []byte("keychain-secret"), fromKeychain)
-		assert.Equal(t, []byte("file-secret"), fromFile)
-		assert.Equal(t, "aqua", entry.Name)
-	})
+			// Assert
+			require.NoError(t, err)
+			assert.Equal(t, []byte("test-secret"), value)
+			assert.Equal(t, stored, entry)
+		})
+	}
 
 	t.Run("refuses an unknown name with a hint", func(t *testing.T) {
 		// Arrange
@@ -149,45 +164,70 @@ func TestStore_Get(t *testing.T) {
 }
 
 func TestStore_Lookup(t *testing.T) {
-	// Arrange
-	store, _ := newTestStore(t)
-	_, err := store.Set("github", []byte("test-secret"), SetOptions{})
-	require.NoError(t, err)
+	for _, tc := range []struct {
+		name      string
+		secret    string
+		wantFound bool
+	}{
+		{
+			name:      "finds a stored secret",
+			secret:    "github",
+			wantFound: true,
+		},
+		{
+			name:   "reports a missing one",
+			secret: "aqua",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			store, _ := newTestStore(t)
+			_, err := store.Set("github", []byte("test-secret"), SetOptions{})
+			require.NoError(t, err)
 
-	// Act
-	entry, found, err := store.Lookup("github")
-	_, missing, missingErr := store.Lookup("aqua")
+			// Act
+			entry, found, err := store.Lookup(tc.secret)
 
-	// Assert
-	require.NoError(t, err)
-	require.NoError(t, missingErr)
-	assert.True(t, found)
-	assert.Equal(t, "github", entry.Name)
-	assert.False(t, missing)
+			// Assert
+			require.NoError(t, err)
+			assert.Equal(t, tc.wantFound, found)
+			assert.Equal(t, tc.wantFound, entry.Name == tc.secret)
+		})
+	}
 }
 
 func TestStore_Remove(t *testing.T) {
-	t.Run("removes the value and entry", func(t *testing.T) {
-		// Arrange
-		store, keychain := newTestStore(t)
-		_, err := store.Set("github", []byte("test-secret"), SetOptions{})
-		require.NoError(t, err)
-		_, err = store.Set("aqua", []byte("test-secret"), SetOptions{File: true})
-		require.NoError(t, err)
+	for _, tc := range []struct {
+		name string
+		opts SetOptions
+	}{
+		{
+			name: "removes the value from the keychain and the entry",
+			opts: SetOptions{},
+		},
+		{
+			name: "removes the value from a file and the entry",
+			opts: SetOptions{File: true},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			store, _ := newTestStore(t)
+			entry, err := store.Set("github", []byte("test-secret"), tc.opts)
+			require.NoError(t, err)
 
-		// Act
-		keychainErr := store.Remove("github")
-		fileErr := store.Remove("aqua")
+			// Act
+			err = store.Remove("github")
 
-		// Assert
-		require.NoError(t, keychainErr)
-		require.NoError(t, fileErr)
-		assert.Empty(t, keychain.values)
-		assert.NoFileExists(t, store.file.path("aqua"))
-		entries, err := store.List()
-		require.NoError(t, err)
-		assert.Empty(t, entries)
-	})
+			// Assert
+			require.NoError(t, err)
+			_, err = store.backend(entry.Backend).Get("github")
+			require.Error(t, err)
+			entries, err := store.List()
+			require.NoError(t, err)
+			assert.Empty(t, entries)
+		})
+	}
 
 	t.Run("refuses an unknown name", func(t *testing.T) {
 		// Arrange
@@ -256,22 +296,39 @@ func TestCheckName(t *testing.T) {
 }
 
 func Test_checkSecret(t *testing.T) {
-	t.Run("refuses an invalid name", func(t *testing.T) {
-		// Act
-		_, err := checkSecret("GitHub", []byte("test-secret"))
+	for _, tc := range []struct {
+		name    string
+		secret  string
+		value   []byte
+		want    []byte
+		wantErr string
+	}{
+		{
+			name:    "refuses an invalid name",
+			secret:  "GitHub",
+			value:   []byte("test-secret"),
+			wantErr: `invalid secret name "GitHub": use up to 63 lowercase letters, digits, - and _, starting with a letter or digit`,
+		},
+		{
+			name:   "returns the checked value",
+			secret: "github",
+			value:  []byte(" test-secret\n"),
+			want:   []byte("test-secret"),
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			got, err := checkSecret(tc.secret, tc.value)
 
-		// Assert
-		require.ErrorContains(t, err, `invalid secret name "GitHub"`)
-	})
-
-	t.Run("returns the checked value", func(t *testing.T) {
-		// Act
-		value, err := checkSecret("github", []byte(" test-secret\n"))
-
-		// Assert
-		require.NoError(t, err)
-		assert.Equal(t, []byte("test-secret"), value)
-	})
+			// Assert
+			if tc.wantErr != "" {
+				require.EqualError(t, err, tc.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, got)
+		})
+	}
 }
 
 func Test_checkValue(t *testing.T) {

@@ -37,9 +37,25 @@ func (idx index) without(name string) index {
 	return slices.DeleteFunc(idx, func(e Entry) bool { return e.Name == name })
 }
 
-// loadIndex reads the index; a missing one is empty.
-func (s *Store) loadIndex() (index, error) {
-	data, err := os.ReadFile(s.indexPath())
+// save writes the index to dir atomically.
+func (idx index) save(dir string) error {
+	data, err := json.MarshalIndent(idx, "", "  ")
+	if err != nil {
+		return fmt.Errorf("encode secret index: %w", err)
+	}
+	if err := hostfs.Private.MkdirAll(dir); err != nil {
+		return fmt.Errorf("create secret store: %w", err)
+	}
+	if err := hostfs.Private.ReplaceFile(indexPath(dir), data); err != nil {
+		return fmt.Errorf("write secret index: %w", err)
+	}
+	return nil
+}
+
+// loadIndex reads the index in dir; a missing one is empty.
+func loadIndex(dir string) (index, error) {
+	path := indexPath(dir)
+	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
@@ -49,27 +65,12 @@ func (s *Store) loadIndex() (index, error) {
 
 	var idx index
 	if err := json.Unmarshal(data, &idx); err != nil {
-		return nil, fmt.Errorf("parse secret index %s: %w", s.indexPath(), err)
+		return nil, fmt.Errorf("parse secret index %s: %w", path, err)
 	}
 	return idx, nil
 }
 
-// saveIndex writes idx atomically.
-func (s *Store) saveIndex(idx index) error {
-	data, err := json.MarshalIndent(idx, "", "  ")
-	if err != nil {
-		return fmt.Errorf("encode secret index: %w", err)
-	}
-	if err := hostfs.Private.MkdirAll(s.dir); err != nil {
-		return fmt.Errorf("create secret store: %w", err)
-	}
-	if err := hostfs.Private.ReplaceFile(s.indexPath(), data); err != nil {
-		return fmt.Errorf("write secret index: %w", err)
-	}
-	return nil
-}
-
-// indexPath returns the index file's path.
-func (s *Store) indexPath() string {
-	return filepath.Join(s.dir, indexFile)
+// indexPath returns the index file's path in dir.
+func indexPath(dir string) string {
+	return filepath.Join(dir, indexFile)
 }

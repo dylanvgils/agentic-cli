@@ -75,7 +75,7 @@ func (s *Store) Set(name string, value []byte, opts SetOptions) (Entry, error) {
 	if err != nil {
 		return Entry{}, err
 	}
-	idx, err := s.loadIndex()
+	idx, err := loadIndex(s.dir)
 	if err != nil {
 		return Entry{}, err
 	}
@@ -92,7 +92,7 @@ func (s *Store) Set(name string, value []byte, opts SetOptions) (Entry, error) {
 		Updated: time.Now().UTC().Truncate(time.Second),
 		Expires: opts.Expires,
 	}
-	if err := s.saveIndex(idx.put(entry)); err != nil {
+	if err := idx.put(entry).save(s.dir); err != nil {
 		return Entry{}, err
 	}
 	return entry, nil
@@ -100,7 +100,7 @@ func (s *Store) Set(name string, value []byte, opts SetOptions) (Entry, error) {
 
 // Lookup returns name's entry, and whether the store holds it.
 func (s *Store) Lookup(name string) (Entry, bool, error) {
-	idx, err := s.loadIndex()
+	idx, err := loadIndex(s.dir)
 	if err != nil {
 		return Entry{}, false, err
 	}
@@ -127,7 +127,7 @@ func (s *Store) Get(name string) ([]byte, Entry, error) {
 
 // Remove deletes name's value and entry; ErrNotFound when the store doesn't hold it.
 func (s *Store) Remove(name string) error {
-	idx, err := s.loadIndex()
+	idx, err := loadIndex(s.dir)
 	if err != nil {
 		return err
 	}
@@ -139,12 +139,12 @@ func (s *Store) Remove(name string) error {
 	if err := s.backend(entry.Backend).Delete(name); err != nil {
 		return fmt.Errorf("remove secret %s from %s: %w", name, entry.Backend, err)
 	}
-	return s.saveIndex(idx.without(name))
+	return idx.without(name).save(s.dir)
 }
 
 // List returns every entry, sorted by name.
 func (s *Store) List() ([]Entry, error) {
-	return s.loadIndex()
+	return loadIndex(s.dir)
 }
 
 // write stores value in the keychain, or in a file when forced or the keychain fails, and returns where it went.

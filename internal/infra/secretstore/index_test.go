@@ -2,6 +2,7 @@ package secretstore
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -58,29 +59,62 @@ func Test_index_without(t *testing.T) {
 	assert.Equal(t, index{{Name: "aqua"}}, got)
 }
 
-func TestStore_loadIndex(t *testing.T) {
-	t.Run("returns an empty index when there is none", func(t *testing.T) {
-		// Arrange
-		store, _ := newTestStore(t)
+func Test_index_save(t *testing.T) {
+	// Arrange
+	dir := filepath.Join(t.TempDir(), storeDir)
+	idx := index{{Name: "github", Backend: BackendKeychain}}
 
-		// Act
-		idx, err := store.loadIndex()
+	// Act
+	err := idx.save(dir)
 
-		// Assert
-		require.NoError(t, err)
-		assert.Empty(t, idx)
-	})
+	// Assert
+	require.NoError(t, err)
+	info, err := os.Stat(indexPath(dir))
+	require.NoError(t, err)
+	assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+	data, err := os.ReadFile(indexPath(dir))
+	require.NoError(t, err)
+	assert.JSONEq(t, `[{"name": "github", "backend": "keychain", "updated": "0001-01-01T00:00:00Z"}]`, string(data))
+}
 
-	t.Run("refuses a corrupt index", func(t *testing.T) {
-		// Arrange
-		store, _ := newTestStore(t)
-		require.NoError(t, os.MkdirAll(store.dir, 0o700))
-		require.NoError(t, os.WriteFile(store.indexPath(), []byte("{"), 0o600))
+func Test_loadIndex(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		data    string
+		want    index
+		wantErr string
+	}{
+		{
+			name: "returns an empty index when there is none",
+		},
+		{
+			name: "reads the entries",
+			data: `[{"name": "github", "backend": "file", "updated": "0001-01-01T00:00:00Z"}]`,
+			want: index{{Name: "github", Backend: BackendFile}},
+		},
+		{
+			name:    "refuses a corrupt index",
+			data:    "{",
+			wantErr: "parse secret index",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			dir := t.TempDir()
+			if tc.data != "" {
+				require.NoError(t, os.WriteFile(indexPath(dir), []byte(tc.data), 0o600))
+			}
 
-		// Act
-		_, err := store.loadIndex()
+			// Act
+			got, err := loadIndex(dir)
 
-		// Assert
-		require.ErrorContains(t, err, "parse secret index")
-	})
+			// Assert
+			if tc.wantErr != "" {
+				require.ErrorContains(t, err, tc.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, got)
+		})
+	}
 }
