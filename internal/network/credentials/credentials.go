@@ -14,6 +14,11 @@ import (
 // tenantLabel matches a tenant host's own lowercase DNS label.
 var tenantLabel = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?$`)
 
+// resolver reads entry secrets from files or the secret store.
+type resolver struct {
+	secrets Store
+}
+
 // Resolved is one config entry with its secret read.
 type Resolved struct {
 	Hosts   []string
@@ -32,14 +37,14 @@ type Resolved struct {
 	Path string
 }
 
-// Resolve reads each entry's secret, failing on invalid entries, a host claimed twice or an entry without env, which no
-// tool could send a placeholder in.
-func Resolve(entries []agenticrc.Credential) ([]Resolved, error) {
+// Resolve checks entries and reads their secrets.
+func Resolve(entries []agenticrc.Credential, secrets Store) ([]Resolved, error) {
+	res := resolver{secrets: secrets}
 	var resolved []Resolved
 	var all []proxy.Credential
 	var env, hostEnv []string
 	for i, entry := range entries {
-		r, err := resolveEntry(entry)
+		r, err := res.resolveEntry(entry)
 		if err != nil {
 			return nil, fmt.Errorf("credential %d (%s): %w", i+1, describe(entry), err)
 		}
@@ -106,13 +111,13 @@ func checkEntry(entry agenticrc.Credential) (preset, error) {
 }
 
 // resolveEntry checks entry and reads its secret.
-func resolveEntry(entry agenticrc.Credential) (Resolved, error) {
+func (res resolver) resolveEntry(entry agenticrc.Credential) (Resolved, error) {
 	e, err := checkEntry(entry)
 	if err != nil {
 		return Resolved{}, err
 	}
 
-	source, secret, err := readEntrySecret(entry.Secret)
+	source, secret, err := res.readEntrySecret(entry.Secret)
 	if err != nil {
 		return Resolved{}, err
 	}
@@ -206,8 +211,8 @@ func validationCredential(r Resolved, i int) proxy.Credential {
 }
 
 // readEntrySecret parses spec and reads its secret.
-func readEntrySecret(spec string) (SecretSource, string, error) {
-	source, err := ParseSource(spec)
+func (res resolver) readEntrySecret(spec string) (SecretSource, string, error) {
+	source, err := res.parseSource(spec)
 	if err != nil {
 		return nil, "", err
 	}

@@ -15,23 +15,8 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
-// checkProxyTrust makes sure the tool can trust the proxy CA its entrypoint adds: it warns when the entrypoint is
-// skipped and refuses an image whose entrypoint predates it, since TLS to the hosts the proxy decrypts would fail either
-// way.
-func checkProxyTrust(target Target, info *docker.ImageInfo) error {
-	if target.SkipEntrypoint {
-		logging.Warn("skipping the entrypoint: TLS to proxy credential and path rule hosts will fail, as the proxy CA is not trusted")
-		return nil
-	}
-
-	if info == nil || info.ProxyTrust {
-		return nil
-	}
-	return fmt.Errorf("%s can't trust the proxy CA, so TLS to credential and path rule hosts would fail; rebuild it with \"agentic update %s\"", target.ImageName, target.ToolName)
-}
-
-// resolveCredentials reads the secrets of every credential approved declares, refusing to run while any layer's entries are unapproved.
-func resolveCredentials(approved agentichome.Approved, toolHome string) ([]credentials.Resolved, error) {
+// resolveCredentials reads the secrets of approved's credentials, refusing any unapproved entry.
+func (s *Service) resolveCredentials(approved agentichome.Approved, toolHome string) ([]credentials.Resolved, error) {
 	declared := approved.Config().Run.Proxy.Credentials
 	if len(declared) == 0 {
 		return nil, nil
@@ -51,7 +36,20 @@ func resolveCredentials(approved agentichome.Approved, toolHome string) ([]crede
 		}
 	}
 
-	return credentials.Resolve(declared)
+	return credentials.Resolve(declared, s.secrets)
+}
+
+// checkProxyTrust warns when the proxy CA entrypoint is skipped and refuses an image without it, as TLS would fail.
+func checkProxyTrust(target Target, info *docker.ImageInfo) error {
+	if target.SkipEntrypoint {
+		logging.Warn("skipping the entrypoint: TLS to proxy credential and path rule hosts will fail, as the proxy CA is not trusted")
+		return nil
+	}
+
+	if info == nil || info.ProxyTrust {
+		return nil
+	}
+	return fmt.Errorf("%s can't trust the proxy CA, so TLS to credential and path rule hosts would fail; rebuild it with \"agentic update %s\"", target.ImageName, target.ToolName)
 }
 
 // credentialSetup checks c's credentials against the run; the runtime sets the placeholders itself. A no-op without

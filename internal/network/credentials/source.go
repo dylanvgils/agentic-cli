@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+
+	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore"
 )
 
 // maxSecretSize caps how much of a secret file is read; real tokens are far smaller.
@@ -14,6 +16,11 @@ const maxSecretSize = 64 * 1024
 
 // sourceScheme matches a "scheme:" prefix of two or more characters, so Windows drive letters are not schemes.
 var sourceScheme = regexp.MustCompile(`^([a-zA-Z][a-zA-Z0-9+.-]+):`)
+
+// Store is the secret store that store:<name> sources read from.
+type Store interface {
+	Get(name string) ([]byte, secretstore.Entry, error)
+}
 
 // SecretSource yields a secret's raw value.
 type SecretSource interface {
@@ -65,8 +72,36 @@ func (s fileSource) String() string {
 	return s.path
 }
 
-// ParseSource returns the source for spec: an absolute path, optionally starting with ~ or $HOME. Schemes such as keychain: are reserved.
-func ParseSource(spec string) (SecretSource, error) {
+// storeSource reads a secret from the secret store.
+type storeSource struct {
+	name    string
+	secrets Store
+}
+
+// Resolve returns the stored value, warning when it expires soon.
+func (s storeSource) Resolve() ([]byte, error) {
+	value, entry, err := s.secrets.Get(s.name)
+	if err != nil {
+		return nil, err
+	}
+	entry.WarnExpiry()
+	return value, nil
+}
+
+// String returns the store reference.
+func (s storeSource) String() string {
+	return storeScheme + s.name
+}
+
+// parseSource returns spec's source: store:<name>, else an absolute path that may start with ~ or $HOME.
+func (res resolver) parseSource(spec string) (SecretSource, error) {
+	if name, ok := strings.CutPrefix(spec, storeScheme); ok {
+		if err := secretstore.CheckName(name); err != nil {
+			return nil, err
+		}
+		return storeSource{name: name, secrets: res.secrets}, nil
+	}
+
 	if match := sourceScheme.FindStringSubmatch(spec); match != nil {
 		return nil, fmt.Errorf("unsupported secret source %q", match[1]+":")
 	}

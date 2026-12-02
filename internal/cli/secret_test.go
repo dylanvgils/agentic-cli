@@ -25,7 +25,7 @@ func Test_runSecretSet(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		assertStoredSecret(t, "github", "test-secret")
-		assert.Equal(t, "agentic: stored secret github (keychain)\n", errLog.String())
+		assert.Equal(t, "agentic: stored secret github (keychain); refer to it as store:github\n", errLog.String())
 		entry, _, err := secretStore.Lookup("github")
 		require.NoError(t, err)
 		assert.Equal(t, "2027-03-01", formatExpiry(entry.Expires))
