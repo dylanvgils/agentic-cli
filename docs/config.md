@@ -160,7 +160,7 @@ See [Path rules](egress-proxy.md#path-rules) for the pattern syntax and what's r
 | `header` | string | Header the tool sends the placeholder in, e.g. `"Authorization"`. Required without `preset`. Hop-by-hop, `Host` and `Content-Length` are refused. |
 | `host`   | string | `ghe.com` tenant, e.g. `"acme.ghe.com"`, only with `preset = "github"` and once per config. |
 | `env`    | list   | Tool env vars set to the placeholder. Required without `preset`; replaces a preset's own list. A name may appear in only one entry. |
-| `secret` | string | Required. Host file with the secret: an absolute path, or one starting with `~`/`$HOME`. One line, at most 64 KiB. Other sources (`keychain:`) are reserved. |
+| `secret` | string | Required. Host file with the secret: an absolute path, or one starting with `~`/`$HOME`. One line, at most 64 KiB. Or `store:<name>` for a [stored secret](credential-injection.md#stored-secrets). |
 
 | Preset      | Hosts and header                                                                              | Env                        |
 | ----------- | --------------------------------------------------------------------------------------------- | -------------------------- |

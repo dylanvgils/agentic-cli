@@ -158,7 +158,7 @@ func (s *Service) approvedRun(req Request, approved agentichome.Approved, choice
 		return runConfig{}, err
 	}
 
-	creds, err := resolveCredentials(approved, c.Homes.Tool)
+	creds, err := resolveCredentials(approved, c.Homes.Tool, s.secrets)
 	if err != nil {
 		return runConfig{}, err
 	}

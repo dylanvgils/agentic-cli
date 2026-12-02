@@ -28,7 +28,7 @@ func TestResolve(t *testing.T) {
 
 	t.Run("preset expands to its hosts, headers and env", func(t *testing.T) {
 		// Act
-		resolved, err := Resolve([]agenticrc.Credential{{Preset: "example", Secret: secret}})
+		resolved, err := Resolve([]agenticrc.Credential{{Preset: "example", Secret: secret}}, nil)
 
 		// Assert
 		require.NoError(t, err)
@@ -45,7 +45,7 @@ func TestResolve(t *testing.T) {
 
 	t.Run("explicit env replaces the preset env", func(t *testing.T) {
 		// Act
-		resolved, err := Resolve([]agenticrc.Credential{{Preset: "example", Env: []string{"CUSTOM_TOKEN"}, Secret: secret}})
+		resolved, err := Resolve([]agenticrc.Credential{{Preset: "example", Env: []string{"CUSTOM_TOKEN"}, Secret: secret}}, nil)
 
 		// Assert
 		require.NoError(t, err)
@@ -57,7 +57,7 @@ func TestResolve(t *testing.T) {
 		entry := agenticrc.Credential{Hosts: []string{"api.custom.test"}, Header: "Authorization", Env: []string{"CUSTOM_TOKEN"}, Secret: secret}
 
 		// Act
-		resolved, err := Resolve([]agenticrc.Credential{entry})
+		resolved, err := Resolve([]agenticrc.Credential{entry}, nil)
 
 		// Assert
 		require.NoError(t, err)
@@ -67,7 +67,7 @@ func TestResolve(t *testing.T) {
 
 	t.Run("entries merged from several config levels resolve in order", func(t *testing.T) {
 		// Act
-		resolved, err := Resolve([]agenticrc.Credential{{Preset: "example", Secret: secret}, {Preset: "other", Secret: secret}})
+		resolved, err := Resolve([]agenticrc.Credential{{Preset: "example", Secret: secret}, {Preset: "other", Secret: secret}}, nil)
 
 		// Assert
 		require.NoError(t, err)
@@ -77,7 +77,7 @@ func TestResolve(t *testing.T) {
 
 	t.Run("host replaces the preset hosts with its tenant's, keeping an explicit env", func(t *testing.T) {
 		// Act
-		resolved, err := Resolve([]agenticrc.Credential{{Preset: "tenanted", Host: "acme.tenant.test", Env: []string{"CUSTOM_TOKEN"}, Secret: secret}})
+		resolved, err := Resolve([]agenticrc.Credential{{Preset: "tenanted", Host: "acme.tenant.test", Env: []string{"CUSTOM_TOKEN"}, Secret: secret}}, nil)
 
 		// Assert
 		require.NoError(t, err)
@@ -87,9 +87,21 @@ func TestResolve(t *testing.T) {
 		assert.Equal(t, sandbox.PlaceholderFormat("test-format"), resolved[0].Format)
 	})
 
+	t.Run("reads a store secret", func(t *testing.T) {
+		// Act
+		resolved, err := Resolve([]agenticrc.Credential{{Preset: "example", Secret: "store:github"}}, fakeStore{"github": "test-secret"})
+
+		// Assert
+		require.NoError(t, err)
+		require.Len(t, resolved, 1)
+		assert.Equal(t, "test-secret", resolved[0].Secret)
+		assert.Equal(t, "store:github", resolved[0].Source)
+		assert.Empty(t, resolved[0].Path)
+	})
+
 	t.Run("no entries resolve to nothing", func(t *testing.T) {
 		// Act
-		resolved, err := Resolve(nil)
+		resolved, err := Resolve(nil, nil)
 
 		// Assert
 		require.NoError(t, err)
@@ -107,7 +119,7 @@ func TestResolve(t *testing.T) {
 		}
 		for want, entry := range cases {
 			// Act
-			_, err := Resolve([]agenticrc.Credential{entry})
+			_, err := Resolve([]agenticrc.Credential{entry}, nil)
 
 			// Assert
 			assert.ErrorContains(t, err, want)
@@ -118,7 +130,7 @@ func TestResolve(t *testing.T) {
 		for _, host := range []string{"https://acme.tenant.test", "acme.tenant.test:443", "*.tenant.test", "a.b.tenant.test", "tenant.test", "ACME.tenant.test", "acme.example.test"} {
 			t.Run(host, func(t *testing.T) {
 				// Act
-				_, err := Resolve([]agenticrc.Credential{{Preset: "tenanted", Host: host, Secret: secret}})
+				_, err := Resolve([]agenticrc.Credential{{Preset: "tenanted", Host: host, Secret: secret}}, nil)
 
 				// Assert
 				assert.EqualError(t, err, `credential 1 (preset tenanted): host "`+host+`" must be <tenant>.tenant.test: lowercase, without scheme, port, path or wildcard`)
@@ -134,7 +146,7 @@ func TestResolve(t *testing.T) {
 		}
 
 		// Act
-		_, err := Resolve(entries)
+		_, err := Resolve(entries, nil)
 
 		// Assert
 		assert.ErrorContains(t, err, "host api.example.test is listed in more than one credential")
@@ -148,7 +160,7 @@ func TestResolve(t *testing.T) {
 		}
 
 		// Act
-		_, err := Resolve(entries)
+		_, err := Resolve(entries, nil)
 
 		// Assert
 		assert.ErrorContains(t, err, "host acme.tenant.test is listed in more than one credential")
@@ -162,7 +174,7 @@ func TestResolve(t *testing.T) {
 		}
 
 		// Act
-		_, resolveErr := Resolve(entries)
+		_, resolveErr := Resolve(entries, nil)
 		checkErr := Check(entries)
 
 		// Assert
@@ -179,7 +191,7 @@ func TestResolve(t *testing.T) {
 		}
 
 		// Act
-		_, resolveErr := Resolve(entries)
+		_, resolveErr := Resolve(entries, nil)
 		checkErr := Check(entries)
 
 		// Assert
@@ -199,7 +211,7 @@ func TestResolve(t *testing.T) {
 			path := writeSecret(t, content)
 
 			// Act
-			_, err := Resolve([]agenticrc.Credential{{Preset: "example", Secret: path}})
+			_, err := Resolve([]agenticrc.Credential{{Preset: "example", Secret: path}}, nil)
 
 			// Assert
 			assert.ErrorContains(t, err, want)
@@ -211,7 +223,7 @@ func TestResolve(t *testing.T) {
 		path := writeSecret(t, "test-secret\nsecond-line")
 
 		// Act
-		_, err := Resolve([]agenticrc.Credential{{Preset: "example", Secret: path}})
+		_, err := Resolve([]agenticrc.Credential{{Preset: "example", Secret: path}}, nil)
 
 		// Assert
 		require.Error(t, err)
@@ -292,7 +304,7 @@ func Test_readEntrySecret(t *testing.T) {
 		path := writeSecret(t, "test-secret\n")
 
 		// Act
-		source, secret, err := readEntrySecret(path)
+		source, secret, err := readEntrySecret(path, nil)
 
 		// Assert
 		require.NoError(t, err)
@@ -302,7 +314,7 @@ func Test_readEntrySecret(t *testing.T) {
 
 	t.Run("refuses an unsupported source", func(t *testing.T) {
 		// Act
-		_, _, err := readEntrySecret("keychain:example")
+		_, _, err := readEntrySecret("keychain:example", nil)
 
 		// Assert
 		assert.EqualError(t, err, `unsupported secret source "keychain:"`)

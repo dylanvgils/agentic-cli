@@ -31,7 +31,7 @@ func checkProxyTrust(target Target, info *docker.ImageInfo) error {
 }
 
 // resolveCredentials reads the secrets of every credential approved declares, refusing to run while any layer's entries are unapproved.
-func resolveCredentials(approved agentichome.Approved, toolHome string) ([]credentials.Resolved, error) {
+func resolveCredentials(approved agentichome.Approved, toolHome string, store credentials.Store) ([]credentials.Resolved, error) {
 	declared := approved.Config().Run.Proxy.Credentials
 	if len(declared) == 0 {
 		return nil, nil
@@ -51,7 +51,7 @@ func resolveCredentials(approved agentichome.Approved, toolHome string) ([]crede
 		}
 	}
 
-	return credentials.Resolve(declared)
+	return credentials.Resolve(declared, store)
 }
 
 // credentialSetup checks c's credentials against the run; the runtime sets the placeholders itself. A no-op without

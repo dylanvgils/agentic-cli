@@ -4,13 +4,17 @@ Credential injection keeps API keys out of the tool. The tool gets a random plac
 
 ## Usage
 
-1. Save the key in a one-line file outside your projects, e.g. `~/.secrets/anthropic_key`.
+1. Store the key with [`agentic secret set`](#stored-secrets), or save it in a one-line file outside your projects, e.g. `~/.secrets/anthropic_key`.
 2. Add an entry to `.agenticrc.toml`, with a preset or your own hosts. See [`[[run.proxy.credentials]]`](config.md#runproxycredentials) for the keys and presets.
 
    ```toml
    [[run.proxy.credentials]]
    preset = "anthropic"
    secret = "~/.secrets/anthropic_key"
+
+   [[run.proxy.credentials]]
+   preset = "github"
+   secret = "store:github"
 
    # ghe.com tenant
    [[run.proxy.credentials]]
@@ -25,13 +29,13 @@ Credential injection keeps API keys out of the tool. The tool gets a random plac
    secret = "~/.secrets/example_token"
    ```
 
-3. Run the tool and approve the entry when asked. Each run prints `agentic: injecting credentials for <hosts> (<secret path>)`.
+3. Run the tool and approve the entry when asked. Each run prints `agentic: injecting credentials for <hosts> (<secret path or store:name>)`.
 
 With the [microsandbox runtime](microsandbox.md), msb swaps the key in itself, unless agentic-proxy is the [backend](egress-proxy.md#with-microsandbox).
 
 ## Stored secrets
 
-`agentic secret` keeps named secrets, such as API tokens:
+`agentic secret` keeps named secrets for `secret = "store:<name>"`:
 
 ```bash
 agentic secret set github --expires 2027-03-01   # asks for the value without echo
@@ -42,7 +46,21 @@ agentic secret remove github                     # alias: rm
 
 - **Where**: the OS keychain (macOS Keychain, Windows Credential Manager, Secret Service on Linux). Where none works, such as headless Linux or WSL, a private file in the [data directory](disk-space.md#data-directory), with a warning. `--file` forces the file.
 - **Replacing**: `set` asks before replacing a secret; `--yes` skips that, and is needed when piping the value in.
-- **Expiry**: `--expires` records when the secret stops working; `list` shows it.
+- **Expiry**: with `--expires`, runs warn from a week before that date. Nothing is blocked.
+- **No re-approval**: changing a stored value doesn't change the config entry, so it isn't asked again.
+
+### GitHub tokens
+
+Use a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new) per use, so the agent can only do what that token allows:
+
+| Use | Repository access | Permissions |
+| --- | --- | --- |
+| Copilot (`preset = "github"`) | None needed | Account: **Copilot Requests** |
+| `gh` and the GitHub API on your repos | Only select repositories | Only what the task needs, e.g. **Contents** and **Pull requests** read and write |
+
+Set an expiry date on the token and pass the same date to `--expires`.
+
+`gh auth token | agentic secret set github --yes` stores the `gh` CLI's token instead. That token is broad: it reaches every repository you can, never expires and can't be narrowed.
 
 ## How it works
 

@@ -18,7 +18,7 @@ func Test_presets(t *testing.T) {
 	}
 
 	// Act
-	resolved, err := Resolve(entries)
+	resolved, err := Resolve(entries, nil)
 
 	// Assert
 	require.NoError(t, err, "every preset passes the proxy's validation and claims distinct hosts")
@@ -33,7 +33,7 @@ func Test_presets_githubHost(t *testing.T) {
 	secret := writeSecret(t, "test-secret")
 
 	// Act
-	resolved, err := Resolve([]agenticrc.Credential{{Preset: "github", Host: "acme.ghe.com", Secret: secret}})
+	resolved, err := Resolve([]agenticrc.Credential{{Preset: "github", Host: "acme.ghe.com", Secret: secret}}, nil)
 
 	// Assert
 	require.NoError(t, err)

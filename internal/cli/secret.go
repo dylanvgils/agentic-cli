@@ -13,7 +13,7 @@ import (
 var secretCmd = &cobra.Command{
 	Use:   "secret",
 	Short: "Manage stored secrets, such as fine-grained GitHub tokens",
-	Long:  "Manage named secrets in the OS keychain, or in a private file in agentic home where none works.",
+	Long:  "Manage named secrets, referred to as store:<name> in config, in the OS keychain or a private file where none works.",
 	Args:  cobra.NoArgs,
 }
 
@@ -85,7 +85,7 @@ func runSecretSet(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	logging.Infof("stored secret %s (%s)", name, entry.Backend)
+	logging.Infof("stored secret %s (%s); refer to it as store:%s", name, entry.Backend, name)
 	return nil
 }
 

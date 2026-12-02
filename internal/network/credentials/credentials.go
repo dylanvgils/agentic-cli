@@ -32,14 +32,14 @@ type Resolved struct {
 	Path string
 }
 
-// Resolve reads each entry's secret, failing on invalid entries, a host claimed twice or an entry without env, which no
-// tool could send a placeholder in.
-func Resolve(entries []agenticrc.Credential) ([]Resolved, error) {
+// Resolve reads each entry's secret, from a file or store, failing on invalid entries, a host claimed twice or an entry
+// without env, which no tool could send a placeholder in.
+func Resolve(entries []agenticrc.Credential, store Store) ([]Resolved, error) {
 	var resolved []Resolved
 	var all []proxy.Credential
 	var env, hostEnv []string
 	for i, entry := range entries {
-		r, err := resolveEntry(entry)
+		r, err := resolveEntry(entry, store)
 		if err != nil {
 			return nil, fmt.Errorf("credential %d (%s): %w", i+1, describe(entry), err)
 		}
@@ -106,13 +106,13 @@ func checkEntry(entry agenticrc.Credential) (preset, error) {
 }
 
 // resolveEntry checks entry and reads its secret.
-func resolveEntry(entry agenticrc.Credential) (Resolved, error) {
+func resolveEntry(entry agenticrc.Credential, store Store) (Resolved, error) {
 	e, err := checkEntry(entry)
 	if err != nil {
 		return Resolved{}, err
 	}
 
-	source, secret, err := readEntrySecret(entry.Secret)
+	source, secret, err := readEntrySecret(entry.Secret, store)
 	if err != nil {
 		return Resolved{}, err
 	}
@@ -206,8 +206,8 @@ func validationCredential(r Resolved, i int) proxy.Credential {
 }
 
 // readEntrySecret parses spec and reads its secret.
-func readEntrySecret(spec string) (SecretSource, string, error) {
-	source, err := ParseSource(spec)
+func readEntrySecret(spec string, store Store) (SecretSource, string, error) {
+	source, err := ParseSource(spec, store)
 	if err != nil {
 		return nil, "", err
 	}

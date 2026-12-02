@@ -22,7 +22,7 @@ func Test_resolveCredentials(t *testing.T) {
 		approved := approvedProject(t, agenticrc.Project{Layers: []agenticrc.Layer{layer}, Config: layer.Config})
 
 		// Act
-		resolved, err := resolveCredentials(approved, t.TempDir())
+		resolved, err := resolveCredentials(approved, t.TempDir(), nil)
 
 		// Assert
 		require.NoError(t, err)
@@ -35,7 +35,7 @@ func Test_resolveCredentials(t *testing.T) {
 		approved := approvedProject(t, agenticrc.Project{Layers: []agenticrc.Layer{layer}, Config: layer.Config})
 
 		// Act
-		_, err := resolveCredentials(approved, t.TempDir())
+		_, err := resolveCredentials(approved, t.TempDir(), nil)
 
 		// Assert
 		assert.ErrorContains(t, err, "not approved")
@@ -51,7 +51,7 @@ func Test_resolveCredentials(t *testing.T) {
 		approved := approvedProject(t, agenticrc.Project{Layers: []agenticrc.Layer{layer}, Config: layer.Config})
 
 		// Act
-		resolved, err := resolveCredentials(approved, toolHome)
+		resolved, err := resolveCredentials(approved, toolHome, nil)
 
 		// Assert
 		require.NoError(t, err)

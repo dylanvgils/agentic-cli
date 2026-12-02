@@ -31,6 +31,7 @@ type Service struct {
 	sidecarImages    SidecarImages
 	watchdog         Watchdog
 	commandLog       CommandLog
+	secrets          credentials.Store
 }
 
 // Target identifies the tool and image a RunSpec is being built for.
@@ -90,8 +91,8 @@ type egressConfig struct {
 }
 
 // New returns a Service over Docker d and microsandbox m, offering tool updates through u, building sidecar images
-// through si, guarding runs with w and recording their commands to l.
-func New(d Docker, m Microsandbox, u ToolUpdates, si SidecarImages, w Watchdog, l CommandLog) *Service {
+// through si, guarding runs with w, recording their commands to l and reading store: credentials from secrets.
+func New(d Docker, m Microsandbox, u ToolUpdates, si SidecarImages, w Watchdog, l CommandLog, secrets credentials.Store) *Service {
 	return &Service{
 		docker:           d,
 		microsandbox:     m,
@@ -100,6 +101,7 @@ func New(d Docker, m Microsandbox, u ToolUpdates, si SidecarImages, w Watchdog, 
 		sidecarImages:    si,
 		watchdog:         w,
 		commandLog:       l,
+		secrets:          secrets,
 	}
 }
 

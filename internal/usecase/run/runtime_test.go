@@ -28,7 +28,7 @@ func TestService_Apply(t *testing.T) {
 			return docker.Sidecars{}, nil
 		}}
 		w := &fakeWatchdog{}
-		svc := New(d, nil, &fakeToolUpdates{}, &fakeSidecarImages{}, w, &fakeCommandLog{})
+		svc := New(d, nil, &fakeToolUpdates{}, &fakeSidecarImages{}, w, &fakeCommandLog{}, nil)
 		plan := newPlan(t, svc, newTestRunConfig(t))
 
 		// Act
@@ -51,7 +51,7 @@ func TestService_Apply(t *testing.T) {
 			closedDuringRun = l.closed
 			return docker.Sidecars{}, nil
 		}}
-		svc := New(d, nil, &fakeToolUpdates{}, &fakeSidecarImages{}, &fakeWatchdog{}, l)
+		svc := New(d, nil, &fakeToolUpdates{}, &fakeSidecarImages{}, &fakeWatchdog{}, l, nil)
 		plan := newPlan(t, svc, newTestRunConfig(t))
 
 		// Act
@@ -69,7 +69,7 @@ func TestService_Apply(t *testing.T) {
 	t.Run("a failed build ends the run", func(t *testing.T) {
 		// Arrange
 		w := &fakeWatchdog{}
-		svc := New(&fakeDocker{}, nil, &fakeToolUpdates{}, &fakeSidecarImages{}, w, &fakeCommandLog{})
+		svc := New(&fakeDocker{}, nil, &fakeToolUpdates{}, &fakeSidecarImages{}, w, &fakeCommandLog{}, nil)
 		c := newTestRunConfig(t)
 		c.Env = []string{"TOOL_HOME=nope"}
 		plan := newPlan(t, svc, c)
@@ -88,7 +88,7 @@ func TestService_Apply(t *testing.T) {
 		m := &fakeMicrosandbox{}
 		ran := stubRunImage(m)
 		w := &fakeWatchdog{}
-		svc := New(&fakeDocker{inspectImage: inspectImageID()}, m, &fakeToolUpdates{}, &fakeSidecarImages{}, w, &fakeCommandLog{})
+		svc := New(&fakeDocker{inspectImage: inspectImageID()}, m, &fakeToolUpdates{}, &fakeSidecarImages{}, w, &fakeCommandLog{}, nil)
 		c := newTestRunConfig(t)
 		c.Runtime.Name = sandbox.RuntimeMicrosandbox
 		c.Egress.Mode = sandbox.EgressMonitor
@@ -115,7 +115,7 @@ func TestService_DryRun(t *testing.T) {
 		}}
 		w := &fakeWatchdog{}
 		l := &fakeCommandLog{}
-		svc := New(d, nil, &fakeToolUpdates{}, &fakeSidecarImages{}, w, l)
+		svc := New(d, nil, &fakeToolUpdates{}, &fakeSidecarImages{}, w, l, nil)
 		c := newTestRunConfig(t)
 		plan := newPlan(t, svc, c)
 
@@ -388,7 +388,7 @@ func Test_Service_startRun(t *testing.T) {
 			_, err := os.Stat(sandbox.RunTempDir(run.ID))
 			dirAtSpawn = err == nil
 		}}
-		svc := New(&fakeDocker{}, nil, &fakeToolUpdates{}, &fakeSidecarImages{}, w, &fakeCommandLog{})
+		svc := New(&fakeDocker{}, nil, &fakeToolUpdates{}, &fakeSidecarImages{}, w, &fakeCommandLog{}, nil)
 
 		// Act
 		run, err := svc.startRun(c, true)
@@ -410,7 +410,7 @@ func Test_Service_startRun(t *testing.T) {
 		// Arrange
 		t.Setenv("TMPDIR", t.TempDir())
 		w := &fakeWatchdog{}
-		svc := New(&fakeDocker{}, nil, &fakeToolUpdates{}, &fakeSidecarImages{}, w, &fakeCommandLog{})
+		svc := New(&fakeDocker{}, nil, &fakeToolUpdates{}, &fakeSidecarImages{}, w, &fakeCommandLog{}, nil)
 
 		// Act
 		run, err := svc.startRun(newTestRunConfig(t), false)
@@ -426,7 +426,7 @@ func Test_Service_startRun(t *testing.T) {
 		errOut := iostreamstest.StubErr(t)
 		t.Setenv("TMPDIR", t.TempDir())
 		w := &fakeWatchdog{err: errors.New("stub: spawn failed")}
-		svc := New(&fakeDocker{}, nil, &fakeToolUpdates{}, &fakeSidecarImages{}, w, &fakeCommandLog{})
+		svc := New(&fakeDocker{}, nil, &fakeToolUpdates{}, &fakeSidecarImages{}, w, &fakeCommandLog{}, nil)
 
 		// Act
 		run, err := svc.startRun(newTestRunConfig(t), true)

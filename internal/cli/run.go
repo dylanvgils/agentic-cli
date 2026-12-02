@@ -123,6 +123,7 @@ func newRunServiceFor(d dockerAPI) *run.Service {
 		sidecar.New(d),
 		watchdogs.For(d.Context()),
 		commandLog,
+		secretStore,
 	)
 }
 
