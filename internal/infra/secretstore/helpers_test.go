@@ -2,6 +2,7 @@ package secretstore
 
 import (
 	"errors"
+	"os"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -58,10 +59,19 @@ func newStoreOver(agenticHome string, keychain *fakeKeychain) *Store {
 	})
 }
 
+// writeLegacyIndex writes store a v0.67.0 index: a plain list, here with one keychain secret, github.
+func writeLegacyIndex(t *testing.T, store *Store) {
+	t.Helper()
+	require.NoError(t, os.MkdirAll(store.dir, 0o700))
+	require.NoError(t, os.WriteFile(indexPath(store.dir), []byte(`[{"name": "github", "backend": "keychain"}]`), 0o600))
+}
+
 // valueIn returns name's value from the backend holding values stored with b.
 func valueIn(t *testing.T, store *Store, b Backend, name string) ([]byte, error) {
 	t.Helper()
-	backend, err := store.backendFor(b)
+	idx, err := loadIndex(store.dir)
+	require.NoError(t, err)
+	backend, err := store.backendFor(idx, b)
 	require.NoError(t, err)
 	return backend.Get(name)
 }

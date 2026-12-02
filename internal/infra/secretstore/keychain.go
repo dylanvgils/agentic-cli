@@ -1,18 +1,10 @@
 package secretstore
 
 import (
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"fmt"
-	"io/fs"
-	"os"
-	"path/filepath"
-	"regexp"
 	"runtime"
-	"strings"
 
-	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
 	"github.com/godbus/dbus/v5"
 	"github.com/zalando/go-keyring"
 )
@@ -20,8 +12,8 @@ import (
 // errNoKeychain marks an error meaning there is no keychain, not a refusal.
 var errNoKeychain = errors.New("keychain unavailable")
 
-// validID matches a store's keychain ID.
-var validID = regexp.MustCompile(`^[0-9a-f]{16}$`)
+// errNoKeychainID is returned for a keychain secret in an index without a keychain ID, as v0.67.0 wrote.
+var errNoKeychainID = errors.New("the secret index has no keychain id; store the secret again with agentic secret set")
 
 // systemKeychain stores secrets in the OS keychain through go-keyring, under service.
 type systemKeychain struct {
@@ -53,41 +45,6 @@ func (k systemKeychain) Delete(name string) error {
 		return nil
 	}
 	return err
-}
-
-// readService returns the keychain service from the ID in dir; empty when the store has none yet.
-func readService(dir string) (string, error) {
-	path := filepath.Join(dir, idFile)
-	data, err := os.ReadFile(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return "", nil
-	}
-	if err != nil {
-		return "", fmt.Errorf("read keychain id: %w", err)
-	}
-
-	id := strings.TrimSpace(string(data))
-	if !validID.MatchString(id) {
-		return "", fmt.Errorf("invalid keychain id in %s", path)
-	}
-	return servicePrefix + id, nil
-}
-
-// createService writes a random keychain ID to dir and returns its service.
-func createService(dir string) (string, error) {
-	raw := make([]byte, idBytes)
-	if _, err := rand.Read(raw); err != nil {
-		return "", err
-	}
-	id := hex.EncodeToString(raw)
-
-	if err := hostfs.Private.MkdirAll(dir); err != nil {
-		return "", fmt.Errorf("create secret store: %w", err)
-	}
-	if err := hostfs.Private.ReplaceFile(filepath.Join(dir, idFile), []byte(id)); err != nil {
-		return "", fmt.Errorf("write keychain id: %w", err)
-	}
-	return servicePrefix + id, nil
 }
 
 // keychainMissing reports whether err means there is no keychain; macOS and Windows always have one.

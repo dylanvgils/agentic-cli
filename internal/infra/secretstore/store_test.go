@@ -185,19 +185,16 @@ func TestStore_Get(t *testing.T) {
 		require.EqualError(t, err, "secret not found: github; add it with: agentic secret set github")
 	})
 
-	t.Run("fails when the keychain ID is missing", func(t *testing.T) {
+	t.Run("asks to store a keychain secret from v0.67.0 again", func(t *testing.T) {
 		// Arrange
 		store, _ := newTestStore(t)
-		_, err := store.Set("github", []byte("test-secret"), SetOptions{})
-		require.NoError(t, err)
-		idPath := filepath.Join(store.dir, idFile)
-		require.NoError(t, os.Remove(idPath))
+		writeLegacyIndex(t, store)
 
 		// Act
-		_, _, err = store.Get("github")
+		_, _, err := store.Get("github")
 
 		// Assert
-		require.EqualError(t, err, "read secret github from keychain: keychain id "+idPath+" is missing")
+		require.EqualError(t, err, "read secret github from keychain: the secret index has no keychain id; store the secret again with agentic secret set")
 	})
 
 	t.Run("wraps a backend error", func(t *testing.T) {
@@ -314,10 +311,10 @@ func TestStore_Prune(t *testing.T) {
 
 	t.Run("removes the store with a warning when the index is corrupted", func(t *testing.T) {
 		// Arrange
-		store, keychain := newTestStore(t)
+		store, _ := newTestStore(t)
 		_, err := store.Set("github", []byte("test-secret"), SetOptions{})
 		require.NoError(t, err)
-		require.NoError(t, os.WriteFile(indexPath(store.dir), []byte(`[{"name": "github"`), 0o600))
+		require.NoError(t, os.WriteFile(indexPath(store.dir), []byte(`{"secrets": [{"name": "github"`), 0o600))
 		stderr := iostreamstest.StubErr(t)
 
 		// Act
@@ -328,27 +325,24 @@ func TestStore_Prune(t *testing.T) {
 		assert.Empty(t, entries)
 		assert.NoDirExists(t, store.dir)
 		assert.Equal(t, "agentic: warning: secret index "+indexPath(store.dir)+
-			" is unreadable; removing the store - remove its keychain entries of service "+keychain.service+" by hand\n",
+			" is unreadable; removing the store - remove its keychain entries of service agentic:* by hand\n",
 			stderr.String())
 	})
 
-	t.Run("removes the store with a warning when the keychain ID is missing", func(t *testing.T) {
+	t.Run("removes a v0.67.0 store with a warning", func(t *testing.T) {
 		// Arrange
-		store, keychain := newTestStore(t)
-		_, err := store.Set("github", []byte("test-secret"), SetOptions{})
-		require.NoError(t, err)
-		idPath := filepath.Join(store.dir, idFile)
-		require.NoError(t, os.Remove(idPath))
+		store, _ := newTestStore(t)
+		writeLegacyIndex(t, store)
 		stderr := iostreamstest.StubErr(t)
 
 		// Act
-		_, err = store.Prune()
+		entries, err := store.Prune()
 
 		// Assert
 		require.NoError(t, err)
+		assert.Len(t, entries, 1)
 		assert.NoDirExists(t, store.dir)
-		assert.Len(t, keychain.values, 1)
-		assert.Equal(t, "agentic: warning: keychain id "+idPath+" is missing; removing the store - remove its keychain entries by hand\n", stderr.String())
+		assert.Equal(t, "agentic: warning: the secret index has no keychain id; removing the store - remove its keychain entries by hand\n", stderr.String())
 	})
 
 	for _, tc := range []struct {
