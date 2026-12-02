@@ -96,12 +96,12 @@ func TestResolve(t *testing.T) {
 			"github":   "test-secret",
 			expiredKey: "github",
 		}
-
-		// Act
 		entries := []agenticrc.Credential{{
 			Preset: "example",
 			Secret: "store:github",
 		}}
+
+		// Act
 		resolved, err := Resolve(entries, store)
 
 		// Assert
