@@ -22,7 +22,7 @@ type Store interface {
 
 // SecretSource yields a secret's raw value.
 type SecretSource interface {
-	// Resolve returns the raw value and a notice to show the user, e.g. that it expires soon; empty when there is none
+	// Resolve returns the raw value and a notice, e.g. its expiry; empty when none
 	Resolve() ([]byte, string, error)
 	// String describes the source for display; it never contains the secret
 	String() string
@@ -77,7 +77,7 @@ type storeSource struct {
 	secrets Store
 }
 
-// Resolve returns the stored value, with a notice when it has expired or expires soon.
+// Resolve returns the stored value and its expiry notice.
 func (s storeSource) Resolve() ([]byte, string, error) {
 	value, entry, err := s.secrets.Get(s.name)
 	if err != nil {

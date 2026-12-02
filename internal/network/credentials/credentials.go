@@ -36,7 +36,7 @@ type Resolved struct {
 	Source string
 	// Path is the host file the secret was read from, empty for non-file sources
 	Path string
-	// Notice is a warning for the user about the secret, e.g. that it expires soon; empty when there is none
+	// Notice warns about the secret, e.g. its expiry; empty when none
 	Notice string
 }
 
@@ -66,8 +66,7 @@ func Resolve(entries []agenticrc.Credential, secrets Store) ([]Resolved, error) 
 	return resolved, nil
 }
 
-// ResolveSecret reads the secret spec names, a store:<name> or a file path, from secrets or the host, and returns it with
-// a notice for the user, e.g. that it expires soon.
+// ResolveSecret reads spec's secret, store:<name> or a file path, and returns it with its notice.
 func ResolveSecret(spec string, secrets Store) (string, string, error) {
 	_, secret, notice, err := resolver{secrets: secrets}.readEntrySecret(spec)
 	return secret, notice, err
@@ -234,7 +233,7 @@ func (res resolver) readEntrySecret(spec string) (SecretSource, string, string, 
 	return source, secret, notice, nil
 }
 
-// readSecret resolves source and checks its value, returning it trimmed with source's notice.
+// readSecret resolves source and returns its checked value and notice.
 func readSecret(source SecretSource) (string, string, error) {
 	data, notice, err := source.Resolve()
 	if err != nil {

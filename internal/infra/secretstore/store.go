@@ -243,8 +243,7 @@ func checkSecret(name string, value []byte) ([]byte, error) {
 	return CheckValue(name, value)
 }
 
-// CheckValue trims value and refuses an empty, oversized or multi-line one; errors name the secret by source. A
-// single-line token is all a header can carry, so this also refuses key files and other multi-line secrets.
+// CheckValue trims value and refuses an empty, oversized or multi-line one, naming source in errors.
 func CheckValue(source string, value []byte) ([]byte, error) {
 	if len(value) > MaxValueSize {
 		return nil, fmt.Errorf("secret %s is larger than %d bytes", source, MaxValueSize)
