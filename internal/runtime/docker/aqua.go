@@ -50,21 +50,25 @@ func (c *Client) AquaDescribe(image, token, config string, packages []string) (s
 
 // runAqua runs command in a throwaway container with config on stdin and returns its output; token is optional.
 func (c *Client) runAqua(image, token, config string, command ...string) (string, error) {
-	var env []string
-	if token != "" {
-		env = []string{tools.AquaTokenEnv + "=" + token}
-	}
-
-	runArgs := aquaRunArgs(image, platform.HostUser(), token != "", command...)
+	env := aquaEnv(token)
+	runArgs := aquaRunArgs(image, platform.HostUser(), env, command...)
 	out, err := c.runWithEnv(strings.NewReader(config), env, runArgs...)
 	if err != nil {
-		return "", fmt.Errorf("aqua failed; check that GitHub is reachable, or if rate-limited set GITHUB_TOKEN or run agentic secret set aqua: %w", err)
+		return "", fmt.Errorf("aqua failed; check that GitHub is reachable, or store a token with agentic secret set aqua: %w", err)
 	}
 	return out, nil
 }
 
-// aquaRunArgs returns the hardened `docker run` args for command, passing the token env on when withToken.
-func aquaRunArgs(image string, user platform.User, withToken bool, command ...string) []string {
+// aquaEnv returns the env that hands token to aqua, none without one.
+func aquaEnv(token string) []string {
+	if token == "" {
+		return nil
+	}
+	return []string{tools.AquaTokenEnv + "=" + token}
+}
+
+// aquaRunArgs returns the hardened `docker run` args for command, passing env on by name.
+func aquaRunArgs(image string, user platform.User, env []string, command ...string) []string {
 	limits := sandbox.DefaultLimits
 	runArgs := []string{
 		"run",
@@ -80,12 +84,17 @@ func aquaRunArgs(image string, user platform.User, withToken bool, command ...st
 		arg("user", user.String()),
 		arg("tmpfs", sandbox.TmpfsMount(tools.AquaWorkDir, sandbox.TmpfsOptions{Mode: "1777"})),
 	}
-
-	// Name only, so the token stays out of the args and the command log
-	if withToken {
-		runArgs = append(runArgs, arg("env", tools.AquaTokenEnv))
-	}
-
+	runArgs = append(runArgs, envNameArgs(env)...)
 	runArgs = append(runArgs, image)
 	return append(runArgs, command...)
+}
+
+// envNameArgs returns an --env flag naming each env entry's key, so values stay out of the args and the command log.
+func envNameArgs(env []string) []string {
+	args := make([]string, len(env))
+	for i, entry := range env {
+		name, _, _ := strings.Cut(entry, "=")
+		args[i] = arg("env", name)
+	}
+	return args
 }

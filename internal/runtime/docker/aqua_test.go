@@ -63,7 +63,7 @@ func TestClient_AquaUpdate(t *testing.T) {
 		{
 			name:    "failure points at GitHub access",
 			runErr:  errors.New("boom"),
-			wantErr: "aqua failed; check that GitHub is reachable, or if rate-limited set GITHUB_TOKEN or run agentic secret set aqua: boom",
+			wantErr: "aqua failed; check that GitHub is reachable, or store a token with agentic secret set aqua: boom",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -143,7 +143,7 @@ func TestClient_AquaDescribe(t *testing.T) {
 func Test_aquaRunArgs(t *testing.T) {
 	t.Run("runs hardened with writes only to a tmpfs", func(t *testing.T) {
 		// Act
-		args := aquaRunArgs("agentic-aqua", testUser, false, tools.AquaRun, "list")
+		args := aquaRunArgs("agentic-aqua", testUser, nil, tools.AquaRun, "list")
 
 		// Assert
 		assert.Equal(t, []string{"run", "--rm", "--interactive", "--read-only"}, args[:4])
@@ -159,11 +159,44 @@ func Test_aquaRunArgs(t *testing.T) {
 		assert.Equal(t, []string{"agentic-aqua", tools.AquaRun, "list"}, args[len(args)-3:])
 	})
 
-	t.Run("passes GITHUB_TOKEN by name", func(t *testing.T) {
+	t.Run("passes env by name", func(t *testing.T) {
 		// Act
-		args := aquaRunArgs("agentic-aqua", testUser, true, tools.AquaUpdate)
+		args := aquaRunArgs("agentic-aqua", testUser, []string{"GITHUB_TOKEN=test-secret"}, tools.AquaUpdate)
 
 		// Assert
 		assert.Contains(t, args, "--env=GITHUB_TOKEN")
 	})
+}
+
+func Test_aquaEnv(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		token string
+		want  []string
+	}{
+		{
+			name:  "hands a token over as GITHUB_TOKEN",
+			token: "test-secret",
+			want:  []string{"GITHUB_TOKEN=test-secret"},
+		},
+		{
+			name: "is empty without a token",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			got := aquaEnv(tc.token)
+
+			// Assert
+			assert.Equal(t, tc.want, got)
+		})
+	}
+}
+
+func Test_envNameArgs(t *testing.T) {
+	// Act
+	args := envNameArgs([]string{"GITHUB_TOKEN=test-secret", "EXAMPLE=value"})
+
+	// Assert
+	assert.Equal(t, []string{"--env=GITHUB_TOKEN", "--env=EXAMPLE"}, args)
 }
