@@ -63,8 +63,8 @@ func (k systemKeychain) Delete(name string) error {
 	return err
 }
 
-// KeychainService returns the keychain service of the store in agenticHome, so two homes never share entries.
-func KeychainService(agenticHome string) string {
+// keychainService returns the keychain service of the store in agenticHome, so two homes never share entries.
+func keychainService(agenticHome string) string {
 	home, err := filepath.Abs(agenticHome)
 	if err != nil {
 		home = filepath.Clean(agenticHome)

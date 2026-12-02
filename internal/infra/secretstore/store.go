@@ -63,7 +63,7 @@ type Store struct {
 
 // New returns the store in agenticHome, keeping values in the OS keychain where it works.
 func New(agenticHome string) *Store {
-	return newStore(agenticHome, systemKeychain{service: KeychainService(agenticHome)})
+	return newStore(agenticHome, systemKeychain{service: keychainService(agenticHome)})
 }
 
 // newStore returns the store in agenticHome over keychain.
@@ -71,7 +71,7 @@ func newStore(agenticHome string, keychain backend) *Store {
 	dir := Dir(agenticHome)
 	return &Store{
 		dir:      dir,
-		service:  KeychainService(agenticHome),
+		service:  keychainService(agenticHome),
 		keychain: keychain,
 		file:     fileBackend{dir: dir},
 	}

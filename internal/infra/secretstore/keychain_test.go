@@ -41,13 +41,13 @@ func TestSystemKeychain(t *testing.T) {
 	})
 }
 
-func TestKeychainService(t *testing.T) {
+func Test_keychainService(t *testing.T) {
 	t.Run("differs per home and ignores an unclean path", func(t *testing.T) {
 		// Arrange
 		home := t.TempDir()
 
 		// Act
-		service, unclean, other := KeychainService(home), KeychainService(home+"/./"), KeychainService(t.TempDir())
+		service, unclean, other := keychainService(home), keychainService(home+"/./"), keychainService(t.TempDir())
 
 		// Assert
 		assert.Regexp(t, `^agentic:[0-9a-f]{12}$`, service)
@@ -62,10 +62,10 @@ func TestKeychainService(t *testing.T) {
 		require.NoError(t, err)
 
 		// Act
-		service := KeychainService("home")
+		service := keychainService("home")
 
 		// Assert
-		assert.Equal(t, KeychainService(abs), service)
+		assert.Equal(t, keychainService(abs), service)
 	})
 }
 
