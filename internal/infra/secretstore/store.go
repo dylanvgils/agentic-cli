@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"regexp"
 	"time"
@@ -152,6 +153,22 @@ func (s *Store) List() ([]Entry, error) {
 	return loadIndex(s.dir)
 }
 
+// Prune removes every secret and the store dir, even with an unreadable index; it returns the removed entries.
+func (s *Store) Prune() ([]Entry, error) {
+	idx, err := loadIndex(s.dir)
+	if err != nil {
+		logging.Warnf("secret index %s is unreadable; removing the store - remove its keychain entries of service %s by hand", indexPath(s.dir), service)
+	}
+
+	if err := s.deleteKeychainEntries(idx); err != nil {
+		return nil, err
+	}
+	if err := os.RemoveAll(s.dir); err != nil {
+		return nil, fmt.Errorf("remove secret store: %w", err)
+	}
+	return idx, nil
+}
+
 // write stores value in the keychain, or in a file when forced or the keychain fails, and returns where it went.
 func (s *Store) write(name string, value []byte, forceFile bool) (Backend, error) {
 	if !forceFile {
@@ -177,6 +194,19 @@ func (s *Store) dropOldCopy(idx index, name string, backend Backend) {
 	if err := s.backendFor(old.Backend).Delete(name); err != nil {
 		logging.Warnf("could not remove the old %s copy of secret %s: %v", old.Backend, name, err)
 	}
+}
+
+// deleteKeychainEntries removes the keychain values of idx; file values go with the store dir.
+func (s *Store) deleteKeychainEntries(idx index) error {
+	for _, entry := range idx {
+		if entry.Backend != BackendKeychain {
+			continue
+		}
+		if err := s.keychain.Delete(entry.Name); err != nil {
+			return fmt.Errorf("remove secret %s from %s: %w", entry.Name, BackendKeychain, err)
+		}
+	}
+	return nil
 }
 
 // backendFor returns the backend holding values stored with b.

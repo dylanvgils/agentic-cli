@@ -122,6 +122,16 @@ func (p ttyPrompter) ConfirmSecretReplace(name string) bool {
 	return confirmed()
 }
 
+// ConfirmSecretPrune asks before removing every stored secret; without a terminal it refuses.
+func (p ttyPrompter) ConfirmSecretPrune() bool {
+	if !p.terminal {
+		return false
+	}
+
+	logging.Prompt("remove every stored secret? [y/N] ")
+	return confirmed()
+}
+
 // showLine writes a value line, colored by its kind.
 func showLine(log *logging.Logger, line valueLine) {
 	text := nested + line.text

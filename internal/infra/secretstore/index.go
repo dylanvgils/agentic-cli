@@ -65,7 +65,7 @@ func loadIndex(dir string) (index, error) {
 
 	var idx index
 	if err := json.Unmarshal(data, &idx); err != nil {
-		return nil, fmt.Errorf("parse secret index %s: %w", path, err)
+		return nil, fmt.Errorf("parse secret index %s: %w; run agentic secret prune to clear the store", path, err)
 	}
 	return idx, nil
 }

@@ -148,6 +148,41 @@ func Test_runSecretRemove(t *testing.T) {
 	assert.Equal(t, "agentic: removed secret github\n", errLog.String())
 }
 
+func Test_runSecretPrune(t *testing.T) {
+	t.Run("removes every secret with --yes", func(t *testing.T) {
+		// Arrange
+		stubSecretStore(t)
+		_, err := secretStore.Set("github", []byte("test-secret"), secretstore.SetOptions{})
+		require.NoError(t, err)
+		errLog := iostreamstest.StubErr(t)
+		stubFlag(t, secretPruneCmd, "yes", "true")
+
+		// Act
+		err = runSecretPrune(secretPruneCmd, nil)
+
+		// Assert
+		require.NoError(t, err)
+		entries, err := secretStore.List()
+		require.NoError(t, err)
+		assert.Empty(t, entries)
+		assert.Equal(t, "agentic: pruning stored secrets\n=> github\n", errLog.String())
+	})
+
+	t.Run("refuses without a terminal or --yes", func(t *testing.T) {
+		// Arrange
+		stubSecretStore(t)
+		_, err := secretStore.Set("aqua", []byte("test-secret"), secretstore.SetOptions{})
+		require.NoError(t, err)
+
+		// Act
+		err = runSecretPrune(secretPruneCmd, nil)
+
+		// Assert
+		require.EqualError(t, err, "kept the stored secrets; pass --yes to remove them")
+		assertStoredSecret(t, "aqua", "test-secret")
+	})
+}
+
 func Test_readSecretValue(t *testing.T) {
 	for _, tc := range []struct {
 		name    string

@@ -45,6 +45,20 @@ var secretRemoveCmd = &cobra.Command{
 	ValidArgsFunction: secretNamesFunc,
 }
 
+var secretPruneCmd = &cobra.Command{
+	Use:   "prune",
+	Short: "Remove every stored secret, even with a corrupted index",
+	Args:  cobra.NoArgs,
+	RunE:  runSecretPrune,
+}
+
+var secretsCmd = &cobra.Command{
+	Use:   "secrets",
+	Short: "List stored secrets (shortcut for secret list)",
+	Args:  cobra.NoArgs,
+	RunE:  runSecretList,
+}
+
 // secretRow is one line of the secret list table.
 type secretRow struct {
 	name    string `table:"NAME"`
@@ -54,12 +68,13 @@ type secretRow struct {
 }
 
 func init() {
-	rootCmd.AddCommand(secretCmd)
-	secretCmd.AddCommand(secretSetCmd, secretListCmd, secretRemoveCmd)
+	rootCmd.AddCommand(secretCmd, secretsCmd)
+	secretCmd.AddCommand(secretSetCmd, secretListCmd, secretRemoveCmd, secretPruneCmd)
 
 	secretSetCmd.Flags().String("expires", "", "the secret's expiry date (YYYY-MM-DD), to warn before it expires")
 	secretSetCmd.Flags().Bool("file", false, "store in a private file in agentic home even where a keychain works")
 	secretSetCmd.Flags().Bool("yes", false, "replace an existing secret without asking")
+	secretPruneCmd.Flags().Bool("yes", false, "remove every secret without asking")
 }
 
 func runSecretSet(cmd *cobra.Command, args []string) error {
@@ -108,6 +123,25 @@ func runSecretRemove(_ *cobra.Command, args []string) error {
 		return err
 	}
 	logging.Infof("removed secret %s", args[0])
+	return nil
+}
+
+func runSecretPrune(cmd *cobra.Command, _ []string) error {
+	if yes, _ := cmd.Flags().GetBool("yes"); !yes && !newTTYPrompter().ConfirmSecretPrune() {
+		return fmt.Errorf("kept the stored secrets; pass --yes to remove them")
+	}
+
+	logging.Info("pruning stored secrets")
+	entries, err := secretStore.Prune()
+	if err != nil {
+		return err
+	}
+	if len(entries) == 0 {
+		logging.Step("no stored secrets found")
+	}
+	for _, e := range entries {
+		logging.Step(e.Name)
+	}
 	return nil
 }
 

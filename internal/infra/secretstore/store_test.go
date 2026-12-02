@@ -2,6 +2,7 @@ package secretstore
 
 import (
 	"errors"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -239,6 +240,85 @@ func TestStore_Remove(t *testing.T) {
 		// Assert
 		require.ErrorIs(t, err, ErrNotFound)
 	})
+}
+
+func TestStore_Prune(t *testing.T) {
+	t.Run("removes every secret and the store dir", func(t *testing.T) {
+		// Arrange
+		store, keychain := newTestStore(t)
+		github, err := store.Set("github", []byte("test-secret"), SetOptions{})
+		require.NoError(t, err)
+		aqua, err := store.Set("aqua", []byte("test-secret"), SetOptions{File: true})
+		require.NoError(t, err)
+
+		// Act
+		entries, err := store.Prune()
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, []Entry{aqua, github}, entries)
+		assert.Empty(t, keychain.values)
+		assert.NoDirExists(t, store.dir)
+	})
+
+	t.Run("removes the store with a warning when the index is corrupted", func(t *testing.T) {
+		// Arrange
+		store, _ := newTestStore(t)
+		_, err := store.Set("github", []byte("test-secret"), SetOptions{File: true})
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(indexPath(store.dir), []byte(`[{"name": "github"`), 0o600))
+		stderr := iostreamstest.StubErr(t)
+
+		// Act
+		entries, err := store.Prune()
+
+		// Assert
+		require.NoError(t, err)
+		assert.Empty(t, entries)
+		assert.NoDirExists(t, store.dir)
+		assert.Equal(t, "agentic: warning: secret index "+indexPath(store.dir)+
+			" is unreadable; removing the store - remove its keychain entries of service agentic by hand\n",
+			stderr.String())
+	})
+
+	for _, tc := range []struct {
+		name     string
+		opts     SetOptions
+		wantErr  string
+		wantKept bool
+	}{
+		{
+			name:     "fails and keeps the store when the keychain holding a secret fails",
+			opts:     SetOptions{},
+			wantErr:  "remove secret github from keychain: locked",
+			wantKept: true,
+		},
+		{
+			name: "ignores a keychain failure for a file secret",
+			opts: SetOptions{File: true},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			store, keychain := newTestStore(t)
+			_, err := store.Set("github", []byte("test-secret"), tc.opts)
+			require.NoError(t, err)
+			keychain.deleteErr = errors.New("locked")
+
+			// Act
+			_, err = store.Prune()
+
+			// Assert
+			if tc.wantErr != "" {
+				require.EqualError(t, err, tc.wantErr)
+			} else {
+				require.NoError(t, err)
+			}
+			entries, err := store.List()
+			require.NoError(t, err)
+			assert.Equal(t, tc.wantKept, len(entries) == 1)
+		})
+	}
 }
 
 func TestStore_List(t *testing.T) {
