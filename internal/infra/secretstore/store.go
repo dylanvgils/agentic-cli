@@ -179,10 +179,10 @@ func (s *Store) write(name string, value []byte, forceFile bool) (Backend, error
 		if err == nil {
 			return BackendKeychain, nil
 		}
-		if !errors.As(err, &noKeychainError{}) {
+		if !errors.Is(err, errNoKeychain) {
 			return "", fmt.Errorf("keychain refused secret %s (%w); retry, or store it in a private file with --file", name, err)
 		}
-		logging.Warnf("keychain unavailable (%v); storing secret %s unencrypted in %s", err, name, s.file.path(name))
+		logging.Warnf("%v; storing secret %s unencrypted in %s", err, name, s.file.path(name))
 	}
 
 	if err := s.file.Set(name, value); err != nil {

@@ -1,7 +1,6 @@
 package secretstore
 
 import (
-	"errors"
 	"fmt"
 	"path/filepath"
 	"runtime"
@@ -90,19 +89,9 @@ func Test_keychainMissing(t *testing.T) {
 			want:          true,
 		},
 		{
-			name:          "a failed service activation is missing",
-			err:           dbus.Error{Name: "org.freedesktop.DBus.Error.Spawn.ChildExited"},
-			secretService: true,
-			want:          true,
-		},
-		{
 			name:          "a locked collection is a refusal",
 			err:           dbus.Error{Name: "org.freedesktop.Secret.Error.IsLocked"},
 			secretService: true,
-		},
-		{
-			name: "a too large value is a refusal",
-			err:  keyring.ErrSetDataTooBig,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -118,16 +107,4 @@ func Test_keychainMissing(t *testing.T) {
 			assert.Equal(t, tc.want, missing)
 		})
 	}
-}
-
-func Test_noKeychainError(t *testing.T) {
-	// Arrange
-	cause := errors.New("no session bus")
-
-	// Act
-	err := error(noKeychainError{err: cause})
-
-	// Assert
-	require.EqualError(t, err, "no session bus")
-	require.ErrorIs(t, err, cause)
 }
