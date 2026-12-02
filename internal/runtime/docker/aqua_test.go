@@ -23,11 +23,11 @@ func TestBuildAquaImage(t *testing.T) {
 		})
 
 		// Act
-		err := client.BuildAquaImage("agentic-aqua", tools.BuildOptions{})
+		err := client.BuildAquaImage(tools.BuildOptions{})
 
 		// Assert
 		require.NoError(t, err)
-		assert.Contains(t, args, "--tag=agentic-aqua")
+		assert.Contains(t, args, "--tag="+tools.AquaImage)
 		assert.Contains(t, args, "--label="+labelTool+"=aqua")
 	})
 
@@ -36,7 +36,7 @@ func TestBuildAquaImage(t *testing.T) {
 		stubDockerRunFixed(t, client, "", errors.New("boom"))
 
 		// Act
-		err := client.BuildAquaImage("agentic-aqua", tools.BuildOptions{})
+		err := client.BuildAquaImage(tools.BuildOptions{})
 
 		// Assert
 		require.EqualError(t, err, "aqua image (downloads aqua from GitHub; check that it is reachable): boom")
@@ -55,7 +55,7 @@ func TestClient_AquaUpdate(t *testing.T) {
 		wantErr     string
 	}{
 		{
-			name:        "pipes the config in and splits the updated config from aqua's log",
+			name:        "runs the update script on the config and splits its output",
 			out:         "updated\n--- agentic: aqua log ---\nwarning\n",
 			wantUpdated: "updated\n",
 			wantLog:     "warning\n",
@@ -69,18 +69,21 @@ func TestClient_AquaUpdate(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			var input string
-			stubDockerRunWithEnv(t, client, func(r io.Reader, _ []string, _ ...string) (string, error) {
+			var args []string
+			stubDockerRunWithEnv(t, client, func(r io.Reader, _ []string, a ...string) (string, error) {
 				data, err := io.ReadAll(r)
 				require.NoError(t, err)
 				input = string(data)
+				args = a
 				return tc.out, tc.runErr
 			})
 
 			// Act
-			updated, log, err := client.AquaUpdate("agentic-aqua", "", "config")
+			updated, log, err := client.AquaUpdate("", "config")
 
 			// Assert
 			assert.Equal(t, "config", input)
+			assert.Equal(t, tools.AquaUpdate, args[len(args)-1])
 			if tc.wantErr != "" {
 				require.EqualError(t, err, tc.wantErr)
 				return
@@ -93,34 +96,37 @@ func TestClient_AquaUpdate(t *testing.T) {
 }
 
 func TestClient_AquaList(t *testing.T) {
-	t.Run("pipes the config in and runs aqua list", func(t *testing.T) {
-		// Arrange
-		client := newTestClient()
-		calls := stubDockerRunWithEnvCapture(t, client)
+	for _, tc := range []struct {
+		name    string
+		token   string
+		wantEnv []string
+	}{
+		{
+			name: "pipes the config in and runs aqua list",
+		},
+		{
+			name:    "passes a token through docker's env, never its args",
+			token:   "test-secret",
+			wantEnv: []string{"GITHUB_TOKEN=test-secret"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			client := newTestClient()
+			calls := stubDockerRunWithEnvCapture(t, client)
 
-		// Act
-		_, err := client.AquaList("agentic-aqua", "", "config")
+			// Act
+			_, err := client.AquaList(tc.token, "config")
 
-		// Assert
-		require.NoError(t, err)
-		args := calls()[0].args
-		assert.Equal(t, []string{"agentic-aqua", tools.AquaRun, "list"}, args[len(args)-3:])
-		assert.Equal(t, "config", string(calls()[0].input))
-	})
-
-	t.Run("passes a token through docker's env, never its args", func(t *testing.T) {
-		// Arrange
-		client := newTestClient()
-		calls := stubDockerRunWithEnvCapture(t, client)
-
-		// Act
-		_, err := client.AquaList("agentic-aqua", "test-secret", "config")
-
-		// Assert
-		require.NoError(t, err)
-		assert.Equal(t, []string{"GITHUB_TOKEN=test-secret"}, calls()[0].env)
-		assert.NotContains(t, strings.Join(calls()[0].args, " "), "test-secret")
-	})
+			// Assert
+			require.NoError(t, err)
+			call := calls()[0]
+			assert.Equal(t, []string{tools.AquaRun, "list"}, call.args[len(call.args)-2:])
+			assert.Equal(t, "config", string(call.input))
+			assert.Equal(t, tc.wantEnv, call.env)
+			assert.NotContains(t, strings.Join(call.args, " "), "test-secret")
+		})
+	}
 }
 
 func TestClient_AquaDescribe(t *testing.T) {
@@ -129,7 +135,7 @@ func TestClient_AquaDescribe(t *testing.T) {
 	calls := stubDockerRunWithEnvCapture(t, client)
 
 	// Act
-	_, err := client.AquaDescribe("agentic-aqua", "", "config", []string{"cli/cli", "helm/helm"})
+	_, err := client.AquaDescribe("", "config", []string{"cli/cli", "helm/helm"})
 
 	// Assert
 	require.NoError(t, err)
@@ -140,7 +146,7 @@ func TestClient_AquaDescribe(t *testing.T) {
 func Test_aquaRunArgs(t *testing.T) {
 	t.Run("runs hardened with writes only to a tmpfs", func(t *testing.T) {
 		// Act
-		args := aquaRunArgs("agentic-aqua", testUser, nil, tools.AquaRun, "list")
+		args := aquaRunArgs(testUser, nil, tools.AquaRun, "list")
 
 		// Assert
 		assert.Equal(t, []string{"run", "--rm", "--interactive", "--read-only"}, args[:4])
@@ -152,12 +158,12 @@ func Test_aquaRunArgs(t *testing.T) {
 		} {
 			assert.Contains(t, args, want)
 		}
-		assert.Equal(t, []string{"agentic-aqua", tools.AquaRun, "list"}, args[len(args)-3:])
+		assert.Equal(t, []string{tools.AquaImage, tools.AquaRun, "list"}, args[len(args)-3:])
 	})
 
 	t.Run("passes env by name", func(t *testing.T) {
 		// Act
-		args := aquaRunArgs("agentic-aqua", testUser, []string{"GITHUB_TOKEN=test-secret"}, tools.AquaUpdate)
+		args := aquaRunArgs(testUser, []string{"GITHUB_TOKEN=test-secret"}, tools.AquaUpdate)
 
 		// Assert
 		assert.Contains(t, args, "--env=GITHUB_TOKEN")

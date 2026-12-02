@@ -12,7 +12,7 @@ import (
 )
 
 // BuildAquaImage builds the aqua helper image, with its log only in the error.
-func (c *Client) BuildAquaImage(image string, opts tools.BuildOptions) (retErr error) {
+func (c *Client) BuildAquaImage(opts tools.BuildOptions) (retErr error) {
 	tmpDir, err := writeTempDockerfile(tools.GenerateAquaDockerfile(opts.Registry))
 	if err != nil {
 		return err
@@ -21,7 +21,7 @@ func (c *Client) BuildAquaImage(image string, opts tools.BuildOptions) (retErr e
 	defer cleanup.Capture(&retErr, removeTempDir(tmpDir))
 
 	dockerfilePath := filepath.Join(tmpDir, "Dockerfile")
-	if _, err := c.run(globalImageBuildArgs(dockerfilePath, image, tools.AquaImageSuffix, tmpDir, opts)...); err != nil {
+	if _, err := c.run(globalImageBuildArgs(dockerfilePath, tools.AquaImage, tools.AquaImageSuffix, tmpDir, opts)...); err != nil {
 		return fmt.Errorf("aqua image (downloads aqua from GitHub; check that it is reachable): %w", err)
 	}
 
@@ -29,8 +29,8 @@ func (c *Client) BuildAquaImage(image string, opts tools.BuildOptions) (retErr e
 }
 
 // AquaUpdate bumps config's packages in a throwaway container and returns the new aqua.yaml and aqua's log.
-func (c *Client) AquaUpdate(image, token, config string) (updated, log string, err error) {
-	out, err := c.runAqua(image, token, config, tools.AquaUpdate)
+func (c *Client) AquaUpdate(token, config string) (updated, log string, err error) {
+	out, err := c.runAqua(token, config, tools.AquaUpdate)
 	if err != nil {
 		return "", "", err
 	}
@@ -38,20 +38,20 @@ func (c *Client) AquaUpdate(image, token, config string) (updated, log string, e
 }
 
 // AquaList returns `aqua list` for config's registries, run in a throwaway container.
-func (c *Client) AquaList(image, token, config string) (string, error) {
-	return c.runAqua(image, token, config, tools.AquaRun, "list")
+func (c *Client) AquaList(token, config string) (string, error) {
+	return c.runAqua(token, config, tools.AquaRun, "list")
 }
 
 // AquaDescribe returns `aqua generate --detail` for packages: each one's latest version, description and link.
-func (c *Client) AquaDescribe(image, token, config string, packages []string) (string, error) {
+func (c *Client) AquaDescribe(token, config string, packages []string) (string, error) {
 	args := append([]string{tools.AquaRun, "generate", "--detail"}, packages...)
-	return c.runAqua(image, token, config, args...)
+	return c.runAqua(token, config, args...)
 }
 
 // runAqua runs command in a throwaway container with config on stdin and returns its output; token is optional.
-func (c *Client) runAqua(image, token, config string, command ...string) (string, error) {
+func (c *Client) runAqua(token, config string, command ...string) (string, error) {
 	env := aquaEnv(token)
-	runArgs := aquaRunArgs(image, platform.HostUser(), env, command...)
+	runArgs := aquaRunArgs(platform.HostUser(), env, command...)
 	out, err := c.runWithEnv(strings.NewReader(config), env, runArgs...)
 	if err != nil {
 		return "", fmt.Errorf("aqua failed; check that GitHub is reachable, or store a token with agentic secret set aqua: %w", err)
@@ -68,7 +68,7 @@ func aquaEnv(token string) []string {
 }
 
 // aquaRunArgs returns the hardened `docker run` args for command, passing env on by name.
-func aquaRunArgs(image string, user platform.User, env []string, command ...string) []string {
+func aquaRunArgs(user platform.User, env []string, command ...string) []string {
 	limits := sandbox.DefaultLimits
 	runArgs := []string{
 		"run",
@@ -85,7 +85,7 @@ func aquaRunArgs(image string, user platform.User, env []string, command ...stri
 		arg("tmpfs", sandbox.TmpfsMount(tools.AquaWorkDir, sandbox.TmpfsOptions{Mode: "1777"})),
 	}
 	runArgs = append(runArgs, envNameArgs(env)...)
-	runArgs = append(runArgs, image)
+	runArgs = append(runArgs, tools.AquaImage)
 	return append(runArgs, command...)
 }
 

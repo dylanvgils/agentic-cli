@@ -42,7 +42,7 @@ func TestService_Resolve(t *testing.T) {
 	t.Run("no aqua packages skips aqua", func(t *testing.T) {
 		// Arrange
 		built := false
-		d := &fakeDocker{buildAquaImage: func(string, tools.BuildOptions) error {
+		d := &fakeDocker{buildAquaImage: func(tools.BuildOptions) error {
 			built = true
 			return nil
 		}}

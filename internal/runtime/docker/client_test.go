@@ -135,6 +135,19 @@ func TestClient_runWithStdin(t *testing.T) {
 	})
 }
 
+func TestClient_runWithEnv(t *testing.T) {
+	// Arrange
+	stubDocker(t, `printf '%s\n' "$@"`)
+	client := New("prod", cmdlog.New())
+
+	// Act
+	out, err := client.runWithEnv(strings.NewReader(""), nil, "run")
+
+	// Assert
+	require.NoError(t, err)
+	assert.Equal(t, "--context\nprod\nrun\n", out)
+}
+
 func TestClient_runInteractive(t *testing.T) {
 	// Arrange
 	client := newTestClient()

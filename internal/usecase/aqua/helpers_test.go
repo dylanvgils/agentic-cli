@@ -16,41 +16,41 @@ import (
 // fakeDocker implements Docker; a nil field succeeds with a zero value. tokens records each aqua call's token.
 type fakeDocker struct {
 	tokens         []string
-	buildAquaImage func(image string, opts tools.BuildOptions) error
-	aquaUpdate     func(image, config string) (string, string, error)
-	aquaList       func(image, config string) (string, error)
-	aquaDescribe   func(image, config string, packages []string) (string, error)
+	buildAquaImage func(opts tools.BuildOptions) error
+	aquaUpdate     func(config string) (string, string, error)
+	aquaList       func(config string) (string, error)
+	aquaDescribe   func(config string, packages []string) (string, error)
 }
 
-func (f *fakeDocker) BuildAquaImage(image string, opts tools.BuildOptions) error {
+func (f *fakeDocker) BuildAquaImage(opts tools.BuildOptions) error {
 	if f.buildAquaImage == nil {
 		return nil
 	}
-	return f.buildAquaImage(image, opts)
+	return f.buildAquaImage(opts)
 }
 
-func (f *fakeDocker) AquaUpdate(image, token, config string) (string, string, error) {
+func (f *fakeDocker) AquaUpdate(token, config string) (string, string, error) {
 	f.tokens = append(f.tokens, token)
 	if f.aquaUpdate == nil {
 		return "", "", nil
 	}
-	return f.aquaUpdate(image, config)
+	return f.aquaUpdate(config)
 }
 
-func (f *fakeDocker) AquaList(image, token, config string) (string, error) {
+func (f *fakeDocker) AquaList(token, config string) (string, error) {
 	f.tokens = append(f.tokens, token)
 	if f.aquaList == nil {
 		return "", nil
 	}
-	return f.aquaList(image, config)
+	return f.aquaList(config)
 }
 
-func (f *fakeDocker) AquaDescribe(image, token, config string, packages []string) (string, error) {
+func (f *fakeDocker) AquaDescribe(token, config string, packages []string) (string, error) {
 	f.tokens = append(f.tokens, token)
 	if f.aquaDescribe == nil {
 		return "", nil
 	}
-	return f.aquaDescribe(image, config, packages)
+	return f.aquaDescribe(config, packages)
 }
 
 // fakeSecrets is an in-memory Secrets of name to value; err fails every Get.
@@ -87,8 +87,8 @@ func readFile(t *testing.T, path string) string {
 }
 
 // aquaReturns fakes AquaUpdate with updated and log, recording each config.
-func aquaReturns(configs *[]string, updated []string, log string) func(string, string) (string, string, error) {
-	return func(_, config string) (string, string, error) {
+func aquaReturns(configs *[]string, updated []string, log string) func(string) (string, string, error) {
+	return func(config string) (string, string, error) {
 		*configs = append(*configs, config)
 		return tools.AquaConfig(updated), log, nil
 	}

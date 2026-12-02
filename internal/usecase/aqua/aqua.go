@@ -34,7 +34,7 @@ func New(d Docker, secrets Secrets) *Service {
 
 // startAqua builds the aqua image on registry's base and returns a session with the GitHub token.
 func (s *Service) startAqua(registry string) (aquaSession, error) {
-	if err := s.docker.BuildAquaImage(tools.AquaImage, tools.BuildOptions{Registry: registry}); err != nil {
+	if err := s.docker.BuildAquaImage(tools.BuildOptions{Registry: registry}); err != nil {
 		return aquaSession{}, err
 	}
 	token, err := s.githubToken()

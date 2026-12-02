@@ -51,7 +51,7 @@ func Test_runAquaUpdate(t *testing.T) {
 			t.Chdir(dir)
 			path := filepath.Join(dir, ".agenticrc.toml")
 			require.NoError(t, os.WriteFile(path, []byte(original), 0o600))
-			stubDocker(t, &fakeDocker{aquaUpdate: func(string, string) (string, string, error) {
+			stubDocker(t, &fakeDocker{aquaUpdate: func(string) (string, string, error) {
 				return tools.AquaConfig([]string{"example/tool@" + tc.latest}), "", nil
 			}})
 
@@ -155,7 +155,7 @@ func Test_printAquaFile(t *testing.T) {
 
 func Test_runAquaSearch(t *testing.T) {
 	stubSecretStore(t)
-	listed := &fakeDocker{aquaList: func(string, string) (string, error) {
+	listed := &fakeDocker{aquaList: func(string) (string, error) {
 		return "standard,helm/helm\nstandard,helmfile/helmfile\n", nil
 	}}
 
@@ -164,7 +164,7 @@ func Test_runAquaSearch(t *testing.T) {
 		iostreamstest.StubErr(t)
 		withTempToolHome(t)
 		stubDocker(t, listed)
-		stubDocker(t, &fakeDocker{aquaDescribe: func(string, string, []string) (string, error) {
+		stubDocker(t, &fakeDocker{aquaDescribe: func(string, []string) (string, error) {
 			return "- name: helm/helm@v3.19.0\n  description: Kubernetes package manager\n- name: helmfile/helmfile@[SET PACKAGE VERSION]\n", nil
 		}})
 
@@ -185,7 +185,7 @@ func Test_runAquaSearch(t *testing.T) {
 		for i := range 11 {
 			fmt.Fprintf(&list, "standard,example/tool%d\n", i)
 		}
-		stubDocker(t, &fakeDocker{aquaList: func(string, string) (string, error) { return list.String(), nil }})
+		stubDocker(t, &fakeDocker{aquaList: func(string) (string, error) { return list.String(), nil }})
 
 		// Act
 		var err error

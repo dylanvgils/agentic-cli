@@ -16,8 +16,8 @@ func TestService_Search(t *testing.T) {
 		// Arrange
 		var described []string
 		d := &fakeDocker{
-			aquaList: func(string, string) (string, error) { return list, nil },
-			aquaDescribe: func(_, _ string, packages []string) (string, error) {
+			aquaList: func(string) (string, error) { return list, nil },
+			aquaDescribe: func(_ string, packages []string) (string, error) {
 				described = packages
 				return "- name: helm/helm@v3.19.0\n  description: Kubernetes package manager\n- name: helmfile/helmfile@v1.1.0\n", nil
 			},
@@ -55,8 +55,8 @@ func TestService_Search(t *testing.T) {
 			// Arrange
 			described := false
 			d := &fakeDocker{
-				aquaList: func(string, string) (string, error) { return tc.list, nil },
-				aquaDescribe: func(string, string, []string) (string, error) {
+				aquaList: func(string) (string, error) { return tc.list, nil },
+				aquaDescribe: func(string, []string) (string, error) {
 					described = true
 					return "", nil
 				},
@@ -74,7 +74,7 @@ func TestService_Search(t *testing.T) {
 
 	t.Run("aqua failure is returned", func(t *testing.T) {
 		// Arrange
-		d := &fakeDocker{aquaList: func(string, string) (string, error) { return "", errors.New("github unreachable") }}
+		d := &fakeDocker{aquaList: func(string) (string, error) { return "", errors.New("github unreachable") }}
 
 		// Act
 		_, err := New(d, fakeSecrets{}).Search("helm", "")

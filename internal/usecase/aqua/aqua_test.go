@@ -14,7 +14,7 @@ func TestService_startAqua(t *testing.T) {
 		// Arrange
 		var opts tools.BuildOptions
 		d := &fakeDocker{
-			buildAquaImage: func(_ string, o tools.BuildOptions) error {
+			buildAquaImage: func(o tools.BuildOptions) error {
 				opts = o
 				return nil
 			},
@@ -33,7 +33,7 @@ func TestService_startAqua(t *testing.T) {
 	t.Run("refuses when the image build fails", func(t *testing.T) {
 		// Arrange
 		d := &fakeDocker{
-			buildAquaImage: func(string, tools.BuildOptions) error { return errors.New("build failed") },
+			buildAquaImage: func(tools.BuildOptions) error { return errors.New("build failed") },
 		}
 
 		// Act
