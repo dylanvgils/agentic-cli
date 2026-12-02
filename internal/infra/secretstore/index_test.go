@@ -18,20 +18,26 @@ func Test_index_put(t *testing.T) {
 	}{
 		{
 			name:  "adds an entry sorted by name",
-			idx:   index{{Name: "zeta"}},
+			idx:   index{Secrets: []Entry{{Name: "zeta"}}},
 			entry: Entry{Name: "alpha"},
-			want:  index{{Name: "alpha"}, {Name: "zeta"}},
+			want:  index{Secrets: []Entry{{Name: "alpha"}, {Name: "zeta"}}},
 		},
 		{
 			name: "replaces an entry of the same name",
 			idx: index{
-				{Name: "github", Backend: BackendKeychain},
-				{Name: "zeta"},
+				KeychainID: "test-id",
+				Secrets: []Entry{
+					{Name: "github", Backend: BackendKeychain},
+					{Name: "zeta"},
+				},
 			},
 			entry: Entry{Name: "github", Backend: BackendFile},
 			want: index{
-				{Name: "github", Backend: BackendFile},
-				{Name: "zeta"},
+				KeychainID: "test-id",
+				Secrets: []Entry{
+					{Name: "github", Backend: BackendFile},
+					{Name: "zeta"},
+				},
 			},
 		},
 	} {
@@ -48,21 +54,54 @@ func Test_index_put(t *testing.T) {
 func Test_index_without(t *testing.T) {
 	// Arrange
 	idx := index{
-		{Name: "aqua"},
-		{Name: "github"},
+		Secrets: []Entry{
+			{Name: "aqua"},
+			{Name: "github"},
+		},
 	}
 
 	// Act
 	got := idx.without("github")
 
 	// Assert
-	assert.Equal(t, index{{Name: "aqua"}}, got)
+	assert.Equal(t, index{Secrets: []Entry{{Name: "aqua"}}}, got)
+}
+
+func Test_index_service(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		idx     index
+		want    string
+		wantErr error
+	}{
+		{
+			name: "ends with the keychain ID",
+			idx:  index{KeychainID: "test-id"},
+			want: "agentic:test-id",
+		},
+		{
+			name:    "fails without a keychain ID",
+			wantErr: errNoKeychainID,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			service, err := tc.idx.service()
+
+			// Assert
+			require.ErrorIs(t, err, tc.wantErr)
+			assert.Equal(t, tc.want, service)
+		})
+	}
 }
 
 func Test_index_save(t *testing.T) {
 	// Arrange
 	dir := filepath.Join(t.TempDir(), storeDir)
-	idx := index{{Name: "github", Backend: BackendKeychain}}
+	idx := index{
+		KeychainID: "test-id",
+		Secrets:    []Entry{{Name: "github", Backend: BackendKeychain}},
+	}
 
 	// Act
 	err := idx.save(dir)
@@ -74,7 +113,7 @@ func Test_index_save(t *testing.T) {
 	assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
 	data, err := os.ReadFile(indexPath(dir))
 	require.NoError(t, err)
-	assert.JSONEq(t, `[{"name": "github", "backend": "keychain", "updated": "0001-01-01T00:00:00Z"}]`, string(data))
+	assert.JSONEq(t, `{"keychain_id": "test-id", "secrets": [{"name": "github", "backend": "keychain", "updated": "0001-01-01T00:00:00Z"}]}`, string(data))
 }
 
 func Test_loadIndex(t *testing.T) {
@@ -88,9 +127,17 @@ func Test_loadIndex(t *testing.T) {
 			name: "returns an empty index when there is none",
 		},
 		{
-			name: "reads the entries",
-			data: `[{"name": "github", "backend": "file", "updated": "0001-01-01T00:00:00Z"}]`,
-			want: index{{Name: "github", Backend: BackendFile}},
+			name: "reads the keychain ID and entries",
+			data: `{"keychain_id": "test-id", "secrets": [{"name": "github", "backend": "file"}]}`,
+			want: index{
+				KeychainID: "test-id",
+				Secrets:    []Entry{{Name: "github", Backend: BackendFile}},
+			},
+		},
+		{
+			name: "reads a v0.67.0 list without a keychain ID",
+			data: ` [{"name": "github", "backend": "file"}]`,
+			want: index{Secrets: []Entry{{Name: "github", Backend: BackendFile}}},
 		},
 		{
 			name:    "refuses a corrupt index and points to prune",

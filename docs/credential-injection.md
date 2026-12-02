@@ -45,7 +45,8 @@ agentic secret remove github                     # alias: rm
 agentic secret prune                             # every secret; --yes skips the question
 ```
 
-- **Where**: the OS keychain (macOS Keychain, Windows Credential Manager, Secret Service on Linux). Where none works, such as headless Linux or WSL, a private file in the [data directory](disk-space.md#data-directory), with a warning. `--file` forces the file.
+- **Where**: the OS keychain (macOS Keychain, Windows Credential Manager, Secret Service on Linux). Without one, such as headless Linux or WSL, a private file in the [data directory](disk-space.md#data-directory), with a warning. `--file` forces the file.
+- **Keychain refuses**: a locked keychain or cancelled prompt fails `set`; retry, or use `--file`.
 - **Replacing**: `set` asks before replacing a secret; `--yes` skips that, and is needed when piping the value in.
 - **Expiry**: with `--expires`, runs and `agentic aqua` warn from a week before that date. Nothing is blocked.
 - **No re-approval**: changing a stored value doesn't change the config entry, so it isn't asked again.

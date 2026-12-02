@@ -1,8 +1,11 @@
 package secretstore
 
 import (
+	"fmt"
+	"runtime"
 	"testing"
 
+	"github.com/godbus/dbus/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/zalando/go-keyring"
@@ -10,9 +13,9 @@ import (
 
 func TestSystemKeychain(t *testing.T) {
 	keyring.MockInit()
-	keychain := systemKeychain{}
+	keychain := systemKeychain{service: "agentic:test"}
 
-	t.Run("round-trips a value", func(t *testing.T) {
+	t.Run("round-trips a value under its service", func(t *testing.T) {
 		// Arrange
 		require.NoError(t, keychain.Set("github", []byte("test-secret")))
 		t.Cleanup(func() { _ = keychain.Delete("github") })
@@ -23,6 +26,8 @@ func TestSystemKeychain(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		assert.Equal(t, []byte("test-secret"), value)
+		_, err = keyring.Get("agentic", "github")
+		require.ErrorIs(t, err, keyring.ErrNotFound)
 	})
 
 	t.Run("Delete of a missing name succeeds", func(t *testing.T) {
@@ -32,4 +37,45 @@ func TestSystemKeychain(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 	})
+}
+
+func Test_keychainMissing(t *testing.T) {
+	secretService := runtime.GOOS != "darwin" && runtime.GOOS != "windows"
+
+	for _, tc := range []struct {
+		name          string
+		err           error
+		secretService bool
+		want          bool
+	}{
+		{
+			name: "unsupported platform is missing",
+			err:  fmt.Errorf("set: %w", keyring.ErrUnsupportedPlatform),
+			want: true,
+		},
+		{
+			name:          "no secret service on the bus is missing",
+			err:           dbus.Error{Name: "org.freedesktop.DBus.Error.ServiceUnknown"},
+			secretService: true,
+			want:          true,
+		},
+		{
+			name:          "a locked collection is a refusal",
+			err:           dbus.Error{Name: "org.freedesktop.Secret.Error.IsLocked"},
+			secretService: true,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			if tc.secretService && !secretService {
+				t.Skip("Secret Service errors only occur on Linux and BSD")
+			}
+
+			// Act
+			missing := keychainMissing(tc.err)
+
+			// Assert
+			assert.Equal(t, tc.want, missing)
+		})
+	}
 }
