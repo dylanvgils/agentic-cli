@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -54,7 +55,7 @@ func TestStore_Set(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, tc.wantBackend, entry.Backend)
 			assert.Equal(t, expires, entry.Expires)
-			value, err := store.backendFor(tc.wantBackend).Get("github")
+			value, err := valueIn(t, store, tc.wantBackend, "github")
 			require.NoError(t, err)
 			assert.Equal(t, []byte("test-secret"), value)
 			wantStderr := ""
@@ -79,6 +80,24 @@ func TestStore_Set(t *testing.T) {
 		entries, err := store.List()
 		require.NoError(t, err)
 		assert.Empty(t, entries)
+	})
+
+	t.Run("keeps its keychain service when the home moves", func(t *testing.T) {
+		// Arrange
+		store, keychain := newTestStore(t)
+		_, err := store.Set("github", []byte("test-secret"), SetOptions{})
+		require.NoError(t, err)
+		service := keychain.service
+		moved := filepath.Join(t.TempDir(), "moved")
+		require.NoError(t, os.Rename(filepath.Dir(store.dir), moved))
+
+		// Act
+		value, _, err := newStoreOver(moved, keychain).Get("github")
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, []byte("test-secret"), value)
+		assert.Equal(t, service, keychain.service)
 	})
 
 	t.Run("removes the value an earlier Set left in the other backend", func(t *testing.T) {
@@ -166,6 +185,21 @@ func TestStore_Get(t *testing.T) {
 		require.EqualError(t, err, "secret not found: github; add it with: agentic secret set github")
 	})
 
+	t.Run("fails when the keychain ID is missing", func(t *testing.T) {
+		// Arrange
+		store, _ := newTestStore(t)
+		_, err := store.Set("github", []byte("test-secret"), SetOptions{})
+		require.NoError(t, err)
+		idPath := filepath.Join(store.dir, idFile)
+		require.NoError(t, os.Remove(idPath))
+
+		// Act
+		_, _, err = store.Get("github")
+
+		// Assert
+		require.EqualError(t, err, "read secret github from keychain: keychain id "+idPath+" is missing")
+	})
+
 	t.Run("wraps a backend error", func(t *testing.T) {
 		// Arrange
 		store, keychain := newTestStore(t)
@@ -239,7 +273,7 @@ func TestStore_Remove(t *testing.T) {
 
 			// Assert
 			require.NoError(t, err)
-			_, err = store.backendFor(entry.Backend).Get("github")
+			_, err = valueIn(t, store, entry.Backend, "github")
 			require.Error(t, err)
 			entries, err := store.List()
 			require.NoError(t, err)
@@ -280,8 +314,8 @@ func TestStore_Prune(t *testing.T) {
 
 	t.Run("removes the store with a warning when the index is corrupted", func(t *testing.T) {
 		// Arrange
-		store, _ := newTestStore(t)
-		_, err := store.Set("github", []byte("test-secret"), SetOptions{File: true})
+		store, keychain := newTestStore(t)
+		_, err := store.Set("github", []byte("test-secret"), SetOptions{})
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(indexPath(store.dir), []byte(`[{"name": "github"`), 0o600))
 		stderr := iostreamstest.StubErr(t)
@@ -294,8 +328,27 @@ func TestStore_Prune(t *testing.T) {
 		assert.Empty(t, entries)
 		assert.NoDirExists(t, store.dir)
 		assert.Equal(t, "agentic: warning: secret index "+indexPath(store.dir)+
-			" is unreadable; removing the store - remove its keychain entries of service "+store.service+" by hand\n",
+			" is unreadable; removing the store - remove its keychain entries of service "+keychain.service+" by hand\n",
 			stderr.String())
+	})
+
+	t.Run("removes the store with a warning when the keychain ID is missing", func(t *testing.T) {
+		// Arrange
+		store, keychain := newTestStore(t)
+		_, err := store.Set("github", []byte("test-secret"), SetOptions{})
+		require.NoError(t, err)
+		idPath := filepath.Join(store.dir, idFile)
+		require.NoError(t, os.Remove(idPath))
+		stderr := iostreamstest.StubErr(t)
+
+		// Act
+		_, err = store.Prune()
+
+		// Assert
+		require.NoError(t, err)
+		assert.NoDirExists(t, store.dir)
+		assert.Len(t, keychain.values, 1)
+		assert.Equal(t, "agentic: warning: keychain id "+idPath+" is missing; removing the store - remove its keychain entries by hand\n", stderr.String())
 	})
 
 	for _, tc := range []struct {

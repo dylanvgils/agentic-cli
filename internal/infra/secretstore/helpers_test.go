@@ -3,10 +3,14 @@ package secretstore
 import (
 	"errors"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
-// fakeKeychain is an in-memory backend; setErr and deleteErr make Set and Delete fail.
+// fakeKeychain is an in-memory backend for the last service the store asked for; setErr and deleteErr make Set and
+// Delete fail.
 type fakeKeychain struct {
+	service   string
 	setErr    error
 	deleteErr error
 	values    map[string][]byte
@@ -43,5 +47,21 @@ func (k *fakeKeychain) Delete(name string) error {
 func newTestStore(t *testing.T) (*Store, *fakeKeychain) {
 	t.Helper()
 	keychain := &fakeKeychain{values: map[string][]byte{}}
-	return newStore(t.TempDir(), keychain), keychain
+	return newStoreOver(t.TempDir(), keychain), keychain
+}
+
+// newStoreOver returns the store in agenticHome over keychain, recording each service the store asks for.
+func newStoreOver(agenticHome string, keychain *fakeKeychain) *Store {
+	return newStore(agenticHome, func(service string) backend {
+		keychain.service = service
+		return keychain
+	})
+}
+
+// valueIn returns name's value from the backend holding values stored with b.
+func valueIn(t *testing.T, store *Store, b Backend, name string) ([]byte, error) {
+	t.Helper()
+	backend, err := store.backendFor(b)
+	require.NoError(t, err)
+	return backend.Get(name)
 }
