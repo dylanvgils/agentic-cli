@@ -30,14 +30,7 @@ type Resolved struct {
 	HostEnv []string
 	// Format is the placeholder shape, empty for the default
 	Format sandbox.PlaceholderFormat
-	// Secret is the raw value; never log or print it
-	Secret string
-	// Source describes where the secret came from, for display
-	Source string
-	// Path is the host file the secret was read from, empty for non-file sources
-	Path string
-	// Notice warns about the secret, e.g. its expiry; empty when none
-	Notice string
+	Secret
 }
 
 // Secret is a secret read from its source.
@@ -148,10 +141,7 @@ func (res resolver) resolveEntry(entry agenticrc.Credential) (Resolved, error) {
 		Env:     e.env,
 		HostEnv: e.hostEnv,
 		Format:  e.format,
-		Secret:  secret.Value,
-		Source:  secret.Source,
-		Path:    secret.Path,
-		Notice:  secret.Notice,
+		Secret:  secret,
 	}
 	if err := proxy.ValidateCredential(validationCredential(r, 0)); err != nil {
 		return Resolved{}, err
@@ -228,7 +218,7 @@ func checkEnv(env, hostEnv []string) error {
 // validationCredential returns r as a proxy credential with the i-th stand-in placeholder, so Resolve can check r against
 // the proxy's rules before the runtime draws the real placeholders.
 func validationCredential(r Resolved, i int) proxy.Credential {
-	return proxy.Credential{Hosts: r.Hosts, Headers: r.Headers, Placeholder: fmt.Sprintf("agentic-validate-%08d", i), Secret: r.Secret}
+	return proxy.Credential{Hosts: r.Hosts, Headers: r.Headers, Placeholder: fmt.Sprintf("agentic-validate-%08d", i), Secret: r.Value}
 }
 
 // readSecret parses spec, reads its secret and checks the value.

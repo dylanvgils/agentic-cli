@@ -38,9 +38,11 @@ func TestResolve(t *testing.T) {
 			Hosts:   []string{"api.example.test", "git.example.test"},
 			Headers: []string{"X-Api-Key", "Authorization"},
 			Env:     []string{"EXAMPLE_TOKEN", "EXAMPLE_KEY"},
-			Secret:  "test-secret",
-			Source:  secret,
-			Path:    secret,
+			Secret: Secret{
+				Value:  "test-secret",
+				Source: secret,
+				Path:   secret,
+			},
 		}, resolved[0])
 	})
 
@@ -98,7 +100,7 @@ func TestResolve(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		require.Len(t, resolved, 1)
-		assert.Equal(t, "test-secret", resolved[0].Secret)
+		assert.Equal(t, "test-secret", resolved[0].Value)
 		assert.Equal(t, "store:github", resolved[0].Source)
 		assert.Empty(t, resolved[0].Path)
 		assert.Equal(t, "secret github expired on 2020-01-01; replace it with: agentic secret set github", resolved[0].Notice)
