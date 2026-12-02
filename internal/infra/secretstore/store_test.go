@@ -2,6 +2,7 @@ package secretstore
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -35,7 +36,7 @@ func TestStore_Set(t *testing.T) {
 		{
 			name:        "falls back to a file with a warning when no keychain exists",
 			opts:        SetOptions{Expires: expires},
-			setErr:      noKeychainError{err: errors.New("no secret service")},
+			setErr:      fmt.Errorf("%w (%w)", errNoKeychain, errors.New("no secret service")),
 			wantBackend: BackendFile,
 			wantWarning: true,
 		},
