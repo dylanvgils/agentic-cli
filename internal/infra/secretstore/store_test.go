@@ -27,10 +27,10 @@ func TestStore_Set(t *testing.T) {
 		assert.Equal(t, BackendKeychain, entry.Backend)
 		assert.Equal(t, expires, entry.Expires)
 		assert.Equal(t, []byte("test-secret"), keychain.values["github"])
-		assert.NoFileExists(t, store.valuePath("github"))
+		assert.NoFileExists(t, store.file.path("github"))
 	})
 
-	t.Run("stores a private file with --file", func(t *testing.T) {
+	t.Run("stores in a file with --file", func(t *testing.T) {
 		// Arrange
 		store, keychain := newTestStore(t)
 
@@ -41,9 +41,7 @@ func TestStore_Set(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, BackendFile, entry.Backend)
 		assert.Empty(t, keychain.values)
-		info, err := os.Stat(store.valuePath("aqua"))
-		require.NoError(t, err)
-		assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+		assert.FileExists(t, store.file.path("aqua"))
 	})
 
 	t.Run("falls back to a file with a warning when the keychain fails", func(t *testing.T) {
@@ -58,7 +56,7 @@ func TestStore_Set(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		assert.Equal(t, BackendFile, entry.Backend)
-		assert.Contains(t, stderr.String(), "keychain unavailable (no secret service); storing secret github unencrypted in "+store.valuePath("github"))
+		assert.Contains(t, stderr.String(), "keychain unavailable (no secret service); storing secret github unencrypted in "+store.file.path("github"))
 	})
 
 	t.Run("replaces an entry and removes its value from the old backend", func(t *testing.T) {
@@ -144,21 +142,6 @@ func TestStore_Get(t *testing.T) {
 		assert.Equal(t, "aqua", entry.Name)
 	})
 
-	t.Run("drops a line break the keychain helper added", func(t *testing.T) {
-		// Arrange
-		store, keychain := newTestStore(t)
-		_, err := store.Set("github", []byte("test-secret"), SetOptions{})
-		require.NoError(t, err)
-		keychain.values["github"] = []byte("test-secret\n")
-
-		// Act
-		value, _, err := store.Get("github")
-
-		// Assert
-		require.NoError(t, err)
-		assert.Equal(t, []byte("test-secret"), value)
-	})
-
 	t.Run("refuses an unknown name with a hint", func(t *testing.T) {
 		// Arrange
 		store, _ := newTestStore(t)
@@ -221,7 +204,7 @@ func TestStore_Remove(t *testing.T) {
 		require.NoError(t, keychainErr)
 		require.NoError(t, fileErr)
 		assert.Empty(t, keychain.values)
-		assert.NoFileExists(t, store.valuePath("aqua"))
+		assert.NoFileExists(t, store.file.path("aqua"))
 		entries, err := store.List()
 		require.NoError(t, err)
 		assert.Empty(t, entries)

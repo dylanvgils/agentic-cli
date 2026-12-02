@@ -58,17 +58,20 @@ type Keychain interface {
 	Delete(name string) error
 }
 
-// Store holds named secrets under dir, the store's dir in agentic home, and in keychain.
+// Store keeps its index in dir, the store's dir in agentic home, and values in keychain or file.
 type Store struct {
 	dir      string
 	keychain Keychain
+	file     fileBackend
 }
 
 // New returns the store in agenticHome, keeping values in keychain where it works.
 func New(agenticHome string, keychain Keychain) *Store {
+	dir := filepath.Join(agenticHome, storeDir)
 	return &Store{
-		dir:      filepath.Join(agenticHome, storeDir),
+		dir:      dir,
 		keychain: keychain,
+		file:     fileBackend{dir: dir},
 	}
 }
 
@@ -92,9 +95,11 @@ func (s *Store) Set(name string, value []byte, opts SetOptions) (Entry, error) {
 		return Entry{}, err
 	}
 
-	// Drop a value left in the other backend by an earlier Set
+	// Drop a value left in the other backend by an earlier Set; the new one is stored already
 	if old, ok := find(index, name); ok && old.Backend != backend {
-		s.deleteValue(old)
+		if err := s.backend(old.Backend).Delete(name); err != nil {
+			logging.Warnf("could not remove the old %s copy of secret %s: %v", old.Backend, name, err)
+		}
 	}
 
 	entry := Entry{
@@ -131,7 +136,7 @@ func (s *Store) Get(name string) ([]byte, Entry, error) {
 		return nil, Entry{}, fmt.Errorf("%w: %s; add it with: agentic secret set %s", ErrNotFound, name, name)
 	}
 
-	value, err := s.read(entry)
+	value, err := s.backend(entry.Backend).Get(name)
 	if err != nil {
 		return nil, Entry{}, fmt.Errorf("read secret %s from %s: %w", name, entry.Backend, err)
 	}
@@ -149,7 +154,7 @@ func (s *Store) Remove(name string) error {
 		return fmt.Errorf("%w: %s", ErrNotFound, name)
 	}
 
-	if err := s.removeValue(entry); err != nil {
+	if err := s.backend(entry.Backend).Delete(name); err != nil {
 		return fmt.Errorf("remove secret %s from %s: %w", name, entry.Backend, err)
 	}
 	index = slices.DeleteFunc(index, func(e Entry) bool { return e.Name == name })
@@ -173,50 +178,21 @@ func (s *Store) write(name string, value []byte, forceFile bool) (Backend, error
 		if err == nil {
 			return BackendKeychain, nil
 		}
-		logging.Warnf("keychain unavailable (%v); storing secret %s unencrypted in %s", err, name, s.valuePath(name))
+		logging.Warnf("keychain unavailable (%v); storing secret %s unencrypted in %s", err, name, s.file.path(name))
 	}
 
-	if err := hostfs.Private.MkdirAll(s.dir); err != nil {
-		return "", fmt.Errorf("create secret store: %w", err)
-	}
-	if err := hostfs.Private.ReplaceFile(s.valuePath(name), value); err != nil {
+	if err := s.file.Set(name, value); err != nil {
 		return "", fmt.Errorf("write secret %s: %w", name, err)
 	}
 	return BackendFile, nil
 }
 
-// read returns entry's value from its backend, without the line break a keychain helper may add.
-func (s *Store) read(entry Entry) ([]byte, error) {
-	var value []byte
-	var err error
-	if entry.Backend == BackendKeychain {
-		value, err = s.keychain.Get(entry.Name)
-	} else {
-		value, err = os.ReadFile(s.valuePath(entry.Name))
+// backend returns the backend holding values stored with b.
+func (s *Store) backend(b Backend) Keychain {
+	if b == BackendKeychain {
+		return s.keychain
 	}
-	if err != nil {
-		return nil, err
-	}
-	return bytes.TrimSpace(value), nil
-}
-
-// removeValue deletes entry's value from its backend; one that is already gone counts as removed.
-func (s *Store) removeValue(entry Entry) error {
-	if entry.Backend == BackendKeychain {
-		return s.keychain.Delete(entry.Name)
-	}
-	err := os.Remove(s.valuePath(entry.Name))
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	return err
-}
-
-// deleteValue removes entry's value, warning when that fails, since the new value is stored already.
-func (s *Store) deleteValue(entry Entry) {
-	if err := s.removeValue(entry); err != nil {
-		logging.Warnf("could not remove the old %s copy of secret %s: %v", entry.Backend, entry.Name, err)
-	}
+	return s.file
 }
 
 // loadIndex reads the index; a missing one is empty.
@@ -251,11 +227,6 @@ func (s *Store) saveIndex(index []Entry) error {
 	return nil
 }
 
-// valuePath returns the file backend's path for name.
-func (s *Store) valuePath(name string) string {
-	return filepath.Join(s.dir, name)
-}
-
 // indexPath returns the index file's path.
 func (s *Store) indexPath() string {
 	return filepath.Join(s.dir, indexFile)
@@ -275,7 +246,7 @@ func checkValue(value []byte) ([]byte, error) {
 		return nil, fmt.Errorf("secret is larger than %d bytes", MaxValueSize)
 	}
 
-	trimmed := []byte(strings.TrimSpace(string(value)))
+	trimmed := bytes.TrimSpace(value)
 	if len(trimmed) == 0 {
 		return nil, fmt.Errorf("secret is empty")
 	}
