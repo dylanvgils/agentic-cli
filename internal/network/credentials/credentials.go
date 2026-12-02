@@ -40,6 +40,18 @@ type Resolved struct {
 	Notice string
 }
 
+// Secret is a secret read from its source.
+type Secret struct {
+	// Value is the trimmed secret; never log or print it
+	Value string
+	// Notice warns about the secret, e.g. its expiry; empty when none
+	Notice string
+	// Source describes where the secret came from, for display
+	Source string
+	// Path is the host file the secret was read from, empty for non-file sources
+	Path string
+}
+
 // Resolve checks entries and reads their secrets.
 func Resolve(entries []agenticrc.Credential, secrets Store) ([]Resolved, error) {
 	res := resolver{secrets: secrets}
@@ -66,10 +78,9 @@ func Resolve(entries []agenticrc.Credential, secrets Store) ([]Resolved, error) 
 	return resolved, nil
 }
 
-// ResolveSecret reads spec's secret, store:<name> or a file path, and returns it with its notice.
-func ResolveSecret(spec string, secrets Store) (string, string, error) {
-	_, secret, notice, err := resolver{secrets: secrets}.readEntrySecret(spec)
-	return secret, notice, err
+// ResolveSecret reads spec's secret, store:<name> or a file path.
+func ResolveSecret(spec string, secrets Store) (Secret, error) {
+	return resolver{secrets: secrets}.readSecret(spec)
 }
 
 // Check validates entries without reading any secret: known presets and env names a tool can send the placeholder in. It
@@ -126,7 +137,7 @@ func (res resolver) resolveEntry(entry agenticrc.Credential) (Resolved, error) {
 		return Resolved{}, err
 	}
 
-	source, secret, notice, err := res.readEntrySecret(entry.Secret)
+	secret, err := res.readSecret(entry.Secret)
 	if err != nil {
 		return Resolved{}, err
 	}
@@ -137,10 +148,10 @@ func (res resolver) resolveEntry(entry agenticrc.Credential) (Resolved, error) {
 		Env:     e.env,
 		HostEnv: e.hostEnv,
 		Format:  e.format,
-		Secret:  secret,
-		Source:  source.String(),
-		Path:    sourcePath(source),
-		Notice:  notice,
+		Secret:  secret.Value,
+		Source:  secret.Source,
+		Path:    secret.Path,
+		Notice:  secret.Notice,
 	}
 	if err := proxy.ValidateCredential(validationCredential(r, 0)); err != nil {
 		return Resolved{}, err
@@ -220,31 +231,27 @@ func validationCredential(r Resolved, i int) proxy.Credential {
 	return proxy.Credential{Hosts: r.Hosts, Headers: r.Headers, Placeholder: fmt.Sprintf("agentic-validate-%08d", i), Secret: r.Secret}
 }
 
-// readEntrySecret parses spec and reads its secret and notice.
-func (res resolver) readEntrySecret(spec string) (SecretSource, string, string, error) {
+// readSecret parses spec, reads its secret and checks the value.
+func (res resolver) readSecret(spec string) (Secret, error) {
 	source, err := res.parseSource(spec)
 	if err != nil {
-		return nil, "", "", err
+		return Secret{}, err
 	}
-	secret, notice, err := readSecret(source)
-	if err != nil {
-		return nil, "", "", err
-	}
-	return source, secret, notice, nil
-}
-
-// readSecret resolves source and returns its checked value and notice.
-func readSecret(source SecretSource) (string, string, error) {
 	data, notice, err := source.Resolve()
 	if err != nil {
-		return "", "", err
+		return Secret{}, err
+	}
+	value, err := secretstore.CheckValue(source.String(), data)
+	if err != nil {
+		return Secret{}, err
 	}
 
-	secret, err := secretstore.CheckValue(source.String(), data)
-	if err != nil {
-		return "", "", err
-	}
-	return string(secret), notice, nil
+	return Secret{
+		Value:  string(value),
+		Notice: notice,
+		Source: source.String(),
+		Path:   sourcePath(source),
+	}, nil
 }
 
 // sourcePath returns source's host file, empty for other sources.

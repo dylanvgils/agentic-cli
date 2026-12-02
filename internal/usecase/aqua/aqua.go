@@ -52,15 +52,15 @@ func (s *Service) githubToken() (string, error) {
 		return token, nil
 	}
 
-	token, notice, err := credentials.ResolveSecret(tokenSpec, s.secrets)
+	secret, err := credentials.ResolveSecret(tokenSpec, s.secrets)
 	if errors.Is(err, secretstore.ErrNotFound) {
 		return "", nil
 	}
 	if err != nil {
 		return "", err
 	}
-	if notice != "" {
-		logging.Warn(notice)
+	if secret.Notice != "" {
+		logging.Warn(secret.Notice)
 	}
-	return token, nil
+	return secret.Value, nil
 }

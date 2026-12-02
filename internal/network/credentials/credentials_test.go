@@ -304,65 +304,63 @@ func TestHosts(t *testing.T) {
 }
 
 func TestResolveSecret(t *testing.T) {
+	store := fakeStore{"github": "test-secret", expiredKey: "github"}
+
 	for _, tc := range []struct {
-		name       string
-		spec       func(t *testing.T) string
-		wantNotice string
+		name string
+		spec func(t *testing.T) string
+		want func(spec string) Secret
 	}{
 		{
-			name:       "reads a store secret with its expiry notice",
-			spec:       func(*testing.T) string { return "store:github" },
-			wantNotice: "secret github expired on 2020-01-01; replace it with: agentic secret set github",
+			name: "reads a store secret with its expiry notice",
+			spec: func(*testing.T) string { return "store:github" },
+			want: func(string) Secret {
+				return Secret{
+					Value:  "test-secret",
+					Notice: "secret github expired on 2020-01-01; replace it with: agentic secret set github",
+					Source: "store:github",
+				}
+			},
 		},
 		{
-			name: "reads a file without a notice",
+			name: "reads a file with its path",
 			spec: func(t *testing.T) string { return writeSecret(t, "test-secret\n") },
+			want: func(spec string) Secret {
+				return Secret{
+					Value:  "test-secret",
+					Source: spec,
+					Path:   spec,
+				}
+			},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			spec := tc.spec(t)
-			store := fakeStore{"github": "test-secret", expiredKey: "github"}
 
 			// Act
-			secret, notice, err := ResolveSecret(spec, store)
+			secret, err := ResolveSecret(spec, store)
 
 			// Assert
 			require.NoError(t, err)
-			assert.Equal(t, "test-secret", secret)
-			assert.Equal(t, tc.wantNotice, notice)
+			assert.Equal(t, tc.want(spec), secret)
 		})
 	}
 
 	t.Run("passes a store error on", func(t *testing.T) {
 		// Act
-		_, _, err := ResolveSecret("store:aqua", fakeStore{})
+		_, err := ResolveSecret("store:aqua", store)
 
 		// Assert
 		require.ErrorIs(t, err, secretstore.ErrNotFound)
 	})
-}
-
-func Test_resolver_readEntrySecret(t *testing.T) {
-	t.Run("reads the secret from its source", func(t *testing.T) {
-		// Arrange
-		path := writeSecret(t, "test-secret\n")
-
-		// Act
-		source, secret, _, err := resolver{}.readEntrySecret(path)
-
-		// Assert
-		require.NoError(t, err)
-		assert.Equal(t, path, source.String())
-		assert.Equal(t, "test-secret", secret)
-	})
 
 	t.Run("refuses an unsupported source", func(t *testing.T) {
 		// Act
-		_, _, _, err := resolver{}.readEntrySecret("keychain:example")
+		_, err := ResolveSecret("keychain:example", store)
 
 		// Assert
-		assert.EqualError(t, err, `unsupported secret source "keychain:"`)
+		require.EqualError(t, err, `unsupported secret source "keychain:"`)
 	})
 }
 
