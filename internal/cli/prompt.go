@@ -112,6 +112,16 @@ func (p ttyPrompter) ConfirmCachePrune() bool {
 	return confirmed()
 }
 
+// ConfirmSecretReplace asks before replacing secret name; without a terminal it refuses.
+func (p ttyPrompter) ConfirmSecretReplace(name string) bool {
+	if !p.terminal {
+		return false
+	}
+
+	logging.Promptf("secret %s exists - replace it? [y/N] ", name)
+	return confirmed()
+}
+
 // showLine writes a value line, colored by its kind.
 func showLine(log *logging.Logger, line valueLine) {
 	text := nested + line.text

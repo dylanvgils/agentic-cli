@@ -755,3 +755,36 @@ func (acceptingPrompter) ApproveSettings(agenticrc.Layer, []agenticrc.GuardedSet
 }
 
 func (acceptingPrompter) OfferToolUpdate(string, string, string) bool { return true }
+
+// fakeKeychain is an in-memory secretstore.Keychain.
+type fakeKeychain struct {
+	values map[string][]byte
+}
+
+func (k *fakeKeychain) Available() bool { return true }
+
+func (k *fakeKeychain) Set(name string, value []byte) error {
+	k.values[name] = value
+	return nil
+}
+
+func (k *fakeKeychain) Get(name string) ([]byte, error) {
+	return k.values[name], nil
+}
+
+func (k *fakeKeychain) Delete(name string) error {
+	delete(k.values, name)
+	return nil
+}
+
+// stubSecretStore points toolHome at a temp dir and secretKeychain at a fresh fakeKeychain.
+func stubSecretStore(t *testing.T) *fakeKeychain {
+	t.Helper()
+	stubToolHome(t, t.TempDir())
+
+	orig := secretKeychain
+	keychain := &fakeKeychain{values: map[string][]byte{}}
+	secretKeychain = keychain
+	t.Cleanup(func() { secretKeychain = orig })
+	return keychain
+}

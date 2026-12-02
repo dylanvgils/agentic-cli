@@ -29,6 +29,21 @@ Credential injection keeps API keys out of the tool. The tool gets a random plac
 
 With the [microsandbox runtime](microsandbox.md), msb swaps the key in itself, unless agentic-proxy is the [backend](egress-proxy.md#with-microsandbox).
 
+## Stored secrets
+
+`agentic secret` keeps named secrets, such as API tokens:
+
+```bash
+agentic secret set github --expires 2027-03-01   # asks for the value without echo
+agentic secret set example < ~/example-token     # or pipe it in
+agentic secret list                              # alias: ls; names, backends and dates, never values
+agentic secret remove github                     # alias: rm
+```
+
+- **Where**: the OS keychain (macOS Keychain, Windows Credential Manager, or the Secret Service through `secret-tool` on Linux). Where none works, such as headless Linux or WSL, the value goes to a private file in the [data directory](disk-space.md#data-directory), with a warning. `--file` picks the file on purpose.
+- **Replacing**: `set` on an existing name asks first; `--yes` skips that, and is needed when the value is piped in.
+- **Expiry**: `--expires` records the date the secret stops working; `list` shows it.
+
 ## How it works
 
 - **Proxy on**: credentials turn the proxy on in enforce mode, unless monitor mode is set. Their hosts join the allowlist, limited to their [paths](egress-proxy.md#path-rules) when `allowed_paths` names them.
