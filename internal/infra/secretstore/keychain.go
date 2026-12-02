@@ -12,7 +12,7 @@ import (
 	"github.com/zalando/go-keyring"
 )
 
-// errNoKeychain marks a keychain error meaning no keychain exists, as opposed to one that refused.
+// errNoKeychain marks an error meaning there is no keychain, not a refusal.
 var errNoKeychain = errors.New("keychain unavailable")
 
 // systemKeychain stores secrets in the OS keychain through go-keyring, under service.
@@ -47,7 +47,7 @@ func (k systemKeychain) Delete(name string) error {
 	return err
 }
 
-// keychainService returns the keychain service of the store in agenticHome, so two homes never share entries.
+// keychainService returns agenticHome's own keychain service.
 func keychainService(agenticHome string) string {
 	home, err := filepath.Abs(agenticHome)
 	if err != nil {
@@ -57,8 +57,7 @@ func keychainService(agenticHome string) string {
 	return servicePrefix + hex.EncodeToString(sum[:])[:serviceHashLen]
 }
 
-// keychainMissing reports whether a go-keyring error means there is no keychain: an unsupported platform, or no D-Bus
-// session bus or Secret Service on Linux and BSD. macOS and Windows always have one, so their errors are refusals.
+// keychainMissing reports whether err means there is no keychain; macOS and Windows always have one.
 func keychainMissing(err error) bool {
 	if errors.Is(err, keyring.ErrUnsupportedPlatform) {
 		return true
@@ -71,7 +70,7 @@ func keychainMissing(err error) bool {
 	if errors.As(err, &dbusErr) {
 		return dbusErr.Name == "org.freedesktop.DBus.Error.ServiceUnknown"
 	}
-	// go-keyring returns untyped errors both for a missing session bus and a dismissed unlock; only the first fails again
+	// Untyped error: a missing session bus fails again, a dismissed unlock doesn't
 	_, connErr := dbus.SessionBus()
 	return connErr != nil
 }

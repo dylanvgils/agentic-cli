@@ -53,7 +53,7 @@ type backend interface {
 	Delete(name string) error
 }
 
-// Store keeps its index in dir, the store's dir in agentic home, and values in keychain, under service, or file.
+// Store keeps its index in dir and values in the keychain under service, or in files.
 type Store struct {
 	dir      string
 	service  string
@@ -171,8 +171,7 @@ func (s *Store) Prune() ([]Entry, error) {
 	return idx, nil
 }
 
-// write stores value in the keychain, or in a file when forced or no keychain exists, and returns where it went. A
-// keychain that refuses fails, so a cancelled prompt never leaves the secret in a plaintext file.
+// write stores value in the keychain, or in a file when forced or there is no keychain; a refusing keychain fails.
 func (s *Store) write(name string, value []byte, forceFile bool) (Backend, error) {
 	if !forceFile {
 		err := s.keychain.Set(name, value)
