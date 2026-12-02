@@ -61,21 +61,6 @@ func TestStore_Set(t *testing.T) {
 		assert.Contains(t, stderr.String(), "keychain unavailable (no secret service); storing secret github unencrypted in "+store.valuePath("github"))
 	})
 
-	t.Run("falls back to a file with a warning without a keychain", func(t *testing.T) {
-		// Arrange
-		store, keychain := newTestStore(t)
-		keychain.unavailable = true
-		stderr := iostreamstest.StubErr(t)
-
-		// Act
-		entry, err := store.Set("github", []byte("test-secret"), SetOptions{})
-
-		// Assert
-		require.NoError(t, err)
-		assert.Equal(t, BackendFile, entry.Backend)
-		assert.Contains(t, stderr.String(), "no keychain found; storing secret github unencrypted in "+store.valuePath("github"))
-	})
-
 	t.Run("replaces an entry and removes its value from the old backend", func(t *testing.T) {
 		// Arrange
 		store, keychain := newTestStore(t)

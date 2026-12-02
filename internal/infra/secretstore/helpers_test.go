@@ -7,14 +7,8 @@ import (
 
 // fakeKeychain is an in-memory Keychain; setErr makes Set fail.
 type fakeKeychain struct {
-	unavailable bool
-	setErr      error
-	values      map[string][]byte
-}
-
-// Available reports whether the fake keychain is installed.
-func (k *fakeKeychain) Available() bool {
-	return !k.unavailable
+	setErr error
+	values map[string][]byte
 }
 
 // Set stores value unless setErr is set.

@@ -53,8 +53,6 @@ type SetOptions struct {
 
 // Keychain is an OS credential store, keyed by secret name.
 type Keychain interface {
-	// Available reports whether the keychain can be tried at all, e.g. its helper is installed
-	Available() bool
 	Set(name string, value []byte) error
 	Get(name string) ([]byte, error)
 	Delete(name string) error
@@ -170,14 +168,12 @@ func (s *Store) List() ([]Entry, error) {
 
 // write stores value in the keychain, or in a file when forced or the keychain fails, and returns where it went.
 func (s *Store) write(name string, value []byte, forceFile bool) (Backend, error) {
-	if !forceFile && s.keychain.Available() {
+	if !forceFile {
 		err := s.keychain.Set(name, value)
 		if err == nil {
 			return BackendKeychain, nil
 		}
 		logging.Warnf("keychain unavailable (%v); storing secret %s unencrypted in %s", err, name, s.valuePath(name))
-	} else if !forceFile {
-		logging.Warnf("no keychain found; storing secret %s unencrypted in %s", name, s.valuePath(name))
 	}
 
 	if err := hostfs.Private.MkdirAll(s.dir); err != nil {
