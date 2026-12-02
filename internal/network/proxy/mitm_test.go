@@ -14,6 +14,8 @@ import (
 	"net/textproto"
 	"os"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -99,6 +101,19 @@ func TestServerConnectInject(t *testing.T) {
 		assert.Equal(t, "real-secret|"+upstreamAddr, string(body))
 		// The open line is written behind the tunnel
 		assert.Eventually(t, func() bool { return strings.Contains(logBuf.String(), `"intercepted":true`) }, 5*time.Second, 10*time.Millisecond)
+	})
+
+	t.Run("intercepted request is served while the log write is held", func(t *testing.T) {
+		// Arrange
+		_, client, _ := startInjecting(t, stubBlockedLog(t))
+
+		// Act
+		resp, err := client.Do(withKey(t, "/echo", testPlaceholder))
+
+		// Assert
+		require.NoError(t, err)
+		defer resp.Body.Close() //nolint:errcheck
+		assert.Equal(t, http.StatusOK, resp.StatusCode)
 	})
 
 	t.Run("h2 client multiplexes concurrent requests on one tunnel", func(t *testing.T) {
@@ -480,6 +495,69 @@ func TestServerConnectInject(t *testing.T) {
 		assert.Equal(t, "|"+plain.Listener.Addr().String(), string(body))
 		assert.NotContains(t, logBuf.String(), `"intercepted"`)
 	})
+}
+
+func TestServerConnectInject_upstreamReuse(t *testing.T) {
+	const burst = 8
+	arrived := make(chan struct{}, burst)
+	var release atomic.Pointer[chan struct{}]
+	var newConns atomic.Int64
+	upstream := httptest.NewUnstartedServer(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
+		gate := *release.Load()
+		arrived <- struct{}{}
+		<-gate
+	}))
+	upstream.Config.ConnState = func(_ net.Conn, state http.ConnState) {
+		if state == http.StateNew {
+			newConns.Add(1)
+		}
+	}
+	upstream.StartTLS() // HTTP/1.1 only, so each concurrent request needs its own upstream conn
+	t.Cleanup(upstream.Close)
+
+	upstreamHost, upstreamPort := splitHostPort(upstream.Listener.Addr().String())
+	stubDefaultPorts(t, upstreamPort)
+	inject, roots := newTestInjector(t, upstream, nil, upstreamHost)
+	// The injector's own transport, only pointed at the loopback upstream and its CA
+	transport := NewInjector(newTestProxyCA(t, upstreamHost), nil).transport.(*http.Transport).Clone()
+	transport.DialContext = (&net.Dialer{}).DialContext
+	transport.TLSClientConfig = upstream.Client().Transport.(*http.Transport).TLSClientConfig.Clone()
+	t.Cleanup(transport.CloseIdleConnections)
+	inject.transport = transport
+	rules := []Rule{{Host: upstreamHost, Paths: []string{"/**"}}}
+	proxy := startProxy(t, NewServer(NewAllowlist(rules), NewLogger(nil), false, inject))
+	client := httpsClientVia(t, proxy.URL, roots)
+
+	// runBurst sends burst concurrent requests held at the upstream until all arrive, returning the upstream conns it opened
+	runBurst := func(t *testing.T) int64 {
+		before := newConns.Load()
+		gate := make(chan struct{})
+		release.Store(&gate)
+		var wg sync.WaitGroup
+		for range burst {
+			wg.Go(func() {
+				resp, err := client.Get(upstream.URL)
+				if assert.NoError(t, err) {
+					_, _ = io.Copy(io.Discard, resp.Body)
+					_ = resp.Body.Close()
+				}
+			})
+		}
+		for range burst {
+			<-arrived
+		}
+		close(gate)
+		wg.Wait()
+		return newConns.Load() - before
+	}
+	first := runBurst(t)
+
+	// Act
+	second := runBurst(t)
+
+	// Assert
+	assert.Equal(t, int64(burst), first)
+	assert.LessOrEqual(t, second, int64(2), "a burst's idle upstream conns serve the next one")
 }
 
 func TestServerConnectSubstitute(t *testing.T) {

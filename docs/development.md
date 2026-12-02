@@ -29,6 +29,7 @@ make test-integration # run every integration test package against a real Docker
 make test-integration PKGS="egress proxy" # run only these packages
 make test-integration MSB=1 # require msb (and KVM) instead of skipping the microsandbox runs
 make test-integration-sandbox # inside an agentic run: every package but images and microsandbox
+make bench-proxy-e2e # request latency direct vs through agentic-proxy; MSB=1 adds msb native vs agentic
 make dist           # cross-platform binaries -> dist/
 make docker-dist    # same via Docker using build/Dockerfile (no local Go needed)
 ```
@@ -41,6 +42,7 @@ curl -sSfL https://golangci-lint.run/install.sh | sh -s -- -b $(go env GOPATH)/b
 ```
 
 - **Integration tests** build the binary and the images they need (slow the first time, cached after), then drive `agentic` like a user. They skip without Docker, without msb unless `MSB=1`, and without direct internet for the few that reach a public host. This repo's `.agenticrc.toml` enables DinD, so they also run inside an agentic container. `make test-integration` runs packages in parallel, prints failures at the end and cleans up; for one package's live log: `go test -tags integration -count=1 -v ./test/integration/proxy`.
+- **Proxy performance**: unit tests pin what keeps the proxy fast (no tunnel waits on the log, h2 to decrypted tunnels, upstream connections reused), so CI fails on those regressions. `make bench-proxy-e2e` prints latency tables; run it before and after a proxy change, and on macOS to see the Docker Desktop overhead, as CI's Linux Docker has none.
 - **Environment instructions** are pinned by golden files in `internal/usecase/run/testdata/instructions/`. After changing the wording, regenerate and review the diff: `go test ./internal/usecase/run -run Test_Service_buildInstructions -update`.
 - **CI** runs `make audit` on every PR and push to main, and nightly to catch new advisories; the nightly opens or comments on a `security-audit` issue and closes it once it passes. Run the CI checks on a branch without a PR via **Actions -> Validate (reusable) -> Run workflow**. The smoke job sets `AGENTIC_ITEST_BUILD_CACHE` (`read`, or `write` on `main`) to reuse the GitHub Actions build cache, scoped per ISO week.
 
