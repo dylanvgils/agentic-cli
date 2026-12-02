@@ -3,6 +3,7 @@ package iostreams
 import (
 	"io"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -82,6 +83,47 @@ func TestStreams_IsTerminal(t *testing.T) {
 		// Assert
 		assert.False(t, got)
 	})
+}
+
+func TestStreams_ReadHidden(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		input   string
+		want    string
+		wantErr string
+	}{
+		{
+			name:  "reads all piped input",
+			input: "secret\n",
+			want:  "secret\n",
+		},
+		{
+			name:  "reads input at the limit",
+			input: "12345678",
+			want:  "12345678",
+		},
+		{
+			name:    "refuses input past the limit",
+			input:   "123456789",
+			wantErr: "input is larger than 8 bytes",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			s := New(strings.NewReader(tc.input), io.Discard, io.Discard)
+
+			// Act
+			data, err := s.ReadHidden(8)
+
+			// Assert
+			if tc.wantErr != "" {
+				require.EqualError(t, err, tc.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, string(data))
+		})
+	}
 }
 
 func TestSetDefault(t *testing.T) {

@@ -75,6 +75,27 @@ func (s *Streams) IsTerminal() bool {
 	return ok && term.IsTerminal(int(f.Fd()))
 }
 
+// ReadHidden reads a line without echo from a terminal, else up to limit bytes from In.
+func (s *Streams) ReadHidden(limit int64) ([]byte, error) {
+	var data []byte
+	var err error
+	if f, ok := s.In.(*os.File); ok && term.IsTerminal(int(f.Fd())) {
+		data, err = term.ReadPassword(int(f.Fd()))
+		// The user's Enter isn't echoed either
+		fmt.Fprintln(s.Err)
+	} else {
+		data, err = io.ReadAll(io.LimitReader(s.In, limit+1))
+	}
+
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) > limit {
+		return nil, fmt.Errorf("input is larger than %d bytes", limit)
+	}
+	return data, nil
+}
+
 // Default returns the Streams the package funcs use.
 func Default() *Streams {
 	return std.Load()

@@ -45,8 +45,8 @@ type SetOptions struct {
 	Expires time.Time
 }
 
-// Keychain is an OS credential store, keyed by secret name.
-type Keychain interface {
+// backend keeps secret values, keyed by secret name.
+type backend interface {
 	Set(name string, value []byte) error
 	Get(name string) ([]byte, error)
 	Delete(name string) error
@@ -55,12 +55,17 @@ type Keychain interface {
 // Store keeps its index in dir, the store's dir in agentic home, and values in keychain or file.
 type Store struct {
 	dir      string
-	keychain Keychain
+	keychain backend
 	file     fileBackend
 }
 
-// New returns the store in agenticHome, keeping values in keychain where it works.
-func New(agenticHome string, keychain Keychain) *Store {
+// New returns the store in agenticHome, keeping values in the OS keychain where it works.
+func New(agenticHome string) *Store {
+	return newStore(agenticHome, systemKeychain{})
+}
+
+// newStore returns the store in agenticHome over keychain.
+func newStore(agenticHome string, keychain backend) *Store {
 	dir := filepath.Join(agenticHome, storeDir)
 	return &Store{
 		dir:      dir,
@@ -118,7 +123,7 @@ func (s *Store) Get(name string) ([]byte, Entry, error) {
 		return nil, Entry{}, fmt.Errorf("%w: %s; add it with: agentic secret set %s", ErrNotFound, name, name)
 	}
 
-	value, err := s.backend(entry.Backend).Get(name)
+	value, err := s.backendFor(entry.Backend).Get(name)
 	if err != nil {
 		return nil, Entry{}, fmt.Errorf("read secret %s from %s: %w", name, entry.Backend, err)
 	}
@@ -136,7 +141,7 @@ func (s *Store) Remove(name string) error {
 		return fmt.Errorf("%w: %s", ErrNotFound, name)
 	}
 
-	if err := s.backend(entry.Backend).Delete(name); err != nil {
+	if err := s.backendFor(entry.Backend).Delete(name); err != nil {
 		return fmt.Errorf("remove secret %s from %s: %w", name, entry.Backend, err)
 	}
 	return idx.without(name).save(s.dir)
@@ -169,13 +174,13 @@ func (s *Store) dropOldCopy(idx index, name string, backend Backend) {
 	if !ok || old.Backend == backend {
 		return
 	}
-	if err := s.backend(old.Backend).Delete(name); err != nil {
+	if err := s.backendFor(old.Backend).Delete(name); err != nil {
 		logging.Warnf("could not remove the old %s copy of secret %s: %v", old.Backend, name, err)
 	}
 }
 
-// backend returns the backend holding values stored with b.
-func (s *Store) backend(b Backend) Keychain {
+// backendFor returns the backend holding values stored with b.
+func (s *Store) backendFor(b Backend) backend {
 	if b == BackendKeychain {
 		return s.keychain
 	}

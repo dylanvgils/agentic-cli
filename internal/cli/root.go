@@ -15,6 +15,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
+	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore"
 	"github.com/dylanvgils/agentic-cli/internal/infra/selfupdate"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/migrate"
@@ -30,7 +31,7 @@ var (
 	completionCmds = []string{cobra.ShellCompRequestCmd, cobra.ShellCompNoDescRequestCmd}
 
 	// noDockerCmds lists subcommands that do not require a running Docker daemon.
-	noDockerCmds = append([]string{"completion", "aliases", "version", "upgrade", "status", "marketplace", "marketplaces", "instructions", "migrate"}, completionCmds...)
+	noDockerCmds = append([]string{"completion", "aliases", "version", "upgrade", "status", "marketplace", "marketplaces", "instructions", "migrate", "secret"}, completionCmds...)
 	// noUpdateCmds lists subcommands that skip the automatic update check.
 	noUpdateCmds = append([]string{"completion", "aliases", "upgrade"}, completionCmds...)
 	// noMigrateCmds lists subcommands that skip the automatic migration check.
@@ -50,12 +51,7 @@ isolated Docker containers with read-only filesystems and dropped capabilities.`
 }
 
 func init() {
-	defaultHome := platform.ToolHomeDefault()
-	if env := os.Getenv(agentichome.Env); env != "" {
-		defaultHome = env
-	}
-
-	rootCmd.PersistentFlags().StringVar(&toolHome, homeFlagName, defaultHome,
+	rootCmd.PersistentFlags().StringVar(&toolHome, homeFlagName, defaultToolHome(),
 		"agentic data directory (overrides $AGENTIC_HOME)")
 	rootCmd.PersistentFlags().String(dockerContextFlagName, "",
 		"Docker context to use (overrides .agenticrc.toml and agentic.json)")
@@ -81,6 +77,7 @@ func persistentPreRunE(cmd *cobra.Command, args []string) error {
 	if err := resolveContext(cmd); err != nil {
 		return err
 	}
+	secretStore = secretstore.New(toolHome)
 
 	if cmd.Parent() != nil && !inCommandChain(cmd, noMigrateCmds) {
 		if _, err := migrate.Run(toolHome); err != nil {
@@ -172,6 +169,14 @@ func restartAfterUpgrade(updated bool, err error) error {
 		return fmt.Errorf("updated, but rerunning the command failed - run it again: %w", err)
 	}
 	return nil
+}
+
+// defaultToolHome returns $AGENTIC_HOME, else the platform's default agentic home.
+func defaultToolHome() string {
+	if env := os.Getenv(agentichome.Env); env != "" {
+		return env
+	}
+	return platform.ToolHomeDefault()
 }
 
 // inCommandChain reports whether cmd or any ancestor up to (not including) root has a name in names (e.g. matches "completion" for `completion bash`).

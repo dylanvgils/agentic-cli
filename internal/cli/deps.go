@@ -3,6 +3,7 @@ package cli
 import (
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/cmdlog"
+	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore"
 	"github.com/dylanvgils/agentic-cli/internal/infra/selfupdate"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox"
@@ -34,6 +35,9 @@ var (
 
 	// releasesClient fetches and installs agentic's own releases for `agentic upgrade` and the upgrade check.
 	releasesClient upgradecheck.Releases = selfupdate.Releases{}
+
+	// secretStore keeps named secrets in the OS keychain; persistentPreRunE rebuilds it for the resolved home.
+	secretStore = secretstore.New(defaultToolHome())
 
 	// watchdogs starts the watchdog that tears each run down once agentic exits.
 	watchdogs watchdogStarter = spawnedWatchdogs{}
