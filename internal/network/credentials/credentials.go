@@ -14,7 +14,7 @@ import (
 // tenantLabel matches a tenant host's own lowercase DNS label.
 var tenantLabel = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?$`)
 
-// resolver reads credential secrets from files or secrets.
+// resolver reads entry secrets from files or the secret store.
 type resolver struct {
 	secrets Store
 }
@@ -37,7 +37,7 @@ type Resolved struct {
 	Path string
 }
 
-// Resolve reads each entry's secret from a file or secrets, failing on invalid entries, shared hosts or entries without env.
+// Resolve checks entries and reads their secrets.
 func Resolve(entries []agenticrc.Credential, secrets Store) ([]Resolved, error) {
 	res := resolver{secrets: secrets}
 	var resolved []Resolved

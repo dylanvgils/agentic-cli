@@ -15,7 +15,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
-// resolveCredentials reads the secrets of every credential approved declares, refusing to run while any layer's entries are unapproved.
+// resolveCredentials reads the secrets of approved's credentials, refusing any unapproved entry.
 func (s *Service) resolveCredentials(approved agentichome.Approved, toolHome string) ([]credentials.Resolved, error) {
 	declared := approved.Config().Run.Proxy.Credentials
 	if len(declared) == 0 {
@@ -39,9 +39,7 @@ func (s *Service) resolveCredentials(approved agentichome.Approved, toolHome str
 	return credentials.Resolve(declared, s.secrets)
 }
 
-// checkProxyTrust makes sure the tool can trust the proxy CA its entrypoint adds: it warns when the entrypoint is
-// skipped and refuses an image whose entrypoint predates it, since TLS to the hosts the proxy decrypts would fail either
-// way.
+// checkProxyTrust warns when the proxy CA entrypoint is skipped and refuses an image without it, as TLS would fail.
 func checkProxyTrust(target Target, info *docker.ImageInfo) error {
 	if target.SkipEntrypoint {
 		logging.Warn("skipping the entrypoint: TLS to proxy credential and path rule hosts will fail, as the proxy CA is not trusted")

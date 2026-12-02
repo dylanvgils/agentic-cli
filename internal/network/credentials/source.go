@@ -17,7 +17,7 @@ const maxSecretSize = 64 * 1024
 // sourceScheme matches a "scheme:" prefix of two or more characters, so Windows drive letters are not schemes.
 var sourceScheme = regexp.MustCompile(`^([a-zA-Z][a-zA-Z0-9+.-]+):`)
 
-// Store returns a secret kept in agentic's secret store, by name.
+// Store is the secret store that store:<name> sources read from.
 type Store interface {
 	Get(name string) ([]byte, secretstore.Entry, error)
 }
@@ -72,7 +72,7 @@ func (s fileSource) String() string {
 	return s.path
 }
 
-// storeSource reads the secret from agentic's secret store.
+// storeSource reads a secret from the secret store.
 type storeSource struct {
 	name    string
 	secrets Store
