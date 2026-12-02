@@ -53,16 +53,17 @@ type backend interface {
 	Delete(name string) error
 }
 
-// Store keeps its index in dir, the store's dir in agentic home, and values in keychain or file.
+// Store keeps its index in dir, the store's dir in agentic home, and values in keychain, under service, or file.
 type Store struct {
 	dir      string
+	service  string
 	keychain backend
 	file     fileBackend
 }
 
 // New returns the store in agenticHome, keeping values in the OS keychain where it works.
 func New(agenticHome string) *Store {
-	return newStore(agenticHome, systemKeychain{})
+	return newStore(agenticHome, systemKeychain{service: KeychainService(agenticHome)})
 }
 
 // newStore returns the store in agenticHome over keychain.
@@ -70,12 +71,13 @@ func newStore(agenticHome string, keychain backend) *Store {
 	dir := Dir(agenticHome)
 	return &Store{
 		dir:      dir,
+		service:  KeychainService(agenticHome),
 		keychain: keychain,
 		file:     fileBackend{dir: dir},
 	}
 }
 
-// Set stores value under name, in the keychain unless opts.File is set or the keychain fails, and returns its entry.
+// Set stores value under name, in the keychain unless opts.File is set or no keychain exists, and returns its entry.
 func (s *Store) Set(name string, value []byte, opts SetOptions) (Entry, error) {
 	trimmed, err := checkSecret(name, value)
 	if err != nil {
@@ -157,7 +159,7 @@ func (s *Store) List() ([]Entry, error) {
 func (s *Store) Prune() ([]Entry, error) {
 	idx, err := loadIndex(s.dir)
 	if err != nil {
-		logging.Warnf("secret index %s is unreadable; removing the store - remove its keychain entries of service %s by hand", indexPath(s.dir), service)
+		logging.Warnf("secret index %s is unreadable; removing the store - remove its keychain entries of service %s by hand", indexPath(s.dir), s.service)
 	}
 
 	if err := s.deleteKeychainEntries(idx); err != nil {
@@ -169,12 +171,16 @@ func (s *Store) Prune() ([]Entry, error) {
 	return idx, nil
 }
 
-// write stores value in the keychain, or in a file when forced or the keychain fails, and returns where it went.
+// write stores value in the keychain, or in a file when forced or no keychain exists, and returns where it went. A
+// keychain that refuses fails, so a cancelled prompt never leaves the secret in a plaintext file.
 func (s *Store) write(name string, value []byte, forceFile bool) (Backend, error) {
 	if !forceFile {
 		err := s.keychain.Set(name, value)
 		if err == nil {
 			return BackendKeychain, nil
+		}
+		if !errors.As(err, &noKeychainError{}) {
+			return "", fmt.Errorf("keychain refused secret %s (%w); retry, or store it in a private file with --file", name, err)
 		}
 		logging.Warnf("keychain unavailable (%v); storing secret %s unencrypted in %s", err, name, s.file.path(name))
 	}

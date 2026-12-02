@@ -33,9 +33,9 @@ func TestStore_Set(t *testing.T) {
 			wantBackend: BackendFile,
 		},
 		{
-			name:        "falls back to a file with a warning when the keychain fails",
+			name:        "falls back to a file with a warning when no keychain exists",
 			opts:        SetOptions{Expires: expires},
-			setErr:      errors.New("no secret service"),
+			setErr:      noKeychainError{err: errors.New("no secret service")},
 			wantBackend: BackendFile,
 			wantWarning: true,
 		},
@@ -63,6 +63,22 @@ func TestStore_Set(t *testing.T) {
 			assert.Equal(t, wantStderr, stderr.String())
 		})
 	}
+
+	t.Run("fails without storing when the keychain refuses", func(t *testing.T) {
+		// Arrange
+		store, keychain := newTestStore(t)
+		keychain.setErr = errors.New("user canceled")
+
+		// Act
+		_, err := store.Set("github", []byte("test-secret"), SetOptions{})
+
+		// Assert
+		require.EqualError(t, err, "keychain refused secret github (user canceled); retry, or store it in a private file with --file")
+		assert.NoFileExists(t, store.file.path("github"))
+		entries, err := store.List()
+		require.NoError(t, err)
+		assert.Empty(t, entries)
+	})
 
 	t.Run("removes the value an earlier Set left in the other backend", func(t *testing.T) {
 		// Arrange
@@ -277,7 +293,7 @@ func TestStore_Prune(t *testing.T) {
 		assert.Empty(t, entries)
 		assert.NoDirExists(t, store.dir)
 		assert.Equal(t, "agentic: warning: secret index "+indexPath(store.dir)+
-			" is unreadable; removing the store - remove its keychain entries of service agentic by hand\n",
+			" is unreadable; removing the store - remove its keychain entries of service "+store.service+" by hand\n",
 			stderr.String())
 	})
 

@@ -7,4 +7,5 @@ var changelog = []Migration{
 	{Version: 1, Description: "baseline", Apply: migrations.Baseline},
 	{Version: 2, Description: "relocate tool state under tools/ and proxy logs under logs/ with a proxy_ prefix", Apply: migrations.MoveToolAndProxyDirs},
 	{Version: 3, Description: "move trust, approvals and update checks from agentic.json to state.json", Apply: migrations.SplitStateFile},
+	{Version: 4, Description: "move keychain secrets to this agentic home's own keychain service", Apply: migrations.ScopeKeychainSecrets},
 }
