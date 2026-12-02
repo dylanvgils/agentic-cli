@@ -118,34 +118,3 @@ func Test_loadIndex(t *testing.T) {
 		})
 	}
 }
-
-func Test_salvageIndex(t *testing.T) {
-	for _, tc := range []struct {
-		name string
-		data string
-		want index
-	}{
-		{
-			name: "valid JSON",
-			data: `[{"name": "github", "backend": "keychain"}, {"name": "aqua", "backend": "file"}]`,
-			want: index{{Name: "aqua"}, {Name: "github"}},
-		},
-		{
-			name: "truncated JSON",
-			data: `[{"name":"github","backend":"keychain"},{"name":"aq`,
-			want: index{{Name: "github"}},
-		},
-		{
-			name: "skips invalid names",
-			data: `[{"name": "../outside"}, {"name": "GitHub"}]`,
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			// Act
-			idx := salvageIndex([]byte(tc.data))
-
-			// Assert
-			assert.Equal(t, tc.want, idx)
-		})
-	}
-}

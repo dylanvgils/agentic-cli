@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -154,17 +153,19 @@ func (s *Store) List() ([]Entry, error) {
 	return loadIndex(s.dir)
 }
 
-// Prune removes every secret, salvaging names from an unreadable index, and the store dir; it returns the names, sorted.
+// Prune removes every secret and the store dir, even with an unreadable index; it returns the names, sorted.
 func (s *Store) Prune() ([]string, error) {
-	idx, err := s.prunableEntries()
+	idx, err := prunableIndex(s.dir)
 	if err != nil {
 		return nil, err
 	}
 
 	names := make([]string, len(idx))
 	for i, entry := range idx {
-		if err := s.deleteEverywhere(entry); err != nil {
-			return nil, err
+		if entry.Backend == BackendKeychain {
+			if err := s.keychain.Delete(entry.Name); err != nil {
+				return nil, fmt.Errorf("remove secret %s from %s: %w", entry.Name, BackendKeychain, err)
+			}
 		}
 		names[i] = entry.Name
 	}
@@ -198,44 +199,6 @@ func (s *Store) dropOldCopy(idx index, name string, backend Backend) {
 	}
 	if err := s.backendFor(old.Backend).Delete(name); err != nil {
 		logging.Warnf("could not remove the old %s copy of secret %s: %v", old.Backend, name, err)
-	}
-}
-
-// prunableEntries returns the index's entries plus one per secret file in the store dir it lacks.
-func (s *Store) prunableEntries() (index, error) {
-	idx, err := prunableIndex(s.dir)
-	if err != nil {
-		return nil, err
-	}
-
-	files, err := os.ReadDir(s.dir)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return nil, fmt.Errorf("read secret store: %w", err)
-	}
-	for _, f := range files {
-		if _, ok := idx.find(f.Name()); !ok && f.Type().IsRegular() && CheckName(f.Name()) == nil {
-			idx = idx.put(Entry{Name: f.Name(), Backend: BackendFile})
-		}
-	}
-	return idx, nil
-}
-
-// deleteEverywhere removes entry's value from both backends; a keychain failure only counts where the index put it,
-// as Delete fails wherever no keychain works.
-func (s *Store) deleteEverywhere(entry Entry) error {
-	if err := s.file.Delete(entry.Name); err != nil {
-		return fmt.Errorf("remove secret %s from %s: %w", entry.Name, BackendFile, err)
-	}
-
-	err := s.keychain.Delete(entry.Name)
-	switch {
-	case err == nil, entry.Backend == BackendFile:
-		return nil
-	case entry.Backend == BackendKeychain:
-		return fmt.Errorf("remove secret %s from %s: %w", entry.Name, BackendKeychain, err)
-	default:
-		logging.Warnf("could not remove secret %s from the keychain, if it is there: %v", entry.Name, err)
-		return nil
 	}
 }
 

@@ -3,7 +3,6 @@ package secretstore
 import (
 	"errors"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -262,13 +261,12 @@ func TestStore_Prune(t *testing.T) {
 		assert.NoDirExists(t, store.dir)
 	})
 
-	t.Run("salvages names from a corrupted index and removes stray files", func(t *testing.T) {
+	t.Run("removes the store with a warning when the index is corrupted", func(t *testing.T) {
 		// Arrange
-		store, keychain := newTestStore(t)
-		_, err := store.Set("github", []byte("test-secret"), SetOptions{})
+		store, _ := newTestStore(t)
+		_, err := store.Set("github", []byte("test-secret"), SetOptions{File: true})
 		require.NoError(t, err)
-		require.NoError(t, store.file.Set("aqua", []byte("test-secret")))
-		require.NoError(t, os.WriteFile(indexPath(store.dir), []byte(`[{"name": "github", "backend": "keych`), 0o600))
+		require.NoError(t, os.WriteFile(indexPath(store.dir), []byte(`[{"name": "github"`), 0o600))
 		stderr := iostreamstest.StubErr(t)
 
 		// Act
@@ -276,11 +274,10 @@ func TestStore_Prune(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		assert.Equal(t, []string{"aqua", "github"}, names)
-		assert.Empty(t, keychain.values)
+		assert.Empty(t, names)
 		assert.NoDirExists(t, store.dir)
 		assert.Equal(t, "agentic: warning: parse secret index "+indexPath(store.dir)+
-			": unexpected end of JSON input; removing the secrets it still names - remove other keychain entries of service agentic by hand\n",
+			": unexpected end of JSON input; removing the store - remove its keychain entries of service agentic by hand\n",
 			stderr.String())
 	})
 
@@ -334,42 +331,6 @@ func TestStore_Prune(t *testing.T) {
 			assert.Equal(t, tc.wantKept, len(entries) == 1)
 		})
 	}
-
-	t.Run("warns on a keychain failure for a salvaged name", func(t *testing.T) {
-		// Arrange
-		store, keychain := newTestStore(t)
-		require.NoError(t, os.MkdirAll(store.dir, 0o700))
-		require.NoError(t, os.WriteFile(indexPath(store.dir), []byte(`{"name": "github"`), 0o600))
-		keychain.deleteErr = errors.New("locked")
-		stderr := iostreamstest.StubErr(t)
-
-		// Act
-		names, err := store.Prune()
-
-		// Assert
-		require.NoError(t, err)
-		assert.Equal(t, []string{"github"}, names)
-		assert.Contains(t, stderr.String(), "agentic: warning: could not remove secret github from the keychain, if it is there: locked\n")
-	})
-
-	t.Run("skips an invalid name in the index", func(t *testing.T) {
-		// Arrange
-		store, _ := newTestStore(t)
-		outside := filepath.Join(filepath.Dir(store.dir), "outside")
-		require.NoError(t, os.WriteFile(outside, []byte("keep"), 0o600))
-		require.NoError(t, os.MkdirAll(store.dir, 0o700))
-		require.NoError(t, os.WriteFile(indexPath(store.dir), []byte(`[{"name": "../outside", "backend": "file"}]`), 0o600))
-		stderr := iostreamstest.StubErr(t)
-
-		// Act
-		names, err := store.Prune()
-
-		// Assert
-		require.NoError(t, err)
-		assert.Empty(t, names)
-		assert.FileExists(t, outside)
-		assert.Contains(t, stderr.String(), `agentic: warning: skipping index entry: invalid secret name "../outside"`)
-	})
 }
 
 func TestStore_List(t *testing.T) {

@@ -7,16 +7,12 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 )
-
-// indexName matches an entry's name field, to salvage names from an unreadable index.
-var indexName = regexp.MustCompile(`"name"\s*:\s*"([^"]*)"`)
 
 // index lists the stored secrets, sorted by name.
 type index []Entry
@@ -70,7 +66,7 @@ func loadIndex(dir string) (index, error) {
 	return idx, nil
 }
 
-// prunableIndex returns dir's index; for an unreadable one, with a warning, the entries salvaged from it, backend unknown.
+// prunableIndex returns dir's index; an unreadable one is empty, with a warning.
 func prunableIndex(dir string) (index, error) {
 	data, err := readIndex(dir)
 	if err != nil {
@@ -79,16 +75,10 @@ func prunableIndex(dir string) (index, error) {
 
 	idx, err := parseIndex(dir, data)
 	if err != nil {
-		logging.Warnf("%v; removing the secrets it still names - remove other keychain entries of service %s by hand", err, service)
-		return salvageIndex(data), nil
+		logging.Warnf("%v; removing the store - remove its keychain entries of service %s by hand", err, service)
+		return nil, nil
 	}
-	return slices.DeleteFunc(idx, func(e Entry) bool {
-		err := CheckName(e.Name)
-		if err != nil {
-			logging.Warnf("skipping index entry: %v", err)
-		}
-		return err != nil
-	}), nil
+	return idx, nil
 }
 
 // readIndex returns the raw index in dir; nil when missing.
@@ -113,18 +103,6 @@ func parseIndex(dir string, data []byte) (index, error) {
 		return nil, fmt.Errorf("parse secret index %s: %w", indexPath(dir), err)
 	}
 	return idx, nil
-}
-
-// salvageIndex returns the entries with a valid name in a raw, possibly unreadable, index, without their backend.
-func salvageIndex(data []byte) index {
-	var idx index
-	for _, match := range indexName.FindAllSubmatch(data, -1) {
-		name := string(match[1])
-		if CheckName(name) == nil {
-			idx = idx.put(Entry{Name: name})
-		}
-	}
-	return idx
 }
 
 // indexPath returns the index file's path in dir.
