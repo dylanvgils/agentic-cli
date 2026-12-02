@@ -73,13 +73,13 @@ run = [
 `agentic aqua update` bumps each `aqua_packages` entry to its latest release in its own `.agenticrc.toml`, keeping comments and formatting. It asks before writing.
 
 ```bash
-agentic aqua update                                      # show updates per file, then ask
-agentic aqua update helm/helm                            # only these packages
-agentic aqua update --dry-run                            # only show
-GITHUB_TOKEN=$(gh auth token) agentic aqua update --yes  # avoid rate limits, don't ask
+agentic aqua update            # show updates per file, then ask
+agentic aqua update helm/helm  # only these packages
+agentic aqua update --dry-run  # only show
+agentic aqua update --yes      # don't ask
 ```
 
-- aqua runs in a throwaway container that needs GitHub; `GITHUB_TOKEN` avoids rate limits.
+- aqua runs in a throwaway container that needs GitHub. To avoid rate limits, store a token once with `agentic secret set aqua` (see [GitHub tokens](credential-injection.md#github-tokens)); a host `GITHUB_TOKEN` takes precedence.
 - A package aqua couldn't look up shows as up to date, with aqua's warning above the table.
 - Run `agentic build <tool>` afterwards and approve the changed `[build]` settings; `agentic update` keeps the old packages.
 

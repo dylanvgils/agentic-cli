@@ -17,12 +17,13 @@ type SearchResult struct {
 
 // Search returns the registry packages whose name contains term, ignoring case, detailed up to detailLimit matches.
 func (s *Service) Search(term, registry string) (SearchResult, error) {
-	if err := s.docker.BuildAquaImage(tools.AquaImage, tools.BuildOptions{Registry: registry}); err != nil {
+	session, err := s.startAqua(registry)
+	if err != nil {
 		return SearchResult{}, err
 	}
 
 	config := tools.AquaConfig(nil)
-	names, err := s.matchingNames(config, term)
+	names, err := session.matchingNames(config, term)
 	if err != nil {
 		return SearchResult{}, err
 	}
@@ -31,7 +32,7 @@ func (s *Service) Search(term, registry string) (SearchResult, error) {
 		return SearchResult{Packages: namesOnly(names)}, nil
 	}
 
-	packages, err := s.describe(config, names)
+	packages, err := session.describe(config, names)
 	if err != nil {
 		return SearchResult{}, err
 	}
@@ -42,8 +43,8 @@ func (s *Service) Search(term, registry string) (SearchResult, error) {
 }
 
 // matchingNames returns the names in config's registries that contain term, ignoring case.
-func (s *Service) matchingNames(config, term string) ([]string, error) {
-	out, err := s.docker.AquaList(tools.AquaImage, config)
+func (a aquaSession) matchingNames(config, term string) ([]string, error) {
+	out, err := a.docker.AquaList(a.token, config)
 	if err != nil {
 		return nil, err
 	}
@@ -51,8 +52,8 @@ func (s *Service) matchingNames(config, term string) ([]string, error) {
 }
 
 // describe returns names with their latest version and description.
-func (s *Service) describe(config string, names []string) ([]tools.AquaPackage, error) {
-	out, err := s.docker.AquaDescribe(tools.AquaImage, config, names)
+func (a aquaSession) describe(config string, names []string) ([]tools.AquaPackage, error) {
+	out, err := a.docker.AquaDescribe(a.token, config, names)
 	if err != nil {
 		return nil, err
 	}

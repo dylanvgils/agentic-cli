@@ -12,24 +12,22 @@ import (
 func TestService_Search(t *testing.T) {
 	list := "standard,cli/cli\nstandard,helm/helm\nstandard,helmfile/helmfile\nstandard,golangci/golangci-lint\n"
 
-	t.Run("describes few matches, ignoring case, on the registry's base", func(t *testing.T) {
+	t.Run("describes few matches, ignoring case", func(t *testing.T) {
 		// Arrange
 		var described []string
-		var opts tools.BuildOptions
 		d := &fakeDocker{
-			buildAquaImage: func(_ string, o tools.BuildOptions) error {
-				opts = o
-				return nil
-			},
-			aquaList: func(string, string) (string, error) { return list, nil },
-			aquaDescribe: func(_, _ string, packages []string) (string, error) {
+			aquaList: func(string) (string, error) { return list, nil },
+			aquaDescribe: func(_ string, packages []string) (string, error) {
 				described = packages
 				return "- name: helm/helm@v3.19.0\n  description: Kubernetes package manager\n- name: helmfile/helmfile@v1.1.0\n", nil
 			},
 		}
 
+		t.Setenv("GITHUB_TOKEN", "")
+		secrets := fakeSecrets{values: map[string]string{"aqua": "test-secret"}}
+
 		// Act
-		result, err := New(d).Search("HELM", "registry.example.test")
+		result, err := New(d, secrets).Search("HELM", "registry.example.test")
 
 		// Assert
 		require.NoError(t, err)
@@ -41,7 +39,7 @@ func TestService_Search(t *testing.T) {
 			Detailed: true,
 		}, result)
 		assert.Equal(t, []string{"helm/helm", "helmfile/helmfile"}, described)
-		assert.Equal(t, tools.BuildOptions{Registry: "registry.example.test"}, opts)
+		assert.Equal(t, []string{"test-secret", "test-secret"}, d.tokens)
 	})
 
 	for _, tc := range []struct {
@@ -57,15 +55,15 @@ func TestService_Search(t *testing.T) {
 			// Arrange
 			described := false
 			d := &fakeDocker{
-				aquaList: func(string, string) (string, error) { return tc.list, nil },
-				aquaDescribe: func(string, string, []string) (string, error) {
+				aquaList: func(string) (string, error) { return tc.list, nil },
+				aquaDescribe: func(string, []string) (string, error) {
 					described = true
 					return "", nil
 				},
 			}
 
 			// Act
-			result, err := New(d).Search(tc.term, "")
+			result, err := New(d, fakeSecrets{}).Search(tc.term, "")
 
 			// Assert
 			require.NoError(t, err)
@@ -76,10 +74,10 @@ func TestService_Search(t *testing.T) {
 
 	t.Run("aqua failure is returned", func(t *testing.T) {
 		// Arrange
-		d := &fakeDocker{aquaList: func(string, string) (string, error) { return "", errors.New("github unreachable") }}
+		d := &fakeDocker{aquaList: func(string) (string, error) { return "", errors.New("github unreachable") }}
 
 		// Act
-		_, err := New(d).Search("helm", "")
+		_, err := New(d, fakeSecrets{}).Search("helm", "")
 
 		// Assert
 		require.EqualError(t, err, "github unreachable")

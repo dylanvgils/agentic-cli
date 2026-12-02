@@ -32,10 +32,10 @@ type fakeDocker struct {
 	buildTool             func(tool, image string, opts tools.BuildOptions) error
 	buildProxyImage       func(image, version, sourceDir string, opts tools.BuildOptions) error
 	buildDindImage        func(image string, opts tools.BuildOptions) error
-	buildAquaImage        func(image string, opts tools.BuildOptions) error
-	aquaUpdate            func(image, config string) (string, string, error)
-	aquaList              func(image, config string) (string, error)
-	aquaDescribe          func(image, config string, packages []string) (string, error)
+	buildAquaImage        func(opts tools.BuildOptions) error
+	aquaUpdate            func(config string) (string, string, error)
+	aquaList              func(config string) (string, error)
+	aquaDescribe          func(config string, packages []string) (string, error)
 	inspectImage          func(string) (*docker.ImageInfo, error)
 	listAllImages         func(...docker.ImageFilter) ([]*docker.ImageInfo, error)
 	cleanImage            func(string) error
@@ -97,32 +97,32 @@ func (f *fakeDocker) BuildDindImage(image string, opts tools.BuildOptions) error
 	return f.buildDindImage(image, opts)
 }
 
-func (f *fakeDocker) BuildAquaImage(image string, opts tools.BuildOptions) error {
+func (f *fakeDocker) BuildAquaImage(opts tools.BuildOptions) error {
 	if f.buildAquaImage == nil {
 		return nil
 	}
-	return f.buildAquaImage(image, opts)
+	return f.buildAquaImage(opts)
 }
 
-func (f *fakeDocker) AquaUpdate(image, config string) (string, string, error) {
+func (f *fakeDocker) AquaUpdate(_, config string) (string, string, error) {
 	if f.aquaUpdate == nil {
 		return "", "", nil
 	}
-	return f.aquaUpdate(image, config)
+	return f.aquaUpdate(config)
 }
 
-func (f *fakeDocker) AquaList(image, config string) (string, error) {
+func (f *fakeDocker) AquaList(_, config string) (string, error) {
 	if f.aquaList == nil {
 		return "", nil
 	}
-	return f.aquaList(image, config)
+	return f.aquaList(config)
 }
 
-func (f *fakeDocker) AquaDescribe(image, config string, packages []string) (string, error) {
+func (f *fakeDocker) AquaDescribe(_, config string, packages []string) (string, error) {
 	if f.aquaDescribe == nil {
 		return "", nil
 	}
-	return f.aquaDescribe(image, config, packages)
+	return f.aquaDescribe(config, packages)
 }
 
 func (f *fakeDocker) InspectImage(name string) (*docker.ImageInfo, error) {

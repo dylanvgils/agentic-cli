@@ -118,4 +118,7 @@ const (
 
 	// AquaUpdate bumps the aqua.yaml on stdin and prints it, then aqua's log; ParseAquaUpdate splits them.
 	AquaUpdate = "/usr/local/bin/agentic-aqua-update"
+
+	// AquaTokenEnv is the env var aqua reads its GitHub token from, on the host too.
+	AquaTokenEnv = "GITHUB_TOKEN"
 )

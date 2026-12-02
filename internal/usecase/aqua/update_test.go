@@ -11,23 +11,20 @@ import (
 )
 
 func TestService_Resolve(t *testing.T) {
-	t.Run("runs aqua on the registry's base and returns each file's bumps with aqua's warnings", func(t *testing.T) {
+	t.Run("runs aqua and returns each file's bumps with aqua's warnings", func(t *testing.T) {
 		// Arrange
 		project := agenticrc.Project{Layers: []agenticrc.Layer{
 			rcLayer("/example.test/.agenticrc.toml", "example/one@v1.0.0"),
 		}}
 		var configs []string
-		var opts tools.BuildOptions
 		d := &fakeDocker{
-			buildAquaImage: func(_ string, o tools.BuildOptions) error {
-				opts = o
-				return nil
-			},
 			aquaUpdate: aquaReturns(&configs, []string{"example/one@v1.2.0"}, "WARN could not look up\n"),
 		}
 
+		t.Setenv("GITHUB_TOKEN", "test-secret")
+
 		// Act
-		plan, err := New(d).Resolve(project, nil, "registry.example.test")
+		plan, err := New(d, fakeSecrets{}).Resolve(project, nil, "registry.example.test")
 
 		// Assert
 		require.NoError(t, err)
@@ -39,19 +36,19 @@ func TestService_Resolve(t *testing.T) {
 			Warnings: []string{"WARN could not look up"},
 		}, plan)
 		assert.Equal(t, []string{tools.AquaConfig([]string{"example/one@v1.0.0"})}, configs)
-		assert.Equal(t, tools.BuildOptions{Registry: "registry.example.test"}, opts)
+		assert.Equal(t, []string{"test-secret"}, d.tokens)
 	})
 
 	t.Run("no aqua packages skips aqua", func(t *testing.T) {
 		// Arrange
 		built := false
-		d := &fakeDocker{buildAquaImage: func(string, tools.BuildOptions) error {
+		d := &fakeDocker{buildAquaImage: func(tools.BuildOptions) error {
 			built = true
 			return nil
 		}}
 
 		// Act
-		plan, err := New(d).Resolve(agenticrc.Project{}, nil, "")
+		plan, err := New(d, fakeSecrets{}).Resolve(agenticrc.Project{}, nil, "")
 
 		// Assert
 		require.NoError(t, err)
@@ -72,7 +69,7 @@ func TestService_Apply(t *testing.T) {
 		}}}}
 
 		// Act
-		err := New(&fakeDocker{}).Apply(plan)
+		err := New(&fakeDocker{}, fakeSecrets{}).Apply(plan)
 
 		// Assert
 		require.NoError(t, err)
@@ -87,7 +84,7 @@ func TestService_Apply(t *testing.T) {
 		}}}}
 
 		// Act
-		err := New(&fakeDocker{}).Apply(plan)
+		err := New(&fakeDocker{}, fakeSecrets{}).Apply(plan)
 
 		// Assert
 		require.EqualError(t, err, "not writing the update: "+path+`: invalid [build] aqua_packages entry "example/one@v1 2": must be <owner>/<name>@<version>`)
@@ -102,7 +99,7 @@ func TestService_Apply(t *testing.T) {
 		}}}}
 
 		// Act
-		err := New(&fakeDocker{}).Apply(plan)
+		err := New(&fakeDocker{}, fakeSecrets{}).Apply(plan)
 
 		// Assert
 		require.NoError(t, err)

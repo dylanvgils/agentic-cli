@@ -35,18 +35,18 @@ With the [microsandbox runtime](microsandbox.md), msb swaps the key in itself, u
 
 ## Stored secrets
 
-`agentic secret` keeps named secrets for `secret = "store:<name>"`:
+`agentic secret` keeps named secrets for `secret = "store:<name>"` and for [`agentic aqua`](images.md#updating-aqua-packages), which uses the one named `aqua`:
 
 ```bash
 agentic secret set github --expires 2027-03-01   # asks for the value without echo
-agentic secret set example < ~/example-token     # or pipe it in
+agentic secret set aqua < ~/aqua-token           # or pipe it in
 agentic secret list                              # alias: ls; names, backends and dates, never values
 agentic secret remove github                     # alias: rm
 ```
 
 - **Where**: the OS keychain (macOS Keychain, Windows Credential Manager, Secret Service on Linux). Where none works, such as headless Linux or WSL, a private file in the [data directory](disk-space.md#data-directory), with a warning. `--file` forces the file.
 - **Replacing**: `set` asks before replacing a secret; `--yes` skips that, and is needed when piping the value in.
-- **Expiry**: with `--expires`, runs warn from a week before that date. Nothing is blocked.
+- **Expiry**: with `--expires`, runs and `agentic aqua` warn from a week before that date. Nothing is blocked.
 - **No re-approval**: changing a stored value doesn't change the config entry, so it isn't asked again.
 
 ### GitHub tokens
@@ -57,6 +57,7 @@ Use a [fine-grained personal access token](https://github.com/settings/personal-
 | --- | --- | --- |
 | Copilot (`preset = "github"`) | None needed | Account: **Copilot Requests** |
 | `gh` and the GitHub API on your repos | Only select repositories | Only what the task needs, e.g. **Contents** and **Pull requests** read and write |
+| `agentic aqua search/update` (`aqua`) | Public repositories | None: any token lifts the rate limit |
 
 Set an expiry date on the token and pass the same date to `--expires`.
 

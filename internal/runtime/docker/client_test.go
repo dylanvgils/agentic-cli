@@ -135,6 +135,19 @@ func TestClient_runWithStdin(t *testing.T) {
 	})
 }
 
+func TestClient_runWithEnv(t *testing.T) {
+	// Arrange
+	stubDocker(t, `printf '%s\n' "$@"`)
+	client := New("prod", cmdlog.New())
+
+	// Act
+	out, err := client.runWithEnv(strings.NewReader(""), nil, "run")
+
+	// Assert
+	require.NoError(t, err)
+	assert.Equal(t, "--context\nprod\nrun\n", out)
+}
+
 func TestClient_runInteractive(t *testing.T) {
 	// Arrange
 	client := newTestClient()
@@ -212,6 +225,18 @@ func Test_execRunner_run(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, string(got), `"command":"docker","args":["run","--env=API_KEY=***","img"],"exit_code":3`)
 	assert.NotContains(t, string(got), "test-secret")
+}
+
+func Test_execRunner_RunWithEnv(t *testing.T) {
+	// Arrange
+	stubDocker(t, `printf '%s ' "$EXAMPLE_TOKEN"; cat`)
+
+	// Act
+	out, err := execRunner{log: cmdlog.New()}.RunWithEnv(strings.NewReader("config"), []string{"EXAMPLE_TOKEN=test-secret"}, "run")
+
+	// Assert
+	require.NoError(t, err)
+	assert.Equal(t, "test-secret config", out)
 }
 
 func Test_defaultTiming(t *testing.T) {
