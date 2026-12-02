@@ -276,7 +276,9 @@ func Test_checkCredentialEnv(t *testing.T) {
 func Test_checkCredentialPaths(t *testing.T) {
 	t.Run("secret outside every mount is accepted", func(t *testing.T) {
 		// Arrange
-		resolved := []credentials.Resolved{{Secret: credentials.Secret{Path: filepath.Join(t.TempDir(), "token")}}}
+		resolved := []credentials.Resolved{{
+			Secret: credentials.Secret{Path: filepath.Join(t.TempDir(), "token")},
+		}}
 		mounts := mountSet{
 			mounts:   parseMounts(t, "", t.TempDir()+":/data", "agentic-cache:/cache"),
 			toolHome: t.TempDir(),
@@ -292,7 +294,9 @@ func Test_checkCredentialPaths(t *testing.T) {
 	t.Run("secret inside a bind mount is refused", func(t *testing.T) {
 		// Arrange
 		dir := t.TempDir()
-		resolved := []credentials.Resolved{{Secret: credentials.Secret{Path: filepath.Join(dir, "nested", "token")}}}
+		resolved := []credentials.Resolved{{
+			Secret: credentials.Secret{Path: filepath.Join(dir, "nested", "token")},
+		}}
 		mounts := mountSet{mounts: parseMounts(t, "", dir+":/data:ro"), toolHome: t.TempDir()}
 
 		// Act
@@ -305,7 +309,9 @@ func Test_checkCredentialPaths(t *testing.T) {
 	t.Run("secret inside a tool home mount is refused", func(t *testing.T) {
 		// Arrange
 		toolHome := t.TempDir()
-		resolved := []credentials.Resolved{{Secret: credentials.Secret{Path: filepath.Join(toolHome, "claude", "token")}}}
+		resolved := []credentials.Resolved{{
+			Secret: credentials.Secret{Path: filepath.Join(toolHome, "claude", "token")},
+		}}
 		mounts := mountSet{
 			mounts:   parseMounts(t, toolHome, "$TOOL_HOME/claude:$CONTAINER_HOME/.claude"),
 			toolHome: toolHome,
@@ -322,7 +328,9 @@ func Test_checkCredentialPaths(t *testing.T) {
 		// Arrange
 		cwd, err := os.Getwd()
 		require.NoError(t, err)
-		resolved := []credentials.Resolved{{Secret: credentials.Secret{Path: filepath.Join(cwd, "token")}}}
+		resolved := []credentials.Resolved{{
+			Secret: credentials.Secret{Path: filepath.Join(cwd, "token")},
+		}}
 
 		// Act
 		err = checkCredentialPaths(resolved, mountSet{})
@@ -341,7 +349,9 @@ func Test_checkCredentialPaths(t *testing.T) {
 		require.NoError(t, os.WriteFile(target, []byte("test-secret"), 0o600))
 		link := filepath.Join(t.TempDir(), "token")
 		require.NoError(t, os.Symlink(target, link))
-		resolved := []credentials.Resolved{{Secret: credentials.Secret{Path: link}}}
+		resolved := []credentials.Resolved{{
+			Secret: credentials.Secret{Path: link},
+		}}
 		mounts := mountSet{mounts: parseMounts(t, "", mounted+":/data"), toolHome: t.TempDir()}
 
 		// Act
@@ -356,7 +366,9 @@ func Test_warnNotices(t *testing.T) {
 	// Arrange
 	stderr := iostreamstest.StubErr(t)
 	creds := []credentials.Resolved{
-		{Secret: credentials.Secret{Notice: "secret github expires on 2027-03-01"}},
+		{
+			Secret: credentials.Secret{Notice: "secret github expires on 2027-03-01"},
+		},
 		{},
 	}
 
@@ -419,12 +431,18 @@ func Test_describeInjection(t *testing.T) {
 	// Arrange
 	creds := []credentials.Resolved{
 		{
-			Hosts:  []string{"api.example.test", "git.example.test"},
-			Secret: credentials.Secret{Value: "test-secret", Source: "/home/user/.secrets/example"},
+			Hosts: []string{"api.example.test", "git.example.test"},
+			Secret: credentials.Secret{
+				Value:  "test-secret",
+				Source: "/home/user/.secrets/example",
+			},
 		},
 		{
-			Hosts:  []string{"other.example.test"},
-			Secret: credentials.Secret{Value: "test-secret", Source: "/home/user/.secrets/other"},
+			Hosts: []string{"other.example.test"},
+			Secret: credentials.Secret{
+				Value:  "test-secret",
+				Source: "/home/user/.secrets/other",
+			},
 		},
 	}
 

@@ -218,7 +218,12 @@ func checkEnv(env, hostEnv []string) error {
 // validationCredential returns r as a proxy credential with the i-th stand-in placeholder, so Resolve can check r against
 // the proxy's rules before the runtime draws the real placeholders.
 func validationCredential(r Resolved, i int) proxy.Credential {
-	return proxy.Credential{Hosts: r.Hosts, Headers: r.Headers, Placeholder: fmt.Sprintf("agentic-validate-%08d", i), Secret: r.Value}
+	return proxy.Credential{
+		Hosts:       r.Hosts,
+		Headers:     r.Headers,
+		Placeholder: fmt.Sprintf("agentic-validate-%08d", i),
+		Secret:      r.Value,
+	}
 }
 
 // readSecret parses spec, reads its secret and checks the value.

@@ -81,9 +81,21 @@ func Test_fileSource_Resolve(t *testing.T) {
 		path    func(t *testing.T) string
 		wantErr string
 	}{
-		{name: "missing file is an error", path: func(t *testing.T) string { return filepath.Join(t.TempDir(), "missing") }, wantErr: "read secret"},
-		{name: "directory is rejected", path: func(t *testing.T) string { return t.TempDir() }, wantErr: "not a regular file"},
-		{name: "oversized file is rejected", path: func(t *testing.T) string { return writeSecret(t, strings.Repeat("a", secretstore.MaxValueSize+1)) }, wantErr: "larger than"},
+		{
+			name:    "missing file is an error",
+			path:    func(t *testing.T) string { return filepath.Join(t.TempDir(), "missing") },
+			wantErr: "read secret",
+		},
+		{
+			name:    "directory is rejected",
+			path:    func(t *testing.T) string { return t.TempDir() },
+			wantErr: "not a regular file",
+		},
+		{
+			name:    "oversized file is rejected",
+			path:    func(t *testing.T) string { return writeSecret(t, strings.Repeat("a", secretstore.MaxValueSize+1)) },
+			wantErr: "larger than",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange

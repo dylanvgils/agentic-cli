@@ -92,10 +92,17 @@ func TestResolve(t *testing.T) {
 
 	t.Run("reads a store secret with its notice", func(t *testing.T) {
 		// Arrange
-		store := fakeStore{"github": "test-secret", expiredKey: "github"}
+		store := fakeStore{
+			"github":   "test-secret",
+			expiredKey: "github",
+		}
 
 		// Act
-		resolved, err := Resolve([]agenticrc.Credential{{Preset: "example", Secret: "store:github"}}, store)
+		entries := []agenticrc.Credential{{
+			Preset: "example",
+			Secret: "store:github",
+		}}
+		resolved, err := Resolve(entries, store)
 
 		// Assert
 		require.NoError(t, err)
@@ -306,7 +313,10 @@ func TestHosts(t *testing.T) {
 }
 
 func TestResolveSecret(t *testing.T) {
-	store := fakeStore{"github": "test-secret", expiredKey: "github"}
+	store := fakeStore{
+		"github":   "test-secret",
+		expiredKey: "github",
+	}
 
 	for _, tc := range []struct {
 		name string

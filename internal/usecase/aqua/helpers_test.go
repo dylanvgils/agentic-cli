@@ -69,7 +69,11 @@ func (f fakeSecrets) Get(name string) ([]byte, secretstore.Entry, error) {
 	if !ok {
 		return nil, secretstore.Entry{}, secretstore.ErrNotFound
 	}
-	return []byte(value), secretstore.Entry{Name: name, Expires: f.expires}, nil
+	entry := secretstore.Entry{
+		Name:    name,
+		Expires: f.expires,
+	}
+	return []byte(value), entry, nil
 }
 
 // writeRC writes content as dir's .agenticrc.toml and returns its path.
