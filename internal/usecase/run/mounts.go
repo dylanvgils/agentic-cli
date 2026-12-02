@@ -57,10 +57,7 @@ func (m mountSet) checkMounts() error {
 	if err := m.checkSymlinks(); err != nil {
 		return err
 	}
-	if err := m.checkConfigNotMounted(); err != nil {
-		return err
-	}
-	return m.checkSecretsNotMounted()
+	return m.checkConfigNotMounted()
 }
 
 // checkResolvable refuses host paths agentic can't fully resolve or that lead into /proc, since the daemon may follow links there the other checks can't see, e.g. /proc/1/root.
@@ -101,32 +98,17 @@ func (m mountSet) checkSymlinks() error {
 	return nil
 }
 
-// checkConfigNotMounted refuses any mount exposing agentic.json or state.json, so the agent can't change machine-wide settings, trust dirs or approve settings itself.
+// checkConfigNotMounted refuses any mount containing or inside agentic.json, state.json or the secret store, so the agent
+// can't change machine-wide settings, trust dirs, approve settings itself or read file-backed secrets. The $PWD workspace
+// mount makes this refuse a cwd inside them too.
 func (m mountSet) checkConfigNotMounted() error {
-	for _, file := range []string{agentichome.ConfigFile(m.toolHome), agentichome.StateFile(m.toolHome)} {
-		if root, ok := findRoot(file, m.hostPaths()); ok {
-			return fmt.Errorf("mount %s would expose %s to the tool container; mount a narrower path", root, file)
+	protected := []string{agentichome.ConfigFile(m.toolHome), agentichome.StateFile(m.toolHome), secretstore.Dir(m.toolHome)}
+	for _, path := range protected {
+		for _, root := range m.hostPaths() {
+			if within(path, root) || within(root, path) {
+				return fmt.Errorf("mount %s would expose %s to the tool container; mount a path that doesn't overlap it", root, path)
+			}
 		}
-	}
-	return nil
-}
-
-// checkSecretsNotMounted refuses a mount containing or inside the secret store, and a cwd inside it, so the agent can't
-// read file-backed secrets or change the index.
-func (m mountSet) checkSecretsNotMounted() error {
-	store := secretstore.Dir(m.toolHome)
-	for _, root := range m.hostPaths() {
-		if within(store, root) || within(root, store) {
-			return fmt.Errorf("mount %s would expose secret store %s to the tool container; mount a path outside it", root, store)
-		}
-	}
-
-	cwd, err := os.Getwd()
-	if err != nil {
-		return err
-	}
-	if within(cwd, store) {
-		return fmt.Errorf("current directory %s is inside secret store %s; run agentic from another directory", cwd, store)
 	}
 	return nil
 }
