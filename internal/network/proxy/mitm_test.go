@@ -97,7 +97,43 @@ func TestServerConnectInject(t *testing.T) {
 		defer resp.Body.Close() //nolint:errcheck
 		body, _ := io.ReadAll(resp.Body)
 		assert.Equal(t, "real-secret|"+upstreamAddr, string(body))
-		assert.Contains(t, logBuf.String(), `"intercepted":true`)
+		// The open line is written behind the tunnel
+		assert.Eventually(t, func() bool { return strings.Contains(logBuf.String(), `"intercepted":true`) }, 5*time.Second, 10*time.Millisecond)
+	})
+
+	t.Run("h2 client multiplexes concurrent requests on one tunnel", func(t *testing.T) {
+		// Arrange
+		_, client, _ := startInjecting(t, io.Discard)
+		client.Transport.(*http.Transport).ForceAttemptHTTP2 = true
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		hanging := make(chan error, 1)
+		go func() {
+			req := withKey(t, "/hang", testPlaceholder).WithContext(ctx)
+			resp, err := client.Do(req)
+			if err == nil {
+				_ = resp.Body.Close()
+			}
+			hanging <- err
+		}()
+		<-hung
+
+		var reused bool
+		trace := &httptrace.ClientTrace{GotConn: func(info httptrace.GotConnInfo) { reused = info.Reused }}
+		req := withKey(t, "/echo", testPlaceholder)
+
+		// Act
+		resp, err := client.Do(req.WithContext(httptrace.WithClientTrace(req.Context(), trace)))
+
+		// Assert
+		require.NoError(t, err)
+		defer resp.Body.Close() //nolint:errcheck
+		body, _ := io.ReadAll(resp.Body)
+		assert.Equal(t, 2, resp.ProtoMajor)
+		assert.Equal(t, "real-secret|"+upstreamAddr, string(body))
+		assert.True(t, reused, "second request opened its own tunnel")
+		cancel()
+		assert.ErrorIs(t, <-hanging, context.Canceled)
 	})
 
 	t.Run("credentialed host resolving to a blocked address returns 403 and logs the reason", func(t *testing.T) {
@@ -373,7 +409,10 @@ func TestServerConnectInject(t *testing.T) {
 		defer resp.Body.Close() //nolint:errcheck
 		body, _ := io.ReadAll(resp.Body)
 		assert.Equal(t, "real-secret|"+upstreamAddr, string(body))
-		assert.Contains(t, logBuf.String(), `"decision":"deny","enforced":false,"intercepted":true`)
+		// The open line is written behind the tunnel
+		assert.Eventually(t, func() bool {
+			return strings.Contains(logBuf.String(), `"decision":"deny","enforced":false,"intercepted":true`)
+		}, 5*time.Second, 10*time.Millisecond)
 	})
 
 	t.Run("denied credentialed host is refused without issuing a cert", func(t *testing.T) {
@@ -493,6 +532,7 @@ func TestNewInjector(t *testing.T) {
 	transport, ok := inject.transport.(*http.Transport)
 	require.True(t, ok)
 	assert.Equal(t, idleTimeout, transport.IdleConnTimeout)
+	assert.Equal(t, maxIdleConnsPerHost, transport.MaxIdleConnsPerHost)
 	assert.Equal(t, &http.HTTP2Config{
 		SendPingTimeout: upstreamUserTimeout,
 		PingTimeout:     pingTimeout,

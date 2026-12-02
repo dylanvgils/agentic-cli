@@ -79,6 +79,14 @@ func Test_dialTiming_dnsMillis(t *testing.T) {
 	}
 }
 
+func Test_newUpstream(t *testing.T) {
+	// Act
+	upstream := newUpstream(blockedAddr)
+
+	// Assert
+	assert.Equal(t, maxIdleConnsPerHost, upstream.transport.MaxIdleConnsPerHost)
+}
+
 func Test_newGuardedDialer(t *testing.T) {
 	// Arrange
 	ctx, timing := withDialTiming(context.Background())

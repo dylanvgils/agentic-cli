@@ -62,12 +62,15 @@ func (s *Server) tunnel(w http.ResponseWriter, r *http.Request, entry Entry) {
 		s.logger.Log(entry)
 		return
 	}
-	if !s.forwardHello(upstream, hello, entry) {
+	if _, err := upstream.Write(hello); err != nil {
+		s.logger.Log(entry)
 		return
 	}
 
+	logged := s.logBehind(entry)
 	carried := splice(client, upstream)
 	carried.sent += int64(len(hello))
+	<-logged
 	s.logger.Log(carried.closeEntry(entry, start))
 }
 
@@ -78,13 +81,6 @@ func (s *Server) dialUpstream(r *http.Request, entry Entry) (net.Conn, Entry, er
 	entry.UpstreamConnectMillis = timing.elapsedMillis()
 	entry.DNSMillis = timing.dnsMillis()
 	return conn, entry, err
-}
-
-// forwardHello writes the ClientHello upstream, then logs entry, so a slow log doesn't delay the handshake.
-func (s *Server) forwardHello(upstream net.Conn, hello []byte, entry Entry) bool {
-	_, err := upstream.Write(hello)
-	s.logger.Log(entry)
-	return err == nil
 }
 
 // acceptTunnel hijacks the CONNECT and answers 200; on failure it logs and closes.

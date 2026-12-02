@@ -65,6 +65,7 @@ func NewInjector(ca certs.CA, creds []Credential) *Injector {
 			DialContext:         newGuardedDialer(blockedAddr).DialContext,
 			TLSHandshakeTimeout: handshakeTimeout,
 			IdleConnTimeout:     idleTimeout,
+			MaxIdleConnsPerHost: maxIdleConnsPerHost,
 			ForceAttemptHTTP2:   true,
 			HTTP2: &http.HTTP2Config{
 				SendPingTimeout: upstreamUserTimeout,
@@ -136,6 +137,7 @@ func (i *Injector) serve(tlsConn *tls.Conn, handler http.Handler) {
 	}
 
 	server := newHTTPServer(blockMethods(handler))
+	server.Protocols = interceptProtocols()
 	_ = server.Serve(newOneConnListener(conn))
 }
 
@@ -170,13 +172,14 @@ func (s *Server) intercept(w http.ResponseWriter, entry Entry, cred Credential) 
 	defer func() { _ = tlsConn.Close() }()
 
 	entry.Intercepted = true
-	s.logger.Log(entry)
+	logged := s.logBehind(entry)
 	watch := &authWatch{}
 
 	// Requests pass blockMethods (in serve), checkPaths, then allowPrivate
 	handler := allowPrivate(s.injectHandler(entry, cred, watch), s.allow.exactMatch(entry.Host))
 	handler = s.checkPaths(handler, entry)
 	s.inject.serve(tlsConn, handler)
+	<-logged
 
 	if watch.missedPlaceholder(cred) {
 		entry.Reason = ReasonNoPlaceholder
@@ -253,7 +256,7 @@ func (a *authWatch) missedPlaceholder(cred Credential) bool {
 func serveTLS(client net.Conn, leaf *tls.Certificate, host string) (*tls.Conn, error) {
 	tlsConn := tls.Server(client, &tls.Config{
 		Certificates: []tls.Certificate{*leaf},
-		NextProtos:   []string{"http/1.1"},
+		NextProtos:   []string{"h2", "http/1.1"}, // h2 multiplexes a client's concurrent requests on one tunnel
 		MinVersion:   tls.VersionTLS13,
 	})
 
@@ -264,6 +267,14 @@ func serveTLS(client net.Conn, leaf *tls.Certificate, host string) (*tls.Conn, e
 	}
 	_ = client.SetDeadline(time.Time{})
 	return tlsConn, nil
+}
+
+// interceptProtocols serves HTTP/1.1 and h2 on a decrypted conn; net/http sees it wrapped, not as TLS, so h2 is its unencrypted form.
+func interceptProtocols() *http.Protocols {
+	var protocols http.Protocols
+	protocols.SetHTTP1(true)
+	protocols.SetUnencryptedHTTP2(true)
+	return &protocols
 }
 
 // awaitFirstByte waits for conn's first byte, so a pre-opened tunnel gets the idle timeout, not the header timeout.

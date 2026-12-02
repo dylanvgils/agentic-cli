@@ -271,6 +271,8 @@ func TestServerConnect(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
+		// The open line is written behind the tunnel
+		require.Eventually(t, func() bool { return logBuf.String() != "" }, 5*time.Second, 10*time.Millisecond)
 		var entry Entry
 		require.NoError(t, json.Unmarshal([]byte(logBuf.String()), &entry))
 		assert.GreaterOrEqual(t, entry.UpstreamConnectMillis, int64(20))

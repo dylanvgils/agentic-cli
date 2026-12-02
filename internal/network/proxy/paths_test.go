@@ -1,7 +1,6 @@
 package proxy
 
 import (
-	"bytes"
 	"io"
 	"net"
 	"net/http"
@@ -31,7 +30,7 @@ func TestServerPaths(t *testing.T) {
 	t.Run("allowed path forwards and refused path gets 403 on the same tunnel", func(t *testing.T) {
 		// Arrange
 		inject, roots := newTestInjector(t, upstream, nil, upstreamHost)
-		var logBuf bytes.Buffer
+		var logBuf syncBuffer
 		proxy := startProxy(t, NewServer(NewAllowlist(rules), NewLogger(&logBuf), false, inject))
 		client := httpsClientVia(t, proxy.URL, roots)
 
@@ -55,7 +54,7 @@ func TestServerPaths(t *testing.T) {
 	t.Run("path that upstreams may read differently gets 403", func(t *testing.T) {
 		// Arrange
 		inject, roots := newTestInjector(t, upstream, nil, upstreamHost)
-		var logBuf bytes.Buffer
+		var logBuf syncBuffer
 		proxy := startProxy(t, NewServer(NewAllowlist(rules), NewLogger(&logBuf), false, inject))
 
 		// Act
@@ -71,7 +70,7 @@ func TestServerPaths(t *testing.T) {
 	t.Run("monitor mode forwards a refused path and logs it unenforced", func(t *testing.T) {
 		// Arrange
 		inject, roots := newTestInjector(t, upstream, nil, upstreamHost)
-		var logBuf bytes.Buffer
+		var logBuf syncBuffer
 		proxy := startProxy(t, NewServer(NewAllowlist(rules), NewLogger(&logBuf), true, inject))
 
 		// Act
@@ -120,7 +119,7 @@ func TestServerPaths(t *testing.T) {
 
 	t.Run("path rule host without an injector is refused", func(t *testing.T) {
 		// Arrange
-		var logBuf bytes.Buffer
+		var logBuf syncBuffer
 		proxy := startProxy(t, NewServer(NewAllowlist(rules), NewLogger(&logBuf), false, nil))
 
 		// Act
@@ -139,7 +138,7 @@ func TestServerPaths(t *testing.T) {
 		plainHost, plainPort := splitHostPort(plain.Listener.Addr().String())
 		stubDefaultPorts(t, plainPort)
 		plainRules := []Rule{{Host: plainHost, Paths: []string{"/org/repo/**"}}}
-		var logBuf bytes.Buffer
+		var logBuf syncBuffer
 		proxy := startProxy(t, allowLocal(NewServer(NewAllowlist(plainRules), NewLogger(&logBuf), false, nil)))
 
 		// Act

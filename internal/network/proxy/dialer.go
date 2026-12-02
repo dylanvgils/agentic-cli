@@ -68,6 +68,7 @@ func newUpstream(blocked func(addr netip.Addr, privateOK bool) bool) upstream {
 			DialContext:         dialer.DialContext,
 			TLSHandshakeTimeout: handshakeTimeout,
 			MaxIdleConns:        100,
+			MaxIdleConnsPerHost: maxIdleConnsPerHost,
 			IdleConnTimeout:     90 * time.Second,
 		},
 	}

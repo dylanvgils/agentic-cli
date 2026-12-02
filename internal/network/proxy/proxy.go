@@ -189,6 +189,16 @@ func (s *Server) failProxy(w http.ResponseWriter, entry Entry, err error) {
 	http.Error(w, proxyFailedText, http.StatusInternalServerError)
 }
 
+// logBehind logs entry without holding up its connection, as concurrent tunnels queue on the log; the channel closes once it's written.
+func (s *Server) logBehind(entry Entry) <-chan struct{} {
+	logged := make(chan struct{})
+	go func() {
+		s.logger.Log(entry)
+		close(logged)
+	}()
+	return logged
+}
+
 // logClientClosed logs entry as closed by the client with err.
 func (s *Server) logClientClosed(entry Entry, err error) {
 	s.logger.Log(entry.closedByClient(err))
