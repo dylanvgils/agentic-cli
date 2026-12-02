@@ -5,15 +5,12 @@ import (
 	"errors"
 	"os"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore"
 )
 
-const (
-	// tokenEnv is the host env var with a GitHub token for aqua, which wins over the stored secret.
-	tokenEnv = "GITHUB_TOKEN"
-	// tokenSecret is the stored secret aqua uses as its GitHub token when tokenEnv is unset.
-	tokenSecret = "aqua"
-)
+// tokenSecret is the stored secret aqua uses as its GitHub token.
+const tokenSecret = "aqua"
 
 // Service runs aqua in a throwaway container to search packages and find updates.
 type Service struct {
@@ -21,7 +18,7 @@ type Service struct {
 	secrets Secrets
 }
 
-// New returns a Service that runs aqua through d, reading its GitHub token from secrets when GITHUB_TOKEN is unset.
+// New returns a Service that runs aqua through d, with its GitHub token from secrets.
 func New(d Docker, secrets Secrets) *Service {
 	return &Service{
 		docker:  d,
@@ -29,9 +26,9 @@ func New(d Docker, secrets Secrets) *Service {
 	}
 }
 
-// githubToken returns the host's GITHUB_TOKEN, else the stored aqua secret, else empty for unauthenticated calls.
+// githubToken returns the host's GITHUB_TOKEN, else the stored aqua secret, else empty.
 func (s *Service) githubToken() (string, error) {
-	if token := os.Getenv(tokenEnv); token != "" {
+	if token := os.Getenv(tools.AquaTokenEnv); token != "" {
 		return token, nil
 	}
 

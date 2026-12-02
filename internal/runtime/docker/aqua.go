@@ -11,9 +11,6 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
-// aquaTokenEnv is the env var aqua reads a GitHub token from.
-const aquaTokenEnv = "GITHUB_TOKEN"
-
 // BuildAquaImage builds the aqua helper image, with its log only in the error.
 func (c *Client) BuildAquaImage(image string, opts tools.BuildOptions) (retErr error) {
 	tmpDir, err := writeTempDockerfile(tools.GenerateAquaDockerfile(opts.Registry))
@@ -31,8 +28,7 @@ func (c *Client) BuildAquaImage(image string, opts tools.BuildOptions) (retErr e
 	return nil
 }
 
-// AquaUpdate bumps config's packages in a throwaway container and returns the new aqua.yaml and aqua's log; a non-empty
-// token is its GITHUB_TOKEN.
+// AquaUpdate bumps config's packages in a throwaway container and returns the new aqua.yaml and aqua's log.
 func (c *Client) AquaUpdate(image, token, config string) (updated, log string, err error) {
 	out, err := c.runAqua(image, token, config, tools.AquaUpdate)
 	if err != nil {
@@ -41,7 +37,7 @@ func (c *Client) AquaUpdate(image, token, config string) (updated, log string, e
 	return tools.ParseAquaUpdate(out)
 }
 
-// AquaList returns `aqua list` for config's registries, run in a throwaway container with token as GITHUB_TOKEN.
+// AquaList returns `aqua list` for config's registries, run in a throwaway container.
 func (c *Client) AquaList(image, token, config string) (string, error) {
 	return c.runAqua(image, token, config, tools.AquaRun, "list")
 }
@@ -52,12 +48,11 @@ func (c *Client) AquaDescribe(image, token, config string, packages []string) (s
 	return c.runAqua(image, token, config, args...)
 }
 
-// runAqua runs command in a throwaway container, config on its stdin and a non-empty token as GITHUB_TOKEN, and returns
-// its output.
+// runAqua runs command in a throwaway container with config on stdin and returns its output; token is optional.
 func (c *Client) runAqua(image, token, config string, command ...string) (string, error) {
 	var env []string
 	if token != "" {
-		env = []string{aquaTokenEnv + "=" + token}
+		env = []string{tools.AquaTokenEnv + "=" + token}
 	}
 
 	runArgs := aquaRunArgs(image, platform.HostUser(), token != "", command...)
@@ -68,7 +63,7 @@ func (c *Client) runAqua(image, token, config string, command ...string) (string
 	return out, nil
 }
 
-// aquaRunArgs returns the hardened `docker run` args for command, passing GITHUB_TOKEN on when withToken.
+// aquaRunArgs returns the hardened `docker run` args for command, passing the token env on when withToken.
 func aquaRunArgs(image string, user platform.User, withToken bool, command ...string) []string {
 	limits := sandbox.DefaultLimits
 	runArgs := []string{
@@ -88,7 +83,7 @@ func aquaRunArgs(image string, user platform.User, withToken bool, command ...st
 
 	// Name only, so the token stays out of the args and the command log
 	if withToken {
-		runArgs = append(runArgs, arg("env", aquaTokenEnv))
+		runArgs = append(runArgs, arg("env", tools.AquaTokenEnv))
 	}
 
 	runArgs = append(runArgs, image)

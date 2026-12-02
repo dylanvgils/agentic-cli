@@ -20,7 +20,7 @@ type runner interface {
 	Run(args ...string) (string, error)
 	// RunWithStdin executes `docker <args>` with r piped to stdin and returns combined stdout+stderr.
 	RunWithStdin(r io.Reader, args ...string) (string, error)
-	// RunWithEnv is RunWithStdin with env (KEY=VALUE) added to docker's own environment, so values stay out of args.
+	// RunWithEnv is RunWithStdin with env added to docker's own environment, keeping values out of args.
 	RunWithEnv(r io.Reader, env []string, args ...string) (string, error)
 	// RunInteractive executes `docker <args>` attached to the default streams, for the tool container.
 	RunInteractive(args ...string) error
