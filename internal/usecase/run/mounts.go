@@ -102,7 +102,11 @@ func (m mountSet) checkSymlinks() error {
 // can't change machine-wide settings, trust dirs, approve settings itself or read file-backed secrets. The $PWD workspace
 // mount makes this refuse a cwd inside them too.
 func (m mountSet) checkConfigNotMounted() error {
-	protected := []string{agentichome.ConfigFile(m.toolHome), agentichome.StateFile(m.toolHome), secretstore.Dir(m.toolHome)}
+	protected := []string{
+		agentichome.ConfigFile(m.toolHome),
+		agentichome.StateFile(m.toolHome),
+		secretstore.Dir(m.toolHome),
+	}
 	for _, path := range protected {
 		for _, root := range m.hostPaths() {
 			if within(path, root) || within(root, path) {
