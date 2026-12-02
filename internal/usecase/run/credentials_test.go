@@ -355,7 +355,10 @@ func Test_checkCredentialPaths(t *testing.T) {
 func Test_warnNotices(t *testing.T) {
 	// Arrange
 	stderr := iostreamstest.StubErr(t)
-	creds := []credentials.Resolved{{Notice: "secret github expires on 2027-03-01"}, {}}
+	creds := []credentials.Resolved{
+		{Notice: "secret github expires on 2027-03-01"},
+		{},
+	}
 
 	// Act
 	warnNotices(creds)
