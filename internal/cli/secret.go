@@ -76,12 +76,9 @@ func runSecretSet(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	if iostreams.IsTerminal() {
-		logging.Promptf("value for secret %s: ", name)
-	}
-	value, err := iostreams.Default().ReadHidden(secretstore.MaxValueSize)
+	value, err := readSecretValue(name)
 	if err != nil {
-		return fmt.Errorf("read secret: %w", err)
+		return err
 	}
 
 	entry, err := secretStore.Set(name, value, opts)
@@ -103,16 +100,7 @@ func runSecretList(_ *cobra.Command, _ []string) error {
 		return nil
 	}
 
-	rows := make([]secretRow, len(entries))
-	for i, e := range entries {
-		rows[i] = secretRow{
-			name:    e.Name,
-			backend: string(e.Backend),
-			updated: e.Updated.Local().Format(time.DateTime),
-			expires: formatExpiry(e.Expires),
-		}
-	}
-	return writeTable(iostreams.Default().Out, rows)
+	return writeTable(iostreams.Default().Out, secretRows(entries))
 }
 
 func runSecretRemove(_ *cobra.Command, args []string) error {
@@ -141,6 +129,18 @@ func secretSetOptions(cmd *cobra.Command) (secretstore.SetOptions, error) {
 	return opts, nil
 }
 
+// readSecretValue reads name's value, prompting for it on a terminal.
+func readSecretValue(name string) ([]byte, error) {
+	if iostreams.IsTerminal() {
+		logging.Promptf("value for secret %s: ", name)
+	}
+	value, err := iostreams.Default().ReadHidden(secretstore.MaxValueSize)
+	if err != nil {
+		return nil, fmt.Errorf("read secret: %w", err)
+	}
+	return value, nil
+}
+
 // confirmSecretReplace asks before replacing an existing secret unless --yes; without a terminal it refuses.
 func confirmSecretReplace(cmd *cobra.Command, name string) error {
 	if yes, _ := cmd.Flags().GetBool("yes"); yes {
@@ -155,6 +155,20 @@ func confirmSecretReplace(cmd *cobra.Command, name string) error {
 		return fmt.Errorf("secret %s exists; pass --yes to replace it", name)
 	}
 	return nil
+}
+
+// secretRows returns the list table's rows for entries.
+func secretRows(entries []secretstore.Entry) []secretRow {
+	rows := make([]secretRow, len(entries))
+	for i, e := range entries {
+		rows[i] = secretRow{
+			name:    e.Name,
+			backend: string(e.Backend),
+			updated: e.Updated.Local().Format(time.DateTime),
+			expires: formatExpiry(e.Expires),
+		}
+	}
+	return rows
 }
 
 // formatExpiry returns date as YYYY-MM-DD, empty when unknown.

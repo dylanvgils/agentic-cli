@@ -1,7 +1,9 @@
 package cli
 
 import (
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore"
@@ -144,4 +146,87 @@ func Test_runSecretRemove(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, found)
 	assert.Equal(t, "agentic: removed secret github\n", errLog.String())
+}
+
+func Test_readSecretValue(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		in      string
+		want    []byte
+		wantErr string
+	}{
+		{
+			name: "reads piped input",
+			in:   "test-secret\n",
+			want: []byte("test-secret\n"),
+		},
+		{
+			name:    "wraps a read error",
+			in:      strings.Repeat("a", secretstore.MaxValueSize+1),
+			wantErr: "read secret: input is larger than 65536 bytes",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			iostreamstest.StubIn(t, tc.in)
+
+			// Act
+			got, err := readSecretValue("github")
+
+			// Assert
+			if tc.wantErr != "" {
+				require.EqualError(t, err, tc.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, got)
+		})
+	}
+}
+
+func Test_secretRows(t *testing.T) {
+	// Arrange
+	updated := time.Date(2026, 12, 2, 10, 30, 0, 0, time.UTC)
+	entries := []secretstore.Entry{{
+		Name:    "github",
+		Backend: secretstore.BackendKeychain,
+		Updated: updated,
+		Expires: time.Date(2027, 3, 1, 0, 0, 0, 0, time.UTC),
+	}}
+
+	// Act
+	rows := secretRows(entries)
+
+	// Assert
+	assert.Equal(t, []secretRow{{
+		name:    "github",
+		backend: "keychain",
+		updated: updated.Local().Format(time.DateTime),
+		expires: "2027-03-01",
+	}}, rows)
+}
+
+func Test_formatExpiry(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		date time.Time
+		want string
+	}{
+		{
+			name: "formats a date",
+			date: time.Date(2027, 3, 1, 0, 0, 0, 0, time.UTC),
+			want: "2027-03-01",
+		},
+		{
+			name: "is empty without one",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			got := formatExpiry(tc.date)
+
+			// Assert
+			assert.Equal(t, tc.want, got)
+		})
+	}
 }
