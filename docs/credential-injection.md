@@ -40,7 +40,7 @@ With the [microsandbox runtime](microsandbox.md), msb swaps the key in itself, u
 ```bash
 agentic secret set github --expires 2027-03-01   # asks for the value without echo
 agentic secret set aqua < ~/aqua-token           # or pipe it in
-agentic secret list                              # alias: ls; names, backends and dates, never values
+agentic secret list                              # or: ls, agentic secrets; names, backends and dates, never values
 agentic secret remove github                     # alias: rm
 agentic secret prune                             # every secret; --yes skips the question
 ```

@@ -52,6 +52,13 @@ var secretPruneCmd = &cobra.Command{
 	RunE:  runSecretPrune,
 }
 
+var secretsCmd = &cobra.Command{
+	Use:   "secrets",
+	Short: "List stored secrets (shortcut for secret list)",
+	Args:  cobra.NoArgs,
+	RunE:  runSecretList,
+}
+
 // secretRow is one line of the secret list table.
 type secretRow struct {
 	name    string `table:"NAME"`
@@ -61,7 +68,7 @@ type secretRow struct {
 }
 
 func init() {
-	rootCmd.AddCommand(secretCmd)
+	rootCmd.AddCommand(secretCmd, secretsCmd)
 	secretCmd.AddCommand(secretSetCmd, secretListCmd, secretRemoveCmd, secretPruneCmd)
 
 	secretSetCmd.Flags().String("expires", "", "the secret's expiry date (YYYY-MM-DD), to warn before it expires")
