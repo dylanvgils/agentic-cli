@@ -57,13 +57,17 @@ func (idx index) save(dir string) error {
 	return nil
 }
 
-// loadIndex reads the index in dir; a missing one is empty.
+// loadIndex reads the index in dir; a missing one is empty, an unreadable one points to prune.
 func loadIndex(dir string) (index, error) {
 	data, err := readIndex(dir)
 	if err != nil {
 		return nil, err
 	}
-	return parseIndex(dir, data)
+	idx, err := parseIndex(dir, data)
+	if err != nil {
+		return nil, fmt.Errorf("%w; run agentic secret prune to clear the store", err)
+	}
+	return idx, nil
 }
 
 // prunableIndex returns dir's index; for an unreadable one, with a warning, the entries salvaged from it, backend unknown.

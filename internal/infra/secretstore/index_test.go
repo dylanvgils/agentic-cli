@@ -93,9 +93,9 @@ func Test_loadIndex(t *testing.T) {
 			want: index{{Name: "github", Backend: BackendFile}},
 		},
 		{
-			name:    "refuses a corrupt index",
+			name:    "refuses a corrupt index and points to prune",
 			data:    "{",
-			wantErr: "parse secret index",
+			wantErr: "unexpected end of JSON input; run agentic secret prune to clear the store",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

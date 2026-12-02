@@ -48,7 +48,6 @@ agentic secret prune                             # every secret; --yes skips the
 - **Where**: the OS keychain (macOS Keychain, Windows Credential Manager, Secret Service on Linux). Where none works, such as headless Linux or WSL, a private file in the [data directory](disk-space.md#data-directory), with a warning. `--file` forces the file.
 - **Replacing**: `set` asks before replacing a secret; `--yes` skips that, and is needed when piping the value in.
 - **Expiry**: with `--expires`, runs and `agentic aqua` warn from a week before that date. Nothing is blocked.
-- **Damaged index**: if `secret` commands fail with `parse secret index`, run `agentic secret prune` and store the secrets again. It warns when it can't tell what was stored; remove any leftover keychain entries of service `agentic` by hand.
 - **No re-approval**: changing a stored value doesn't change the config entry, so it isn't asked again.
 
 ### GitHub tokens
