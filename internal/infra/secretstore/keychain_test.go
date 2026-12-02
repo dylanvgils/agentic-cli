@@ -2,6 +2,7 @@ package secretstore
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"runtime"
 	"testing"
@@ -40,32 +41,61 @@ func TestSystemKeychain(t *testing.T) {
 	})
 }
 
-func Test_keychainService(t *testing.T) {
-	t.Run("differs per home and ignores an unclean path", func(t *testing.T) {
-		// Arrange
-		home := t.TempDir()
+func Test_readService(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		id      string
+		want    string
+		wantErr bool
+	}{
+		{
+			name: "no ID yet is no service",
+		},
+		{
+			name: "reads the ID",
+			id:   "0123456789abcdef\n",
+			want: "agentic:0123456789abcdef",
+		},
+		{
+			name:    "refuses an invalid ID",
+			id:      "../agentic",
+			wantErr: true,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			dir := t.TempDir()
+			if tc.id != "" {
+				require.NoError(t, os.WriteFile(filepath.Join(dir, idFile), []byte(tc.id), 0o600))
+			}
 
-		// Act
-		service, unclean, other := keychainService(home), keychainService(home+"/./"), keychainService(t.TempDir())
+			// Act
+			service, err := readService(dir)
 
-		// Assert
-		assert.Regexp(t, `^agentic:[0-9a-f]{12}$`, service)
-		assert.Equal(t, service, unclean)
-		assert.NotEqual(t, service, other)
-	})
+			// Assert
+			if tc.wantErr {
+				require.EqualError(t, err, "invalid keychain id in "+filepath.Join(dir, idFile))
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, service)
+		})
+	}
+}
 
-	t.Run("resolves a relative home", func(t *testing.T) {
-		// Arrange
-		t.Chdir(t.TempDir())
-		abs, err := filepath.Abs("home")
-		require.NoError(t, err)
+func Test_createService(t *testing.T) {
+	// Arrange
+	dir := filepath.Join(t.TempDir(), "secrets")
 
-		// Act
-		service := keychainService("home")
+	// Act
+	service, err := createService(dir)
 
-		// Assert
-		assert.Equal(t, keychainService(abs), service)
-	})
+	// Assert
+	require.NoError(t, err)
+	assert.Regexp(t, `^agentic:[0-9a-f]{16}$`, service)
+	stored, err := readService(dir)
+	require.NoError(t, err)
+	assert.Equal(t, service, stored)
 }
 
 func Test_keychainMissing(t *testing.T) {

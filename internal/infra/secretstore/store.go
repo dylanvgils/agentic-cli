@@ -3,6 +3,7 @@ package secretstore
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
@@ -53,25 +54,24 @@ type backend interface {
 	Delete(name string) error
 }
 
-// Store keeps its index in dir and values in the keychain under service, or in files.
+// Store keeps its index and keychain ID in dir, and values in the keychain under that ID's service, or in files.
 type Store struct {
-	dir      string
-	service  string
-	keychain backend
+	dir string
+	// keychain returns the keychain backend of service
+	keychain func(service string) backend
 	file     fileBackend
 }
 
 // New returns the store in agenticHome, keeping values in the OS keychain where it works.
 func New(agenticHome string) *Store {
-	return newStore(agenticHome, systemKeychain{service: keychainService(agenticHome)})
+	return newStore(agenticHome, func(service string) backend { return systemKeychain{service: service} })
 }
 
 // newStore returns the store in agenticHome over keychain.
-func newStore(agenticHome string, keychain backend) *Store {
+func newStore(agenticHome string, keychain func(service string) backend) *Store {
 	dir := Dir(agenticHome)
 	return &Store{
 		dir:      dir,
-		service:  keychainService(agenticHome),
 		keychain: keychain,
 		file:     fileBackend{dir: dir},
 	}
@@ -126,7 +126,11 @@ func (s *Store) Get(name string) ([]byte, Entry, error) {
 		return nil, Entry{}, fmt.Errorf("%w: %s; add it with: agentic secret set %s", ErrNotFound, name, name)
 	}
 
-	value, err := s.backendFor(entry.Backend).Get(name)
+	b, err := s.backendFor(entry.Backend)
+	if err != nil {
+		return nil, Entry{}, fmt.Errorf("read secret %s from %s: %w", name, entry.Backend, err)
+	}
+	value, err := b.Get(name)
 	if err != nil {
 		return nil, Entry{}, fmt.Errorf("read secret %s from %s: %w", name, entry.Backend, err)
 	}
@@ -144,7 +148,7 @@ func (s *Store) Remove(name string) error {
 		return fmt.Errorf("%w: %s", ErrNotFound, name)
 	}
 
-	if err := s.backendFor(entry.Backend).Delete(name); err != nil {
+	if err := s.deleteValue(entry.Backend, name); err != nil {
 		return fmt.Errorf("remove secret %s from %s: %w", name, entry.Backend, err)
 	}
 	return idx.without(name).save(s.dir)
@@ -155,11 +159,13 @@ func (s *Store) List() ([]Entry, error) {
 	return loadIndex(s.dir)
 }
 
-// Prune removes every secret and the store dir, even with an unreadable index; it returns the removed entries.
+// Prune removes every secret and the store dir, even with an unreadable index or keychain ID; it returns the removed
+// entries.
 func (s *Store) Prune() ([]Entry, error) {
 	idx, err := loadIndex(s.dir)
 	if err != nil {
-		logging.Warnf("secret index %s is unreadable; removing the store - remove its keychain entries of service %s by hand", indexPath(s.dir), s.service)
+		service, _ := readService(s.dir)
+		logging.Warnf("secret index %s is unreadable; removing the store - remove its keychain entries of service %s by hand", indexPath(s.dir), cmp.Or(service, servicePrefix+"*"))
 	}
 
 	if err := s.deleteKeychainEntries(idx); err != nil {
@@ -174,7 +180,11 @@ func (s *Store) Prune() ([]Entry, error) {
 // write stores value in the keychain, or in a file when forced or there is no keychain; a refusing keychain fails.
 func (s *Store) write(name string, value []byte, forceFile bool) (Backend, error) {
 	if !forceFile {
-		err := s.keychain.Set(name, value)
+		keychain, err := s.ensureKeychain()
+		if err != nil {
+			return "", err
+		}
+		err = keychain.Set(name, value)
 		if err == nil {
 			return BackendKeychain, nil
 		}
@@ -196,30 +206,65 @@ func (s *Store) dropOldCopy(idx index, name string, backend Backend) {
 	if !ok || old.Backend == backend {
 		return
 	}
-	if err := s.backendFor(old.Backend).Delete(name); err != nil {
+	if err := s.deleteValue(old.Backend, name); err != nil {
 		logging.Warnf("could not remove the old %s copy of secret %s: %v", old.Backend, name, err)
 	}
 }
 
-// deleteKeychainEntries removes the keychain values of idx; file values go with the store dir.
+// deleteKeychainEntries removes the keychain values of idx, warning when the keychain ID is unreadable; file values go
+// with the store dir.
 func (s *Store) deleteKeychainEntries(idx index) error {
 	for _, entry := range idx {
 		if entry.Backend != BackendKeychain {
 			continue
 		}
-		if err := s.keychain.Delete(entry.Name); err != nil {
+		keychain, err := s.backendFor(BackendKeychain)
+		if err != nil {
+			logging.Warnf("%v; removing the store - remove its keychain entries by hand", err)
+			return nil
+		}
+		if err := keychain.Delete(entry.Name); err != nil {
 			return fmt.Errorf("remove secret %s from %s: %w", entry.Name, BackendKeychain, err)
 		}
 	}
 	return nil
 }
 
-// backendFor returns the backend holding values stored with b.
-func (s *Store) backendFor(b Backend) backend {
-	if b == BackendKeychain {
-		return s.keychain
+// deleteValue removes name's value from the backend holding values stored with b.
+func (s *Store) deleteValue(b Backend, name string) error {
+	backend, err := s.backendFor(b)
+	if err != nil {
+		return err
 	}
-	return s.file
+	return backend.Delete(name)
+}
+
+// ensureKeychain returns the keychain backend, creating the store's keychain ID on first use.
+func (s *Store) ensureKeychain() (backend, error) {
+	service, err := readService(s.dir)
+	if err == nil && service == "" {
+		service, err = createService(s.dir)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return s.keychain(service), nil
+}
+
+// backendFor returns the backend holding values stored with b.
+func (s *Store) backendFor(b Backend) (backend, error) {
+	if b != BackendKeychain {
+		return s.file, nil
+	}
+
+	service, err := readService(s.dir)
+	if err != nil {
+		return nil, err
+	}
+	if service == "" {
+		return nil, fmt.Errorf("keychain id %s is missing", filepath.Join(s.dir, idFile))
+	}
+	return s.keychain(service), nil
 }
 
 // Dir returns the store's dir in agenticHome.
