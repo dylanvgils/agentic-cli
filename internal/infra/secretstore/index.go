@@ -1,6 +1,7 @@
 package secretstore
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,28 +14,41 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
 )
 
-// index lists the stored secrets, sorted by name.
-type index []Entry
+// index lists the stored secrets, sorted by name, and the keychain ID their keychain service ends with.
+type index struct {
+	KeychainID string  `json:"keychain_id,omitempty"`
+	Secrets    []Entry `json:"secrets"`
+}
 
 // find returns name's entry, and whether the index holds it.
 func (idx index) find(name string) (Entry, bool) {
-	i := slices.IndexFunc(idx, func(e Entry) bool { return e.Name == name })
+	i := slices.IndexFunc(idx.Secrets, func(e Entry) bool { return e.Name == name })
 	if i < 0 {
 		return Entry{}, false
 	}
-	return idx[i], true
+	return idx.Secrets[i], true
 }
 
 // put returns the index with entry added, replacing one of the same name.
 func (idx index) put(entry Entry) index {
-	updated := append(idx.without(entry.Name), entry)
-	slices.SortFunc(updated, func(a, b Entry) int { return strings.Compare(a.Name, b.Name) })
-	return updated
+	idx = idx.without(entry.Name)
+	idx.Secrets = append(idx.Secrets, entry)
+	slices.SortFunc(idx.Secrets, func(a, b Entry) int { return strings.Compare(a.Name, b.Name) })
+	return idx
 }
 
 // without returns the index without name's entry.
 func (idx index) without(name string) index {
-	return slices.DeleteFunc(idx, func(e Entry) bool { return e.Name == name })
+	idx.Secrets = slices.DeleteFunc(idx.Secrets, func(e Entry) bool { return e.Name == name })
+	return idx
+}
+
+// service returns the keychain service of idx's secrets; errNoKeychainID when it has no keychain ID.
+func (idx index) service() (string, error) {
+	if idx.KeychainID == "" {
+		return "", errNoKeychainID
+	}
+	return servicePrefix + idx.KeychainID, nil
 }
 
 // save writes the index to dir atomically.
@@ -52,20 +66,25 @@ func (idx index) save(dir string) error {
 	return nil
 }
 
-// loadIndex reads the index in dir; a missing one is empty.
+// loadIndex reads the index in dir; a missing one is empty, and v0.67.0's plain list has no keychain ID.
 func loadIndex(dir string) (index, error) {
 	path := indexPath(dir)
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
+		return index{}, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("read secret index: %w", err)
+		return index{}, fmt.Errorf("read secret index: %w", err)
 	}
 
 	var idx index
-	if err := json.Unmarshal(data, &idx); err != nil {
-		return nil, fmt.Errorf("parse secret index %s: %w; run agentic secret prune to clear the store", path, err)
+	if bytes.HasPrefix(bytes.TrimSpace(data), []byte("[")) {
+		err = json.Unmarshal(data, &idx.Secrets)
+	} else {
+		err = json.Unmarshal(data, &idx)
+	}
+	if err != nil {
+		return index{}, fmt.Errorf("parse secret index %s: %w; run agentic secret prune to clear the store", path, err)
 	}
 	return idx, nil
 }
