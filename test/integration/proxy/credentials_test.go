@@ -30,7 +30,8 @@ func TestProxyCredentials(t *testing.T) {
 
 		// Assert
 		assert.Contains(t, out, "secret=match")
-		assert.Contains(t, out, "X-Echo-Authorization: Bearer "+testPlaceholder)
+		assert.Contains(t, out, "HTTP/2 200", "the proxy multiplexes the decrypted tunnel")
+		assert.Contains(t, out, "x-echo-authorization: Bearer "+testPlaceholder)
 		assert.NotContains(t, out, testSecret)
 		assert.Contains(t, run.log(), platform.ProxyEntry{
 			Protocol:    platform.ProtocolHTTPS,

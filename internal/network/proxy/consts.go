@@ -53,6 +53,12 @@ const (
 	pingTimeout = 15 * time.Second
 )
 
+// Connection pools.
+const (
+	// maxIdleConnsPerHost keeps a burst's upstream connections warm for the next one; net/http keeps 2.
+	maxIdleConnsPerHost = 32
+)
+
 // Fixed responses.
 const (
 	// proxyFailedText is the fixed body of a 500, so the tool never sees the proxy's internal error.

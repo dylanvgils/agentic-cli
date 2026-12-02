@@ -6,10 +6,14 @@ import (
 	"crypto/tls"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
+	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -17,6 +21,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+// slowWriter discards writes after delay, like a log file on a slow mount.
+type slowWriter struct {
+	delay time.Duration
+}
 
 // hijackRecorder is a ResponseWriter whose Hijack hands out conn.
 type hijackRecorder struct {
@@ -26,6 +35,55 @@ type hijackRecorder struct {
 
 func (h hijackRecorder) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return h.conn, bufio.NewReadWriter(bufio.NewReader(h.conn), bufio.NewWriter(h.conn)), nil
+}
+
+func (w slowWriter) Write(p []byte) (int, error) {
+	time.Sleep(w.delay)
+	return len(p), nil
+}
+
+// BenchmarkServer_tunnelConcurrent opens concurrent tunnels with a 2ms log write, so log waits on the handshake path show.
+func BenchmarkServer_tunnelConcurrent(b *testing.B) {
+	const tunnels = 32
+	upstream := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, "hello")
+	}))
+	b.Cleanup(upstream.Close)
+	upstreamURL, err := url.Parse(upstream.URL)
+	require.NoError(b, err)
+	host, port := splitHostPort(upstreamURL.Host)
+
+	prevPorts, prevSlog := DefaultPorts, slog.Default()
+	DefaultPorts = []string{port}
+	slog.SetDefault(slog.New(slog.DiscardHandler))
+	b.Cleanup(func() { DefaultPorts = prevPorts; slog.SetDefault(prevSlog) })
+
+	server := allowLocal(NewServer(NewAllowlist(hostRules(host)), NewLogger(slowWriter{delay: 2 * time.Millisecond}), false, nil))
+	proxy := httptest.NewServer(server)
+	b.Cleanup(proxy.Close)
+	proxyURL, err := url.Parse(proxy.URL)
+	require.NoError(b, err)
+
+	transport := upstream.Client().Transport.(*http.Transport).Clone()
+	transport.Proxy = http.ProxyURL(proxyURL)
+	transport.DisableKeepAlives = true // a tunnel per request
+	client := &http.Client{Transport: transport}
+
+	for b.Loop() {
+		var wg sync.WaitGroup
+		for range tunnels {
+			wg.Go(func() {
+				resp, err := client.Get(upstream.URL)
+				if err != nil {
+					b.Error(err)
+					return
+				}
+				_, _ = io.Copy(io.Discard, resp.Body)
+				_ = resp.Body.Close()
+			})
+		}
+		wg.Wait()
+	}
 }
 
 func Test_Server_acceptTunnel(t *testing.T) {

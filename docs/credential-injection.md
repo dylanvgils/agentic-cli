@@ -32,7 +32,7 @@ With the [microsandbox runtime](microsandbox.md), msb swaps the key in itself, u
 ## How it works
 
 - **Proxy on**: credentials turn the proxy on in enforce mode, unless monitor mode is set. Their hosts join the allowlist, limited to their [paths](egress-proxy.md#path-rules) when `allowed_paths` names them.
-- **Only credential and path-limited hosts are decrypted**, with a per-run CA that can sign nothing else, and use HTTP/1.1. Other traffic stays an end-to-end encrypted tunnel, and plain HTTP is never touched.
+- **Only credential and path-limited hosts are decrypted**, with a per-run CA that can sign nothing else. They use HTTP/2 when the tool offers it, so concurrent requests share one connection, else HTTP/1.1. Other traffic stays an end-to-end encrypted tunnel, and plain HTTP is never touched.
 - **Only the placeholder is swapped**, in the entry's headers (decoding `Basic` auth first). A request without it passes unchanged. Look-alike headers such as `X_Api_Key` for `X-Api-Key` are dropped.
 - **Missing placeholder**: if a credential host rejects a request (401 or 403) that never sent the placeholder, the run ends with a warning and the log marks it `no-placeholder`, as the tool likely ran unauthenticated.
 - **Secrets stay on the host**: read when the run starts and copied into the proxy, which is removed when the run ends. A secret inside the current directory or any mounted path is refused.
