@@ -209,6 +209,38 @@ func Test_ttyPrompter_ConfirmCachePrune(t *testing.T) {
 	}
 }
 
+func Test_ttyPrompter_ConfirmSecretPrune(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		terminal bool
+		want     bool
+		wantLog  string
+	}{
+		{
+			name: "no tty refuses",
+		},
+		{
+			name:     "tty answers y accepts",
+			terminal: true,
+			want:     true,
+			wantLog:  "agentic: remove every stored secret? [y/N] ",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			iostreamstest.StubIn(t, "y\n")
+			logs := iostreamstest.StubErr(t)
+
+			// Act
+			result := ttyPrompter{terminal: tc.terminal}.ConfirmSecretPrune()
+
+			// Assert
+			assert.Equal(t, tc.want, result)
+			assert.Equal(t, tc.wantLog, logs.String())
+		})
+	}
+}
+
 func Test_ttyPrompter_OfferUpgrade(t *testing.T) {
 	for _, tc := range []struct {
 		name     string

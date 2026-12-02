@@ -24,7 +24,7 @@ Run `agentic help <command>` for all flags. Tools: `claude` (Claude Code), `copi
 | `volume <create\|list\|remove>`, `volumes`  | Manage [named volumes](volumes-and-ports.md#volumes)                                 |
 | `marketplace <list\|prune>`, `marketplaces` | Manage [marketplace](marketplaces.md) clones                                         |
 | `proxy <build\|update\|clean>`              | Manage the [egress proxy](egress-proxy.md) image                                     |
-| `secret <set\|list\|remove>`                | Manage [stored secrets](credential-injection.md#stored-secrets), such as GitHub tokens |
+| `secret <set\|list\|remove\|prune>`         | Manage [stored secrets](credential-injection.md#stored-secrets), such as GitHub tokens |
 | `aqua <search\|update>`                     | Search the aqua registry, or bump pinned [aqua packages](images.md#updating-aqua-packages) to their latest versions |
 | `upgrade`                                   | Upgrade agentic. See [Installation](installation.md#updating).                       |
 | `version`                                   | Show version information, including the Docker CLI and microsandbox versions         |
