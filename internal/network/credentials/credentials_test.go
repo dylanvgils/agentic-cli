@@ -298,13 +298,13 @@ func TestHosts(t *testing.T) {
 	})
 }
 
-func Test_readEntrySecret(t *testing.T) {
+func Test_resolver_readEntrySecret(t *testing.T) {
 	t.Run("reads the secret from its source", func(t *testing.T) {
 		// Arrange
 		path := writeSecret(t, "test-secret\n")
 
 		// Act
-		source, secret, err := readEntrySecret(path, nil)
+		source, secret, err := resolver{}.readEntrySecret(path)
 
 		// Assert
 		require.NoError(t, err)
@@ -314,7 +314,7 @@ func Test_readEntrySecret(t *testing.T) {
 
 	t.Run("refuses an unsupported source", func(t *testing.T) {
 		// Act
-		_, _, err := readEntrySecret("keychain:example", nil)
+		_, _, err := resolver{}.readEntrySecret("keychain:example")
 
 		// Assert
 		assert.EqualError(t, err, `unsupported secret source "keychain:"`)

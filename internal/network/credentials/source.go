@@ -74,13 +74,13 @@ func (s fileSource) String() string {
 
 // storeSource reads the secret from agentic's secret store.
 type storeSource struct {
-	name  string
-	store Store
+	name    string
+	secrets Store
 }
 
 // Resolve returns the stored value, warning when it expires soon.
 func (s storeSource) Resolve() ([]byte, error) {
-	value, entry, err := s.store.Get(s.name)
+	value, entry, err := s.secrets.Get(s.name)
 	if err != nil {
 		return nil, err
 	}
@@ -93,14 +93,13 @@ func (s storeSource) String() string {
 	return storeScheme + s.name
 }
 
-// ParseSource returns the source for spec: store:<name> for a secret in store, else an absolute path, optionally
-// starting with ~ or $HOME.
-func ParseSource(spec string, store Store) (SecretSource, error) {
+// parseSource returns spec's source: store:<name>, else an absolute path that may start with ~ or $HOME.
+func (res resolver) parseSource(spec string) (SecretSource, error) {
 	if name, ok := strings.CutPrefix(spec, storeScheme); ok {
 		if err := secretstore.CheckName(name); err != nil {
 			return nil, err
 		}
-		return storeSource{name: name, store: store}, nil
+		return storeSource{name: name, secrets: res.secrets}, nil
 	}
 
 	if match := sourceScheme.FindStringSubmatch(spec); match != nil {

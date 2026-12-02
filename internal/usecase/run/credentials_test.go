@@ -15,14 +15,14 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func Test_resolveCredentials(t *testing.T) {
+func Test_Service_resolveCredentials(t *testing.T) {
 	t.Run("no credentials resolves nothing", func(t *testing.T) {
 		// Arrange
 		layer := agenticrc.Layer{Path: "/example/.agenticrc.toml", Config: &agenticrc.Config{}}
 		approved := approvedProject(t, agenticrc.Project{Layers: []agenticrc.Layer{layer}, Config: layer.Config})
 
 		// Act
-		resolved, err := resolveCredentials(approved, t.TempDir(), nil)
+		resolved, err := newTestService(&fakeDocker{}, nil).resolveCredentials(approved, t.TempDir())
 
 		// Assert
 		require.NoError(t, err)
@@ -35,7 +35,7 @@ func Test_resolveCredentials(t *testing.T) {
 		approved := approvedProject(t, agenticrc.Project{Layers: []agenticrc.Layer{layer}, Config: layer.Config})
 
 		// Act
-		_, err := resolveCredentials(approved, t.TempDir(), nil)
+		_, err := newTestService(&fakeDocker{}, nil).resolveCredentials(approved, t.TempDir())
 
 		// Assert
 		assert.ErrorContains(t, err, "not approved")
@@ -51,7 +51,7 @@ func Test_resolveCredentials(t *testing.T) {
 		approved := approvedProject(t, agenticrc.Project{Layers: []agenticrc.Layer{layer}, Config: layer.Config})
 
 		// Act
-		resolved, err := resolveCredentials(approved, toolHome, nil)
+		resolved, err := newTestService(&fakeDocker{}, nil).resolveCredentials(approved, toolHome)
 
 		// Assert
 		require.NoError(t, err)

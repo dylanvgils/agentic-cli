@@ -10,12 +10,12 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestParseSource(t *testing.T) {
+func Test_resolver_parseSource(t *testing.T) {
 	home := stubHome(t)
 
 	t.Run("absolute path is a file source", func(t *testing.T) {
 		// Act
-		source, err := ParseSource("/secrets/../example/token", nil)
+		source, err := resolver{}.parseSource("/secrets/../example/token")
 
 		// Assert
 		require.NoError(t, err)
@@ -25,7 +25,7 @@ func TestParseSource(t *testing.T) {
 	t.Run("home prefixes are expanded", func(t *testing.T) {
 		for _, spec := range []string{"~/.example/token", "$HOME/.example/token", "${HOME}/.example/token"} {
 			// Act
-			source, err := ParseSource(spec, nil)
+			source, err := resolver{}.parseSource(spec)
 
 			// Assert
 			require.NoError(t, err, spec)
@@ -35,7 +35,7 @@ func TestParseSource(t *testing.T) {
 
 	t.Run("store prefix is a store source", func(t *testing.T) {
 		// Act
-		source, err := ParseSource("store:github", fakeStore{})
+		source, err := resolver{secrets: fakeStore{}}.parseSource("store:github")
 
 		// Assert
 		require.NoError(t, err)
@@ -54,7 +54,7 @@ func TestParseSource(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			_, err := ParseSource(tc.spec, nil)
+			_, err := resolver{}.parseSource(tc.spec)
 
 			// Assert
 			assert.ErrorContains(t, err, tc.wantErr)
@@ -100,7 +100,7 @@ func Test_fileSource_Resolve(t *testing.T) {
 func Test_storeSource_Resolve(t *testing.T) {
 	t.Run("returns the stored value", func(t *testing.T) {
 		// Arrange
-		source := storeSource{name: "github", store: fakeStore{"github": "test-secret"}}
+		source := storeSource{name: "github", secrets: fakeStore{"github": "test-secret"}}
 
 		// Act
 		data, err := source.Resolve()
@@ -113,7 +113,7 @@ func Test_storeSource_Resolve(t *testing.T) {
 	t.Run("warns when the secret has expired", func(t *testing.T) {
 		// Arrange
 		store := fakeStore{"github": "test-secret", expiredKey: "github"}
-		source := storeSource{name: "github", store: store}
+		source := storeSource{name: "github", secrets: store}
 		stderr := iostreamstest.StubErr(t)
 
 		// Act
@@ -126,7 +126,7 @@ func Test_storeSource_Resolve(t *testing.T) {
 
 	t.Run("passes a store error on", func(t *testing.T) {
 		// Arrange
-		source := storeSource{name: "github", store: fakeStore{}}
+		source := storeSource{name: "github", secrets: fakeStore{}}
 
 		// Act
 		_, err := source.Resolve()

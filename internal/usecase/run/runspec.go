@@ -90,8 +90,7 @@ type egressConfig struct {
 	Credentials  []credentials.Resolved
 }
 
-// New returns a Service over Docker d and microsandbox m, offering tool updates through u, building sidecar images
-// through si, guarding runs with w, recording their commands to l and reading store: credentials from secrets.
+// New returns a Service over its runtimes, tool updates, sidecar images, watchdog, command log and secret store.
 func New(d Docker, m Microsandbox, u ToolUpdates, si SidecarImages, w Watchdog, l CommandLog, secrets credentials.Store) *Service {
 	return &Service{
 		docker:           d,
