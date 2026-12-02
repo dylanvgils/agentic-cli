@@ -165,6 +165,7 @@ func (s *Service) approvedRun(req Request, approved agentichome.Approved, choice
 	if len(creds) > 0 && !c.DryRun {
 		logging.Infof("injecting credentials for %s", describeInjection(creds))
 	}
+	warnNotices(creds)
 	c.Egress.Credentials = creds
 
 	return c, nil

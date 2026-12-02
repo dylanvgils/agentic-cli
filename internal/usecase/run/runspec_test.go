@@ -155,7 +155,7 @@ func Test_Service_build(t *testing.T) {
 				Hosts:   []string{"api.example.test"},
 				Headers: []string{"X-Api-Key"},
 				Env:     []string{"EXAMPLE_API_KEY"},
-				Secret:  "test-secret",
+				Secret:  credentials.Secret{Value: "test-secret"},
 			}}
 
 			// Act
@@ -204,7 +204,9 @@ func Test_Service_build(t *testing.T) {
 		}
 		svc := newTestService(d, nil)
 		c := resolvedConfig(t, svc, target, flags, &agenticrc.Config{})
-		c.Egress.Credentials = []credentials.Resolved{{Path: filepath.Join(dir, "token")}}
+		c.Egress.Credentials = []credentials.Resolved{{
+			Secret: credentials.Secret{Path: filepath.Join(dir, "token")},
+		}}
 
 		// Act
 		_, err := svc.build(c)

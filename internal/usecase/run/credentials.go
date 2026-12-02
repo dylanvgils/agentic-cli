@@ -77,7 +77,7 @@ func sandboxCredentials(resolved []credentials.Resolved) []sandbox.Credential {
 			Aliases: r.Env[1:],
 			Hosts:   r.Hosts,
 			Headers: r.Headers,
-			Secret:  r.Secret,
+			Secret:  r.Value,
 			HostEnv: r.HostEnv,
 			Format:  r.Format,
 		})
@@ -177,4 +177,13 @@ func describeInjection(creds []credentials.Resolved) string {
 		parts = append(parts, fmt.Sprintf("%s (%s)", strings.Join(cred.Hosts, ", "), cred.Source))
 	}
 	return strings.Join(parts, "; ")
+}
+
+// warnNotices warns with each credential's notice.
+func warnNotices(creds []credentials.Resolved) {
+	for _, cred := range creds {
+		if cred.Notice != "" {
+			logging.Warn(cred.Notice)
+		}
+	}
 }

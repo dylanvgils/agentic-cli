@@ -59,6 +59,7 @@ All enforced by `depguard` in `.golangci.yml`, except `network/certs`; a new lay
 - File order, blank lines between blocks: imports (stdlib first); consts, vars, types (by dependency); constructor + methods per type, exported first (`funcorder`, which sees `New<Type>`, not a bare `New`); standalone funcs, exported first.
 - A function lives in the file that owns its subject, not next to its caller. Move it (and its tests) only when its subject changes.
 - Comments are short, one line unless genuinely needed. `main` packages get `// Command x ...`; others `// Package x ...` (ST1000).
+- One per line, in code and tests: fields of a struct literal with 2+ fields (a single field may stay inline), entries of a slice or map literal that has several entries or wraps, args of a call that wraps.
 - Cobra `init()`: `AddCommand`, the command's own flags, then shared flag helpers.
 - Constants used by several files of a package, or by other packages, go in its `consts.go`; typed enums stay with their type. One short doc line each.
 - Grep for an existing helper before adding one; no second variant (sorted, filtered) beside it.

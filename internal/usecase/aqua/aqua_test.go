@@ -3,8 +3,10 @@ package aqua
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -46,11 +48,12 @@ func TestService_startAqua(t *testing.T) {
 
 func TestService_githubToken(t *testing.T) {
 	for _, tc := range []struct {
-		name    string
-		env     string
-		secrets fakeSecrets
-		want    string
-		wantErr string
+		name       string
+		env        string
+		secrets    fakeSecrets
+		want       string
+		wantErr    string
+		wantStderr string
 	}{
 		{
 			name:    "host GITHUB_TOKEN wins over the stored secret",
@@ -62,6 +65,15 @@ func TestService_githubToken(t *testing.T) {
 			name:    "uses the stored aqua secret without GITHUB_TOKEN",
 			secrets: fakeSecrets{values: map[string]string{"aqua": "stored-secret"}},
 			want:    "stored-secret",
+		},
+		{
+			name: "warns when the stored aqua secret has expired",
+			secrets: fakeSecrets{
+				values:  map[string]string{"aqua": "stored-secret"},
+				expires: time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC),
+			},
+			want:       "stored-secret",
+			wantStderr: "agentic: warning: secret aqua expired on 2020-01-01; replace it with: agentic secret set aqua\n",
 		},
 		{
 			name: "no token without either",
@@ -76,6 +88,7 @@ func TestService_githubToken(t *testing.T) {
 			// Arrange
 			t.Setenv("GITHUB_TOKEN", tc.env)
 			svc := New(&fakeDocker{}, tc.secrets)
+			stderr := iostreamstest.StubErr(t)
 
 			// Act
 			token, err := svc.githubToken()
@@ -87,6 +100,7 @@ func TestService_githubToken(t *testing.T) {
 			}
 			require.NoError(t, err)
 			assert.Equal(t, tc.want, token)
+			assert.Equal(t, tc.wantStderr, stderr.String())
 		})
 	}
 }

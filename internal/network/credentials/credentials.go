@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore"
 	"github.com/dylanvgils/agentic-cli/internal/network/proxy"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
@@ -29,8 +30,15 @@ type Resolved struct {
 	HostEnv []string
 	// Format is the placeholder shape, empty for the default
 	Format sandbox.PlaceholderFormat
-	// Secret is the raw value; never log or print it
-	Secret string
+	Secret
+}
+
+// Secret is a secret read from its source.
+type Secret struct {
+	// Value is the trimmed secret; never log or print it
+	Value string
+	// Notice warns about the secret, e.g. its expiry; empty when none
+	Notice string
 	// Source describes where the secret came from, for display
 	Source string
 	// Path is the host file the secret was read from, empty for non-file sources
@@ -61,6 +69,11 @@ func Resolve(entries []agenticrc.Credential, secrets Store) ([]Resolved, error) 
 		return nil, fmt.Errorf("credentials: %w", err)
 	}
 	return resolved, nil
+}
+
+// ResolveSecret reads spec's secret, store:<name> or a file path.
+func ResolveSecret(spec string, secrets Store) (Secret, error) {
+	return resolver{secrets: secrets}.readSecret(spec)
 }
 
 // Check validates entries without reading any secret: known presets and env names a tool can send the placeholder in. It
@@ -117,7 +130,7 @@ func (res resolver) resolveEntry(entry agenticrc.Credential) (Resolved, error) {
 		return Resolved{}, err
 	}
 
-	source, secret, err := res.readEntrySecret(entry.Secret)
+	secret, err := res.readSecret(entry.Secret)
 	if err != nil {
 		return Resolved{}, err
 	}
@@ -129,8 +142,6 @@ func (res resolver) resolveEntry(entry agenticrc.Credential) (Resolved, error) {
 		HostEnv: e.hostEnv,
 		Format:  e.format,
 		Secret:  secret,
-		Source:  source.String(),
-		Path:    sourcePath(source),
 	}
 	if err := proxy.ValidateCredential(validationCredential(r, 0)); err != nil {
 		return Resolved{}, err
@@ -207,41 +218,35 @@ func checkEnv(env, hostEnv []string) error {
 // validationCredential returns r as a proxy credential with the i-th stand-in placeholder, so Resolve can check r against
 // the proxy's rules before the runtime draws the real placeholders.
 func validationCredential(r Resolved, i int) proxy.Credential {
-	return proxy.Credential{Hosts: r.Hosts, Headers: r.Headers, Placeholder: fmt.Sprintf("agentic-validate-%08d", i), Secret: r.Secret}
+	return proxy.Credential{
+		Hosts:       r.Hosts,
+		Headers:     r.Headers,
+		Placeholder: fmt.Sprintf("agentic-validate-%08d", i),
+		Secret:      r.Value,
+	}
 }
 
-// readEntrySecret parses spec and reads its secret.
-func (res resolver) readEntrySecret(spec string) (SecretSource, string, error) {
+// readSecret parses spec, reads its secret and checks the value.
+func (res resolver) readSecret(spec string) (Secret, error) {
 	source, err := res.parseSource(spec)
 	if err != nil {
-		return nil, "", err
+		return Secret{}, err
 	}
-	secret, err := readSecret(source)
+	data, notice, err := source.Resolve()
 	if err != nil {
-		return nil, "", err
+		return Secret{}, err
 	}
-	return source, secret, nil
-}
-
-// readSecret resolves source and trims surrounding whitespace, rejecting empty or multi-line values.
-func readSecret(source SecretSource) (string, error) {
-	data, err := source.Resolve()
+	value, err := secretstore.CheckValue(source.String(), data)
 	if err != nil {
-		return "", err
+		return Secret{}, err
 	}
 
-	secret := strings.TrimSpace(string(data))
-	if secret == "" {
-		return "", fmt.Errorf("secret %s is empty", source)
-	}
-
-	// A single-line token is all a header can carry; this also refuses key files and other multi-line secrets
-	for _, c := range secret {
-		if c < 0x20 || c == 0x7f {
-			return "", fmt.Errorf("secret %s contains line breaks or control characters", source)
-		}
-	}
-	return secret, nil
+	return Secret{
+		Value:  string(value),
+		Notice: notice,
+		Source: source.String(),
+		Path:   sourcePath(source),
+	}, nil
 }
 
 // sourcePath returns source's host file, empty for other sources.

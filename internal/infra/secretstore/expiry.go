@@ -1,10 +1,6 @@
 package secretstore
 
-import (
-	"time"
-
-	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
-)
+import "time"
 
 // expiryWarning is how long before its expiry date a secret starts to warn.
 const expiryWarning = 7 * 24 * time.Hour
@@ -23,12 +19,5 @@ func (e Entry) ExpiryNotice(now time.Time) string {
 		return "secret " + e.Name + " expires on " + date + "; replace it with: agentic secret set " + e.Name
 	default:
 		return ""
-	}
-}
-
-// WarnExpiry warns when e has expired or expires soon.
-func (e Entry) WarnExpiry() {
-	if notice := e.ExpiryNotice(time.Now()); notice != "" {
-		logging.Warn(notice)
 	}
 }
