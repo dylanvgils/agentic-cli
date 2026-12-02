@@ -132,15 +132,15 @@ func runSecretPrune(cmd *cobra.Command, _ []string) error {
 	}
 
 	logging.Info("pruning stored secrets")
-	names, err := secretStore.Prune()
+	entries, err := secretStore.Prune()
 	if err != nil {
 		return err
 	}
-	if len(names) == 0 {
+	if len(entries) == 0 {
 		logging.Step("no stored secrets found")
 	}
-	for _, name := range names {
-		logging.Step(name)
+	for _, e := range entries {
+		logging.Step(e.Name)
 	}
 	return nil
 }

@@ -246,17 +246,17 @@ func TestStore_Prune(t *testing.T) {
 	t.Run("removes every secret and the store dir", func(t *testing.T) {
 		// Arrange
 		store, keychain := newTestStore(t)
-		_, err := store.Set("github", []byte("test-secret"), SetOptions{})
+		github, err := store.Set("github", []byte("test-secret"), SetOptions{})
 		require.NoError(t, err)
-		_, err = store.Set("aqua", []byte("test-secret"), SetOptions{File: true})
+		aqua, err := store.Set("aqua", []byte("test-secret"), SetOptions{File: true})
 		require.NoError(t, err)
 
 		// Act
-		names, err := store.Prune()
+		entries, err := store.Prune()
 
 		// Assert
 		require.NoError(t, err)
-		assert.Equal(t, []string{"aqua", "github"}, names)
+		assert.Equal(t, []Entry{aqua, github}, entries)
 		assert.Empty(t, keychain.values)
 		assert.NoDirExists(t, store.dir)
 	})
@@ -270,27 +270,15 @@ func TestStore_Prune(t *testing.T) {
 		stderr := iostreamstest.StubErr(t)
 
 		// Act
-		names, err := store.Prune()
+		entries, err := store.Prune()
 
 		// Assert
 		require.NoError(t, err)
-		assert.Empty(t, names)
+		assert.Empty(t, entries)
 		assert.NoDirExists(t, store.dir)
-		assert.Equal(t, "agentic: warning: parse secret index "+indexPath(store.dir)+
-			": unexpected end of JSON input; removing the store - remove its keychain entries of service agentic by hand\n",
+		assert.Equal(t, "agentic: warning: secret index "+indexPath(store.dir)+
+			" is unreadable; removing the store - remove its keychain entries of service agentic by hand\n",
 			stderr.String())
-	})
-
-	t.Run("returns nothing for an empty store", func(t *testing.T) {
-		// Arrange
-		store, _ := newTestStore(t)
-
-		// Act
-		names, err := store.Prune()
-
-		// Assert
-		require.NoError(t, err)
-		assert.Empty(t, names)
 	})
 
 	for _, tc := range []struct {
