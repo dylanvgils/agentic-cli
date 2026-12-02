@@ -73,21 +73,21 @@ func (s *Service) Apply(plan Plan) error {
 
 // latestVersions returns each package's latest version and aqua's warnings, running aqua once.
 func (s *Service) latestVersions(files []FileBumps, registry string) (map[string]string, []string, error) {
-	if err := s.docker.BuildAquaImage(tools.AquaImage, tools.BuildOptions{Registry: registry}); err != nil {
-		return nil, nil, err
-	}
-
-	token, err := s.githubToken()
+	session, err := s.startAqua(registry)
 	if err != nil {
 		return nil, nil, err
 	}
+	packages := uniquePackages(files)
+	return session.update(packages)
+}
 
-	config := tools.AquaConfig(uniquePackages(files))
-	updated, log, err := s.docker.AquaUpdate(tools.AquaImage, token, config)
+// update returns each of packages' latest version and aqua's warnings.
+func (a aquaSession) update(packages []string) (map[string]string, []string, error) {
+	config := tools.AquaConfig(packages)
+	updated, log, err := a.docker.AquaUpdate(tools.AquaImage, a.token, config)
 	if err != nil {
 		return nil, nil, err
 	}
-
 	return tools.ParseAquaConfig(updated), parseWarnings(log), nil
 }
 

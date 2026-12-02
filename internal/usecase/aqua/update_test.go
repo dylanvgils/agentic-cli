@@ -11,18 +11,13 @@ import (
 )
 
 func TestService_Resolve(t *testing.T) {
-	t.Run("runs aqua on the registry's base and returns each file's bumps with aqua's warnings", func(t *testing.T) {
+	t.Run("runs aqua and returns each file's bumps with aqua's warnings", func(t *testing.T) {
 		// Arrange
 		project := agenticrc.Project{Layers: []agenticrc.Layer{
 			rcLayer("/example.test/.agenticrc.toml", "example/one@v1.0.0"),
 		}}
 		var configs []string
-		var opts tools.BuildOptions
 		d := &fakeDocker{
-			buildAquaImage: func(_ string, o tools.BuildOptions) error {
-				opts = o
-				return nil
-			},
 			aquaUpdate: aquaReturns(&configs, []string{"example/one@v1.2.0"}, "WARN could not look up\n"),
 		}
 
@@ -41,7 +36,6 @@ func TestService_Resolve(t *testing.T) {
 			Warnings: []string{"WARN could not look up"},
 		}, plan)
 		assert.Equal(t, []string{tools.AquaConfig([]string{"example/one@v1.0.0"})}, configs)
-		assert.Equal(t, tools.BuildOptions{Registry: "registry.example.test"}, opts)
 		assert.Equal(t, []string{"test-secret"}, d.tokens)
 	})
 

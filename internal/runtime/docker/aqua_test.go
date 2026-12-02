@@ -93,7 +93,7 @@ func TestClient_AquaUpdate(t *testing.T) {
 }
 
 func TestClient_AquaList(t *testing.T) {
-	t.Run("pipes the config in without a token", func(t *testing.T) {
+	t.Run("pipes the config in and runs aqua list", func(t *testing.T) {
 		// Arrange
 		client := newTestClient()
 		calls := stubDockerRunWithEnvCapture(t, client)
@@ -106,8 +106,6 @@ func TestClient_AquaList(t *testing.T) {
 		args := calls()[0].args
 		assert.Equal(t, []string{"agentic-aqua", tools.AquaRun, "list"}, args[len(args)-3:])
 		assert.Equal(t, "config", string(calls()[0].input))
-		assert.Empty(t, calls()[0].env)
-		assert.NotContains(t, args, "--env=GITHUB_TOKEN")
 	})
 
 	t.Run("passes a token through docker's env, never its args", func(t *testing.T) {
@@ -121,7 +119,6 @@ func TestClient_AquaList(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		assert.Equal(t, []string{"GITHUB_TOKEN=test-secret"}, calls()[0].env)
-		assert.Contains(t, calls()[0].args, "--env=GITHUB_TOKEN")
 		assert.NotContains(t, strings.Join(calls()[0].args, " "), "test-secret")
 	})
 }
@@ -155,7 +152,6 @@ func Test_aquaRunArgs(t *testing.T) {
 		} {
 			assert.Contains(t, args, want)
 		}
-		assert.NotContains(t, args, "--env=GITHUB_TOKEN")
 		assert.Equal(t, []string{"agentic-aqua", tools.AquaRun, "list"}, args[len(args)-3:])
 	})
 

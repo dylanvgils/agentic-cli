@@ -17,17 +17,13 @@ type SearchResult struct {
 
 // Search returns the registry packages whose name contains term, ignoring case, detailed up to detailLimit matches.
 func (s *Service) Search(term, registry string) (SearchResult, error) {
-	if err := s.docker.BuildAquaImage(tools.AquaImage, tools.BuildOptions{Registry: registry}); err != nil {
-		return SearchResult{}, err
-	}
-
-	token, err := s.githubToken()
+	session, err := s.startAqua(registry)
 	if err != nil {
 		return SearchResult{}, err
 	}
 
 	config := tools.AquaConfig(nil)
-	names, err := s.matchingNames(token, config, term)
+	names, err := session.matchingNames(config, term)
 	if err != nil {
 		return SearchResult{}, err
 	}
@@ -36,7 +32,7 @@ func (s *Service) Search(term, registry string) (SearchResult, error) {
 		return SearchResult{Packages: namesOnly(names)}, nil
 	}
 
-	packages, err := s.describe(token, config, names)
+	packages, err := session.describe(config, names)
 	if err != nil {
 		return SearchResult{}, err
 	}
@@ -47,8 +43,8 @@ func (s *Service) Search(term, registry string) (SearchResult, error) {
 }
 
 // matchingNames returns the names in config's registries that contain term, ignoring case.
-func (s *Service) matchingNames(token, config, term string) ([]string, error) {
-	out, err := s.docker.AquaList(tools.AquaImage, token, config)
+func (a aquaSession) matchingNames(config, term string) ([]string, error) {
+	out, err := a.docker.AquaList(tools.AquaImage, a.token, config)
 	if err != nil {
 		return nil, err
 	}
@@ -56,8 +52,8 @@ func (s *Service) matchingNames(token, config, term string) ([]string, error) {
 }
 
 // describe returns names with their latest version and description.
-func (s *Service) describe(token, config string, names []string) ([]tools.AquaPackage, error) {
-	out, err := s.docker.AquaDescribe(tools.AquaImage, token, config, names)
+func (a aquaSession) describe(config string, names []string) ([]tools.AquaPackage, error) {
+	out, err := a.docker.AquaDescribe(tools.AquaImage, a.token, config, names)
 	if err != nil {
 		return nil, err
 	}

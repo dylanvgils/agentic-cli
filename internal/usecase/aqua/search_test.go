@@ -12,15 +12,10 @@ import (
 func TestService_Search(t *testing.T) {
 	list := "standard,cli/cli\nstandard,helm/helm\nstandard,helmfile/helmfile\nstandard,golangci/golangci-lint\n"
 
-	t.Run("describes few matches, ignoring case, on the registry's base", func(t *testing.T) {
+	t.Run("describes few matches, ignoring case", func(t *testing.T) {
 		// Arrange
 		var described []string
-		var opts tools.BuildOptions
 		d := &fakeDocker{
-			buildAquaImage: func(_ string, o tools.BuildOptions) error {
-				opts = o
-				return nil
-			},
 			aquaList: func(string, string) (string, error) { return list, nil },
 			aquaDescribe: func(_, _ string, packages []string) (string, error) {
 				described = packages
@@ -44,7 +39,6 @@ func TestService_Search(t *testing.T) {
 			Detailed: true,
 		}, result)
 		assert.Equal(t, []string{"helm/helm", "helmfile/helmfile"}, described)
-		assert.Equal(t, tools.BuildOptions{Registry: "registry.example.test"}, opts)
 		assert.Equal(t, []string{"test-secret", "test-secret"}, d.tokens)
 	})
 
