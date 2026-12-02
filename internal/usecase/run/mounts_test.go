@@ -177,44 +177,8 @@ func Test_mountSet_checkSymlinks(t *testing.T) {
 
 func Test_mountSet_checkConfigNotMounted(t *testing.T) {
 	toolHome := t.TempDir()
-
-	t.Run("mounts beside agentic.json are accepted", func(t *testing.T) {
-		// Arrange
-		mounts := mountSet{mounts: parseMounts(t, toolHome, "$TOOL_HOME/tools/claude/data:$CONTAINER_HOME/.claude"), toolHome: toolHome}
-
-		// Act
-		err := mounts.checkConfigNotMounted()
-
-		// Assert
-		assert.NoError(t, err)
-	})
-
-	t.Run("mount containing agentic.json is refused", func(t *testing.T) {
-		// Arrange
-		mounts := mountSet{mounts: parseMounts(t, toolHome, "$TOOL_HOME:/agentic"), toolHome: toolHome}
-
-		// Act
-		err := mounts.checkConfigNotMounted()
-
-		// Assert
-		assert.EqualError(t, err, "mount "+toolHome+" would expose "+agentichome.ConfigFile(toolHome)+" to the tool container; mount a narrower path")
-	})
-
-	t.Run("mount of state.json itself is refused", func(t *testing.T) {
-		// Arrange
-		mounts := mountSet{mounts: parseMounts(t, toolHome, "$TOOL_HOME/state.json:/state.json"), toolHome: toolHome}
-
-		// Act
-		err := mounts.checkConfigNotMounted()
-
-		// Assert
-		assert.EqualError(t, err, "mount "+agentichome.StateFile(toolHome)+" would expose "+agentichome.StateFile(toolHome)+" to the tool container; mount a narrower path")
-	})
-}
-
-func Test_mountSet_checkSecretsNotMounted(t *testing.T) {
-	toolHome := t.TempDir()
 	store := secretstore.Dir(toolHome)
+	require.NoError(t, os.Mkdir(store, 0o700))
 
 	for _, tc := range []struct {
 		name    string
@@ -222,18 +186,23 @@ func Test_mountSet_checkSecretsNotMounted(t *testing.T) {
 		wantErr string
 	}{
 		{
-			name: "mount beside the store is accepted",
+			name: "mount beside agentic.json and the store is accepted",
 			spec: "$TOOL_HOME/tools/claude/data:$CONTAINER_HOME/.claude",
 		},
 		{
-			name:    "mount containing the store is refused",
+			name:    "mount containing agentic.json is refused",
 			spec:    "$TOOL_HOME:/agentic",
-			wantErr: "mount " + toolHome + " would expose secret store " + store + " to the tool container; mount a path outside it",
+			wantErr: "mount " + toolHome + " would expose " + agentichome.ConfigFile(toolHome) + " to the tool container; mount a path that doesn't overlap it",
 		},
 		{
-			name:    "mount inside the store is refused",
+			name:    "mount of state.json itself is refused",
+			spec:    "$TOOL_HOME/state.json:/state.json",
+			wantErr: "mount " + agentichome.StateFile(toolHome) + " would expose " + agentichome.StateFile(toolHome) + " to the tool container; mount a path that doesn't overlap it",
+		},
+		{
+			name:    "mount inside the secret store is refused",
 			spec:    "$TOOL_HOME/secrets/github:/github",
-			wantErr: "mount " + filepath.Join(store, "github") + " would expose secret store " + store + " to the tool container; mount a path outside it",
+			wantErr: "mount " + filepath.Join(store, "github") + " would expose " + store + " to the tool container; mount a path that doesn't overlap it",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -241,7 +210,7 @@ func Test_mountSet_checkSecretsNotMounted(t *testing.T) {
 			mounts := mountSet{mounts: parseMounts(t, toolHome, tc.spec), toolHome: toolHome}
 
 			// Act
-			err := mounts.checkSecretsNotMounted()
+			err := mounts.checkConfigNotMounted()
 
 			// Assert
 			if tc.wantErr == "" {
@@ -252,20 +221,16 @@ func Test_mountSet_checkSecretsNotMounted(t *testing.T) {
 		})
 	}
 
-	t.Run("cwd inside the store is refused", func(t *testing.T) {
+	t.Run("workspace mount of a cwd inside the secret store is refused", func(t *testing.T) {
 		// Arrange
-		home := t.TempDir()
-		dir := secretstore.Dir(home)
-		require.NoError(t, os.Mkdir(dir, 0o700))
-		t.Chdir(dir)
-		cwd, err := os.Getwd()
-		require.NoError(t, err)
+		t.Chdir(store)
+		mounts := mountSet{mounts: parseMounts(t, toolHome, "$PWD:/workspace"), toolHome: toolHome}
 
 		// Act
-		err = mountSet{toolHome: home}.checkSecretsNotMounted()
+		err := mounts.checkConfigNotMounted()
 
 		// Assert
-		require.EqualError(t, err, "current directory "+cwd+" is inside secret store "+dir+"; run agentic from another directory")
+		require.ErrorContains(t, err, " would expose "+store+" to the tool container")
 	})
 }
 
