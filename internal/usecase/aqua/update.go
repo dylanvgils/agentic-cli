@@ -77,8 +77,13 @@ func (s *Service) latestVersions(files []FileBumps, registry string) (map[string
 		return nil, nil, err
 	}
 
+	token, err := s.githubToken()
+	if err != nil {
+		return nil, nil, err
+	}
+
 	config := tools.AquaConfig(uniquePackages(files))
-	updated, log, err := s.docker.AquaUpdate(tools.AquaImage, config)
+	updated, log, err := s.docker.AquaUpdate(tools.AquaImage, token, config)
 	if err != nil {
 		return nil, nil, err
 	}

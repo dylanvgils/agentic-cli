@@ -15,6 +15,7 @@ import (
 )
 
 func Test_runAquaUpdate(t *testing.T) {
+	stubSecretStore(t)
 	const original = "root = true\n[build]\naqua_packages = [\"example/tool@v1.0.0\"]\n"
 
 	for _, tc := range []struct {
@@ -153,6 +154,7 @@ func Test_printAquaFile(t *testing.T) {
 }
 
 func Test_runAquaSearch(t *testing.T) {
+	stubSecretStore(t)
 	listed := &fakeDocker{aquaList: func(string, string) (string, error) {
 		return "standard,helm/helm\nstandard,helmfile/helmfile\n", nil
 	}}

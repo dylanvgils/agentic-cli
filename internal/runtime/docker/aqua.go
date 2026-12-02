@@ -2,7 +2,6 @@ package docker
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -11,6 +10,9 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
+
+// aquaTokenEnv is the env var aqua reads a GitHub token from.
+const aquaTokenEnv = "GITHUB_TOKEN"
 
 // BuildAquaImage builds the aqua helper image, with its log only in the error.
 func (c *Client) BuildAquaImage(image string, opts tools.BuildOptions) (retErr error) {
@@ -29,38 +31,45 @@ func (c *Client) BuildAquaImage(image string, opts tools.BuildOptions) (retErr e
 	return nil
 }
 
-// AquaUpdate bumps config's packages in a throwaway container and returns the new aqua.yaml and aqua's log.
-func (c *Client) AquaUpdate(image, config string) (updated, log string, err error) {
-	out, err := c.runAqua(image, config, tools.AquaUpdate)
+// AquaUpdate bumps config's packages in a throwaway container and returns the new aqua.yaml and aqua's log; a non-empty
+// token is its GITHUB_TOKEN.
+func (c *Client) AquaUpdate(image, token, config string) (updated, log string, err error) {
+	out, err := c.runAqua(image, token, config, tools.AquaUpdate)
 	if err != nil {
 		return "", "", err
 	}
 	return tools.ParseAquaUpdate(out)
 }
 
-// AquaList returns `aqua list` for config's registries, run in a throwaway container.
-func (c *Client) AquaList(image, config string) (string, error) {
-	return c.runAqua(image, config, tools.AquaRun, "list")
+// AquaList returns `aqua list` for config's registries, run in a throwaway container with token as GITHUB_TOKEN.
+func (c *Client) AquaList(image, token, config string) (string, error) {
+	return c.runAqua(image, token, config, tools.AquaRun, "list")
 }
 
 // AquaDescribe returns `aqua generate --detail` for packages: each one's latest version, description and link.
-func (c *Client) AquaDescribe(image, config string, packages []string) (string, error) {
+func (c *Client) AquaDescribe(image, token, config string, packages []string) (string, error) {
 	args := append([]string{tools.AquaRun, "generate", "--detail"}, packages...)
-	return c.runAqua(image, config, args...)
+	return c.runAqua(image, token, config, args...)
 }
 
-// runAqua runs command in a throwaway container, config on its stdin, and returns its output.
-func (c *Client) runAqua(image, config string, command ...string) (string, error) {
-	runArgs := aquaRunArgs(image, platform.HostUser(), command...)
-	out, err := c.runWithStdin(strings.NewReader(config), runArgs...)
+// runAqua runs command in a throwaway container, config on its stdin and a non-empty token as GITHUB_TOKEN, and returns
+// its output.
+func (c *Client) runAqua(image, token, config string, command ...string) (string, error) {
+	var env []string
+	if token != "" {
+		env = []string{aquaTokenEnv + "=" + token}
+	}
+
+	runArgs := aquaRunArgs(image, platform.HostUser(), token != "", command...)
+	out, err := c.runWithEnv(strings.NewReader(config), env, runArgs...)
 	if err != nil {
-		return "", fmt.Errorf("aqua failed; check that GitHub is reachable, or set GITHUB_TOKEN if rate-limited: %w", err)
+		return "", fmt.Errorf("aqua failed; check that GitHub is reachable, or if rate-limited set GITHUB_TOKEN or run agentic secret set aqua: %w", err)
 	}
 	return out, nil
 }
 
-// aquaRunArgs returns the hardened `docker run` args for command.
-func aquaRunArgs(image string, user platform.User, command ...string) []string {
+// aquaRunArgs returns the hardened `docker run` args for command, passing GITHUB_TOKEN on when withToken.
+func aquaRunArgs(image string, user platform.User, withToken bool, command ...string) []string {
 	limits := sandbox.DefaultLimits
 	runArgs := []string{
 		"run",
@@ -78,8 +87,8 @@ func aquaRunArgs(image string, user platform.User, command ...string) []string {
 	}
 
 	// Name only, so the token stays out of the args and the command log
-	if os.Getenv("GITHUB_TOKEN") != "" {
-		runArgs = append(runArgs, arg("env", "GITHUB_TOKEN"))
+	if withToken {
+		runArgs = append(runArgs, arg("env", aquaTokenEnv))
 	}
 
 	runArgs = append(runArgs, image)

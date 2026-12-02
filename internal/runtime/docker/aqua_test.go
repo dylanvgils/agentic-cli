@@ -63,13 +63,13 @@ func TestClient_AquaUpdate(t *testing.T) {
 		{
 			name:    "failure points at GitHub access",
 			runErr:  errors.New("boom"),
-			wantErr: "aqua failed; check that GitHub is reachable, or set GITHUB_TOKEN if rate-limited: boom",
+			wantErr: "aqua failed; check that GitHub is reachable, or if rate-limited set GITHUB_TOKEN or run agentic secret set aqua: boom",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			var input string
-			stubDockerRunWithStdin(t, client, func(r io.Reader, _ ...string) (string, error) {
+			stubDockerRunWithEnv(t, client, func(r io.Reader, _ []string, _ ...string) (string, error) {
 				data, err := io.ReadAll(r)
 				require.NoError(t, err)
 				input = string(data)
@@ -77,7 +77,7 @@ func TestClient_AquaUpdate(t *testing.T) {
 			})
 
 			// Act
-			updated, log, err := client.AquaUpdate("agentic-aqua", "config")
+			updated, log, err := client.AquaUpdate("agentic-aqua", "", "config")
 
 			// Assert
 			assert.Equal(t, "config", input)
@@ -93,27 +93,46 @@ func TestClient_AquaUpdate(t *testing.T) {
 }
 
 func TestClient_AquaList(t *testing.T) {
-	// Arrange
-	client := newTestClient()
-	calls := stubDockerRunWithStdinCapture(t, client, nil)
+	t.Run("pipes the config in without a token", func(t *testing.T) {
+		// Arrange
+		client := newTestClient()
+		calls := stubDockerRunWithEnvCapture(t, client)
 
-	// Act
-	_, err := client.AquaList("agentic-aqua", "config")
+		// Act
+		_, err := client.AquaList("agentic-aqua", "", "config")
 
-	// Assert
-	require.NoError(t, err)
-	args := calls()[0].args
-	assert.Equal(t, []string{"agentic-aqua", tools.AquaRun, "list"}, args[len(args)-3:])
-	assert.Equal(t, "config", string(calls()[0].input))
+		// Assert
+		require.NoError(t, err)
+		args := calls()[0].args
+		assert.Equal(t, []string{"agentic-aqua", tools.AquaRun, "list"}, args[len(args)-3:])
+		assert.Equal(t, "config", string(calls()[0].input))
+		assert.Empty(t, calls()[0].env)
+		assert.NotContains(t, args, "--env=GITHUB_TOKEN")
+	})
+
+	t.Run("passes a token through docker's env, never its args", func(t *testing.T) {
+		// Arrange
+		client := newTestClient()
+		calls := stubDockerRunWithEnvCapture(t, client)
+
+		// Act
+		_, err := client.AquaList("agentic-aqua", "test-secret", "config")
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, []string{"GITHUB_TOKEN=test-secret"}, calls()[0].env)
+		assert.Contains(t, calls()[0].args, "--env=GITHUB_TOKEN")
+		assert.NotContains(t, strings.Join(calls()[0].args, " "), "test-secret")
+	})
 }
 
 func TestClient_AquaDescribe(t *testing.T) {
 	// Arrange
 	client := newTestClient()
-	calls := stubDockerRunWithStdinCapture(t, client, nil)
+	calls := stubDockerRunWithEnvCapture(t, client)
 
 	// Act
-	_, err := client.AquaDescribe("agentic-aqua", "config", []string{"cli/cli", "helm/helm"})
+	_, err := client.AquaDescribe("agentic-aqua", "", "config", []string{"cli/cli", "helm/helm"})
 
 	// Assert
 	require.NoError(t, err)
@@ -123,11 +142,8 @@ func TestClient_AquaDescribe(t *testing.T) {
 
 func Test_aquaRunArgs(t *testing.T) {
 	t.Run("runs hardened with writes only to a tmpfs", func(t *testing.T) {
-		// Arrange
-		t.Setenv("GITHUB_TOKEN", "")
-
 		// Act
-		args := aquaRunArgs("agentic-aqua", testUser, tools.AquaRun, "list")
+		args := aquaRunArgs("agentic-aqua", testUser, false, tools.AquaRun, "list")
 
 		// Assert
 		assert.Equal(t, []string{"run", "--rm", "--interactive", "--read-only"}, args[:4])
@@ -143,15 +159,11 @@ func Test_aquaRunArgs(t *testing.T) {
 		assert.Equal(t, []string{"agentic-aqua", tools.AquaRun, "list"}, args[len(args)-3:])
 	})
 
-	t.Run("passes GITHUB_TOKEN by name only", func(t *testing.T) {
-		// Arrange
-		t.Setenv("GITHUB_TOKEN", "test-secret")
-
+	t.Run("passes GITHUB_TOKEN by name", func(t *testing.T) {
 		// Act
-		args := aquaRunArgs("agentic-aqua", testUser, tools.AquaUpdate)
+		args := aquaRunArgs("agentic-aqua", testUser, true, tools.AquaUpdate)
 
 		// Assert
 		assert.Contains(t, args, "--env=GITHUB_TOKEN")
-		assert.NotContains(t, strings.Join(args, " "), "test-secret")
 	})
 }

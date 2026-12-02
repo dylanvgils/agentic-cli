@@ -104,21 +104,21 @@ func (f *fakeDocker) BuildAquaImage(image string, opts tools.BuildOptions) error
 	return f.buildAquaImage(image, opts)
 }
 
-func (f *fakeDocker) AquaUpdate(image, config string) (string, string, error) {
+func (f *fakeDocker) AquaUpdate(image, _, config string) (string, string, error) {
 	if f.aquaUpdate == nil {
 		return "", "", nil
 	}
 	return f.aquaUpdate(image, config)
 }
 
-func (f *fakeDocker) AquaList(image, config string) (string, error) {
+func (f *fakeDocker) AquaList(image, _, config string) (string, error) {
 	if f.aquaList == nil {
 		return "", nil
 	}
 	return f.aquaList(image, config)
 }
 
-func (f *fakeDocker) AquaDescribe(image, config string, packages []string) (string, error) {
+func (f *fakeDocker) AquaDescribe(image, _, config string, packages []string) (string, error) {
 	if f.aquaDescribe == nil {
 		return "", nil
 	}

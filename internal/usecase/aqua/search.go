@@ -21,8 +21,13 @@ func (s *Service) Search(term, registry string) (SearchResult, error) {
 		return SearchResult{}, err
 	}
 
+	token, err := s.githubToken()
+	if err != nil {
+		return SearchResult{}, err
+	}
+
 	config := tools.AquaConfig(nil)
-	names, err := s.matchingNames(config, term)
+	names, err := s.matchingNames(token, config, term)
 	if err != nil {
 		return SearchResult{}, err
 	}
@@ -31,7 +36,7 @@ func (s *Service) Search(term, registry string) (SearchResult, error) {
 		return SearchResult{Packages: namesOnly(names)}, nil
 	}
 
-	packages, err := s.describe(config, names)
+	packages, err := s.describe(token, config, names)
 	if err != nil {
 		return SearchResult{}, err
 	}
@@ -42,8 +47,8 @@ func (s *Service) Search(term, registry string) (SearchResult, error) {
 }
 
 // matchingNames returns the names in config's registries that contain term, ignoring case.
-func (s *Service) matchingNames(config, term string) ([]string, error) {
-	out, err := s.docker.AquaList(tools.AquaImage, config)
+func (s *Service) matchingNames(token, config, term string) ([]string, error) {
+	out, err := s.docker.AquaList(tools.AquaImage, token, config)
 	if err != nil {
 		return nil, err
 	}
@@ -51,8 +56,8 @@ func (s *Service) matchingNames(config, term string) ([]string, error) {
 }
 
 // describe returns names with their latest version and description.
-func (s *Service) describe(config string, names []string) ([]tools.AquaPackage, error) {
-	out, err := s.docker.AquaDescribe(tools.AquaImage, config, names)
+func (s *Service) describe(token, config string, names []string) ([]tools.AquaPackage, error) {
+	out, err := s.docker.AquaDescribe(tools.AquaImage, token, config, names)
 	if err != nil {
 		return nil, err
 	}

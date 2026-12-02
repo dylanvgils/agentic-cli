@@ -214,6 +214,18 @@ func Test_execRunner_run(t *testing.T) {
 	assert.NotContains(t, string(got), "test-secret")
 }
 
+func Test_execRunner_RunWithEnv(t *testing.T) {
+	// Arrange
+	stubDocker(t, `printf '%s ' "$EXAMPLE_TOKEN"; cat`)
+
+	// Act
+	out, err := execRunner{log: cmdlog.New()}.RunWithEnv(strings.NewReader("config"), []string{"EXAMPLE_TOKEN=test-secret"}, "run")
+
+	// Assert
+	require.NoError(t, err)
+	assert.Equal(t, "test-secret config", out)
+}
+
 func Test_defaultTiming(t *testing.T) {
 	// Act
 	timing := defaultTiming()

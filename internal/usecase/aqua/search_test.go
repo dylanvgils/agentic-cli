@@ -28,8 +28,11 @@ func TestService_Search(t *testing.T) {
 			},
 		}
 
+		t.Setenv("GITHUB_TOKEN", "")
+		secrets := fakeSecrets{values: map[string]string{"aqua": "test-secret"}}
+
 		// Act
-		result, err := New(d).Search("HELM", "registry.example.test")
+		result, err := New(d, secrets).Search("HELM", "registry.example.test")
 
 		// Assert
 		require.NoError(t, err)
@@ -42,6 +45,7 @@ func TestService_Search(t *testing.T) {
 		}, result)
 		assert.Equal(t, []string{"helm/helm", "helmfile/helmfile"}, described)
 		assert.Equal(t, tools.BuildOptions{Registry: "registry.example.test"}, opts)
+		assert.Equal(t, []string{"test-secret", "test-secret"}, d.tokens)
 	})
 
 	for _, tc := range []struct {
@@ -65,7 +69,7 @@ func TestService_Search(t *testing.T) {
 			}
 
 			// Act
-			result, err := New(d).Search(tc.term, "")
+			result, err := New(d, fakeSecrets{}).Search(tc.term, "")
 
 			// Assert
 			require.NoError(t, err)
@@ -79,7 +83,7 @@ func TestService_Search(t *testing.T) {
 		d := &fakeDocker{aquaList: func(string, string) (string, error) { return "", errors.New("github unreachable") }}
 
 		// Act
-		_, err := New(d).Search("helm", "")
+		_, err := New(d, fakeSecrets{}).Search("helm", "")
 
 		// Assert
 		require.EqualError(t, err, "github unreachable")
