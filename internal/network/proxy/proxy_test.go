@@ -137,6 +137,29 @@ func TestServerConnect(t *testing.T) {
 		})
 	}
 
+	t.Run("concurrent tunnels carry data while the log write is held", func(t *testing.T) {
+		// Arrange
+		upstreamHost, upstreamPort := startEchoServer(t)
+		stubDefaultPorts(t, upstreamPort)
+		proxy := startProxy(t, allowLocal(NewServer(NewAllowlist(hostRules(upstreamHost)), NewLogger(stubBlockedLog(t)), false, nil)))
+		target := net.JoinHostPort(upstreamHost, upstreamPort)
+		hello := clientHello(t, "")
+		first := rawConnect(t, proxy.Listener.Addr().String(), target)
+		defer first.Close() //nolint:errcheck
+		second := rawConnect(t, proxy.Listener.Addr().String(), target)
+		defer second.Close() //nolint:errcheck
+		_ = first.SetDeadline(time.Now().Add(5 * time.Second))
+		_ = second.SetDeadline(time.Now().Add(5 * time.Second))
+
+		// Act
+		_, firstErr := echoed(t, first, hello)
+		_, secondErr := echoed(t, second, hello)
+
+		// Assert
+		require.NoError(t, firstErr)
+		require.NoError(t, secondErr)
+	})
+
 	t.Run("closed tunnel logs what it carried and which side closed it", func(t *testing.T) {
 		// Arrange
 		upstreamHost, upstreamPort := startEchoServer(t)

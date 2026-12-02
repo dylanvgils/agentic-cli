@@ -46,6 +46,25 @@ func (b *syncBuffer) String() string {
 	return b.buf.String()
 }
 
+// blockingWriter holds every write until release closes, like a log on a stalled mount.
+type blockingWriter struct {
+	release chan struct{}
+}
+
+// Write waits for release, then discards p.
+func (w blockingWriter) Write(p []byte) (int, error) {
+	<-w.release
+	return len(p), nil
+}
+
+// stubBlockedLog returns a writer holding every write until the test ends.
+func stubBlockedLog(t *testing.T) blockingWriter {
+	t.Helper()
+	w := blockingWriter{release: make(chan struct{})}
+	t.Cleanup(func() { close(w.release) })
+	return w
+}
+
 // stubDefaultPorts replaces DefaultPorts for a test, restoring it on cleanup.
 func stubDefaultPorts(t *testing.T, ports ...string) {
 	t.Helper()

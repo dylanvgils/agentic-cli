@@ -17,7 +17,7 @@ GOFLAGS   := CGO_ENABLED=0
 GOVULNCHECK_VERSION ?= v1.10.0
 GOVULNCHECK := go run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION)
 
-.PHONY: build install uninstall dist docker-dist test test-coverage test-integration test-integration-sandbox lint audit audit-json clean verify-checksums fix-checksums verify-checksums-all fix-checksums-all
+.PHONY: build install uninstall dist docker-dist test test-coverage bench-proxy-e2e test-integration test-integration-sandbox lint audit audit-json clean verify-checksums fix-checksums verify-checksums-all fix-checksums-all
 
 build:
 	$(GOFLAGS) go build -trimpath -ldflags="$(LDFLAGS)" -o bin/$(BINARY) ./cmd/cli
@@ -50,6 +50,12 @@ test:
 
 test-coverage:
 	go test -cover -coverprofile=coverage.out ./...
+
+# Needs Docker: request latency direct vs through agentic-proxy (and msb native vs agentic with MSB=1), as tables.
+bench-proxy-e2e:
+	go run -tags integration ./test/integration/cmd/buildimages perf
+	AGENTIC_ITEST_IMAGES_BUILT=1 AGENTIC_ITEST_MICROSANDBOX=$(MSB) AGENTIC_ITEST_PERF=1 go test -tags integration -count=1 -timeout 30m -v -run 'TestPerf' ./test/integration/perf; \
+		status=$$?; go run -tags integration ./test/integration/cmd/cleanup --all; exit $$status
 
 # Needs Docker. PKGS="egress proxy" picks packages, MSB=1 requires msb; removes the test images after, except on CI.
 test-integration:
