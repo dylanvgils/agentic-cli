@@ -2,6 +2,7 @@ package run
 
 import (
 	"fmt"
+	"github.com/dylanvgils/agentic-cli/internal/network/certs"
 	"os"
 	"path/filepath"
 	"testing"
@@ -56,6 +57,7 @@ func Test_Service_build(t *testing.T) {
 		assert.Equal(t, sandbox.ResourceLimits{PidsLimit: "512", CPUs: "2", Memory: "2g"}, rs.Limits)
 		assert.Equal(t, rs.Limits, rs.Dind.Limits, "dind limits inherit the tool's")
 		assert.Equal(t, sandbox.EgressMonitor, rs.Egress.Mode)
+		assert.Nil(t, rs.Egress.CA, "no CA when the proxy decrypts nothing")
 		for _, m := range rs.Mounts {
 			assert.NotContains(t, m.Target, "CLAUDE.md", "no instructions mount without one in the config")
 		}
@@ -102,6 +104,11 @@ func Test_Service_build(t *testing.T) {
 		assert.True(t, rs.SkipEntrypoint)
 		assert.Equal(t, sandbox.EgressEnforce, rs.Egress.Mode)
 		assert.Equal(t, sandbox.AllowRule{Host: "raw.example.test", Paths: []string{"/org/repo/**"}}, rs.Egress.Rules[len(rs.Egress.Rules)-1])
+		require.NotNil(t, rs.Egress.CA, "the proxy decrypts the path rule host")
+		ca, err := certs.LoadCA(rs.Egress.CA.CertPEM, rs.Egress.CA.KeyPEM)
+		require.NoError(t, err)
+		assert.True(t, ca.Scoped())
+		assert.Equal(t, []string{"raw.example.test"}, parseCert(t, rs.Egress.CA.CertPEM).PermittedDNSDomains)
 	})
 
 	t.Run("path rules refuse an image that can't trust the proxy CA", func(t *testing.T) {

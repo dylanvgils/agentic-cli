@@ -100,7 +100,7 @@ func (r microsandboxRunner) DryRun(rs sandbox.RunSpec, logDir string) error {
 	if err != nil {
 		return err
 	}
-	return r.microsandbox.DryRunThroughProxy(rs, proxyRoute(published))
+	return r.microsandbox.DryRunThroughProxy(rs, proxyRoute(rs, published))
 }
 
 // Teardown stops run id's VM and removes its published proxy.
@@ -128,7 +128,7 @@ func (r microsandboxRunner) runThroughProxy(rs sandbox.RunSpec, registry, logDir
 	if err := recheckMounts(rs); err != nil {
 		return err
 	}
-	return r.microsandbox.RunThroughProxy(rs, proxyRoute(published))
+	return r.microsandbox.RunThroughProxy(rs, proxyRoute(rs, published))
 }
 
 // ensureDockerdImage builds image's dockerd image when it's missing or stale.
@@ -168,14 +168,17 @@ func (d dockerImages) SaveImage(image string, w io.Writer) error {
 	return d.docker.SaveImage(image, w)
 }
 
-// proxyRoute routes msb through published.
-func proxyRoute(published docker.PublishedProxy) microsandbox.ProxyRoute {
-	return microsandbox.ProxyRoute{
+// proxyRoute routes msb through published, trusting rs's proxy CA when it decrypts.
+func proxyRoute(rs sandbox.RunSpec, published docker.PublishedProxy) microsandbox.ProxyRoute {
+	route := microsandbox.ProxyRoute{
 		Port:  published.Port,
 		Token: published.Token,
-		CAPEM: published.CAPEM,
 		Env:   published.Env,
 	}
+	if rs.Egress.CA != nil {
+		route.CAPEM = rs.Egress.CA.CertPEM
+	}
+	return route
 }
 
 // dockerdRefreshReason says why current needs a rebuild from parent, or "" if it's current.

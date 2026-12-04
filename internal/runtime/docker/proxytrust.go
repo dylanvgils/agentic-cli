@@ -11,9 +11,5 @@ func (h proxyHandle) trustArgs() []string {
 		return nil
 	}
 
-	caPEM := string(h.caPEM)
-	if caPEM == "" {
-		caPEM = dryRunCAPlaceholder
-	}
-	return []string{sandbox.EnvArg(tools.ProxyCAEnvName, caPEM)}
+	return []string{sandbox.EnvArg(tools.ProxyCAEnvName, string(h.ca.CertPEM))}
 }

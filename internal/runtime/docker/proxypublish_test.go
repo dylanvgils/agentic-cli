@@ -54,20 +54,20 @@ func TestClient_StartPublishedProxy(t *testing.T) {
 		assert.Nil(t, findCall(calls(), "network", "connect"), "already on the egress network")
 	})
 
-	t.Run("returns the CA and placeholders with credentials", func(t *testing.T) {
+	t.Run("returns the placeholders with credentials", func(t *testing.T) {
 		// Arrange
 		stubRunTempDir(t)
 		stubPublishedProxyDocker(t, client, "unix:///var/run/docker.sock")
 		stubDockerRunWithStdinCapture(t, client, nil)
 		spec := newSpec(t)
 		spec.Credentials = testCredentials
+		spec.Egress.CA = testProxyCA
 
 		// Act
 		published, err := client.StartPublishedProxy(spec, filepath.Join(t.TempDir(), "proxy_abc.jsonl"), sandbox.RuntimeMicrosandbox)
 
 		// Assert
 		require.NoError(t, err)
-		assert.NotEmpty(t, published.CAPEM)
 		require.Len(t, published.Env, 1)
 		assert.Regexp(t, `^EXAMPLE_API_KEY=agentic-[0-9a-f]{24}$`, published.Env[0])
 	})
@@ -131,10 +131,13 @@ func TestClient_DryRunPublishedProxy(t *testing.T) {
 	client := newTestClient()
 	calls, _ := stubPublishedProxyDocker(t, client, "unix:///var/run/docker.sock")
 	spec := sandbox.RunSpec{
-		RunID:       testRunID,
-		User:        &testUser,
-		ToolHome:    t.TempDir(),
-		Egress:      sandbox.EgressPolicy{Mode: sandbox.EgressEnforce},
+		RunID:    testRunID,
+		User:     &testUser,
+		ToolHome: t.TempDir(),
+		Egress: sandbox.EgressPolicy{
+			Mode: sandbox.EgressEnforce,
+			CA:   testProxyCA,
+		},
 		Credentials: testCredentials,
 	}
 
@@ -155,46 +158,25 @@ func TestClient_DryRunPublishedProxy(t *testing.T) {
 }
 
 func Test_proxyHandle_printedProxy(t *testing.T) {
+	// Arrange
 	client := newTestClient()
-
-	for _, tc := range []struct {
-		name   string
-		rules  []sandbox.AllowRule
-		wantCA []byte
-	}{
-		{
-			name:   "has a CA placeholder when the proxy decrypts",
-			rules:  []sandbox.AllowRule{{Host: "raw.example.test", Paths: []string{"/org/repo/**"}}},
-			wantCA: []byte(dryRunCAPlaceholder),
+	rs := toolRun{RunSpec: sandbox.RunSpec{
+		User: &testUser,
+		Egress: sandbox.EgressPolicy{
+			Rules:        []sandbox.AllowRule{{Host: "example.test"}},
+			Integrations: []string{"maven"},
 		},
-		{
-			name:   "has no CA when the proxy only tunnels",
-			rules:  []sandbox.AllowRule{{Host: "example.test"}},
-			wantCA: nil,
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			// Arrange
-			rs := toolRun{RunSpec: sandbox.RunSpec{
-				User: &testUser,
-				Egress: sandbox.EgressPolicy{
-					Rules:        tc.rules,
-					Integrations: []string{"maven"},
-				},
-			}}
-			h := newTestProxyHandle(t, client, rs)
+	}}
+	h := newTestProxyHandle(t, client, rs)
 
-			// Act
-			published := h.printedProxy()
+	// Act
+	published := h.printedProxy()
 
-			// Assert
-			assert.Equal(t, PublishedProxy{
-				Port:  dryRunPortPlaceholder,
-				Token: dryRunTokenPlaceholder,
-				CAPEM: tc.wantCA,
-			}, published, "no integration env, as it names the sidecar alias")
-		})
-	}
+	// Assert
+	assert.Equal(t, PublishedProxy{
+		Port:  dryRunPortPlaceholder,
+		Token: dryRunTokenPlaceholder,
+	}, published, "no integration env, as it names the sidecar alias")
 }
 
 func Test_parsePublishedPort(t *testing.T) {

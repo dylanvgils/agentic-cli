@@ -53,9 +53,6 @@ const (
 
 	// proxyCredentialsFile holds the credential list in proxyCredentialsDir.
 	proxyCredentialsFile = "credentials.json"
-
-	// dryRunCAPlaceholder stands in for the CA cert in dry-run output, since the CA is only issued at start.
-	dryRunCAPlaceholder = "<proxy CA issued at start>"
 )
 
 // Labels agentic puts on images and containers.

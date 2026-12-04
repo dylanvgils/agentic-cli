@@ -2,6 +2,7 @@ package docker
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -51,7 +52,8 @@ type proxyHandle struct {
 	clientNets     []string
 	// token is the auth token clients of a published proxy send; empty for a sidecar on the run network
 	token string
-	caPEM []byte
+	// ca is the run's CA, set when the proxy decrypts
+	ca *sandbox.ProxyCA
 	// user runs the proxy and owns its credential files, the same as the tool
 	user platform.User
 }
@@ -79,7 +81,7 @@ func (c *Client) newProxyHandle(rs toolRun) (proxyHandle, error) {
 		Port: tools.ProxyPort,
 	}
 
-	return proxyHandle{
+	h := proxyHandle{
 		client:         c,
 		id:             rs.RunID,
 		container:      proxyContainerName(rs.RunID),
@@ -90,8 +92,13 @@ func (c *Client) newProxyHandle(rs toolRun) (proxyHandle, error) {
 		rules:          rules,
 		credentialEnv:  credentialEnv,
 		integrationEnv: sandbox.IntegrationEnv(rs.Egress.Integrations, sidecar),
+		ca:             rs.Egress.CA,
 		user:           *rs.User,
-	}, nil
+	}
+	if h.decrypts() && h.ca == nil {
+		return proxyHandle{}, errors.New("the proxy decrypts but the run has no proxy CA")
+	}
+	return h, nil
 }
 
 // published reports whether the proxy is published on a host port for a runtime outside Docker, instead of joining a run network.
@@ -137,8 +144,7 @@ func (c *Client) startProxy(h proxyHandle, rs toolRun, interrupt <-chan os.Signa
 		return proxyHandle{}, err
 	}
 
-	h.caPEM, err = h.boot()
-	if err != nil {
+	if err := h.boot(); err != nil {
 		return proxyHandle{}, err
 	}
 
@@ -292,29 +298,28 @@ func (h proxyHandle) createLogFile() error {
 	return f.Close()
 }
 
-// boot copies in the credentials, starts the created proxy and connects it to the egress network unless published,
-// returning the per-run CA; the caller removes the container on failure.
-func (h proxyHandle) boot() (caPEM []byte, err error) {
-	caPEM, err = h.copyCredentials()
-	if err != nil {
-		return nil, err
+// boot copies in the credentials, starts the created proxy and connects it to the egress network unless published;
+// the caller removes the container on failure.
+func (h proxyHandle) boot() error {
+	if err := h.copyCredentials(); err != nil {
+		return err
 	}
 
 	if _, err := h.client.run("start", h.container); err != nil {
-		return nil, fmt.Errorf("start proxy: %w", err)
+		return fmt.Errorf("start proxy: %w", err)
 	}
 	if err := h.checkStarted(); err != nil {
-		return nil, err
+		return err
 	}
 
 	// A published proxy is on the egress network already
 	if h.published() {
-		return caPEM, nil
+		return nil
 	}
 	if _, err := h.client.run(h.connectArgs()...); err != nil {
-		return nil, fmt.Errorf("connect proxy to %s: %w", networkName, err)
+		return fmt.Errorf("connect proxy to %s: %w", networkName, err)
 	}
-	return caPEM, nil
+	return nil
 }
 
 // checkStarted fails if a decrypting proxy exits before it logs its ready line, e.g. on a CA, credentials or path rules

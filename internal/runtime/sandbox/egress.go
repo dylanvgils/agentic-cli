@@ -21,6 +21,12 @@ type AllowRule struct {
 	Paths []string
 }
 
+// ProxyCA is the per-run CA a decrypting proxy issues its certs from and the tool trusts; never print KeyPEM.
+type ProxyCA struct {
+	CertPEM []byte
+	KeyPEM  []byte
+}
+
 // EgressPolicy is what the tool may reach; the runtime decides how to enforce it. Unless Mode is EgressOff, the tool
 // reaches only what Rules allow.
 type EgressPolicy struct {
@@ -28,6 +34,8 @@ type EgressPolicy struct {
 	Rules []AllowRule // merged allowlist: tool baseline, user hosts and path rules, credential hosts
 	// Integrations name tools to route through egress control, e.g. "maven"
 	Integrations []string
+	// CA is set when the proxy decrypts, for credentials or path rules
+	CA *ProxyCA
 }
 
 // Enabled reports whether egress is filtered, in either mode.

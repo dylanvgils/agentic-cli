@@ -18,29 +18,24 @@ func Test_proxyHandle_trustArgs(t *testing.T) {
 	}{
 		{
 			name:   "without credentials adds nothing",
-			handle: proxyHandle{caPEM: []byte("test-ca")},
+			handle: proxyHandle{ca: testProxyCA},
 			want:   nil,
 		},
 		{
 			name: "passes the CA cert to the tool",
 			handle: proxyHandle{
 				credentials: creds,
-				caPEM:       []byte("test-ca"),
+				ca:          testProxyCA,
 			},
-			want: []string{"--env=" + tools.ProxyCAEnvName + "=test-ca"},
+			want: []string{"--env=" + tools.ProxyCAEnvName + "=test-ca-cert"},
 		},
 		{
 			name: "path rules pass the CA cert to the tool",
 			handle: proxyHandle{
 				rules: []proxy.Rule{{Host: "raw.example.test", Paths: []string{"/a"}}},
-				caPEM: []byte("test-ca"),
+				ca:    testProxyCA,
 			},
-			want: []string{"--env=" + tools.ProxyCAEnvName + "=test-ca"},
-		},
-		{
-			name:   "before start shows a placeholder",
-			handle: proxyHandle{credentials: creds},
-			want:   []string{"--env=" + tools.ProxyCAEnvName + "=" + dryRunCAPlaceholder},
+			want: []string{"--env=" + tools.ProxyCAEnvName + "=test-ca-cert"},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

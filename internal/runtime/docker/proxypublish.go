@@ -30,8 +30,6 @@ type PublishedProxy struct {
 	Port string
 	// Token is the password clients send as proxy.AuthUser.
 	Token string
-	// CAPEM is the CA cert the tool must trust, nil when the proxy doesn't decrypt.
-	CAPEM []byte
 	// Env is the tool's KEY=VALUE credential placeholders and host env.
 	Env []string
 
@@ -117,9 +115,6 @@ func (c *Client) startPublished(h proxyHandle, rs toolRun, interrupt <-chan os.S
 func (h proxyHandle) printedProxy() PublishedProxy {
 	published := h.publishedProxy(dryRunPortPlaceholder)
 	published.Token = dryRunTokenPlaceholder
-	if h.decrypts() {
-		published.CAPEM = []byte(dryRunCAPlaceholder)
-	}
 	return published
 }
 
@@ -128,7 +123,6 @@ func (h proxyHandle) publishedProxy(port string) PublishedProxy {
 	return PublishedProxy{
 		Port:  port,
 		Token: h.token,
-		CAPEM: h.caPEM,
 		Env:   h.credentialEnv,
 	}
 }
