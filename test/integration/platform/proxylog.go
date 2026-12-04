@@ -42,6 +42,7 @@ type ProxyEntry struct {
 	Error                 string `json:"error,omitempty"`
 	UpstreamConnectMillis int64  `json:"upstream_connect_ms,omitempty"`
 	DNSMillis             int64  `json:"dns_ms,omitempty"`
+	HandshakeMillis       int64  `json:"handshake_ms,omitempty"`
 	DurationMillis        int64  `json:"duration_ms,omitempty"`
 	BytesSent             int64  `json:"bytes_sent,omitempty"`
 	BytesReceived         int64  `json:"bytes_received,omitempty"`
@@ -71,6 +72,7 @@ func ReadProxyLog(t *testing.T, path string) []ProxyEntry {
 		entry.Error = ""
 		entry.UpstreamConnectMillis = 0
 		entry.DNSMillis = 0
+		entry.HandshakeMillis = 0
 		entry.DurationMillis = 0
 		entry.BytesSent = 0
 		entry.BytesReceived = 0

@@ -165,7 +165,7 @@ func (i *Injector) reverseProxy(host, port string, cred Credential, scrub *strin
 // intercept terminates the CONNECT's TLS and serves its requests with cred, checking their paths.
 func (s *Server) intercept(w http.ResponseWriter, entry Entry, cred Credential) {
 	start := time.Now()
-	tlsConn, ok := s.startIntercept(w, entry)
+	tlsConn, entry, ok := s.startIntercept(w, entry)
 	if !ok {
 		return
 	}
@@ -188,21 +188,23 @@ func (s *Server) intercept(w http.ResponseWriter, entry Entry, cred Credential) 
 	s.logger.Log(entry.closed(start))
 }
 
-// startIntercept completes the client's TLS handshake, logging a failure.
-func (s *Server) startIntercept(w http.ResponseWriter, entry Entry) (*tls.Conn, bool) {
+// startIntercept completes the client's TLS handshake, returning entry with its time and logging a failure.
+func (s *Server) startIntercept(w http.ResponseWriter, entry Entry) (*tls.Conn, Entry, bool) {
+	start := time.Now()
 	tlsConn, err := s.inject.handshake(w, entry.Host)
+	entry.HandshakeMillis = time.Since(start).Milliseconds()
+
 	if clientClosed(err) {
 		s.logClientClosed(entry, err)
-		return nil, false
+		return nil, entry, false
 	}
 	if err != nil {
 		entry.Reason = ReasonProxyFailed
 		entry.Error = err.Error()
 		s.logger.Log(entry)
-		return nil, false
+		return nil, entry, false
 	}
-
-	return tlsConn, true
+	return tlsConn, entry, true
 }
 
 // injectHandler forwards each decrypted request with cred swapped in and scrubbed back out of the response.
