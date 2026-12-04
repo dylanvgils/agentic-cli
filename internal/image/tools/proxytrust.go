@@ -18,8 +18,7 @@ const (
 	javaTrustStorePassword = "changeit"
 )
 
-// ProxyTrustEnvNames are the vars a decrypting run points at SystemCABundlePath, for clients that ignore it by
-// default, e.g. NODE_EXTRA_CA_CERTS for Node and Bun and REQUESTS_CA_BUNDLE for Python requests.
+// ProxyTrustEnvNames point clients that ignore the system bundle, such as Node and Python requests, at it.
 var ProxyTrustEnvNames = []string{"SSL_CERT_FILE", "CURL_CA_BUNDLE", "GIT_SSL_CAINFO", "REQUESTS_CA_BUNDLE", "NODE_EXTRA_CA_CERTS"}
 
 // javaTrustVars are the values javatrust.sh references.
@@ -38,8 +37,7 @@ func trustBlocks(img ImageInfo) []df.Block {
 	return nil
 }
 
-// javaTrustBlock is the entrypoint block that points Java, which ignores the PEM bundle, at a copy of the JDK's
-// cacerts with the proxy and msb CAs added.
+// javaTrustBlock points Java at a copy of the JDK's cacerts with the proxy and msb CAs added.
 func javaTrustBlock() df.Block {
 	return scriptBlock("javatrust.sh", defaultJavaTrustVars())
 }

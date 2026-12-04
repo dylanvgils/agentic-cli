@@ -20,8 +20,7 @@ const (
 	caBundleFileName = "ca-bundle.crt"
 )
 
-// prepareProxyTrust issues c's proxy CA when the proxy decrypts and writes run id's CA bundle, the image's system
-// bundle plus the CA, returning the CA and the bundle's read-only mount over the system one.
+// prepareProxyTrust issues c's proxy CA when the proxy decrypts and returns it with its CA bundle mount.
 func (s *Service) prepareProxyTrust(c runConfig, id sandbox.RunID) (*sandbox.ProxyCA, string, error) {
 	if !proxyDecrypts(c) {
 		return nil, "", nil
@@ -34,16 +33,25 @@ func (s *Service) prepareProxyTrust(c runConfig, id sandbox.RunID) (*sandbox.Pro
 	if err != nil {
 		return nil, "", fmt.Errorf("issue proxy CA: %w", err)
 	}
-	roots, err := s.systemRoots(c)
+	mount, err := s.writeCABundle(c, id, ca.CertPEM)
 	if err != nil {
 		return nil, "", err
 	}
+	return ca, mount, nil
+}
+
+// writeCABundle writes the image's roots plus caPEM and returns its read-only mount over the system bundle.
+func (s *Service) writeCABundle(c runConfig, id sandbox.RunID, caPEM []byte) (string, error) {
+	roots, err := s.systemRoots(c)
+	if err != nil {
+		return "", err
+	}
 
 	path := filepath.Join(sandbox.RunTempDir(id), caBundleFileName)
-	if err := hostfs.Private.WriteFile(path, caBundle(roots, ca.CertPEM)); err != nil {
-		return nil, "", fmt.Errorf("write CA bundle: %w", err)
+	if err := hostfs.Private.WriteFile(path, caBundle(roots, caPEM)); err != nil {
+		return "", fmt.Errorf("write CA bundle: %w", err)
 	}
-	return ca, sandbox.VolumeMount(path, tools.SystemCABundlePath, sandbox.VolumeOptions{ReadOnly: true}), nil
+	return sandbox.VolumeMount(path, tools.SystemCABundlePath, sandbox.VolumeOptions{ReadOnly: true}), nil
 }
 
 // systemRoots returns the image's system CA bundle; none in a dry run, which starts no container.
@@ -56,8 +64,15 @@ func (s *Service) systemRoots(c runConfig) ([]byte, error) {
 
 // proxyDecrypts reports whether c's proxy terminates TLS, for credentials or path rules.
 func proxyDecrypts(c runConfig) bool {
-	pathRules := c.Egress.Mode.Enabled() && slices.ContainsFunc(proxyRules(c), func(r sandbox.AllowRule) bool { return len(r.Paths) > 0 })
-	return c.Runtime.Caps.CredentialsViaProxy && (len(c.Egress.Credentials) > 0 || pathRules)
+	if !c.Runtime.Caps.CredentialsViaProxy {
+		return false
+	}
+	if len(c.Egress.Credentials) > 0 {
+		return true
+	}
+
+	policy := sandbox.EgressPolicy{Rules: proxyRules(c)}
+	return c.Egress.Mode.Enabled() && policy.HasPathRules()
 }
 
 // newProxyCA issues a CA scoped to the hosts the proxy decrypts.
@@ -78,22 +93,34 @@ func newProxyCA(creds []sandbox.Credential, rules []sandbox.AllowRule) (*sandbox
 
 // decryptedHosts returns the credential and path rule hosts, normalized, without duplicates.
 func decryptedHosts(creds []sandbox.Credential, rules []sandbox.AllowRule) []string {
-	proxyCreds := make([]proxy.Credential, 0, len(creds))
-	for _, cred := range creds {
-		proxyCreds = append(proxyCreds, proxy.Credential{Hosts: cred.Hosts})
-	}
-	proxyRules := make([]proxy.Rule, 0, len(rules))
-	for _, rule := range rules {
-		proxyRules = append(proxyRules, proxy.Rule{Host: rule.Host, Paths: rule.Paths})
-	}
-
-	hosts := proxy.CredentialHosts(proxyCreds)
-	for _, host := range proxy.PathHosts(proxyRules) {
+	hosts := credentialHosts(creds)
+	for _, host := range pathHosts(rules) {
 		if !slices.Contains(hosts, host) {
 			hosts = append(hosts, host)
 		}
 	}
 	return hosts
+}
+
+// credentialHosts returns creds' hosts, normalized, without duplicates.
+func credentialHosts(creds []sandbox.Credential) []string {
+	converted := make([]proxy.Credential, 0, len(creds))
+	for _, cred := range creds {
+		converted = append(converted, proxy.Credential{Hosts: cred.Hosts})
+	}
+	return proxy.CredentialHosts(converted)
+}
+
+// pathHosts returns the hosts of rules with paths, normalized, without duplicates.
+func pathHosts(rules []sandbox.AllowRule) []string {
+	converted := make([]proxy.Rule, 0, len(rules))
+	for _, rule := range rules {
+		converted = append(converted, proxy.Rule{
+			Host:  rule.Host,
+			Paths: rule.Paths,
+		})
+	}
+	return proxy.PathHosts(converted)
 }
 
 // caBundle returns roots with caPEM appended.

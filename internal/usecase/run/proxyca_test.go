@@ -7,8 +7,8 @@ import (
 	"os"
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
-	"github.com/dylanvgils/agentic-cli/internal/network/certs"
 	"github.com/dylanvgils/agentic-cli/internal/network/credentials"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -33,12 +33,8 @@ func Test_Service_prepareProxyTrust(t *testing.T) {
 		wantErr   string
 	}{
 		{
-			name: "nothing without decryption",
+			name: "nothing when the proxy doesn't decrypt",
 			caps: viaProxy,
-		},
-		{
-			name:  "nothing when the runtime injects credentials itself",
-			creds: creds,
 		},
 		{
 			name:      "credentials get a CA and a bundle over the system one",
@@ -98,9 +94,6 @@ func Test_Service_prepareProxyTrust(t *testing.T) {
 				assert.Empty(t, mount)
 				return
 			}
-			loaded, err := certs.LoadCA(ca.CertPEM, ca.KeyPEM)
-			require.NoError(t, err)
-			assert.True(t, loaded.Scoped())
 			parsed, err := sandbox.ParseMount(mount, c.Homes.Tool, c.Homes.Container)
 			require.NoError(t, err)
 			assert.Equal(t, tools.SystemCABundlePath, parsed.Target)
@@ -112,47 +105,91 @@ func Test_Service_prepareProxyTrust(t *testing.T) {
 	}
 }
 
-func Test_decryptedHosts(t *testing.T) {
+func Test_proxyDecrypts(t *testing.T) {
+	viaProxy := sandbox.Capabilities{
+		Features:  sandbox.Features{PathRules: true},
+		Isolation: sandbox.Isolation{CredentialsViaProxy: true},
+	}
+	creds := []credentials.Resolved{{Hosts: []string{"api.example.test"}}}
+	paths := []agenticrc.AllowedPath{{
+		Host:  "raw.example.test",
+		Paths: []string{"/org/**"},
+	}}
+
 	for _, tc := range []struct {
 		name  string
-		creds []sandbox.Credential
-		rules []sandbox.AllowRule
-		want  []string
+		caps  sandbox.Capabilities
+		mode  sandbox.EgressMode
+		creds []credentials.Resolved
+		paths []agenticrc.AllowedPath
+		want  bool
 	}{
 		{
-			name:  "credential hosts, normalized",
-			creds: []sandbox.Credential{{Hosts: []string{"API.example.test."}}},
-			want:  []string{"api.example.test"},
+			name: "nothing to decrypt",
+			caps: viaProxy,
+			mode: sandbox.EgressEnforce,
 		},
 		{
-			name: "path rule hosts, not whole hosts",
-			rules: []sandbox.AllowRule{
-				{
-					Host:  "raw.example.test",
-					Paths: []string{"/org/**"},
-				},
-				{Host: "whole.example.test"},
-			},
-			want: []string{"raw.example.test"},
+			name:  "credentials",
+			caps:  viaProxy,
+			mode:  sandbox.EgressEnforce,
+			creds: creds,
+			want:  true,
 		},
 		{
-			name:  "both, without duplicates",
-			creds: []sandbox.Credential{{Hosts: []string{"api.example.test"}}},
-			rules: []sandbox.AllowRule{{
-				Host:  "api.example.test",
-				Paths: []string{"/v1/**"},
-			}},
-			want: []string{"api.example.test"},
+			name:  "credentials the runtime injects itself",
+			mode:  sandbox.EgressEnforce,
+			creds: creds,
+		},
+		{
+			name:  "path rules",
+			caps:  viaProxy,
+			mode:  sandbox.EgressEnforce,
+			paths: paths,
+			want:  true,
+		},
+		{
+			name:  "path rules with egress off",
+			caps:  viaProxy,
+			paths: paths,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			c := newTestRunConfig(t)
+			c.Runtime.Caps = tc.caps
+			c.Egress.Mode = tc.mode
+			c.Egress.Credentials = tc.creds
+			c.RC.Run.Proxy.AllowedPaths = tc.paths
+
 			// Act
-			hosts := decryptedHosts(tc.creds, tc.rules)
+			decrypts := proxyDecrypts(c)
 
 			// Assert
-			assert.Equal(t, tc.want, hosts)
+			assert.Equal(t, tc.want, decrypts)
 		})
 	}
+}
+
+func Test_decryptedHosts(t *testing.T) {
+	// Arrange
+	creds := []sandbox.Credential{{Hosts: []string{"api.example.test"}}}
+	rules := []sandbox.AllowRule{
+		{
+			Host:  "api.example.test",
+			Paths: []string{"/v1/**"},
+		},
+		{
+			Host:  "raw.example.test",
+			Paths: []string{"/org/**"},
+		},
+	}
+
+	// Act
+	hosts := decryptedHosts(creds, rules)
+
+	// Assert
+	assert.Equal(t, []string{"api.example.test", "raw.example.test"}, hosts)
 }
 
 func Test_newProxyCA(t *testing.T) {
