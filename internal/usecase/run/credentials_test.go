@@ -423,7 +423,7 @@ func Test_checkProxyTrust(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		assert.Contains(t, stderr.String(), "proxy CA is not trusted")
+		assert.Contains(t, stderr.String(), "Java won't trust the proxy CA")
 	})
 }
 

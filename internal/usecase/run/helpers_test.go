@@ -34,6 +34,7 @@ type fakeDocker struct {
 	ensureNamedVolumes  func(rs sandbox.RunSpec, chownImage string) error
 	listAllImages       func(...docker.ImageFilter) ([]*docker.ImageInfo, error)
 	saveImage           func(image string, w io.Writer) error
+	readImageFile       func(image, path string) ([]byte, error)
 	buildDockerdImage   func(image string, parent *docker.ImageInfo) error
 	dryRun              func(rs sandbox.RunSpec, proxyLog string) error
 	dryRunPublished     func(rs sandbox.RunSpec, proxyLog string, owner sandbox.Runtime) (docker.PublishedProxy, error)
@@ -101,6 +102,14 @@ func (f *fakeDocker) SaveImage(image string, w io.Writer) error {
 		return nil
 	}
 	return f.saveImage(image, w)
+}
+
+// ReadImageFile returns test roots unless stubbed.
+func (f *fakeDocker) ReadImageFile(image, path string) ([]byte, error) {
+	if f.readImageFile == nil {
+		return []byte("test-roots"), nil
+	}
+	return f.readImageFile(image, path)
 }
 
 func (f *fakeDocker) DryRun(rs sandbox.RunSpec, proxyLog string) error {

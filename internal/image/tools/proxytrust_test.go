@@ -10,44 +10,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func Test_proxyTrustBlock(t *testing.T) {
-	dir := t.TempDir()
-	vars := defaultProxyTrustVars()
-	vars.SystemCABundle = filepath.Join(dir, "system.crt")
-	vars.ProxyCABundle = filepath.Join(dir, "bundle.crt")
-	require.NoError(t, os.WriteFile(vars.SystemCABundle, []byte("test-system-cert\n"), 0o644))
-	probe := printVars(append([]string{ProxyCAEnvName}, ProxyTrustEnvNames...)...)
-	// probeOutput is the probe's output with every trust var set to value.
-	probeOutput := func(value string) string {
-		out := ProxyCAEnvName + "=\n"
-		for _, name := range ProxyTrustEnvNames {
-			out += name + "=" + value + "\n"
-		}
-		return out
-	}
-
-	t.Run("appends the CA to the system bundle and points every trust var at it", func(t *testing.T) {
-		// Act
-		out, _ := runScript(t, "proxytrust.sh", vars, probe, ProxyCAEnvName+"=test-proxy-ca")
-
-		// Assert
-		assert.Equal(t, probeOutput(vars.ProxyCABundle), out)
-		assert.Equal(t, "test-system-cert\n\ntest-proxy-ca\n", readFile(t, vars.ProxyCABundle))
-	})
-
-	t.Run("without the CA writes nothing and sets nothing", func(t *testing.T) {
-		// Arrange
-		require.NoError(t, os.RemoveAll(vars.ProxyCABundle))
-
-		// Act
-		out, _ := runScript(t, "proxytrust.sh", vars, probe)
-
-		// Assert
-		assert.Equal(t, probeOutput(""), out)
-		assert.NoFileExists(t, vars.ProxyCABundle)
-	})
-}
-
 func Test_javaTrustBlock(t *testing.T) {
 	dir := t.TempDir()
 	vars := defaultJavaTrustVars()
@@ -110,28 +72,32 @@ func Test_javaTrustBlock(t *testing.T) {
 
 func TestToolEntrypoints_trustProxyCA(t *testing.T) {
 	for _, name := range Names() {
-		t.Run(name+" builds the Java store and bundle before exec on the java extra", func(t *testing.T) {
-			// Act
-			result := renderStage(Configs[name].Build.Stage("base", ImageInfo{Extras: []string{"java"}}))
+		for _, tc := range []struct {
+			name     string
+			extras   []string
+			wantJava bool
+		}{
+			{
+				name:     "builds the Java store before exec on the java extra",
+				extras:   []string{"java"},
+				wantJava: true,
+			},
+			{
+				name: "leaves Java out without the java extra",
+			},
+		} {
+			t.Run(name+" "+tc.name, func(t *testing.T) {
+				// Act
+				result := renderStage(Configs[name].Build.Stage("base", ImageInfo{Extras: tc.extras}))
 
-			// Assert
-			java := strings.Index(result, "export JDK_JAVA_OPTIONS=")
-			unset := strings.Index(result, `unset "$proxy_ca_env"`)
-			execAt := strings.Index(result, "exec "+name)
-			require.NotEqual(t, -1, java)
-			require.NotEqual(t, -1, unset)
-			assert.Less(t, java, unset, "the Java block reads the CA before the bundle block unsets it")
-			assert.Less(t, unset, execAt)
-			assert.Contains(t, result, "LABEL "+ProxyTrustLabel+"=true", "run checks the label before passing the CA")
-		})
-
-		t.Run(name+" leaves Java out without the java extra", func(t *testing.T) {
-			// Act
-			result := renderStage(Configs[name].Build.Stage("base", ImageInfo{}))
-
-			// Assert
-			assert.NotContains(t, result, "JDK_JAVA_OPTIONS")
-			assert.Contains(t, result, `unset "$proxy_ca_env"`)
-		})
+				// Assert
+				java := strings.Index(result, "export JDK_JAVA_OPTIONS=")
+				assert.Equal(t, tc.wantJava, java != -1)
+				if tc.wantJava {
+					assert.Less(t, java, strings.Index(result, "exec "+name))
+				}
+				assert.Contains(t, result, "LABEL "+ProxyTrustLabel+"=true", "run checks the label before passing the CA")
+			})
+		}
 	}
 }

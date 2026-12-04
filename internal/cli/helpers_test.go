@@ -211,6 +211,11 @@ func (f *fakeDocker) SaveImage(image string, w io.Writer) error {
 	return f.saveImage(image, w)
 }
 
+// ReadImageFile returns test roots.
+func (f *fakeDocker) ReadImageFile(string, string) ([]byte, error) {
+	return []byte("test-roots"), nil
+}
+
 func (f *fakeDocker) BuildDockerdImage(string, *docker.ImageInfo) error { return nil }
 
 func (f *fakeDocker) ListRunningContainers() ([]*docker.ContainerInfo, error) {

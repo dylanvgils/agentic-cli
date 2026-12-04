@@ -1,6 +1,7 @@
 package docker
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"strings"
@@ -107,6 +108,16 @@ func (c *Client) SaveImage(image string, w io.Writer) error {
 		return fmt.Errorf("save image %s: %w", image, err)
 	}
 	return nil
+}
+
+// ReadImageFile returns the file at path in image, read by a network-less, read-only container.
+func (c *Client) ReadImageFile(image, path string) ([]byte, error) {
+	var out bytes.Buffer
+	args := []string{"run", rmFlag, readOnlyFlag, arg("network", "none"), arg("cap-drop", "ALL"), arg("entrypoint", "cat"), image, path}
+	if err := c.stream(&out, args...); err != nil {
+		return nil, fmt.Errorf("read %s from %s: %w", path, image, err)
+	}
+	return out.Bytes(), nil
 }
 
 // ImageRefreshReason says why an agentic-built image (e.g. a sidecar) needs a rebuild, or "" if it is current; maxAge 0 skips the age check.

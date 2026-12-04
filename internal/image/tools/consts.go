@@ -80,7 +80,7 @@ const (
 	// ProxyCAEnvName carries the proxy CA cert PEM into the tool container; set by agentic when proxy credentials are configured.
 	ProxyCAEnvName = sandbox.ProxyCAEnvName
 
-	// ProxyTrustLabel marks a tool image whose entrypoint runs proxyTrustBlock; older images ignore ProxyCAEnvName.
+	// ProxyTrustLabel marks a tool image that trusts the proxy CA; older images ignore it.
 	ProxyTrustLabel = "agentic.proxy-trust"
 )
 

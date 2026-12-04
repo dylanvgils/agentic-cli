@@ -16,6 +16,7 @@ type Docker interface {
 	ListAllImages(filters ...docker.ImageFilter) ([]*docker.ImageInfo, error)
 	EnsureNamedVolumes(rs sandbox.RunSpec, chownImage string) error
 	SaveImage(image string, w io.Writer) error
+	ReadImageFile(image, path string) ([]byte, error)
 	BuildDockerdImage(image string, parent *docker.ImageInfo) error
 	DryRun(rs sandbox.RunSpec, proxyLog string) error
 	StartSidecars(rs sandbox.RunSpec, proxyLog string) (docker.Sidecars, error)

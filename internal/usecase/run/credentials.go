@@ -39,10 +39,10 @@ func (s *Service) resolveCredentials(approved agentichome.Approved, toolHome str
 	return credentials.Resolve(declared, s.secrets)
 }
 
-// checkProxyTrust warns when the proxy CA entrypoint is skipped and refuses an image without it, as TLS would fail.
+// checkProxyTrust warns that a skipped entrypoint leaves Java without the proxy CA and refuses an image without the trust label.
 func checkProxyTrust(target Target, info *docker.ImageInfo) error {
 	if target.SkipEntrypoint {
-		logging.Warn("skipping the entrypoint: TLS to proxy credential and path rule hosts will fail, as the proxy CA is not trusted")
+		logging.Warn("skipping the entrypoint: Java won't trust the proxy CA")
 		return nil
 	}
 

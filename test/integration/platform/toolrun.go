@@ -379,10 +379,11 @@ func proxyLogs(t *testing.T) map[string]bool {
 	return logs
 }
 
-// entrypointScript runs the image entrypoint with a shim for tool on the PATH that runs script.
+// entrypointScript runs the image entrypoint with a shim for tool on the PATH that runs script; the shim ignores the
+// entrypoint's own tool calls, e.g. `claude plugin marketplace list`, which pass args.
 func entrypointScript(tool, script string) string {
 	return "mkdir -p /tmp/shim\n" +
-		"cat > /tmp/shim/" + tool + " <<'EOF'\n#!/bin/sh\n" + script + "\nEOF\n" +
+		"cat > /tmp/shim/" + tool + " <<'EOF'\n#!/bin/sh\n[ $# -eq 0 ] || exit 0\n" + script + "\nEOF\n" +
 		"chmod +x /tmp/shim/" + tool + "\n" +
 		"PATH=/tmp/shim:$PATH exec /usr/local/bin/entrypoint.sh"
 }

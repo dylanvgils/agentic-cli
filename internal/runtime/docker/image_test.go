@@ -141,6 +141,50 @@ func TestSaveImage(t *testing.T) {
 	})
 }
 
+func TestClient_ReadImageFile(t *testing.T) {
+	client := newTestClient()
+
+	for _, tc := range []struct {
+		name    string
+		err     error
+		want    []byte
+		wantErr string
+	}{
+		{
+			name: "cats the file in a locked-down container",
+			want: []byte("test-roots"),
+		},
+		{
+			name:    "wraps the error",
+			err:     errors.New("boom"),
+			wantErr: "read /etc/test.crt from agentic-claude: boom",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			var gotArgs []string
+			fakeOf(client).stream = func(w io.Writer, args ...string) error {
+				gotArgs = args
+				_, _ = io.WriteString(w, "test-roots")
+				return tc.err
+			}
+			t.Cleanup(func() { fakeOf(client).stream = nil })
+
+			// Act
+			got, err := client.ReadImageFile("agentic-claude", "/etc/test.crt")
+
+			// Assert
+			if tc.wantErr != "" {
+				require.ErrorContains(t, err, tc.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, got)
+			assert.Equal(t, []string{"run", "--rm", "--read-only", "--network=none", "--cap-drop=ALL", "--entrypoint=cat", "agentic-claude", "/etc/test.crt"}, gotArgs)
+		})
+	}
+}
+
 func Test_extractShortID(t *testing.T) {
 	for _, tc := range []struct {
 		name string
