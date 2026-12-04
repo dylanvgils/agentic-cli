@@ -33,12 +33,6 @@ const (
 	dryRunTokenFilePlaceholder = "<auth token file>"
 )
 
-// sidecarEndpoint is the run-network sidecar, which takes no auth; a published proxy drops the env naming it.
-var sidecarEndpoint = sandbox.ProxyEndpoint{
-	Host: tools.ProxyHostAlias,
-	Port: tools.ProxyPort,
-}
-
 // proxyHandle identifies the per-run proxy sidecar container, host-side access log, injected credentials, the run
 // network's subnets that may use them, and the run's CA the proxy signs with.
 type proxyHandle struct {
@@ -91,7 +85,7 @@ func (c *Client) newProxyHandle(rs toolRun) (proxyHandle, error) {
 		credentials:    creds,
 		rules:          rules,
 		credentialEnv:  credentialEnv,
-		integrationEnv: sandbox.IntegrationEnv(rs.Egress.Integrations, sidecarEndpoint),
+		integrationEnv: sandbox.IntegrationEnv(rs.Egress.Integrations, sidecarEndpoint()),
 		ca:             rs.Egress.CA,
 		user:           *rs.User,
 	}
@@ -211,6 +205,11 @@ func (c *Client) dryRunProxy(rs toolRun) (proxyEnv []string, err error) {
 	handle, err := c.newProxyHandle(rs)
 	if err != nil {
 		return nil, err
+	}
+
+	// The real CA cert would print as a long PEM the command never uses
+	if handle.ca != nil {
+		handle.ca = &sandbox.ProxyCA{CertPEM: []byte(dryRunCAPlaceholder)}
 	}
 
 	// Shows no secrets: those are only copied in before start
@@ -410,6 +409,14 @@ func proxyRules(rules []sandbox.AllowRule) ([]proxy.Rule, error) {
 		return nil, fmt.Errorf("proxy allow rules: %w", err)
 	}
 	return converted, nil
+}
+
+// sidecarEndpoint returns the run-network sidecar's endpoint, which takes no auth; a published proxy drops the env naming it.
+func sidecarEndpoint() sandbox.ProxyEndpoint {
+	return sandbox.ProxyEndpoint{
+		Host: tools.ProxyHostAlias,
+		Port: tools.ProxyPort,
+	}
 }
 
 // proxyContainerName returns run id's proxy sidecar name.

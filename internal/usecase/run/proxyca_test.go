@@ -125,15 +125,24 @@ func Test_decryptedHosts(t *testing.T) {
 			want:  []string{"api.example.test"},
 		},
 		{
-			name:  "path rule hosts, not whole hosts",
-			rules: []sandbox.AllowRule{{Host: "raw.example.test", Paths: []string{"/org/**"}}, {Host: "whole.example.test"}},
-			want:  []string{"raw.example.test"},
+			name: "path rule hosts, not whole hosts",
+			rules: []sandbox.AllowRule{
+				{
+					Host:  "raw.example.test",
+					Paths: []string{"/org/**"},
+				},
+				{Host: "whole.example.test"},
+			},
+			want: []string{"raw.example.test"},
 		},
 		{
 			name:  "both, without duplicates",
 			creds: []sandbox.Credential{{Hosts: []string{"api.example.test"}}},
-			rules: []sandbox.AllowRule{{Host: "api.example.test", Paths: []string{"/v1/**"}}},
-			want:  []string{"api.example.test"},
+			rules: []sandbox.AllowRule{{
+				Host:  "api.example.test",
+				Paths: []string{"/v1/**"},
+			}},
+			want: []string{"api.example.test"},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

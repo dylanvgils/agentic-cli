@@ -596,13 +596,13 @@ func stubPublishedProxyDocker(t *testing.T, client *Client, host string, failSub
 	return func() []dockerCall { return recorded }, func() (string, string) { return path, content }
 }
 
-// testCredentials is one header credential with a test secret.
 // testProxyCA stands in for the CA the run usecase issues when the proxy decrypts.
 var testProxyCA = &sandbox.ProxyCA{
 	CertPEM: []byte("test-ca-cert"),
 	KeyPEM:  []byte("test-ca-key"),
 }
 
+// testCredentials is one header credential with a test secret.
 var testCredentials = []sandbox.Credential{
 	{
 		Name:    "EXAMPLE_API_KEY",
