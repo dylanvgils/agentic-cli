@@ -11,6 +11,7 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -39,6 +40,12 @@ type Injector struct {
 
 	mutex  sync.Mutex
 	leaves map[string]*tls.Certificate // per host, issued on first use
+}
+
+// clientHandshake is how a client TLS handshake went: how long it took and, once read, what the client offered.
+type clientHandshake struct {
+	duration time.Duration
+	hello    *tls.ClientHelloInfo
 }
 
 // authWatch tracks a tunnel's auth failures and placeholders, per tunnel so git's anonymous first try doesn't count.
@@ -108,22 +115,22 @@ func (i *Injector) leaf(host string) (*tls.Certificate, error) {
 }
 
 // handshake hijacks the CONNECT and completes TLS as host, answering a fixed 500 if it fails before the hijack.
-func (i *Injector) handshake(w http.ResponseWriter, host string) (*tls.Conn, error) {
+func (i *Injector) handshake(w http.ResponseWriter, host string) (*tls.Conn, clientHandshake, error) {
 	leaf, err := i.leaf(host)
 	if err != nil {
 		http.Error(w, proxyFailedText, http.StatusInternalServerError)
-		return nil, err
+		return nil, clientHandshake{}, err
 	}
 
 	client, err := hijack(w)
 	if err != nil {
 		http.Error(w, proxyFailedText, http.StatusInternalServerError)
-		return nil, err
+		return nil, clientHandshake{}, err
 	}
 
 	if _, err := io.WriteString(client, connectEstablished); err != nil {
 		_ = client.Close()
-		return nil, err
+		return nil, clientHandshake{}, err
 	}
 
 	return serveTLS(client, leaf, host)
@@ -165,7 +172,7 @@ func (i *Injector) reverseProxy(host, port string, cred Credential, scrub *strin
 // intercept terminates the CONNECT's TLS and serves its requests with cred, checking their paths.
 func (s *Server) intercept(w http.ResponseWriter, entry Entry, cred Credential) {
 	start := time.Now()
-	tlsConn, ok := s.startIntercept(w, entry)
+	tlsConn, entry, ok := s.startIntercept(w, entry)
 	if !ok {
 		return
 	}
@@ -188,21 +195,25 @@ func (s *Server) intercept(w http.ResponseWriter, entry Entry, cred Credential) 
 	s.logger.Log(entry.closed(start))
 }
 
-// startIntercept completes the client's TLS handshake, logging a failure.
-func (s *Server) startIntercept(w http.ResponseWriter, entry Entry) (*tls.Conn, bool) {
-	tlsConn, err := s.inject.handshake(w, entry.Host)
+// startIntercept completes the client's TLS handshake, returning entry with its timing and logging a failure.
+func (s *Server) startIntercept(w http.ResponseWriter, entry Entry) (*tls.Conn, Entry, bool) {
+	tlsConn, shake, err := s.inject.handshake(w, entry.Host)
+	entry.HandshakeMillis = shake.duration.Milliseconds()
+	if err != nil {
+		entry.ClientHello = summarizeHello(shake.hello)
+	}
 	if clientClosed(err) {
 		s.logClientClosed(entry, err)
-		return nil, false
+		return nil, entry, false
 	}
 	if err != nil {
 		entry.Reason = ReasonProxyFailed
 		entry.Error = err.Error()
 		s.logger.Log(entry)
-		return nil, false
+		return nil, entry, false
 	}
 
-	return tlsConn, true
+	return tlsConn, entry, true
 }
 
 // injectHandler forwards each decrypted request with cred swapped in and scrubbed back out of the response.
@@ -253,20 +264,51 @@ func (a *authWatch) missedPlaceholder(cred Credential) bool {
 }
 
 // serveTLS completes the client's TLS handshake on client as host with leaf, closing client if it fails.
-func serveTLS(client net.Conn, leaf *tls.Certificate, host string) (*tls.Conn, error) {
+func serveTLS(client net.Conn, leaf *tls.Certificate, host string) (*tls.Conn, clientHandshake, error) {
+	var shake clientHandshake
 	tlsConn := tls.Server(client, &tls.Config{
 		Certificates: []tls.Certificate{*leaf},
 		NextProtos:   []string{"h2", "http/1.1"}, // h2 multiplexes a client's concurrent requests on one tunnel
 		MinVersion:   tls.VersionTLS13,
+		GetConfigForClient: func(hello *tls.ClientHelloInfo) (*tls.Config, error) {
+			shake.hello = hello
+			return nil, nil
+		},
 	})
 
-	_ = client.SetDeadline(time.Now().Add(handshakeTimeout))
-	if err := tlsConn.Handshake(); err != nil {
+	start := time.Now()
+	_ = client.SetDeadline(start.Add(handshakeTimeout))
+	err := tlsConn.Handshake()
+	shake.duration = time.Since(start)
+	if err != nil {
 		_ = client.Close()
-		return nil, fmt.Errorf("client handshake for %s: %w", host, err)
+		return nil, shake, fmt.Errorf("client handshake for %s: %w", host, err)
 	}
 	_ = client.SetDeadline(time.Time{})
-	return tlsConn, nil
+	return tlsConn, shake, nil
+}
+
+// summarizeHello lists what a ClientHello offered, to tell which TLS client failed; empty when none was read.
+func summarizeHello(hello *tls.ClientHelloInfo) string {
+	if hello == nil {
+		return ""
+	}
+
+	versions := joinNames(hello.SupportedVersions, tls.VersionName)
+	groups := joinNames(hello.SupportedCurves, tls.CurveID.String)
+	ciphers := joinNames(hello.CipherSuites, tls.CipherSuiteName)
+	extensions := joinNames(hello.Extensions, func(id uint16) string { return strconv.Itoa(int(id)) })
+	alpn := strings.Join(hello.SupportedProtos, ",")
+	return fmt.Sprintf("versions=%s groups=%s alpn=%s ciphers=%s extensions=%s", versions, groups, alpn, ciphers, extensions)
+}
+
+// joinNames joins the names of items with commas.
+func joinNames[T any](items []T, name func(T) string) string {
+	names := make([]string, 0, len(items))
+	for _, item := range items {
+		names = append(names, name(item))
+	}
+	return strings.Join(names, ",")
 }
 
 // interceptProtocols serves HTTP/1.1 and h2 on a decrypted conn; net/http sees it wrapped, not as TLS, so h2 is its unencrypted form.

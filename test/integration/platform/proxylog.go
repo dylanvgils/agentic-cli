@@ -42,13 +42,15 @@ type ProxyEntry struct {
 	Error                 string `json:"error,omitempty"`
 	UpstreamConnectMillis int64  `json:"upstream_connect_ms,omitempty"`
 	DNSMillis             int64  `json:"dns_ms,omitempty"`
+	HandshakeMillis       int64  `json:"handshake_ms,omitempty"`
+	ClientHello           string `json:"client_hello,omitempty"`
 	DurationMillis        int64  `json:"duration_ms,omitempty"`
 	BytesSent             int64  `json:"bytes_sent,omitempty"`
 	BytesReceived         int64  `json:"bytes_received,omitempty"`
 	ClosedBy              string `json:"closed_by,omitempty"`
 }
 
-// ReadProxyLog returns the entries of the proxy access log at path, without the time, error, timings and byte counts, which vary per run.
+// ReadProxyLog returns the entries of the proxy access log at path, without the time, error, client hello, timings and byte counts, which vary per run.
 // An unknown key fails, so a new or renamed field needs a ProxyEntry change too.
 func ReadProxyLog(t *testing.T, path string) []ProxyEntry {
 	t.Helper()
@@ -71,6 +73,8 @@ func ReadProxyLog(t *testing.T, path string) []ProxyEntry {
 		entry.Error = ""
 		entry.UpstreamConnectMillis = 0
 		entry.DNSMillis = 0
+		entry.HandshakeMillis = 0
+		entry.ClientHello = ""
 		entry.DurationMillis = 0
 		entry.BytesSent = 0
 		entry.BytesReceived = 0

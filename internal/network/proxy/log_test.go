@@ -212,7 +212,7 @@ func Test_Entry_refused(t *testing.T) {
 
 func Test_Entry_closed(t *testing.T) {
 	// Arrange
-	entry := Entry{Host: "api.example.test", Decision: DecisionAllow, UpstreamConnectMillis: 42, DNSMillis: 40}
+	entry := Entry{Host: "api.example.test", Decision: DecisionAllow, UpstreamConnectMillis: 42, DNSMillis: 40, HandshakeMillis: 12}
 
 	// Act
 	got := entry.closed(time.Now().Add(-2 * time.Second))
@@ -222,6 +222,7 @@ func Test_Entry_closed(t *testing.T) {
 	assert.GreaterOrEqual(t, got.DurationMillis, int64(2000))
 	assert.Zero(t, got.UpstreamConnectMillis)
 	assert.Zero(t, got.DNSMillis)
+	assert.Zero(t, got.HandshakeMillis)
 	assert.Equal(t, "api.example.test", got.Host)
 }
 
@@ -235,6 +236,11 @@ func Test_timingAttrs(t *testing.T) {
 			name:  "connect and dns time",
 			entry: Entry{UpstreamConnectMillis: 42, DNSMillis: 40},
 			want:  []slog.Attr{slog.Int64("upstream_connect_ms", 42), slog.Int64("dns_ms", 40)},
+		},
+		{
+			name:  "client handshake time",
+			entry: Entry{HandshakeMillis: 12},
+			want:  []slog.Attr{slog.Int64("handshake_ms", 12)},
 		},
 		{
 			name:  "intercepted tunnel closing with its duration only",

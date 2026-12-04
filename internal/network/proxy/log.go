@@ -98,6 +98,10 @@ type Entry struct {
 	UpstreamConnectMillis int64 `json:"upstream_connect_ms,omitempty"`
 	// DNSMillis is the DNS part of UpstreamConnectMillis.
 	DNSMillis int64 `json:"dns_ms,omitempty"`
+	// HandshakeMillis is how long a decrypted tunnel's client TLS handshake took, or took to fail.
+	HandshakeMillis int64 `json:"handshake_ms,omitempty"`
+	// ClientHello summarizes what the client offered when its TLS handshake with the proxy failed.
+	ClientHello string `json:"client_hello,omitempty"`
 	// DurationMillis is how long a closed tunnel was open.
 	DurationMillis int64 `json:"duration_ms,omitempty"`
 	// BytesSent, BytesReceived and ClosedBy describe a closed plain tunnel.
@@ -119,6 +123,7 @@ func (e Entry) closed(start time.Time) Entry {
 	e.DurationMillis = time.Since(start).Milliseconds()
 	e.UpstreamConnectMillis = 0
 	e.DNSMillis = 0
+	e.HandshakeMillis = 0
 	return e
 }
 
@@ -223,6 +228,9 @@ func timingAttrs(entry Entry) []slog.Attr {
 	}
 	if entry.DNSMillis > 0 {
 		attrs = append(attrs, slog.Int64("dns_ms", entry.DNSMillis))
+	}
+	if entry.HandshakeMillis > 0 {
+		attrs = append(attrs, slog.Int64("handshake_ms", entry.HandshakeMillis))
 	}
 	if entry.Event == EventClose {
 		attrs = append(attrs, slog.Int64("duration_ms", entry.DurationMillis))

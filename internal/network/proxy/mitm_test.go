@@ -3,6 +3,7 @@ package proxy
 import (
 	"bufio"
 	"context"
+	"crypto/tls"
 	"crypto/x509"
 	"encoding/base64"
 	"io"
@@ -343,6 +344,28 @@ func TestServerConnectInject(t *testing.T) {
 		require.Error(t, err)
 		assert.Eventually(t, func() bool { return strings.Contains(logBuf.String(), `"reason":"proxy-failed","error":`) }, 5*time.Second, 10*time.Millisecond)
 		assert.NotContains(t, logBuf.String(), `"intercepted"`)
+	})
+
+	t.Run("failed client handshake logs what the client offered", func(t *testing.T) {
+		// Arrange
+		var logBuf syncBuffer
+		proxy, _, _ := startInjecting(t, &logBuf)
+		conn := rawConnect(t, proxy.Listener.Addr().String(), upstreamAddr)
+		client := tls.Client(conn, &tls.Config{
+			ServerName:       upstreamHost,
+			RootCAs:          x509.NewCertPool(),
+			NextProtos:       []string{"http/1.1"},
+			CurvePreferences: []tls.CurveID{tls.X25519},
+		})
+
+		// Act
+		err := client.Handshake()
+
+		// Assert
+		require.Error(t, err)
+		_ = client.Close()
+		want := `"client_hello":"versions=TLS 1.3,TLS 1.2 groups=X25519 alpn=http/1.1 ciphers=`
+		assert.Eventually(t, func() bool { return strings.Contains(logBuf.String(), want) }, 5*time.Second, 10*time.Millisecond)
 	})
 
 	t.Run("client closing during the handshake is logged as client-closed", func(t *testing.T) {
