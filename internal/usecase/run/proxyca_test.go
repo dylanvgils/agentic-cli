@@ -22,13 +22,15 @@ func Test_Service_prepareProxyTrust(t *testing.T) {
 	creds := []credentials.Resolved{{Hosts: []string{"api.example.test"}, Env: []string{"EXAMPLE_API_KEY"}}}
 
 	for _, tc := range []struct {
-		name    string
-		caps    sandbox.Capabilities
-		creds   []credentials.Resolved
-		image   *docker.ImageInfo
-		readErr error
-		wantCA  bool
-		wantErr string
+		name      string
+		caps      sandbox.Capabilities
+		creds     []credentials.Resolved
+		image     *docker.ImageInfo
+		dryRun    bool
+		readErr   error
+		wantRoots string
+		wantCA    bool
+		wantErr   string
 	}{
 		{
 			name: "nothing without decryption",
@@ -39,9 +41,17 @@ func Test_Service_prepareProxyTrust(t *testing.T) {
 			creds: creds,
 		},
 		{
-			name:   "credentials get a CA and a bundle over the system one",
+			name:      "credentials get a CA and a bundle over the system one",
+			caps:      viaProxy,
+			creds:     creds,
+			wantCA:    true,
+			wantRoots: "test-roots",
+		},
+		{
+			name:   "a dry run reads no roots, as it starts no container",
 			caps:   viaProxy,
 			creds:  creds,
+			dryRun: true,
 			wantCA: true,
 		},
 		{
@@ -66,7 +76,9 @@ func Test_Service_prepareProxyTrust(t *testing.T) {
 			c.Egress.Mode = sandbox.EgressEnforce
 			c.Egress.Credentials = tc.creds
 			c.Image = tc.image
+			c.DryRun = tc.dryRun
 			d := &fakeDocker{readImageFile: func(image, path string) ([]byte, error) {
+				assert.False(t, tc.dryRun, "a dry run starts no container")
 				assert.Equal(t, "agentic-claude", image)
 				assert.Equal(t, tools.SystemCABundlePath, path)
 				return []byte("test-roots"), tc.readErr
@@ -95,7 +107,7 @@ func Test_Service_prepareProxyTrust(t *testing.T) {
 			assert.True(t, parsed.ReadOnly)
 			bundle, err := os.ReadFile(parsed.Source)
 			require.NoError(t, err)
-			assert.Equal(t, "test-roots\n"+string(ca.CertPEM), string(bundle))
+			assert.Equal(t, tc.wantRoots+"\n"+string(ca.CertPEM), string(bundle))
 		})
 	}
 }

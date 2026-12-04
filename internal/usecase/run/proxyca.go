@@ -34,7 +34,7 @@ func (s *Service) prepareProxyTrust(c runConfig, id sandbox.RunID) (*sandbox.Pro
 	if err != nil {
 		return nil, "", fmt.Errorf("issue proxy CA: %w", err)
 	}
-	roots, err := s.docker.ReadImageFile(c.Target.ImageName, tools.SystemCABundlePath)
+	roots, err := s.systemRoots(c)
 	if err != nil {
 		return nil, "", err
 	}
@@ -44,6 +44,14 @@ func (s *Service) prepareProxyTrust(c runConfig, id sandbox.RunID) (*sandbox.Pro
 		return nil, "", fmt.Errorf("write CA bundle: %w", err)
 	}
 	return ca, sandbox.VolumeMount(path, tools.SystemCABundlePath, sandbox.VolumeOptions{ReadOnly: true}), nil
+}
+
+// systemRoots returns the image's system CA bundle; none in a dry run, which starts no container.
+func (s *Service) systemRoots(c runConfig) ([]byte, error) {
+	if c.DryRun {
+		return nil, nil
+	}
+	return s.docker.ReadImageFile(c.Target.ImageName, tools.SystemCABundlePath)
 }
 
 // proxyDecrypts reports whether c's proxy terminates TLS, for credentials or path rules.
