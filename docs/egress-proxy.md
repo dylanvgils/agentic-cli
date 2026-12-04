@@ -112,7 +112,7 @@ With the [microsandbox runtime](microsandbox.md), msb's own network rules enforc
 Blocked hosts are printed at the end of the run. Every attempt is logged as JSON lines in `proxy.jsonl` in the run's [log dir](disk-space.md#data-directory), with `"decision"` `allow` or `deny`. Monitor mode logs the real decision, tagged `"enforced": false`.
 
 - `"upstream_connect_ms"` and `"dns_ms"`: a tunnel's connect and DNS time, to tell a slow upstream from a slow tool.
-- `"handshake_ms"`: a decrypted tunnel's TLS handshake time with the tool. A failed handshake also logs `"client_hello"`, what the tool's TLS client offered, to tell which client failed.
+- `"handshake_ms"`: a decrypted tunnel's TLS handshake time with the tool.
 - `"event": "close"`: a tunnel's closing line, with `"duration_ms"`, and for an undecrypted tunnel `"bytes_sent"`, `"bytes_received"` and `"closed_by"`.
 - Decrypted hosts log `"intercepted": true`. With credentials, a tunnel is logged allowed first, then each refused request gets its own deny line.
 

@@ -100,8 +100,6 @@ type Entry struct {
 	DNSMillis int64 `json:"dns_ms,omitempty"`
 	// HandshakeMillis is how long a decrypted tunnel's client TLS handshake took, or took to fail.
 	HandshakeMillis int64 `json:"handshake_ms,omitempty"`
-	// ClientHello summarizes what the client offered when its TLS handshake with the proxy failed.
-	ClientHello string `json:"client_hello,omitempty"`
 	// DurationMillis is how long a closed tunnel was open.
 	DurationMillis int64 `json:"duration_ms,omitempty"`
 	// BytesSent, BytesReceived and ClosedBy describe a closed plain tunnel.
