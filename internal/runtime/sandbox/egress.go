@@ -1,6 +1,7 @@
 package sandbox
 
 import (
+	"fmt"
 	"slices"
 )
 
@@ -21,6 +22,13 @@ type AllowRule struct {
 	Paths []string
 }
 
+// ProxyCA is the per-run CA a decrypting proxy issues its certs from and the tool trusts; String and GoString hide
+// KeyPEM.
+type ProxyCA struct {
+	CertPEM []byte
+	KeyPEM  []byte
+}
+
 // EgressPolicy is what the tool may reach; the runtime decides how to enforce it. Unless Mode is EgressOff, the tool
 // reaches only what Rules allow.
 type EgressPolicy struct {
@@ -28,11 +36,23 @@ type EgressPolicy struct {
 	Rules []AllowRule // merged allowlist: tool baseline, user hosts and path rules, credential hosts
 	// Integrations name tools to route through egress control, e.g. "maven"
 	Integrations []string
+	// CA is set when the proxy decrypts, for credentials or path rules
+	CA *ProxyCA
 }
 
 // Enabled reports whether egress is filtered, in either mode.
 func (m EgressMode) Enabled() bool {
 	return m != EgressOff
+}
+
+// String hides KeyPEM from %v and %s.
+func (ca ProxyCA) String() string {
+	return fmt.Sprintf("{CertPEM:%q KeyPEM:%s}", ca.CertPEM, redactedKey(ca.KeyPEM))
+}
+
+// GoString hides KeyPEM from %#v.
+func (ca ProxyCA) GoString() string {
+	return fmt.Sprintf("sandbox.ProxyCA{CertPEM:%q, KeyPEM:%q}", ca.CertPEM, redactedKey(ca.KeyPEM))
 }
 
 // HasPathRules reports whether any rule allows only some paths.
@@ -58,4 +78,12 @@ func AllowWhole(rules []AllowRule) []AllowRule {
 		whole[i] = AllowRule{Host: rule.Host}
 	}
 	return whole
+}
+
+// redactedKey returns "[redacted]" for a set key, else "".
+func redactedKey(key []byte) string {
+	if len(key) == 0 {
+		return ""
+	}
+	return "[redacted]"
 }

@@ -2,6 +2,7 @@ package docker
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -33,7 +34,7 @@ const (
 )
 
 // proxyHandle identifies the per-run proxy sidecar container, host-side access log, injected credentials, the run
-// network's subnets that may use them, and the CA cert the proxy signs them with, set once started.
+// network's subnets that may use them, and the run's CA the proxy signs with.
 type proxyHandle struct {
 	client    *Client
 	id        sandbox.RunID
@@ -51,7 +52,8 @@ type proxyHandle struct {
 	clientNets     []string
 	// token is the auth token clients of a published proxy send; empty for a sidecar on the run network
 	token string
-	caPEM []byte
+	// ca is the run's CA, set when the proxy decrypts
+	ca *sandbox.ProxyCA
 	// user runs the proxy and owns its credential files, the same as the tool
 	user platform.User
 }
@@ -73,13 +75,7 @@ func (c *Client) newProxyHandle(rs toolRun) (proxyHandle, error) {
 		return proxyHandle{}, err
 	}
 
-	// The run-network sidecar takes no auth; a published proxy drops this env.
-	sidecar := sandbox.ProxyEndpoint{
-		Host: tools.ProxyHostAlias,
-		Port: tools.ProxyPort,
-	}
-
-	return proxyHandle{
+	h := proxyHandle{
 		client:         c,
 		id:             rs.RunID,
 		container:      proxyContainerName(rs.RunID),
@@ -89,9 +85,14 @@ func (c *Client) newProxyHandle(rs toolRun) (proxyHandle, error) {
 		credentials:    creds,
 		rules:          rules,
 		credentialEnv:  credentialEnv,
-		integrationEnv: sandbox.IntegrationEnv(rs.Egress.Integrations, sidecar),
+		integrationEnv: sandbox.IntegrationEnv(rs.Egress.Integrations, sidecarEndpoint()),
+		ca:             rs.Egress.CA,
 		user:           *rs.User,
-	}, nil
+	}
+	if err := h.checkCA(); err != nil {
+		return proxyHandle{}, err
+	}
+	return h, nil
 }
 
 // published reports whether the proxy is published on a host port for a runtime outside Docker, instead of joining a run network.
@@ -102,6 +103,14 @@ func (h proxyHandle) published() bool {
 // decrypts reports whether the proxy terminates TLS, for credentials or path rules, and so needs a CA.
 func (h proxyHandle) decrypts() bool {
 	return len(h.credentials) > 0 || len(proxy.PathHosts(h.rules)) > 0
+}
+
+// checkCA refuses a decrypting proxy without the run's CA.
+func (h proxyHandle) checkCA() error {
+	if h.decrypts() && h.ca == nil {
+		return errors.New("the proxy decrypts but the run has no proxy CA")
+	}
+	return nil
 }
 
 // toolEnvArgs returns the --env flags the tool needs with this proxy: its URL, CA trust, placeholders and integrations.
@@ -137,8 +146,7 @@ func (c *Client) startProxy(h proxyHandle, rs toolRun, interrupt <-chan os.Signa
 		return proxyHandle{}, err
 	}
 
-	h.caPEM, err = h.boot()
-	if err != nil {
+	if err := h.boot(); err != nil {
 		return proxyHandle{}, err
 	}
 
@@ -156,13 +164,9 @@ func (c *Client) createProxy(h proxyHandle, rs toolRun) (proxyHandle, error) {
 		return proxyHandle{}, err
 	}
 
-	if !h.published() {
-		// The proxy also joins the shared egress network, so only this run's network may use it
-		var err error
-		h.clientNets, err = c.networkSubnets(rs.network)
-		if err != nil {
-			return proxyHandle{}, err
-		}
+	h, err := c.withClientNets(h, rs)
+	if err != nil {
+		return proxyHandle{}, err
 	}
 
 	if err := h.createLogFile(); err != nil {
@@ -181,11 +185,31 @@ func (c *Client) createProxy(h proxyHandle, rs toolRun) (proxyHandle, error) {
 	return h, nil
 }
 
+// withClientNets returns h admitting only rs's run network, as the proxy also joins the shared egress network; a
+// published proxy admits by token instead.
+func (c *Client) withClientNets(h proxyHandle, rs toolRun) (proxyHandle, error) {
+	if h.published() {
+		return h, nil
+	}
+
+	nets, err := c.networkSubnets(rs.network)
+	if err != nil {
+		return proxyHandle{}, err
+	}
+	h.clientNets = nets
+	return h, nil
+}
+
 // dryRunProxy prints the proxy command and returns the tool's proxy env without provisioning anything.
 func (c *Client) dryRunProxy(rs toolRun) (proxyEnv []string, err error) {
 	handle, err := c.newProxyHandle(rs)
 	if err != nil {
 		return nil, err
+	}
+
+	// The real CA cert would print as a long PEM the command never uses
+	if handle.ca != nil {
+		handle.ca = &sandbox.ProxyCA{CertPEM: []byte(dryRunCAPlaceholder)}
 	}
 
 	// Shows no secrets: those are only copied in before start
@@ -213,24 +237,34 @@ func (c *Client) launchProxy(rs toolRun, interrupt <-chan os.Signal) (proxyEnv [
 // tools.ProxyHostAlias so tool config can reference a stable hostname, and published it joins the egress network
 // directly with its port on host loopback, reading its token from tokenFile so the token never shows in process args.
 func (h proxyHandle) createArgs(rs toolRun, tokenFile string) []string {
-	containerLog := proxyLogMountDir + "/" + filepath.Base(h.logPath)
-	_, tzOffset := time.Now().Zone()
-
 	// No --rm, so a proxy that exits on start keeps its logs for checkStarted
 	args := []string{"create", readOnlyFlag, arg("name", h.container)}
+	args = append(args, h.networkArgs(rs)...)
+	args = append(args, h.hardeningArgs()...)
+	args = append(args, h.settingsArgs()...)
+	args = append(args, h.clientAuthArgs(tokenFile)...)
+	args = append(args, h.credentialArgs()...)
+	return append(args, tools.ProxyImage)
+}
+
+// networkArgs joins a published proxy to the egress network on a loopback port, else the run network under its alias.
+func (h proxyHandle) networkArgs(rs toolRun) []string {
 	if h.published() {
-		args = append(args,
+		return []string{
 			arg("network", networkName),
 			arg("publish", sandbox.PortLoopback+"::"+tools.ProxyPort),
-		)
-	} else {
-		args = append(args,
-			arg("network", rs.network),
-			// Aliases are per network, so concurrent runs can share it
-			arg("network-alias", tools.ProxyHostAlias),
-		)
+		}
 	}
-	args = append(args,
+	return []string{
+		arg("network", rs.network),
+		// Aliases are per network, so concurrent runs can share it
+		arg("network-alias", tools.ProxyHostAlias),
+	}
+}
+
+// hardeningArgs drops privileges, runs as the tool's user and labels the container as the run's.
+func (h proxyHandle) hardeningArgs() []string {
+	args := []string{
 		// Go waits 5s per lost DNS query by default
 		arg("dns-option", "timeout:1"),
 		arg("dns-option", "attempts:3"),
@@ -238,12 +272,18 @@ func (h proxyHandle) createArgs(rs toolRun, tokenFile string) []string {
 		arg("security-opt", "no-new-privileges:true"),
 		arg("user", h.user.String()),
 		label(sandbox.LabelProject, sandbox.LabelProjectVal),
-	)
-	args = append(args, ownerLabels(h.owner, h.id)...)
+	}
+	return append(args, ownerLabels(h.owner, h.id)...)
+}
 
+// settingsArgs passes the proxy its listen address, rules, mode and log file.
+func (h proxyHandle) settingsArgs() []string {
+	containerLog := proxyLogMountDir + "/" + filepath.Base(h.logPath)
+	_, tzOffset := time.Now().Zone()
 	// Validated plain data, so it always marshals
 	rulesJSON, _ := json.Marshal(h.rules)
-	args = append(args,
+
+	return []string{
 		sandbox.EnvArg(proxy.EnvAddr, ":"+tools.ProxyPort),
 		sandbox.EnvArg(proxy.EnvRules, string(rulesJSON)),
 		sandbox.EnvArg(proxy.EnvLog, containerLog),
@@ -251,31 +291,36 @@ func (h proxyHandle) createArgs(rs toolRun, tokenFile string) []string {
 		sandbox.EnvArg(proxy.EnvMonitor, strconv.FormatBool(h.monitor)),
 		// Only this run's file, so the proxy can't touch other logs
 		arg("volume", h.logPath+":"+containerLog),
-	)
+	}
+}
 
+// clientAuthArgs admits clients by the token in tokenFile when published, else by the run network's subnets.
+func (h proxyHandle) clientAuthArgs(tokenFile string) []string {
 	if h.published() {
 		if tokenFile == "" {
 			tokenFile = dryRunTokenFilePlaceholder
 		}
-		args = append(args, arg("env-file", tokenFile))
-	} else {
-		clientNets := strings.Join(h.clientNets, ",")
-		if clientNets == "" {
-			clientNets = dryRunClientNetsPlaceholder
-		}
-		args = append(args, sandbox.EnvArg(proxy.EnvClientNets, clientNets))
+		return []string{arg("env-file", tokenFile)}
 	}
 
-	if h.decrypts() {
-		args = append(args,
-			sandbox.EnvArg(proxy.EnvCADir, proxyCredentialsDir),
-			sandbox.EnvArg(proxy.EnvCredentials, proxyCredentialsDir+"/"+proxyCredentialsFile),
-			// Anonymous, so it is removed with the container; the proxy deletes the secret files once loaded
-			arg("volume", proxyRunMountDir),
-		)
+	clientNets := strings.Join(h.clientNets, ",")
+	if clientNets == "" {
+		clientNets = dryRunClientNetsPlaceholder
 	}
+	return []string{sandbox.EnvArg(proxy.EnvClientNets, clientNets)}
+}
 
-	return append(args, tools.ProxyImage)
+// credentialArgs points a decrypting proxy at the CA and credential files copyCredentials puts in its volume.
+func (h proxyHandle) credentialArgs() []string {
+	if !h.decrypts() {
+		return nil
+	}
+	return []string{
+		sandbox.EnvArg(proxy.EnvCADir, proxyCredentialsDir),
+		sandbox.EnvArg(proxy.EnvCredentials, proxyCredentialsDir+"/"+proxyCredentialsFile),
+		// Anonymous, so it is removed with the container; the proxy deletes the secret files once loaded
+		arg("volume", proxyRunMountDir),
+	}
 }
 
 // connectArgs builds the `docker network connect` arguments joining the proxy to the shared egress network.
@@ -292,29 +337,28 @@ func (h proxyHandle) createLogFile() error {
 	return f.Close()
 }
 
-// boot copies in the credentials, starts the created proxy and connects it to the egress network unless published,
-// returning the per-run CA; the caller removes the container on failure.
-func (h proxyHandle) boot() (caPEM []byte, err error) {
-	caPEM, err = h.copyCredentials()
-	if err != nil {
-		return nil, err
+// boot copies in the credentials, starts the created proxy and connects it to the egress network unless published;
+// the caller removes the container on failure.
+func (h proxyHandle) boot() error {
+	if err := h.copyCredentials(); err != nil {
+		return err
 	}
 
 	if _, err := h.client.run("start", h.container); err != nil {
-		return nil, fmt.Errorf("start proxy: %w", err)
+		return fmt.Errorf("start proxy: %w", err)
 	}
 	if err := h.checkStarted(); err != nil {
-		return nil, err
+		return err
 	}
 
 	// A published proxy is on the egress network already
 	if h.published() {
-		return caPEM, nil
+		return nil
 	}
 	if _, err := h.client.run(h.connectArgs()...); err != nil {
-		return nil, fmt.Errorf("connect proxy to %s: %w", networkName, err)
+		return fmt.Errorf("connect proxy to %s: %w", networkName, err)
 	}
-	return caPEM, nil
+	return nil
 }
 
 // checkStarted fails if a decrypting proxy exits before it logs its ready line, e.g. on a CA, credentials or path rules
@@ -326,20 +370,32 @@ func (h proxyHandle) checkStarted() error {
 	}
 
 	deadline := time.Now().Add(h.client.timing.proxyReadyTimeout)
-	for {
-		if logs, err := h.client.run("logs", h.container); err == nil && proxy.LoggedReady(logs) {
-			return nil
-		}
-		out, err := h.client.run("inspect", arg("format", "{{.State.Running}}"), h.container)
-		if err != nil || strings.TrimSpace(out) != "true" {
-			logs, _ := h.client.run("logs", arg("tail", "20"), h.container)
-			return fmt.Errorf("proxy exited on start:\n%s", strings.TrimSpace(logs))
+	for !h.loggedReady() {
+		if err := h.checkRunning(); err != nil {
+			return err
 		}
 		if !time.Now().Before(deadline) {
 			return nil
 		}
 		time.Sleep(h.client.timing.proxyPollInterval)
 	}
+	return nil
+}
+
+// loggedReady reports whether the proxy logged that it is listening.
+func (h proxyHandle) loggedReady() bool {
+	logs, err := h.client.run("logs", h.container)
+	return err == nil && proxy.LoggedReady(logs)
+}
+
+// checkRunning fails with the proxy's last log lines when it is no longer running.
+func (h proxyHandle) checkRunning() error {
+	out, err := h.client.run("inspect", arg("format", "{{.State.Running}}"), h.container)
+	if err == nil && strings.TrimSpace(out) == "true" {
+		return nil
+	}
+	logs, _ := h.client.run("logs", arg("tail", "20"), h.container)
+	return fmt.Errorf("proxy exited on start:\n%s", strings.TrimSpace(logs))
 }
 
 // proxyRules returns rules as the proxy's allow rules, validated so a bad one fails before the proxy starts.
@@ -353,6 +409,14 @@ func proxyRules(rules []sandbox.AllowRule) ([]proxy.Rule, error) {
 		return nil, fmt.Errorf("proxy allow rules: %w", err)
 	}
 	return converted, nil
+}
+
+// sidecarEndpoint returns the run-network sidecar's endpoint, which takes no auth; a published proxy drops the env naming it.
+func sidecarEndpoint() sandbox.ProxyEndpoint {
+	return sandbox.ProxyEndpoint{
+		Host: tools.ProxyHostAlias,
+		Port: tools.ProxyPort,
+	}
 }
 
 // proxyContainerName returns run id's proxy sidecar name.

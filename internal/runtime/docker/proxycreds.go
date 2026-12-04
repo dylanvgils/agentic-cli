@@ -6,11 +6,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"path"
-	"slices"
 	"time"
 
 	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
-	"github.com/dylanvgils/agentic-cli/internal/network/certs"
 	"github.com/dylanvgils/agentic-cli/internal/network/proxy"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
@@ -21,38 +19,28 @@ type archiveFile struct {
 	content []byte
 }
 
-// copyCredentials issues a CA scoped to the credential and path rule hosts and streams it, its key and the credential
-// list, which may be empty, into the created container's volume, which lives on the Docker host's disk until the proxy
-// deletes the secret files at startup; returns the CA cert, nil when the proxy doesn't decrypt.
-func (h proxyHandle) copyCredentials() (caPEM []byte, err error) {
+// copyCredentials streams the run's CA, its key and the credential list, which may be empty, into the created
+// container's volume, which lives on the Docker host's disk until the proxy deletes the secret files at startup; a
+// no-op when the proxy doesn't decrypt.
+func (h proxyHandle) copyCredentials() error {
 	if !h.decrypts() {
-		return nil, nil
+		return nil
 	}
 
-	hosts := proxy.CredentialHosts(h.credentials)
-	for _, host := range proxy.PathHosts(h.rules) {
-		if !slices.Contains(hosts, host) {
-			hosts = append(hosts, host)
-		}
-	}
-	ca, err := certs.NewScopedCA("agentic proxy CA", hosts)
+	archive, err := credentialArchive(*h.ca, h.credentials, h.user)
 	if err != nil {
-		return nil, err
-	}
-	archive, err := credentialArchive(ca, h.credentials, h.user)
-	if err != nil {
-		return nil, err
+		return err
 	}
 
 	// --archive keeps the tar's owner, so the proxy user can read the 0600 files and delete them from its 0700 dir
 	if _, err := h.client.runWithStdin(bytes.NewReader(archive), "cp", arg("archive"), "-", h.container+":"+proxyRunMountDir); err != nil {
-		return nil, fmt.Errorf("copy proxy credentials: %w", err)
+		return fmt.Errorf("copy proxy credentials: %w", err)
 	}
-	return ca.CertPEM(), nil
+	return nil
 }
 
 // credentialArchive returns a tar of ca, its key and creds in proxyCredentialsSubdir, all owned by owner.
-func credentialArchive(ca certs.CA, creds []proxy.Credential, owner platform.User) ([]byte, error) {
+func credentialArchive(ca sandbox.ProxyCA, creds []proxy.Credential, owner platform.User) ([]byte, error) {
 	files, err := credentialFiles(ca, creds)
 	if err != nil {
 		return nil, err
@@ -61,19 +49,15 @@ func credentialArchive(ca certs.CA, creds []proxy.Credential, owner platform.Use
 }
 
 // credentialFiles returns ca, its key and creds as proxy files.
-func credentialFiles(ca certs.CA, creds []proxy.Credential) ([]archiveFile, error) {
-	keyPEM, err := ca.KeyPEM()
-	if err != nil {
-		return nil, err
-	}
+func credentialFiles(ca sandbox.ProxyCA, creds []proxy.Credential) ([]archiveFile, error) {
 	credsJSON, err := json.Marshal(creds)
 	if err != nil {
 		return nil, fmt.Errorf("encode proxy credentials: %w", err)
 	}
 
 	return []archiveFile{
-		{proxy.CACertFile, ca.CertPEM()},
-		{proxy.CAKeyFile, keyPEM},
+		{proxy.CACertFile, ca.CertPEM},
+		{proxy.CAKeyFile, ca.KeyPEM},
 		{proxyCredentialsFile, credsJSON},
 	}, nil
 }

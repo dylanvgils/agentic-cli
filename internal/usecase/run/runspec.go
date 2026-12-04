@@ -128,11 +128,14 @@ func (s *Service) build(c runConfig) (sandbox.RunSpec, error) {
 
 	rs := newRunSpec(c, mounts, env)
 
-	// Only a proxy that decrypts, for credentials or path rules, needs the tool to trust its CA
+	// Only a proxy that decrypts, for credentials or path rules, needs a CA the tool trusts
 	spec := specFeatures(rs)
 	if (spec.CredentialInjection || spec.PathRules) && c.Runtime.Caps.CredentialsViaProxy {
 		if err := checkProxyTrust(c.Target, c.Image); err != nil {
 			return sandbox.RunSpec{}, err
+		}
+		if rs.Egress.CA, err = newProxyCA(rs); err != nil {
+			return sandbox.RunSpec{}, fmt.Errorf("issue proxy CA: %w", err)
 		}
 	}
 	return rs, nil
