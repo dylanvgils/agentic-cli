@@ -26,7 +26,10 @@ func TestStartProxy(t *testing.T) {
 		// Arrange
 		get := stubProxyDocker(t, client, "true")
 		stubDockerRunWithStdinCapture(t, client, nil)
-		rs := newProxyRun(t, sandbox.RunSpec{Credentials: testCredentials, Egress: sandbox.EgressPolicy{CA: testProxyCA}})
+		rs := newProxyRun(t, sandbox.RunSpec{
+			Credentials: testCredentials,
+			Egress:      sandbox.EgressPolicy{CA: testProxyCA},
+		})
 
 		// Act
 		handle, err := client.startProxy(newTestProxyHandle(t, client, rs), rs, nil)
@@ -123,7 +126,10 @@ func TestClient_createProxy(t *testing.T) {
 	t.Run("credentials add their files and an anonymous volume", func(t *testing.T) {
 		// Arrange
 		get := stubProxyDocker(t, client, "true")
-		rs := newProxyRun(t, sandbox.RunSpec{Credentials: testCredentials, Egress: sandbox.EgressPolicy{CA: testProxyCA}})
+		rs := newProxyRun(t, sandbox.RunSpec{
+			Credentials: testCredentials,
+			Egress:      sandbox.EgressPolicy{CA: testProxyCA},
+		})
 
 		// Act
 		_, err := client.createProxy(newTestProxyHandle(t, client, rs), rs)
@@ -143,7 +149,10 @@ func TestClient_createProxy(t *testing.T) {
 		// Arrange
 		get := stubProxyDocker(t, client, "true")
 		rules := []sandbox.AllowRule{{Host: "raw.example.test", Paths: []string{"/org/repo/**"}}}
-		rs := newProxyRun(t, sandbox.RunSpec{Egress: sandbox.EgressPolicy{Rules: rules, CA: testProxyCA}})
+		rs := newProxyRun(t, sandbox.RunSpec{Egress: sandbox.EgressPolicy{
+			Rules: rules,
+			CA:    testProxyCA,
+		}})
 
 		// Act
 		_, err := client.createProxy(newTestProxyHandle(t, client, rs), rs)
@@ -229,6 +238,20 @@ func TestNewProxyHandle(t *testing.T) {
 
 		// Assert
 		assert.ErrorIs(t, err, errNoHostUser)
+	})
+
+	t.Run("refuses a decrypting run without a CA", func(t *testing.T) {
+		// Arrange
+		rs := toolRun{RunSpec: sandbox.RunSpec{
+			User:        &testUser,
+			Credentials: testCredentials,
+		}}
+
+		// Act
+		_, err := client.newProxyHandle(rs)
+
+		// Assert
+		require.ErrorContains(t, err, "no proxy CA")
 	})
 
 	t.Run("logs to the run's proxy log", func(t *testing.T) {
@@ -318,7 +341,11 @@ func Test_proxyHandle_boot(t *testing.T) {
 	client := newTestClient()
 
 	stubProxyReadyTimeout(t, client)
-	rs := toolRun{RunSpec: sandbox.RunSpec{User: &testUser, Credentials: testCredentials, Egress: sandbox.EgressPolicy{CA: testProxyCA}}}
+	rs := toolRun{RunSpec: sandbox.RunSpec{
+		User:        &testUser,
+		Credentials: testCredentials,
+		Egress:      sandbox.EgressPolicy{CA: testProxyCA},
+	}}
 
 	t.Run("copies the run's CA and the credentials in before start, then connects to the egress network", func(t *testing.T) {
 		// Arrange
@@ -391,14 +418,6 @@ func Test_proxyHandle_boot(t *testing.T) {
 		// Assert
 		require.ErrorContains(t, err, "proxy exited on start")
 		assert.Nil(t, findCall(get(), "network", "connect"))
-	})
-
-	t.Run("a decrypting run without a CA is refused", func(t *testing.T) {
-		// Act
-		_, err := client.newProxyHandle(toolRun{RunSpec: sandbox.RunSpec{User: &testUser, Credentials: testCredentials}})
-
-		// Assert
-		require.ErrorContains(t, err, "no proxy CA")
 	})
 
 	t.Run("without credentials nothing is copied", func(t *testing.T) {
@@ -500,7 +519,7 @@ func Test_dryRunProxy(t *testing.T) {
 	})
 
 	// Assert
-	assert.Contains(t, toolArgs, "--env="+tools.ProxyCAEnvName+"=test-ca-cert")
+	assert.Contains(t, toolArgs, "--env="+tools.ProxyCAEnvName+"="+dryRunCAPlaceholder)
 	assert.Regexp(t, `--env=EXAMPLE_API_KEY=agentic-[0-9a-f]{24}`, strings.Join(toolArgs, " "))
 	assert.Contains(t, out, "--volume="+proxyRunMountDir)
 	assert.Contains(t, out, proxy.EnvClientNets+"="+dryRunClientNetsPlaceholder)

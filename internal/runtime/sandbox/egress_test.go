@@ -1,6 +1,7 @@
 package sandbox
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -23,6 +24,25 @@ func TestEgressMode_Enabled(t *testing.T) {
 
 			// Assert
 			assert.Equal(t, tc.want, result)
+		})
+	}
+}
+
+func TestProxyCA_String(t *testing.T) {
+	ca := ProxyCA{
+		CertPEM: []byte("test-ca-cert"),
+		KeyPEM:  []byte("test-ca-key"),
+	}
+
+	for _, format := range []string{"%v", "%s", "%+v", "%#v"} {
+		t.Run(format, func(t *testing.T) {
+			// Act
+			out := fmt.Sprintf(format, ca)
+
+			// Assert
+			assert.Contains(t, out, "test-ca-cert")
+			assert.Contains(t, out, "[redacted]")
+			assert.NotContains(t, out, "test-ca-key")
 		})
 	}
 }

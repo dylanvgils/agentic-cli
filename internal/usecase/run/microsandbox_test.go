@@ -449,6 +449,39 @@ func Test_dockerImages_ImageID(t *testing.T) {
 	}
 }
 
+func Test_proxyRoute(t *testing.T) {
+	published := docker.PublishedProxy{
+		Port:  "40000",
+		Token: "test-token",
+	}
+
+	for _, tc := range []struct {
+		name   string
+		ca     *sandbox.ProxyCA
+		wantCA []byte
+	}{
+		{
+			name:   "trusts the run's CA when the proxy decrypts",
+			ca:     &sandbox.ProxyCA{CertPEM: []byte("test-ca-cert")},
+			wantCA: []byte("test-ca-cert"),
+		},
+		{name: "no CA when it doesn't"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			rs := sandbox.RunSpec{Egress: sandbox.EgressPolicy{CA: tc.ca}}
+
+			// Act
+			route := proxyRoute(rs, published)
+
+			// Assert
+			assert.Equal(t, tc.wantCA, route.CAPEM)
+			assert.Equal(t, "40000", route.Port)
+			assert.Equal(t, "test-token", route.Token)
+		})
+	}
+}
+
 func Test_dockerdRefreshReason(t *testing.T) {
 	parent := &docker.ImageInfo{FullID: "sha256:new"}
 
