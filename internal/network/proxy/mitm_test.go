@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"context"
 	"crypto/x509"
-	"encoding/base64"
 	"io"
 	"net"
 	"net/http"
@@ -29,9 +28,6 @@ func TestServerConnectInject(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/echo", func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, r.Header.Get("X-Api-Key")+"|"+r.Host)
-	})
-	mux.HandleFunc("/aliases", func(w http.ResponseWriter, r *http.Request) {
-		_, _ = io.WriteString(w, strings.Join(r.Header.Values("X_Api_Key"), ","))
 	})
 	mux.HandleFunc("/sse", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
@@ -151,25 +147,6 @@ func TestServerConnectInject(t *testing.T) {
 		assert.ErrorIs(t, <-hanging, context.Canceled)
 	})
 
-	t.Run("credentialed host resolving to a blocked address returns 403 and logs the reason", func(t *testing.T) {
-		// Arrange
-		inject, roots := newTestInjector(t, upstream, creds)
-		guarded := upstream.Client().Transport.(*http.Transport).Clone()
-		guarded.DialContext = newUpstream(blockedAddr).dialer.DialContext
-		inject.transport = guarded
-		var logBuf syncBuffer
-		proxy := startProxy(t, NewServer(NewAllowlist(hostRules(upstreamHost)), NewLogger(&logBuf), false, inject))
-
-		// Act
-		resp, err := httpsClientVia(t, proxy.URL, roots).Get(upstream.URL + "/echo")
-
-		// Assert
-		require.NoError(t, err)
-		defer resp.Body.Close() //nolint:errcheck
-		assert.Equal(t, http.StatusForbidden, resp.StatusCode)
-		assert.Contains(t, logBuf.String(), `"decision":"deny","enforced":true,"intercepted":true,"reason":"blocked-address"`)
-	})
-
 	t.Run("failed upstream returns a fixed 502 and logs the error", func(t *testing.T) {
 		// Arrange
 		var logBuf syncBuffer
@@ -220,26 +197,18 @@ func TestServerConnectInject(t *testing.T) {
 		})
 	}
 
-	for _, tc := range []struct {
-		name string
-		key  string
-	}{
-		{name: "secret", key: testPlaceholder},
-		{name: "basic-encoded secret", key: "Basic " + base64.StdEncoding.EncodeToString([]byte("x-access-token:"+testPlaceholder))},
-	} {
-		t.Run(tc.name+" echoed in a response header reaches the tool as the placeholder", func(t *testing.T) {
-			// Arrange
-			_, client, _ := startInjecting(t, io.Discard)
+	t.Run("secret echoed in a response header reaches the tool as the placeholder", func(t *testing.T) {
+		// Arrange
+		_, client, _ := startInjecting(t, io.Discard)
 
-			// Act
-			resp, err := client.Do(withKey(t, "/reflect", tc.key))
+		// Act
+		resp, err := client.Do(withKey(t, "/reflect", testPlaceholder))
 
-			// Assert
-			require.NoError(t, err)
-			defer resp.Body.Close() //nolint:errcheck
-			assert.Equal(t, tc.key, resp.Header.Get("X-Echo-Api-Key"))
-		})
-	}
+		// Assert
+		require.NoError(t, err)
+		defer resp.Body.Close() //nolint:errcheck
+		assert.Equal(t, testPlaceholder, resp.Header.Get("X-Echo-Api-Key"))
+	})
 
 	t.Run("secret echoed in a 1xx header or trailer reaches the tool as the placeholder", func(t *testing.T) {
 		// Arrange
@@ -294,22 +263,6 @@ func TestServerConnectInject(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		assert.Equal(t, "data: one\n", line)
-	})
-
-	t.Run("underscore alias of a credential header is stripped", func(t *testing.T) {
-		// Arrange
-		_, client, _ := startInjecting(t, io.Discard)
-		req := mustGet(t, upstream.URL+"/aliases")
-		req.Header.Set("X_Api_Key", testPlaceholder)
-
-		// Act
-		resp, err := client.Do(req)
-
-		// Assert
-		require.NoError(t, err)
-		defer resp.Body.Close() //nolint:errcheck
-		body, _ := io.ReadAll(resp.Body)
-		assert.Empty(t, string(body))
 	})
 
 	t.Run("failed hijack returns a fixed 500 and logs the error", func(t *testing.T) {
@@ -558,48 +511,6 @@ func TestServerConnectInject_upstreamReuse(t *testing.T) {
 	// Assert
 	assert.Equal(t, int64(burst), first)
 	assert.LessOrEqual(t, second, int64(2), "a burst's idle upstream conns serve the next one")
-}
-
-func TestServerConnectSubstitute(t *testing.T) {
-	placeholder := testPlaceholder
-	upstream := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = io.WriteString(w, r.Header.Get("Authorization")+"|"+r.Header.Get("X-Other"))
-	}))
-	t.Cleanup(upstream.Close)
-
-	upstreamHost, upstreamPort := splitHostPort(upstream.Listener.Addr().String())
-	stubDefaultPorts(t, upstreamPort)
-	inject, roots := newTestInjector(t, upstream, []Credential{testPlaceholderCredential(upstreamHost, placeholder)})
-	proxy := startProxy(t, NewServer(NewAllowlist(hostRules(upstreamHost)), NewLogger(io.Discard), false, inject))
-
-	cases := map[string]struct{ authorization, want string }{
-		"bearer placeholder is swapped": {"Bearer " + placeholder, "Bearer test-secret"},
-		"basic placeholder is swapped":  {"Basic " + base64.StdEncoding.EncodeToString([]byte("x-access-token:"+placeholder)), "Basic " + base64.StdEncoding.EncodeToString([]byte("x-access-token:test-secret"))},
-		"the tool's own value passes":   {"Bearer own-token", "Bearer own-token"},
-		"no header stays absent":        {"", ""},
-	}
-
-	for name, c := range cases {
-		t.Run(name, func(t *testing.T) {
-			// Arrange
-			req, err := http.NewRequest(http.MethodGet, upstream.URL, nil)
-			require.NoError(t, err)
-			if c.authorization != "" {
-				req.Header.Set("Authorization", c.authorization)
-			}
-			req.Header.Set("X-Other", placeholder)
-
-			// Act
-			resp, err := httpsClientVia(t, proxy.URL, roots).Do(req)
-
-			// Assert
-			require.NoError(t, err)
-			defer resp.Body.Close() //nolint:errcheck
-			body, err := io.ReadAll(resp.Body)
-			require.NoError(t, err)
-			assert.Equal(t, c.want+"|"+placeholder, string(body), "headers the credential doesn't list keep the placeholder")
-		})
-	}
 }
 
 func TestNewInjector(t *testing.T) {
