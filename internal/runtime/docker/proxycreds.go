@@ -3,7 +3,6 @@ package docker
 import (
 	"archive/tar"
 	"bytes"
-	"encoding/json"
 	"fmt"
 	"path"
 	"time"
@@ -50,7 +49,7 @@ func credentialArchive(ca sandbox.ProxyCA, creds []proxy.Credential, owner platf
 
 // credentialFiles returns ca, its key and creds as proxy files.
 func credentialFiles(ca sandbox.ProxyCA, creds []proxy.Credential) ([]archiveFile, error) {
-	credsJSON, err := json.Marshal(creds)
+	credsJSON, err := proxy.MarshalCredentials(creds)
 	if err != nil {
 		return nil, fmt.Errorf("encode proxy credentials: %w", err)
 	}

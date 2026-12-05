@@ -80,19 +80,34 @@ func TestString_Reveal(t *testing.T) {
 	assert.Equal(t, "test-secret", result)
 }
 
-func TestString_json(t *testing.T) {
+func TestString_MarshalJSON(t *testing.T) {
 	type holder struct {
 		Secret String `json:"secret"`
 	}
 
-	// Act
-	data, err := json.Marshal(holder{Secret: "test-secret"})
-	require.NoError(t, err)
-	var decoded holder
-	err = json.Unmarshal(data, &decoded)
+	for _, tc := range []struct {
+		name  string
+		value String
+		want  string
+	}{
+		{
+			name:  "set value is redacted",
+			value: "test-secret",
+			want:  `{"secret":"[redacted]"}`,
+		},
+		{
+			name:  "empty value stays empty",
+			value: "",
+			want:  `{"secret":""}`,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			data, err := json.Marshal(holder{Secret: tc.value})
 
-	// Assert
-	require.NoError(t, err)
-	assert.JSONEq(t, `{"secret":"test-secret"}`, string(data))
-	assert.Equal(t, String("test-secret"), decoded.Secret)
+			// Assert
+			require.NoError(t, err)
+			assert.JSONEq(t, tc.want, string(data))
+		})
+	}
 }

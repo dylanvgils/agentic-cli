@@ -29,10 +29,18 @@ var reservedHeaders = []string{
 
 // Credential is a secret for HTTPS requests to Hosts: the proxy swaps Placeholder for Secret in the tool's own Headers.
 type Credential struct {
-	Hosts       []string      `json:"hosts"` // exact hostnames or IPs; wildcards are rejected
-	Headers     []string      `json:"headers"`
-	Placeholder string        `json:"placeholder"`
-	Secret      redact.String `json:"secret"`
+	Hosts       []string // exact hostnames or IPs; wildcards are rejected
+	Headers     []string
+	Placeholder string
+	Secret      redact.String
+}
+
+// credentialFile is a Credential as the credentials file holds it, with the secret in plain text.
+type credentialFile struct {
+	Hosts       []string `json:"hosts"`
+	Headers     []string `json:"headers"`
+	Placeholder string   `json:"placeholder"`
+	Secret      string   `json:"secret"`
 }
 
 // CredentialHosts returns every host in creds, normalized and without duplicates.
@@ -49,6 +57,20 @@ func CredentialHosts(creds []Credential) []string {
 	return hosts
 }
 
+// MarshalCredentials encodes creds as the credentials file LoadCredentials reads, secrets included.
+func MarshalCredentials(creds []Credential) ([]byte, error) {
+	entries := make([]credentialFile, 0, len(creds))
+	for _, cred := range creds {
+		entries = append(entries, credentialFile{
+			Hosts:       cred.Hosts,
+			Headers:     cred.Headers,
+			Placeholder: cred.Placeholder,
+			Secret:      cred.Secret.Reveal(),
+		})
+	}
+	return json.Marshal(entries)
+}
+
 // LoadCredentials reads the host-written JSON credential list, rejecting invalid entries and hosts listed twice.
 func LoadCredentials(path string) ([]Credential, error) {
 	data, err := os.ReadFile(path)
@@ -56,9 +78,19 @@ func LoadCredentials(path string) ([]Credential, error) {
 		return nil, fmt.Errorf("read proxy credentials: %w", err)
 	}
 
-	var creds []Credential
-	if err := json.Unmarshal(data, &creds); err != nil {
+	var entries []credentialFile
+	if err := json.Unmarshal(data, &entries); err != nil {
 		return nil, fmt.Errorf("parse proxy credentials %q: %w", path, err)
+	}
+
+	creds := make([]Credential, 0, len(entries))
+	for _, entry := range entries {
+		creds = append(creds, Credential{
+			Hosts:       entry.Hosts,
+			Headers:     entry.Headers,
+			Placeholder: entry.Placeholder,
+			Secret:      redact.String(entry.Secret),
+		})
 	}
 
 	if err := ValidateCredentials(creds); err != nil {

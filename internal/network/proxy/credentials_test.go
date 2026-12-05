@@ -143,6 +143,21 @@ func TestValidateCredentials(t *testing.T) {
 	})
 }
 
+func TestMarshalCredentials(t *testing.T) {
+	// Arrange
+	cred := testPlaceholderCredential("api.example.test", "agentic-0123456789abcdef")
+
+	// Act
+	data, err := MarshalCredentials([]Credential{cred})
+	require.NoError(t, err)
+	loaded, err := LoadCredentials(writeTestFile(t, "creds.json", string(data)))
+
+	// Assert
+	require.NoError(t, err)
+	assert.Equal(t, []Credential{cred}, loaded)
+	assert.Contains(t, string(data), `"secret":"test-secret"`)
+}
+
 func TestCredential_redactsSecret(t *testing.T) {
 	cred := testPlaceholderCredential("api.example.test", "agentic-0123456789abcdef")
 
@@ -163,6 +178,14 @@ func TestCredential_redactsSecret(t *testing.T) {
 			print: func() string {
 				var buf bytes.Buffer
 				slog.New(slog.NewTextHandler(&buf, nil)).Info("credential", "credential", cred)
+				return buf.String()
+			},
+		},
+		{
+			name: "slog json attr",
+			print: func() string {
+				var buf bytes.Buffer
+				slog.New(slog.NewJSONHandler(&buf, nil)).Info("credential", "credential", cred)
 				return buf.String()
 			},
 		},

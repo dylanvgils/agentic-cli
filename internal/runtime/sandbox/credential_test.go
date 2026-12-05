@@ -48,6 +48,14 @@ func TestCredential_redactsSecret(t *testing.T) {
 				return buf.String()
 			},
 		},
+		{
+			name: "slog json attr",
+			print: func() string {
+				var buf bytes.Buffer
+				slog.New(slog.NewJSONHandler(&buf, nil)).Info("credential", "credential", cred)
+				return buf.String()
+			},
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
