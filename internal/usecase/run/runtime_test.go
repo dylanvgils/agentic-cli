@@ -11,7 +11,9 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox/microsandboxtest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -22,7 +24,7 @@ func TestService_Apply(t *testing.T) {
 		// Arrange
 		var ranSpec sandbox.RunSpec
 		var dirDuringRun bool
-		d := &fakeDocker{startSidecars: func(rs sandbox.RunSpec, _ string) (docker.Sidecars, error) {
+		d := &dockertest.Fake{StartSidecarsFn: func(rs sandbox.RunSpec, _ string) (docker.Sidecars, error) {
 			ranSpec = rs
 			_, err := os.Stat(sandbox.RunTempDir(rs.RunID))
 			dirDuringRun = err == nil
@@ -48,7 +50,7 @@ func TestService_Apply(t *testing.T) {
 		// Arrange
 		l := &fakeCommandLog{}
 		closedDuringRun := -1
-		d := &fakeDocker{startSidecars: func(sandbox.RunSpec, string) (docker.Sidecars, error) {
+		d := &dockertest.Fake{StartSidecarsFn: func(sandbox.RunSpec, string) (docker.Sidecars, error) {
 			closedDuringRun = l.closed
 			return docker.Sidecars{}, nil
 		}}
@@ -70,7 +72,7 @@ func TestService_Apply(t *testing.T) {
 	t.Run("a failed build ends the run", func(t *testing.T) {
 		// Arrange
 		w := &fakeWatchdog{}
-		svc := New(&fakeDocker{}, nil, &fakeToolUpdates{}, &fakeSidecarImages{}, w, &fakeCommandLog{}, nil)
+		svc := New(&dockertest.Fake{}, nil, &fakeToolUpdates{}, &fakeSidecarImages{}, w, &fakeCommandLog{}, nil)
 		c := newTestRunConfig(t)
 		c.Env = []string{"TOOL_HOME=nope"}
 		plan := newPlan(t, svc, c)
@@ -86,10 +88,10 @@ func TestService_Apply(t *testing.T) {
 
 	t.Run("a spec relying on a feature the runtime lacks never reaches it and ends the run", func(t *testing.T) {
 		// Arrange
-		m := &fakeMicrosandbox{}
+		m := &microsandboxtest.Fake{}
 		ran := stubRunImage(m)
 		w := &fakeWatchdog{}
-		svc := New(&fakeDocker{inspectImage: inspectImageID()}, m, &fakeToolUpdates{}, &fakeSidecarImages{}, w, &fakeCommandLog{}, nil)
+		svc := New(&dockertest.Fake{InspectImageFn: inspectImageID()}, m, &fakeToolUpdates{}, &fakeSidecarImages{}, w, &fakeCommandLog{}, nil)
 		c := newTestRunConfig(t)
 		c.Runtime.Name = sandbox.RuntimeMicrosandbox
 		c.Egress.Mode = sandbox.EgressMonitor
@@ -110,7 +112,7 @@ func TestService_DryRun(t *testing.T) {
 	t.Run("prints the unwatched run's spec through its runner without a log, then ends the run", func(t *testing.T) {
 		// Arrange
 		var printed sandbox.RunSpec
-		d := &fakeDocker{dryRun: func(rs sandbox.RunSpec, _ string) error {
+		d := &dockertest.Fake{DryRunFn: func(rs sandbox.RunSpec, _ string) error {
 			printed = rs
 			return nil
 		}}
@@ -134,11 +136,11 @@ func TestService_DryRun(t *testing.T) {
 
 	t.Run("a spec relying on a feature the runtime lacks is refused", func(t *testing.T) {
 		// Arrange
-		m := &fakeMicrosandbox{dryRun: func(sandbox.RunSpec) error {
+		m := &microsandboxtest.Fake{DryRunFn: func(sandbox.RunSpec) error {
 			t.Fatal("printed the spec")
 			return nil
 		}}
-		svc := newTestService(&fakeDocker{}, m)
+		svc := newTestService(&dockertest.Fake{}, m)
 		c := newTestRunConfig(t)
 		c.Runtime.Name = sandbox.RuntimeMicrosandbox
 		c.Egress.Mode = sandbox.EgressMonitor
@@ -153,7 +155,7 @@ func TestService_DryRun(t *testing.T) {
 }
 
 func TestService_Capabilities(t *testing.T) {
-	svc := newTestService(&fakeDocker{}, &fakeMicrosandbox{})
+	svc := newTestService(&dockertest.Fake{}, &microsandboxtest.Fake{})
 
 	t.Run("uses the runtime and backend rc picks", func(t *testing.T) {
 		// Arrange
@@ -183,7 +185,7 @@ func TestService_Capabilities(t *testing.T) {
 }
 
 func Test_Service_runner(t *testing.T) {
-	svc := newTestService(&fakeDocker{}, &fakeMicrosandbox{})
+	svc := newTestService(&dockertest.Fake{}, &microsandboxtest.Fake{})
 
 	t.Run("docker and the empty runtime get the docker runner", func(t *testing.T) {
 		// Act
@@ -241,13 +243,13 @@ func Test_Service_checkRuntime(t *testing.T) {
 		req.Flags.Runtime = sandbox.RuntimeMicrosandbox
 		req.Flags.Proxy.MonitorFlag = true
 		checked := false
-		m := &fakeMicrosandbox{available: func() error {
+		m := &microsandboxtest.Fake{AvailableFn: func() error {
 			checked = true
 			return nil
 		}}
 
 		// Act
-		_, err := newTestService(&fakeDocker{}, m).checkRuntime(req, chooseRuntime(req.Flags, req.Project.Config))
+		_, err := newTestService(&dockertest.Fake{}, m).checkRuntime(req, chooseRuntime(req.Flags, req.Project.Config))
 
 		// Assert
 		require.ErrorContains(t, err, "does not support proxy monitor mode (--proxy-monitor)")
@@ -260,7 +262,7 @@ func Test_Service_checkRuntime(t *testing.T) {
 		req.Flags.Runtime = "podman"
 
 		// Act
-		_, err := newTestService(&fakeDocker{}, nil).checkRuntime(req, chooseRuntime(req.Flags, req.Project.Config))
+		_, err := newTestService(&dockertest.Fake{}, nil).checkRuntime(req, chooseRuntime(req.Flags, req.Project.Config))
 
 		// Assert
 		assert.ErrorContains(t, err, `unknown runtime "podman"`)
@@ -275,7 +277,7 @@ func Test_Service_checkRuntime(t *testing.T) {
 		req.Flags.Proxy.Integrations = []string{"maven"}
 
 		// Act
-		_, err := newTestService(&fakeDocker{}, &fakeMicrosandbox{}).checkRuntime(req, chooseRuntime(req.Flags, req.Project.Config))
+		_, err := newTestService(&dockertest.Fake{}, &microsandboxtest.Fake{}).checkRuntime(req, chooseRuntime(req.Flags, req.Project.Config))
 
 		// Assert
 		require.NoError(t, err)
@@ -286,10 +288,10 @@ func Test_Service_checkRuntime(t *testing.T) {
 		// Arrange
 		req := newResolveRequest(t)
 		req.Flags.Runtime = sandbox.RuntimeMicrosandbox
-		m := &fakeMicrosandbox{available: func() error { return errors.New("msb not found on PATH") }}
+		m := &microsandboxtest.Fake{AvailableFn: func() error { return errors.New("msb not found on PATH") }}
 
 		// Act
-		_, err := newTestService(&fakeDocker{}, m).checkRuntime(req, chooseRuntime(req.Flags, req.Project.Config))
+		_, err := newTestService(&dockertest.Fake{}, m).checkRuntime(req, chooseRuntime(req.Flags, req.Project.Config))
 
 		// Assert
 		assert.EqualError(t, err, "msb not found on PATH")
@@ -326,11 +328,11 @@ func Test_Service_Teardown(t *testing.T) {
 			stubRunTempDir(t)
 			var dockerHome string
 			var dockerID, msbID sandbox.RunID
-			d := &fakeDocker{teardown: func(toolHome string, got sandbox.RunID) error {
+			d := &dockertest.Fake{TeardownFn: func(toolHome string, got sandbox.RunID) error {
 				dockerHome, dockerID = toolHome, got
 				return nil
 			}}
-			m := &fakeMicrosandbox{teardown: func(got sandbox.RunID) error {
+			m := &microsandboxtest.Fake{TeardownFn: func(got sandbox.RunID) error {
 				msbID = got
 				return nil
 			}}
@@ -359,8 +361,8 @@ func Test_Service_Teardown(t *testing.T) {
 
 	t.Run("microsandbox joins both errors", func(t *testing.T) {
 		// Arrange
-		d := &fakeDocker{teardown: func(string, sandbox.RunID) error { return errors.New("stub: docker failed") }}
-		m := &fakeMicrosandbox{teardown: func(sandbox.RunID) error { return errors.New("stub: msb failed") }}
+		d := &dockertest.Fake{TeardownFn: func(string, sandbox.RunID) error { return errors.New("stub: docker failed") }}
+		m := &microsandboxtest.Fake{TeardownFn: func(sandbox.RunID) error { return errors.New("stub: msb failed") }}
 		run := sandbox.RunRef{
 			ID:       testRunID,
 			Runtime:  sandbox.RuntimeMicrosandbox,
@@ -382,11 +384,11 @@ func Test_Service_Teardown(t *testing.T) {
 		require.NoError(t, tools.Configs["claude"].Runtime.Setup(toolHome))
 		c := newTestRunConfig(t)
 		c.Homes.Tool = toolHome
-		mountSpec, err := newTestService(&fakeDocker{}, nil).prepareInstructions(c, testRunID, "generated block")
+		mountSpec, err := newTestService(&dockertest.Fake{}, nil).prepareInstructions(c, testRunID, "generated block")
 		require.NoError(t, err)
 		snapshotPath := parseMounts(t, "", mountSpec)[0].Source
 		var snapshotAtTeardown bool
-		d := &fakeDocker{teardown: func(string, sandbox.RunID) error {
+		d := &dockertest.Fake{TeardownFn: func(string, sandbox.RunID) error {
 			_, statErr := os.Stat(snapshotPath)
 			snapshotAtTeardown = statErr == nil
 			return nil
@@ -419,7 +421,7 @@ func Test_Service_startRun(t *testing.T) {
 			_, err := os.Stat(sandbox.RunTempDir(run.ID))
 			dirAtSpawn = err == nil
 		}}
-		svc := New(&fakeDocker{}, nil, &fakeToolUpdates{}, &fakeSidecarImages{}, w, &fakeCommandLog{}, nil)
+		svc := New(&dockertest.Fake{}, nil, &fakeToolUpdates{}, &fakeSidecarImages{}, w, &fakeCommandLog{}, nil)
 
 		// Act
 		run, err := svc.startRun(c, true)
@@ -441,7 +443,7 @@ func Test_Service_startRun(t *testing.T) {
 		// Arrange
 		t.Setenv("TMPDIR", t.TempDir())
 		w := &fakeWatchdog{}
-		svc := New(&fakeDocker{}, nil, &fakeToolUpdates{}, &fakeSidecarImages{}, w, &fakeCommandLog{}, nil)
+		svc := New(&dockertest.Fake{}, nil, &fakeToolUpdates{}, &fakeSidecarImages{}, w, &fakeCommandLog{}, nil)
 
 		// Act
 		run, err := svc.startRun(newTestRunConfig(t), false)
@@ -457,7 +459,7 @@ func Test_Service_startRun(t *testing.T) {
 		errOut := iostreamstest.StubErr(t)
 		t.Setenv("TMPDIR", t.TempDir())
 		w := &fakeWatchdog{err: errors.New("stub: spawn failed")}
-		svc := New(&fakeDocker{}, nil, &fakeToolUpdates{}, &fakeSidecarImages{}, w, &fakeCommandLog{}, nil)
+		svc := New(&dockertest.Fake{}, nil, &fakeToolUpdates{}, &fakeSidecarImages{}, w, &fakeCommandLog{}, nil)
 
 		// Act
 		run, err := svc.startRun(newTestRunConfig(t), true)

@@ -77,7 +77,7 @@ func Test_sweepRuns(t *testing.T) {
 
 	t.Run("sweeps run dirs left behind by crashed runs", func(t *testing.T) {
 		// Arrange
-		stubDindRunDirGrace(t, client, time.Minute)
+		stubTiming(t, client, func(tm *timing) { tm.dindRunDirGrace = time.Minute })
 		stubDaemon(t, client, &fakeDaemon{})
 		toolHome := t.TempDir()
 		stale := makeDindRunDir(t, toolHome, string(testRunID), time.Hour)
@@ -220,7 +220,7 @@ func Test_sweepableResources(t *testing.T) {
 func Test_sweepDindRunDirs(t *testing.T) {
 	client := newTestClient()
 
-	stubDindRunDirGrace(t, client, time.Minute)
+	stubTiming(t, client, func(tm *timing) { tm.dindRunDirGrace = time.Minute })
 
 	t.Run("tears down the runs of stale dirs and keeps live runs' dirs", func(t *testing.T) {
 		// Arrange

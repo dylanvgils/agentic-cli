@@ -5,6 +5,8 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox/microsandboxtest"
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 )
@@ -25,7 +27,7 @@ func Test_builtToolNamesFunc(t *testing.T) {
 	} {
 		t.Run(tc.name+" suggests nothing", func(t *testing.T) {
 			// Arrange
-			stubInspectImage(t, tc.info, tc.inspect)
+			stubDocker(t, &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(tc.info, tc.inspect)})
 
 			// Act
 			names, directive := builtToolNamesFunc(&cobra.Command{}, tc.args, "")
@@ -39,7 +41,7 @@ func Test_builtToolNamesFunc(t *testing.T) {
 	t.Run("some built", func(t *testing.T) {
 		// Arrange
 		t.Chdir(t.TempDir())
-		stubDocker(t, &fakeDocker{inspectImage: func(name string) (*docker.ImageInfo, error) {
+		stubDocker(t, &dockertest.Fake{InspectImageFn: func(name string) (*docker.ImageInfo, error) {
 			if name == "agentic-claude" {
 				return &docker.ImageInfo{Image: name, ID: "abc"}, nil
 			}
@@ -58,9 +60,9 @@ func Test_builtToolNamesFunc(t *testing.T) {
 func Test_namespacesFunc(t *testing.T) {
 	t.Run("returns the images' namespaces", func(t *testing.T) {
 		// Arrange
-		stubListAllImages(t, func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+		stubDocker(t, &dockertest.Fake{ListAllImagesFn: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
 			return []*docker.ImageInfo{{Image: "myproject-claude", Namespace: "myproject", Tool: "claude"}}, nil
-		})
+		}})
 
 		// Act
 		names, directive := namespacesFunc(nil, nil, "")
@@ -72,9 +74,9 @@ func Test_namespacesFunc(t *testing.T) {
 
 	t.Run("list error returns empty", func(t *testing.T) {
 		// Arrange
-		stubListAllImages(t, func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+		stubDocker(t, &dockertest.Fake{ListAllImagesFn: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
 			return nil, assert.AnError
-		})
+		}})
 
 		// Act
 		names, directive := namespacesFunc(nil, nil, "")
@@ -86,12 +88,12 @@ func Test_namespacesFunc(t *testing.T) {
 }
 
 func Test_volumeNamesFunc(t *testing.T) {
-	stubMicrosandbox(t, &fakeMicrosandbox{})
+	stubMicrosandbox(t, &microsandboxtest.Fake{})
 
 	t.Run("adds msb volume names once", func(t *testing.T) {
 		// Arrange
-		stubListVolumeNames(t, func() ([]string, error) { return []string{"maven"}, nil })
-		stubMicrosandbox(t, &fakeMicrosandbox{listVolumeNames: func() ([]string, error) { return []string{"maven", "npm"}, nil }})
+		stubDocker(t, &dockertest.Fake{ListVolumeNamesFn: func() ([]string, error) { return []string{"maven"}, nil }})
+		stubMicrosandbox(t, &microsandboxtest.Fake{ListVolumeNamesFn: func() ([]string, error) { return []string{"maven", "npm"}, nil }})
 
 		// Act
 		names, directive := volumeNamesFunc(&cobra.Command{}, nil, "")
@@ -103,7 +105,7 @@ func Test_volumeNamesFunc(t *testing.T) {
 
 	t.Run("arg already provided returns empty", func(t *testing.T) {
 		// Arrange
-		stubListVolumeNames(t, func() ([]string, error) { return []string{"maven"}, nil })
+		stubDocker(t, &dockertest.Fake{ListVolumeNamesFn: func() ([]string, error) { return []string{"maven"}, nil }})
 
 		// Act
 		names, directive := volumeNamesFunc(&cobra.Command{}, []string{"maven"}, "")
@@ -115,7 +117,7 @@ func Test_volumeNamesFunc(t *testing.T) {
 
 	t.Run("list error returns empty", func(t *testing.T) {
 		// Arrange
-		stubListVolumeNames(t, func() ([]string, error) { return nil, assert.AnError })
+		stubDocker(t, &dockertest.Fake{ListVolumeNamesFn: func() ([]string, error) { return nil, assert.AnError }})
 
 		// Act
 		names, directive := volumeNamesFunc(&cobra.Command{}, nil, "")
@@ -129,7 +131,7 @@ func Test_volumeNamesFunc(t *testing.T) {
 func Test_dockerContextsFunc(t *testing.T) {
 	t.Run("returns context names", func(t *testing.T) {
 		// Arrange
-		stubDocker(t, &fakeDocker{listContexts: func() ([]string, error) { return []string{"default", "prod"}, nil }})
+		stubDocker(t, &dockertest.Fake{ListContextsFn: func() ([]string, error) { return []string{"default", "prod"}, nil }})
 
 		// Act
 		names, directive := dockerContextsFunc(&cobra.Command{}, nil, "")
@@ -141,7 +143,7 @@ func Test_dockerContextsFunc(t *testing.T) {
 
 	t.Run("list error returns empty", func(t *testing.T) {
 		// Arrange
-		stubDocker(t, &fakeDocker{listContexts: func() ([]string, error) { return nil, assert.AnError }})
+		stubDocker(t, &dockertest.Fake{ListContextsFn: func() ([]string, error) { return nil, assert.AnError }})
 
 		// Act
 		names, directive := dockerContextsFunc(&cobra.Command{}, nil, "")

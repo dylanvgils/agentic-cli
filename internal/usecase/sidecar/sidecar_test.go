@@ -9,6 +9,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/infra/buildinfo"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -43,7 +44,7 @@ func TestEnsure(t *testing.T) {
 		// Arrange
 		iostreamstest.StubErr(t)
 		fake, built := recordBuilds()
-		fake.buildProxyImage = func(string, string, string, tools.BuildOptions) error { return fmt.Errorf("proxy build failed") }
+		fake.BuildProxyImageFn = func(string, string, string, tools.BuildOptions) error { return fmt.Errorf("proxy build failed") }
 
 		// Act
 		err := New(fake).Ensure(true, true, "")
@@ -61,12 +62,12 @@ func TestBuildProxy(t *testing.T) {
 		var image, version string
 		var opts tools.BuildOptions
 		pruned := false
-		svc := New(&fakeDocker{
-			buildProxyImage: func(i, v, _ string, o tools.BuildOptions) error {
+		svc := New(&dockertest.Fake{
+			BuildProxyImageFn: func(i, v, _ string, o tools.BuildOptions) error {
 				image, version, opts = i, v, o
 				return nil
 			},
-			pruneImages: func() (string, error) { pruned = true; return "", nil },
+			PruneImagesFn: func() (string, error) { pruned = true; return "", nil },
 		})
 
 		// Act
@@ -83,9 +84,9 @@ func TestBuildProxy(t *testing.T) {
 	t.Run("build error is returned without pruning", func(t *testing.T) {
 		// Arrange
 		pruned := false
-		svc := New(&fakeDocker{
-			buildProxyImage: func(string, string, string, tools.BuildOptions) error { return fmt.Errorf("build failed") },
-			pruneImages:     func() (string, error) { pruned = true; return "", nil },
+		svc := New(&dockertest.Fake{
+			BuildProxyImageFn: func(string, string, string, tools.BuildOptions) error { return fmt.Errorf("build failed") },
+			PruneImagesFn:     func() (string, error) { pruned = true; return "", nil },
 		})
 
 		// Act
@@ -104,13 +105,13 @@ func Test_ensureProxy(t *testing.T) {
 		var built string
 		var registry string
 		pruned := false
-		svc := New(&fakeDocker{
-			buildProxyImage: func(image, _, _ string, opts tools.BuildOptions) error {
+		svc := New(&dockertest.Fake{
+			BuildProxyImageFn: func(image, _, _ string, opts tools.BuildOptions) error {
 				built = image
 				registry = opts.Registry
 				return nil
 			},
-			pruneImages: func() (string, error) { pruned = true; return "", nil },
+			PruneImagesFn: func() (string, error) { pruned = true; return "", nil },
 		})
 
 		// Act
@@ -126,9 +127,9 @@ func Test_ensureProxy(t *testing.T) {
 	t.Run("skips build when image already exists at current version", func(t *testing.T) {
 		// Arrange
 		built := false
-		svc := New(&fakeDocker{
-			inspectImage: inspectReturns(&docker.ImageInfo{Image: tools.ProxyImage, CLIVersion: buildinfo.Version}, nil),
-			buildProxyImage: func(string, string, string, tools.BuildOptions) error {
+		svc := New(&dockertest.Fake{
+			InspectImageFn: dockertest.InspectReturns(&docker.ImageInfo{Image: tools.ProxyImage, CLIVersion: buildinfo.Version}, nil),
+			BuildProxyImageFn: func(string, string, string, tools.BuildOptions) error {
 				built = true
 				return nil
 			},
@@ -172,7 +173,7 @@ func Test_ensureDind(t *testing.T) {
 			// Arrange
 			logBuf := iostreamstest.StubErr(t)
 			fake, built := recordBuilds()
-			fake.inspectImage = inspectReturns(tc.info, nil)
+			fake.InspectImageFn = dockertest.InspectReturns(tc.info, nil)
 
 			// Act
 			err := New(fake).ensureDind("")
@@ -187,9 +188,9 @@ func Test_ensureDind(t *testing.T) {
 	t.Run("failed refresh of an existing image only warns", func(t *testing.T) {
 		// Arrange
 		logBuf := iostreamstest.StubErr(t)
-		svc := New(&fakeDocker{
-			inspectImage:   inspectReturns(&docker.ImageInfo{CLIVersion: "older", Built: fresh}, nil),
-			buildDindImage: func(string, tools.BuildOptions) error { return fmt.Errorf("offline") },
+		svc := New(&dockertest.Fake{
+			InspectImageFn:   dockertest.InspectReturns(&docker.ImageInfo{CLIVersion: "older", Built: fresh}, nil),
+			BuildDindImageFn: func(string, tools.BuildOptions) error { return fmt.Errorf("offline") },
 		})
 
 		// Act
@@ -203,7 +204,7 @@ func Test_ensureDind(t *testing.T) {
 	t.Run("failed build of a missing image errors", func(t *testing.T) {
 		// Arrange
 		iostreamstest.StubErr(t)
-		svc := New(&fakeDocker{buildDindImage: func(string, tools.BuildOptions) error { return fmt.Errorf("offline") }})
+		svc := New(&dockertest.Fake{BuildDindImageFn: func(string, tools.BuildOptions) error { return fmt.Errorf("offline") }})
 
 		// Act
 		err := svc.ensureDind("")

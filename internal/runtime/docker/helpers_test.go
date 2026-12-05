@@ -241,9 +241,12 @@ func stubRunInteractiveCapture(t *testing.T, client *Client) func() (args []stri
 	return func() ([]string, string) { return capturedArgs, content }
 }
 
-// hasArg reports whether args contains exactly value.
-func hasArg(args []string, value string) bool {
-	return slices.Contains(args, value)
+// stubTiming applies set to client's timing for the duration of the test.
+func stubTiming(t *testing.T, client *Client, set func(*timing)) {
+	t.Helper()
+	orig := client.timing
+	set(&client.timing)
+	t.Cleanup(func() { client.timing = orig })
 }
 
 // hasArgWithPrefix reports whether any arg in args starts with prefix.
@@ -254,22 +257,6 @@ func hasArgWithPrefix(args []string, prefix string) bool {
 		}
 	}
 	return false
-}
-
-// stubDindReadyTimeout shortens the sidecar readiness wait so failure paths finish quickly.
-func stubDindReadyTimeout(t *testing.T, client *Client) {
-	t.Helper()
-	orig := client.timing
-	client.timing.dindReadyTimeout, client.timing.dindPollInterval = 0, 0
-	t.Cleanup(func() { client.timing = orig })
-}
-
-// stubDindReadyTimeoutLong makes the readiness wait long enough that only a fail-fast path ends it.
-func stubDindReadyTimeoutLong(t *testing.T, client *Client) {
-	t.Helper()
-	orig := client.timing
-	client.timing.dindReadyTimeout = time.Hour
-	t.Cleanup(func() { client.timing = orig })
 }
 
 // stubDindProbe stubs client.run so the readiness probe always fails and `inspect` reports running as the given state.
@@ -302,14 +289,6 @@ func findCall(calls []dockerCall, prefix ...string) []string {
 func stubRunInteractiveError(t *testing.T, client *Client, err error) {
 	t.Helper()
 	stubRunInteractiveFunc(t, client, func(...string) error { return err })
-}
-
-// stubDindRunDirGrace sets client's run dir grace to d for the duration of the test.
-func stubDindRunDirGrace(t *testing.T, client *Client, d time.Duration) {
-	t.Helper()
-	orig := client.timing
-	client.timing.dindRunDirGrace = d
-	t.Cleanup(func() { client.timing = orig })
 }
 
 // makeDindRunDir creates toolHome/dind/<name> holding a key file, backdated by age, and returns its path.
@@ -502,14 +481,6 @@ func stubProxyDocker(t *testing.T, client *Client, running string, failSubcmds .
 		return "", nil
 	})
 	return func() []dockerCall { return calls }
-}
-
-// stubProxyReadyTimeout sets client's proxy ready timeout to zero for the duration of the test.
-func stubProxyReadyTimeout(t *testing.T, client *Client) {
-	t.Helper()
-	orig := client.timing
-	client.timing.proxyReadyTimeout = 0
-	t.Cleanup(func() { client.timing = orig })
 }
 
 // exitedPID returns the pid of a process that already exited.

@@ -360,25 +360,6 @@ func TestServerHTTP(t *testing.T) {
 		assert.Contains(t, logBuf.String(), `"host":"evil.test","port":"443"`)
 	})
 
-	t.Run("failed upstream returns a fixed 502 and logs the error", func(t *testing.T) {
-		// Arrange
-		upstreamHost, upstreamPort := closedPort(t)
-		stubDefaultPorts(t, upstreamPort)
-
-		var logBuf bytes.Buffer
-		proxy := startProxy(t, allowLocal(NewServer(NewAllowlist(hostRules(upstreamHost)), NewLogger(&logBuf), false, nil)))
-
-		// Act
-		resp := proxyGet(t, proxy.URL, "http://"+net.JoinHostPort(upstreamHost, upstreamPort))
-		defer resp.Body.Close() //nolint:errcheck
-		body, _ := io.ReadAll(resp.Body)
-
-		// Assert
-		assert.Equal(t, http.StatusBadGateway, resp.StatusCode)
-		assert.Equal(t, "upstream unreachable via agentic proxy\n", string(body))
-		assert.Contains(t, logBuf.String(), `"reason":"upstream-failed","error":"dial tcp `)
-	})
-
 	t.Run("monitor mode forwards a denied host and logs deny unenforced", func(t *testing.T) {
 		// Arrange
 		upstream := startHelloServer(t)

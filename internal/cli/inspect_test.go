@@ -7,6 +7,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -26,7 +27,7 @@ func Test_runInspect(t *testing.T) {
 
 	t.Run("shows that tool's image in the namespace", func(t *testing.T) {
 		// Arrange
-		stubInspectImage(t, builtInfo, nil)
+		stubDocker(t, &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(builtInfo, nil)})
 
 		// Act
 		out := iostreamstest.CaptureOut(t, func() {
@@ -41,9 +42,9 @@ func Test_runInspect(t *testing.T) {
 	t.Run("with --all shows the tool in every namespace", func(t *testing.T) {
 		// Arrange
 		workInfo := &docker.ImageInfo{Image: "work-claude", Namespace: "work", Tool: "claude"}
-		stubListAllImages(t, func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+		stubDocker(t, &dockertest.Fake{ListAllImagesFn: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
 			return []*docker.ImageInfo{builtInfo, workInfo}, nil
-		})
+		}})
 		stubFlag(t, inspectCmd, "all", "true")
 
 		// Act
@@ -61,7 +62,7 @@ func Test_runInspect(t *testing.T) {
 func Test_printImageDetail(t *testing.T) {
 	t.Run("shows the namespace and tool, then the image detail", func(t *testing.T) {
 		// Arrange
-		stubInspectImage(t, builtInfo, nil)
+		stubDocker(t, &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(builtInfo, nil)})
 
 		// Act
 		var err error
@@ -75,7 +76,7 @@ func Test_printImageDetail(t *testing.T) {
 
 	t.Run("not built logs that no image was found", func(t *testing.T) {
 		// Arrange
-		stubInspectImage(t, nil, nil)
+		stubDocker(t, &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(nil, nil)})
 		errLog := iostreamstest.StubErr(t)
 
 		// Act
@@ -90,7 +91,7 @@ func Test_printImageDetail(t *testing.T) {
 
 	t.Run("docker error propagates", func(t *testing.T) {
 		// Arrange
-		stubInspectImage(t, nil, fmt.Errorf("docker daemon not running"))
+		stubDocker(t, &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(nil, fmt.Errorf("docker daemon not running"))})
 
 		// Act
 		err := printImageDetail("claude", "agentic")
@@ -163,10 +164,10 @@ func Test_printAllNamespaceDetail(t *testing.T) {
 		// Arrange
 		var capturedFilters []docker.ImageFilter
 		workInfo := &docker.ImageInfo{Image: "work-claude", Namespace: "work", Tool: "claude"}
-		stubListAllImages(t, func(filters ...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+		stubDocker(t, &dockertest.Fake{ListAllImagesFn: func(filters ...docker.ImageFilter) ([]*docker.ImageInfo, error) {
 			capturedFilters = filters
 			return []*docker.ImageInfo{builtInfo, workInfo}, nil
-		})
+		}})
 
 		// Act
 		var err error
@@ -181,9 +182,9 @@ func Test_printAllNamespaceDetail(t *testing.T) {
 
 	t.Run("no match prints message", func(t *testing.T) {
 		// Arrange
-		stubListAllImages(t, func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+		stubDocker(t, &dockertest.Fake{ListAllImagesFn: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
 			return nil, nil
-		})
+		}})
 		errLog := iostreamstest.StubErr(t)
 
 		// Act
@@ -196,9 +197,9 @@ func Test_printAllNamespaceDetail(t *testing.T) {
 
 	t.Run("docker error propagates", func(t *testing.T) {
 		// Arrange
-		stubListAllImages(t, func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+		stubDocker(t, &dockertest.Fake{ListAllImagesFn: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
 			return nil, fmt.Errorf("docker daemon not running")
-		})
+		}})
 
 		// Act
 		err := printAllNamespaceDetail("claude")

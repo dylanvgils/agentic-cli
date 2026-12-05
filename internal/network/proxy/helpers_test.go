@@ -179,20 +179,21 @@ func echoed(t *testing.T, conn net.Conn, payload []byte) ([]byte, error) {
 func rawConnect(t *testing.T, proxyAddr, target string) net.Conn {
 	t.Helper()
 
-	conn, err := net.Dial("tcp", proxyAddr)
-	require.NoError(t, err)
-
-	_, err = io.WriteString(conn, "CONNECT "+target+" HTTP/1.1\r\nHost: "+target+"\r\n\r\n")
-	require.NoError(t, err)
-
-	resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
-	require.NoError(t, err)
+	conn, resp := dialConnect(t, proxyAddr, target)
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 	return conn
 }
 
 // connect issues a CONNECT and returns the response (used to assert non-200s).
 func connect(t *testing.T, proxyAddr, target string) *http.Response {
+	t.Helper()
+	conn, resp := dialConnect(t, proxyAddr, target)
+	t.Cleanup(func() { conn.Close() }) //nolint:errcheck
+	return resp
+}
+
+// dialConnect sends a CONNECT for target to proxyAddr and returns the conn and the proxy's response.
+func dialConnect(t *testing.T, proxyAddr, target string) (net.Conn, *http.Response) {
 	t.Helper()
 
 	conn, err := net.Dial("tcp", proxyAddr)
@@ -203,7 +204,7 @@ func connect(t *testing.T, proxyAddr, target string) *http.Response {
 
 	resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
 	require.NoError(t, err)
-	return resp
+	return conn, resp
 }
 
 // proxyGet performs a GET for target through the given proxy URL.

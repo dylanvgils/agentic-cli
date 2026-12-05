@@ -21,7 +21,7 @@ import (
 func TestStartProxy(t *testing.T) {
 	client := newTestClient()
 
-	stubProxyReadyTimeout(t, client)
+	stubTiming(t, client, func(tm *timing) { tm.proxyReadyTimeout = 0 })
 
 	t.Run("creates, then boots the proxy", func(t *testing.T) {
 		// Arrange
@@ -418,7 +418,7 @@ func Test_proxyEnvArgs(t *testing.T) {
 func Test_proxyHandle_boot(t *testing.T) {
 	client := newTestClient()
 
-	stubProxyReadyTimeout(t, client)
+	stubTiming(t, client, func(tm *timing) { tm.proxyReadyTimeout = 0 })
 	rs := toolRun{RunSpec: sandbox.RunSpec{
 		User:        &testUser,
 		Credentials: testCredentials,
@@ -518,7 +518,7 @@ func Test_proxyHandle_boot(t *testing.T) {
 func Test_proxyHandle_checkStarted(t *testing.T) {
 	client := newTestClient()
 
-	stubProxyReadyTimeout(t, client)
+	stubTiming(t, client, func(tm *timing) { tm.proxyReadyTimeout = 0 })
 	creds := []proxy.Credential{{Hosts: []string{"api.example.test"}, Headers: []string{"X-Api-Key"}, Placeholder: "agentic-0123456789abcdef", Secret: "test-secret"}}
 
 	t.Run("ready proxy passes without waiting for the timeout", func(t *testing.T) {

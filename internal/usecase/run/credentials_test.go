@@ -11,6 +11,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
 	"github.com/dylanvgils/agentic-cli/internal/network/credentials"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -23,7 +24,7 @@ func Test_Service_resolveCredentials(t *testing.T) {
 		approved := approvedProject(t, agenticrc.Project{Layers: []agenticrc.Layer{layer}, Config: layer.Config})
 
 		// Act
-		resolved, err := newTestService(&fakeDocker{}, nil).resolveCredentials(approved, t.TempDir())
+		resolved, err := newTestService(&dockertest.Fake{}, nil).resolveCredentials(approved, t.TempDir())
 
 		// Assert
 		require.NoError(t, err)
@@ -36,7 +37,7 @@ func Test_Service_resolveCredentials(t *testing.T) {
 		approved := approvedProject(t, agenticrc.Project{Layers: []agenticrc.Layer{layer}, Config: layer.Config})
 
 		// Act
-		_, err := newTestService(&fakeDocker{}, nil).resolveCredentials(approved, t.TempDir())
+		_, err := newTestService(&dockertest.Fake{}, nil).resolveCredentials(approved, t.TempDir())
 
 		// Assert
 		assert.ErrorContains(t, err, "not approved")
@@ -52,7 +53,7 @@ func Test_Service_resolveCredentials(t *testing.T) {
 		approved := approvedProject(t, agenticrc.Project{Layers: []agenticrc.Layer{layer}, Config: layer.Config})
 
 		// Act
-		resolved, err := newTestService(&fakeDocker{}, nil).resolveCredentials(approved, toolHome)
+		resolved, err := newTestService(&dockertest.Fake{}, nil).resolveCredentials(approved, toolHome)
 
 		// Assert
 		require.NoError(t, err)
