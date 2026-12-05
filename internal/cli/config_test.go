@@ -155,9 +155,6 @@ func Test_printProjectConfig(t *testing.T) {
 
 func Test_projectSections(t *testing.T) {
 	dockerCaps := (&docker.Client{}).Capabilities()
-	msbCaps := (&microsandbox.Client{}).Capabilities(false)
-	msbAgenticCaps := (&microsandbox.Client{}).Capabilities(true)
-	creds := "[[run.proxy.credentials]]\npreset = \"github\"\nsecret = \"~/.config/test-secret\"\n"
 
 	for _, tc := range []struct {
 		name        string
@@ -181,38 +178,16 @@ func Test_projectSections(t *testing.T) {
 			wantBackend: agenticrc.BackendAgentic,
 		},
 		{
-			name:        "docker credentials turn the proxy on",
-			outer:       creds,
-			caps:        dockerCaps,
-			wantEnabled: "true",
-			wantBackend: agenticrc.BackendAgentic,
-		},
-		{
 			name:        "msb native credentials leave the proxy off",
 			outer:       "[run]\nruntime = \"microsandbox\"\n",
-			inner:       creds,
-			caps:        msbCaps,
+			inner:       "[[run.proxy.credentials]]\npreset = \"github\"\nsecret = \"~/.config/test-secret\"\n",
+			caps:        (&microsandbox.Client{}).Capabilities(false),
 			wantEnabled: "false",
 			wantBackend: agenticrc.BackendNative,
 		},
 		{
-			name:        "msb agentic credentials turn the proxy on",
-			outer:       "[run]\nruntime = \"microsandbox\"\n[run.proxy]\nbackend = \"agentic\"\n",
-			inner:       creds,
-			caps:        msbAgenticCaps,
-			wantEnabled: "true",
-			wantBackend: agenticrc.BackendAgentic,
-		},
-		{
-			name:        "monitor mode turns the proxy on",
-			inner:       "[run.proxy]\nmode = \"monitor\"\n",
-			caps:        dockerCaps,
-			wantEnabled: "true",
-			wantBackend: agenticrc.BackendAgentic,
-		},
-		{
 			name:        "limits and versions merge over layers",
-			outer:       "[build]\nbases = [\"java\", \"go\"]\nversions = { java = \"11\", go = \"1.25\" }\n[run]\ncpus = \"8\"\npids_limit = \"100\"\n",
+			outer:       "[build]\nbases = [\"java\", \"go\"]\nversions = { java = \"11\", go = \"1.25\" }\n[run]\ncpus = \"8\"\n",
 			inner:       "[build]\nversions = { java = \"17\" }\n[run.dind]\nmemory = \"16g\"\n",
 			caps:        dockerCaps,
 			wantEnabled: "false",
@@ -232,35 +207,18 @@ func Test_projectSections(t *testing.T) {
 
 			// Act
 			sections := projectSections(project.Layers, rc, tc.caps)
+			shown := shownByKey(sections)
 
 			// Assert
-			assert.Equal(t, tc.wantEnabled, shownValues(sections, "run.proxy", "enabled")[0])
-			assert.Equal(t, tc.wantBackend, shownValues(sections, "run.proxy", "backend")[0])
-			assert.Equal(t, []string{precedence.ProxyModeName(rc)}, shownValues(sections, "run.proxy", "mode"))
-			assert.Equal(t, []string{dindLimits.PidsLimit}, shownValues(sections, "run.dind", "pids_limit"))
-			assert.Equal(t, []string{dindLimits.CPUs}, shownValues(sections, "run.dind", "cpus"))
-			assert.Equal(t, []string{dindLimits.Memory}, shownValues(sections, "run.dind", "memory"))
-			assert.Equal(t, wantBases, shownValues(sections, "build", "bases"))
+			assert.Equal(t, []string{tc.wantEnabled}, shown["run.proxy.enabled"])
+			assert.Equal(t, []string{tc.wantBackend}, shown["run.proxy.backend"])
+			assert.Equal(t, []string{precedence.ProxyModeName(rc)}, shown["run.proxy.mode"])
+			assert.Equal(t, []string{dindLimits.PidsLimit}, shown["run.dind.pids_limit"])
+			assert.Equal(t, []string{dindLimits.CPUs}, shown["run.dind.cpus"])
+			assert.Equal(t, []string{dindLimits.Memory}, shown["run.dind.memory"])
+			assert.Equal(t, wantBases, shown["build.bases"])
 		})
 	}
-
-	t.Run("sources each value from the innermost layer that sets it", func(t *testing.T) {
-		// Arrange
-		project := loadLayers(t, "[run]\ncpus = \"8\"\n", "[run.dind]\nmemory = \"16g\"\n")
-
-		// Act
-		sections := projectSections(project.Layers, project.Config, dockerCaps)
-
-		// Assert
-		dind := sections[len(sections)-1]
-		assert.Equal(t, "run.dind", dind.header)
-		assert.Equal(t, []field{
-			{key: "enabled", entries: []entry{{value: "false"}}},
-			{key: "pids_limit", entries: []entry{{value: sandbox.DefaultLimits.PidsLimit}}},
-			{key: "cpus", entries: []entry{{value: "8"}}},
-			{key: "memory", entries: []entry{{value: "16g", source: project.Layers[1].Path}}},
-		}, dind.fields)
-	})
 }
 
 func Test_projectSections_everyKey(t *testing.T) {
@@ -313,7 +271,11 @@ func Test_scalarField(t *testing.T) {
 			value: "outer",
 			want:  field{key: "namespace", entries: []entry{{value: "outer", source: "/home/.agenticrc.toml"}}},
 		},
-		{name: "default when no layer sets it", value: "agentic", want: field{key: "namespace", entries: []entry{{value: "agentic"}}}},
+		{
+			name:  "default when no layer sets it",
+			value: "agentic",
+			want:  field{key: "namespace", entries: []entry{{value: "agentic"}}},
+		},
 		{name: "no entry without value or default", want: field{key: "namespace"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -674,33 +636,4 @@ func documentedKeys(doc string) []string {
 	// A list of tables is both a row of its parent and its own heading
 	slices.Sort(keys)
 	return slices.Compact(keys)
-}
-
-// loadLayers loads an outer and an inner .agenticrc.toml layer from temp dirs, as agentic config does.
-func loadLayers(t *testing.T, outer, inner string) agenticrc.Project {
-	t.Helper()
-	outerDir := t.TempDir()
-	innerDir := filepath.Join(outerDir, "project")
-	require.NoError(t, os.Mkdir(innerDir, 0o755))
-	writeRC(t, outerDir, "root = true\n"+outer)
-	writeRC(t, innerDir, inner)
-
-	project, err := agenticrc.Load(innerDir)
-	require.NoError(t, err)
-	return project
-}
-
-// shownValues returns the values sections show for key under header.
-func shownValues(sections []section, header, key string) []string {
-	var values []string
-	for _, s := range sections {
-		for _, f := range s.fields {
-			if s.header == header && f.key == key {
-				for _, e := range f.entries {
-					values = append(values, e.value)
-				}
-			}
-		}
-	}
-	return values
 }

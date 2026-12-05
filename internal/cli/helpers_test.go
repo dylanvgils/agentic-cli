@@ -781,3 +781,31 @@ func stubSecretStore(t *testing.T) {
 	secretStore = secretstore.New(t.TempDir())
 	t.Cleanup(func() { secretStore = orig })
 }
+
+// loadLayers loads an outer and an inner layer from temp dirs.
+func loadLayers(t *testing.T, outer, inner string) agenticrc.Project {
+	t.Helper()
+	outerDir := t.TempDir()
+	innerDir := filepath.Join(outerDir, "project")
+	require.NoError(t, os.Mkdir(innerDir, 0o755))
+	writeRC(t, outerDir, "root = true\n"+outer)
+	writeRC(t, innerDir, inner)
+
+	project, err := agenticrc.Load(innerDir)
+	require.NoError(t, err)
+	return project
+}
+
+// shownByKey returns the values sections show, by dotted key.
+func shownByKey(sections []section) map[string][]string {
+	shown := map[string][]string{}
+	for _, s := range sections {
+		for _, f := range s.fields {
+			key := strings.TrimPrefix(s.header+"."+f.key, ".")
+			for _, e := range f.entries {
+				shown[key] = append(shown[key], e.value)
+			}
+		}
+	}
+	return shown
+}

@@ -7,12 +7,12 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
-// CheckUpdates reports whether rc lets a run check for tool updates; unset means it does.
+// CheckUpdates reports whether runs check for tool updates, default on.
 func CheckUpdates(rc *agenticrc.Config) bool {
 	return rc.Run.CheckUpdates == nil || *rc.Run.CheckUpdates
 }
 
-// InstructionsEnabled reports whether rc lets a run write the environment instructions; unset means it does.
+// InstructionsEnabled reports whether runs write the environment instructions, default on.
 func InstructionsEnabled(rc *agenticrc.Config) bool {
 	return rc.Run.Instructions.Enabled == nil || *rc.Run.Instructions.Enabled
 }

@@ -63,7 +63,7 @@ func (s *Service) Teardown(run sandbox.RunRef) error {
 	return errors.Join(runtimeErr, endRun(run))
 }
 
-// Capabilities returns what the runtime and proxy backend rc picks offer, as a run without flags gets them.
+// Capabilities returns what the runtime and backend rc picks offer.
 func (s *Service) Capabilities(rc *agenticrc.Config) (sandbox.Capabilities, error) {
 	choice := chooseRuntime(Flags{}, rc)
 	r, err := s.runner(choice.name, choice.backend)

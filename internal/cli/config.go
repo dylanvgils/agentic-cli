@@ -120,7 +120,7 @@ func printGlobalConfig(home string, cfg *agentichome.Config, state *agentichome.
 	iostreams.Print(b.String())
 }
 
-// printProjectConfig prints project's layers, with the values a run on caps's runtime uses.
+// printProjectConfig prints project's layers with the values a run on caps uses.
 func printProjectConfig(project agenticrc.Project, caps sandbox.Capabilities) {
 	layers := project.Layers
 	if len(layers) == 0 {
@@ -143,8 +143,7 @@ func printProjectConfig(project agenticrc.Project, caps sandbox.Capabilities) {
 	iostreams.Print(b.String())
 }
 
-// projectSections shows every project key with the value a run on caps's runtime takes from rc, and the layer that set it,
-// grouped by TOML table.
+// projectSections returns every project key's run value and source layer, by TOML table.
 func projectSections(layers []agenticrc.Layer, rc *agenticrc.Config, caps sandbox.Capabilities) []section {
 	limits := precedence.ResourceLimitsFor(sandbox.ResourceLimits{}, rc)
 	dindLimits := precedence.DindResourceLimitsFor(sandbox.ResourceLimits{}, rc, limits)
@@ -191,7 +190,7 @@ func projectSections(layers []agenticrc.Layer, rc *agenticrc.Config, caps sandbo
 	}
 }
 
-// limitFields returns the pids_limit, cpus and memory fields showing limits, sourced from the layer get picks them from.
+// limitFields returns the pids_limit, cpus and memory fields of limits.
 func limitFields(layers []agenticrc.Layer, get func(*agenticrc.Config) agenticrc.Limits, limits sandbox.ResourceLimits) []field {
 	return []field{
 		scalarField(layers, "pids_limit", func(rc *agenticrc.Config) string { return get(rc).PidsLimit }, limits.PidsLimit),
@@ -200,7 +199,7 @@ func limitFields(layers []agenticrc.Layer, get func(*agenticrc.Config) agenticrc
 	}
 }
 
-// scalarField shows value, sourced from the innermost layer that sets key, else as a default; an empty default is not set.
+// scalarField shows value with the innermost layer that sets key, else as a default.
 func scalarField(layers []agenticrc.Layer, key string, get func(*agenticrc.Config) string, value string) field {
 	isSet := func(v string) bool { return v != "" }
 	path, ok := innermost(layers, get, isSet)
@@ -211,7 +210,7 @@ func scalarField(layers []agenticrc.Layer, key string, get func(*agenticrc.Confi
 	return field{key: key, entries: []entry{{value: value, source: path}}}
 }
 
-// boolField shows value, sourced from the innermost layer that sets key, else as a default.
+// boolField shows value with the innermost layer that sets key, else as a default.
 func boolField(layers []agenticrc.Layer, key string, get func(*agenticrc.Config) *bool, value bool) field {
 	isSet := func(v *bool) bool { return v != nil }
 	path, _ := innermost(layers, get, isSet)
@@ -230,7 +229,7 @@ func listField(layers []agenticrc.Layer, key string, get func(*agenticrc.Config)
 	return f
 }
 
-// innermost returns the path of the innermost layer where isSet holds for get's value.
+// innermost returns the path of the innermost layer that sets get's value.
 func innermost[T any](layers []agenticrc.Layer, get func(*agenticrc.Config) T, isSet func(T) bool) (string, bool) {
 	for i := len(layers) - 1; i >= 0; i-- {
 		if isSet(get(layers[i].Config)) {

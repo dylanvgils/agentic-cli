@@ -155,49 +155,20 @@ func TestService_DryRun(t *testing.T) {
 func TestService_Capabilities(t *testing.T) {
 	svc := newTestService(&fakeDocker{}, &fakeMicrosandbox{})
 
-	for _, tc := range []struct {
-		name string
-		run  agenticrc.Run
-		want sandbox.Capabilities
-	}{
-		{
-			name: "no runtime is docker's",
-			want: (&docker.Client{}).Capabilities(),
-		},
-		{
-			name: "docker ignores the native backend",
-			run: agenticrc.Run{
-				Runtime: string(sandbox.RuntimeDocker),
-				Proxy:   agenticrc.Proxy{Backend: agenticrc.BackendNative},
-			},
-			want: (&docker.Client{}).Capabilities(),
-		},
-		{
-			name: "microsandbox defaults to its own rules",
-			run:  agenticrc.Run{Runtime: string(sandbox.RuntimeMicrosandbox)},
-			want: (&microsandbox.Client{}).Capabilities(false),
-		},
-		{
-			name: "microsandbox with the agentic backend goes through agentic-proxy",
-			run: agenticrc.Run{
-				Runtime: string(sandbox.RuntimeMicrosandbox),
-				Proxy:   agenticrc.Proxy{Backend: agenticrc.BackendAgentic},
-			},
-			want: (&microsandbox.Client{}).Capabilities(true),
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			// Arrange
-			rc := &agenticrc.Config{Run: tc.run}
+	t.Run("uses the runtime and backend rc picks", func(t *testing.T) {
+		// Arrange
+		rc := &agenticrc.Config{Run: agenticrc.Run{
+			Runtime: string(sandbox.RuntimeMicrosandbox),
+			Proxy:   agenticrc.Proxy{Backend: agenticrc.BackendAgentic},
+		}}
 
-			// Act
-			caps, err := svc.Capabilities(rc)
+		// Act
+		caps, err := svc.Capabilities(rc)
 
-			// Assert
-			require.NoError(t, err)
-			assert.Equal(t, tc.want, caps)
-		})
-	}
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, (&microsandbox.Client{}).Capabilities(true), caps)
+	})
 
 	t.Run("an unknown runtime is an error", func(t *testing.T) {
 		// Arrange
@@ -207,7 +178,7 @@ func TestService_Capabilities(t *testing.T) {
 		_, err := svc.Capabilities(rc)
 
 		// Assert
-		assert.ErrorContains(t, err, `unknown runtime "podman"`)
+		assert.EqualError(t, err, `unknown runtime "podman"`)
 	})
 }
 

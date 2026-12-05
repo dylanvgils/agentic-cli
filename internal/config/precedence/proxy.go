@@ -55,8 +55,7 @@ func ProxyBackend(in ProxyInput, rc *agenticrc.Config) string {
 	return rc.Run.Proxy.Backend
 }
 
-// EffectiveProxyBackend returns the backend a runtime with caps enforces the allowlist with: agentic when egress goes
-// through agentic-proxy, else native.
+// EffectiveProxyBackend returns the backend caps enforces the allowlist with.
 func EffectiveProxyBackend(caps sandbox.Capabilities) string {
 	if caps.EgressViaProxy {
 		return agenticrc.BackendAgentic
@@ -70,7 +69,7 @@ func ProxyIntegrations(in ProxyInput, rc *agenticrc.Config) []string {
 	return slices.Compact(slices.Sorted(slices.Values(names)))
 }
 
-// ProxyModeName returns rc's proxy mode, or enforce when it sets none.
+// ProxyModeName returns rc's proxy mode, default enforce.
 func ProxyModeName(rc *agenticrc.Config) string {
 	if rc.Run.Proxy.Mode == "" {
 		return agenticrc.ModeEnforce

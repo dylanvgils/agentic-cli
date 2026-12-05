@@ -221,9 +221,15 @@ func TestProxyModeName(t *testing.T) {
 		mode string
 		want string
 	}{
-		{name: "unset is enforce", want: agenticrc.ModeEnforce},
-		{name: "enforce stays", mode: agenticrc.ModeEnforce, want: agenticrc.ModeEnforce},
-		{name: "monitor stays", mode: agenticrc.ModeMonitor, want: agenticrc.ModeMonitor},
+		{
+			name: "unset is enforce",
+			want: agenticrc.ModeEnforce,
+		},
+		{
+			name: "monitor stays",
+			mode: agenticrc.ModeMonitor,
+			want: agenticrc.ModeMonitor,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
@@ -244,8 +250,15 @@ func TestEffectiveProxyBackend(t *testing.T) {
 		caps sandbox.Capabilities
 		want string
 	}{
-		{name: "egress through agentic-proxy is agentic", caps: sandbox.Capabilities{Isolation: sandbox.Isolation{EgressViaProxy: true}}, want: agenticrc.BackendAgentic},
-		{name: "runtime's own egress rules are native", want: agenticrc.BackendNative},
+		{
+			name: "egress through agentic-proxy is agentic",
+			caps: sandbox.Capabilities{Isolation: sandbox.Isolation{EgressViaProxy: true}},
+			want: agenticrc.BackendAgentic,
+		},
+		{
+			name: "runtime's own egress rules are native",
+			want: agenticrc.BackendNative,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act

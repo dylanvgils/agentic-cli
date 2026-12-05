@@ -214,9 +214,20 @@ func TestCheckUpdates(t *testing.T) {
 		check *bool
 		want  bool
 	}{
-		{name: "unset checks", want: true},
-		{name: "explicit true checks", check: &on, want: true},
-		{name: "explicit false skips", check: &off, want: false},
+		{
+			name: "unset checks",
+			want: true,
+		},
+		{
+			name:  "explicit true checks",
+			check: &on,
+			want:  true,
+		},
+		{
+			name:  "explicit false skips",
+			check: &off,
+			want:  false,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
@@ -240,9 +251,20 @@ func TestInstructionsEnabled(t *testing.T) {
 		enabled *bool
 		want    bool
 	}{
-		{name: "unset defaults to enabled", want: true},
-		{name: "explicit true is enabled", enabled: &on, want: true},
-		{name: "explicit false is disabled", enabled: &off, want: false},
+		{
+			name: "unset defaults to enabled",
+			want: true,
+		},
+		{
+			name:    "explicit true is enabled",
+			enabled: &on,
+			want:    true,
+		},
+		{
+			name:    "explicit false is disabled",
+			enabled: &off,
+			want:    false,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
