@@ -125,9 +125,9 @@ func (e Entry) closed(start time.Time) Entry {
 	return e
 }
 
-// closedByClient returns e as closed by the client with err.
-func (e Entry) closedByClient(err error) Entry {
-	e.Reason = ReasonClientClosed
+// failed returns e as ended for reason by err.
+func (e Entry) failed(reason Reason, err error) Entry {
+	e.Reason = reason
 	e.Error = err.Error()
 	return e
 }

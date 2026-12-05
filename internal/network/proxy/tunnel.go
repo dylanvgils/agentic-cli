@@ -87,7 +87,7 @@ func (s *Server) dialUpstream(r *http.Request, entry Entry) (net.Conn, Entry, er
 func (s *Server) acceptTunnel(w http.ResponseWriter, entry Entry) (net.Conn, bool) {
 	client, err := hijack(w)
 	if err != nil {
-		s.failProxy(w, entry, err)
+		s.answer(w, entry.failed(ReasonProxyFailed, err), http.StatusInternalServerError, proxyFailedText)
 		return nil, false
 	}
 

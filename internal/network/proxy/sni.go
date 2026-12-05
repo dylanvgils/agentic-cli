@@ -57,7 +57,7 @@ func (s *Server) checkServerName(client net.Conn, entry Entry) ([]byte, Entry, b
 	serverName, hello, err := readServerName(client)
 	switch {
 	case err != nil && len(hello) == 0 && clientClosed(err):
-		return nil, entry.closedByClient(err), false
+		return nil, entry.failed(ReasonClientClosed, err), false
 	case err != nil:
 		entry.Error = err.Error()
 	case !serverNameMatches(serverName, entry.Host):
