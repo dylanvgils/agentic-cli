@@ -8,6 +8,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
+	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
 	"github.com/dylanvgils/agentic-cli/internal/network/credentials"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -56,7 +57,7 @@ func Test_Service_resolveCredentials(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		require.Len(t, resolved, 1)
-		assert.Equal(t, "test-secret", resolved[0].Value)
+		assert.Equal(t, redact.String("test-secret"), resolved[0].Value)
 		assert.Equal(t, secret, resolved[0].Path)
 	})
 }

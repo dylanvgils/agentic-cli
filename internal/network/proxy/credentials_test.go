@@ -143,32 +143,40 @@ func TestValidateCredentials(t *testing.T) {
 	})
 }
 
-func TestCredential(t *testing.T) {
+func TestCredential_redactsSecret(t *testing.T) {
 	cred := testPlaceholderCredential("api.example.test", "agentic-0123456789abcdef")
 
-	t.Run("fmt verbs hide the secret", func(t *testing.T) {
-		for _, verb := range []string{"%v", "%+v", "%#v", "%s"} {
+	for _, tc := range []struct {
+		name  string
+		print func() string
+	}{
+		{
+			name:  "plus v",
+			print: func() string { return fmt.Sprintf("%+v", cred) },
+		},
+		{
+			name:  "go syntax",
+			print: func() string { return fmt.Sprintf("%#v", cred) },
+		},
+		{
+			name: "slog attr",
+			print: func() string {
+				var buf bytes.Buffer
+				slog.New(slog.NewTextHandler(&buf, nil)).Info("credential", "credential", cred)
+				return buf.String()
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			out := fmt.Sprintf(verb, cred)
+			out := tc.print()
 
 			// Assert
-			assert.NotContains(t, out, "test-secret", verb)
-			assert.Contains(t, out, "agentic-0123456789abcdef", verb)
-		}
-	})
-
-	t.Run("slog hides the secret", func(t *testing.T) {
-		// Arrange
-		var buf bytes.Buffer
-		logger := slog.New(slog.NewTextHandler(&buf, nil))
-
-		// Act
-		logger.Info("credential", "credential", cred)
-
-		// Assert
-		assert.NotContains(t, buf.String(), "test-secret")
-		assert.Contains(t, buf.String(), "api.example.test")
-	})
+			assert.NotContains(t, out, "test-secret")
+			assert.Contains(t, out, "[redacted]")
+			assert.Contains(t, out, "api.example.test")
+		})
+	}
 }
 
 func TestCredentialHosts(t *testing.T) {

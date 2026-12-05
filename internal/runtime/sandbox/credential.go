@@ -5,6 +5,8 @@ import (
 	"encoding/hex"
 	"fmt"
 	"strings"
+
+	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
 )
 
 // placeholderPrefix marks a default placeholder as agentic's stand-in.
@@ -16,20 +18,20 @@ type PlaceholderFormat string
 // PlaceholderGitHubPAT looks like a fine-grained GitHub PAT, which Copilot CLI requires on a ghe.com tenant.
 const PlaceholderGitHubPAT PlaceholderFormat = "github-pat"
 
-// Credential is a secret the runtime substitutes for a placeholder on requests to Hosts; Secret is never printed.
+// Credential is a secret the runtime substitutes for a placeholder on requests to Hosts.
 type Credential struct {
 	Name    string   // env var carrying the placeholder
 	Aliases []string // further env vars carrying the same placeholder
 	Hosts   []string
 	Headers []string // headers the secret may be substituted in
-	Secret  string
+	Secret  redact.String
 	HostEnv []string          // plain KEY=VALUE tool env, not secret, e.g. GH_HOST
 	Format  PlaceholderFormat // empty for the runtime's default
 }
 
-// String hides Secret, so printing a credential never leaks it.
+// String names the credential by its env var and hosts.
 func (c Credential) String() string {
-	return fmt.Sprintf("%s@%s: [redacted]", c.Name, strings.Join(c.Hosts, ","))
+	return c.Name + "@" + strings.Join(c.Hosts, ",")
 }
 
 // NewPlaceholder returns a random placeholder in format.
