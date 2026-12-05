@@ -180,7 +180,16 @@ func TestClient_ReadImageFile(t *testing.T) {
 			}
 			require.NoError(t, err)
 			assert.Equal(t, tc.want, got)
-			assert.Equal(t, []string{"run", "--rm", "--read-only", "--network=none", "--cap-drop=ALL", "--entrypoint=cat", "agentic-claude", "/etc/test.crt"}, gotArgs)
+			assert.Equal(t, []string{
+				"run",
+				"--rm",
+				"--read-only",
+				"--network=none",
+				"--cap-drop=ALL",
+				"--entrypoint=cat",
+				"agentic-claude",
+				"/etc/test.crt",
+			}, gotArgs)
 		})
 	}
 }

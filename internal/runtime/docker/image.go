@@ -113,7 +113,16 @@ func (c *Client) SaveImage(image string, w io.Writer) error {
 // ReadImageFile returns the file at path in image, read by a network-less, read-only container.
 func (c *Client) ReadImageFile(image, path string) ([]byte, error) {
 	var out bytes.Buffer
-	args := []string{"run", rmFlag, readOnlyFlag, arg("network", "none"), arg("cap-drop", "ALL"), arg("entrypoint", "cat"), image, path}
+	args := []string{
+		"run",
+		rmFlag,
+		readOnlyFlag,
+		arg("network", "none"),
+		arg("cap-drop", "ALL"),
+		arg("entrypoint", "cat"),
+		image,
+		path,
+	}
 	if err := c.stream(&out, args...); err != nil {
 		return nil, fmt.Errorf("read %s from %s: %w", path, image, err)
 	}

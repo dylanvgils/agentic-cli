@@ -74,7 +74,11 @@ make build
 `docs/` is published to GitHub Pages with [Zensical](https://zensical.org) on every push to main (`.github/workflows/docs.yml`). Preview locally:
 
 ```bash
-docker run --rm -it -p 8000:8000 -v "$PWD:/docs" "zensical/zensical:$(cut -d= -f3 .github/docs-requirements.in)" serve --dev-addr 0.0.0.0:8000
+docker run --rm -it \
+  -p 8000:8000 \
+  -v "$PWD:/docs" \
+  "zensical/zensical:$(cut -d= -f3 .github/docs-requirements.in)" \
+  serve --dev-addr 0.0.0.0:8000
 ```
 
 ## Releasing
