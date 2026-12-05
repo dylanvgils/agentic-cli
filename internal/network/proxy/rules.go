@@ -39,8 +39,7 @@ func LoadRules(value string) ([]Rule, error) {
 	return rules, nil
 }
 
-// DecryptedHosts returns the hosts the Server decrypts: creds' hosts, then those of rules with paths, normalized and
-// without duplicates.
+// DecryptedHosts returns the normalized credential and path rule hosts the Server decrypts.
 func DecryptedHosts(creds []Credential, rules []Rule) []string {
 	var hosts []string
 	for _, cred := range creds {

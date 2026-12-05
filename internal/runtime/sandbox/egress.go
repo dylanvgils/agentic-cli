@@ -62,8 +62,7 @@ func (p EgressPolicy) HasPathRules() bool {
 	return slices.ContainsFunc(p.Rules, func(r AllowRule) bool { return len(r.Paths) > 0 })
 }
 
-// DecryptedHosts returns the hosts the proxy decrypts: creds' hosts, then those of rules with paths, normalized and
-// without duplicates; the proxy CA is scoped to them.
+// DecryptedHosts returns the normalized credential and path rule hosts the proxy decrypts.
 func DecryptedHosts(creds []Credential, rules []AllowRule) []string {
 	var hosts []string
 	for _, cred := range creds {

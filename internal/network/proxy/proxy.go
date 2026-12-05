@@ -146,8 +146,7 @@ func (s *Server) upstreamContext(r *http.Request, host string) context.Context {
 	return withPrivateOK(r.Context(), s.allow.exactMatch(host))
 }
 
-// decrypt reports whether to terminate host's tunnel, with its credential if it has one: exactly the DecryptedHosts
-// of the injector's credentials and the allowlist's rules, on the intercepted port.
+// decrypt reports whether to terminate host's tunnel, with its credential if any; matches DecryptedHosts.
 func (s *Server) decrypt(host, port string) (Credential, bool) {
 	if cred, ok := s.inject.credentialFor(host, port); ok {
 		return cred, true

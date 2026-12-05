@@ -301,7 +301,7 @@ func TestNewProxyHandle(t *testing.T) {
 	}
 }
 
-// Test_proxyHandle_decrypts pins the hosts the proxy decrypts to the ones the run scopes its CA to.
+// Test_proxyHandle_decrypts pins the proxy's decrypted hosts to the CA scope.
 func Test_proxyHandle_decrypts(t *testing.T) {
 	cred := sandbox.Credential{
 		Name:    "API_TOKEN",
