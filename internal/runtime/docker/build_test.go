@@ -15,52 +15,58 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestWriteTempDockerfile(t *testing.T) {
+func TestClient_BuildTool(t *testing.T) {
+	// Arrange
+	client := newTestClient()
+	get := stubRunInteractive(t, client)
+	stubDockerRunFixed(t, client, "", nil)
+
+	// Act
+	err := client.BuildTool("claude", "agentic-claude", tools.BuildOptions{})
+
+	// Assert
+	require.NoError(t, err)
+	args := get()
+	assert.True(t, fakeOf(client).progress)
+	assert.Equal(t, "build", args[0])
+	assert.Contains(t, args, "--tag=agentic-claude")
+}
+
+func Test_withTempDockerfile(t *testing.T) {
 	// Arrange
 	content := "FROM scratch\nRUN echo hello\n"
+	var dir string
+	var got []byte
+	var mode os.FileMode
 
 	// Act
-	tmpDir, err := writeTempDockerfile(content)
-	defer os.RemoveAll(tmpDir) //nolint:errcheck
+	err := withTempDockerfile(content, func(d string) error {
+		dir = d
+		path := filepath.Join(d, "Dockerfile")
+		info, err := os.Stat(path)
+		if err != nil {
+			return err
+		}
+		mode = info.Mode().Perm()
+		got, err = os.ReadFile(path)
+		return err
+	})
 
 	// Assert
-	require.NoError(t, err)
-	path := filepath.Join(tmpDir, "Dockerfile")
-	got, err := os.ReadFile(path)
 	require.NoError(t, err)
 	assert.Equal(t, content, string(got))
-	info, err := os.Stat(path)
-	require.NoError(t, err)
-	assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+	assert.Equal(t, os.FileMode(0o600), mode)
+	assert.NoDirExists(t, dir, "the dir is removed after the build")
 }
 
-func Test_removeTempDir(t *testing.T) {
-	// Arrange
-	tmpDir, err := writeTempDockerfile("FROM scratch\n")
-	require.NoError(t, err)
-
-	// Act
-	err = removeTempDir(tmpDir)()
-
-	// Assert
-	require.NoError(t, err)
-	assert.NoDirExists(t, tmpDir)
-}
-
-func TestBuildImage(t *testing.T) {
-	client := newTestClient()
-
-	get := stubRunInteractive(t, client)
+func Test_buildImageArgs(t *testing.T) {
 
 	t.Run("default options build the context with the tag, host user and labels", func(t *testing.T) {
 		// Act
-		err := client.buildImage("/tmp/x", "ns-claude", "claude", tools.BuildOptions{})
+		args := buildImageArgs("/tmp/x", "ns-claude", "claude", tools.BuildOptions{})
 
 		// Assert
-		require.NoError(t, err)
-		args := get()
 		host := platform.HostUser()
-		assert.True(t, fakeOf(client).progress)
 		assert.Equal(t, "build", args[0])
 		assert.Equal(t, "/tmp/x", args[len(args)-1])
 		for _, want := range []string{
@@ -147,11 +153,9 @@ func TestBuildImage(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			err := client.buildImage("/tmp/x", "agentic-test", "claude", tc.opts)
+			args := buildImageArgs("/tmp/x", "agentic-test", "claude", tc.opts)
 
 			// Assert
-			require.NoError(t, err)
-			args := get()
 			for _, want := range tc.want {
 				assert.Contains(t, args, want)
 			}
@@ -161,21 +165,6 @@ func TestBuildImage(t *testing.T) {
 			assert.Equal(t, tc.opts.Pull || tc.opts.NoCache, hasArgWithPrefix(args, "--label="+labelPulled+"="), "pulled label only when pulling")
 		})
 	}
-}
-
-func TestBuildFromContent_wiresDockerfileAndImageBuild(t *testing.T) {
-	// Arrange
-	client := newTestClient()
-	get := stubRunInteractive(t, client)
-
-	// Act
-	err := client.buildFromContent("FROM scratch\n", "agentic-test", "claude", tools.BuildOptions{})
-
-	// Assert
-	require.NoError(t, err)
-	args := get()
-	assert.Equal(t, "build", args[0])
-	assert.Contains(t, args, "--tag=agentic-test")
 }
 
 func TestBuildProxyImage(t *testing.T) {

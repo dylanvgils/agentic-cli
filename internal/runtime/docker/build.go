@@ -28,7 +28,10 @@ func (c *Client) BuildTool(tool, image string, opts tools.BuildOptions) error {
 		return err
 	}
 
-	if err := c.buildFromContent(content, image, tool, opts); err != nil {
+	err = withTempDockerfile(content, func(dir string) error {
+		return c.runProgress(buildImageArgs(dir, image, tool, opts)...)
+	})
+	if err != nil {
 		return fmt.Errorf("tool image: %w", err)
 	}
 
@@ -39,63 +42,46 @@ func (c *Client) BuildTool(tool, image string, opts tools.BuildOptions) error {
 
 // BuildProxyImage generates the egress proxy Dockerfile and builds it: a released version
 // installs the published module, a dev version compiles sourceDir (the agentic module root).
-func (c *Client) BuildProxyImage(image, version, sourceDir string, opts tools.BuildOptions) (retErr error) {
-	content := tools.GenerateProxyDockerfile(version, opts.Registry)
-
-	tmpDir, err := writeTempDockerfile(content)
-	if err != nil {
-		return err
-	}
-
-	defer cleanup.Capture(&retErr, removeTempDir(tmpDir))
-
+func (c *Client) BuildProxyImage(image, version, sourceDir string, opts tools.BuildOptions) error {
 	// Released builds need only the generated Dockerfile in context; dev builds
 	// compile the local tree, so the source root becomes the build context.
-	context := tmpDir
-	if buildinfo.IsDev(version) {
-		if sourceDir == "" {
-			return fmt.Errorf("proxy image: dev build requires the agentic source tree - run \"agentic build\" from the repository, or build a published version")
-		}
-		context = sourceDir
+	dev := buildinfo.IsDev(version)
+	if dev && sourceDir == "" {
+		return fmt.Errorf("proxy image: dev build requires the agentic source tree - run \"agentic build\" from the repository, or build a published version")
 	}
 
-	dockerfilePath := filepath.Join(tmpDir, "Dockerfile")
-	if err := c.runProgress(globalImageBuildArgs(dockerfilePath, image, tools.ProxyImageSuffix, context, opts)...); err != nil {
+	err := withTempDockerfile(tools.GenerateProxyDockerfile(version, opts.Registry), func(dir string) error {
+		context := dir
+		if dev {
+			context = sourceDir
+		}
+		return c.runProgress(globalImageBuildArgs(dir, image, tools.ProxyImageSuffix, context, opts)...)
+	})
+	if err != nil {
 		return fmt.Errorf("proxy image: %w", err)
 	}
-
 	return nil
 }
 
 // BuildDindImage builds the Docker sidecar image, always pulling the upstream base for security patches.
-func (c *Client) BuildDindImage(image string, opts tools.BuildOptions) (retErr error) {
-	tmpDir, err := writeTempDockerfile(tools.GenerateDindDockerfile(opts.Registry))
-	if err != nil {
-		return err
-	}
-
-	defer cleanup.Capture(&retErr, removeTempDir(tmpDir))
-
+func (c *Client) BuildDindImage(image string, opts tools.BuildOptions) error {
 	opts.Pull = true
-	dockerfilePath := filepath.Join(tmpDir, "Dockerfile")
-	if err := c.runProgress(globalImageBuildArgs(dockerfilePath, image, tools.DindImageSuffix, tmpDir, opts)...); err != nil {
+	err := withTempDockerfile(tools.GenerateDindDockerfile(opts.Registry), func(dir string) error {
+		return c.runProgress(globalImageBuildArgs(dir, image, tools.DindImageSuffix, dir, opts)...)
+	})
+	if err != nil {
 		return fmt.Errorf("docker sidecar image: %w", err)
 	}
-
 	return nil
 }
 
 // BuildDockerdImage builds image, which adds dockerd to the local tool image parent; it never pulls, since the parent only
 // exists locally.
-func (c *Client) BuildDockerdImage(image string, parent *ImageInfo) (retErr error) {
-	tmpDir, err := writeTempDockerfile(tools.GenerateDockerdDockerfile(parent.Image, parent.User))
+func (c *Client) BuildDockerdImage(image string, parent *ImageInfo) error {
+	err := withTempDockerfile(tools.GenerateDockerdDockerfile(parent.Image, parent.User), func(dir string) error {
+		return c.runProgress(dockerdImageBuildArgs(dir, image, parent)...)
+	})
 	if err != nil {
-		return err
-	}
-
-	defer cleanup.Capture(&retErr, removeTempDir(tmpDir))
-
-	if err := c.runProgress(dockerdImageBuildArgs(tmpDir, image, parent)...); err != nil {
 		return fmt.Errorf("dockerd image: %w", err)
 	}
 	return nil
@@ -103,28 +89,20 @@ func (c *Client) BuildDockerdImage(image string, parent *ImageInfo) (retErr erro
 
 // dockerdImageBuildArgs computes the docker build args for the dockerd image derived from parent.
 func dockerdImageBuildArgs(tmpDir, image string, parent *ImageInfo) []string {
-	return []string{
-		"build",
-		label(sandbox.LabelProject, sandbox.LabelProjectVal),
-		label(labelBuilt, buildBuiltLabel()),
-		label(labelCLIVersion, buildinfo.Version),
-		label(labelTool, tools.DockerdImageSuffix),
+	args := []string{"build"}
+	args = append(args, imageLabels(tools.DockerdImageSuffix)...)
+	return append(args,
 		label(labelDockerdParent, parent.FullID),
 		arg("tag", image),
 		arg("file", filepath.Join(tmpDir, "Dockerfile")),
 		tmpDir,
-	}
+	)
 }
 
-// globalImageBuildArgs returns the build args for a global (non-namespaced) image.
-func globalImageBuildArgs(dockerfilePath, image, toolLabel, context string, opts tools.BuildOptions) []string {
-	args := []string{
-		"build",
-		label(sandbox.LabelProject, sandbox.LabelProjectVal),
-		label(labelBuilt, buildBuiltLabel()),
-		label(labelCLIVersion, buildinfo.Version),
-		label(labelTool, toolLabel),
-	}
+// globalImageBuildArgs returns the build args for a global (non-namespaced) image, its Dockerfile in dir.
+func globalImageBuildArgs(dir, image, toolLabel, context string, opts tools.BuildOptions) []string {
+	args := []string{"build"}
+	args = append(args, imageLabels(toolLabel)...)
 
 	if opts.NoCache {
 		args = append(args, arg("no-cache"))
@@ -136,53 +114,29 @@ func globalImageBuildArgs(dockerfilePath, image, toolLabel, context string, opts
 
 	args = append(args,
 		arg("tag", image),
-		arg("file", dockerfilePath),
+		arg("file", filepath.Join(dir, "Dockerfile")),
 		context)
 
 	return args
 }
 
-// buildFromContent writes content to a temp Dockerfile and builds the image.
-func (c *Client) buildFromContent(content, image, tool string, opts tools.BuildOptions) (retErr error) {
-	tmpDir, err := writeTempDockerfile(content)
+// withTempDockerfile writes content as a Dockerfile in a fresh temp dir and runs build with it, removing the dir after.
+func withTempDockerfile(content string, build func(dir string) error) (retErr error) {
+	dir, err := os.MkdirTemp("", "agentic-build-*")
 	if err != nil {
-		return err
+		return fmt.Errorf("temp dir: %w", err)
 	}
-
-	defer cleanup.Capture(&retErr, removeTempDir(tmpDir))
-
-	return c.buildImage(tmpDir, image, tool, opts)
-}
-
-// writeTempDockerfile writes content as a Dockerfile in a fresh temp dir, returned as the build context.
-func writeTempDockerfile(content string) (tmpDir string, err error) {
-	tmpDir, err = os.MkdirTemp("", "agentic-build-*")
-	if err != nil {
-		return "", fmt.Errorf("temp dir: %w", err)
-	}
-
-	dockerfilePath := filepath.Join(tmpDir, "Dockerfile")
-	if err = hostfs.Private.WriteFile(dockerfilePath, []byte(content)); err != nil {
-		_ = os.RemoveAll(tmpDir)
-		return "", fmt.Errorf("write Dockerfile: %w", err)
-	}
-
-	return tmpDir, nil
-}
-
-// removeTempDir returns a cleanup func that removes a dir from writeTempDockerfile.
-func removeTempDir(tmpDir string) func() error {
-	return func() error {
-		if err := os.RemoveAll(tmpDir); err != nil {
+	defer cleanup.Capture(&retErr, func() error {
+		if err := os.RemoveAll(dir); err != nil {
 			return fmt.Errorf("remove temp dir: %w", err)
 		}
 		return nil
-	}
-}
+	})
 
-// buildImage runs docker build for the tool image.
-func (c *Client) buildImage(tmpDir, image, tool string, opts tools.BuildOptions) error {
-	return c.runProgress(buildImageArgs(tmpDir, image, tool, opts)...)
+	if err := hostfs.Private.WriteFile(filepath.Join(dir, "Dockerfile"), []byte(content)); err != nil {
+		return fmt.Errorf("write Dockerfile: %w", err)
+	}
+	return build(dir)
 }
 
 // buildImageArgs computes the docker build args for the tool image.
@@ -190,14 +144,9 @@ func buildImageArgs(tmpDir, image, tool string, opts tools.BuildOptions) []strin
 	dockerfilePath := filepath.Join(tmpDir, "Dockerfile")
 	namespace := strings.TrimSuffix(image, "-"+tool)
 
-	args := []string{
-		"build",
-		label(sandbox.LabelProject, sandbox.LabelProjectVal),
-		label(labelBuilt, buildBuiltLabel()),
-		label(labelCLIVersion, buildinfo.Version),
-		label(labelNamespace, namespace),
-		label(labelTool, tool),
-	}
+	args := []string{"build"}
+	args = append(args, imageLabels(tool)...)
+	args = append(args, label(labelNamespace, namespace))
 
 	if opts.NoCache {
 		args = append(args, arg("no-cache"))
@@ -206,7 +155,7 @@ func buildImageArgs(tmpDir, image, tool string, opts tools.BuildOptions) []strin
 	}
 
 	if opts.NoCache || opts.Pull {
-		args = append(args, arg("pull"), label(labelPulled, buildPulledLabel()))
+		args = append(args, arg("pull"), label(labelPulled, nowLabel()))
 	}
 
 	if opts.SkipInstallChecksum {
@@ -240,4 +189,14 @@ func buildImageArgs(tmpDir, image, tool string, opts tools.BuildOptions) []strin
 // buildArg returns a --build-arg flag setting name to value.
 func buildArg(name, value string) string {
 	return arg("build-arg", name+"="+value)
+}
+
+// imageLabels returns the labels every image agentic builds gets, tool's included.
+func imageLabels(tool string) []string {
+	return []string{
+		label(sandbox.LabelProject, sandbox.LabelProjectVal),
+		label(labelBuilt, nowLabel()),
+		label(labelCLIVersion, buildinfo.Version),
+		label(labelTool, tool),
+	}
 }

@@ -126,13 +126,8 @@ func parseLabelTime(s string) (time.Time, bool) {
 	return t, err == nil
 }
 
-// buildBuiltLabel returns the current UTC time formatted as the agentic.built label value.
-func buildBuiltLabel() string {
-	return formatLabelTime(time.Now())
-}
-
-// buildPulledLabel returns the current UTC time formatted as the agentic.pulled label value.
-func buildPulledLabel() string {
+// nowLabel returns the current UTC time as a time label value, such as agentic.built's.
+func nowLabel() string {
 	return formatLabelTime(time.Now())
 }
 
@@ -157,7 +152,7 @@ func imageLabelPairs(info ImageInfo) []struct{ key, value string } {
 
 // RestampImage marks image as freshly built by this CLI, keeping its other labels from info.
 func (c *Client) RestampImage(image string, info ImageInfo) {
-	info.Built = buildBuiltLabel()
+	info.Built = nowLabel()
 	info.CLIVersion = buildinfo.Version
 	c.stampLabels(image, info)
 }
@@ -194,7 +189,7 @@ func (c *Client) stampImageLabels(image, tool string, opts tools.BuildOptions) {
 		Aqua:               strings.Join(opts.AquaPackages, ","),
 		CustomInstalls:     strings.Join(customInstallNames, ","),
 		CustomInstallsHash: agentichome.CustomInstallsHash(opts.CustomInstalls),
-		Built:              buildBuiltLabel(),
+		Built:              nowLabel(),
 		CLIVersion:         buildinfo.Version,
 		CacheBust:          opts.CacheBust,
 	}
