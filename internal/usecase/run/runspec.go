@@ -226,27 +226,29 @@ func runMountList(c runConfig, marketplaceMounts []string) ([]sandbox.Mount, err
 
 // newRunSpec assembles the RunSpec from the resolved run parts, including the egress policy and the Docker daemon.
 func newRunSpec(c runConfig, mounts mountSet, env []string) sandbox.RunSpec {
-	return sandbox.NewRunSpec(c.Target.ImageName).
-		WithToolHome(c.Homes.Tool).
-		WithContainerHome(c.Homes.Container).
-		WithUser(platform.HostUser()).
-		WithTTY(iostreams.IsTerminal()).
-		WithMounts(mounts.mounts...).
-		WithEnv(env...).
-		WithPorts(c.Ports...).
-		WithSkipEntrypoint(c.Target.SkipEntrypoint).
-		WithToolArgs(precedence.ToolArgs(c.Target.ToolName, c.Target.ToolArgs, c.Target.SkipEntrypoint, c.RC)...).
-		WithEphemeralDirs(c.Tool.Runtime.EphemeralDirs()...).
-		WithLimits(c.Limits).
-		WithCredentials(sandboxCredentials(c.Egress.Credentials)...).
-		WithEgress(sandbox.EgressPolicy{
+	user := platform.HostUser()
+	return sandbox.RunSpec{
+		Image:          c.Target.ImageName,
+		ToolHome:       c.Homes.Tool,
+		ContainerHome:  c.Homes.Container,
+		User:           &user,
+		TTY:            iostreams.IsTerminal(),
+		Mounts:         mounts.mounts,
+		Env:            env,
+		Ports:          c.Ports,
+		SkipEntrypoint: c.Target.SkipEntrypoint,
+		ToolArgs:       precedence.ToolArgs(c.Target.ToolName, c.Target.ToolArgs, c.Target.SkipEntrypoint, c.RC),
+		EphemeralDirs:  c.Tool.Runtime.EphemeralDirs(),
+		Limits:         c.Limits,
+		Credentials:    sandboxCredentials(c.Egress.Credentials),
+		Egress: sandbox.EgressPolicy{
 			Mode:         c.Egress.Mode,
 			Rules:        proxyRules(c),
 			Integrations: c.Egress.Integrations,
 			CA:           c.Egress.CA,
-		}).
-		WithDind(c.Dind).
-		Build()
+		},
+		Dind: c.Dind,
+	}
 }
 
 // marketplaceEntries returns rc's marketplaces for tool as sync entries.
