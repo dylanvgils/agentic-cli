@@ -3,7 +3,6 @@ package tools
 import (
 	"path"
 	"path/filepath"
-	"slices"
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
@@ -51,7 +50,7 @@ func copilotStage(prevStage string, img ImageInfo) df.Stage {
 			ChecksumArg: "COPILOT_INSTALL_CHECKSUM",
 		})).
 		Add(versionCheckScript(toolCopilot, "copilot --version")).
-		Add(copilotEntrypoint(img)).
+		Add(toolEntrypoint(toolCopilot, "copilot-marketplaces.sh", img)).
 		Add(df.Run{Command: "mkdir -p /home/copilot/.copilot"}).
 		Add(df.User{Name: toolCopilot}).
 		Add(df.Env{Key: sandbox.ToolHomeEnv, Value: "/home/" + toolCopilot}).
@@ -60,24 +59,6 @@ func copilotStage(prevStage string, img ImageInfo) df.Stage {
 		Add(proxyTrustLabel()).
 		Add(df.Entrypoint{Cmd: []string{entrypointPath}}).
 		Build()
-}
-
-// copilotEntrypoint is the image's entrypoint script: it registers the mounted marketplaces, trusts the proxy CA and runs Copilot.
-func copilotEntrypoint(img ImageInfo) df.Heredoc {
-	return df.Heredoc{
-		Dest: entrypointPath,
-		Blocks: slices.Concat(
-			[]df.Block{
-				entrypointHeader,
-				scriptBlock("copilot-marketplaces.sh", defaultMarketplacesVars()),
-			},
-			trustBlocks(img),
-			integrationBlocks(img),
-			[]df.Block{
-				{Lines: []string{`exec copilot "$@"`}},
-			},
-		),
-	}
 }
 
 // copilotLatestVersion fetches the latest GitHub Copilot CLI version available upstream.
