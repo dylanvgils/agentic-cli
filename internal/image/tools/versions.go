@@ -50,15 +50,15 @@ func (v Versions) ForLayer(name string) string {
 	switch name {
 	case BaseLayer:
 		return v.Debian
-	case layerNode:
+	case LayerNode:
 		return v.Node
-	case layerJava:
+	case LayerJava:
 		return v.Java
-	case layerDotnet:
+	case LayerDotnet:
 		return v.Dotnet
-	case layerGo:
+	case LayerGo:
 		return v.Go
-	case layerDocker:
+	case LayerDocker:
 		return v.Docker
 	default:
 		return ""

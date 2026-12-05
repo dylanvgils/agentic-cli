@@ -10,8 +10,8 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
-// RecoverExtras parses an agentic.base label into extra layer names, e.g. "node@24.2.0,java@21.0.1" -> ["node", "java"].
-func RecoverExtras(baseLabel string) []string {
+// recoverExtras parses an agentic.base label into extra layer names, e.g. "node@24.2.0,java@21.0.1" -> ["node", "java"].
+func recoverExtras(baseLabel string) []string {
 	var extras []string
 
 	for part := range strings.SplitSeq(baseLabel, ",") {
@@ -54,7 +54,7 @@ func RecoverList(listLabel string) []string {
 // RecoveredBaseOverride returns opts.BaseOverride, recovering it from info's agentic.base label unless opts.BaseExact or an override is already set.
 func RecoveredBaseOverride(info *ImageInfo, opts tools.BuildOptions) []string {
 	if !opts.BaseExact && len(opts.BaseOverride) == 0 && info.Base != "" {
-		return RecoverExtras(info.Base)
+		return recoverExtras(info.Base)
 	}
 	return opts.BaseOverride
 }

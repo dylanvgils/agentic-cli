@@ -31,7 +31,7 @@ type javaTrustVars struct {
 
 // trustBlocks are the entrypoint blocks that trust the proxy CA: Java's trust store, only on the java extra.
 func trustBlocks(img ImageInfo) []df.Block {
-	if img.HasExtra(layerJava) {
+	if img.HasExtra(LayerJava) {
 		return []df.Block{javaTrustBlock()}
 	}
 	return nil

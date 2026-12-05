@@ -84,7 +84,11 @@ func (s *Service) latestVersions(files []FileBumps, registry string) (map[string
 // update returns each of packages' latest version and aqua's warnings.
 func (a aquaSession) update(packages []string) (map[string]string, []string, error) {
 	config := tools.AquaConfig(packages)
-	updated, log, err := a.docker.AquaUpdate(a.token, config)
+	out, err := a.docker.RunAqua(a.token, config, tools.AquaUpdate)
+	if err != nil {
+		return nil, nil, err
+	}
+	updated, log, err := tools.ParseAquaUpdate(out)
 	if err != nil {
 		return nil, nil, err
 	}

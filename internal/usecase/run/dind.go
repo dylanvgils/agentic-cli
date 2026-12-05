@@ -2,9 +2,8 @@ package run
 
 import (
 	"fmt"
-	"slices"
 
-	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 )
 
 // requireDockerLayer errors if req's image exists but lacks the docker layer its Docker daemon needs.
@@ -15,7 +14,7 @@ func (r dockerRunner) requireDockerLayer(req Request) error {
 		return err
 	}
 	// A missing image is reported by requireImage, which runs next
-	if info == nil || slices.Contains(docker.RecoverExtras(info.Base), "docker") {
+	if info == nil || info.HasLayer(tools.LayerDocker) {
 		return nil
 	}
 

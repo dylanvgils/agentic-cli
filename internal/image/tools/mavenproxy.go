@@ -64,7 +64,7 @@ func mavenSettingsFile() df.Heredoc {
 
 // integrationBlocks are the entrypoint blocks for the proxy integrations, adding Maven's settings only on the java extra.
 func integrationBlocks(img ImageInfo) []df.Block {
-	if img.HasExtra(layerJava) {
+	if img.HasExtra(LayerJava) {
 		return []df.Block{mavenSettingsBlock()}
 	}
 	return nil

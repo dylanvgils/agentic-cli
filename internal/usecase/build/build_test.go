@@ -159,7 +159,7 @@ func TestService_Apply(t *testing.T) {
 		{name: "nothing but the image without overrides", want: "=> agentic-claude\n"},
 		{
 			name: "base and apt overrides",
-			opts: tools.BuildOptions{BaseOverride: []string{"java", "dotnet"}, AptPackages: []string{"curl", "jq"}},
+			opts: tools.BuildOptions{BaseOverride: []string{tools.LayerJava, tools.LayerDotnet}, AptPackages: []string{"curl", "jq"}},
 			want: "=> agentic-claude\n   base: java, dotnet\n   apt: curl, jq\n",
 		},
 	} {
