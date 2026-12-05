@@ -6,6 +6,8 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/infra/buildinfo"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox/microsandboxtest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -23,8 +25,8 @@ func Test_writeVersion(t *testing.T) {
 		buildinfo.BuildDate = origBuildDate
 		buildinfo.InstallMethod = origInstallMethod
 	})
-	stubDocker(t, &fakeDocker{version: func() (string, error) { return "", errNotFound }})
-	stubMicrosandbox(t, &fakeMicrosandbox{version: func() (string, error) { return "", errNotFound }})
+	stubDocker(t, &dockertest.Fake{VersionFn: func() (string, error) { return "", errNotFound }})
+	stubMicrosandbox(t, &microsandboxtest.Fake{VersionFn: func() (string, error) { return "", errNotFound }})
 
 	t.Run("no metadata", func(t *testing.T) {
 		// Arrange
@@ -49,7 +51,7 @@ func Test_writeVersion(t *testing.T) {
 		buildinfo.Commit = "a1b2c3d"
 		buildinfo.BuildDate = ""
 		buildinfo.InstallMethod = ""
-		stubDocker(t, &fakeDocker{version: func() (string, error) { return "29.9.0", nil }})
+		stubDocker(t, &dockertest.Fake{VersionFn: func() (string, error) { return "29.9.0", nil }})
 
 		buf := iostreamstest.StubOut(t)
 
@@ -90,8 +92,8 @@ func Test_versionExtras(t *testing.T) {
 
 func Test_runtimeVersions(t *testing.T) {
 	// Arrange
-	stubDocker(t, &fakeDocker{version: func() (string, error) { return "29.9.0", nil }})
-	stubMicrosandbox(t, &fakeMicrosandbox{version: func() (string, error) { return "0.2.6", nil }})
+	stubDocker(t, &dockertest.Fake{VersionFn: func() (string, error) { return "29.9.0", nil }})
+	stubMicrosandbox(t, &microsandboxtest.Fake{VersionFn: func() (string, error) { return "0.2.6", nil }})
 
 	// Act
 	fields := runtimeVersions()

@@ -6,6 +6,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -16,9 +17,9 @@ func TestService_Search(t *testing.T) {
 	t.Run("describes few matches, ignoring case", func(t *testing.T) {
 		// Arrange
 		var described []string
-		d := &fakeDocker{
-			aquaList: func(string) (string, error) { return list, nil },
-			aquaDescribe: func(_ string, packages []string) (string, error) {
+		d := &dockertest.Fake{
+			AquaListFn: func(string) (string, error) { return list, nil },
+			AquaDescribeFn: func(_ string, packages []string) (string, error) {
 				described = packages
 				return "- name: helm/helm@v3.19.0\n  description: Kubernetes package manager\n- name: helmfile/helmfile@v1.1.0\n", nil
 			},
@@ -40,7 +41,7 @@ func TestService_Search(t *testing.T) {
 			Detailed: true,
 		}, result)
 		assert.Equal(t, []string{"helm/helm", "helmfile/helmfile"}, described)
-		assert.Equal(t, []redact.String{"test-secret", "test-secret"}, d.tokens)
+		assert.Equal(t, []redact.String{"test-secret", "test-secret"}, d.AquaTokens)
 	})
 
 	for _, tc := range []struct {
@@ -55,9 +56,9 @@ func TestService_Search(t *testing.T) {
 		t.Run(tc.name+" without describing", func(t *testing.T) {
 			// Arrange
 			described := false
-			d := &fakeDocker{
-				aquaList: func(string) (string, error) { return tc.list, nil },
-				aquaDescribe: func(string, []string) (string, error) {
+			d := &dockertest.Fake{
+				AquaListFn: func(string) (string, error) { return tc.list, nil },
+				AquaDescribeFn: func(string, []string) (string, error) {
 					described = true
 					return "", nil
 				},
@@ -75,7 +76,7 @@ func TestService_Search(t *testing.T) {
 
 	t.Run("aqua failure is returned", func(t *testing.T) {
 		// Arrange
-		d := &fakeDocker{aquaList: func(string) (string, error) { return "", errors.New("github unreachable") }}
+		d := &dockertest.Fake{AquaListFn: func(string) (string, error) { return "", errors.New("github unreachable") }}
 
 		// Act
 		_, err := New(d, fakeSecrets{}).Search("helm", "")

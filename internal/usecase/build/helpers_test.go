@@ -7,32 +7,13 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 )
 
-// fakeDocker implements Docker; a nil field succeeds with a zero value.
-type fakeDocker struct {
-	buildTool   func(tool, image string, opts tools.BuildOptions) error
-	pruneImages func() (string, error)
-}
-
-func (f *fakeDocker) BuildTool(tool, image string, opts tools.BuildOptions) error {
-	if f.buildTool == nil {
-		return nil
-	}
-	return f.buildTool(tool, image, opts)
-}
-
-func (f *fakeDocker) PruneImages() (string, error) {
-	if f.pruneImages == nil {
-		return "", nil
-	}
-	return f.pruneImages()
-}
-
 // stubBuilds makes d's BuildTool record each built tool and return err.
-func stubBuilds(d *fakeDocker, err error) *[]string {
+func stubBuilds(d *dockertest.Fake, err error) *[]string {
 	built := &[]string{}
-	d.buildTool = func(tool, _ string, _ tools.BuildOptions) error {
+	d.BuildToolFn = func(tool, _ string, _ tools.BuildOptions) error {
 		*built = append(*built, tool)
 		return err
 	}

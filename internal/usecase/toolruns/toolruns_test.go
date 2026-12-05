@@ -6,14 +6,16 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox/microsandboxtest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 func Test_Service_List(t *testing.T) {
-	d := &fakeDocker{listRunningContainers: func() ([]*docker.ContainerInfo, error) {
+	d := &dockertest.Fake{ListRunningContainersFn: func() ([]*docker.ContainerInfo, error) {
 		return []*docker.ContainerInfo{
 			{
 				Name:      "agentic-claude-ab12",
@@ -37,7 +39,7 @@ func Test_Service_List(t *testing.T) {
 			},
 		}, nil
 	}}
-	msb := &fakeMicrosandbox{listRunning: func() ([]*microsandbox.Sandbox, error) {
+	msb := &microsandboxtest.Fake{ListRunningFn: func() ([]*microsandbox.Sandbox, error) {
 		return []*microsandbox.Sandbox{
 			{
 				Name:      "vm-1",
@@ -47,7 +49,7 @@ func Test_Service_List(t *testing.T) {
 				Status:    "running",
 			},
 		}, nil
-	}, ports: func(string) ([]microsandbox.PublishedPort, error) {
+	}, PortsFn: func(string) ([]microsandbox.PublishedPort, error) {
 		return []microsandbox.PublishedPort{
 			{
 				HostBind:  "127.0.0.1",
@@ -134,13 +136,13 @@ func Test_Service_Images(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			var filters []docker.ImageFilter
-			d := &fakeDocker{listAllImages: func(f ...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+			d := &dockertest.Fake{ListAllImagesFn: func(f ...docker.ImageFilter) ([]*docker.ImageInfo, error) {
 				filters = f
 				return []*docker.ImageInfo{claude, sidecar}, nil
 			}}
 
 			// Act
-			images, err := New(d, &fakeMicrosandbox{}).Images(tc.namespace)
+			images, err := New(d, &microsandboxtest.Fake{}).Images(tc.namespace)
 
 			// Assert
 			require.NoError(t, err)
@@ -151,10 +153,10 @@ func Test_Service_Images(t *testing.T) {
 
 	t.Run("docker error is returned", func(t *testing.T) {
 		// Arrange
-		d := &fakeDocker{listAllImages: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+		d := &dockertest.Fake{ListAllImagesFn: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
 			return nil, errors.New("docker daemon not running")
 		}}
-		svc := New(d, &fakeMicrosandbox{})
+		svc := New(d, &microsandboxtest.Fake{})
 
 		// Act
 		_, err := svc.Images("")
@@ -168,10 +170,10 @@ func Test_Service_dockerRuns(t *testing.T) {
 	t.Run("warns and returns nothing when the daemon is down", func(t *testing.T) {
 		// Arrange
 		logs := iostreamstest.StubErr(t)
-		svc := New(&fakeDocker{
-			checkDaemon:           func() error { return docker.ErrDaemonNotRunning },
-			listRunningContainers: func() ([]*docker.ContainerInfo, error) { return nil, errors.New("unexpected docker call") },
-		}, &fakeMicrosandbox{})
+		svc := New(&dockertest.Fake{
+			CheckDaemonFn:           func() error { return docker.ErrDaemonNotRunning },
+			ListRunningContainersFn: func() ([]*docker.ContainerInfo, error) { return nil, errors.New("unexpected docker call") },
+		}, &microsandboxtest.Fake{})
 
 		// Act
 		runs := svc.dockerRuns()
@@ -184,9 +186,9 @@ func Test_Service_dockerRuns(t *testing.T) {
 	t.Run("warns and returns nothing when listing fails", func(t *testing.T) {
 		// Arrange
 		logs := iostreamstest.StubErr(t)
-		svc := New(&fakeDocker{listRunningContainers: func() ([]*docker.ContainerInfo, error) {
+		svc := New(&dockertest.Fake{ListRunningContainersFn: func() ([]*docker.ContainerInfo, error) {
 			return nil, errors.New("boom")
-		}}, &fakeMicrosandbox{})
+		}}, &microsandboxtest.Fake{})
 
 		// Act
 		runs := svc.dockerRuns()
@@ -200,9 +202,9 @@ func Test_Service_dockerRuns(t *testing.T) {
 func Test_Service_msbRuns(t *testing.T) {
 	t.Run("returns nothing when msb isn't installed", func(t *testing.T) {
 		// Arrange
-		svc := New(&fakeDocker{}, &fakeMicrosandbox{
-			available:   func() error { return errors.New("msb not found") },
-			listRunning: func() ([]*microsandbox.Sandbox, error) { return nil, errors.New("unexpected msb call") },
+		svc := New(&dockertest.Fake{}, &microsandboxtest.Fake{
+			AvailableFn:   func() error { return errors.New("msb not found") },
+			ListRunningFn: func() ([]*microsandbox.Sandbox, error) { return nil, errors.New("unexpected msb call") },
 		})
 
 		// Act
@@ -215,7 +217,7 @@ func Test_Service_msbRuns(t *testing.T) {
 	t.Run("warns and returns nothing when listing fails", func(t *testing.T) {
 		// Arrange
 		logs := iostreamstest.StubErr(t)
-		svc := New(&fakeDocker{}, &fakeMicrosandbox{listRunning: func() ([]*microsandbox.Sandbox, error) {
+		svc := New(&dockertest.Fake{}, &microsandboxtest.Fake{ListRunningFn: func() ([]*microsandbox.Sandbox, error) {
 			return nil, errors.New("list msb sandboxes: boom")
 		}})
 
@@ -230,11 +232,11 @@ func Test_Service_msbRuns(t *testing.T) {
 	t.Run("warns and lists a VM without ports when they can't be read", func(t *testing.T) {
 		// Arrange
 		logs := iostreamstest.StubErr(t)
-		svc := New(&fakeDocker{}, &fakeMicrosandbox{
-			listRunning: func() ([]*microsandbox.Sandbox, error) {
+		svc := New(&dockertest.Fake{}, &microsandboxtest.Fake{
+			ListRunningFn: func() ([]*microsandbox.Sandbox, error) {
 				return []*microsandbox.Sandbox{{Name: "vm-1"}}, nil
 			},
-			ports: func(string) ([]microsandbox.PublishedPort, error) {
+			PortsFn: func(string) ([]microsandbox.PublishedPort, error) {
 				return nil, errors.New("inspect msb sandbox vm-1: boom")
 			},
 		})

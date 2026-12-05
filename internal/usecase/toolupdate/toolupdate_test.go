@@ -7,6 +7,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -32,7 +33,7 @@ func Test_shouldCheck(t *testing.T) {
 }
 
 func Test_fetchIfDue(t *testing.T) {
-	built := inspectReturns(&docker.ImageInfo{Version: "1.2.3"}, nil)
+	built := dockertest.InspectReturns(&docker.ImageInfo{Version: "1.2.3"}, nil)
 
 	for _, tc := range []struct {
 		name        string
@@ -49,11 +50,11 @@ func Test_fetchIfDue(t *testing.T) {
 		},
 		{
 			name:    "missing image skips the fetch",
-			inspect: inspectReturns(nil, nil),
+			inspect: dockertest.InspectReturns(nil, nil),
 		},
 		{
 			name:    "inspect error skips the fetch",
-			inspect: inspectReturns(nil, errors.New("docker error")),
+			inspect: dockertest.InspectReturns(nil, errors.New("docker error")),
 		},
 		{
 			name:        "failed fetch saves no timestamp, so the next run retries",
@@ -87,7 +88,7 @@ func Test_fetchIfDue(t *testing.T) {
 			before := time.Now()
 
 			// Act
-			_, _, ok := New(&fakeDocker{inspectImage: tc.inspect}, upstream).fetchIfDue(home, "claude", "agentic-claude")
+			_, _, ok := New(&dockertest.Fake{InspectImageFn: tc.inspect}, upstream).fetchIfDue(home, "claude", "agentic-claude")
 
 			// Assert
 			assert.False(t, ok)
@@ -105,7 +106,7 @@ func Test_fetchIfDue(t *testing.T) {
 		before := time.Now()
 
 		// Act
-		installed, latest, ok := New(&fakeDocker{inspectImage: built}, upstream).fetchIfDue(home, "claude", "agentic-claude")
+		installed, latest, ok := New(&dockertest.Fake{InspectImageFn: built}, upstream).fetchIfDue(home, "claude", "agentic-claude")
 
 		// Assert
 		require.True(t, ok)
@@ -118,7 +119,7 @@ func Test_fetchIfDue(t *testing.T) {
 }
 
 func TestCheck(t *testing.T) {
-	d := &fakeDocker{inspectImage: inspectReturns(&docker.ImageInfo{Version: "1.2.3"}, nil)}
+	d := &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(&docker.ImageInfo{Version: "1.2.3"}, nil)}
 	newer := fakeUpstream(func(_, _ string) (string, bool, bool) { return "1.3.0", true, true })
 	noopUpdate := func(string, string) error { return nil }
 	confirmYes := fakePrompter(func(string, string, string) bool { return true })

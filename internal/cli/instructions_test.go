@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -11,7 +12,7 @@ import (
 
 func Test_runInstructions(t *testing.T) {
 	// Arrange
-	stubDocker(t, &fakeDocker{})
+	stubDocker(t, &dockertest.Fake{})
 	t.Chdir(t.TempDir())
 
 	// Act

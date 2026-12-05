@@ -8,57 +8,9 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
-	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/stretchr/testify/require"
 )
-
-// fakeDocker implements Docker; a nil field succeeds with a zero value.
-type fakeDocker struct {
-	listAllImages func(...docker.ImageFilter) ([]*docker.ImageInfo, error)
-	inspectImage  func(string) (*docker.ImageInfo, error)
-	buildTool     func(tool, image string, opts tools.BuildOptions) error
-	restampImage  func(image string, info docker.ImageInfo)
-	pruneImages   func() (string, error)
-}
-
-func (f *fakeDocker) ListAllImages(filters ...docker.ImageFilter) ([]*docker.ImageInfo, error) {
-	if f.listAllImages == nil {
-		return nil, nil
-	}
-	return f.listAllImages(filters...)
-}
-
-func (f *fakeDocker) InspectImage(name string) (*docker.ImageInfo, error) {
-	if f.inspectImage == nil {
-		return nil, nil
-	}
-	return f.inspectImage(name)
-}
-
-func (f *fakeDocker) BuildTool(tool, image string, opts tools.BuildOptions) error {
-	if f.buildTool == nil {
-		return nil
-	}
-	return f.buildTool(tool, image, opts)
-}
-
-func (f *fakeDocker) RestampImage(image string, info docker.ImageInfo) {
-	if f.restampImage != nil {
-		f.restampImage(image, info)
-	}
-}
-
-func (f *fakeDocker) PruneImages() (string, error) {
-	if f.pruneImages == nil {
-		return "", nil
-	}
-	return f.pruneImages()
-}
-
-// inspectReturns returns an InspectImage func that always yields info and err.
-func inspectReturns(info *docker.ImageInfo, err error) func(string) (*docker.ImageInfo, error) {
-	return func(string) (*docker.ImageInfo, error) { return info, err }
-}
 
 // fakeUpstream implements Upstream, returning latest, newer and ok and counting the calls.
 type fakeUpstream struct {
@@ -80,7 +32,7 @@ func storeCustomInstalls(t *testing.T, home string, installs ...agenticrc.Custom
 	return agentichome.CustomInstallsHash(installs)
 }
 
-// builds records the BuildTool calls a fakeDocker gets.
+// builds records the BuildTool calls a dockertest.Fake gets.
 type builds struct {
 	images []string
 	opts   []tools.BuildOptions
@@ -93,9 +45,9 @@ func newTestService(t *testing.T, d Docker, u Upstream) *Service {
 }
 
 // stubBuilds makes d's BuildTool record each build and return err.
-func stubBuilds(d *fakeDocker, err error) *builds {
+func stubBuilds(d *dockertest.Fake, err error) *builds {
 	b := &builds{}
-	d.buildTool = func(_, image string, opts tools.BuildOptions) error {
+	d.BuildToolFn = func(_, image string, opts tools.BuildOptions) error {
 		b.images = append(b.images, image)
 		b.opts = append(b.opts, opts)
 		return err

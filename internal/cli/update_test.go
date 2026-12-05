@@ -7,6 +7,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -50,8 +51,8 @@ func Test_runUpdate(t *testing.T) {
 	t.Run("dry run flag prints dockerfile and skips update", func(t *testing.T) {
 		// Arrange
 		var updateCalled bool
-		stubDocker(t, &fakeDocker{
-			buildTool: func(_, _ string, _ tools.BuildOptions) error {
+		stubDocker(t, &dockertest.Fake{
+			BuildToolFn: func(_, _ string, _ tools.BuildOptions) error {
 				updateCalled = true
 				return nil
 			},
@@ -72,7 +73,7 @@ func Test_runUpdate(t *testing.T) {
 
 	t.Run("all without images prints message", func(t *testing.T) {
 		// Arrange
-		stubDocker(t, &fakeDocker{})
+		stubDocker(t, &dockertest.Fake{})
 		stubFlag(t, updateCmd, allFlagName, "true")
 		logBuf := iostreamstest.StubErr(t)
 
@@ -88,13 +89,13 @@ func Test_runUpdate(t *testing.T) {
 		// Arrange
 		logBuf := iostreamstest.StubErr(t)
 		var updated []string
-		stubDocker(t, &fakeDocker{
-			buildTool: func(tool, _ string, _ tools.BuildOptions) error {
+		stubDocker(t, &dockertest.Fake{
+			BuildToolFn: func(tool, _ string, _ tools.BuildOptions) error {
 				updated = append(updated, tool)
 				return nil
 			},
-			inspectImage: inspectReturns(&docker.ImageInfo{Version: "1.0.0"}, nil),
-			listAllImages: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+			InspectImageFn: dockertest.InspectReturns(&docker.ImageInfo{Version: "1.0.0"}, nil),
+			ListAllImagesFn: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
 				return []*docker.ImageInfo{
 					{Image: "agentic-claude", Namespace: "agentic", Tool: "claude", Base: "node@24"},
 					{Image: "work-copilot", Namespace: "work", Tool: "copilot", Base: "node@24"},

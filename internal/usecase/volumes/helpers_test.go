@@ -4,26 +4,6 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
-// fakeDocker implements Docker; a nil field succeeds with a zero value.
-type fakeDocker struct {
-	listVolumeNames func() ([]string, error)
-	removeVolume    func(string) error
-}
-
-func (f *fakeDocker) ListVolumeNames() ([]string, error) {
-	if f.listVolumeNames == nil {
-		return nil, nil
-	}
-	return f.listVolumeNames()
-}
-
-func (f *fakeDocker) RemoveVolume(name string) error {
-	if f.removeVolume == nil {
-		return nil
-	}
-	return f.removeVolume(name)
-}
-
 // fakeStore implements Store; a nil field succeeds with a zero value.
 type fakeStore struct {
 	listVolumeNames func() ([]string, error)

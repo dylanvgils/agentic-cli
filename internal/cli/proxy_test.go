@@ -5,6 +5,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -26,7 +27,7 @@ func Test_runProxyBuildOrUpdate(t *testing.T) {
 			// Arrange
 			logBuf := iostreamstest.StubErr(t)
 			var capturedOpts tools.BuildOptions
-			stubDocker(t, &fakeDocker{buildProxyImage: func(_, _, _ string, opts tools.BuildOptions) error {
+			stubDocker(t, &dockertest.Fake{BuildProxyImageFn: func(_, _, _ string, opts tools.BuildOptions) error {
 				capturedOpts = opts
 				return nil
 			}})
@@ -47,7 +48,7 @@ func Test_runProxyBuildOrUpdate(t *testing.T) {
 	t.Run("dry run prints dockerfile and skips build", func(t *testing.T) {
 		// Arrange
 		var built bool
-		stubDocker(t, &fakeDocker{buildProxyImage: func(_, _, _ string, _ tools.BuildOptions) error {
+		stubDocker(t, &dockertest.Fake{BuildProxyImageFn: func(_, _, _ string, _ tools.BuildOptions) error {
 			built = true
 			return nil
 		}})
@@ -69,10 +70,10 @@ func Test_runProxyClean(t *testing.T) {
 	// Arrange
 	logBuf := iostreamstest.StubErr(t)
 	var cleaned string
-	stubCleanImage(t, func(image string) error {
+	stubDocker(t, &dockertest.Fake{CleanImageFn: func(image string) error {
 		cleaned = image
 		return nil
-	})
+	}})
 
 	// Act
 	err := runProxyClean(proxyCleanCmd, nil)

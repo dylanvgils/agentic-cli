@@ -7,6 +7,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/run"
 	"github.com/stretchr/testify/assert"
@@ -35,7 +36,7 @@ func Test_runTool(t *testing.T) {
 		t.Chdir(t.TempDir())
 		withTempToolHome(t)
 		get := captureToolRun(t)
-		stubDocker(t, &fakeDocker{context: "test-context"})
+		stubDocker(t, &dockertest.Fake{ContextName: "test-context"})
 		spawned := stubWatchdogs(t)
 
 		// Act
@@ -138,11 +139,11 @@ func Test_toolUpdates_Offer(t *testing.T) {
 	// Arrange
 	iostreamstest.StubErr(t)
 	var built []string
-	stubDocker(t, &fakeDocker{
-		inspectImage: func(name string) (*docker.ImageInfo, error) {
+	stubDocker(t, &dockertest.Fake{
+		InspectImageFn: func(name string) (*docker.ImageInfo, error) {
 			return &docker.ImageInfo{Image: name, Version: "1.0.0"}, nil
 		},
-		buildTool: func(tool, image string, _ tools.BuildOptions) error {
+		BuildToolFn: func(tool, image string, _ tools.BuildOptions) error {
 			built = []string{tool, image}
 			return nil
 		},

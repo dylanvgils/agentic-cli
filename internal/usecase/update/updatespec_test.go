@@ -10,6 +10,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -17,7 +18,7 @@ import (
 func TestService_DryRun(t *testing.T) {
 	t.Run("prints each target's labelled dockerfile with its options, without building", func(t *testing.T) {
 		// Arrange
-		d := &fakeDocker{}
+		d := &dockertest.Fake{}
 		built := stubBuilds(d, nil)
 		errOut := iostreamstest.StubErr(t)
 		plan := Plan{Targets: []Target{
@@ -40,7 +41,7 @@ func TestService_DryRun(t *testing.T) {
 		plan := Plan{Targets: []Target{{Name: "nonexistent", Image: "agentic-nonexistent"}}}
 
 		// Act
-		err := newTestService(t, &fakeDocker{}, &fakeUpstream{}).DryRun(plan)
+		err := newTestService(t, &dockertest.Fake{}, &fakeUpstream{}).DryRun(plan)
 
 		// Assert
 		assert.ErrorContains(t, err, "unknown tool")
@@ -51,7 +52,7 @@ func TestService_Resolve(t *testing.T) {
 	t.Run("all scope resolves every image of the tool", func(t *testing.T) {
 		// Arrange
 		var capturedFilters []docker.ImageFilter
-		d := &fakeDocker{listAllImages: func(filters ...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+		d := &dockertest.Fake{ListAllImagesFn: func(filters ...docker.ImageFilter) ([]*docker.ImageInfo, error) {
 			capturedFilters = filters
 			return []*docker.ImageInfo{
 				{Image: "agentic-claude", Namespace: "agentic", Tool: "claude"},
@@ -81,7 +82,7 @@ func TestService_Resolve(t *testing.T) {
 		}
 
 		// Act
-		plan, err := newTestService(t, &fakeDocker{}, &fakeUpstream{}).Resolve(req, &fakeApprover{})
+		plan, err := newTestService(t, &dockertest.Fake{}, &fakeUpstream{}).Resolve(req, &fakeApprover{})
 
 		// Assert
 		require.NoError(t, err)
@@ -99,7 +100,7 @@ func TestService_Resolve(t *testing.T) {
 		}
 
 		// Act
-		_, err := newTestService(t, &fakeDocker{}, &fakeUpstream{}).Resolve(req, refusingApprover())
+		_, err := newTestService(t, &dockertest.Fake{}, &fakeUpstream{}).Resolve(req, refusingApprover())
 
 		// Assert
 		require.EqualError(t, err, "settings not approved")
@@ -107,12 +108,12 @@ func TestService_Resolve(t *testing.T) {
 
 	t.Run("a refused approval returns before any image or option is derived", func(t *testing.T) {
 		// Arrange
-		d := &fakeDocker{
-			inspectImage: func(string) (*docker.ImageInfo, error) {
+		d := &dockertest.Fake{
+			InspectImageFn: func(string) (*docker.ImageInfo, error) {
 				t.Fatal("inspected an image before approval")
 				return nil, nil
 			},
-			listAllImages: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+			ListAllImagesFn: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
 				t.Fatal("listed images before approval")
 				return nil, nil
 			},
@@ -134,7 +135,7 @@ func TestService_Resolve(t *testing.T) {
 func Test_resolveTool(t *testing.T) {
 	t.Run("unbuilt tool is included", func(t *testing.T) {
 		// Act
-		target, err := newTestService(t, &fakeDocker{}, &fakeUpstream{}).resolveTool("claude", "agentic", tools.BuildOptions{}, true)
+		target, err := newTestService(t, &dockertest.Fake{}, &fakeUpstream{}).resolveTool("claude", "agentic", tools.BuildOptions{}, true)
 
 		// Assert
 		require.NoError(t, err)
@@ -144,7 +145,7 @@ func Test_resolveTool(t *testing.T) {
 	t.Run("built tool recovers its build options and throttles a recent pull", func(t *testing.T) {
 		// Arrange
 		fresh := time.Now().UTC().Format(time.RFC3339)
-		d := &fakeDocker{inspectImage: inspectReturns(&docker.ImageInfo{Apt: "make", Pulled: fresh}, nil)}
+		d := &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(&docker.ImageInfo{Apt: "make", Pulled: fresh}, nil)}
 
 		// Act
 		target, err := newTestService(t, d, &fakeUpstream{}).resolveTool("claude", "agentic", tools.BuildOptions{Pull: true}, false)
@@ -157,7 +158,7 @@ func Test_resolveTool(t *testing.T) {
 
 	t.Run("inspect error propagates", func(t *testing.T) {
 		// Arrange
-		d := &fakeDocker{inspectImage: inspectReturns(nil, errors.New("daemon not running"))}
+		d := &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(nil, errors.New("daemon not running"))}
 
 		// Act
 		_, err := newTestService(t, d, &fakeUpstream{}).resolveTool("claude", "agentic", tools.BuildOptions{}, true)
@@ -168,7 +169,7 @@ func Test_resolveTool(t *testing.T) {
 
 	t.Run("unknown tool returns an error", func(t *testing.T) {
 		// Act
-		_, err := newTestService(t, &fakeDocker{}, &fakeUpstream{}).resolveTool("nonexistent", "agentic", tools.BuildOptions{}, true)
+		_, err := newTestService(t, &dockertest.Fake{}, &fakeUpstream{}).resolveTool("nonexistent", "agentic", tools.BuildOptions{}, true)
 
 		// Assert
 		assert.ErrorContains(t, err, "unknown tool")
@@ -178,7 +179,7 @@ func Test_resolveTool(t *testing.T) {
 func Test_resolveAll(t *testing.T) {
 	t.Run("skips images that are not updatable tools", func(t *testing.T) {
 		// Arrange
-		d := &fakeDocker{listAllImages: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+		d := &dockertest.Fake{ListAllImagesFn: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
 			return []*docker.ImageInfo{
 				{Image: "agentic-base", Namespace: "agentic", Tool: ""},
 				{Image: "agentic-proxy", Namespace: "agentic", Tool: "proxy"},
@@ -199,7 +200,7 @@ func Test_resolveAll(t *testing.T) {
 		// Arrange
 		home := t.TempDir()
 		helmHash := storeCustomInstalls(t, home, agenticrc.CustomInstall{Name: "helm", Run: []string{"echo helm"}})
-		d := &fakeDocker{listAllImages: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+		d := &dockertest.Fake{ListAllImagesFn: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
 			return []*docker.ImageInfo{
 				{Image: "agentic-claude", Namespace: "agentic", Tool: "claude", Apt: "make,gcc"},
 				{Image: "work-claude", Namespace: "work", Tool: "claude", Apt: "cmake", CustomInstalls: "helm", CustomInstallsHash: helmHash},
@@ -221,7 +222,7 @@ func Test_resolveAll(t *testing.T) {
 
 	t.Run("list error propagates", func(t *testing.T) {
 		// Arrange
-		d := &fakeDocker{listAllImages: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+		d := &dockertest.Fake{ListAllImagesFn: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
 			return nil, errors.New("docker daemon not running")
 		}}
 
@@ -243,7 +244,7 @@ func TestService_Apply(t *testing.T) {
 		// Arrange
 		home := t.TempDir()
 		pruned := false
-		d := &fakeDocker{pruneImages: func() (string, error) { pruned = true; return "", nil }}
+		d := &dockertest.Fake{PruneImagesFn: func() (string, error) { pruned = true; return "", nil }}
 		built := stubBuilds(d, nil)
 
 		// Act
@@ -265,7 +266,7 @@ func TestService_Apply(t *testing.T) {
 		// Arrange
 		home := t.TempDir()
 		pruned := false
-		d := &fakeDocker{pruneImages: func() (string, error) { pruned = true; return "", nil }}
+		d := &dockertest.Fake{PruneImagesFn: func() (string, error) { pruned = true; return "", nil }}
 		built := stubBuilds(d, errors.New("build failed"))
 
 		// Act
@@ -321,7 +322,7 @@ func Test_Service_apply(t *testing.T) {
 	} {
 		t.Run("reports "+tc.name, func(t *testing.T) {
 			// Arrange
-			d := &fakeDocker{inspectImage: inspectReturns(tc.info, nil)}
+			d := &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(tc.info, nil)}
 
 			// Act
 			var err error
@@ -364,9 +365,9 @@ func Test_Service_apply(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			restamped := false
-			d := &fakeDocker{
-				inspectImage: inspectReturns(built, tc.inspectErr),
-				restampImage: func(string, docker.ImageInfo) { restamped = true },
+			d := &dockertest.Fake{
+				InspectImageFn: dockertest.InspectReturns(built, tc.inspectErr),
+				RestampImageFn: func(string, docker.ImageInfo) { restamped = true },
 			}
 			builds := stubBuilds(d, nil)
 
@@ -386,7 +387,7 @@ func Test_Service_apply(t *testing.T) {
 
 	t.Run("build error propagates", func(t *testing.T) {
 		// Arrange
-		d := &fakeDocker{inspectImage: inspectReturns(built, nil)}
+		d := &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(built, nil)}
 		stubBuilds(d, errors.New("docker daemon not running"))
 
 		// Act
@@ -408,7 +409,7 @@ func TestService_ApplyRecovered(t *testing.T) {
 		// Arrange
 		home := t.TempDir()
 		lintHash := storeCustomInstalls(t, home, agenticrc.CustomInstall{Name: "golangci-lint", Run: []string{"echo lint"}})
-		d := &fakeDocker{inspectImage: inspectReturns(&docker.ImageInfo{CustomInstalls: "golangci-lint", CustomInstallsHash: lintHash}, nil)}
+		d := &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(&docker.ImageInfo{CustomInstalls: "golangci-lint", CustomInstallsHash: lintHash}, nil)}
 		built := stubBuilds(d, nil)
 
 		// Act
@@ -425,7 +426,7 @@ func TestService_ApplyRecovered(t *testing.T) {
 
 	t.Run("missing image builds with the rc's custom installs", func(t *testing.T) {
 		// Arrange
-		d := &fakeDocker{}
+		d := &dockertest.Fake{}
 		built := stubBuilds(d, nil)
 
 		// Act
@@ -442,7 +443,7 @@ func TestService_ApplyRecovered(t *testing.T) {
 
 	t.Run("build error propagates", func(t *testing.T) {
 		// Arrange
-		d := &fakeDocker{}
+		d := &dockertest.Fake{}
 		stubBuilds(d, errors.New("build failed"))
 
 		// Act
@@ -457,7 +458,7 @@ func TestService_ApplyRecovered(t *testing.T) {
 
 	t.Run("refused build settings stop the update before building", func(t *testing.T) {
 		// Arrange
-		d := &fakeDocker{}
+		d := &dockertest.Fake{}
 		built := stubBuilds(d, nil)
 		layer := customInstallLayer(t)
 		refused := agenticrc.Project{Layers: []agenticrc.Layer{layer}, Config: layer.Config}
@@ -478,7 +479,7 @@ func Test_rebuild(t *testing.T) {
 		installs := []agenticrc.CustomInstall{{Name: "helm", Run: []string{"echo helm"}}}
 
 		// Act
-		err := New(&fakeDocker{}, &fakeUpstream{}, home).rebuild("claude", "agentic-claude", nil, false, tools.BuildOptions{CustomInstalls: installs})
+		err := New(&dockertest.Fake{}, &fakeUpstream{}, home).rebuild("claude", "agentic-claude", nil, false, tools.BuildOptions{CustomInstalls: installs})
 
 		// Assert
 		require.NoError(t, err)
@@ -489,7 +490,7 @@ func Test_rebuild(t *testing.T) {
 
 	t.Run("recovers base, layer versions and apt packages from the labels", func(t *testing.T) {
 		// Arrange
-		d := &fakeDocker{}
+		d := &dockertest.Fake{}
 		built := stubBuilds(d, nil)
 		info := &docker.ImageInfo{
 			Base:        "node@24.0.0,java@21.0.1",
@@ -521,7 +522,7 @@ func Test_rebuild(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
-			d := &fakeDocker{}
+			d := &dockertest.Fake{}
 			built := stubBuilds(d, nil)
 
 			// Act
@@ -537,7 +538,7 @@ func Test_rebuild(t *testing.T) {
 	t.Run("up-to-date image is restamped with its labels instead of rebuilt", func(t *testing.T) {
 		// Arrange
 		var restamped *docker.ImageInfo
-		d := &fakeDocker{restampImage: func(_ string, info docker.ImageInfo) { restamped = &info }}
+		d := &dockertest.Fake{RestampImageFn: func(_ string, info docker.ImageInfo) { restamped = &info }}
 		built := stubBuilds(d, nil)
 		info := &docker.ImageInfo{Version: "1.2.3", Apt: "make,gcc"}
 
@@ -580,7 +581,7 @@ func Test_rebuild(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
-			d := &fakeDocker{}
+			d := &dockertest.Fake{}
 			built := stubBuilds(d, nil)
 
 			// Act

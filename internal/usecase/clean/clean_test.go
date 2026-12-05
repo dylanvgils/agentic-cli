@@ -13,6 +13,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -24,8 +25,8 @@ func TestService_Resolve(t *testing.T) {
 	t.Run("all scope with a tool dispatches to resolveAll and keeps the shared resources", func(t *testing.T) {
 		// Arrange
 		var capturedFilters []docker.ImageFilter
-		d := &fakeDocker{
-			listAllImages: func(filters ...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+		d := &dockertest.Fake{
+			ListAllImagesFn: func(filters ...docker.ImageFilter) ([]*docker.ImageInfo, error) {
 				capturedFilters = filters
 				return []*docker.ImageInfo{
 					{Image: "agentic-claude", Namespace: "agentic", Tool: "claude"},
@@ -45,7 +46,7 @@ func TestService_Resolve(t *testing.T) {
 
 	t.Run("bare all scope also removes the shared resources", func(t *testing.T) {
 		// Act
-		plan, err := New(t.TempDir(), &fakeDocker{}).Resolve(Scope{All: true})
+		plan, err := New(t.TempDir(), &dockertest.Fake{}).Resolve(Scope{All: true})
 
 		// Assert
 		require.NoError(t, err)
@@ -54,7 +55,7 @@ func TestService_Resolve(t *testing.T) {
 
 	t.Run("single tool resolves to its image in the namespace", func(t *testing.T) {
 		// Act
-		plan, err := New(t.TempDir(), &fakeDocker{}).Resolve(Scope{Tool: "claude", Namespace: "agentic"})
+		plan, err := New(t.TempDir(), &dockertest.Fake{}).Resolve(Scope{Tool: "claude", Namespace: "agentic"})
 
 		// Assert
 		require.NoError(t, err)
@@ -63,7 +64,7 @@ func TestService_Resolve(t *testing.T) {
 
 	t.Run("unknown tool returns error", func(t *testing.T) {
 		// Act
-		_, err := New(t.TempDir(), &fakeDocker{}).Resolve(Scope{Tool: "nonexistent", Namespace: "agentic"})
+		_, err := New(t.TempDir(), &dockertest.Fake{}).Resolve(Scope{Tool: "nonexistent", Namespace: "agentic"})
 
 		// Assert
 		require.Error(t, err)
@@ -74,8 +75,8 @@ func TestService_Resolve(t *testing.T) {
 func Test_resolveAll(t *testing.T) {
 	t.Run("skips the proxy image since the shared resources step handles it", func(t *testing.T) {
 		// Arrange
-		d := &fakeDocker{
-			listAllImages: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+		d := &dockertest.Fake{
+			ListAllImagesFn: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
 				return []*docker.ImageInfo{
 					{Image: "agentic-proxy", Namespace: "agentic", Tool: "proxy"},
 					{Image: "work-claude", Namespace: "work", Tool: "claude"},
@@ -93,8 +94,8 @@ func Test_resolveAll(t *testing.T) {
 
 	t.Run("list error propagates", func(t *testing.T) {
 		// Arrange
-		d := &fakeDocker{
-			listAllImages: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+		d := &dockertest.Fake{
+			ListAllImagesFn: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
 				return nil, fmt.Errorf("docker error")
 			},
 		}
@@ -123,7 +124,7 @@ func TestService_Apply(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			networkRemoved := false
-			d := &fakeDocker{removeNetwork: func() error {
+			d := &dockertest.Fake{RemoveNetworkFn: func() error {
 				networkRemoved = true
 				return nil
 			}}
@@ -143,7 +144,7 @@ func TestService_Apply(t *testing.T) {
 	t.Run("cleans each target after its dockerd image", func(t *testing.T) {
 		// Arrange
 		var cleaned []string
-		d := &fakeDocker{cleanImage: recordCleans(&cleaned, "")}
+		d := &dockertest.Fake{CleanImageFn: recordCleans(&cleaned, "")}
 
 		// Act
 		var err error
@@ -159,7 +160,7 @@ func TestService_Apply(t *testing.T) {
 		// Arrange
 		errLog := iostreamstest.StubErr(t)
 		var cleaned []string
-		d := &fakeDocker{cleanImage: recordCleans(&cleaned, "")}
+		d := &dockertest.Fake{CleanImageFn: recordCleans(&cleaned, "")}
 		m := &fakeRuntime{
 			cleanImage: func(image string) error {
 				return fmt.Errorf("fail on %s", image)
@@ -187,15 +188,15 @@ func TestService_Apply(t *testing.T) {
 			"agentic-copilot": {Image: "agentic-copilot", CustomInstallsHash: agentichome.CustomInstallsHash(lint)},
 			"work-claude":     {Image: "work-claude", CustomInstallsHash: agentichome.CustomInstallsHash(lint)},
 		}
-		d := &fakeDocker{
-			listAllImages: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+		d := &dockertest.Fake{
+			ListAllImagesFn: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
 				var remaining []*docker.ImageInfo
 				for _, info := range images {
 					remaining = append(remaining, info)
 				}
 				return remaining, nil
 			},
-			cleanImage: func(image string) error {
+			CleanImageFn: func(image string) error {
 				delete(images, image)
 				return nil
 			},
@@ -219,8 +220,8 @@ func TestService_Apply(t *testing.T) {
 		home := t.TempDir()
 		helm := []agenticrc.CustomInstall{{Name: "helm", Run: []string{"echo helm"}}}
 		require.NoError(t, agentichome.SaveCustomInstalls(home, helm))
-		d := &fakeDocker{
-			listAllImages: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+		d := &dockertest.Fake{
+			ListAllImagesFn: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
 				return nil, fmt.Errorf("docker error")
 			},
 		}
@@ -239,11 +240,11 @@ func TestService_Apply(t *testing.T) {
 	t.Run("keeps an image an active run uses", func(t *testing.T) {
 		// Arrange
 		var cleaned []string
-		d := &fakeDocker{
-			listRunning: func() ([]*docker.ContainerInfo, error) {
+		d := &dockertest.Fake{
+			ListRunningContainersFn: func() ([]*docker.ContainerInfo, error) {
 				return []*docker.ContainerInfo{{Name: "agentic-claude-abc", Image: "agentic-claude"}}, nil
 			},
-			cleanImage: recordCleans(&cleaned, ""),
+			CleanImageFn: recordCleans(&cleaned, ""),
 		}
 		m := &fakeRuntime{cleanImage: recordCleans(&cleaned, "msb ")}
 
@@ -259,8 +260,8 @@ func TestService_Apply(t *testing.T) {
 
 	t.Run("running containers list error propagates", func(t *testing.T) {
 		// Arrange
-		d := &fakeDocker{
-			listRunning: func() ([]*docker.ContainerInfo, error) { return nil, fmt.Errorf("docker error") },
+		d := &dockertest.Fake{
+			ListRunningContainersFn: func() ([]*docker.ContainerInfo, error) { return nil, fmt.Errorf("docker error") },
 		}
 
 		// Act
@@ -273,8 +274,8 @@ func TestService_Apply(t *testing.T) {
 	t.Run("stops on first error", func(t *testing.T) {
 		// Arrange
 		var cleaned []string
-		d := &fakeDocker{
-			cleanImage: func(image string) error {
+		d := &dockertest.Fake{
+			CleanImageFn: func(image string) error {
 				cleaned = append(cleaned, image)
 				return fmt.Errorf("fail on %s", image)
 			},
@@ -298,25 +299,25 @@ func Test_Service_removeSharedResources(t *testing.T) {
 		var swept []string
 		var sweptHome string
 		networkRemoved := false
-		d := &fakeDocker{
-			cleanImage: func(image string) error {
+		d := &dockertest.Fake{
+			CleanImageFn: func(image string) error {
 				cleaned = append(cleaned, image)
 				return nil
 			},
-			cleanBaseImages: func() error {
+			CleanBaseImagesFn: func() error {
 				basesCleaned = true
 				return nil
 			},
-			sweepRuns: func(toolHome string) (docker.SweptRuns, error) {
+			SweepRunsFn: func(toolHome string) (docker.SweptRuns, error) {
 				sweptHome = toolHome
 				swept = append(swept, "runs")
 				return docker.SweptRuns{}, nil
 			},
-			listRunning: func() ([]*docker.ContainerInfo, error) {
+			ListRunningContainersFn: func() ([]*docker.ContainerInfo, error) {
 				swept = append(swept, "in use")
 				return nil, nil
 			},
-			removeNetwork: func() error {
+			RemoveNetworkFn: func() error {
 				networkRemoved = true
 				return nil
 			},
@@ -342,17 +343,17 @@ func Test_Service_removeSharedResources(t *testing.T) {
 
 	for _, tc := range []struct {
 		name string
-		d    *fakeDocker
+		d    *dockertest.Fake
 	}{
-		{name: "base images", d: &fakeDocker{cleanBaseImages: func() error { return errFake }}},
-		{name: "sidecar image", d: &fakeDocker{cleanImage: func(string) error { return errFake }}},
+		{name: "base images", d: &dockertest.Fake{CleanBaseImagesFn: func() error { return errFake }}},
+		{name: "sidecar image", d: &dockertest.Fake{CleanImageFn: func(string) error { return errFake }}},
 		{
 			name: "run sweep",
-			d: &fakeDocker{sweepRuns: func(string) (docker.SweptRuns, error) {
+			d: &dockertest.Fake{SweepRunsFn: func(string) (docker.SweptRuns, error) {
 				return docker.SweptRuns{}, errFake
 			}},
 		},
-		{name: "network removal", d: &fakeDocker{removeNetwork: func() error { return errFake }}},
+		{name: "network removal", d: &dockertest.Fake{RemoveNetworkFn: func() error { return errFake }}},
 	} {
 		t.Run(tc.name+" error propagates", func(t *testing.T) {
 			// Act
@@ -370,8 +371,8 @@ func TestService_Prune(t *testing.T) {
 		// Arrange
 		var ran []string
 		var sweptHome string
-		d := &fakeDocker{
-			sweepRuns: func(toolHome string) (docker.SweptRuns, error) {
+		d := &dockertest.Fake{
+			SweepRunsFn: func(toolHome string) (docker.SweptRuns, error) {
 				sweptHome = toolHome
 				ran = append(ran, "runs")
 				return docker.SweptRuns{
@@ -379,11 +380,11 @@ func TestService_Prune(t *testing.T) {
 					Networks: []string{"agentic-run-abc"},
 				}, nil
 			},
-			pruneImages: func() (string, error) {
+			PruneImagesFn: func() (string, error) {
 				ran = append(ran, "images")
 				return "", nil
 			},
-			pruneBuildCache: func() (string, error) {
+			PruneBuildCacheFn: func() (string, error) {
 				ran = append(ran, "cache")
 				return "", nil
 			},
@@ -405,7 +406,7 @@ func TestService_Prune(t *testing.T) {
 	t.Run("keeps the build cache when not confirmed", func(t *testing.T) {
 		// Arrange
 		cachePruned := false
-		d := &fakeDocker{pruneBuildCache: func() (string, error) {
+		d := &dockertest.Fake{PruneBuildCacheFn: func() (string, error) {
 			cachePruned = true
 			return "", nil
 		}}
@@ -429,7 +430,7 @@ func TestService_Prune(t *testing.T) {
 
 		// Act
 		out := iostreamstest.CaptureErr(t, func() {
-			err := New(home, &fakeDocker{}).Prune(true, func() bool { return false })
+			err := New(home, &dockertest.Fake{}).Prune(true, func() bool { return false })
 			require.NoError(t, err)
 		})
 
@@ -441,9 +442,9 @@ func TestService_Prune(t *testing.T) {
 	t.Run("a failed sweep stops before pruning", func(t *testing.T) {
 		// Arrange
 		imagesPruned := false
-		d := &fakeDocker{
-			sweepRuns: func(string) (docker.SweptRuns, error) { return docker.SweptRuns{}, fmt.Errorf("sweep failed") },
-			pruneImages: func() (string, error) {
+		d := &dockertest.Fake{
+			SweepRunsFn: func(string) (docker.SweptRuns, error) { return docker.SweptRuns{}, fmt.Errorf("sweep failed") },
+			PruneImagesFn: func() (string, error) {
 				imagesPruned = true
 				return "", nil
 			},
@@ -465,11 +466,11 @@ func Test_cleanGlobalImages(t *testing.T) {
 	t.Run("keeps a sidecar image an active run uses", func(t *testing.T) {
 		// Arrange
 		var cleaned []string
-		d := &fakeDocker{
-			listRunning: func() ([]*docker.ContainerInfo, error) {
+		d := &dockertest.Fake{
+			ListRunningContainersFn: func() ([]*docker.ContainerInfo, error) {
 				return []*docker.ContainerInfo{{Name: "agentic-proxy-abc", Image: tools.ProxyImage}}, nil
 			},
-			cleanImage: recordCleans(&cleaned, ""),
+			CleanImageFn: recordCleans(&cleaned, ""),
 		}
 
 		// Act
@@ -483,8 +484,8 @@ func Test_cleanGlobalImages(t *testing.T) {
 
 	t.Run("running containers list error propagates", func(t *testing.T) {
 		// Arrange
-		d := &fakeDocker{
-			listRunning: func() ([]*docker.ContainerInfo, error) { return nil, fmt.Errorf("docker error") },
+		d := &dockertest.Fake{
+			ListRunningContainersFn: func() ([]*docker.ContainerInfo, error) { return nil, fmt.Errorf("docker error") },
 		}
 
 		// Act

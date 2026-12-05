@@ -9,6 +9,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/aqua"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -51,7 +52,7 @@ func Test_runAquaUpdate(t *testing.T) {
 			t.Chdir(dir)
 			path := filepath.Join(dir, ".agenticrc.toml")
 			require.NoError(t, os.WriteFile(path, []byte(original), 0o600))
-			stubDocker(t, &fakeDocker{aquaUpdate: func(string) (string, error) {
+			stubDocker(t, &dockertest.Fake{AquaUpdateFn: func(string) (string, error) {
 				return tools.AquaConfig([]string{"example/tool@" + tc.latest}) + tools.AquaLogMarker + "\n", nil
 			}})
 
@@ -155,7 +156,7 @@ func Test_printAquaFile(t *testing.T) {
 
 func Test_runAquaSearch(t *testing.T) {
 	stubSecretStore(t)
-	listed := &fakeDocker{aquaList: func(string) (string, error) {
+	listed := &dockertest.Fake{AquaListFn: func(string) (string, error) {
 		return "standard,helm/helm\nstandard,helmfile/helmfile\n", nil
 	}}
 
@@ -164,7 +165,7 @@ func Test_runAquaSearch(t *testing.T) {
 		iostreamstest.StubErr(t)
 		withTempToolHome(t)
 		stubDocker(t, listed)
-		stubDocker(t, &fakeDocker{aquaDescribe: func(string, []string) (string, error) {
+		stubDocker(t, &dockertest.Fake{AquaDescribeFn: func(string, []string) (string, error) {
 			return "- name: helm/helm@v3.19.0\n  description: Kubernetes package manager\n- name: helmfile/helmfile@[SET PACKAGE VERSION]\n", nil
 		}})
 
@@ -185,7 +186,7 @@ func Test_runAquaSearch(t *testing.T) {
 		for i := range 11 {
 			fmt.Fprintf(&list, "standard,example/tool%d\n", i)
 		}
-		stubDocker(t, &fakeDocker{aquaList: func(string) (string, error) { return list.String(), nil }})
+		stubDocker(t, &dockertest.Fake{AquaListFn: func(string) (string, error) { return list.String(), nil }})
 
 		// Act
 		var err error

@@ -8,6 +8,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -15,12 +16,12 @@ import (
 func Test_listNamespaces(t *testing.T) {
 	t.Run("prints unique namespaces sorted alphabetically", func(t *testing.T) {
 		// Arrange
-		stubListAllImages(t, func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+		stubDocker(t, &dockertest.Fake{ListAllImagesFn: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
 			return []*docker.ImageInfo{
 				{Namespace: "work", Tool: "claude"},
 				{Namespace: "agentic", Tool: "claude"},
 			}, nil
-		})
+		}})
 
 		// Act
 		out := iostreamstest.CaptureOut(t, func() {
@@ -34,9 +35,9 @@ func Test_listNamespaces(t *testing.T) {
 
 	t.Run("empty prints no-images message", func(t *testing.T) {
 		// Arrange
-		stubListAllImages(t, func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+		stubDocker(t, &dockertest.Fake{ListAllImagesFn: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
 			return nil, nil
-		})
+		}})
 		logs := iostreamstest.StubErr(t)
 
 		// Act
@@ -49,9 +50,9 @@ func Test_listNamespaces(t *testing.T) {
 
 	t.Run("docker error propagates", func(t *testing.T) {
 		// Arrange
-		stubListAllImages(t, func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+		stubDocker(t, &dockertest.Fake{ListAllImagesFn: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
 			return nil, fmt.Errorf("docker daemon not running")
-		})
+		}})
 
 		// Act
 		err := listNamespaces()
@@ -74,12 +75,12 @@ func Test_runNamespacesPrune(t *testing.T) {
 	t.Run("confirmed y removes the resolved namespace's images", func(t *testing.T) {
 		// Arrange
 		var capturedFilters []docker.ImageFilter
-		stubListAllImages(t, func(filters ...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+		stubDocker(t, &dockertest.Fake{ListAllImagesFn: func(filters ...docker.ImageFilter) ([]*docker.ImageInfo, error) {
 			capturedFilters = filters
 			return oneImage()
-		})
+		}})
 		var cleaned []string
-		stubCleanImage(t, func(image string) error { cleaned = append(cleaned, image); return nil })
+		stubDocker(t, &dockertest.Fake{CleanImageFn: func(image string) error { cleaned = append(cleaned, image); return nil }})
 		iostreamstest.StubIn(t, "y\n")
 		iostreamstest.StubErr(t)
 
@@ -94,9 +95,9 @@ func Test_runNamespacesPrune(t *testing.T) {
 
 	t.Run("declined n removes nothing", func(t *testing.T) {
 		// Arrange
-		stubListAllImages(t, oneImage)
+		stubDocker(t, &dockertest.Fake{ListAllImagesFn: oneImage})
 		var cleanCalled bool
-		stubCleanImage(t, func(string) error { cleanCalled = true; return nil })
+		stubDocker(t, &dockertest.Fake{CleanImageFn: func(string) error { cleanCalled = true; return nil }})
 		iostreamstest.StubIn(t, "n\n")
 		errLog := iostreamstest.StubErr(t)
 
@@ -111,7 +112,7 @@ func Test_runNamespacesPrune(t *testing.T) {
 
 	t.Run("empty namespace says so without prompting", func(t *testing.T) {
 		// Arrange
-		stubListAllImages(t, func(...docker.ImageFilter) ([]*docker.ImageInfo, error) { return nil, nil })
+		stubDocker(t, &dockertest.Fake{ListAllImagesFn: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) { return nil, nil }})
 		logBuf := iostreamstest.StubErr(t)
 
 		// Act
@@ -125,9 +126,9 @@ func Test_runNamespacesPrune(t *testing.T) {
 
 	t.Run("list error propagates", func(t *testing.T) {
 		// Arrange
-		stubListAllImages(t, func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+		stubDocker(t, &dockertest.Fake{ListAllImagesFn: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
 			return nil, fmt.Errorf("docker daemon not running")
-		})
+		}})
 
 		// Act
 		err := runNamespacePrune(namespacePruneCmd, nil)
@@ -147,7 +148,7 @@ func Test_removeNamespaceImages(t *testing.T) {
 		// Arrange
 		logBuf := iostreamstest.StubErr(t)
 		var cleaned []string
-		stubCleanImage(t, func(image string) error { cleaned = append(cleaned, image); return nil })
+		stubDocker(t, &dockertest.Fake{CleanImageFn: func(image string) error { cleaned = append(cleaned, image); return nil }})
 		withDockerd := append(images, &docker.ImageInfo{Image: "agentic-claude-dockerd", Namespace: "agentic", Tool: tools.DockerdImageSuffix})
 
 		// Act
@@ -163,10 +164,10 @@ func Test_removeNamespaceImages(t *testing.T) {
 		// Arrange
 		iostreamstest.StubErr(t)
 		var cleaned []string
-		stubCleanImage(t, func(image string) error {
+		stubDocker(t, &dockertest.Fake{CleanImageFn: func(image string) error {
 			cleaned = append(cleaned, image)
 			return fmt.Errorf("remove failed")
-		})
+		}})
 
 		// Act
 		err := removeNamespaceImages("agentic", images)

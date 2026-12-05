@@ -2,7 +2,6 @@ package run
 
 import (
 	"flag"
-	"io"
 	"net"
 	"os"
 	"path/filepath"
@@ -15,7 +14,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/image/marketplace"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
-	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox/microsandboxtest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -26,139 +25,6 @@ var update = flag.Bool("update", false, "rewrite golden files in testdata")
 
 // testRunID is the run ID of test runs.
 const testRunID sandbox.RunID = "0123456789ab"
-
-// fakeDocker implements Docker; a nil field succeeds with a zero value, except capabilities, which defaults to Docker's.
-type fakeDocker struct {
-	capabilities        func() sandbox.Capabilities
-	inspectImage        func(string) (*docker.ImageInfo, error)
-	ensureNamedVolumes  func(rs sandbox.RunSpec, chownImage string) error
-	listAllImages       func(...docker.ImageFilter) ([]*docker.ImageInfo, error)
-	saveImage           func(image string, w io.Writer) error
-	readImageFile       func(image, path string) ([]byte, error)
-	buildDockerdImage   func(image string, parent *docker.ImageInfo) error
-	dryRun              func(rs sandbox.RunSpec, proxyLog string) error
-	dryRunPublished     func(rs sandbox.RunSpec, proxyLog string, owner sandbox.Runtime) (docker.PublishedProxy, error)
-	startSidecars       func(rs sandbox.RunSpec, proxyLog string) (docker.Sidecars, error)
-	startPublishedProxy func(rs sandbox.RunSpec, proxyLog string, owner sandbox.Runtime) (docker.PublishedProxy, error)
-	runTool             func(sidecars docker.Sidecars) error
-	stopSidecars        func(sidecars docker.Sidecars)
-	teardown            func(toolHome string, id sandbox.RunID) error
-	serverVersion       func() (engine, version string, err error)
-	requireLocalContext func(reason string) error
-}
-
-func (f *fakeDocker) Capabilities() sandbox.Capabilities {
-	if f.capabilities == nil {
-		return (&docker.Client{}).Capabilities()
-	}
-	return f.capabilities()
-}
-
-// ServerVersion reports a Docker Engine at the minimum unless stubbed.
-func (f *fakeDocker) ServerVersion() (engine, version string, err error) {
-	if f.serverVersion == nil {
-		return dockerEngineName, minDockerEngine, nil
-	}
-	return f.serverVersion()
-}
-
-func (f *fakeDocker) RequireLocalContext(reason string) error {
-	if f.requireLocalContext == nil {
-		return nil
-	}
-	return f.requireLocalContext(reason)
-}
-
-func (f *fakeDocker) BuildDockerdImage(image string, parent *docker.ImageInfo) error {
-	if f.buildDockerdImage == nil {
-		return nil
-	}
-	return f.buildDockerdImage(image, parent)
-}
-
-func (f *fakeDocker) InspectImage(name string) (*docker.ImageInfo, error) {
-	if f.inspectImage == nil {
-		return nil, nil
-	}
-	return f.inspectImage(name)
-}
-
-func (f *fakeDocker) EnsureNamedVolumes(rs sandbox.RunSpec, chownImage string) error {
-	if f.ensureNamedVolumes == nil {
-		return nil
-	}
-	return f.ensureNamedVolumes(rs, chownImage)
-}
-
-func (f *fakeDocker) ListAllImages(filters ...docker.ImageFilter) ([]*docker.ImageInfo, error) {
-	if f.listAllImages == nil {
-		return nil, nil
-	}
-	return f.listAllImages(filters...)
-}
-
-func (f *fakeDocker) SaveImage(image string, w io.Writer) error {
-	if f.saveImage == nil {
-		return nil
-	}
-	return f.saveImage(image, w)
-}
-
-// ReadImageFile returns test roots unless stubbed.
-func (f *fakeDocker) ReadImageFile(image, path string) ([]byte, error) {
-	if f.readImageFile == nil {
-		return []byte("test-roots"), nil
-	}
-	return f.readImageFile(image, path)
-}
-
-func (f *fakeDocker) DryRun(rs sandbox.RunSpec, proxyLog string) error {
-	if f.dryRun == nil {
-		return nil
-	}
-	return f.dryRun(rs, proxyLog)
-}
-
-func (f *fakeDocker) DryRunPublishedProxy(rs sandbox.RunSpec, proxyLog string, owner sandbox.Runtime) (docker.PublishedProxy, error) {
-	if f.dryRunPublished == nil {
-		return docker.PublishedProxy{}, nil
-	}
-	return f.dryRunPublished(rs, proxyLog, owner)
-}
-
-func (f *fakeDocker) StartPublishedProxy(rs sandbox.RunSpec, proxyLog string, owner sandbox.Runtime) (docker.PublishedProxy, error) {
-	if f.startPublishedProxy == nil {
-		return docker.PublishedProxy{}, nil
-	}
-	return f.startPublishedProxy(rs, proxyLog, owner)
-}
-
-func (f *fakeDocker) StartSidecars(rs sandbox.RunSpec, proxyLog string) (docker.Sidecars, error) {
-	if f.startSidecars == nil {
-		return docker.Sidecars{}, nil
-	}
-	return f.startSidecars(rs, proxyLog)
-}
-
-func (f *fakeDocker) RunTool(sidecars docker.Sidecars) error {
-	if f.runTool == nil {
-		return nil
-	}
-	return f.runTool(sidecars)
-}
-
-func (f *fakeDocker) StopSidecars(sidecars docker.Sidecars) {
-	if f.stopSidecars != nil {
-		f.stopSidecars(sidecars)
-	}
-}
-
-func (f *fakeDocker) Teardown(toolHome string, id sandbox.RunID) error {
-	if f.teardown == nil {
-		return nil
-	}
-	return f.teardown(toolHome, id)
-}
 
 // fakeWatchdog implements Watchdog, recording each spawn; err is what Spawn returns, and a non-nil onSpawn runs first.
 // fakeCommandLog records the paths Open was called with and how often Close was, failing Open with openErr.
@@ -280,97 +146,10 @@ func inspectImageID() func(string) (*docker.ImageInfo, error) {
 	}
 }
 
-// fakeMicrosandbox implements Microsandbox; a nil field succeeds, except capabilities, which defaults to msb's.
-type fakeMicrosandbox struct {
-	capabilities    func(agenticProxy bool) sandbox.Capabilities
-	available       func() error
-	version         func() (string, error)
-	ref             func(src microsandbox.ImageSource, image string) (string, bool, error)
-	ensureImage     func(src microsandbox.ImageSource, image string) (string, error)
-	run             func(rs sandbox.RunSpec) error
-	runThroughProxy func(rs sandbox.RunSpec, route microsandbox.ProxyRoute) error
-	dryRun          func(rs sandbox.RunSpec) error
-	dryRunThrough   func(rs sandbox.RunSpec, route microsandbox.ProxyRoute) error
-	teardown        func(id sandbox.RunID) error
-}
-
-func (f *fakeMicrosandbox) Capabilities(agenticProxy bool) sandbox.Capabilities {
-	if f.capabilities == nil {
-		return (&microsandbox.Client{}).Capabilities(agenticProxy)
-	}
-	return f.capabilities(agenticProxy)
-}
-
-func (f *fakeMicrosandbox) Available() error {
-	if f.available == nil {
-		return nil
-	}
-	return f.available()
-}
-
-// Version reports msb at the minimum unless stubbed.
-func (f *fakeMicrosandbox) Version() (string, error) {
-	if f.version == nil {
-		return minMicrosandbox, nil
-	}
-	return f.version()
-}
-
-// Ref reports image as its own ref unless stubbed.
-func (f *fakeMicrosandbox) Ref(src microsandbox.ImageSource, image string) (string, bool, error) {
-	if f.ref == nil {
-		return image, true, nil
-	}
-	return f.ref(src, image)
-}
-
-// EnsureImage reports image as its own ref unless stubbed.
-func (f *fakeMicrosandbox) EnsureImage(src microsandbox.ImageSource, image string) (string, error) {
-	if f.ensureImage == nil {
-		return image, nil
-	}
-	return f.ensureImage(src, image)
-}
-
-func (f *fakeMicrosandbox) Run(rs sandbox.RunSpec) error {
-	if f.run == nil {
-		return nil
-	}
-	return f.run(rs)
-}
-
-func (f *fakeMicrosandbox) DryRun(rs sandbox.RunSpec) error {
-	if f.dryRun == nil {
-		return nil
-	}
-	return f.dryRun(rs)
-}
-
-func (f *fakeMicrosandbox) DryRunThroughProxy(rs sandbox.RunSpec, route microsandbox.ProxyRoute) error {
-	if f.dryRunThrough == nil {
-		return nil
-	}
-	return f.dryRunThrough(rs, route)
-}
-
-func (f *fakeMicrosandbox) RunThroughProxy(rs sandbox.RunSpec, route microsandbox.ProxyRoute) error {
-	if f.runThroughProxy == nil {
-		return nil
-	}
-	return f.runThroughProxy(rs, route)
-}
-
-func (f *fakeMicrosandbox) Teardown(id sandbox.RunID) error {
-	if f.teardown == nil {
-		return nil
-	}
-	return f.teardown(id)
-}
-
 // stubRunImage makes m's Run record the image it runs; empty means it didn't run.
-func stubRunImage(m *fakeMicrosandbox) *string {
+func stubRunImage(m *microsandboxtest.Fake) *string {
 	var image string
-	m.run = func(rs sandbox.RunSpec) error {
+	m.RunFn = func(rs sandbox.RunSpec) error {
 		image = rs.Image
 		return nil
 	}
