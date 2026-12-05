@@ -70,65 +70,49 @@ func (p ttyPrompter) ApproveSettings(layer agenticrc.Layer, changed []agenticrc.
 
 // OfferToolUpdate asks whether to apply a tool update; without a terminal it suggests `agentic update <tool>`.
 func (p ttyPrompter) OfferToolUpdate(tool, installed, latest string) bool {
-	if !p.terminal {
-		logging.Infof("%s update available: %s (current: %s) - run: agentic update %s", tool, latest, installed, tool)
-		return false
-	}
-
-	logging.Promptf("%s update available: %s (current: %s) - update now? [y/N] ", tool, latest, installed)
-	return confirmed()
+	available := fmt.Sprintf("%s update available: %s (current: %s)", tool, latest, installed)
+	return p.ask(available+" - update now?", available+" - run: agentic update "+tool)
 }
 
 // OfferUpgrade asks whether to upgrade agentic; without a terminal it suggests `agentic upgrade`.
 func (p ttyPrompter) OfferUpgrade(installed, latest string) bool {
-	if !p.terminal {
-		logging.Infof("new release available: %s (current: %s) - run: agentic upgrade", latest, installed)
-		return false
-	}
-
-	logging.Promptf("new release available: %s (current: %s) - update now? [y/N] ", latest, installed)
-	return confirmed()
+	available := fmt.Sprintf("new release available: %s (current: %s)", latest, installed)
+	return p.ask(available+" - update now?", available+" - run: agentic upgrade")
 }
 
 // ConfirmAquaUpdate asks before writing aqua package updates; without a terminal it writes nothing.
 func (p ttyPrompter) ConfirmAquaUpdate() bool {
-	if !p.terminal {
-		logging.Info("wrote nothing - run: agentic aqua update --yes to write the updates")
-		return false
-	}
-
-	logging.Prompt("write these updates? [y/N] ")
-	return confirmed()
+	return p.ask("write these updates?", "wrote nothing - run: agentic aqua update --yes to write the updates")
 }
 
 // ConfirmCachePrune asks before clearing Docker's build cache; without a terminal it keeps it.
 func (p ttyPrompter) ConfirmCachePrune() bool {
-	if !p.terminal {
-		logging.Info("kept the build cache - run: agentic prune --force to clear it")
-		return false
-	}
-
-	logging.Prompt("clear Docker's unused build cache, including builds outside agentic? [y/N] ")
-	return confirmed()
+	return p.ask(
+		"clear Docker's unused build cache, including builds outside agentic?",
+		"kept the build cache - run: agentic prune --force to clear it",
+	)
 }
 
 // ConfirmSecretReplace asks before replacing secret name; without a terminal it refuses.
 func (p ttyPrompter) ConfirmSecretReplace(name string) bool {
-	if !p.terminal {
-		return false
-	}
-
-	logging.Promptf("secret %s exists - replace it? [y/N] ", name)
-	return confirmed()
+	return p.ask("secret "+name+" exists - replace it?", "")
 }
 
 // ConfirmSecretPrune asks before removing every stored secret; without a terminal it refuses.
 func (p ttyPrompter) ConfirmSecretPrune() bool {
+	return p.ask("remove every stored secret?", "")
+}
+
+// ask prompts question with a y/N choice; without a terminal it logs hint, if any, and declines.
+func (p ttyPrompter) ask(question, hint string) bool {
 	if !p.terminal {
+		if hint != "" {
+			logging.Info(hint)
+		}
 		return false
 	}
 
-	logging.Prompt("remove every stored secret? [y/N] ")
+	logging.Prompt(question + " [y/N] ")
 	return confirmed()
 }
 

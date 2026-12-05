@@ -143,120 +143,76 @@ func Test_ttyPrompter_ApproveSettings(t *testing.T) {
 	})
 }
 
-func Test_ttyPrompter_OfferToolUpdate(t *testing.T) {
+func Test_ttyPrompter_yesNo(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
 		terminal bool
-		want     bool
+		ask      func(ttyPrompter) bool
 		wantLog  string
 	}{
 		{
-			name:    "no tty prints one-liner and declines",
+			name:     "tool update asks on a tty",
+			terminal: true,
+			ask:      func(p ttyPrompter) bool { return p.OfferToolUpdate("claude", "1.2.3", "1.3.0") },
+			wantLog:  "agentic: claude update available: 1.3.0 (current: 1.2.3) - update now? [y/N] ",
+		},
+		{
+			name:    "tool update suggests the command without a tty",
+			ask:     func(p ttyPrompter) bool { return p.OfferToolUpdate("claude", "1.2.3", "1.3.0") },
 			wantLog: "agentic: claude update available: 1.3.0 (current: 1.2.3) - run: agentic update claude\n",
 		},
 		{
-			name:     "tty answers y accepts",
+			name:     "upgrade asks on a tty",
 			terminal: true,
-			want:     true,
-			wantLog:  "agentic: claude update available: 1.3.0 (current: 1.2.3) - update now? [y/N] ",
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			// Arrange
-			iostreamstest.StubIn(t, "y\n")
-			logs := iostreamstest.StubErr(t)
-
-			// Act
-			result := ttyPrompter{terminal: tc.terminal}.OfferToolUpdate("claude", "1.2.3", "1.3.0")
-
-			// Assert
-			assert.Equal(t, tc.want, result)
-			assert.Equal(t, tc.wantLog, logs.String())
-		})
-	}
-}
-
-func Test_ttyPrompter_ConfirmCachePrune(t *testing.T) {
-	for _, tc := range []struct {
-		name     string
-		terminal bool
-		want     bool
-		wantLog  string
-	}{
-		{
-			name:    "no tty keeps the cache and suggests force",
-			wantLog: "agentic: kept the build cache - run: agentic prune --force to clear it\n",
+			ask:      func(p ttyPrompter) bool { return p.OfferUpgrade("v1.0.0", "v1.1.0") },
+			wantLog:  "agentic: new release available: v1.1.0 (current: v1.0.0) - update now? [y/N] ",
 		},
 		{
-			name:     "tty answers y accepts",
-			terminal: true,
-			want:     true,
-			wantLog:  "agentic: clear Docker's unused build cache, including builds outside agentic? [y/N] ",
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			// Arrange
-			iostreamstest.StubIn(t, "y\n")
-			logs := iostreamstest.StubErr(t)
-
-			// Act
-			result := ttyPrompter{terminal: tc.terminal}.ConfirmCachePrune()
-
-			// Assert
-			assert.Equal(t, tc.want, result)
-			assert.Equal(t, tc.wantLog, logs.String())
-		})
-	}
-}
-
-func Test_ttyPrompter_ConfirmSecretPrune(t *testing.T) {
-	for _, tc := range []struct {
-		name     string
-		terminal bool
-		want     bool
-		wantLog  string
-	}{
-		{
-			name: "no tty refuses",
-		},
-		{
-			name:     "tty answers y accepts",
-			terminal: true,
-			want:     true,
-			wantLog:  "agentic: remove every stored secret? [y/N] ",
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			// Arrange
-			iostreamstest.StubIn(t, "y\n")
-			logs := iostreamstest.StubErr(t)
-
-			// Act
-			result := ttyPrompter{terminal: tc.terminal}.ConfirmSecretPrune()
-
-			// Assert
-			assert.Equal(t, tc.want, result)
-			assert.Equal(t, tc.wantLog, logs.String())
-		})
-	}
-}
-
-func Test_ttyPrompter_OfferUpgrade(t *testing.T) {
-	for _, tc := range []struct {
-		name     string
-		terminal bool
-		want     bool
-		wantLog  string
-	}{
-		{
-			name:    "no tty prints one-liner and declines",
+			name:    "upgrade suggests the command without a tty",
+			ask:     func(p ttyPrompter) bool { return p.OfferUpgrade("v1.0.0", "v1.1.0") },
 			wantLog: "agentic: new release available: v1.1.0 (current: v1.0.0) - run: agentic upgrade\n",
 		},
 		{
-			name:     "tty answers y accepts",
+			name:     "aqua update asks on a tty",
 			terminal: true,
-			want:     true,
-			wantLog:  "agentic: new release available: v1.1.0 (current: v1.0.0) - update now? [y/N] ",
+			ask:      ttyPrompter.ConfirmAquaUpdate,
+			wantLog:  "agentic: write these updates? [y/N] ",
+		},
+		{
+			name:    "aqua update suggests --yes without a tty",
+			ask:     ttyPrompter.ConfirmAquaUpdate,
+			wantLog: "agentic: wrote nothing - run: agentic aqua update --yes to write the updates\n",
+		},
+		{
+			name:     "cache prune asks on a tty",
+			terminal: true,
+			ask:      ttyPrompter.ConfirmCachePrune,
+			wantLog:  "agentic: clear Docker's unused build cache, including builds outside agentic? [y/N] ",
+		},
+		{
+			name:    "cache prune suggests --force without a tty",
+			ask:     ttyPrompter.ConfirmCachePrune,
+			wantLog: "agentic: kept the build cache - run: agentic prune --force to clear it\n",
+		},
+		{
+			name:     "secret replace asks on a tty",
+			terminal: true,
+			ask:      func(p ttyPrompter) bool { return p.ConfirmSecretReplace("EXAMPLE_TOKEN") },
+			wantLog:  "agentic: secret EXAMPLE_TOKEN exists - replace it? [y/N] ",
+		},
+		{
+			name: "secret replace refuses silently without a tty",
+			ask:  func(p ttyPrompter) bool { return p.ConfirmSecretReplace("EXAMPLE_TOKEN") },
+		},
+		{
+			name:     "secret prune asks on a tty",
+			terminal: true,
+			ask:      ttyPrompter.ConfirmSecretPrune,
+			wantLog:  "agentic: remove every stored secret? [y/N] ",
+		},
+		{
+			name: "secret prune refuses silently without a tty",
+			ask:  ttyPrompter.ConfirmSecretPrune,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -265,10 +221,10 @@ func Test_ttyPrompter_OfferUpgrade(t *testing.T) {
 			logs := iostreamstest.StubErr(t)
 
 			// Act
-			result := ttyPrompter{terminal: tc.terminal}.OfferUpgrade("v1.0.0", "v1.1.0")
+			result := tc.ask(ttyPrompter{terminal: tc.terminal})
 
 			// Assert
-			assert.Equal(t, tc.want, result)
+			assert.Equal(t, tc.terminal, result, "only a tty answer of y accepts")
 			assert.Equal(t, tc.wantLog, logs.String())
 		})
 	}
