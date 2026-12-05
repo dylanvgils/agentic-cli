@@ -5,7 +5,6 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/run"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/sidecar"
-	"github.com/dylanvgils/agentic-cli/internal/usecase/toolupdate"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/update"
 	"github.com/spf13/cobra"
 )
@@ -38,7 +37,7 @@ type invocation struct {
 	toolConfig tools.ToolConfig
 }
 
-// toolUpdates offers a run's due tool update through toolupdate and applies it through update.
+// toolUpdates offers a run's due tool update through update.
 type toolUpdates struct {
 	docker   dockerAPI
 	upstream update.Upstream
@@ -50,16 +49,7 @@ func (u toolUpdates) Offer(req run.ToolUpdate, prompter run.Prompter) error {
 		Layers: req.Layers,
 		Config: req.RC,
 	}
-	apply := func(tool, image string) error {
-		return update.New(u.docker, u.upstream, req.Home).ApplyRecovered(tool, image, project, prompter)
-	}
-	check := toolupdate.Request{
-		Home:  req.Home,
-		RC:    req.RC,
-		Tool:  req.Tool,
-		Image: req.Image,
-	}
-	return toolupdate.New(u.docker, u.upstream).Check(check, prompter, apply)
+	return update.New(u.docker, u.upstream, req.Home).Offer(req.Tool, req.Image, project, prompter)
 }
 
 func init() {

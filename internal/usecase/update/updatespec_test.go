@@ -402,7 +402,7 @@ func Test_Service_apply(t *testing.T) {
 	})
 }
 
-func TestService_ApplyRecovered(t *testing.T) {
+func Test_Service_applyRecovered(t *testing.T) {
 	rc := &agenticrc.Config{Build: agenticrc.Build{CustomInstalls: []agenticrc.CustomInstall{{Name: "helm", Run: []string{"true"}}}}}
 	project := agenticrc.Project{Config: rc}
 
@@ -416,7 +416,7 @@ func TestService_ApplyRecovered(t *testing.T) {
 		// Act
 		var err error
 		iostreamstest.CaptureErr(t, func() {
-			err = New(d, &fakeUpstream{}, home).ApplyRecovered("claude", "agentic-claude", project, &agentichometest.Approver{})
+			err = New(d, &fakeUpstream{}, home).applyRecovered("claude", "agentic-claude", project, &agentichometest.Approver{})
 		})
 
 		// Assert
@@ -433,7 +433,7 @@ func TestService_ApplyRecovered(t *testing.T) {
 		// Act
 		var err error
 		iostreamstest.CaptureErr(t, func() {
-			err = newTestService(t, d, &fakeUpstream{}).ApplyRecovered("claude", "agentic-claude", project, &agentichometest.Approver{})
+			err = newTestService(t, d, &fakeUpstream{}).applyRecovered("claude", "agentic-claude", project, &agentichometest.Approver{})
 		})
 
 		// Assert
@@ -450,7 +450,7 @@ func TestService_ApplyRecovered(t *testing.T) {
 		// Act
 		var err error
 		iostreamstest.CaptureErr(t, func() {
-			err = newTestService(t, d, &fakeUpstream{}).ApplyRecovered("claude", "agentic-claude", project, &agentichometest.Approver{})
+			err = newTestService(t, d, &fakeUpstream{}).applyRecovered("claude", "agentic-claude", project, &agentichometest.Approver{})
 		})
 
 		// Assert
@@ -465,7 +465,7 @@ func TestService_ApplyRecovered(t *testing.T) {
 		refused := agenticrc.Project{Layers: []agenticrc.Layer{layer}, Config: layer.Config}
 
 		// Act
-		err := newTestService(t, d, &fakeUpstream{}).ApplyRecovered("claude", "agentic-claude", refused, agentichometest.Refusing())
+		err := newTestService(t, d, &fakeUpstream{}).applyRecovered("claude", "agentic-claude", refused, agentichometest.Refusing())
 
 		// Assert
 		require.EqualError(t, err, "settings not approved")

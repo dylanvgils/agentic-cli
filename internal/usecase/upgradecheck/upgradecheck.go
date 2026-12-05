@@ -1,4 +1,4 @@
-// Package upgradecheck checks for and offers to apply a newer agentic CLI release from PersistentPreRunE, mirroring toolupdate's role for per-tool checks.
+// Package upgradecheck checks for and offers to apply a newer agentic CLI release from PersistentPreRunE, as update.Offer does per tool.
 package upgradecheck
 
 import (

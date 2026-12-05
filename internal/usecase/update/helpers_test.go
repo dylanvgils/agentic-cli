@@ -1,6 +1,7 @@
 package update
 
 import (
+	"github.com/dylanvgils/agentic-cli/internal/config/agentichome/agentichometest"
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
@@ -51,4 +52,22 @@ func stubBuilds(d *dockertest.Fake, err error) *builds {
 		return err
 	}
 	return b
+}
+
+// fakePrompter approves every setting and answers tool update offers with accept, recording each offer.
+type fakePrompter struct {
+	agentichometest.Approver
+
+	accept  bool
+	offered []string
+}
+
+func (f *fakePrompter) OfferToolUpdate(tool, installed, latest string) bool {
+	f.offered = append(f.offered, tool+" "+installed+" -> "+latest)
+	return f.accept
+}
+
+// emptyProject returns a project with an empty config.
+func emptyProject() agenticrc.Project {
+	return agenticrc.Project{Config: &agenticrc.Config{}}
 }
