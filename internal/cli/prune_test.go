@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -13,7 +14,7 @@ func Test_runPrune(t *testing.T) {
 		// Arrange
 		logBuf := iostreamstest.StubErr(t)
 		cachePruned := false
-		stubDocker(t, &fakeDocker{pruneBuildCache: func() (string, error) {
+		stubDocker(t, &dockertest.Fake{PruneBuildCacheFn: func() (string, error) {
 			cachePruned = true
 			return "", nil
 		}})
@@ -33,7 +34,7 @@ func Test_runPrune(t *testing.T) {
 		iostreamstest.StubIn(t, "")
 		iostreamstest.StubErr(t)
 		cachePruned := false
-		stubDocker(t, &fakeDocker{pruneBuildCache: func() (string, error) {
+		stubDocker(t, &dockertest.Fake{PruneBuildCacheFn: func() (string, error) {
 			cachePruned = true
 			return "", nil
 		}})
@@ -50,7 +51,7 @@ func Test_runPrune(t *testing.T) {
 		// Arrange
 		iostreamstest.StubErr(t)
 		withTempToolHome(t)
-		stubDocker(t, &fakeDocker{})
+		stubDocker(t, &dockertest.Fake{})
 		log := writeProxyLog(t)
 
 		// Act

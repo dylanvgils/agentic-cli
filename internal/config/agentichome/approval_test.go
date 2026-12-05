@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/config/agentichome/agentichometest"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -43,14 +44,14 @@ func TestCheckSettings(t *testing.T) {
 			parent := t.TempDir()
 			layers := []agenticrc.Layer{buildLayer(parent), buildLayer(filepath.Join(parent, "project"))}
 			project := agenticrc.Project{Layers: layers, Config: layers[1].Config}
-			approver := &fakeApprover{}
+			approver := &agentichometest.Approver{}
 
 			// Act
 			approved, err := CheckSettings(project, toolHome, tc.phase, approver)
 
 			// Assert
 			require.NoError(t, err)
-			assert.Equal(t, tc.want, approver.settingsAsked)
+			assert.Equal(t, tc.want, approver.SettingsAsked)
 			assert.Equal(t, Approved{layers: layers, config: project.Config}, approved)
 			state, err := LoadState(toolHome)
 			require.NoError(t, err)
@@ -66,7 +67,7 @@ func TestCheckSettings(t *testing.T) {
 		// Arrange
 		toolHome := t.TempDir()
 		layer := buildLayer(t.TempDir())
-		refuse := &fakeApprover{approveErr: errors.New("settings not approved")}
+		refuse := &agentichometest.Approver{ApproveErr: errors.New("settings not approved")}
 
 		// Act
 		_, err := CheckSettings(agenticrc.Project{Layers: []agenticrc.Layer{layer}}, toolHome, agenticrc.PhaseBuild, refuse)

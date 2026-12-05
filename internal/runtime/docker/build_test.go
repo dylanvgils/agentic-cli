@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"testing"
 
@@ -244,7 +245,7 @@ func TestBuildProxyImage(t *testing.T) {
 			// Assert
 			require.NoError(t, err)
 			args, _ := get()
-			assert.Equal(t, tc.wantPull, hasArg(args, "--pull"))
+			assert.Equal(t, tc.wantPull, slices.Contains(args, "--pull"))
 		})
 	}
 }

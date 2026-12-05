@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -14,7 +15,7 @@ func Test_requireImage(t *testing.T) {
 
 	t.Run("image exists returns nil", func(t *testing.T) {
 		// Arrange
-		svc := newTestService(&fakeDocker{inspectImage: func(string) (*docker.ImageInfo, error) {
+		svc := newTestService(&dockertest.Fake{InspectImageFn: func(string) (*docker.ImageInfo, error) {
 			return &docker.ImageInfo{Image: "agentic-claude"}, nil
 		}}, nil)
 
@@ -27,7 +28,7 @@ func Test_requireImage(t *testing.T) {
 
 	t.Run("inspect error propagates", func(t *testing.T) {
 		// Arrange
-		svc := newTestService(&fakeDocker{inspectImage: func(string) (*docker.ImageInfo, error) {
+		svc := newTestService(&dockertest.Fake{InspectImageFn: func(string) (*docker.ImageInfo, error) {
 			return nil, fmt.Errorf("docker daemon not running")
 		}}, nil)
 
@@ -65,9 +66,9 @@ func Test_requireImage(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			var filters []docker.ImageFilter
-			svc := newTestService(&fakeDocker{
-				inspectImage: missing,
-				listAllImages: func(f ...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+			svc := newTestService(&dockertest.Fake{
+				InspectImageFn: missing,
+				ListAllImagesFn: func(f ...docker.ImageFilter) ([]*docker.ImageInfo, error) {
 					filters = f
 					return tc.images, nil
 				},

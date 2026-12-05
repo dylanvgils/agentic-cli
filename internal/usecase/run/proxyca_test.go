@@ -11,6 +11,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/network/credentials"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -67,7 +68,7 @@ func Test_Service_prepareProxyTrust(t *testing.T) {
 			c.Egress.Credentials = tc.creds
 			c.Image = tc.image
 			c.DryRun = tc.dryRun
-			d := &fakeDocker{readImageFile: func(image, path string) ([]byte, error) {
+			d := &dockertest.Fake{ReadImageFileFn: func(image, path string) ([]byte, error) {
 				assert.False(t, tc.dryRun, "a dry run starts no container")
 				assert.Equal(t, "agentic-claude", image)
 				assert.Equal(t, tools.SystemCABundlePath, path)

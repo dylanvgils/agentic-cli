@@ -3,6 +3,7 @@ package tools
 import (
 	"fmt"
 	"path"
+	"slices"
 	"strings"
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
@@ -123,4 +124,24 @@ func marketplaceMount(name, url string) string {
 // defaultMarketplacesVars returns the marketplacesVars the images bake in.
 func defaultMarketplacesVars() marketplacesVars {
 	return marketplacesVars{Dir: marketplace.MarketplacesDirName}
+}
+
+// toolEntrypoint is a tool image's entrypoint script: it registers the mounted marketplaces through marketplacesScript
+// (empty for none), trusts the proxy CA, sets up integrations and runs tool.
+func toolEntrypoint(tool, marketplacesScript string, img ImageInfo) df.Heredoc {
+	header := []df.Block{entrypointHeader}
+	if marketplacesScript != "" {
+		header = append(header, scriptBlock(marketplacesScript, defaultMarketplacesVars()))
+	}
+	return df.Heredoc{
+		Dest: entrypointPath,
+		Blocks: slices.Concat(
+			header,
+			trustBlocks(img),
+			integrationBlocks(img),
+			[]df.Block{
+				{Lines: []string{"exec " + tool + ` "$@"`}},
+			},
+		),
+	}
 }

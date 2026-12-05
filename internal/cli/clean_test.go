@@ -7,6 +7,8 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox/microsandboxtest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -15,7 +17,7 @@ func Test_runClean(t *testing.T) {
 	// Keep the repo's own .agenticrc.toml out of the test
 	t.Chdir(t.TempDir())
 	// Keep a host msb's images out of the test
-	stubMicrosandbox(t, &fakeMicrosandbox{})
+	stubMicrosandbox(t, &microsandboxtest.Fake{})
 
 	t.Run("cleans images and global resources with all and no tool", func(t *testing.T) {
 		// Arrange - confirms runClean wires clean.Resolve -> clean.Apply, shared resources included
@@ -25,22 +27,22 @@ func Test_runClean(t *testing.T) {
 		logBuf := iostreamstest.StubErr(t)
 		var cleaned []string
 		basesCleaned := false
-		stubDocker(t, &fakeDocker{
-			listAllImages: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+		stubDocker(t, &dockertest.Fake{
+			ListAllImagesFn: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
 				return []*docker.ImageInfo{{Image: "agentic-claude", Namespace: "agentic", Tool: "claude"}}, nil
 			},
-			cleanImage: func(image string) error {
+			CleanImageFn: func(image string) error {
 				cleaned = append(cleaned, image)
 				return nil
 			},
-			cleanBaseImages: func() error {
+			CleanBaseImagesFn: func() error {
 				basesCleaned = true
 				return nil
 			},
 		})
 		var msbCleaned []string
-		stubMicrosandbox(t, &fakeMicrosandbox{
-			cleanImage: func(image string) error {
+		stubMicrosandbox(t, &microsandboxtest.Fake{
+			CleanImageFn: func(image string) error {
 				msbCleaned = append(msbCleaned, image)
 				return nil
 			},
@@ -62,11 +64,11 @@ func Test_runClean(t *testing.T) {
 
 	t.Run("skips microsandbox when msb isn't installed", func(t *testing.T) {
 		// Arrange
-		stubDocker(t, &fakeDocker{})
+		stubDocker(t, &dockertest.Fake{})
 		msbCleaned := false
-		stubMicrosandbox(t, &fakeMicrosandbox{
-			available: func() error { return errors.New("msb not found") },
-			cleanImage: func(string) error {
+		stubMicrosandbox(t, &microsandboxtest.Fake{
+			AvailableFn: func() error { return errors.New("msb not found") },
+			CleanImageFn: func(string) error {
 				msbCleaned = true
 				return nil
 			},
@@ -82,8 +84,8 @@ func Test_runClean(t *testing.T) {
 
 	t.Run("propagates error from cleanTargets", func(t *testing.T) {
 		// Arrange
-		stubDocker(t, &fakeDocker{
-			cleanImage: func(image string) error { return fmt.Errorf("fail on %s", image) },
+		stubDocker(t, &dockertest.Fake{
+			CleanImageFn: func(image string) error { return fmt.Errorf("fail on %s", image) },
 		})
 
 		// Act

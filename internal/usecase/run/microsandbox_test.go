@@ -9,7 +9,9 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/infra/buildinfo"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox/microsandboxtest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -19,13 +21,13 @@ func Test_microsandboxRunner_Capabilities(t *testing.T) {
 	// Arrange
 	want := sandbox.Capabilities{Features: sandbox.Features{ProxyMonitor: true}}
 	var asked bool
-	m := &fakeMicrosandbox{capabilities: func(agenticProxy bool) sandbox.Capabilities {
+	m := &microsandboxtest.Fake{CapabilitiesFn: func(agenticProxy bool) sandbox.Capabilities {
 		asked = agenticProxy
 		return want
 	}}
 
 	// Act
-	caps := microsandboxRunner{docker: &fakeDocker{}, microsandbox: m, agenticProxy: true}.Capabilities()
+	caps := microsandboxRunner{docker: &dockertest.Fake{}, microsandbox: m, agenticProxy: true}.Capabilities()
 
 	// Assert
 	assert.Equal(t, want, caps)
@@ -35,28 +37,28 @@ func Test_microsandboxRunner_Capabilities(t *testing.T) {
 func Test_microsandboxRunner_Check(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
-		m       *fakeMicrosandbox
+		m       *microsandboxtest.Fake
 		wantErr string
 	}{
 		{
 			name:    "returns a missing msb",
-			m:       &fakeMicrosandbox{available: func() error { return errors.New("msb not found on PATH") }},
+			m:       &microsandboxtest.Fake{AvailableFn: func() error { return errors.New("msb not found on PATH") }},
 			wantErr: "msb not found on PATH",
 		},
 		{
 			name:    "refuses an older msb",
-			m:       &fakeMicrosandbox{version: func() (string, error) { return "0.7.11", nil }},
+			m:       &microsandboxtest.Fake{VersionFn: func() (string, error) { return "0.7.11", nil }},
 			wantErr: "msb 0.7.11 is older than the minimum 0.7.12; update it and run again",
 		},
 		{
 			name:    "returns an unreadable msb version",
-			m:       &fakeMicrosandbox{version: func() (string, error) { return "", errors.New("no version in msb --version output") }},
+			m:       &microsandboxtest.Fake{VersionFn: func() (string, error) { return "", errors.New("no version in msb --version output") }},
 			wantErr: "read the msb version: no version in msb --version output",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			err := microsandboxRunner{docker: &fakeDocker{}, microsandbox: tc.m}.Check(newResolveRequest(t))
+			err := microsandboxRunner{docker: &dockertest.Fake{}, microsandbox: tc.m}.Check(newResolveRequest(t))
 
 			// Assert
 			assert.EqualError(t, err, tc.wantErr)
@@ -67,10 +69,10 @@ func Test_microsandboxRunner_Check(t *testing.T) {
 		// Arrange
 		req := newResolveRequest(t)
 		req.Flags.DryRun = true
-		m := &fakeMicrosandbox{available: func() error { return errors.New("msb not found on PATH") }}
+		m := &microsandboxtest.Fake{AvailableFn: func() error { return errors.New("msb not found on PATH") }}
 
 		// Act
-		err := microsandboxRunner{docker: &fakeDocker{}, microsandbox: m}.Check(req)
+		err := microsandboxRunner{docker: &dockertest.Fake{}, microsandbox: m}.Check(req)
 
 		// Assert
 		assert.NoError(t, err)
@@ -84,16 +86,16 @@ func Test_microsandboxRunner_Run(t *testing.T) {
 		var gotRoute microsandbox.ProxyRoute
 		var gotOwner sandbox.Runtime
 		ensured := false
-		d := &fakeDocker{
-			inspectImage: inspectImageID(),
-			startPublishedProxy: func(rs sandbox.RunSpec, proxyLog string, owner sandbox.Runtime) (docker.PublishedProxy, error) {
+		d := &dockertest.Fake{
+			InspectImageFn: inspectImageID(),
+			StartPublishedProxyFn: func(rs sandbox.RunSpec, proxyLog string, owner sandbox.Runtime) (docker.PublishedProxy, error) {
 				calls = append(calls, "start")
 				gotOwner = owner
 				require.NoError(t, os.WriteFile(proxyLog, []byte(`{"host":"blocked.example.test","port":"443","protocol":"https","decision":"deny","enforced":true}`+"\n"), 0o600))
 				return docker.PublishedProxy{Port: "49153", Token: "test-token", Env: []string{"EXAMPLE=agentic-placeholder"}}, nil
 			},
 		}
-		m := &fakeMicrosandbox{runThroughProxy: func(_ sandbox.RunSpec, route microsandbox.ProxyRoute) error {
+		m := &microsandboxtest.Fake{RunThroughProxyFn: func(_ sandbox.RunSpec, route microsandbox.ProxyRoute) error {
 			calls = append(calls, "msb")
 			gotRoute = route
 			return nil
@@ -123,13 +125,13 @@ func Test_microsandboxRunner_Run(t *testing.T) {
 
 	t.Run("a failed proxy start runs no msb", func(t *testing.T) {
 		// Arrange
-		d := &fakeDocker{
-			inspectImage: inspectImageID(),
-			startPublishedProxy: func(sandbox.RunSpec, string, sandbox.Runtime) (docker.PublishedProxy, error) {
+		d := &dockertest.Fake{
+			InspectImageFn: inspectImageID(),
+			StartPublishedProxyFn: func(sandbox.RunSpec, string, sandbox.Runtime) (docker.PublishedProxy, error) {
 				return docker.PublishedProxy{}, errors.New("stub: start failed")
 			},
 		}
-		m := &fakeMicrosandbox{}
+		m := &microsandboxtest.Fake{}
 		ran := stubRunImage(m)
 		r := microsandboxRunner{docker: d, microsandbox: m, sidecarImages: &fakeSidecarImages{}, agenticProxy: true}
 
@@ -152,19 +154,19 @@ func Test_microsandboxRunner_Run(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			ran, proxied := false, false
-			d := &fakeDocker{
-				inspectImage: inspectImageID(),
-				startPublishedProxy: func(sandbox.RunSpec, string, sandbox.Runtime) (docker.PublishedProxy, error) {
+			d := &dockertest.Fake{
+				InspectImageFn: inspectImageID(),
+				StartPublishedProxyFn: func(sandbox.RunSpec, string, sandbox.Runtime) (docker.PublishedProxy, error) {
 					t.Fatal("started a proxy")
 					return docker.PublishedProxy{}, nil
 				},
 			}
-			m := &fakeMicrosandbox{
-				run: func(sandbox.RunSpec) error {
+			m := &microsandboxtest.Fake{
+				RunFn: func(sandbox.RunSpec) error {
 					ran = true
 					return nil
 				},
-				runThroughProxy: func(sandbox.RunSpec, microsandbox.ProxyRoute) error {
+				RunThroughProxyFn: func(sandbox.RunSpec, microsandbox.ProxyRoute) error {
 					proxied = true
 					return nil
 				},
@@ -186,8 +188,8 @@ func Test_microsandboxRunner_Run(t *testing.T) {
 		// Arrange
 		var gotImage string
 		var gotSrc microsandbox.ImageSource
-		d := &fakeDocker{}
-		m := &fakeMicrosandbox{ensureImage: func(src microsandbox.ImageSource, image string) (string, error) {
+		d := &dockertest.Fake{}
+		m := &microsandboxtest.Fake{EnsureImageFn: func(src microsandbox.ImageSource, image string) (string, error) {
 			gotSrc, gotImage = src, image
 			return "agentic-claude:abc123", nil
 		}}
@@ -205,13 +207,13 @@ func Test_microsandboxRunner_Run(t *testing.T) {
 
 	t.Run("a failed ensure does not run", func(t *testing.T) {
 		// Arrange
-		m := &fakeMicrosandbox{ensureImage: func(microsandbox.ImageSource, string) (string, error) {
+		m := &microsandboxtest.Fake{EnsureImageFn: func(microsandbox.ImageSource, string) (string, error) {
 			return "", errors.New("image agentic-claude not found")
 		}}
 		ran := stubRunImage(m)
 
 		// Act
-		err := microsandboxRunner{docker: &fakeDocker{}, microsandbox: m}.Run(sandbox.RunSpec{Image: "agentic-claude"}, "", t.TempDir())
+		err := microsandboxRunner{docker: &dockertest.Fake{}, microsandbox: m}.Run(sandbox.RunSpec{Image: "agentic-claude"}, "", t.TempDir())
 
 		// Assert
 		require.EqualError(t, err, "image agentic-claude not found")
@@ -221,9 +223,9 @@ func Test_microsandboxRunner_Run(t *testing.T) {
 	t.Run("mounts changed before the VM starts stop the run", func(t *testing.T) {
 		// Arrange
 		ws := chdirSymlinkWorkspace(t)
-		m := &fakeMicrosandbox{}
+		m := &microsandboxtest.Fake{}
 		ran := stubRunImage(m)
-		msb := microsandboxRunner{docker: &fakeDocker{}, microsandbox: m}
+		msb := microsandboxRunner{docker: &dockertest.Fake{}, microsandbox: m}
 		rs := sandbox.RunSpec{Image: "agentic-claude", ToolHome: t.TempDir(), Mounts: parseMounts(t, "", "$PWD/link:/data:ro")}
 
 		// Act
@@ -236,10 +238,10 @@ func Test_microsandboxRunner_Run(t *testing.T) {
 
 	t.Run("dind runs the dockerd image", func(t *testing.T) {
 		// Arrange
-		d := &fakeDocker{inspectImage: func(name string) (*docker.ImageInfo, error) {
+		d := &dockertest.Fake{InspectImageFn: func(name string) (*docker.ImageInfo, error) {
 			return &docker.ImageInfo{Image: name, FullID: "sha256:same", DockerdParent: "sha256:same", CLIVersion: buildinfo.Version}, nil
 		}}
-		m := &fakeMicrosandbox{}
+		m := &microsandboxtest.Fake{}
 		ran := stubRunImage(m)
 
 		// Act
@@ -255,20 +257,20 @@ func Test_microsandboxRunner_DryRun(t *testing.T) {
 	t.Run("prints msb with the pinned image, loading nothing", func(t *testing.T) {
 		// Arrange
 		var printed string
-		m := &fakeMicrosandbox{
-			ref: func(_ microsandbox.ImageSource, image string) (string, bool, error) {
+		m := &microsandboxtest.Fake{
+			RefFn: func(_ microsandbox.ImageSource, image string) (string, bool, error) {
 				return image + ":abc123", true, nil
 			},
-			ensureImage: func(microsandbox.ImageSource, string) (string, error) {
+			EnsureImageFn: func(microsandbox.ImageSource, string) (string, error) {
 				t.Fatal("loaded the image")
 				return "", nil
 			},
-			dryRun: func(rs sandbox.RunSpec) error {
+			DryRunFn: func(rs sandbox.RunSpec) error {
 				printed = rs.Image
 				return nil
 			},
 		}
-		r := microsandboxRunner{docker: &fakeDocker{}, microsandbox: m}
+		r := microsandboxRunner{docker: &dockertest.Fake{}, microsandbox: m}
 
 		// Act
 		err := r.DryRun(sandbox.RunSpec{Image: "agentic-claude"}, t.TempDir())
@@ -281,15 +283,15 @@ func Test_microsandboxRunner_DryRun(t *testing.T) {
 	t.Run("dind names a missing dockerd image untagged and builds nothing", func(t *testing.T) {
 		// Arrange
 		var printed string
-		d := &fakeDocker{
-			buildDockerdImage: func(string, *docker.ImageInfo) error {
+		d := &dockertest.Fake{
+			BuildDockerdImageFn: func(string, *docker.ImageInfo) error {
 				t.Fatal("built the dockerd image")
 				return nil
 			},
 		}
-		m := &fakeMicrosandbox{
-			ref: func(microsandbox.ImageSource, string) (string, bool, error) { return "", false, nil },
-			dryRun: func(rs sandbox.RunSpec) error {
+		m := &microsandboxtest.Fake{
+			RefFn: func(microsandbox.ImageSource, string) (string, bool, error) { return "", false, nil },
+			DryRunFn: func(rs sandbox.RunSpec) error {
 				printed = rs.Image
 				return nil
 			},
@@ -306,13 +308,13 @@ func Test_microsandboxRunner_DryRun(t *testing.T) {
 	t.Run("agentic-proxy prints the proxy, then msb through it, building nothing", func(t *testing.T) {
 		// Arrange
 		var route microsandbox.ProxyRoute
-		d := &fakeDocker{
-			inspectImage: inspectImageID(),
-			dryRunPublished: func(sandbox.RunSpec, string, sandbox.Runtime) (docker.PublishedProxy, error) {
+		d := &dockertest.Fake{
+			InspectImageFn: inspectImageID(),
+			DryRunPublishedProxyFn: func(sandbox.RunSpec, string, sandbox.Runtime) (docker.PublishedProxy, error) {
 				return docker.PublishedProxy{Port: "<published port>"}, nil
 			},
 		}
-		m := &fakeMicrosandbox{dryRunThrough: func(_ sandbox.RunSpec, got microsandbox.ProxyRoute) error {
+		m := &microsandboxtest.Fake{DryRunThroughProxyFn: func(_ sandbox.RunSpec, got microsandbox.ProxyRoute) error {
 			route = got
 			return nil
 		}}
@@ -359,9 +361,9 @@ func Test_microsandboxRunner_ensureDockerdImage(t *testing.T) {
 			// Arrange
 			var built string
 			var builtFrom *docker.ImageInfo
-			d := &fakeDocker{
-				inspectImage: images(parent, tc.dockerd),
-				buildDockerdImage: func(image string, p *docker.ImageInfo) error {
+			d := &dockertest.Fake{
+				InspectImageFn: images(parent, tc.dockerd),
+				BuildDockerdImageFn: func(image string, p *docker.ImageInfo) error {
 					built, builtFrom = image, p
 					return nil
 				},
@@ -383,9 +385,9 @@ func Test_microsandboxRunner_ensureDockerdImage(t *testing.T) {
 
 	t.Run("a failed build fails the run", func(t *testing.T) {
 		// Arrange
-		d := &fakeDocker{
-			inspectImage:      images(parent, nil),
-			buildDockerdImage: func(string, *docker.ImageInfo) error { return errors.New("boom") },
+		d := &dockertest.Fake{
+			InspectImageFn:      images(parent, nil),
+			BuildDockerdImageFn: func(string, *docker.ImageInfo) error { return errors.New("boom") },
 		}
 
 		// Act
@@ -397,7 +399,7 @@ func Test_microsandboxRunner_ensureDockerdImage(t *testing.T) {
 
 	t.Run("missing tool image returns error", func(t *testing.T) {
 		// Arrange
-		d := &fakeDocker{inspectImage: images(nil, nil)}
+		d := &dockertest.Fake{InspectImageFn: images(nil, nil)}
 
 		// Act
 		err := microsandboxRunner{docker: d}.ensureDockerdImage("agentic-claude", "agentic-claude-dockerd")
@@ -432,7 +434,7 @@ func Test_dockerImages_ImageID(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
-			src := dockerImages{docker: &fakeDocker{inspectImage: tc.inspect}}
+			src := dockerImages{docker: &dockertest.Fake{InspectImageFn: tc.inspect}}
 
 			// Act
 			id, found, err := src.ImageID("agentic-claude")

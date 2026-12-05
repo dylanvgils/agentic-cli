@@ -1,6 +1,7 @@
 package tools
 
 import (
+	"cmp"
 	"fmt"
 	"path"
 	"slices"
@@ -77,10 +78,7 @@ func extraStage(name, prevStage, ver string) (df.Stage, error) {
 
 // debianStage returns the foundational debian base stage; ver overrides the DEBIAN_VERSION build arg default.
 func debianStage(ver, registry string, pkgs []string) df.Stage {
-	versionArg := df.Arg{Key: "DEBIAN_VERSION", Default: DefaultVersions.Debian}
-	if ver != "" {
-		versionArg.Default = ver
-	}
+	versionArg := df.Arg{Key: "DEBIAN_VERSION", Default: cmp.Or(ver, DefaultVersions.Debian)}
 
 	image := prefixImage(registry, "debian", "${DEBIAN_VERSION}")
 
@@ -93,10 +91,7 @@ func debianStage(ver, registry string, pkgs []string) df.Stage {
 
 // nodeStage returns the NVM-based Node.js extra stage; ver overrides the NODE_VERSION build arg default.
 func nodeStage(prevStage, ver string) df.Stage {
-	versionArg := df.Arg{Key: "NODE_VERSION", Default: DefaultVersions.Node}
-	if ver != "" {
-		versionArg.Default = ver
-	}
+	versionArg := df.Arg{Key: "NODE_VERSION", Default: cmp.Or(ver, DefaultVersions.Node)}
 
 	nvmArg := df.Arg{Key: "NVM_VERSION", Default: DefaultVersions.Nvm}
 	nvmChecksumArg := df.Arg{Key: "NVM_CHECKSUM", Default: defaultChecksums.Nvm}
@@ -147,10 +142,7 @@ func customInstallsStage(prevStage string, installs []agenticrc.CustomInstall) d
 }
 
 func javaStage(prevStage, ver string) df.Stage {
-	versionArg := df.Arg{Key: "JAVA_VERSION", Default: DefaultVersions.Java}
-	if ver != "" {
-		versionArg.Default = ver
-	}
+	versionArg := df.Arg{Key: "JAVA_VERSION", Default: cmp.Or(ver, DefaultVersions.Java)}
 
 	return df.NewStage(df.From{Image: prevStage, As: LayerJava}).
 		Add(versionArg).
@@ -188,10 +180,7 @@ func javaStage(prevStage, ver string) df.Stage {
 }
 
 func dotnetStage(prevStage, ver string) df.Stage {
-	versionArg := df.Arg{Key: "DOTNET_VERSION", Default: DefaultVersions.Dotnet}
-	if ver != "" {
-		versionArg.Default = ver
-	}
+	versionArg := df.Arg{Key: "DOTNET_VERSION", Default: cmp.Or(ver, DefaultVersions.Dotnet)}
 
 	return df.NewStage(df.From{Image: prevStage, As: LayerDotnet}).
 		Add(versionArg).
@@ -222,10 +211,7 @@ func dotnetStage(prevStage, ver string) df.Stage {
 }
 
 func goStage(prevStage, ver string) df.Stage {
-	versionArg := df.Arg{Key: "GO_VERSION", Default: DefaultVersions.Go}
-	if ver != "" {
-		versionArg.Default = ver
-	}
+	versionArg := df.Arg{Key: "GO_VERSION", Default: cmp.Or(ver, DefaultVersions.Go)}
 
 	return df.NewStage(df.From{Image: prevStage, As: LayerGo}).
 		Add(versionArg).
@@ -273,10 +259,7 @@ func goStage(prevStage, ver string) df.Stage {
 
 // dockerStage installs the Docker CLI with buildx and compose; the daemon runs in the --dind sidecar.
 func dockerStage(prevStage, ver string) df.Stage {
-	versionArg := df.Arg{Key: "DOCKER_VERSION", Default: DefaultVersions.Docker}
-	if ver != "" {
-		versionArg.Default = ver
-	}
+	versionArg := df.Arg{Key: "DOCKER_VERSION", Default: cmp.Or(ver, DefaultVersions.Docker)}
 
 	return df.NewStage(df.From{Image: prevStage, As: LayerDocker}).
 		Add(versionArg).

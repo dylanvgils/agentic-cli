@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/config/agentichome/agentichometest"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -67,7 +68,7 @@ func TestCheckContextTrust(t *testing.T) {
 			rc := &agenticrc.Config{DockerContext: tc.dockerContext}
 			layer := agenticrc.Layer{Path: filepath.Join(layerDir, ".agenticrc.toml"), Config: rc}
 			project := agenticrc.Project{WorkDir: dir, Layers: []agenticrc.Layer{layer}, Config: rc}
-			approver := &fakeApprover{trustErr: tc.trustErr, approveErr: tc.approveErr}
+			approver := &agentichometest.Approver{TrustErr: tc.trustErr, ApproveErr: tc.approveErr}
 
 			// Act
 			approved, err := CheckContextTrust(project, t.TempDir(), tc.trustFlag, approver)
@@ -79,8 +80,8 @@ func TestCheckContextTrust(t *testing.T) {
 				require.NoError(t, err)
 				assert.Equal(t, tc.wantContext, contextOf(approved))
 			}
-			assert.Equal(t, tc.wantTrust, len(approver.trustAsked) == 1, "asked to trust the dir")
-			assert.Equal(t, tc.wantSettings, approver.settingsAsked)
+			assert.Equal(t, tc.wantTrust, len(approver.TrustAsked) == 1, "asked to trust the dir")
+			assert.Equal(t, tc.wantSettings, approver.SettingsAsked)
 		})
 	}
 }
@@ -125,7 +126,7 @@ func TestCheckTrust(t *testing.T) {
 			if tc.trusted {
 				require.NoError(t, (&State{}).Trust(dir, toolHome))
 			}
-			truster := &fakeApprover{trustErr: tc.trustErr}
+			truster := &agentichometest.Approver{TrustErr: tc.trustErr}
 
 			// Act
 			err = CheckTrust(dir, toolHome, tc.trustFlag, truster)
@@ -136,7 +137,7 @@ func TestCheckTrust(t *testing.T) {
 			} else {
 				require.NoError(t, err)
 			}
-			assert.Equal(t, tc.wantAsked, len(truster.trustAsked) == 1, "asked to trust the dir")
+			assert.Equal(t, tc.wantAsked, len(truster.TrustAsked) == 1, "asked to trust the dir")
 			state, err := LoadState(toolHome)
 			require.NoError(t, err)
 			assert.Equal(t, tc.wantTrusted, state.IsTrusted(dir))

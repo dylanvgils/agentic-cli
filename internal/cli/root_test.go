@@ -9,6 +9,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -35,9 +36,9 @@ func Test_checkDocker(t *testing.T) {
 	} {
 		t.Run(tc.name+" skips check", func(t *testing.T) {
 			// Arrange
-			stubCheckDockerDaemon(t, func() error {
+			stubDocker(t, &dockertest.Fake{CheckDaemonFn: func() error {
 				return errors.New("should not be called")
-			})
+			}})
 
 			// Act
 			err := checkDocker(tc.cmd, nil)
@@ -49,9 +50,9 @@ func Test_checkDocker(t *testing.T) {
 
 	t.Run("other commands return the check's error", func(t *testing.T) {
 		// Arrange
-		stubCheckDockerDaemon(t, func() error {
+		stubDocker(t, &dockertest.Fake{CheckDaemonFn: func() error {
 			return docker.ErrDaemonNotRunning
-		})
+		}})
 
 		// Act
 		err := checkDocker(buildCmd, nil)

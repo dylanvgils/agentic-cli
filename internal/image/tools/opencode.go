@@ -3,7 +3,6 @@ package tools
 import (
 	"path"
 	"path/filepath"
-	"slices"
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
@@ -45,7 +44,7 @@ func opencodeStage(prevStage string, img ImageInfo) df.Stage {
 	return df.NewStage(df.From{Image: prevStage, As: toolStage}).
 		Add(pipefailShell).
 		Add(createContainerUser(toolOpencode)...).
-		Add(opencodeEntrypoint(img)).
+		Add(toolEntrypoint(toolOpencode, "", img)).
 		Add(df.Arg{Key: "OPENCODE_INSTALL_CHECKSUM", Default: defaultChecksums.OpencodeInstall}).
 		Add(installScriptRun(installScript{
 			Tool:        toolOpencode,
@@ -65,23 +64,6 @@ func opencodeStage(prevStage string, img ImageInfo) df.Stage {
 		Add(proxyTrustLabel()).
 		Add(df.Entrypoint{Cmd: []string{entrypointPath}}).
 		Build()
-}
-
-// opencodeEntrypoint is the image's entrypoint script: it trusts the proxy CA and runs OpenCode.
-func opencodeEntrypoint(img ImageInfo) df.Heredoc {
-	return df.Heredoc{
-		Dest: entrypointPath,
-		Blocks: slices.Concat(
-			[]df.Block{
-				entrypointHeader,
-			},
-			trustBlocks(img),
-			integrationBlocks(img),
-			[]df.Block{
-				{Lines: []string{`exec opencode "$@"`}},
-			},
-		),
-	}
 }
 
 // opencodeLatestVersion fetches the latest OpenCode version available upstream.

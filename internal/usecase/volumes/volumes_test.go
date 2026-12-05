@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -13,7 +14,7 @@ import (
 func Test_Service_List(t *testing.T) {
 	t.Run("returns docker volumes then msb volumes", func(t *testing.T) {
 		// Arrange
-		svc := New(&fakeDocker{listVolumeNames: namesFunc("maven")}, msbRuntime(&fakeStore{listVolumeNames: namesFunc("gradle")}))
+		svc := New(&dockertest.Fake{ListVolumeNamesFn: namesFunc("maven")}, msbRuntime(&fakeStore{listVolumeNames: namesFunc("gradle")}))
 
 		// Act
 		volumes, err := svc.List()
@@ -25,7 +26,7 @@ func Test_Service_List(t *testing.T) {
 
 	t.Run("returns a docker listing error", func(t *testing.T) {
 		// Arrange
-		svc := New(&fakeDocker{listVolumeNames: func() ([]string, error) { return nil, errors.New("daemon down") }}, msbRuntime(&fakeStore{}))
+		svc := New(&dockertest.Fake{ListVolumeNamesFn: func() ([]string, error) { return nil, errors.New("daemon down") }}, msbRuntime(&fakeStore{}))
 
 		// Act
 		_, err := svc.List()
@@ -37,7 +38,7 @@ func Test_Service_List(t *testing.T) {
 	t.Run("skips another runtime that can't list its volumes", func(t *testing.T) {
 		// Arrange
 		logs := iostreamstest.StubErr(t)
-		svc := New(&fakeDocker{listVolumeNames: namesFunc("maven")}, msbRuntime(&fakeStore{listVolumeNames: func() ([]string, error) { return nil, errors.New("boom") }}))
+		svc := New(&dockertest.Fake{ListVolumeNamesFn: namesFunc("maven")}, msbRuntime(&fakeStore{listVolumeNames: func() ([]string, error) { return nil, errors.New("boom") }}))
 
 		// Act
 		volumes, err := svc.List()
@@ -54,7 +55,7 @@ func Test_Service_RemoveAll(t *testing.T) {
 		// Arrange
 		logs := iostreamstest.StubErr(t)
 		var removed []string
-		d := &fakeDocker{removeVolume: func(n string) error { removed = append(removed, "docker "+n); return nil }}
+		d := &dockertest.Fake{RemoveVolumeFn: func(n string) error { removed = append(removed, "docker "+n); return nil }}
 		m := msbRuntime(&fakeStore{removeVolume: func(n string) error { removed = append(removed, "msb "+n); return nil }})
 		vols := []Volume{{Name: "maven", Runtime: sandbox.RuntimeDocker}, {Name: "gradle", Runtime: sandbox.RuntimeMicrosandbox}}
 
@@ -71,7 +72,7 @@ func Test_Service_RemoveAll(t *testing.T) {
 		// Arrange
 		iostreamstest.StubErr(t)
 		calls := 0
-		d := &fakeDocker{removeVolume: func(string) error { calls++; return errors.New("in use") }}
+		d := &dockertest.Fake{RemoveVolumeFn: func(string) error { calls++; return errors.New("in use") }}
 		vols := []Volume{{Name: "maven", Runtime: sandbox.RuntimeDocker}, {Name: "npm", Runtime: sandbox.RuntimeDocker}}
 
 		// Act
@@ -87,9 +88,9 @@ func Test_Service_RemoveNamed(t *testing.T) {
 	t.Run("removes the volume from every runtime that holds it", func(t *testing.T) {
 		// Arrange
 		var removed []string
-		d := &fakeDocker{
-			listVolumeNames: namesFunc("maven", "gradle"),
-			removeVolume:    func(n string) error { removed = append(removed, "docker "+n); return nil },
+		d := &dockertest.Fake{
+			ListVolumeNamesFn: namesFunc("maven", "gradle"),
+			RemoveVolumeFn:    func(n string) error { removed = append(removed, "docker "+n); return nil },
 		}
 		m := msbRuntime(&fakeStore{
 			listVolumeNames: namesFunc("maven"),
@@ -106,7 +107,7 @@ func Test_Service_RemoveNamed(t *testing.T) {
 
 	t.Run("returns an error when no runtime holds it", func(t *testing.T) {
 		// Act
-		err := New(&fakeDocker{}, msbRuntime(&fakeStore{})).RemoveNamed("maven")
+		err := New(&dockertest.Fake{}, msbRuntime(&fakeStore{})).RemoveNamed("maven")
 
 		// Assert
 		assert.EqualError(t, err, "'maven' is not an agentic-managed volume")
@@ -114,9 +115,9 @@ func Test_Service_RemoveNamed(t *testing.T) {
 
 	t.Run("returns a remove error", func(t *testing.T) {
 		// Arrange
-		d := &fakeDocker{
-			listVolumeNames: namesFunc("maven"),
-			removeVolume:    func(string) error { return errors.New("in use") },
+		d := &dockertest.Fake{
+			ListVolumeNamesFn: namesFunc("maven"),
+			RemoveVolumeFn:    func(string) error { return errors.New("in use") },
 		}
 
 		// Act
@@ -129,7 +130,7 @@ func Test_Service_RemoveNamed(t *testing.T) {
 
 func Test_Service_remove(t *testing.T) {
 	// Act
-	err := New(&fakeDocker{}).remove(Volume{Name: "maven", Runtime: sandbox.RuntimeMicrosandbox})
+	err := New(&dockertest.Fake{}).remove(Volume{Name: "maven", Runtime: sandbox.RuntimeMicrosandbox})
 
 	// Assert
 	assert.EqualError(t, err, `unknown volume runtime "microsandbox"`)

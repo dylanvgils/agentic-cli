@@ -16,7 +16,7 @@ import (
 
 func TestClient_StartPublishedProxy(t *testing.T) {
 	client := newTestClient()
-	stubProxyReadyTimeout(t, client)
+	stubTiming(t, client, func(tm *timing) { tm.proxyReadyTimeout = 0 })
 	newSpec := func(t *testing.T) sandbox.RunSpec {
 		return sandbox.RunSpec{
 			RunID:    testRunID,

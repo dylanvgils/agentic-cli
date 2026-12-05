@@ -15,6 +15,8 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
 	"github.com/dylanvgils/agentic-cli/internal/network/credentials"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox/microsandboxtest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -22,7 +24,7 @@ import (
 
 func Test_Service_build(t *testing.T) {
 	trusted := func(string) (*docker.ImageInfo, error) { return &docker.ImageInfo{ProxyTrust: true}, nil }
-	d := &fakeDocker{inspectImage: trusted}
+	d := &dockertest.Fake{InspectImageFn: trusted}
 
 	t.Run("wires the target, input and config into the spec", func(t *testing.T) {
 		// Arrange
@@ -156,7 +158,7 @@ func Test_Service_build(t *testing.T) {
 		},
 		{
 			name:     "microsandbox credentials wired without the proxy, placeholder env or image inspect",
-			svc:      newTestService(&fakeDocker{}, &fakeMicrosandbox{}),
+			svc:      newTestService(&dockertest.Fake{}, &microsandboxtest.Fake{}),
 			flags:    Flags{Runtime: sandbox.RuntimeMicrosandbox},
 			wantMode: sandbox.EgressOff,
 		},
@@ -253,7 +255,7 @@ func Test_Service_buildWithInstructions(t *testing.T) {
 	require.NoError(t, c.Tool.Runtime.Setup(c.Homes.Tool))
 
 	// Act
-	rs, err := newTestService(&fakeDocker{}, nil).buildWithInstructions(testRunID, c)
+	rs, err := newTestService(&dockertest.Fake{}, nil).buildWithInstructions(testRunID, c)
 
 	// Assert
 	require.NoError(t, err)
@@ -279,7 +281,7 @@ func TestToolNeedsMarketplaceSync(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			needs := newTestService(&fakeDocker{}, nil).ToolNeedsMarketplaceSync(tools.Configs[tc.tool], tc.rc, tc.tool)
+			needs := newTestService(&dockertest.Fake{}, nil).ToolNeedsMarketplaceSync(tools.Configs[tc.tool], tc.rc, tc.tool)
 
 			// Assert
 			assert.Equal(t, tc.want, needs)
@@ -295,7 +297,7 @@ func Test_Service_syncToolMarketplaces(t *testing.T) {
 
 	t.Run("tool that doesn't need marketplace sync returns nil", func(t *testing.T) {
 		// Act
-		mounts, names, err := newTestService(&fakeDocker{}, nil).syncToolMarketplaces("/home", "claude", tools.Configs["claude"], &agenticrc.Config{})
+		mounts, names, err := newTestService(&dockertest.Fake{}, nil).syncToolMarketplaces("/home", "claude", tools.Configs["claude"], &agenticrc.Config{})
 
 		// Assert
 		require.NoError(t, err)
@@ -308,7 +310,7 @@ func Test_Service_syncToolMarketplaces(t *testing.T) {
 		home := t.TempDir()
 		var gotEntries []marketplace.Entry
 		var gotDir string
-		svc := newSyncingService(&fakeDocker{}, func(entries []marketplace.Entry, dirFor func(marketplace.Entry) string) ([]marketplace.Result, error) {
+		svc := newSyncingService(&dockertest.Fake{}, func(entries []marketplace.Entry, dirFor func(marketplace.Entry) string) ([]marketplace.Result, error) {
 			gotEntries = entries
 			gotDir = dirFor(entries[0])
 			return []marketplace.Result{{Entry: entries[0], Dir: dirFor(entries[0])}}, nil
@@ -328,7 +330,7 @@ func Test_Service_syncToolMarketplaces(t *testing.T) {
 
 	t.Run("sync error is wrapped with tool name", func(t *testing.T) {
 		// Arrange
-		svc := newSyncingService(&fakeDocker{}, func([]marketplace.Entry, func(marketplace.Entry) string) ([]marketplace.Result, error) {
+		svc := newSyncingService(&dockertest.Fake{}, func([]marketplace.Entry, func(marketplace.Entry) string) ([]marketplace.Result, error) {
 			return nil, fmt.Errorf("clone failed")
 		})
 
@@ -347,7 +349,7 @@ func Test_Service_syncToolMarketplaces(t *testing.T) {
 		require.NoError(t, err)
 
 		// Act
-		_, _, err = newSyncingService(&fakeDocker{}, synced).syncToolMarketplaces(home, "claude", tools.Configs["claude"], acme)
+		_, _, err = newSyncingService(&dockertest.Fake{}, synced).syncToolMarketplaces(home, "claude", tools.Configs["claude"], acme)
 
 		// Assert
 		require.NoError(t, err)
@@ -364,7 +366,7 @@ func Test_Service_syncToolMarketplaces(t *testing.T) {
 		require.NoError(t, os.WriteFile(filepath.Join(home, "marketplaces"), nil, 0o600), "a file where the dir should be")
 
 		// Act
-		mounts, names, err := newSyncingService(&fakeDocker{}, synced).syncToolMarketplaces(home, "claude", tools.Configs["claude"], acme)
+		mounts, names, err := newSyncingService(&dockertest.Fake{}, synced).syncToolMarketplaces(home, "claude", tools.Configs["claude"], acme)
 
 		// Assert
 		require.NoError(t, err)

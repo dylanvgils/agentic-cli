@@ -7,11 +7,14 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/config/agentichome/agentichometest"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox/microsandboxtest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -33,7 +36,7 @@ func TestService_Resolve(t *testing.T) {
 		t.Setenv("TMPDIR", t.TempDir())
 		req := newResolveRequest(t)
 		w := &fakeWatchdog{}
-		svc := New(&fakeDocker{inspectImage: built}, nil, &fakeToolUpdates{}, &fakeSidecarImages{}, w, &fakeCommandLog{}, nil)
+		svc := New(&dockertest.Fake{InspectImageFn: built}, nil, &fakeToolUpdates{}, &fakeSidecarImages{}, w, &fakeCommandLog{}, nil)
 
 		// Act
 		_, err := svc.Resolve(req, &fakePrompter{})
@@ -52,7 +55,7 @@ func TestService_Resolve(t *testing.T) {
 		req.Project.Config.Namespace = "example"
 
 		// Act
-		plan, err := newTestService(&fakeDocker{inspectImage: built}, nil).Resolve(req, &fakePrompter{})
+		plan, err := newTestService(&dockertest.Fake{InspectImageFn: built}, nil).Resolve(req, &fakePrompter{})
 
 		// Assert
 		require.NoError(t, err)
@@ -62,13 +65,13 @@ func TestService_Resolve(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		request func(t *testing.T) Request
-		docker  *fakeDocker
+		docker  *dockertest.Fake
 		wantErr string
 	}{
 		{
 			name:    "missing image stops before any prompt",
 			request: newResolveRequest,
-			docker:  &fakeDocker{},
+			docker:  &dockertest.Fake{},
 			wantErr: "agentic build claude",
 		},
 		{
@@ -78,7 +81,7 @@ func TestService_Resolve(t *testing.T) {
 				req.Flags.Ports = []string{strconv.Itoa(int(busyPort(t)))}
 				return req
 			},
-			docker:  &fakeDocker{inspectImage: built},
+			docker:  &dockertest.Fake{InspectImageFn: built},
 			wantErr: "is in use",
 		},
 		{
@@ -88,7 +91,7 @@ func TestService_Resolve(t *testing.T) {
 				req.Project.Config.Run.Proxy.Credentials[0].Env = nil
 				return req
 			},
-			docker:  &fakeDocker{inspectImage: built},
+			docker:  &dockertest.Fake{InspectImageFn: built},
 			wantErr: "needs env, as the tool must send the placeholder",
 		},
 	} {
@@ -102,7 +105,7 @@ func TestService_Resolve(t *testing.T) {
 
 			// Assert
 			require.ErrorContains(t, err, tc.wantErr)
-			assert.Empty(t, p.trustAsked)
+			assert.Empty(t, p.TrustAsked)
 		})
 	}
 
@@ -111,12 +114,12 @@ func TestService_Resolve(t *testing.T) {
 		req := newResolveRequest(t)
 		req.Flags.Runtime = sandbox.RuntimeMicrosandbox
 		inspected := false
-		d := &fakeDocker{inspectImage: func(name string) (*docker.ImageInfo, error) {
+		d := &dockertest.Fake{InspectImageFn: func(name string) (*docker.ImageInfo, error) {
 			inspected = true
 			return built(name)
 		}}
 		p := &fakePrompter{}
-		m := &fakeMicrosandbox{available: func() error { return errors.New("msb not found on PATH") }}
+		m := &microsandboxtest.Fake{AvailableFn: func() error { return errors.New("msb not found on PATH") }}
 
 		// Act
 		_, err := newTestService(d, m).Resolve(req, p)
@@ -124,7 +127,7 @@ func TestService_Resolve(t *testing.T) {
 		// Assert
 		require.EqualError(t, err, "msb not found on PATH")
 		assert.False(t, inspected)
-		assert.Empty(t, p.trustAsked)
+		assert.Empty(t, p.TrustAsked)
 	})
 
 	t.Run("refused trust stops before the tool update and setup", func(t *testing.T) {
@@ -138,10 +141,10 @@ func TestService_Resolve(t *testing.T) {
 			return nil
 		}
 		req.Tool = tool
-		p := &fakePrompter{trustDir: func(string) error { return errors.New("directory not trusted") }}
+		p := &fakePrompter{Approver: agentichometest.Approver{TrustErr: errors.New("directory not trusted")}}
 
 		// Act
-		_, err := newUpdatingService(&fakeDocker{inspectImage: built}, dueUpdate).Resolve(req, p)
+		_, err := newUpdatingService(&dockertest.Fake{InspectImageFn: built}, dueUpdate).Resolve(req, p)
 
 		// Assert
 		require.EqualError(t, err, "directory not trusted")
@@ -162,7 +165,7 @@ func TestService_Resolve(t *testing.T) {
 		p := &fakePrompter{}
 
 		// Act
-		_, err := newUpdatingService(&fakeDocker{inspectImage: built}, u).Resolve(req, p)
+		_, err := newUpdatingService(&dockertest.Fake{InspectImageFn: built}, u).Resolve(req, p)
 
 		// Assert
 		require.NoError(t, err)
@@ -177,7 +180,7 @@ func TestService_Resolve(t *testing.T) {
 		u := &fakeToolUpdates{offer: func(ToolUpdate, Prompter) error { return errors.New("update failed") }}
 
 		// Act
-		_, err := newUpdatingService(&fakeDocker{inspectImage: built}, u).Resolve(req, &fakePrompter{})
+		_, err := newUpdatingService(&dockertest.Fake{InspectImageFn: built}, u).Resolve(req, &fakePrompter{})
 
 		// Assert
 		require.EqualError(t, err, "update failed")
@@ -191,7 +194,7 @@ func TestService_Resolve(t *testing.T) {
 		p := &fakePrompter{}
 
 		// Act
-		_, err := newUpdatingService(&fakeDocker{inspectImage: built}, dueUpdate).Resolve(req, p)
+		_, err := newUpdatingService(&dockertest.Fake{InspectImageFn: built}, dueUpdate).Resolve(req, p)
 
 		// Assert
 		require.NoError(t, err)
@@ -206,7 +209,7 @@ func TestService_Resolve(t *testing.T) {
 		req.Tool = tool
 
 		// Act
-		_, err := newTestService(&fakeDocker{inspectImage: built}, nil).Resolve(req, &fakePrompter{})
+		_, err := newTestService(&dockertest.Fake{InspectImageFn: built}, nil).Resolve(req, &fakePrompter{})
 
 		// Assert
 		require.EqualError(t, err, "setup claude: disk full")
@@ -219,10 +222,10 @@ func TestService_Resolve(t *testing.T) {
 		rc := &agenticrc.Config{}
 		rc.Run.Mounts = []string{"~/.example:/x:rw"}
 		req.Project.Layers = []agenticrc.Layer{{Path: filepath.Join(req.Project.WorkDir, ".agenticrc.toml"), Config: rc}}
-		p := &fakePrompter{approveSettings: func(agenticrc.Layer, []agenticrc.GuardedSetting) error { return errors.New("settings not approved") }}
+		p := &fakePrompter{Approver: agentichometest.Approver{ApproveErr: errors.New("settings not approved")}}
 
 		// Act
-		_, err := newUpdatingService(&fakeDocker{inspectImage: built}, dueUpdate).Resolve(req, p)
+		_, err := newUpdatingService(&dockertest.Fake{InspectImageFn: built}, dueUpdate).Resolve(req, p)
 
 		// Assert
 		require.EqualError(t, err, "settings not approved")
@@ -234,14 +237,14 @@ func TestService_Resolve(t *testing.T) {
 		req := newResolveRequest(t)
 		layer := credentialLayer(t, "/example.test/key")
 		req.Project.Layers = []agenticrc.Layer{layer}
-		p := &fakePrompter{trustDir: func(string) error { return errors.New("directory not trusted") }}
+		p := &fakePrompter{Approver: agentichometest.Approver{TrustErr: errors.New("directory not trusted")}}
 
 		// Act
-		_, err := newTestService(&fakeDocker{inspectImage: built}, nil).Resolve(req, p)
+		_, err := newTestService(&dockertest.Fake{InspectImageFn: built}, nil).Resolve(req, p)
 
 		// Assert
 		require.EqualError(t, err, "directory not trusted")
-		assert.Empty(t, p.settingsAsked)
+		assert.Empty(t, p.SettingsAsked)
 	})
 
 	t.Run("--no-proxy with credentials fails after the approvals", func(t *testing.T) {
@@ -254,11 +257,11 @@ func TestService_Resolve(t *testing.T) {
 		p := &fakePrompter{}
 
 		// Act
-		_, err := newTestService(&fakeDocker{inspectImage: built}, nil).Resolve(req, p)
+		_, err := newTestService(&dockertest.Fake{InspectImageFn: built}, nil).Resolve(req, p)
 
 		// Assert
 		require.ErrorContains(t, err, "--no-proxy cannot be used")
-		assert.Equal(t, [][]string{{agenticrc.CredentialsSetting}}, p.settingsAsked)
+		assert.Equal(t, [][]string{{agenticrc.CredentialsSetting}}, p.SettingsAsked)
 	})
 
 	t.Run("approved credentials reach the run config with an injection notice", func(t *testing.T) {
@@ -267,7 +270,7 @@ func TestService_Resolve(t *testing.T) {
 		req := newCredentialRequest(t)
 
 		// Act
-		plan, err := newTestService(&fakeDocker{inspectImage: built}, nil).Resolve(req, &fakePrompter{})
+		plan, err := newTestService(&dockertest.Fake{InspectImageFn: built}, nil).Resolve(req, &fakePrompter{})
 
 		// Assert
 		require.NoError(t, err)
@@ -283,7 +286,7 @@ func TestService_Resolve(t *testing.T) {
 		req.Flags.DryRun = true
 
 		// Act
-		_, err := newTestService(&fakeDocker{inspectImage: built}, nil).Resolve(req, &fakePrompter{})
+		_, err := newTestService(&dockertest.Fake{InspectImageFn: built}, nil).Resolve(req, &fakePrompter{})
 
 		// Assert
 		require.NoError(t, err)
@@ -300,7 +303,7 @@ func Test_Service_offerToolUpdate(t *testing.T) {
 		got = update
 		return nil
 	}}
-	svc := newUpdatingService(&fakeDocker{}, u)
+	svc := newUpdatingService(&dockertest.Fake{}, u)
 
 	// Act
 	err := svc.offerToolUpdate(req, approved, &fakePrompter{})
@@ -341,11 +344,11 @@ func Test_Service_resolveRun(t *testing.T) {
 	image := &docker.ImageInfo{ContainerHome: "/home/agent"}
 	// newSvc returns a Service whose runtimes both offer caps, over image
 	newSvc := func(caps sandbox.Capabilities) *Service {
-		d := &fakeDocker{
-			capabilities: func() sandbox.Capabilities { return caps },
-			inspectImage: func(string) (*docker.ImageInfo, error) { return image, nil },
+		d := &dockertest.Fake{
+			CapabilitiesFn: func() sandbox.Capabilities { return caps },
+			InspectImageFn: func(string) (*docker.ImageInfo, error) { return image, nil },
 		}
-		m := &fakeMicrosandbox{capabilities: func(bool) sandbox.Capabilities { return caps }}
+		m := &microsandboxtest.Fake{CapabilitiesFn: func(bool) sandbox.Capabilities { return caps }}
 		return newTestService(d, m)
 	}
 	target := Target{
@@ -449,8 +452,8 @@ func Test_Service_resolveRun(t *testing.T) {
 
 	t.Run("an image inspect error is an error", func(t *testing.T) {
 		// Arrange
-		svc := newTestService(&fakeDocker{
-			inspectImage: func(string) (*docker.ImageInfo, error) { return nil, errors.New("docker daemon unreachable") },
+		svc := newTestService(&dockertest.Fake{
+			InspectImageFn: func(string) (*docker.ImageInfo, error) { return nil, errors.New("docker daemon unreachable") },
 		}, nil)
 
 		// Act
