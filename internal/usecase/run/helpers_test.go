@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
+	"github.com/dylanvgils/agentic-cli/internal/config/agentichome/agentichometest"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/marketplace"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
@@ -156,34 +157,12 @@ func stubRunImage(m *microsandboxtest.Fake) *string {
 	return &image
 }
 
-// fakePrompter implements Prompter, recording what it was asked; a nil field approves and tool updates are declined.
+// fakePrompter implements Prompter, recording what it was asked; it approves unless its Approver refuses, and declines
+// tool updates.
 type fakePrompter struct {
-	trustDir        func(string) error
-	approveSettings func(agenticrc.Layer, []agenticrc.GuardedSetting) error
+	agentichometest.Approver
 
-	trustAsked     []string
-	settingsAsked  [][]string
 	updatesOffered []string
-}
-
-func (f *fakePrompter) TrustDir(dir string) error {
-	f.trustAsked = append(f.trustAsked, dir)
-	if f.trustDir == nil {
-		return nil
-	}
-	return f.trustDir(dir)
-}
-
-func (f *fakePrompter) ApproveSettings(layer agenticrc.Layer, changed []agenticrc.GuardedSetting) error {
-	var keys []string
-	for _, setting := range changed {
-		keys = append(keys, setting.Key)
-	}
-	f.settingsAsked = append(f.settingsAsked, keys)
-	if f.approveSettings == nil {
-		return nil
-	}
-	return f.approveSettings(layer, changed)
 }
 
 func (f *fakePrompter) OfferToolUpdate(tool, _, _ string) bool {

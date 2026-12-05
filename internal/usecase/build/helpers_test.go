@@ -1,11 +1,7 @@
 package build
 
 import (
-	"errors"
-	"path/filepath"
-	"testing"
 
-	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 )
@@ -27,31 +23,4 @@ func newPlan(opts tools.BuildOptions, names ...string) Plan {
 		targets[i] = Target{Name: name, Image: "agentic-" + name}
 	}
 	return Plan{Targets: targets, Opts: opts}
-}
-
-// fakeApprover approves unless approveSettings is set.
-type fakeApprover struct {
-	approveSettings func(layer agenticrc.Layer, changed []agenticrc.GuardedSetting) error
-}
-
-func (f *fakeApprover) ApproveSettings(layer agenticrc.Layer, changed []agenticrc.GuardedSetting) error {
-	if f.approveSettings == nil {
-		return nil
-	}
-	return f.approveSettings(layer, changed)
-}
-
-// refusingApprover refuses every setting change.
-func refusingApprover() *fakeApprover {
-	return &fakeApprover{approveSettings: func(agenticrc.Layer, []agenticrc.GuardedSetting) error {
-		return errors.New("settings not approved")
-	}}
-}
-
-// customInstallLayer returns a config file with an unapproved custom install.
-func customInstallLayer(t *testing.T) agenticrc.Layer {
-	t.Helper()
-	rc := &agenticrc.Config{}
-	rc.Build.CustomInstalls = []agenticrc.CustomInstall{{Name: "helm", Run: []string{"true"}}}
-	return agenticrc.Layer{Path: filepath.Join(t.TempDir(), ".agenticrc.toml"), Config: rc}
 }

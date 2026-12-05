@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
+	"github.com/dylanvgils/agentic-cli/internal/config/agentichome/agentichometest"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
@@ -25,7 +26,7 @@ func TestService_Resolve(t *testing.T) {
 		}
 
 		// Act
-		plan, err := New(&dockertest.Fake{}, t.TempDir()).Resolve(req, &fakeApprover{})
+		plan, err := New(&dockertest.Fake{}, t.TempDir()).Resolve(req, &agentichometest.Approver{})
 
 		// Assert
 		require.NoError(t, err)
@@ -46,7 +47,7 @@ func TestService_Resolve(t *testing.T) {
 		}
 
 		// Act
-		_, err := New(&dockertest.Fake{}, t.TempDir()).Resolve(req, &fakeApprover{})
+		_, err := New(&dockertest.Fake{}, t.TempDir()).Resolve(req, &agentichometest.Approver{})
 
 		// Assert
 		assert.ErrorContains(t, err, "unknown tool")
@@ -54,14 +55,14 @@ func TestService_Resolve(t *testing.T) {
 
 	t.Run("refused build settings stop the build", func(t *testing.T) {
 		// Arrange
-		layer := customInstallLayer(t)
+		layer := agentichometest.CustomInstallLayer(t)
 		req := Request{
 			Names:   []string{"claude"},
 			Project: agenticrc.Project{Layers: []agenticrc.Layer{layer}, Config: layer.Config},
 		}
 
 		// Act
-		_, err := New(&dockertest.Fake{}, t.TempDir()).Resolve(req, refusingApprover())
+		_, err := New(&dockertest.Fake{}, t.TempDir()).Resolve(req, agentichometest.Refusing())
 
 		// Assert
 		require.EqualError(t, err, "settings not approved")
@@ -69,14 +70,14 @@ func TestService_Resolve(t *testing.T) {
 
 	t.Run("a refused approval returns before any image or option is derived", func(t *testing.T) {
 		// Arrange
-		layer := customInstallLayer(t)
+		layer := agentichometest.CustomInstallLayer(t)
 		req := Request{
 			Names:   []string{"nonexistent"},
 			Project: agenticrc.Project{Layers: []agenticrc.Layer{layer}, Config: layer.Config},
 		}
 
 		// Act
-		_, err := New(&dockertest.Fake{}, t.TempDir()).Resolve(req, refusingApprover())
+		_, err := New(&dockertest.Fake{}, t.TempDir()).Resolve(req, agentichometest.Refusing())
 
 		// Assert
 		require.EqualError(t, err, "settings not approved", "the unknown tool's image name is never derived")

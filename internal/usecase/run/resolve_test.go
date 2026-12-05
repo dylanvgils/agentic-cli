@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/config/agentichome/agentichometest"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
@@ -104,7 +105,7 @@ func TestService_Resolve(t *testing.T) {
 
 			// Assert
 			require.ErrorContains(t, err, tc.wantErr)
-			assert.Empty(t, p.trustAsked)
+			assert.Empty(t, p.TrustAsked)
 		})
 	}
 
@@ -126,7 +127,7 @@ func TestService_Resolve(t *testing.T) {
 		// Assert
 		require.EqualError(t, err, "msb not found on PATH")
 		assert.False(t, inspected)
-		assert.Empty(t, p.trustAsked)
+		assert.Empty(t, p.TrustAsked)
 	})
 
 	t.Run("refused trust stops before the tool update and setup", func(t *testing.T) {
@@ -140,7 +141,7 @@ func TestService_Resolve(t *testing.T) {
 			return nil
 		}
 		req.Tool = tool
-		p := &fakePrompter{trustDir: func(string) error { return errors.New("directory not trusted") }}
+		p := &fakePrompter{Approver: agentichometest.Approver{TrustErr: errors.New("directory not trusted")}}
 
 		// Act
 		_, err := newUpdatingService(&dockertest.Fake{InspectImageFn: built}, dueUpdate).Resolve(req, p)
@@ -221,7 +222,7 @@ func TestService_Resolve(t *testing.T) {
 		rc := &agenticrc.Config{}
 		rc.Run.Mounts = []string{"~/.example:/x:rw"}
 		req.Project.Layers = []agenticrc.Layer{{Path: filepath.Join(req.Project.WorkDir, ".agenticrc.toml"), Config: rc}}
-		p := &fakePrompter{approveSettings: func(agenticrc.Layer, []agenticrc.GuardedSetting) error { return errors.New("settings not approved") }}
+		p := &fakePrompter{Approver: agentichometest.Approver{ApproveErr: errors.New("settings not approved")}}
 
 		// Act
 		_, err := newUpdatingService(&dockertest.Fake{InspectImageFn: built}, dueUpdate).Resolve(req, p)
@@ -236,14 +237,14 @@ func TestService_Resolve(t *testing.T) {
 		req := newResolveRequest(t)
 		layer := credentialLayer(t, "/example.test/key")
 		req.Project.Layers = []agenticrc.Layer{layer}
-		p := &fakePrompter{trustDir: func(string) error { return errors.New("directory not trusted") }}
+		p := &fakePrompter{Approver: agentichometest.Approver{TrustErr: errors.New("directory not trusted")}}
 
 		// Act
 		_, err := newTestService(&dockertest.Fake{InspectImageFn: built}, nil).Resolve(req, p)
 
 		// Assert
 		require.EqualError(t, err, "directory not trusted")
-		assert.Empty(t, p.settingsAsked)
+		assert.Empty(t, p.SettingsAsked)
 	})
 
 	t.Run("--no-proxy with credentials fails after the approvals", func(t *testing.T) {
@@ -260,7 +261,7 @@ func TestService_Resolve(t *testing.T) {
 
 		// Assert
 		require.ErrorContains(t, err, "--no-proxy cannot be used")
-		assert.Equal(t, [][]string{{agenticrc.CredentialsSetting}}, p.settingsAsked)
+		assert.Equal(t, [][]string{{agenticrc.CredentialsSetting}}, p.SettingsAsked)
 	})
 
 	t.Run("approved credentials reach the run config with an injection notice", func(t *testing.T) {
