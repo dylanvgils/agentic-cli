@@ -1,5 +1,7 @@
 BINARY    := agentic
 BUILD_DIR := dist
+# os/arch pairs that dist builds
+DIST_PLATFORMS := linux/amd64 linux/arm64 darwin/arm64 windows/amd64
 # build/install are local dev targets - VERSION defaults to "dev" so the proxy
 # image compiles from local source instead of installing a published module
 # that may not have the code being developed yet. dist/docker-dist produce
@@ -23,8 +25,7 @@ build:
 	$(GOFLAGS) go build -trimpath -ldflags="$(LDFLAGS)" -o bin/$(BINARY) ./cmd/cli
 
 install: INSTALL_METHOD = make
-install:
-	$(GOFLAGS) go build -trimpath -ldflags="$(LDFLAGS)" -o bin/$(BINARY) ./cmd/cli
+install: build
 	@mkdir -p ~/.local/bin
 	cp bin/$(BINARY) ~/.local/bin/$(BINARY)
 	@if ! echo "$$PATH" | grep -q "$$HOME/.local/bin"; then \
@@ -37,10 +38,17 @@ uninstall:
 dist: VERSION = $(shell git describe --tags --abbrev=0 2>/dev/null || echo "dev")
 dist:
 	@mkdir -p $(BUILD_DIR)
-	GOOS=linux   GOARCH=amd64 $(GOFLAGS) go build -trimpath -ldflags="$(LDFLAGS)" -o $(BUILD_DIR)/$(BINARY)-linux-amd64 ./cmd/cli
-	GOOS=linux   GOARCH=arm64 $(GOFLAGS) go build -trimpath -ldflags="$(LDFLAGS)" -o $(BUILD_DIR)/$(BINARY)-linux-arm64 ./cmd/cli
-	GOOS=darwin  GOARCH=arm64 $(GOFLAGS) go build -trimpath -ldflags="$(LDFLAGS)" -o $(BUILD_DIR)/$(BINARY)-darwin-arm64 ./cmd/cli
-	GOOS=windows GOARCH=amd64 $(GOFLAGS) go build -trimpath -ldflags="$(LDFLAGS)" -o $(BUILD_DIR)/$(BINARY)-windows-amd64.exe ./cmd/cli
+	@for platform in $(DIST_PLATFORMS); do \
+		os=$${platform%/*}; \
+		arch=$${platform#*/}; \
+		ext=$$([ "$$os" = windows ] && echo .exe); \
+		echo "building $$os/$$arch"; \
+		GOOS=$$os GOARCH=$$arch $(GOFLAGS) go build \
+			-trimpath \
+			-ldflags="$(LDFLAGS)" \
+			-o $(BUILD_DIR)/$(BINARY)-$$os-$$arch$$ext \
+			./cmd/cli || exit 1; \
+	done
 
 docker-dist:
 	docker buildx build --file build/Dockerfile --target export --output $(BUILD_DIR)/ .

@@ -89,20 +89,3 @@ func hashFile(path string) (sum string, err error) {
 
 	return hex.EncodeToString(hash.Sum(nil)), nil
 }
-
-func copyFile(src, dst string) (err error) {
-	in, err := os.Open(src)
-	if err != nil {
-		return err
-	}
-	defer cleanup.Capture(&err, in.Close)
-
-	out, err := os.Create(dst)
-	if err != nil {
-		return err
-	}
-	defer cleanup.Capture(&err, out.Close)
-
-	_, err = io.Copy(out, in)
-	return err
-}

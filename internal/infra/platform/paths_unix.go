@@ -7,7 +7,8 @@ import (
 	"path/filepath"
 )
 
-func toolHomeDefault() string {
+// ToolHomeDefault returns the default agentic data directory ($HOME/.agentic on Unix, %APPDATA%\agentic on Windows).
+func ToolHomeDefault() string {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return ".agentic"

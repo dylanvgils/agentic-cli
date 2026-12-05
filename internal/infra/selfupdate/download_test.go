@@ -176,37 +176,3 @@ func Test_hashFile(t *testing.T) {
 		assert.Error(t, err)
 	})
 }
-
-func Test_copyFile(t *testing.T) {
-	t.Run("copies file content to dest", func(t *testing.T) {
-		// Arrange
-		src := writeTempFile(t, []byte("hello"))
-		dest := filepath.Join(t.TempDir(), "copy")
-
-		// Act
-		err := copyFile(src, dest)
-
-		// Assert
-		require.NoError(t, err)
-		assertFileContent(t, dest, "hello")
-	})
-
-	t.Run("returns error when source does not exist", func(t *testing.T) {
-		// Act
-		err := copyFile("/no/such/src", filepath.Join(t.TempDir(), "out"))
-
-		// Assert
-		assert.Error(t, err)
-	})
-
-	t.Run("returns error when dest path is invalid", func(t *testing.T) {
-		// Arrange
-		src := writeTempFile(t, []byte("data"))
-
-		// Act
-		err := copyFile(src, "/no/such/dir/out")
-
-		// Assert
-		assert.Error(t, err)
-	})
-}

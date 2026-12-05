@@ -201,6 +201,7 @@ func Test_updater_update(t *testing.T) {
 			// Assert
 			require.ErrorIs(t, err, tc.wantErr)
 			assertFileContent(t, targetPath, "old binary")
+			assert.NoFileExists(t, targetPath+".new")
 		})
 	}
 }
