@@ -190,7 +190,13 @@ func Test_aquaScripts(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			out, _ := runScript(t, tc.script, tc.vars, tc.stdin, "cat aqua.yaml", path)
+			out, _ := runScript(t, scriptRun{
+				name:  tc.script,
+				vars:  tc.vars,
+				stdin: tc.stdin,
+				probe: "cat aqua.yaml",
+				env:   []string{path},
+			})
 
 			// Assert
 			assert.Equal(t, tc.want, out)

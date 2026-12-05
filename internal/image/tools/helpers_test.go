@@ -18,6 +18,15 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// scriptRun is one runScript call: the embedded script, its vars, then probe, with only env set and stdin piped in.
+type scriptRun struct {
+	name  string
+	vars  any
+	stdin string
+	probe string
+	env   []string
+}
+
 func Test_createContainerUser(t *testing.T) {
 	// Act
 	result := df.File{Stages: []df.Stage{
@@ -211,18 +220,18 @@ func heredocBody(h df.Heredoc) string {
 	return strings.TrimSuffix(body, "EOF")
 }
 
-// runScript runs script name, rendered with vars, in bash in a temp dir with stdin and only env set, then probe; it
-// returns stdout and stderr.
-func runScript(t *testing.T, name string, vars any, stdin, probe string, env ...string) (string, string) {
+// runScript runs run's script, rendered with its vars, in bash in a temp dir with only its env and stdin, then its probe;
+// it returns stdout and stderr.
+func runScript(t *testing.T, run scriptRun) (string, string) {
 	t.Helper()
 	if _, err := exec.LookPath("bash"); err != nil {
 		t.Skip("bash not available")
 	}
-	script := strings.Join(renderScript(name, vars), "\n") + "\n" + probe
+	script := strings.Join(renderScript(run.name, run.vars), "\n") + "\n" + run.probe
 	cmd := exec.Command("bash", "-euo", "pipefail", "-c", script)
 	cmd.Dir = t.TempDir()
-	cmd.Env = env
-	cmd.Stdin = strings.NewReader(stdin)
+	cmd.Env = run.env
+	cmd.Stdin = strings.NewReader(run.stdin)
 	var stdout, stderr strings.Builder
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr

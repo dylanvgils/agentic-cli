@@ -27,7 +27,12 @@ func Test_javaTrustBlock(t *testing.T) {
 
 	t.Run("imports the proxy CA from stdin and keeps the user's options", func(t *testing.T) {
 		// Act
-		out, _ := runScript(t, "javatrust.sh", vars, "", probe, append(env, ProxyCAEnvName+"=test-proxy-ca", "JDK_JAVA_OPTIONS=-Dtest=1")...)
+		out, _ := runScript(t, scriptRun{
+			name:  "javatrust.sh",
+			vars:  vars,
+			probe: probe,
+			env:   append(env, ProxyCAEnvName+"=test-proxy-ca", "JDK_JAVA_OPTIONS=-Dtest=1"),
+		})
 
 		// Assert
 		assert.Equal(t, options+" -Dtest=1\n", out)
@@ -41,7 +46,12 @@ func Test_javaTrustBlock(t *testing.T) {
 		t.Cleanup(func() { _ = os.Remove(vars.MsbCA) })
 
 		// Act
-		out, _ := runScript(t, "javatrust.sh", vars, "", probe, env...)
+		out, _ := runScript(t, scriptRun{
+			name:  "javatrust.sh",
+			vars:  vars,
+			probe: probe,
+			env:   env,
+		})
 
 		// Assert
 		assert.Equal(t, options+"\n", out)
@@ -53,7 +63,12 @@ func Test_javaTrustBlock(t *testing.T) {
 		resetFiles(t, vars.TrustStore, log)
 
 		// Act
-		out, _ := runScript(t, "javatrust.sh", vars, "", probe, env...)
+		out, _ := runScript(t, scriptRun{
+			name:  "javatrust.sh",
+			vars:  vars,
+			probe: probe,
+			env:   env,
+		})
 
 		// Assert
 		assert.Equal(t, "JDK_JAVA_OPTIONS=\n", out)
@@ -62,7 +77,12 @@ func Test_javaTrustBlock(t *testing.T) {
 
 	t.Run("warns and starts anyway when keytool fails", func(t *testing.T) {
 		// Act
-		out, stderr := runScript(t, "javatrust.sh", vars, "", probe, append(env, ProxyCAEnvName+"=test-proxy-ca", "TEST_KEYTOOL_FAIL=1")...)
+		out, stderr := runScript(t, scriptRun{
+			name:  "javatrust.sh",
+			vars:  vars,
+			probe: probe,
+			env:   append(env, ProxyCAEnvName+"=test-proxy-ca", "TEST_KEYTOOL_FAIL=1"),
+		})
 
 		// Assert
 		assert.Equal(t, "JDK_JAVA_OPTIONS=\n", out)
