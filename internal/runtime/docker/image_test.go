@@ -365,6 +365,27 @@ func TestImageInfoBuiltBefore(t *testing.T) {
 	}
 }
 
+func TestImageInfo_HasLayer(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		base string
+		want bool
+	}{
+		{name: "listed layer", base: "node@24.1.0,java@21.0.1", want: true},
+		{name: "unlisted layer", base: "node@24.1.0"},
+		{name: "empty label"},
+		{name: "name only as a prefix", base: "javafx@21"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			result := ImageInfo{Base: tc.base}.HasLayer("java")
+
+			// Assert
+			assert.Equal(t, tc.want, result)
+		})
+	}
+}
+
 func TestImageRefreshReason(t *testing.T) {
 	maxAge := 7 * 24 * time.Hour
 	fresh := formatLabelTime(time.Now())

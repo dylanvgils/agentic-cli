@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -46,6 +47,11 @@ type ImageInfo struct {
 func (i ImageInfo) BuiltBefore(cutoff time.Time) bool {
 	built, ok := parseLabelTime(i.Built)
 	return !ok || built.Before(cutoff)
+}
+
+// HasLayer reports whether the agentic.base label lists the extra layer name.
+func (i ImageInfo) HasLayer(name string) bool {
+	return slices.Contains(recoverExtras(i.Base), name)
 }
 
 // InspectImage returns metadata for the given Docker image, or nil, nil if it does not exist.

@@ -26,11 +26,20 @@ const (
 	// baseStageName names the base stage and its layerPackages entry.
 	baseStageName = "base"
 
-	layerDocker = "docker"
-	layerDotnet = "dotnet"
-	layerGo     = "go"
-	layerJava   = "java"
-	layerNode   = "node"
+	// LayerDocker is the Docker CLI layer.
+	LayerDocker = "docker"
+
+	// LayerDotnet is the .NET SDK layer.
+	LayerDotnet = "dotnet"
+
+	// LayerGo is the Go toolchain layer.
+	LayerGo = "go"
+
+	// LayerJava is the Java (Temurin JDK) layer.
+	LayerJava = "java"
+
+	// LayerNode is the Node.js layer.
+	LayerNode = "node"
 )
 
 // Tool image layout.
@@ -121,6 +130,9 @@ const (
 
 	// AquaUpdate bumps the aqua.yaml after the token line on stdin and prints it, then aqua's log; ParseAquaUpdate splits them.
 	AquaUpdate = "/usr/local/bin/agentic-aqua-update"
+
+	// AquaLogMarker separates the updated aqua.yaml from aqua's log in AquaUpdate's output.
+	AquaLogMarker = "--- agentic: aqua log ---"
 
 	// AquaStdinFormat is AquaRun's and AquaUpdate's stdin: the GitHub token's line, empty without one, then the aqua.yaml.
 	AquaStdinFormat = "%s\n%s"

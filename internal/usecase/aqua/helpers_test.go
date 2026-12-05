@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -19,7 +20,7 @@ import (
 type fakeDocker struct {
 	tokens         []redact.String
 	buildAquaImage func(opts tools.BuildOptions) error
-	aquaUpdate     func(config string) (string, string, error)
+	aquaUpdate     func(config string) (string, error)
 	aquaList       func(config string) (string, error)
 	aquaDescribe   func(config string, packages []string) (string, error)
 }
@@ -31,28 +32,21 @@ func (f *fakeDocker) BuildAquaImage(opts tools.BuildOptions) error {
 	return f.buildAquaImage(opts)
 }
 
-func (f *fakeDocker) AquaUpdate(token redact.String, config string) (string, string, error) {
+// RunAqua answers through the field for command: the update script, aqua list or aqua generate --detail.
+func (f *fakeDocker) RunAqua(token redact.String, config string, command ...string) (string, error) {
 	f.tokens = append(f.tokens, token)
-	if f.aquaUpdate == nil {
-		return "", "", nil
+	switch {
+	case slices.Equal(command, []string{tools.AquaUpdate}):
+		return callOrZero(f.aquaUpdate, config)
+	case slices.Equal(command, []string{tools.AquaRun, "list"}):
+		return callOrZero(f.aquaList, config)
+	case len(command) > 3 && slices.Equal(command[:3], []string{tools.AquaRun, "generate", "--detail"}):
+		if f.aquaDescribe == nil {
+			return "", nil
+		}
+		return f.aquaDescribe(config, command[3:])
 	}
-	return f.aquaUpdate(config)
-}
-
-func (f *fakeDocker) AquaList(token redact.String, config string) (string, error) {
-	f.tokens = append(f.tokens, token)
-	if f.aquaList == nil {
-		return "", nil
-	}
-	return f.aquaList(config)
-}
-
-func (f *fakeDocker) AquaDescribe(token redact.String, config string, packages []string) (string, error) {
-	f.tokens = append(f.tokens, token)
-	if f.aquaDescribe == nil {
-		return "", nil
-	}
-	return f.aquaDescribe(config, packages)
+	return "", fmt.Errorf("unexpected aqua command %q", command)
 }
 
 // fakeSecrets is an in-memory Secrets of name to value, each expiring on expires; err fails every Get.
@@ -93,12 +87,20 @@ func readFile(t *testing.T, path string) string {
 	return string(data)
 }
 
-// aquaReturns fakes AquaUpdate with updated and log, recording each config.
-func aquaReturns(configs *[]string, updated []string, log string) func(string) (string, string, error) {
-	return func(config string) (string, string, error) {
+// aquaReturns fakes the update script's output with updated and log, recording each config.
+func aquaReturns(configs *[]string, updated []string, log string) func(string) (string, error) {
+	return func(config string) (string, error) {
 		*configs = append(*configs, config)
-		return tools.AquaConfig(updated), log, nil
+		return tools.AquaConfig(updated) + tools.AquaLogMarker + "\n" + log, nil
 	}
+}
+
+// callOrZero returns fn(config), or a zero value when fn is nil.
+func callOrZero(fn func(string) (string, error), config string) (string, error) {
+	if fn == nil {
+		return "", nil
+	}
+	return fn(config)
 }
 
 // rcLayer returns a layer at path pinning packages.

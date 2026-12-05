@@ -3,9 +3,9 @@ package tools
 // layerPackages lists the apt packages each layer needs; extras declare only what "base" doesn't already have.
 var layerPackages = map[string][]string{
 	baseStageName: {"curl", "wget", "git", "gpg", "ca-certificates", "tzdata", "jq", "python3"},
-	layerDotnet:   {"apt-transport-https"},
-	layerJava:     {"apt-transport-https"},
-	layerNode:     {"libatomic1"},
+	LayerDotnet:   {"apt-transport-https"},
+	LayerJava:     {"apt-transport-https"},
+	LayerNode:     {"libatomic1"},
 }
 
 // BasePackages returns the apt packages installed on every image, regardless of extras or user configuration.

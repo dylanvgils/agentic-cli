@@ -2,7 +2,6 @@ package docker
 
 import (
 	"errors"
-	"io"
 	"strings"
 	"testing"
 
@@ -44,66 +43,16 @@ func TestBuildAquaImage(t *testing.T) {
 	})
 }
 
-func TestClient_AquaUpdate(t *testing.T) {
-	client := newTestClient()
-
-	for _, tc := range []struct {
-		name        string
-		out         string
-		runErr      error
-		wantUpdated string
-		wantLog     string
-		wantErr     string
-	}{
-		{
-			name:        "runs the update script on the config and splits its output",
-			out:         "updated\n--- agentic: aqua log ---\nwarning\n",
-			wantUpdated: "updated\n",
-			wantLog:     "warning\n",
-		},
-		{
-			name:    "failure points at GitHub access",
-			runErr:  errors.New("boom"),
-			wantErr: "aqua failed; check that GitHub is reachable, or store a token with agentic secret set aqua: boom",
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			// Arrange
-			var input string
-			var args []string
-			stubDockerRunWithStdin(t, client, func(r io.Reader, a ...string) (string, error) {
-				data, err := io.ReadAll(r)
-				require.NoError(t, err)
-				input = string(data)
-				args = a
-				return tc.out, tc.runErr
-			})
-
-			// Act
-			updated, log, err := client.AquaUpdate("", "config")
-
-			// Assert
-			assert.Equal(t, "\nconfig", input)
-			assert.Equal(t, tools.AquaUpdate, args[len(args)-1])
-			if tc.wantErr != "" {
-				require.EqualError(t, err, tc.wantErr)
-				return
-			}
-			require.NoError(t, err)
-			assert.Equal(t, tc.wantUpdated, updated)
-			assert.Equal(t, tc.wantLog, log)
-		})
-	}
-}
-
-func TestClient_AquaList(t *testing.T) {
+func TestClient_RunAqua(t *testing.T) {
 	for _, tc := range []struct {
 		name      string
 		token     redact.String
+		runErr    error
 		wantInput string
+		wantErr   string
 	}{
 		{
-			name:      "pipes an empty token line and the config in and runs aqua list",
+			name:      "pipes an empty token line and the config in and runs the command",
 			wantInput: "\nconfig",
 		},
 		{
@@ -111,22 +60,32 @@ func TestClient_AquaList(t *testing.T) {
 			token:     "test-secret",
 			wantInput: "test-secret\nconfig",
 		},
+		{
+			name:      "failure points at GitHub access",
+			runErr:    errors.New("boom"),
+			wantInput: "\nconfig",
+			wantErr:   "aqua failed; check that GitHub is reachable, or store a token with agentic secret set aqua: boom",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			client := newTestClient()
-			calls := stubDockerRunWithStdinCapture(t, client, nil)
+			calls := stubDockerRunWithStdinCapture(t, client, tc.runErr)
 
 			// Act
-			_, err := client.AquaList(tc.token, "config")
+			_, err := client.RunAqua(tc.token, "config", tools.AquaRun, "generate", "--detail", "cli/cli")
 
 			// Assert
-			require.NoError(t, err)
 			call := calls()[0]
-			assert.Equal(t, []string{tools.AquaRun, "list"}, call.args[len(call.args)-2:])
+			assert.Equal(t, []string{tools.AquaRun, "generate", "--detail", "cli/cli"}, call.args[len(call.args)-4:])
 			assert.Equal(t, tc.wantInput, string(call.input))
 			assert.NotContains(t, strings.Join(call.args, " "), "test-secret")
 			assert.NotContains(t, strings.Join(call.args, " "), "--env")
+			if tc.wantErr != "" {
+				require.EqualError(t, err, tc.wantErr)
+				return
+			}
+			require.NoError(t, err)
 		})
 	}
 
@@ -136,26 +95,12 @@ func TestClient_AquaList(t *testing.T) {
 		calls := stubDockerRunWithStdinCapture(t, client, nil)
 
 		// Act
-		_, err := client.AquaList("test-secret\nextra", "config")
+		_, err := client.RunAqua("test-secret\nextra", "config", tools.AquaRun, "list")
 
 		// Assert
 		require.EqualError(t, err, "aqua: the GitHub token must be a single line")
 		assert.Empty(t, calls())
 	})
-}
-
-func TestClient_AquaDescribe(t *testing.T) {
-	// Arrange
-	client := newTestClient()
-	calls := stubDockerRunWithStdinCapture(t, client, nil)
-
-	// Act
-	_, err := client.AquaDescribe("", "config", []string{"cli/cli", "helm/helm"})
-
-	// Assert
-	require.NoError(t, err)
-	args := calls()[0].args
-	assert.Equal(t, []string{tools.AquaRun, "generate", "--detail", "cli/cli", "helm/helm"}, args[len(args)-5:])
 }
 
 func Test_aquaRunArgs(t *testing.T) {

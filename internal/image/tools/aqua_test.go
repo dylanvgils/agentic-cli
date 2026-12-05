@@ -72,7 +72,7 @@ func TestGenerateAquaDockerfile(t *testing.T) {
 		"WORKDIR /tmp/aqua",
 		"COPY --chmod=0755 <<'EOF' " + AquaRun,
 		"COPY --chmod=0755 <<'EOF' " + AquaUpdate,
-		"log_marker='" + aquaLogMarker + "'",
+		"log_marker='" + AquaLogMarker + "'",
 	} {
 		assert.Contains(t, result, want)
 	}
@@ -94,7 +94,7 @@ func TestParseAquaConfig(t *testing.T) {
 func TestParseAquaUpdate(t *testing.T) {
 	t.Run("splits the updated config from aqua's log", func(t *testing.T) {
 		// Act
-		updated, log, err := ParseAquaUpdate("updated\n" + aquaLogMarker + "\nwarning\n")
+		updated, log, err := ParseAquaUpdate("updated\n" + AquaLogMarker + "\nwarning\n")
 
 		// Assert
 		require.NoError(t, err)
@@ -178,14 +178,14 @@ func Test_aquaScripts(t *testing.T) {
 			script: "aqua-update.sh",
 			vars:   defaultAquaUpdateVars(),
 			stdin:  "test-secret\n" + config,
-			want:   config + aquaLogMarker + "\ntoken=test-secret\n" + config,
+			want:   config + AquaLogMarker + "\ntoken=test-secret\n" + config,
 		},
 		{
 			name:   "update leaves the token unset on an empty first line",
 			script: "aqua-update.sh",
 			vars:   defaultAquaUpdateVars(),
 			stdin:  "\n" + config,
-			want:   config + aquaLogMarker + "\ntoken=unset\n" + config,
+			want:   config + AquaLogMarker + "\ntoken=unset\n" + config,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

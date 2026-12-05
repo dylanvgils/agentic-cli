@@ -11,16 +11,16 @@ import (
 )
 
 // knownExtras lists the supported extra base layers in alphabetical order.
-var knownExtras = []string{layerDocker, layerDotnet, layerGo, layerJava, layerNode}
+var knownExtras = []string{LayerDocker, LayerDotnet, LayerGo, LayerJava, LayerNode}
 
 // LayerFlagDesc maps each runtime layer name to the human-readable label used in its CLI flag description.
 var LayerFlagDesc = map[string]string{
 	BaseLayer:   "Debian",
-	layerDocker: "Docker CLI",
-	layerNode:   "Node.js",
-	layerDotnet: ".NET",
-	layerGo:     "Go",
-	layerJava:   "Java (Temurin JDK)",
+	LayerDocker: "Docker CLI",
+	LayerNode:   "Node.js",
+	LayerDotnet: ".NET",
+	LayerGo:     "Go",
+	LayerJava:   "Java (Temurin JDK)",
 }
 
 // DebianImageFor returns the standalone debian image used for apt verification, optionally prefixed with registry.
@@ -65,15 +65,15 @@ func baseStage(ver, registry string, pkgs []string) df.Stage {
 // extraStage returns the stage for a named extra layer (docker, dotnet, go, java, node), built FROM prevStage; ver overrides the default version.
 func extraStage(name, prevStage, ver string) (df.Stage, error) {
 	switch name {
-	case layerDocker:
+	case LayerDocker:
 		return dockerStage(prevStage, ver), nil
-	case layerDotnet:
+	case LayerDotnet:
 		return dotnetStage(prevStage, ver), nil
-	case layerGo:
+	case LayerGo:
 		return goStage(prevStage, ver), nil
-	case layerJava:
+	case LayerJava:
 		return javaStage(prevStage, ver), nil
-	case layerNode:
+	case LayerNode:
 		return nodeStage(prevStage, ver), nil
 	default:
 		return df.Stage{}, fmt.Errorf("unknown base %q (valid: %s)", name, strings.Join(knownExtras, ", "))
@@ -106,7 +106,7 @@ func nodeStage(prevStage, ver string) df.Stage {
 	nvmArg := df.Arg{Key: "NVM_VERSION", Default: DefaultVersions.Nvm}
 	nvmChecksumArg := df.Arg{Key: "NVM_CHECKSUM", Default: defaultChecksums.Nvm}
 
-	return df.NewStage(df.From{Image: prevStage, As: layerNode}).
+	return df.NewStage(df.From{Image: prevStage, As: LayerNode}).
 		Add(versionArg).
 		Add(nvmArg).
 		Add(nvmChecksumArg).
@@ -132,7 +132,7 @@ func nodeStage(prevStage, ver string) df.Stage {
 				`nvm cache clear`,
 			}},
 		}}).
-		Add(versionCheckScript(layerNode, "node --version")).
+		Add(versionCheckScript(LayerNode, "node --version")).
 		Build()
 }
 
@@ -157,7 +157,7 @@ func javaStage(prevStage, ver string) df.Stage {
 		versionArg.Default = ver
 	}
 
-	return df.NewStage(df.From{Image: prevStage, As: layerJava}).
+	return df.NewStage(df.From{Image: prevStage, As: LayerJava}).
 		Add(versionArg).
 		Add(pipefailShell).
 		Add(df.Run{Blocks: []df.Block{
@@ -188,7 +188,7 @@ func javaStage(prevStage, ver string) df.Stage {
 			},
 		}}).
 		Add(mavenSettingsFile()).
-		Add(versionCheckScript(layerJava, "java --version")).
+		Add(versionCheckScript(LayerJava, "java --version")).
 		Build()
 }
 
@@ -198,7 +198,7 @@ func dotnetStage(prevStage, ver string) df.Stage {
 		versionArg.Default = ver
 	}
 
-	return df.NewStage(df.From{Image: prevStage, As: layerDotnet}).
+	return df.NewStage(df.From{Image: prevStage, As: LayerDotnet}).
 		Add(versionArg).
 		Add(df.Run{Blocks: []df.Block{
 			{
@@ -222,7 +222,7 @@ func dotnetStage(prevStage, ver string) df.Stage {
 				aptCleanup,
 			}},
 		}}).
-		Add(versionCheckScript(layerDotnet, "dotnet --version")).
+		Add(versionCheckScript(LayerDotnet, "dotnet --version")).
 		Build()
 }
 
@@ -232,7 +232,7 @@ func goStage(prevStage, ver string) df.Stage {
 		versionArg.Default = ver
 	}
 
-	return df.NewStage(df.From{Image: prevStage, As: layerGo}).
+	return df.NewStage(df.From{Image: prevStage, As: LayerGo}).
 		Add(versionArg).
 		Add(df.Arg{Key: "TARGETARCH"}).
 		Add(pipefailShell).
@@ -272,7 +272,7 @@ func goStage(prevStage, ver string) df.Stage {
 			}},
 		}}).
 		Add(df.Env{Key: "PATH", Value: "${PATH}:/usr/local/go/bin"}).
-		Add(versionCheckScript(layerGo, "go version")).
+		Add(versionCheckScript(LayerGo, "go version")).
 		Build()
 }
 
@@ -283,7 +283,7 @@ func dockerStage(prevStage, ver string) df.Stage {
 		versionArg.Default = ver
 	}
 
-	return df.NewStage(df.From{Image: prevStage, As: layerDocker}).
+	return df.NewStage(df.From{Image: prevStage, As: LayerDocker}).
 		Add(versionArg).
 		Add(pipefailShell).
 		Add(df.Run{Blocks: []df.Block{
@@ -324,6 +324,6 @@ func dockerStage(prevStage, ver string) df.Stage {
 				aptCleanup,
 			}},
 		}}).
-		Add(versionCheckScript(layerDocker, "docker --version")).
+		Add(versionCheckScript(LayerDocker, "docker --version")).
 		Build()
 }

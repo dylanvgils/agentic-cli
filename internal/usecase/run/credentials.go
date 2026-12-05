@@ -43,7 +43,7 @@ func (s *Service) resolveCredentials(approved agentichome.Approved, toolHome str
 // trust label.
 func checkProxyTrust(target Target, info *docker.ImageInfo) error {
 	if target.SkipEntrypoint {
-		if info != nil && slices.Contains(docker.RecoverExtras(info.Base), "java") {
+		if info != nil && info.HasLayer(tools.LayerJava) {
 			logging.Warn("skipping the entrypoint: Java won't trust the proxy CA")
 		}
 		return nil

@@ -4,6 +4,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -34,7 +35,7 @@ type fakeDocker struct {
 	buildProxyImage       func(image, version, sourceDir string, opts tools.BuildOptions) error
 	buildDindImage        func(image string, opts tools.BuildOptions) error
 	buildAquaImage        func(opts tools.BuildOptions) error
-	aquaUpdate            func(config string) (string, string, error)
+	aquaUpdate            func(config string) (string, error)
 	aquaList              func(config string) (string, error)
 	aquaDescribe          func(config string, packages []string) (string, error)
 	inspectImage          func(string) (*docker.ImageInfo, error)
@@ -105,25 +106,17 @@ func (f *fakeDocker) BuildAquaImage(opts tools.BuildOptions) error {
 	return f.buildAquaImage(opts)
 }
 
-func (f *fakeDocker) AquaUpdate(_ redact.String, config string) (string, string, error) {
-	if f.aquaUpdate == nil {
-		return "", "", nil
+// RunAqua answers through the field for command: the update script, aqua list or aqua generate --detail.
+func (f *fakeDocker) RunAqua(_ redact.String, config string, command ...string) (string, error) {
+	switch {
+	case slices.Equal(command, []string{tools.AquaUpdate}) && f.aquaUpdate != nil:
+		return f.aquaUpdate(config)
+	case slices.Equal(command, []string{tools.AquaRun, "list"}) && f.aquaList != nil:
+		return f.aquaList(config)
+	case len(command) > 3 && slices.Equal(command[:3], []string{tools.AquaRun, "generate", "--detail"}) && f.aquaDescribe != nil:
+		return f.aquaDescribe(config, command[3:])
 	}
-	return f.aquaUpdate(config)
-}
-
-func (f *fakeDocker) AquaList(_ redact.String, config string) (string, error) {
-	if f.aquaList == nil {
-		return "", nil
-	}
-	return f.aquaList(config)
-}
-
-func (f *fakeDocker) AquaDescribe(_ redact.String, config string, packages []string) (string, error) {
-	if f.aquaDescribe == nil {
-		return "", nil
-	}
-	return f.aquaDescribe(config, packages)
+	return "", nil
 }
 
 func (f *fakeDocker) InspectImage(name string) (*docker.ImageInfo, error) {

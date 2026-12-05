@@ -51,8 +51,8 @@ func Test_runAquaUpdate(t *testing.T) {
 			t.Chdir(dir)
 			path := filepath.Join(dir, ".agenticrc.toml")
 			require.NoError(t, os.WriteFile(path, []byte(original), 0o600))
-			stubDocker(t, &fakeDocker{aquaUpdate: func(string) (string, string, error) {
-				return tools.AquaConfig([]string{"example/tool@" + tc.latest}), "", nil
+			stubDocker(t, &fakeDocker{aquaUpdate: func(string) (string, error) {
+				return tools.AquaConfig([]string{"example/tool@" + tc.latest}) + tools.AquaLogMarker + "\n", nil
 			}})
 
 			// Act

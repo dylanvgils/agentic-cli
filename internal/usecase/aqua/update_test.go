@@ -40,6 +40,20 @@ func TestService_Resolve(t *testing.T) {
 		assert.Equal(t, []redact.String{"test-secret"}, d.tokens)
 	})
 
+	t.Run("unexpected update output is an error", func(t *testing.T) {
+		// Arrange
+		project := agenticrc.Project{Layers: []agenticrc.Layer{
+			rcLayer("/example.test/.agenticrc.toml", "example/one@v1.0.0"),
+		}}
+		d := &fakeDocker{aquaUpdate: func(string) (string, error) { return "garbage", nil }}
+
+		// Act
+		_, err := New(d, fakeSecrets{}).Resolve(project, nil, "")
+
+		// Assert
+		require.EqualError(t, err, "aqua update: unexpected output: garbage")
+	})
+
 	t.Run("no aqua packages skips aqua", func(t *testing.T) {
 		// Arrange
 		built := false

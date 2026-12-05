@@ -18,9 +18,6 @@ const (
 	// aquaConfigDir holds the generated aqua.yaml; aqua reads it from the working directory.
 	aquaConfigDir = "/opt/aqua-config"
 
-	// aquaLogMarker separates the updated aqua.yaml from aqua's log in AquaUpdate's output.
-	aquaLogMarker = "--- agentic: aqua log ---"
-
 	// aquaUnknownVersion is the version `aqua generate` prints when it can't look up the latest one.
 	aquaUnknownVersion = "[SET PACKAGE VERSION]"
 )
@@ -75,7 +72,7 @@ func ParseAquaConfig(content string) map[string]string {
 
 // ParseAquaUpdate splits AquaUpdate's output into the updated aqua.yaml and aqua's log.
 func ParseAquaUpdate(out string) (updated, log string, err error) {
-	updated, log, ok := strings.Cut(out, aquaLogMarker+"\n")
+	updated, log, ok := strings.Cut(out, AquaLogMarker+"\n")
 	if !ok {
 		return "", "", fmt.Errorf("aqua update: unexpected output: %s", out)
 	}
@@ -195,5 +192,5 @@ func aquaInstall() []df.Instruction {
 
 // defaultAquaUpdateVars returns the aquaUpdateVars the aqua image bakes in.
 func defaultAquaUpdateVars() aquaUpdateVars {
-	return aquaUpdateVars{LogMarker: aquaLogMarker}
+	return aquaUpdateVars{LogMarker: AquaLogMarker}
 }

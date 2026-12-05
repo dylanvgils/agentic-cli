@@ -108,7 +108,7 @@ func TestRecoverList(t *testing.T) {
 	}
 }
 
-func TestRecoverExtras(t *testing.T) {
+func Test_recoverExtras(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		label string
@@ -120,7 +120,7 @@ func TestRecoverExtras(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			result := RecoverExtras(tc.label)
+			result := recoverExtras(tc.label)
 
 			// Assert
 			assert.Equal(t, tc.want, result)
