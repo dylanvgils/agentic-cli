@@ -398,18 +398,41 @@ func Test_checkProxyTrust(t *testing.T) {
 		})
 	}
 
-	t.Run("a skipped entrypoint warns instead of refusing", func(t *testing.T) {
-		// Arrange
-		stderr := iostreamstest.StubErr(t)
-		skipped := Target{ToolName: "claude", ImageName: "agentic-claude", SkipEntrypoint: true}
+	skipped := Target{
+		ToolName:       "claude",
+		ImageName:      "agentic-claude",
+		SkipEntrypoint: true,
+	}
+	for _, tc := range []struct {
+		name     string
+		info     *docker.ImageInfo
+		wantWarn string
+	}{
+		{
+			name:     "a skipped entrypoint on a Java image warns instead of refusing",
+			info:     &docker.ImageInfo{Base: "node@24,java@21"},
+			wantWarn: "agentic: warning: skipping the entrypoint: Java won't trust the proxy CA\n",
+		},
+		{
+			name: "a skipped entrypoint on an image without Java passes silently",
+			info: &docker.ImageInfo{Base: "node@24"},
+		},
+		{
+			name: "a skipped entrypoint on a missing image passes silently",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			stderr := iostreamstest.StubErr(t)
 
-		// Act
-		err := checkProxyTrust(skipped, &docker.ImageInfo{})
+			// Act
+			err := checkProxyTrust(skipped, tc.info)
 
-		// Assert
-		require.NoError(t, err)
-		assert.Contains(t, stderr.String(), "Java won't trust the proxy CA")
-	})
+			// Assert
+			require.NoError(t, err)
+			assert.Equal(t, tc.wantWarn, stderr.String())
+		})
+	}
 }
 
 func Test_describeInjection(t *testing.T) {
