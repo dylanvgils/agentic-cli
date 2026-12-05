@@ -1,6 +1,7 @@
 package tools
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -69,6 +70,23 @@ func TestImageName(t *testing.T) {
 			// Assert
 			require.NoError(t, err)
 			assert.Equal(t, tc.want, image)
+		})
+	}
+
+	for _, namespace := range []string{
+		"example/agentic",
+		"registry.example.test:5000/agentic",
+		"Agentic",
+		"agentic@sha256",
+		"-agentic",
+		"",
+	} {
+		t.Run(fmt.Sprintf("refuses %q", namespace), func(t *testing.T) {
+			// Act
+			_, err := ImageName("claude", namespace)
+
+			// Assert
+			require.EqualError(t, err, fmt.Sprintf("invalid namespace %q: use lowercase letters and digits, separated by '.', '_' or '-'", namespace))
 		})
 	}
 
