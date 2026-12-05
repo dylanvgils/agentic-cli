@@ -9,6 +9,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/cleanup"
 	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
+	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -30,7 +31,7 @@ func (c *Client) BuildAquaImage(opts tools.BuildOptions) (retErr error) {
 }
 
 // AquaUpdate bumps config's packages in a throwaway container and returns the new aqua.yaml and aqua's log.
-func (c *Client) AquaUpdate(token, config string) (updated, log string, err error) {
+func (c *Client) AquaUpdate(token redact.String, config string) (updated, log string, err error) {
 	out, err := c.runAqua(token, config, tools.AquaUpdate)
 	if err != nil {
 		return "", "", err
@@ -39,23 +40,24 @@ func (c *Client) AquaUpdate(token, config string) (updated, log string, err erro
 }
 
 // AquaList returns `aqua list` for config's registries, run in a throwaway container.
-func (c *Client) AquaList(token, config string) (string, error) {
+func (c *Client) AquaList(token redact.String, config string) (string, error) {
 	return c.runAqua(token, config, tools.AquaRun, "list")
 }
 
 // AquaDescribe returns `aqua generate --detail` for packages: each one's latest version, description and link.
-func (c *Client) AquaDescribe(token, config string, packages []string) (string, error) {
+func (c *Client) AquaDescribe(token redact.String, config string, packages []string) (string, error) {
 	args := append([]string{tools.AquaRun, "generate", "--detail"}, packages...)
 	return c.runAqua(token, config, args...)
 }
 
 // runAqua runs command in a throwaway container with token and config on stdin and returns its output; token is optional.
-func (c *Client) runAqua(token, config string, command ...string) (string, error) {
-	if strings.ContainsAny(token, "\r\n") {
+func (c *Client) runAqua(token redact.String, config string, command ...string) (string, error) {
+	plain := token.Reveal()
+	if strings.ContainsAny(plain, "\r\n") {
 		return "", errors.New("aqua: the GitHub token must be a single line")
 	}
 
-	stdin := fmt.Sprintf(tools.AquaStdinFormat, token, config)
+	stdin := fmt.Sprintf(tools.AquaStdinFormat, plain, config)
 	runArgs := aquaRunArgs(platform.HostUser(), command...)
 	out, err := c.runWithStdin(strings.NewReader(stdin), runArgs...)
 	if err != nil {

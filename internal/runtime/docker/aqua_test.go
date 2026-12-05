@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -98,7 +99,7 @@ func TestClient_AquaUpdate(t *testing.T) {
 func TestClient_AquaList(t *testing.T) {
 	for _, tc := range []struct {
 		name      string
-		token     string
+		token     redact.String
 		wantInput string
 	}{
 		{

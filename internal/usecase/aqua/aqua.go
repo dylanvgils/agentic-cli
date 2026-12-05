@@ -7,6 +7,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
+	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
 	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore"
 	"github.com/dylanvgils/agentic-cli/internal/network/credentials"
 )
@@ -23,7 +24,7 @@ type Service struct {
 // aquaSession runs aqua for one search or update, with its GitHub token.
 type aquaSession struct {
 	docker Docker
-	token  string
+	token  redact.String
 }
 
 // New returns a Service that runs aqua through d, with its GitHub token from secrets.
@@ -47,9 +48,9 @@ func (s *Service) startAqua(registry string) (aquaSession, error) {
 }
 
 // githubToken returns the host's GITHUB_TOKEN, else the stored aqua secret, else empty.
-func (s *Service) githubToken() (string, error) {
+func (s *Service) githubToken() (redact.String, error) {
 	if token := os.Getenv(tools.AquaTokenEnv); token != "" {
-		return token, nil
+		return redact.String(token), nil
 	}
 
 	secret, err := credentials.ResolveSecret(tokenSpec, s.secrets)
@@ -62,5 +63,5 @@ func (s *Service) githubToken() (string, error) {
 	if secret.Notice != "" {
 		logging.Warn(secret.Notice)
 	}
-	return secret.Value.Reveal(), nil
+	return secret.Value, nil
 }
