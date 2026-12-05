@@ -11,6 +11,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -148,6 +149,36 @@ func TestService_DryRun(t *testing.T) {
 
 		// Assert
 		assert.ErrorContains(t, err, "can't enforce proxy monitor mode")
+	})
+}
+
+func TestService_Capabilities(t *testing.T) {
+	svc := newTestService(&fakeDocker{}, &fakeMicrosandbox{})
+
+	t.Run("uses the runtime and backend rc picks", func(t *testing.T) {
+		// Arrange
+		rc := &agenticrc.Config{Run: agenticrc.Run{
+			Runtime: string(sandbox.RuntimeMicrosandbox),
+			Proxy:   agenticrc.Proxy{Backend: agenticrc.BackendAgentic},
+		}}
+
+		// Act
+		caps, err := svc.Capabilities(rc)
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, (&microsandbox.Client{}).Capabilities(true), caps)
+	})
+
+	t.Run("an unknown runtime is an error", func(t *testing.T) {
+		// Arrange
+		rc := &agenticrc.Config{Run: agenticrc.Run{Runtime: "podman"}}
+
+		// Act
+		_, err := svc.Capabilities(rc)
+
+		// Assert
+		assert.EqualError(t, err, `unknown runtime "podman"`)
 	})
 }
 

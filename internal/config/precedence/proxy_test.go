@@ -214,3 +214,58 @@ func Test_mergePathRules(t *testing.T) {
 		{Host: "other.example.test", Paths: []string{"/b"}},
 	}, merged)
 }
+
+func TestProxyModeName(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		mode string
+		want string
+	}{
+		{
+			name: "unset is enforce",
+			want: agenticrc.ModeEnforce,
+		},
+		{
+			name: "monitor stays",
+			mode: agenticrc.ModeMonitor,
+			want: agenticrc.ModeMonitor,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			rc := &agenticrc.Config{Run: agenticrc.Run{Proxy: agenticrc.Proxy{Mode: tc.mode}}}
+
+			// Act
+			result := ProxyModeName(rc)
+
+			// Assert
+			assert.Equal(t, tc.want, result)
+		})
+	}
+}
+
+func TestEffectiveProxyBackend(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		caps sandbox.Capabilities
+		want string
+	}{
+		{
+			name: "egress through agentic-proxy is agentic",
+			caps: sandbox.Capabilities{Isolation: sandbox.Isolation{EgressViaProxy: true}},
+			want: agenticrc.BackendAgentic,
+		},
+		{
+			name: "runtime's own egress rules are native",
+			want: agenticrc.BackendNative,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			result := EffectiveProxyBackend(tc.caps)
+
+			// Assert
+			assert.Equal(t, tc.want, result)
+		})
+	}
+}

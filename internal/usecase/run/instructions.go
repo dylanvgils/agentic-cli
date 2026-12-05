@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
 	"github.com/dylanvgils/agentic-cli/internal/image/instructions"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/network/proxy"
@@ -51,7 +51,7 @@ func (s *Service) prepareInstructions(c runConfig, id sandbox.RunID, content str
 
 // buildInstructions assembles the environment-instructions Markdown for the tool's global instructions file, or "" when disabled via [run.instructions].
 func (s *Service) buildInstructions(c runConfig) string {
-	if !instructionsEnabled(c.RC) {
+	if !precedence.InstructionsEnabled(c.RC) {
 		return ""
 	}
 
@@ -98,11 +98,6 @@ func (s *Service) instructionsFacts(c runConfig) instructionsFacts {
 		webSearchTool: c.Tool.Runtime.WebSearchTool,
 		custom:        c.RC.Run.Instructions.Custom,
 	}
-}
-
-func instructionsEnabled(rc *agenticrc.Config) bool {
-	enabled := rc.Run.Instructions.Enabled
-	return enabled == nil || *enabled
 }
 
 // renderInstructions writes f as the environment-instructions Markdown, one section per writer.

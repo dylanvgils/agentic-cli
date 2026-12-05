@@ -7,6 +7,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 )
 
@@ -37,7 +38,7 @@ func New(d Docker, u Upstream) *Service {
 
 // Check checks upstream for a newer version of req.Tool at most once per checkInterval and applies it via update when prompter accepts; only a confirmed update that fails returns an error.
 func (s *Service) Check(req Request, prompter Prompter, update Updater) error {
-	if req.RC.Run.CheckUpdates != nil && !*req.RC.Run.CheckUpdates {
+	if !precedence.CheckUpdates(req.RC) {
 		return nil
 	}
 

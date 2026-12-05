@@ -55,10 +55,26 @@ func ProxyBackend(in ProxyInput, rc *agenticrc.Config) string {
 	return rc.Run.Proxy.Backend
 }
 
+// EffectiveProxyBackend returns the backend caps enforces the allowlist with.
+func EffectiveProxyBackend(caps sandbox.Capabilities) string {
+	if caps.EgressViaProxy {
+		return agenticrc.BackendAgentic
+	}
+	return agenticrc.BackendNative
+}
+
 // ProxyIntegrations returns rc's proxy integrations plus the flag's, sorted and unique.
 func ProxyIntegrations(in ProxyInput, rc *agenticrc.Config) []string {
 	names := slices.Concat(rc.Run.Proxy.Integrations, in.Integrations)
 	return slices.Compact(slices.Sorted(slices.Values(names)))
+}
+
+// ProxyModeName returns rc's proxy mode, default enforce.
+func ProxyModeName(rc *agenticrc.Config) string {
+	if rc.Run.Proxy.Mode == "" {
+		return agenticrc.ModeEnforce
+	}
+	return rc.Run.Proxy.Mode
 }
 
 // ProxyRules returns the hosts proxyAllowList merges, allowed whole unless path rules name them, then rc's path rules.
@@ -90,7 +106,7 @@ func RequestedProxyMode(in ProxyInput, rc *agenticrc.Config) sandbox.EgressMode 
 	if rc.Run.Proxy.Enabled != nil && !*rc.Run.Proxy.Enabled {
 		return sandbox.EgressOff
 	}
-	if rc.Run.Proxy.Mode == agenticrc.ModeMonitor {
+	if ProxyModeName(rc) == agenticrc.ModeMonitor {
 		return sandbox.EgressMonitor
 	}
 

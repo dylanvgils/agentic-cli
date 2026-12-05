@@ -9,6 +9,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/spf13/cobra"
@@ -43,14 +44,6 @@ type section struct {
 	fields []field
 }
 
-// value returns the field's first value, or "" when it has none.
-func (f field) value() string {
-	if len(f.entries) == 0 {
-		return ""
-	}
-	return f.entries[0].value
-}
-
 func init() {
 	rootCmd.AddCommand(configCmd)
 	configCmd.Flags().String(formatFlagName, formatText, "output format: "+formatText+" or "+formatTOML)
@@ -66,7 +59,7 @@ func showConfig(cmd *cobra.Command, _ []string) error {
 	format, _ := cmd.Flags().GetString(formatFlagName)
 	switch format {
 	case formatText:
-		return printConfigText(project.Layers)
+		return printConfigText(project)
 	case formatTOML:
 		return printProjectTOML(project.Config)
 	default:
@@ -75,7 +68,12 @@ func showConfig(cmd *cobra.Command, _ []string) error {
 }
 
 // printConfigText prints the global config, then the project layers with the source of each value.
-func printConfigText(layers []agenticrc.Layer) error {
+func printConfigText(project agenticrc.Project) error {
+	caps, err := newRunService().Capabilities(project.Config)
+	if err != nil {
+		return err
+	}
+
 	cliConfig, err := agentichome.LoadConfig(toolHome)
 	if err != nil {
 		return err
@@ -88,7 +86,7 @@ func printConfigText(layers []agenticrc.Layer) error {
 
 	printGlobalConfig(toolHome, cliConfig, state)
 	iostreams.Println()
-	printProjectConfig(layers)
+	printProjectConfig(project, caps)
 	return nil
 }
 
@@ -122,7 +120,9 @@ func printGlobalConfig(home string, cfg *agentichome.Config, state *agentichome.
 	iostreams.Print(b.String())
 }
 
-func printProjectConfig(layers []agenticrc.Layer) {
+// printProjectConfig prints project's layers with the values a run on caps uses.
+func printProjectConfig(project agenticrc.Project, caps sandbox.Capabilities) {
+	layers := project.Layers
 	if len(layers) == 0 {
 		iostreams.Println("Project (.agenticrc.toml)")
 		iostreams.Println("  (no .agenticrc.toml files found)")
@@ -136,26 +136,25 @@ func printProjectConfig(layers []agenticrc.Layer) {
 
 	var b strings.Builder
 	fmt.Fprintf(&b, "Project (.agenticrc.toml, %d %s)\n", len(layers), noun)
-	for _, s := range projectSections(layers) {
+	for _, s := range projectSections(layers, project.Config, caps) {
 		writeSection(&b, s)
 	}
 
 	iostreams.Print(b.String())
 }
 
-// projectSections resolves every project key against layers, grouped by TOML table.
-func projectSections(layers []agenticrc.Layer) []section {
-	versions := resolveEffectiveVersions(layers)
-	runLimits := limitFields(layers, func(rc *agenticrc.Config) agenticrc.Limits { return rc.Run.Limits }, sandbox.DefaultLimits)
-
-	// Unset sidecar limits inherit the tool's
-	dindDefaults := sandbox.ResourceLimits{PidsLimit: runLimits[0].value(), CPUs: runLimits[1].value(), Memory: runLimits[2].value()}
-	dindLimits := limitFields(layers, func(rc *agenticrc.Config) agenticrc.Limits { return rc.Run.Dind.Limits }, dindDefaults)
+// projectSections returns every project key's run value and source layer, by TOML table.
+func projectSections(layers []agenticrc.Layer, rc *agenticrc.Config, caps sandbox.Capabilities) []section {
+	limits := precedence.ResourceLimitsFor(sandbox.ResourceLimits{}, rc)
+	dindLimits := precedence.DindResourceLimitsFor(sandbox.ResourceLimits{}, rc, limits)
+	versions := rc.Build.Versions
+	// An error leaves the proxy off; the run reports it
+	proxyMode, _ := precedence.ProxyMode(precedence.ProxyInput{}, rc, caps.CredentialsViaProxy)
 
 	return []section{
 		{fields: []field{
-			scalarField(layers, "namespace", func(rc *agenticrc.Config) string { return rc.Namespace }, agenticrc.DefaultNamespace),
-			scalarField(layers, "docker_context", func(rc *agenticrc.Config) string { return rc.DockerContext }, ""),
+			scalarField(layers, "namespace", func(rc *agenticrc.Config) string { return rc.Namespace }, precedence.Namespace("", rc)),
+			scalarField(layers, "docker_context", func(rc *agenticrc.Config) string { return rc.DockerContext }, rc.DockerContext),
 			listField(layers, "marketplaces", marketplaceNames),
 		}},
 		{header: "build", fields: []field{
@@ -164,74 +163,58 @@ func projectSections(layers []agenticrc.Layer) []section {
 			listField(layers, "aqua_packages", func(rc *agenticrc.Config) []string { return rc.Build.AquaPackages }),
 			listField(layers, "custom_installs", customInstallNames),
 		}},
-		{header: "run", fields: append(runLimits,
+		{header: "run", fields: append(limitFields(layers, func(rc *agenticrc.Config) agenticrc.Limits { return rc.Run.Limits }, limits),
 			listField(layers, "mounts", func(rc *agenticrc.Config) []string { return rc.Run.Mounts }),
 			listField(layers, "env", envKeys),
 			listField(layers, "ports", func(rc *agenticrc.Config) []string { return rc.Run.Ports }),
 			listField(layers, "args", toolArgs),
-			scalarField(layers, "runtime", func(rc *agenticrc.Config) string { return rc.Run.Runtime }, string(sandbox.RuntimeDocker)),
-			boolField(layers, "check_updates", func(rc *agenticrc.Config) *bool { return rc.Run.CheckUpdates }, true),
+			scalarField(layers, "runtime", func(rc *agenticrc.Config) string { return rc.Run.Runtime }, string(precedence.Runtime("", rc))),
+			boolField(layers, "check_updates", func(rc *agenticrc.Config) *bool { return rc.Run.CheckUpdates }, precedence.CheckUpdates(rc)),
 		)},
 		{header: "run.instructions", fields: []field{
-			boolField(layers, "enabled", func(rc *agenticrc.Config) *bool { return rc.Run.Instructions.Enabled }, true),
+			boolField(layers, "enabled", func(rc *agenticrc.Config) *bool { return rc.Run.Instructions.Enabled }, precedence.InstructionsEnabled(rc)),
 			listField(layers, "custom", customInstructions),
 		}},
 		{header: "run.proxy", fields: []field{
-			boolField(layers, "enabled", func(rc *agenticrc.Config) *bool { return rc.Run.Proxy.Enabled }, proxyEnabledDefault(layers)),
-			scalarField(layers, "mode", func(rc *agenticrc.Config) string { return rc.Run.Proxy.Mode }, agenticrc.ModeEnforce),
-			scalarField(layers, "backend", func(rc *agenticrc.Config) string { return rc.Run.Proxy.Backend }, agenticrc.BackendNative),
+			boolField(layers, "enabled", func(rc *agenticrc.Config) *bool { return rc.Run.Proxy.Enabled }, proxyMode.Enabled()),
+			scalarField(layers, "mode", func(rc *agenticrc.Config) string { return rc.Run.Proxy.Mode }, precedence.ProxyModeName(rc)),
+			scalarField(layers, "backend", func(rc *agenticrc.Config) string { return rc.Run.Proxy.Backend }, precedence.EffectiveProxyBackend(caps)),
 			listField(layers, "allowed_hosts", func(rc *agenticrc.Config) []string { return rc.Run.Proxy.AllowedHosts }),
 			listField(layers, "allowed_paths", allowedPaths),
 			listField(layers, "credentials", credentialNames),
 			listField(layers, "integrations", func(rc *agenticrc.Config) []string { return rc.Run.Proxy.Integrations }),
 		}},
 		{header: "run.dind", fields: append([]field{
-			boolField(layers, "enabled", func(rc *agenticrc.Config) *bool { return rc.Run.Dind.Enabled }, false),
-		}, dindLimits...)},
+			boolField(layers, "enabled", func(rc *agenticrc.Config) *bool { return rc.Run.Dind.Enabled }, precedence.DindEnabled(precedence.DindInput{}, rc)),
+		}, limitFields(layers, func(rc *agenticrc.Config) agenticrc.Limits { return rc.Run.Dind.Limits }, dindLimits)...)},
 	}
 }
 
-// proxyEnabledDefault reports whether the proxy runs when no layer sets enabled: monitor mode or credentials turn it on.
-func proxyEnabledDefault(layers []agenticrc.Layer) bool {
-	mode, _, _ := innermost(layers, func(rc *agenticrc.Config) string { return rc.Run.Proxy.Mode }, func(v string) bool { return v != "" })
-	if mode == agenticrc.ModeMonitor {
-		return true
-	}
-
-	return slices.ContainsFunc(layers, func(l agenticrc.Layer) bool { return len(l.Config.Run.Proxy.Credentials) > 0 })
-}
-
-// limitFields returns the pids_limit, cpus and memory fields of the limits get picks, falling back to def.
-func limitFields(layers []agenticrc.Layer, get func(*agenticrc.Config) agenticrc.Limits, def sandbox.ResourceLimits) []field {
+// limitFields returns the pids_limit, cpus and memory fields of limits.
+func limitFields(layers []agenticrc.Layer, get func(*agenticrc.Config) agenticrc.Limits, limits sandbox.ResourceLimits) []field {
 	return []field{
-		scalarField(layers, "pids_limit", func(rc *agenticrc.Config) string { return get(rc).PidsLimit }, def.PidsLimit),
-		scalarField(layers, "cpus", func(rc *agenticrc.Config) string { return get(rc).CPUs }, def.CPUs),
-		scalarField(layers, "memory", func(rc *agenticrc.Config) string { return get(rc).Memory }, def.Memory),
+		scalarField(layers, "pids_limit", func(rc *agenticrc.Config) string { return get(rc).PidsLimit }, limits.PidsLimit),
+		scalarField(layers, "cpus", func(rc *agenticrc.Config) string { return get(rc).CPUs }, limits.CPUs),
+		scalarField(layers, "memory", func(rc *agenticrc.Config) string { return get(rc).Memory }, limits.Memory),
 	}
 }
 
-// scalarField resolves a string key: innermost layer wins, else def, else no entry.
-func scalarField(layers []agenticrc.Layer, key string, get func(*agenticrc.Config) string, def string) field {
+// scalarField shows value with the innermost layer that sets key, else as a default.
+func scalarField(layers []agenticrc.Layer, key string, get func(*agenticrc.Config) string, value string) field {
 	isSet := func(v string) bool { return v != "" }
-	if v, path, ok := innermost(layers, get, isSet); ok {
-		return field{key: key, entries: []entry{{value: v, source: path}}}
+	path, ok := innermost(layers, get, isSet)
+	if !ok && value == "" {
+		return field{key: key}
 	}
 
-	if def != "" {
-		return field{key: key, entries: []entry{{value: def}}}
-	}
-
-	return field{key: key}
+	return field{key: key, entries: []entry{{value: value, source: path}}}
 }
 
-// boolField resolves a bool key: innermost layer that sets it wins, else def.
-func boolField(layers []agenticrc.Layer, key string, get func(*agenticrc.Config) *bool, def bool) field {
+// boolField shows value with the innermost layer that sets key, else as a default.
+func boolField(layers []agenticrc.Layer, key string, get func(*agenticrc.Config) *bool, value bool) field {
 	isSet := func(v *bool) bool { return v != nil }
-	if v, path, ok := innermost(layers, get, isSet); ok {
-		return field{key: key, entries: []entry{{value: strconv.FormatBool(*v), source: path}}}
-	}
-
-	return field{key: key, entries: []entry{{value: strconv.FormatBool(def)}}}
+	path, _ := innermost(layers, get, isSet)
+	return field{key: key, entries: []entry{{value: strconv.FormatBool(value), source: path}}}
 }
 
 // listField resolves a list key: every layer's values, outermost first.
@@ -246,16 +229,14 @@ func listField(layers []agenticrc.Layer, key string, get func(*agenticrc.Config)
 	return f
 }
 
-// innermost returns the value from the innermost layer where isSet holds, and that layer's path.
-func innermost[T any](layers []agenticrc.Layer, get func(*agenticrc.Config) T, isSet func(T) bool) (T, string, bool) {
+// innermost returns the path of the innermost layer that sets get's value.
+func innermost[T any](layers []agenticrc.Layer, get func(*agenticrc.Config) T, isSet func(T) bool) (string, bool) {
 	for i := len(layers) - 1; i >= 0; i-- {
-		if v := get(layers[i].Config); isSet(v) {
-			return v, layers[i].Path, true
+		if isSet(get(layers[i].Config)) {
+			return layers[i].Path, true
 		}
 	}
-
-	var zero T
-	return zero, "", false
+	return "", false
 }
 
 // writeSection writes s's header, if any, and its fields indented below it.
@@ -394,19 +375,4 @@ func orNotSet(v string) string {
 		return "(not set)"
 	}
 	return v
-}
-
-// resolveEffectiveVersions builds the version map for bases: innermost RC layer wins per key.
-func resolveEffectiveVersions(layers []agenticrc.Layer) map[string]string {
-	versions := map[string]string{}
-
-	for _, layer := range layers {
-		for name, v := range layer.Config.Build.Versions {
-			if v != "" {
-				versions[name] = v
-			}
-		}
-	}
-
-	return versions
 }
