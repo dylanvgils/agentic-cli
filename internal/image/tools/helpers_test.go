@@ -211,15 +211,18 @@ func heredocBody(h df.Heredoc) string {
 	return strings.TrimSuffix(body, "EOF")
 }
 
-// runScript runs script name, rendered with vars, in bash with only env set, then probe; it returns stdout and stderr.
-func runScript(t *testing.T, name string, vars any, probe string, env ...string) (string, string) {
+// runScript runs script name, rendered with vars, in bash in a temp dir with stdin and only env set, then probe; it
+// returns stdout and stderr.
+func runScript(t *testing.T, name string, vars any, stdin, probe string, env ...string) (string, string) {
 	t.Helper()
 	if _, err := exec.LookPath("bash"); err != nil {
 		t.Skip("bash not available")
 	}
 	script := strings.Join(renderScript(name, vars), "\n") + "\n" + probe
 	cmd := exec.Command("bash", "-euo", "pipefail", "-c", script)
+	cmd.Dir = t.TempDir()
 	cmd.Env = env
+	cmd.Stdin = strings.NewReader(stdin)
 	var stdout, stderr strings.Builder
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
