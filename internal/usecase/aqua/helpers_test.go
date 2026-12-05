@@ -10,13 +10,14 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
 	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore"
 	"github.com/stretchr/testify/require"
 )
 
 // fakeDocker implements Docker; a nil field succeeds with a zero value. tokens records each aqua call's token.
 type fakeDocker struct {
-	tokens         []string
+	tokens         []redact.String
 	buildAquaImage func(opts tools.BuildOptions) error
 	aquaUpdate     func(config string) (string, string, error)
 	aquaList       func(config string) (string, error)
@@ -30,7 +31,7 @@ func (f *fakeDocker) BuildAquaImage(opts tools.BuildOptions) error {
 	return f.buildAquaImage(opts)
 }
 
-func (f *fakeDocker) AquaUpdate(token, config string) (string, string, error) {
+func (f *fakeDocker) AquaUpdate(token redact.String, config string) (string, string, error) {
 	f.tokens = append(f.tokens, token)
 	if f.aquaUpdate == nil {
 		return "", "", nil
@@ -38,7 +39,7 @@ func (f *fakeDocker) AquaUpdate(token, config string) (string, string, error) {
 	return f.aquaUpdate(config)
 }
 
-func (f *fakeDocker) AquaList(token, config string) (string, error) {
+func (f *fakeDocker) AquaList(token redact.String, config string) (string, error) {
 	f.tokens = append(f.tokens, token)
 	if f.aquaList == nil {
 		return "", nil
@@ -46,7 +47,7 @@ func (f *fakeDocker) AquaList(token, config string) (string, error) {
 	return f.aquaList(config)
 }
 
-func (f *fakeDocker) AquaDescribe(token, config string, packages []string) (string, error) {
+func (f *fakeDocker) AquaDescribe(token redact.String, config string, packages []string) (string, error) {
 	f.tokens = append(f.tokens, token)
 	if f.aquaDescribe == nil {
 		return "", nil

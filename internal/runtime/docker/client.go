@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"fmt"
 	"io"
-	"os"
 	"os/exec"
 	"time"
 
@@ -20,8 +19,6 @@ type runner interface {
 	Run(args ...string) (string, error)
 	// RunWithStdin executes `docker <args>` with r piped to stdin and returns combined stdout+stderr.
 	RunWithStdin(r io.Reader, args ...string) (string, error)
-	// RunWithEnv is RunWithStdin with env added to docker's own environment, keeping values out of args.
-	RunWithEnv(r io.Reader, env []string, args ...string) (string, error)
 	// RunInteractive executes `docker <args>` attached to the default streams, for the tool container.
 	RunInteractive(args ...string) error
 	// RunProgress executes `docker <args>` like RunInteractive but with stdout on Err too, for progress.
@@ -106,11 +103,6 @@ func (c *Client) runWithStdin(r io.Reader, args ...string) (string, error) {
 	return c.runner.RunWithStdin(r, c.withContext(args)...)
 }
 
-// runWithEnv executes `docker <args>` like runWithStdin, with env added to docker's environment.
-func (c *Client) runWithEnv(r io.Reader, env []string, args ...string) (string, error) {
-	return c.runner.RunWithEnv(r, env, c.withContext(args)...)
-}
-
 // runInteractive executes `docker <args>` with inherited stdin, for the tool container.
 func (c *Client) runInteractive(args ...string) error {
 	return c.runner.RunInteractive(c.withContext(args)...)
@@ -141,13 +133,6 @@ func (r execRunner) Run(args ...string) (string, error) {
 func (r execRunner) RunWithStdin(in io.Reader, args ...string) (string, error) {
 	cmd := command(args...)
 	cmd.Stdin = in
-	return r.output(cmd, args)
-}
-
-func (r execRunner) RunWithEnv(in io.Reader, env []string, args ...string) (string, error) {
-	cmd := command(args...)
-	cmd.Stdin = in
-	cmd.Env = append(os.Environ(), env...)
 	return r.output(cmd, args)
 }
 

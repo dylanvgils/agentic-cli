@@ -12,6 +12,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
+	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
 	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore"
 	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore/secretstoretest"
 	"github.com/dylanvgils/agentic-cli/internal/network/proxy"
@@ -104,21 +105,21 @@ func (f *fakeDocker) BuildAquaImage(opts tools.BuildOptions) error {
 	return f.buildAquaImage(opts)
 }
 
-func (f *fakeDocker) AquaUpdate(_, config string) (string, string, error) {
+func (f *fakeDocker) AquaUpdate(_ redact.String, config string) (string, string, error) {
 	if f.aquaUpdate == nil {
 		return "", "", nil
 	}
 	return f.aquaUpdate(config)
 }
 
-func (f *fakeDocker) AquaList(_, config string) (string, error) {
+func (f *fakeDocker) AquaList(_ redact.String, config string) (string, error) {
 	if f.aquaList == nil {
 		return "", nil
 	}
 	return f.aquaList(config)
 }
 
-func (f *fakeDocker) AquaDescribe(_, config string, packages []string) (string, error) {
+func (f *fakeDocker) AquaDescribe(_ redact.String, config string, packages []string) (string, error) {
 	if f.aquaDescribe == nil {
 		return "", nil
 	}

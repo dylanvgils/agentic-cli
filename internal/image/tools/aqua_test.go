@@ -149,3 +149,57 @@ func TestParseAquaGenerate(t *testing.T) {
 		require.ErrorContains(t, err, "aqua generate output: ")
 	})
 }
+
+func Test_aquaScripts(t *testing.T) {
+	config := "packages:\n  - name: cli/cli\n"
+	path := stubCommand(t, t.TempDir(), "aqua")
+
+	for _, tc := range []struct {
+		name   string
+		script string
+		vars   any
+		stdin  string
+		want   string
+	}{
+		{
+			name:   "run exports a token and writes the rest as aqua.yaml",
+			script: "aqua-run.sh",
+			stdin:  "test-secret\n" + config,
+			want:   "token=test-secret\n" + config,
+		},
+		{
+			name:   "run leaves the token unset on an empty first line",
+			script: "aqua-run.sh",
+			stdin:  "\n" + config,
+			want:   "token=unset\n" + config,
+		},
+		{
+			name:   "update exports a token and bumps the rest as aqua.yaml",
+			script: "aqua-update.sh",
+			vars:   defaultAquaUpdateVars(),
+			stdin:  "test-secret\n" + config,
+			want:   config + aquaLogMarker + "\ntoken=test-secret\n" + config,
+		},
+		{
+			name:   "update leaves the token unset on an empty first line",
+			script: "aqua-update.sh",
+			vars:   defaultAquaUpdateVars(),
+			stdin:  "\n" + config,
+			want:   config + aquaLogMarker + "\ntoken=unset\n" + config,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			out, _ := runScript(t, scriptRun{
+				name:  tc.script,
+				vars:  tc.vars,
+				stdin: tc.stdin,
+				probe: "cat aqua.yaml",
+				env:   []string{path},
+			})
+
+			// Assert
+			assert.Equal(t, tc.want, out)
+		})
+	}
+}

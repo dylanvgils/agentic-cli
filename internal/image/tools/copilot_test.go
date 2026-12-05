@@ -72,13 +72,17 @@ func Test_copilotMarketplaces(t *testing.T) {
 	}, "\n")
 
 	// Act
-	runScript(t, "copilot-marketplaces.sh", defaultMarketplacesVars(), "",
-		stubCommand(t, t.TempDir(), "copilot"),
-		"HOME="+home,
-		"TEST_LOG="+log,
-		"TEST_LIST="+list,
-		"AGENTIC_MARKETPLACES=test-kept,test-new,test-missing",
-	)
+	runScript(t, scriptRun{
+		name: "copilot-marketplaces.sh",
+		vars: defaultMarketplacesVars(),
+		env: []string{
+			stubCommand(t, t.TempDir(), "copilot"),
+			"HOME=" + home,
+			"TEST_LOG=" + log,
+			"TEST_LIST=" + list,
+			"AGENTIC_MARKETPLACES=test-kept,test-new,test-missing",
+		},
+	})
 
 	// Assert
 	assert.Equal(t, "plugin marketplace add "+marketplaces+"/test-new\nplugin marketplace remove --force test-gone\n", readFile(t, log))

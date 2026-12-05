@@ -1,6 +1,7 @@
 package docker
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -8,6 +9,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/cleanup"
 	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
+	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -29,7 +31,7 @@ func (c *Client) BuildAquaImage(opts tools.BuildOptions) (retErr error) {
 }
 
 // AquaUpdate bumps config's packages in a throwaway container and returns the new aqua.yaml and aqua's log.
-func (c *Client) AquaUpdate(token, config string) (updated, log string, err error) {
+func (c *Client) AquaUpdate(token redact.String, config string) (updated, log string, err error) {
 	out, err := c.runAqua(token, config, tools.AquaUpdate)
 	if err != nil {
 		return "", "", err
@@ -38,54 +40,40 @@ func (c *Client) AquaUpdate(token, config string) (updated, log string, err erro
 }
 
 // AquaList returns `aqua list` for config's registries, run in a throwaway container.
-func (c *Client) AquaList(token, config string) (string, error) {
+func (c *Client) AquaList(token redact.String, config string) (string, error) {
 	return c.runAqua(token, config, tools.AquaRun, "list")
 }
 
 // AquaDescribe returns `aqua generate --detail` for packages: each one's latest version, description and link.
-func (c *Client) AquaDescribe(token, config string, packages []string) (string, error) {
+func (c *Client) AquaDescribe(token redact.String, config string, packages []string) (string, error) {
 	args := append([]string{tools.AquaRun, "generate", "--detail"}, packages...)
 	return c.runAqua(token, config, args...)
 }
 
-// runAqua runs command in a throwaway container with config on stdin and returns its output; token is optional.
-func (c *Client) runAqua(token, config string, command ...string) (string, error) {
-	env := aquaEnv(token)
-	runArgs := aquaRunArgs(platform.HostUser(), env, command...)
-	out, err := c.runWithEnv(strings.NewReader(config), env, runArgs...)
+// runAqua runs command in a throwaway container with token and config on stdin and returns its output; token is optional.
+func (c *Client) runAqua(token redact.String, config string, command ...string) (string, error) {
+	plain := token.Reveal()
+	if strings.ContainsAny(plain, "\r\n") {
+		return "", errors.New("aqua: the GitHub token must be a single line")
+	}
+
+	stdin := fmt.Sprintf(tools.AquaStdinFormat, plain, config)
+	runArgs := aquaRunArgs(platform.HostUser(), command...)
+	out, err := c.runWithStdin(strings.NewReader(stdin), runArgs...)
 	if err != nil {
 		return "", fmt.Errorf("aqua failed; check that GitHub is reachable, or store a token with agentic secret set aqua: %w", err)
 	}
 	return out, nil
 }
 
-// aquaEnv returns the env that hands token to aqua, none without one.
-func aquaEnv(token string) []string {
-	if token == "" {
-		return nil
-	}
-	return []string{tools.AquaTokenEnv + "=" + token}
-}
-
-// aquaRunArgs returns the hardened `docker run` args for command, passing env on by name.
-func aquaRunArgs(user platform.User, env []string, command ...string) []string {
+// aquaRunArgs returns the hardened `docker run` args for command.
+func aquaRunArgs(user platform.User, command ...string) []string {
 	tmpfs := sandbox.TmpfsMount(tools.AquaWorkDir, sandbox.TmpfsOptions{Mode: "1777"})
 	runArgs := hardenedRunArgs(user)
 	runArgs = append(runArgs,
 		"--interactive",
 		arg("tmpfs", tmpfs),
+		tools.AquaImage,
 	)
-	runArgs = append(runArgs, envNameArgs(env)...)
-	runArgs = append(runArgs, tools.AquaImage)
 	return append(runArgs, command...)
-}
-
-// envNameArgs returns an --env flag naming each env entry's key, so values stay out of the args and the command log.
-func envNameArgs(env []string) []string {
-	args := make([]string, len(env))
-	for i, entry := range env {
-		name, _, _ := strings.Cut(entry, "=")
-		args[i] = arg("env", name)
-	}
-	return args
 }

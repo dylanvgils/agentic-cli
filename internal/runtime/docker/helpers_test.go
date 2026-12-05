@@ -37,8 +37,6 @@ type dockerCall struct {
 type dockerStdinCall struct {
 	args  []string
 	input []byte
-	// env is what RunWithEnv added to docker's environment
-	env []string
 }
 
 // tarFile is one file read back from a tar archive.
@@ -51,7 +49,6 @@ type tarFile struct {
 type fakeRunner struct {
 	run            func(args ...string) (string, error)
 	runWithStdin   func(r io.Reader, args ...string) (string, error)
-	runWithEnv     func(r io.Reader, env []string, args ...string) (string, error)
 	runInteractive func(args ...string) error
 	stream         func(w io.Writer, args ...string) error
 
@@ -71,13 +68,6 @@ func (f *fakeRunner) RunWithStdin(r io.Reader, args ...string) (string, error) {
 		return "", fmt.Errorf("fake: unexpected docker %v", args)
 	}
 	return f.runWithStdin(r, args...)
-}
-
-func (f *fakeRunner) RunWithEnv(r io.Reader, env []string, args ...string) (string, error) {
-	if f.runWithEnv == nil {
-		return "", fmt.Errorf("fake: unexpected docker %v", args)
-	}
-	return f.runWithEnv(r, env, args...)
 }
 
 func (f *fakeRunner) RunInteractive(args ...string) error {
@@ -472,28 +462,6 @@ func stubDockerRunWithStdinCapture(t *testing.T, client *Client, err error) func
 		require.NoError(t, readErr)
 		calls = append(calls, dockerStdinCall{args: args, input: input})
 		return "", err
-	})
-	return func() []dockerStdinCall { return calls }
-}
-
-// stubDockerRunWithEnv replaces client.runWithEnv with fn for the duration of the test.
-func stubDockerRunWithEnv(t *testing.T, client *Client, fn func(io.Reader, []string, ...string) (string, error)) {
-	t.Helper()
-	f := fakeOf(client)
-	orig := f.runWithEnv
-	f.runWithEnv = fn
-	t.Cleanup(func() { f.runWithEnv = orig })
-}
-
-// stubDockerRunWithEnvCapture stubs client.runWithEnv to succeed, recording each call's args, input and env.
-func stubDockerRunWithEnvCapture(t *testing.T, client *Client) func() []dockerStdinCall {
-	t.Helper()
-	var calls []dockerStdinCall
-	stubDockerRunWithEnv(t, client, func(r io.Reader, env []string, args ...string) (string, error) {
-		input, readErr := io.ReadAll(r)
-		require.NoError(t, readErr)
-		calls = append(calls, dockerStdinCall{args: args, input: input, env: env})
-		return "", nil
 	})
 	return func() []dockerStdinCall { return calls }
 }

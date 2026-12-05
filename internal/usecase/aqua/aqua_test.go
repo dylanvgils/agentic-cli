@@ -7,6 +7,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
+	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -29,7 +30,7 @@ func TestService_startAqua(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		assert.Equal(t, tools.BuildOptions{Registry: "registry.example.test"}, opts)
-		assert.Equal(t, "test-secret", session.token)
+		assert.Equal(t, redact.String("test-secret"), session.token)
 	})
 
 	t.Run("refuses when the image build fails", func(t *testing.T) {
@@ -51,7 +52,7 @@ func TestService_githubToken(t *testing.T) {
 		name       string
 		env        string
 		secrets    fakeSecrets
-		want       string
+		want       redact.String
 		wantErr    string
 		wantStderr string
 	}{

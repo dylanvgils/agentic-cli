@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -39,7 +40,7 @@ func TestService_Search(t *testing.T) {
 			Detailed: true,
 		}, result)
 		assert.Equal(t, []string{"helm/helm", "helmfile/helmfile"}, described)
-		assert.Equal(t, []string{"test-secret", "test-secret"}, d.tokens)
+		assert.Equal(t, []redact.String{"test-secret", "test-secret"}, d.tokens)
 	})
 
 	for _, tc := range []struct {

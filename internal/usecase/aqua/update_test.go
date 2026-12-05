@@ -6,6 +6,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -36,7 +37,7 @@ func TestService_Resolve(t *testing.T) {
 			Warnings: []string{"WARN could not look up"},
 		}, plan)
 		assert.Equal(t, []string{tools.AquaConfig([]string{"example/one@v1.0.0"})}, configs)
-		assert.Equal(t, []string{"test-secret"}, d.tokens)
+		assert.Equal(t, []redact.String{"test-secret"}, d.tokens)
 	})
 
 	t.Run("no aqua packages skips aqua", func(t *testing.T) {
