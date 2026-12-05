@@ -118,21 +118,6 @@ func (s *Service) Apply(plan Plan) error {
 	return nil
 }
 
-// ApplyRecovered rebuilds image with its recovered options once approver approved changed build settings; it applies
-// `agentic run`'s update offer.
-func (s *Service) ApplyRecovered(tool, image string, project agenticrc.Project, approver agentichome.SettingsApprover) error {
-	approved, err := agentichome.CheckSettings(project, s.home, agenticrc.PhaseBuild, approver)
-	if err != nil {
-		return err
-	}
-
-	opts := tools.BuildOptions{CustomInstalls: approved.Config().Build.CustomInstalls}
-	if info, err := s.docker.InspectImage(image); err == nil && info != nil {
-		opts = recoverOpts(s.home, info, opts)
-	}
-	return s.apply(tool, image, opts)
-}
-
 // resolveTargets returns every image (All) or the tool's image in namespace.
 func (s *Service) resolveTargets(req Request, namespace string, opts tools.BuildOptions) ([]Target, error) {
 	if req.Scope.All {
