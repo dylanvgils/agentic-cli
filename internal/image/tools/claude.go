@@ -4,7 +4,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"slices"
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
@@ -27,25 +26,18 @@ var claudeAllowedHosts = []string{
 	".claude.com",    // OAuth/login flow and Claude Code docs (code.claude.com)
 }
 
-func claudeEphemeralDirs() []sandbox.EphemeralDir {
-	return []sandbox.EphemeralDir{
-		tmpEphemeralDir,
-	}
-}
-
-func claudeMounts() []string {
-	return []string{
-		sandbox.VolumeMount("$PWD", sandbox.WorkspaceContainerPath),
-		sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, toolClaude, "data"), "$CONTAINER_HOME/.claude"),
-		sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, toolClaude, ".claude.json"), "$CONTAINER_HOME/.claude.json"),
-	}
+// claudeMounts are Claude Code's baseline volume mounts.
+var claudeMounts = []string{
+	sandbox.VolumeMount("$PWD", sandbox.WorkspaceContainerPath),
+	sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, toolClaude, "data"), "$CONTAINER_HOME/.claude"),
+	sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, toolClaude, ".claude.json"), "$CONTAINER_HOME/.claude.json"),
 }
 
 func claudeStage(prevStage string, img ImageInfo) df.Stage {
 	return df.NewStage(df.From{Image: prevStage, As: toolStage}).
 		Add(pipefailShell).
 		Add(createContainerUser(toolClaude)...).
-		Add(claudeEntrypoint(img)).
+		Add(toolEntrypoint(toolClaude, "claude-marketplaces.sh", img)).
 		Add(df.User{Name: toolClaude}).
 		Add(df.Env{Key: "PATH", Value: "/home/claude/.local/bin:${PATH}"}).
 		Add(df.Arg{Key: "CLAUDE_INSTALL_CHECKSUM", Default: defaultChecksums.ClaudeInstall}).
@@ -64,24 +56,6 @@ func claudeStage(prevStage string, img ImageInfo) df.Stage {
 		Add(proxyTrustLabel()).
 		Add(df.Entrypoint{Cmd: []string{entrypointPath}}).
 		Build()
-}
-
-// claudeEntrypoint is the image's entrypoint script: it registers the mounted marketplaces, trusts the proxy CA and runs Claude Code.
-func claudeEntrypoint(img ImageInfo) df.Heredoc {
-	return df.Heredoc{
-		Dest: entrypointPath,
-		Blocks: slices.Concat(
-			[]df.Block{
-				entrypointHeader,
-				scriptBlock("claude-marketplaces.sh", defaultMarketplacesVars()),
-			},
-			trustBlocks(img),
-			integrationBlocks(img),
-			[]df.Block{
-				{Lines: []string{`exec claude "$@"`}},
-			},
-		),
-	}
 }
 
 // claudeLatestVersion fetches the latest Claude Code version available upstream.

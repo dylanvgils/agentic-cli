@@ -3,7 +3,6 @@ package tools
 import (
 	"path"
 	"path/filepath"
-	"slices"
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
@@ -24,28 +23,23 @@ var opencodeAllowedHosts = []string{
 	"opencode.ai", // OpenCode auth, update checks and docs
 }
 
-func opencodeEphemeralDirs() []sandbox.EphemeralDir {
-	return []sandbox.EphemeralDir{
-		tmpEphemeralDir,
-	}
+// opencodeStateDirs maps each dir OpenCode keeps under the tools dir to where it reads it in the container.
+var opencodeStateDirs = []struct{ host, container string }{
+	{"data", "$CONTAINER_HOME/.opencode"},
+	{"share", "$CONTAINER_HOME/.local/share/opencode"},
+	{"state", "$CONTAINER_HOME/.local/state/opencode"},
+	{"cache", "$CONTAINER_HOME/.cache/opencode"},
+	{"config", "$CONTAINER_HOME/.config/opencode"},
 }
 
-func opencodeMounts() []string {
-	return []string{
-		sandbox.VolumeMount("$PWD", sandbox.WorkspaceContainerPath),
-		sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, toolOpencode, "data"), "$CONTAINER_HOME/.opencode"),
-		sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, toolOpencode, "share"), "$CONTAINER_HOME/.local/share/opencode"),
-		sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, toolOpencode, "state"), "$CONTAINER_HOME/.local/state/opencode"),
-		sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, toolOpencode, "cache"), "$CONTAINER_HOME/.cache/opencode"),
-		sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, toolOpencode, "config"), "$CONTAINER_HOME/.config/opencode"),
-	}
-}
+// opencodeMounts are OpenCode's baseline volume mounts: the workspace and its state dirs.
+var opencodeMounts = opencodeStateMounts()
 
 func opencodeStage(prevStage string, img ImageInfo) df.Stage {
 	return df.NewStage(df.From{Image: prevStage, As: toolStage}).
 		Add(pipefailShell).
 		Add(createContainerUser(toolOpencode)...).
-		Add(opencodeEntrypoint(img)).
+		Add(toolEntrypoint(toolOpencode, "", img)).
 		Add(df.Arg{Key: "OPENCODE_INSTALL_CHECKSUM", Default: defaultChecksums.OpencodeInstall}).
 		Add(installScriptRun(installScript{
 			Tool:        toolOpencode,
@@ -67,33 +61,25 @@ func opencodeStage(prevStage string, img ImageInfo) df.Stage {
 		Build()
 }
 
-// opencodeEntrypoint is the image's entrypoint script: it trusts the proxy CA and runs OpenCode.
-func opencodeEntrypoint(img ImageInfo) df.Heredoc {
-	return df.Heredoc{
-		Dest: entrypointPath,
-		Blocks: slices.Concat(
-			[]df.Block{
-				entrypointHeader,
-			},
-			trustBlocks(img),
-			integrationBlocks(img),
-			[]df.Block{
-				{Lines: []string{`exec opencode "$@"`}},
-			},
-		),
-	}
-}
-
 // opencodeLatestVersion fetches the latest OpenCode version available upstream.
 func opencodeLatestVersion() (string, error) {
 	return fetchJSONVersion(opencodeLatestVersionURL)
 }
 
 func setupOpencode(toolHome string) error {
-	for _, sub := range []string{"data", "share", "state", "cache", "config"} {
-		if err := hostfs.Data.MkdirAll(filepath.Join(toolHome, ToolsDirName, toolOpencode, sub)); err != nil {
+	for _, dir := range opencodeStateDirs {
+		if err := hostfs.Data.MkdirAll(filepath.Join(toolHome, ToolsDirName, toolOpencode, dir.host)); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// opencodeStateMounts returns the workspace mount and a mount per state dir.
+func opencodeStateMounts() []string {
+	mounts := []string{sandbox.VolumeMount("$PWD", sandbox.WorkspaceContainerPath)}
+	for _, dir := range opencodeStateDirs {
+		mounts = append(mounts, sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, toolOpencode, dir.host), dir.container))
+	}
+	return mounts
 }

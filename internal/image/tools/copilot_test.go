@@ -6,32 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
-
-func TestCopilotEphemeralDirs_returnsExpected(t *testing.T) {
-	// Act
-	dirs := copilotEphemeralDirs()
-
-	// Assert
-	assert.Equal(t, []sandbox.EphemeralDir{
-		{Path: "/tmp", Size: "1g"},
-		{Path: "$CONTAINER_HOME/.cache", Size: "1g"},
-	}, dirs)
-}
-
-func TestCopilotMounts(t *testing.T) {
-	// Act
-	mounts := copilotMounts()
-
-	// Assert
-	assert.Equal(t, []string{
-		"$PWD:/workspace",
-		"$TOOL_HOME/tools/copilot:$CONTAINER_HOME/.copilot",
-	}, mounts)
-}
 
 func TestCopilotStage(t *testing.T) {
 	result := renderStage(copilotStage("base", ImageInfo{}))

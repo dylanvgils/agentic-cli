@@ -3,7 +3,6 @@ package tools
 import (
 	"path"
 	"path/filepath"
-	"slices"
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
@@ -26,18 +25,16 @@ var copilotAllowedHosts = []string{
 	"docs.github.com",    // Copilot CLI docs
 }
 
-func copilotEphemeralDirs() []sandbox.EphemeralDir {
-	return []sandbox.EphemeralDir{
-		tmpEphemeralDir,
-		{Path: "$CONTAINER_HOME/.cache", Size: "1g"},
-	}
+// copilotEphemeralDirs adds a cache dir to /tmp, as Copilot unpacks its runtime there.
+var copilotEphemeralDirs = []sandbox.EphemeralDir{
+	tmpEphemeralDir,
+	{Path: "$CONTAINER_HOME/.cache", Size: "1g"},
 }
 
-func copilotMounts() []string {
-	return []string{
-		sandbox.VolumeMount("$PWD", sandbox.WorkspaceContainerPath),
-		sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, toolCopilot), "$CONTAINER_HOME/.copilot"),
-	}
+// copilotMounts are Copilot CLI's baseline volume mounts.
+var copilotMounts = []string{
+	sandbox.VolumeMount("$PWD", sandbox.WorkspaceContainerPath),
+	sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, toolCopilot), "$CONTAINER_HOME/.copilot"),
 }
 
 func copilotStage(prevStage string, img ImageInfo) df.Stage {
@@ -51,7 +48,7 @@ func copilotStage(prevStage string, img ImageInfo) df.Stage {
 			ChecksumArg: "COPILOT_INSTALL_CHECKSUM",
 		})).
 		Add(versionCheckScript(toolCopilot, "copilot --version")).
-		Add(copilotEntrypoint(img)).
+		Add(toolEntrypoint(toolCopilot, "copilot-marketplaces.sh", img)).
 		Add(df.Run{Command: "mkdir -p /home/copilot/.copilot"}).
 		Add(df.User{Name: toolCopilot}).
 		Add(df.Env{Key: sandbox.ToolHomeEnv, Value: "/home/" + toolCopilot}).
@@ -60,24 +57,6 @@ func copilotStage(prevStage string, img ImageInfo) df.Stage {
 		Add(proxyTrustLabel()).
 		Add(df.Entrypoint{Cmd: []string{entrypointPath}}).
 		Build()
-}
-
-// copilotEntrypoint is the image's entrypoint script: it registers the mounted marketplaces, trusts the proxy CA and runs Copilot.
-func copilotEntrypoint(img ImageInfo) df.Heredoc {
-	return df.Heredoc{
-		Dest: entrypointPath,
-		Blocks: slices.Concat(
-			[]df.Block{
-				entrypointHeader,
-				scriptBlock("copilot-marketplaces.sh", defaultMarketplacesVars()),
-			},
-			trustBlocks(img),
-			integrationBlocks(img),
-			[]df.Block{
-				{Lines: []string{`exec copilot "$@"`}},
-			},
-		),
-	}
 }
 
 // copilotLatestVersion fetches the latest GitHub Copilot CLI version available upstream.

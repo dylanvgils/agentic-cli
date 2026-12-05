@@ -358,7 +358,7 @@ func Test_Service_resolveRun(t *testing.T) {
 		rc := &agenticrc.Config{}
 		tool := tools.ToolConfig{Runtime: tools.RuntimeConfig{
 			WebSearchTool: "WebSearch",
-			Mounts:        func() []string { return []string{"$TOOL_HOME/data:$CONTAINER_HOME/.data"} },
+			Mounts:        []string{"$TOOL_HOME/data:$CONTAINER_HOME/.data"},
 		}}
 		req := Request{
 			Target: target,
@@ -383,11 +383,10 @@ func Test_Service_resolveRun(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		c.Tool.Runtime.Mounts = nil // funcs never compare equal
 		limits := sandbox.ResourceLimits{CPUs: "2"}.Or(sandbox.DefaultLimits)
 		assert.Equal(t, runConfig{
 			Target: target,
-			Tool:   tools.ToolConfig{Runtime: tools.RuntimeConfig{WebSearchTool: "WebSearch"}},
+			Tool:   tool,
 			RC:     rc,
 			Image:  image,
 			Runtime: runtimeConfig{

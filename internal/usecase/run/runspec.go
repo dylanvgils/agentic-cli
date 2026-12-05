@@ -236,7 +236,7 @@ func newRunSpec(c runConfig, mounts mountSet, env []string) sandbox.RunSpec {
 		WithPorts(c.Ports...).
 		WithSkipEntrypoint(c.Target.SkipEntrypoint).
 		WithToolArgs(precedence.ToolArgs(c.Target.ToolName, c.Target.ToolArgs, c.Target.SkipEntrypoint, c.RC)...).
-		WithEphemeralDirs(c.Tool.Runtime.EphemeralDirs()...).
+		WithEphemeralDirs(c.Tool.Runtime.EphemeralDirs...).
 		WithLimits(c.Limits).
 		WithCredentials(sandboxCredentials(c.Egress.Credentials)...).
 		WithEgress(sandbox.EgressPolicy{

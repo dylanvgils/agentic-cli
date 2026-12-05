@@ -4,22 +4,13 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-func TestOpencodeEphemeralDirs_returnsExpected(t *testing.T) {
+func Test_opencodeStateMounts(t *testing.T) {
 	// Act
-	dirs := opencodeEphemeralDirs()
-
-	// Assert
-	assert.Equal(t, []sandbox.EphemeralDir{{Path: "/tmp", Size: "1g"}}, dirs)
-}
-
-func TestOpencodeMounts_returnsExpected(t *testing.T) {
-	// Act
-	mounts := opencodeMounts()
+	mounts := opencodeStateMounts()
 
 	// Assert
 	assert.Equal(t, []string{
