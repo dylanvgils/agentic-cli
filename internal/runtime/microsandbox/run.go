@@ -378,7 +378,7 @@ func buildEntrypointArgs(rs sandbox.RunSpec) (args, rest []string, err error) {
 func credentialEnv(rs sandbox.RunSpec) []string {
 	env := make([]string, 0, len(rs.Credentials))
 	for _, cred := range rs.Credentials {
-		env = append(env, sandbox.EnvEntry(cred.Name, cred.Secret))
+		env = append(env, sandbox.EnvEntry(cred.Name, cred.Secret.Reveal()))
 	}
 	return env
 }

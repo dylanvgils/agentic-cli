@@ -1,7 +1,9 @@
 package sandbox
 
 import (
+	"bytes"
 	"fmt"
+	"log/slog"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -13,11 +15,57 @@ func TestCredential_String(t *testing.T) {
 	cred := Credential{Name: "EXAMPLE_TOKEN", Hosts: []string{"api.example.test", "git.example.test"}, Secret: "test-secret"}
 
 	// Act
-	result := fmt.Sprintf("%v %+v", cred, []Credential{cred})
+	result := cred.String()
 
 	// Assert
-	assert.NotContains(t, result, "test-secret")
-	assert.Contains(t, result, "EXAMPLE_TOKEN@api.example.test,git.example.test")
+	assert.Equal(t, "EXAMPLE_TOKEN@api.example.test,git.example.test", result)
+}
+
+func TestCredential_redactsSecret(t *testing.T) {
+	cred := Credential{
+		Name:   "EXAMPLE_TOKEN",
+		Hosts:  []string{"api.example.test"},
+		Secret: "test-secret",
+	}
+
+	for _, tc := range []struct {
+		name  string
+		print func() string
+	}{
+		{
+			name:  "plus v",
+			print: func() string { return fmt.Sprintf("%+v", []Credential{cred}) },
+		},
+		{
+			name:  "go syntax",
+			print: func() string { return fmt.Sprintf("%#v", cred) },
+		},
+		{
+			name: "slog attr",
+			print: func() string {
+				var buf bytes.Buffer
+				slog.New(slog.NewTextHandler(&buf, nil)).Info("credential", "credential", cred)
+				return buf.String()
+			},
+		},
+		{
+			name: "slog json attr",
+			print: func() string {
+				var buf bytes.Buffer
+				slog.New(slog.NewJSONHandler(&buf, nil)).Info("credential", "credential", cred)
+				return buf.String()
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			out := tc.print()
+
+			// Assert
+			assert.NotContains(t, out, "test-secret")
+			assert.Contains(t, out, "api.example.test")
+		})
+	}
 }
 
 func TestNewPlaceholder(t *testing.T) {

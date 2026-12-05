@@ -62,5 +62,5 @@ func (s *Service) githubToken() (string, error) {
 	if secret.Notice != "" {
 		logging.Warn(secret.Notice)
 	}
-	return secret.Value, nil
+	return secret.Value.Reveal(), nil
 }

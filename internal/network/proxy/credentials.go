@@ -3,18 +3,16 @@ package proxy
 import (
 	"encoding/json"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"os"
 	"slices"
 	"strings"
+
+	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
 )
 
 // minPlaceholderLen keeps placeholders long enough that no real header value contains one by chance.
 const minPlaceholderLen = 16
-
-// redacted replaces a secret wherever a credential is printed or logged.
-const redacted = "[redacted]"
 
 // reservedHeaders are dropped or overridden by the reverse proxy, so a secret in them would silently go nowhere.
 var reservedHeaders = []string{
@@ -31,30 +29,18 @@ var reservedHeaders = []string{
 
 // Credential is a secret for HTTPS requests to Hosts: the proxy swaps Placeholder for Secret in the tool's own Headers.
 type Credential struct {
-	Hosts       []string `json:"hosts"` // exact hostnames or IPs; wildcards are rejected
+	Hosts       []string // exact hostnames or IPs; wildcards are rejected
+	Headers     []string
+	Placeholder string
+	Secret      redact.String
+}
+
+// credentialFile is a Credential as the credentials file holds it, with the secret in plain text.
+type credentialFile struct {
+	Hosts       []string `json:"hosts"`
 	Headers     []string `json:"headers"`
 	Placeholder string   `json:"placeholder"`
 	Secret      string   `json:"secret"`
-}
-
-// String hides Secret, so printing a credential never leaks it.
-func (c Credential) String() string {
-	return fmt.Sprintf("{Hosts:%v Headers:%v Placeholder:%s Secret:%s}", c.Hosts, c.Headers, c.Placeholder, redactedIfSet(c.Secret))
-}
-
-// GoString hides Secret from %#v.
-func (c Credential) GoString() string {
-	return fmt.Sprintf("proxy.Credential{Hosts:%#v, Headers:%#v, Placeholder:%q, Secret:%q}", c.Hosts, c.Headers, c.Placeholder, redactedIfSet(c.Secret))
-}
-
-// LogValue hides Secret from slog.
-func (c Credential) LogValue() slog.Value {
-	return slog.GroupValue(
-		slog.Any("hosts", c.Hosts),
-		slog.Any("headers", c.Headers),
-		slog.String("placeholder", c.Placeholder),
-		slog.String("secret", redactedIfSet(c.Secret)),
-	)
 }
 
 // CredentialHosts returns every host in creds, normalized and without duplicates.
@@ -71,6 +57,20 @@ func CredentialHosts(creds []Credential) []string {
 	return hosts
 }
 
+// MarshalCredentials encodes creds as the credentials file LoadCredentials reads, secrets included.
+func MarshalCredentials(creds []Credential) ([]byte, error) {
+	entries := make([]credentialFile, 0, len(creds))
+	for _, cred := range creds {
+		entries = append(entries, credentialFile{
+			Hosts:       cred.Hosts,
+			Headers:     cred.Headers,
+			Placeholder: cred.Placeholder,
+			Secret:      cred.Secret.Reveal(),
+		})
+	}
+	return json.Marshal(entries)
+}
+
 // LoadCredentials reads the host-written JSON credential list, rejecting invalid entries and hosts listed twice.
 func LoadCredentials(path string) ([]Credential, error) {
 	data, err := os.ReadFile(path)
@@ -78,9 +78,19 @@ func LoadCredentials(path string) ([]Credential, error) {
 		return nil, fmt.Errorf("read proxy credentials: %w", err)
 	}
 
-	var creds []Credential
-	if err := json.Unmarshal(data, &creds); err != nil {
+	var entries []credentialFile
+	if err := json.Unmarshal(data, &entries); err != nil {
 		return nil, fmt.Errorf("parse proxy credentials %q: %w", path, err)
+	}
+
+	creds := make([]Credential, 0, len(entries))
+	for _, entry := range entries {
+		creds = append(creds, Credential{
+			Hosts:       entry.Hosts,
+			Headers:     entry.Headers,
+			Placeholder: entry.Placeholder,
+			Secret:      redact.String(entry.Secret),
+		})
 	}
 
 	if err := ValidateCredentials(creds); err != nil {
@@ -115,7 +125,7 @@ func ValidateCredential(cred Credential) error {
 	if !validPlaceholder(cred.Placeholder) {
 		return fmt.Errorf("placeholder must be at least %d letters, digits, - or _", minPlaceholderLen)
 	}
-	if !validHeaderValue(cred.Secret) {
+	if !validHeaderValue(cred.Secret.Reveal()) {
 		return fmt.Errorf("invalid secret")
 	}
 	return nil
@@ -226,14 +236,6 @@ func validPlaceholder(placeholder string) bool {
 		}
 	}
 	return true
-}
-
-// redactedIfSet hides a non-empty secret and keeps an empty one visible as empty.
-func redactedIfSet(secret string) string {
-	if secret == "" {
-		return ""
-	}
-	return redacted
 }
 
 // isAlphaNum reports whether c is an ASCII letter or digit.

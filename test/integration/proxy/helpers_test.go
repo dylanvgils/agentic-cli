@@ -272,7 +272,7 @@ func (r *proxyRun) writeCredentials() string {
 	}
 	require.NoError(r.t, err)
 
-	creds, err := json.Marshal(r.creds)
+	creds, err := proxy.MarshalCredentials(r.creds)
 	require.NoError(r.t, err)
 
 	r.credsDir = platform.TempDirIn(r.t, platform.RootDir())

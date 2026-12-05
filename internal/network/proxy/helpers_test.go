@@ -6,7 +6,6 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/base64"
-	"encoding/json"
 	"io"
 	"log/slog"
 	"net"
@@ -300,7 +299,7 @@ const testPlaceholder = "agentic-0123456789abcdef"
 // writeCredentials writes creds as a credentials file and returns its path.
 func writeCredentials(t *testing.T, creds ...Credential) string {
 	t.Helper()
-	data, err := json.Marshal(append([]Credential{}, creds...))
+	data, err := MarshalCredentials(creds)
 	require.NoError(t, err)
 	return writeTestFile(t, "creds.json", string(data))
 }
