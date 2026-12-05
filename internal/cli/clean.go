@@ -1,7 +1,6 @@
 package cli
 
 import (
-
 	"github.com/dylanvgils/agentic-cli/internal/usecase/clean"
 	"github.com/spf13/cobra"
 )
