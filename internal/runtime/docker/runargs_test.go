@@ -185,3 +185,21 @@ func Test_buildPortArgs(t *testing.T) {
 		})
 	}
 }
+
+func Test_hardenedRunArgs(t *testing.T) {
+	// Act
+	args := hardenedRunArgs(testUser)
+
+	// Assert
+	assert.Equal(t, []string{
+		"--rm",
+		"--read-only",
+		"--label=" + sandbox.LabelProject + "=" + sandbox.LabelProjectVal,
+		"--pids-limit=" + sandbox.DefaultLimits.PidsLimit,
+		"--cpus=" + sandbox.DefaultLimits.CPUs,
+		"--memory=" + sandbox.DefaultLimits.Memory,
+		"--cap-drop=ALL",
+		"--security-opt=no-new-privileges:true",
+		"--user=1000:1000",
+	}, args)
+}

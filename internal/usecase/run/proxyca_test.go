@@ -17,7 +17,6 @@ import (
 )
 
 func Test_Service_prepareProxyTrust(t *testing.T) {
-	stubRunTempDir(t)
 	viaProxy := sandbox.Capabilities{Isolation: sandbox.Isolation{CredentialsViaProxy: true}}
 	creds := []credentials.Resolved{{Hosts: []string{"api.example.test"}, Env: []string{"EXAMPLE_API_KEY"}}}
 
@@ -61,6 +60,7 @@ func Test_Service_prepareProxyTrust(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
+			stubRunTempDir(t)
 			c := newTestRunConfig(t)
 			c.Runtime.Caps = viaProxy
 			c.Egress.Mode = sandbox.EgressEnforce
@@ -193,6 +193,41 @@ func Test_newProxyCA(t *testing.T) {
 	// Assert
 	require.NoError(t, err)
 	assert.Equal(t, []string{"api.example.test"}, parseCert(t, ca.CertPEM).PermittedDNSDomains)
+}
+
+func Test_checkProxyTrustEnv(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		entry   string
+		wantErr string
+	}{
+		{
+			name:    "refuses a trust var",
+			entry:   "SSL_CERT_FILE=/certs/example.pem",
+			wantErr: `--env: "SSL_CERT_FILE" is set by agentic when the proxy decrypts TLS`,
+		},
+		{
+			name:    "refuses a bare trust var",
+			entry:   "NODE_EXTRA_CA_CERTS",
+			wantErr: `--env: "NODE_EXTRA_CA_CERTS" is set by agentic when the proxy decrypts TLS`,
+		},
+		{
+			name:  "allows other vars",
+			entry: "EXAMPLE=value",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			err := checkProxyTrustEnv([]string{tc.entry})
+
+			// Assert
+			if tc.wantErr == "" {
+				require.NoError(t, err)
+				return
+			}
+			require.EqualError(t, err, tc.wantErr)
+		})
+	}
 }
 
 func Test_proxyTrustEnv(t *testing.T) {

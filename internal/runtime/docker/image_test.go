@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/dylanvgils/agentic-cli/internal/infra/buildinfo"
+	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -146,13 +147,20 @@ func TestClient_ReadImageFile(t *testing.T) {
 
 	for _, tc := range []struct {
 		name    string
+		out     string
 		err     error
 		want    []byte
 		wantErr string
 	}{
 		{
-			name: "cats the file in a locked-down container",
+			name: "reads the file in a hardened container",
+			out:  "test-roots",
 			want: []byte("test-roots"),
+		},
+		{
+			name:    "refuses a file past the cap",
+			out:     strings.Repeat("x", maxImageFileSize+1),
+			wantErr: "read /etc/test.crt from agentic-claude: larger than 4194304 bytes",
 		},
 		{
 			name:    "wraps the error",
@@ -165,7 +173,7 @@ func TestClient_ReadImageFile(t *testing.T) {
 			var gotArgs []string
 			fakeOf(client).stream = func(w io.Writer, args ...string) error {
 				gotArgs = args
-				_, _ = io.WriteString(w, "test-roots")
+				_, _ = io.WriteString(w, tc.out)
 				return tc.err
 			}
 			t.Cleanup(func() { fakeOf(client).stream = nil })
@@ -180,16 +188,17 @@ func TestClient_ReadImageFile(t *testing.T) {
 			}
 			require.NoError(t, err)
 			assert.Equal(t, tc.want, got)
-			assert.Equal(t, []string{
-				"run",
-				"--rm",
-				"--read-only",
+			wantArgs := append([]string{"run"}, hardenedRunArgs(platform.HostUser())...)
+			wantArgs = append(wantArgs,
+				"--pull=never",
 				"--network=none",
-				"--cap-drop=ALL",
-				"--entrypoint=cat",
+				"--entrypoint=head",
 				"agentic-claude",
+				"-c",
+				"4194305",
 				"/etc/test.crt",
-			}, gotArgs)
+			)
+			assert.Equal(t, wantArgs, gotArgs)
 		})
 	}
 }

@@ -4,13 +4,18 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/buildinfo"
+	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
+
+// maxImageFileSize caps ReadImageFile, well above a system CA bundle (about 200 KiB).
+const maxImageFileSize = 4 << 20
 
 // ImageInfo holds metadata about a built tool image.
 type ImageInfo struct {
@@ -110,21 +115,24 @@ func (c *Client) SaveImage(image string, w io.Writer) error {
 	return nil
 }
 
-// ReadImageFile returns the file at path in image, read by a network-less, read-only container.
+// ReadImageFile returns the file at path in the local image, up to maxImageFileSize, read by a hardened container.
 func (c *Client) ReadImageFile(image, path string) ([]byte, error) {
 	var out bytes.Buffer
-	args := []string{
-		"run",
-		rmFlag,
-		readOnlyFlag,
+	args := append([]string{"run"}, hardenedRunArgs(platform.HostUser())...)
+	args = append(args,
+		arg("pull", "never"),
 		arg("network", "none"),
-		arg("cap-drop", "ALL"),
-		arg("entrypoint", "cat"),
+		arg("entrypoint", "head"),
 		image,
+		"-c",
+		strconv.Itoa(maxImageFileSize+1),
 		path,
-	}
+	)
 	if err := c.stream(&out, args...); err != nil {
 		return nil, fmt.Errorf("read %s from %s: %w", path, image, err)
+	}
+	if out.Len() > maxImageFileSize {
+		return nil, fmt.Errorf("read %s from %s: larger than %d bytes", path, image, maxImageFileSize)
 	}
 	return out.Bytes(), nil
 }

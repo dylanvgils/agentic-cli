@@ -2,11 +2,9 @@ package run
 
 import (
 	"fmt"
-	"path/filepath"
 	"slices"
 
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
-	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
 	"github.com/dylanvgils/agentic-cli/internal/network/certs"
 	"github.com/dylanvgils/agentic-cli/internal/network/proxy"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -47,8 +45,8 @@ func (s *Service) writeCABundle(c runConfig, id sandbox.RunID, caPEM []byte) (st
 		return "", err
 	}
 
-	path := filepath.Join(sandbox.RunTempDir(id), caBundleFileName)
-	if err := hostfs.Private.WriteFile(path, caBundle(roots, caPEM)); err != nil {
+	path, err := sandbox.WriteRunFile(id, caBundleFileName, caBundle(roots, caPEM))
+	if err != nil {
 		return "", fmt.Errorf("write CA bundle: %w", err)
 	}
 	return sandbox.VolumeMount(path, tools.SystemCABundlePath, sandbox.VolumeOptions{ReadOnly: true}), nil
@@ -124,8 +122,18 @@ func pathHosts(rules []sandbox.AllowRule) []string {
 }
 
 // caBundle returns roots with caPEM appended.
-func caBundle(roots, caPEM []byte) []byte {
-	return slices.Concat(roots, []byte("\n"), caPEM)
+func caBundle(roots, caPEM []byte) string {
+	return string(roots) + "\n" + string(caPEM)
+}
+
+// checkProxyTrustEnv refuses env entries for the vars agentic sets to trust the proxy CA.
+func checkProxyTrustEnv(env []string) error {
+	for _, entry := range env {
+		if name := envKey(entry); isProxyTrustEnvName(name) {
+			return fmt.Errorf("--env: %q is set by agentic when the proxy decrypts TLS", name)
+		}
+	}
+	return nil
 }
 
 // proxyTrustEnv points the clients that ignore the system bundle at it.

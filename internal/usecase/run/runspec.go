@@ -191,6 +191,9 @@ func runEnv(c runConfig, mounts mountSet, marketplaceNames []string) ([]string, 
 	}
 
 	if c.Egress.CA != nil {
+		if err := checkProxyTrustEnv(env); err != nil {
+			return nil, err
+		}
 		env = append(env, proxyTrustEnv()...)
 	}
 

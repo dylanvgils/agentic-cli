@@ -114,13 +114,10 @@ func checkCredentialEnvName(c runConfig, name string, env, hostEnv []string) err
 	return nil
 }
 
-// checkEnvOverrides refuses env entries for the proxy trust vars or hostEnv names.
+// checkEnvOverrides refuses env entries for hostEnv names.
 func checkEnvOverrides(env, hostEnv []string) error {
 	for _, entry := range env {
 		name := envKey(entry)
-		if isProxyTrustEnvName(name) {
-			return fmt.Errorf("--env: %q is set by agentic when proxy credentials are configured", name)
-		}
 		if slices.Contains(hostEnv, name) {
 			return fmt.Errorf("--env: %q is set by a proxy credential's host and cannot be overridden", name)
 		}
@@ -165,7 +162,7 @@ func envKey(entry string) string {
 	return key
 }
 
-// isProxyTrustEnvName reports whether name carries the proxy CA or is pointed at its bundle by the tool's entrypoint.
+// isProxyTrustEnvName reports whether name carries the proxy CA or is pointed at its bundle by agentic.
 func isProxyTrustEnvName(name string) bool {
 	return name == tools.ProxyCAEnvName || slices.Contains(tools.ProxyTrustEnvNames, name)
 }

@@ -1,6 +1,7 @@
 package docker
 
 import (
+	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -89,4 +90,29 @@ func buildPortArgs(rs sandbox.RunSpec) []string {
 		args = append(args, arg("publish", sandbox.PortLoopback+":"+port.String()))
 	}
 	return args
+}
+
+// hardenedRunArgs returns the `docker run` flags a throwaway helper container gets.
+func hardenedRunArgs(user platform.User) []string {
+	limits := sandbox.DefaultLimits
+	return []string{
+		// Removed on exit
+		rmFlag,
+		// No writes to the image's filesystem
+		readOnlyFlag,
+		// Found by the orphan sweeps if left behind
+		label(sandbox.LabelProject, sandbox.LabelProjectVal),
+		// No fork bombs
+		arg("pids-limit", limits.PidsLimit),
+		// Bounded CPU
+		arg("cpus", limits.CPUs),
+		// Bounded memory
+		arg("memory", limits.Memory),
+		// No Linux capabilities
+		arg("cap-drop", "ALL"),
+		// Setuid binaries can't gain privileges
+		arg("security-opt", "no-new-privileges:true"),
+		// The host user, not the image's (often root)
+		arg("user", user.String()),
+	}
 }

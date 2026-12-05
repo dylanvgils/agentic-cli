@@ -105,6 +105,44 @@ func Test_Service_build(t *testing.T) {
 	})
 
 	for _, tc := range []struct {
+		name    string
+		env     []string
+		wantErr string
+	}{
+		{
+			name: "a proxy CA points the trust vars at the system bundle",
+		},
+		{
+			name:    "a proxy CA refuses overriding a trust var",
+			env:     []string{"SSL_CERT_FILE=/certs/example.pem"},
+			wantErr: `--env: "SSL_CERT_FILE" is set by agentic when the proxy decrypts TLS`,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			target := Target{ToolName: "claude", ImageName: "agentic-claude"}
+			svc := newTestService(d, nil)
+			flags := Flags{
+				ToolHome: t.TempDir(),
+				Env:      tc.env,
+			}
+			c := resolvedConfig(t, svc, target, flags, &agenticrc.Config{})
+			c.Egress.CA = &sandbox.ProxyCA{CertPEM: []byte("test-ca")}
+
+			// Act
+			rs, err := svc.build(c)
+
+			// Assert
+			if tc.wantErr != "" {
+				require.EqualError(t, err, tc.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Contains(t, rs.Env, "SSL_CERT_FILE="+tools.SystemCABundlePath)
+		})
+	}
+
+	for _, tc := range []struct {
 		name     string
 		svc      *Service
 		flags    Flags
