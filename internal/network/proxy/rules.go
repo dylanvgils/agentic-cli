@@ -48,11 +48,6 @@ func DecryptedHosts(creds []Credential, rules []Rule) []string {
 	return hostname.NormalizeAll(slices.Concat(hosts, pathRuleHosts(rules)))
 }
 
-// PathHosts returns the host of every rule with paths, normalized and without duplicates.
-func PathHosts(rules []Rule) []string {
-	return hostname.NormalizeAll(pathRuleHosts(rules))
-}
-
 // ValidateRules requires a rule with paths to have an exact hostname or IP and a non-empty list of valid patterns.
 func ValidateRules(rules []Rule) error {
 	for _, rule := range rules {

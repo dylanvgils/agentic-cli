@@ -111,7 +111,7 @@ func resolveContext(cmd *cobra.Command) error {
 		if err != nil {
 			return err
 		}
-		dockerContext = precedence.DockerContext("", approved.Config(), toolHome)
+		dockerContext = precedence.DockerContext(approved.Config(), toolHome)
 	}
 
 	dockerClient = docker.New(dockerContext, commandLog)

@@ -65,11 +65,6 @@ func Error(msg string) {
 	Default().Error(msg)
 }
 
-// Errorf calls Default().Errorf.
-func Errorf(format string, args ...any) {
-	Default().Errorf(format, args...)
-}
-
 // Warn calls Default().Warn.
 func Warn(msg string) {
 	Default().Warn(msg)

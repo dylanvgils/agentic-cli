@@ -115,11 +115,11 @@ func (h proxyHandle) checkCA() error {
 
 // toolEnvArgs returns the --env flags the tool needs with this proxy: its URL, CA trust, placeholders and integrations.
 func (h proxyHandle) toolEnvArgs(dind bool) []string {
-	args := append(proxyEnvArgs(dind), h.trustArgs()...)
-	for _, entry := range slices.Concat(h.credentialEnv, h.integrationEnv) {
-		args = append(args, arg("env", entry))
-	}
-	return args
+	return slices.Concat(
+		proxyEnvArgs(dind),
+		h.trustArgs(),
+		sandbox.RepeatArg("env", slices.Concat(h.credentialEnv, h.integrationEnv)),
+	)
 }
 
 // proxyEnvArgs returns the --env flags pointing the tool at the proxy, keyed on the static
@@ -131,11 +131,7 @@ func proxyEnvArgs(dind bool) []string {
 		// Otherwise the docker CLI would route DOCKER_HOST through the proxy
 		noProxy += "," + dindHostAlias
 	}
-	var args []string
-	for _, entry := range sandbox.ProxyEnv(proxyURL, noProxy) {
-		args = append(args, arg("env", entry))
-	}
-	return args
+	return sandbox.RepeatArg("env", sandbox.ProxyEnv(proxyURL, noProxy))
 }
 
 // startProxy creates, boots and connects h's proxy; it fails if interrupt fired meanwhile.

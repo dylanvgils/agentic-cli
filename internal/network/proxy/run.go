@@ -22,15 +22,13 @@ func ConfigFromEnv() (Config, error) {
 		return Config{}, err
 	}
 
-	addr := os.Getenv(EnvAddr)
-	logPath := os.Getenv(EnvLog)
 	offset, _ := strconv.Atoi(os.Getenv(EnvTZOffset))
 	monitor, _ := strconv.ParseBool(os.Getenv(EnvMonitor))
 
 	return Config{
-		Addr:            addr,
+		Addr:            os.Getenv(EnvAddr),
 		Rules:           rules,
-		LogPath:         logPath,
+		LogPath:         os.Getenv(EnvLog),
 		TZOffsetSeconds: offset,
 		Monitor:         monitor,
 		CADir:           os.Getenv(EnvCADir),
@@ -70,12 +68,12 @@ func Run(cfg Config) error {
 	}
 	defer closeLog()
 
-	inject, err := loadInjector(cfg.CADir, cfg.CredentialsPath, len(PathHosts(cfg.Rules)) > 0)
+	inject, err := loadInjector(cfg.CADir, cfg.CredentialsPath, len(pathRuleHosts(cfg.Rules)) > 0)
 	if err != nil {
 		return err
 	}
 
-	server := NewServer(NewAllowlist(cfg.Rules), NewLogger(jsonWriter(logFile)), cfg.Monitor, inject)
+	server := NewServer(NewAllowlist(cfg.Rules), NewLogger(logFile), cfg.Monitor, inject)
 
 	handler, err := clientHandler(server, cfg.ClientNets, cfg.AuthToken, inject != nil)
 	if err != nil {
@@ -92,8 +90,8 @@ func Run(cfg Config) error {
 	return httpServer.Serve(listener)
 }
 
-// openLog opens the JSON-lines log file; an empty path means no file (entries are still logged).
-func openLog(path string) (file *os.File, closeFn func(), err error) {
+// openLog opens the JSON-lines log file; an empty path means none, a nil writer (entries are still logged).
+func openLog(path string) (file io.Writer, closeFn func(), err error) {
 	if path == "" {
 		return nil, func() { /* no file to close */ }, nil
 	}
@@ -103,14 +101,6 @@ func openLog(path string) (file *os.File, closeFn func(), err error) {
 		return nil, nil, fmt.Errorf("open proxy log %q: %w", path, err)
 	}
 	return f, func() { _ = f.Close() }, nil
-}
-
-// jsonWriter returns f as an io.Writer, nil when f is nil.
-func jsonWriter(f *os.File) io.Writer {
-	if f == nil {
-		return nil
-	}
-	return f
 }
 
 // loadInjector loads the CA and credentials, nil when neither is set, then deletes the key and credential files.

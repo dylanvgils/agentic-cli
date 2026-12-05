@@ -15,7 +15,6 @@ type SettingsApprover interface {
 type Approved struct {
 	layers []agenticrc.Layer
 	config *agenticrc.Config
-	phase  agenticrc.Phase
 }
 
 // Config returns the approved merged config.
@@ -26,11 +25,6 @@ func (a Approved) Config() *agenticrc.Config {
 // Layers returns the approved config files.
 func (a Approved) Layers() []agenticrc.Layer {
 	return a.layers
-}
-
-// Phase returns the phase whose settings were approved.
-func (a Approved) Phase() agenticrc.Phase {
-	return a.phase
 }
 
 // CheckSettings has approver confirm each layer's changed phase settings, since the agent can edit them, and records it.
@@ -45,7 +39,7 @@ func CheckSettings(project agenticrc.Project, toolHome string, phase agenticrc.P
 			return Approved{}, err
 		}
 	}
-	return Approved{layers: project.Layers, config: project.Config, phase: phase}, nil
+	return Approved{layers: project.Layers, config: project.Config}, nil
 }
 
 // checkLayer has approver confirm layer's changed phase settings and records them; a no-op when none changed.

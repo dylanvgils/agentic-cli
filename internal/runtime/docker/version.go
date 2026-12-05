@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 )
 
 var versionRe = regexp.MustCompile(`[0-9]+(\.[0-9]+)*`)
@@ -58,7 +60,7 @@ func (c *Client) runVersionScript(image, script string) string {
 func (c *Client) collectExtraVersions(image string, extras []string) map[string]string {
 	versions := make(map[string]string)
 	for _, extra := range extras {
-		versions[extra] = c.runVersionScript(image, versionScript(extra))
+		versions[extra] = c.runVersionScript(image, tools.VersionScript(extra))
 	}
 	return versions
 }

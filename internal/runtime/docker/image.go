@@ -2,6 +2,7 @@ package docker
 
 import (
 	"bytes"
+	"cmp"
 	"fmt"
 	"io"
 	"slices"
@@ -177,16 +178,7 @@ func readImageFileArgs(image, path string) []string {
 // resolveToolName determines the tool name and namespace for an image, preferring labels over parsing the image name.
 func resolveToolName(image, toolLabel, namespaceLabel string) (namespace, tool string) {
 	parsedNamespace, parsedTool, _ := tools.ParseImageName(image)
-	tool = toolLabel
-	if tool == "" {
-		tool = parsedTool
-	}
-
-	namespace = namespaceLabel
-	if namespace == "" {
-		namespace = parsedNamespace
-	}
-	return
+	return cmp.Or(namespaceLabel, parsedNamespace), cmp.Or(toolLabel, parsedTool)
 }
 
 // extractShortID returns the 12-character short ID from a full Docker image ID (e.g. "sha256:a1b2c3d4e5f6...").

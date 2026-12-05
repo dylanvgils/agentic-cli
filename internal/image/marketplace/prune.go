@@ -25,8 +25,8 @@ type PruneResult struct {
 	Projects []string // populated for PruneKept
 }
 
-// LiveProjects re-checks each project's config, dropping any that no longer declare name/dirName.
-func LiveProjects(dirName, name string, projects []string) []string {
+// liveProjects re-checks each project's config, dropping any that no longer declare name/dirName.
+func liveProjects(dirName, name string, projects []string) []string {
 	var live []string
 	for _, dir := range projects {
 		project, err := agenticrc.Load(dir)
@@ -96,7 +96,7 @@ func pruneDir(baseDir, dirName string, entries []RegistryEntry) ([]RegistryEntry
 // splitLiveEntries partitions entries by whether any project still references them, trimming survivors' Projects to the live ones.
 func splitLiveEntries(dirName string, entries []RegistryEntry) (survivors, dead []RegistryEntry) {
 	for _, entry := range entries {
-		live := LiveProjects(dirName, entry.Name, entry.Projects)
+		live := liveProjects(dirName, entry.Name, entry.Projects)
 		if len(live) == 0 {
 			dead = append(dead, entry)
 			continue

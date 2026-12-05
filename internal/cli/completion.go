@@ -6,7 +6,6 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
@@ -85,21 +84,6 @@ var baseLayersFunc = func(_ *cobra.Command, _ []string, toComplete string) ([]st
 		}
 	}
 	return names, cobra.ShellCompDirectiveNoFileComp | cobra.ShellCompDirectiveNoSpace
-}
-
-// proxyIntegrationsFunc completes --proxy-integration with the known integration names.
-func proxyIntegrationsFunc(_ *cobra.Command, _ []string, _ string) ([]string, cobra.ShellCompDirective) {
-	return sandbox.EgressIntegrations(), cobra.ShellCompDirectiveNoFileComp
-}
-
-// proxyBackendsFunc completes --proxy-backend with the backend names.
-func proxyBackendsFunc(_ *cobra.Command, _ []string, _ string) ([]string, cobra.ShellCompDirective) {
-	return []string{agenticrc.BackendNative, agenticrc.BackendAgentic}, cobra.ShellCompDirectiveNoFileComp
-}
-
-// configFormatsFunc completes config --format with the output formats.
-func configFormatsFunc(_ *cobra.Command, _ []string, _ string) ([]string, cobra.ShellCompDirective) {
-	return []string{formatText, formatTOML}, cobra.ShellCompDirectiveNoFileComp
 }
 
 // runtimesFunc completes --runtime with every runtime's name.

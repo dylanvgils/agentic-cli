@@ -107,7 +107,7 @@ func createContainerUser(name string) []df.Instruction {
 // versionCheckScript writes the version-check helper script for tool that runs command.
 func versionCheckScript(tool, command string) df.Heredoc {
 	return df.Heredoc{
-		Dest:  "/usr/local/bin/" + versionScript(tool),
+		Dest:  "/usr/local/bin/" + VersionScript(tool),
 		Lines: []string{"#!/bin/sh", command},
 	}
 }

@@ -67,12 +67,10 @@ func TestDockerContext(t *testing.T) {
 
 	for _, tc := range []struct {
 		name   string
-		flag   string
 		rc     *agenticrc.Config
 		config string
 		want   string
 	}{
-		{name: "flag wins over everything", flag: "fromflag", rc: rc, config: fromConfig, want: "fromflag"},
 		{name: "rc value wins over agentic.json", rc: rc, config: fromConfig, want: "fromrc"},
 		{name: "agentic.json wins when rc unset", config: fromConfig, want: "fromconfig"},
 		{name: "empty when nothing set"},
@@ -85,7 +83,7 @@ func TestDockerContext(t *testing.T) {
 			}
 
 			// Act
-			result := DockerContext(tc.flag, tc.rc, homeDir)
+			result := DockerContext(tc.rc, homeDir)
 
 			// Assert
 			assert.Equal(t, tc.want, result)

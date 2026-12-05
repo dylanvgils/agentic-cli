@@ -1,5 +1,7 @@
 package sandbox
 
+import "cmp"
+
 // DefaultLimits groups the default resource limits.
 var DefaultLimits = ResourceLimits{PidsLimit: DefaultPidsLimit, CPUs: DefaultCPUs, Memory: DefaultMemory}
 
@@ -13,16 +15,8 @@ type ResourceLimits struct {
 // Or returns l with each empty limit filled from fallback.
 func (l ResourceLimits) Or(fallback ResourceLimits) ResourceLimits {
 	return ResourceLimits{
-		PidsLimit: orDefault(l.PidsLimit, fallback.PidsLimit),
-		CPUs:      orDefault(l.CPUs, fallback.CPUs),
-		Memory:    orDefault(l.Memory, fallback.Memory),
+		PidsLimit: cmp.Or(l.PidsLimit, fallback.PidsLimit),
+		CPUs:      cmp.Or(l.CPUs, fallback.CPUs),
+		Memory:    cmp.Or(l.Memory, fallback.Memory),
 	}
-}
-
-// orDefault returns val if non-empty, otherwise fallback.
-func orDefault(val, fallback string) string {
-	if val != "" {
-		return val
-	}
-	return fallback
 }

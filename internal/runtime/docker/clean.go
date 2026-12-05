@@ -6,6 +6,9 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
+// baseImagePrefix starts the repository of every base image.
+const baseImagePrefix = "agentic-base"
+
 // CleanImage removes all containers using image (with their anonymous volumes, e.g. the proxy's credentials) and the image itself.
 func (c *Client) CleanImage(image string) error {
 	if err := c.runIfAny(
@@ -36,7 +39,7 @@ func (c *Client) CleanBaseImages() error {
 
 	var names []string
 	for name := range strings.FieldsSeq(out) {
-		if strings.HasPrefix(name, baseImage()) {
+		if strings.HasPrefix(name, baseImagePrefix) {
 			names = append(names, name)
 		}
 	}

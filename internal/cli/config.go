@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"slices"
@@ -47,7 +48,7 @@ type section struct {
 func init() {
 	rootCmd.AddCommand(configCmd)
 	configCmd.Flags().String(formatFlagName, formatText, "output format: "+formatText+" or "+formatTOML)
-	_ = configCmd.RegisterFlagCompletionFunc(formatFlagName, configFormatsFunc)
+	_ = configCmd.RegisterFlagCompletionFunc(formatFlagName, cobra.FixedCompletions([]string{formatText, formatTOML}, cobra.ShellCompDirectiveNoFileComp))
 }
 
 func showConfig(cmd *cobra.Command, _ []string) error {
@@ -104,8 +105,8 @@ func printProjectTOML(rc *agenticrc.Config) error {
 func printGlobalConfig(home string, cfg *agentichome.Config, state *agentichome.State) {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Global (%s)\n", agentichome.ConfigFile(home))
-	fmt.Fprintf(&b, "  registry: %s\n", orNotSet(cfg.Registry))
-	fmt.Fprintf(&b, "  docker_context: %s\n", orNotSet(cfg.DockerContext))
+	fmt.Fprintf(&b, "  registry: %s\n", cmp.Or(cfg.Registry, "(not set)"))
+	fmt.Fprintf(&b, "  docker_context: %s\n", cmp.Or(cfg.DockerContext, "(not set)"))
 
 	stateFile := agentichome.StateFile(home)
 	if len(state.TrustedDirs) == 0 {
@@ -367,12 +368,4 @@ func customInstructions(rc *agenticrc.Config) []string {
 		return []string{"(1 line)"}
 	}
 	return []string{fmt.Sprintf("(%d lines)", lines)}
-}
-
-// orNotSet returns v, or "(not set)" when it is empty.
-func orNotSet(v string) string {
-	if v == "" {
-		return "(not set)"
-	}
-	return v
 }

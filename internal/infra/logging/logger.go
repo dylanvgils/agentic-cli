@@ -92,11 +92,6 @@ func (l *Logger) Error(msg string) {
 	l.write("error: "+msg+"\n", true)
 }
 
-// Errorf writes a formatted agentic-prefixed error.
-func (l *Logger) Errorf(format string, args ...any) {
-	l.Error(fmt.Sprintf(format, args...))
-}
-
 // Warn writes an agentic-prefixed warning.
 func (l *Logger) Warn(msg string) {
 	l.write("warning: "+msg+"\n", true)

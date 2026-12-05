@@ -60,7 +60,7 @@ func GenerateDockerfile(tool string, opts BuildOptions) (string, error) {
 // composeStages assembles the full list of Dockerfile stages: node base + requested extras + tool.
 func composeStages(tool string, extras []string, opts BuildOptions) ([]dockerfile.Stage, error) {
 	pkgs := collectPackages(extras, opts.AptPackages)
-	base := baseStage(opts.Versions[BaseLayer], opts.Registry, pkgs)
+	base := debianStage(opts.Versions[BaseLayer], opts.Registry, pkgs)
 
 	extraList, prev, err := buildExtraStages(extras, opts.Versions)
 	if err != nil {
@@ -120,11 +120,6 @@ func resolveToolStage(tool, prevStage string, img ImageInfo) (dockerfile.Stage, 
 	prepend := append(cacheBustInstructions(), skipInstallChecksumArg())
 	stage.Instructions = append(prepend, stage.Instructions...)
 	return stage, nil
-}
-
-// SortExtras returns a copy of extras sorted by canonical knownExtras order.
-func SortExtras(extras []string) []string {
-	return sortByKnownExtras(extras)
 }
 
 // sortByKnownExtras returns a deduplicated copy of extras sorted by their position in knownExtras.

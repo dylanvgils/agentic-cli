@@ -15,8 +15,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func Test_baseStage(t *testing.T) {
-	stage := baseStage("", "", collectPackages(nil, nil))
+func Test_debianStage(t *testing.T) {
+	stage := debianStage("", "", collectPackages(nil, nil))
 	result := renderStage(stage)
 
 	t.Run("from uses debian image", func(t *testing.T) {
@@ -34,7 +34,7 @@ func Test_baseStage(t *testing.T) {
 
 	t.Run("version override", func(t *testing.T) {
 		// Arrange
-		stage := baseStage("trixie-slim", "", nil)
+		stage := debianStage("trixie-slim", "", nil)
 
 		// Assert
 		assert.Equal(t, "trixie-slim", stage.GlobalArgs[0].Default)
@@ -42,7 +42,7 @@ func Test_baseStage(t *testing.T) {
 
 	t.Run("registry prefix applied to debian image", func(t *testing.T) {
 		// Arrange
-		stage := baseStage("", "myregistry.example.com", nil)
+		stage := debianStage("", "myregistry.example.com", nil)
 
 		// Assert
 		assert.True(t, strings.HasPrefix(stage.From.Image, "myregistry.example.com/debian:"),

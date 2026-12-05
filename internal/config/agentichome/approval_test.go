@@ -51,7 +51,7 @@ func TestCheckSettings(t *testing.T) {
 			// Assert
 			require.NoError(t, err)
 			assert.Equal(t, tc.want, approver.settingsAsked)
-			assert.Equal(t, Approved{layers: layers, config: project.Config, phase: tc.phase}, approved)
+			assert.Equal(t, Approved{layers: layers, config: project.Config}, approved)
 			state, err := LoadState(toolHome)
 			require.NoError(t, err)
 			for _, layer := range layers {

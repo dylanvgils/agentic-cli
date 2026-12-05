@@ -97,11 +97,7 @@ func ResolveEnv(env []string) []string {
 
 // EnvArgs returns ResolveEnv(env) as --env flags.
 func EnvArgs(env []string) []string {
-	var args []string
-	for _, entry := range ResolveEnv(env) {
-		args = append(args, Arg("env", entry))
-	}
-	return args
+	return RepeatArg("env", ResolveEnv(env))
 }
 
 // RedactEnvArgs returns a copy of args with each --env=KEY=VALUE flag's value masked, for logs; bare keys stay.

@@ -3,7 +3,6 @@ package microsandbox
 import (
 	"embed"
 	"fmt"
-	"path/filepath"
 	"strings"
 	"text/template"
 
@@ -71,9 +70,4 @@ func secretEntries(creds []sandbox.Credential, placeholders map[string]string) [
 		})
 	}
 	return entries
-}
-
-// secretConfPath returns where writeSecretConf puts run id's file; only tests need it.
-func secretConfPath(id sandbox.RunID) string {
-	return filepath.Join(sandbox.RunTempDir(id), secretConfName)
 }

@@ -3,7 +3,6 @@ package microsandbox
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -101,9 +100,4 @@ func writeEnvConf(id sandbox.RunID, refs []envRef) (string, error) {
 		return "", fmt.Errorf("write msb env file: %w", err)
 	}
 	return path, nil
-}
-
-// envConfPath returns where writeEnvConf puts run id's file; only tests need it.
-func envConfPath(id sandbox.RunID) string {
-	return filepath.Join(sandbox.RunTempDir(id), envConfName)
 }

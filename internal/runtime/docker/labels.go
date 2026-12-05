@@ -198,7 +198,7 @@ func (c *Client) stampImageLabels(image, tool string, opts tools.BuildOptions) {
 		CLIVersion:         buildinfo.Version,
 		CacheBust:          opts.CacheBust,
 	}
-	info.Version = c.runVersionScript(image, versionScript(tool))
+	info.Version = c.runVersionScript(image, tools.VersionScript(tool))
 
 	c.stampLabels(image, info)
 }
