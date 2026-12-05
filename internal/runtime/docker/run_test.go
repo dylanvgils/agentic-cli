@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -126,7 +127,7 @@ func TestClient_StartSidecars(t *testing.T) {
 
 	t.Run("tears the proxy, network and run dir down when dind fails to start", func(t *testing.T) {
 		// Arrange
-		stubDindReadyTimeout(t, client)
+		stubTiming(t, client, func(tm *timing) { tm.dindReadyTimeout, tm.dindPollInterval = 0, 0 })
 		toolHome := t.TempDir()
 		daemon := &fakeDaemon{failing: [][]string{{"exec"}}}
 		stubDaemon(t, client, daemon)
@@ -170,7 +171,7 @@ func TestClient_RunTool(t *testing.T) {
 		require.NoError(t, err)
 		args := get()
 		assert.True(t, hasArgWithPrefix(args, "--network=agentic-run-"), "even a plain run gets its own network")
-		assert.False(t, hasArg(args, "--network="+networkName), "runs must not share a network")
+		assert.False(t, slices.Contains(args, "--network="+networkName), "runs must not share a network")
 		assert.True(t, hasArgWithPrefix(args, "--name=agentic-claude-"))
 	})
 
@@ -202,13 +203,13 @@ func TestClient_RunTool(t *testing.T) {
 		require.NoError(t, err)
 		args := get()
 		assert.True(t, hasArgWithPrefix(args, "--network=agentic-run-"), "tool should attach to the internal run net")
-		assert.False(t, hasArg(args, "--network="+networkName), "tool should not be on the egress net directly")
+		assert.False(t, slices.Contains(args, "--network="+networkName), "tool should not be on the egress net directly")
 		assert.True(t, hasArgWithPrefix(args, "--env=HTTPS_PROXY="), "tool should get HTTPS_PROXY")
 	})
 
 	t.Run("dind mode points tool at sidecar without relaxing tool hardening", func(t *testing.T) {
 		// Arrange
-		stubDindReadyTimeout(t, client)
+		stubTiming(t, client, func(tm *timing) { tm.dindReadyTimeout, tm.dindPollInterval = 0, 0 })
 		stubDockerRunCapture(t, client)
 		rs := sandbox.RunSpec{
 			Image:    "agentic-claude",
@@ -230,7 +231,7 @@ func TestClient_RunTool(t *testing.T) {
 
 	t.Run("dind with proxy shares the internal network and bypasses the proxy for the daemon", func(t *testing.T) {
 		// Arrange
-		stubDindReadyTimeout(t, client)
+		stubTiming(t, client, func(tm *timing) { tm.dindReadyTimeout, tm.dindPollInterval = 0, 0 })
 		stubProxyDocker(t, client, "true")
 		rs := sandbox.RunSpec{
 			Image:    "agentic-claude",
@@ -280,7 +281,7 @@ func TestClient_RunTool(t *testing.T) {
 func TestClient_StopSidecars(t *testing.T) {
 	// Arrange
 	client := newTestClient()
-	stubDindReadyTimeout(t, client)
+	stubTiming(t, client, func(tm *timing) { tm.dindReadyTimeout, tm.dindPollInterval = 0, 0 })
 	toolHome := t.TempDir()
 	daemon := &fakeDaemon{}
 	stubDaemon(t, client, daemon)
