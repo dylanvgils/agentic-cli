@@ -5,7 +5,9 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox/microsandboxtest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -13,8 +15,8 @@ import (
 func Test_runPs(t *testing.T) {
 	// Keep the repo's own .agenticrc.toml out of the test
 	t.Chdir(t.TempDir())
-	stubCheckDockerDaemon(t, func() error { return nil })
-	stubListRunningContainers(t, func() ([]*docker.ContainerInfo, error) {
+	stubDocker(t, &dockertest.Fake{CheckDaemonFn: func() error { return nil }})
+	stubDocker(t, &dockertest.Fake{ListRunningContainersFn: func() ([]*docker.ContainerInfo, error) {
 		return []*docker.ContainerInfo{
 			{
 				Name:      "agentic-claude-ab12",
@@ -37,8 +39,8 @@ func Test_runPs(t *testing.T) {
 				Status: "Up 5 minutes",
 			},
 		}, nil
-	})
-	stubMicrosandbox(t, &fakeMicrosandbox{listRunning: func() ([]*microsandbox.Sandbox, error) {
+	}})
+	stubMicrosandbox(t, &microsandboxtest.Fake{ListRunningFn: func() ([]*microsandbox.Sandbox, error) {
 		return []*microsandbox.Sandbox{
 			{
 				Name:      "vm-1",
@@ -97,8 +99,8 @@ func Test_runPs(t *testing.T) {
 		// Arrange
 		buf := iostreamstest.StubCombined(t)
 		cmd := newTestPsCmd(t, "--all")
-		stubListRunningContainers(t, func() ([]*docker.ContainerInfo, error) { return nil, nil })
-		stubMicrosandbox(t, &fakeMicrosandbox{})
+		stubDocker(t, &dockertest.Fake{ListRunningContainersFn: func() ([]*docker.ContainerInfo, error) { return nil, nil }})
+		stubMicrosandbox(t, &microsandboxtest.Fake{})
 
 		// Act
 		err := runPs(cmd, nil)

@@ -39,7 +39,7 @@ func Test_checkSettings(t *testing.T) {
 			require.NoError(t, err)
 			assert.Same(t, rc, approved.Config(), "the run reads the approved project's config")
 			assert.Equal(t, []agenticrc.Layer{layer}, approved.Layers())
-			assert.Equal(t, tc.want, p.settingsAsked)
+			assert.Equal(t, tc.want, p.SettingsAsked)
 		})
 	}
 }

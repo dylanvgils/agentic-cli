@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
@@ -16,7 +17,7 @@ import (
 func Test_startDind(t *testing.T) {
 	client := newTestClient()
 
-	stubDindReadyTimeout(t, client)
+	stubTiming(t, client, func(tm *timing) { tm.dindReadyTimeout, tm.dindPollInterval = 0, 0 })
 	newSpec := func(t *testing.T) sandbox.RunSpec {
 		return sandbox.RunSpec{
 			RunID:    testRunID,
@@ -162,7 +163,7 @@ func Test_dindHandle_waitReady(t *testing.T) {
 
 	t.Run("times out with logs when dockerd never answers", func(t *testing.T) {
 		// Arrange
-		stubDindReadyTimeout(t, client)
+		stubTiming(t, client, func(tm *timing) { tm.dindReadyTimeout, tm.dindPollInterval = 0, 0 })
 		stubDindProbe(t, client, "true")
 
 		// Act
@@ -176,7 +177,7 @@ func Test_dindHandle_waitReady(t *testing.T) {
 
 	t.Run("fails fast when the sidecar exits", func(t *testing.T) {
 		// Arrange
-		stubDindReadyTimeoutLong(t, client)
+		stubTiming(t, client, func(tm *timing) { tm.dindReadyTimeout = time.Hour })
 		stubDindProbe(t, client, "false")
 
 		// Act
@@ -188,7 +189,7 @@ func Test_dindHandle_waitReady(t *testing.T) {
 
 	t.Run("stops waiting when interrupted", func(t *testing.T) {
 		// Arrange
-		stubDindReadyTimeoutLong(t, client)
+		stubTiming(t, client, func(tm *timing) { tm.dindReadyTimeout = time.Hour })
 		stubDindProbe(t, client, "true")
 		interrupt := make(chan os.Signal, 1)
 		interrupt <- os.Interrupt

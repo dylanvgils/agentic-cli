@@ -6,6 +6,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -13,10 +14,10 @@ import (
 func Test_runAliases(t *testing.T) {
 	t.Run("prints the shell's preamble, reload and short alias, then aliases for built tools only", func(t *testing.T) {
 		// Arrange - only claude is built
-		stubCheckDockerDaemon(t, func() error { return nil })
-		stubListAllImages(t, func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+		stubDocker(t, &dockertest.Fake{CheckDaemonFn: func() error { return nil }})
+		stubDocker(t, &dockertest.Fake{ListAllImagesFn: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
 			return []*docker.ImageInfo{{Tool: "claude"}}, nil
-		})
+		}})
 		t.Setenv("SHELL", "/usr/bin/fish")
 
 		// Act
@@ -41,10 +42,10 @@ func Test_runAliases(t *testing.T) {
 	} {
 		t.Run(tc.name+" prints no tool aliases", func(t *testing.T) {
 			// Arrange
-			stubCheckDockerDaemon(t, func() error { return tc.daemonErr })
-			stubListAllImages(t, func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+			stubDocker(t, &dockertest.Fake{CheckDaemonFn: func() error { return tc.daemonErr }})
+			stubDocker(t, &dockertest.Fake{ListAllImagesFn: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
 				return []*docker.ImageInfo{{Tool: "claude"}}, tc.listErr
-			})
+			}})
 			t.Setenv("SHELL", "/bin/bash")
 
 			// Act

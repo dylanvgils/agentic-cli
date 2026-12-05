@@ -1,10 +1,9 @@
 package cli
 
 import (
-	"io"
 	"os"
 	"path/filepath"
-	"slices"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -13,12 +12,12 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
-	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
 	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore"
 	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore/secretstoretest"
 	"github.com/dylanvgils/agentic-cli/internal/network/proxy"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
-	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox/microsandboxtest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/run"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/watch"
@@ -27,339 +26,32 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// fakeDocker implements dockerAPI with a func field per method a test stubs; a nil field, or a method without one, succeeds with a zero value.
-type fakeDocker struct {
-	context               string
-	checkDaemon           func() error
-	buildTool             func(tool, image string, opts tools.BuildOptions) error
-	buildProxyImage       func(image, version, sourceDir string, opts tools.BuildOptions) error
-	buildDindImage        func(image string, opts tools.BuildOptions) error
-	buildAquaImage        func(opts tools.BuildOptions) error
-	aquaUpdate            func(config string) (string, error)
-	aquaList              func(config string) (string, error)
-	aquaDescribe          func(config string, packages []string) (string, error)
-	inspectImage          func(string) (*docker.ImageInfo, error)
-	listAllImages         func(...docker.ImageFilter) ([]*docker.ImageInfo, error)
-	cleanImage            func(string) error
-	cleanBaseImages       func() error
-	pruneImages           func() (string, error)
-	pruneBuildCache       func() (string, error)
-	startSidecars         func(rs sandbox.RunSpec, proxyLog string) (docker.Sidecars, error)
-	saveImage             func(image string, w io.Writer) error
-	listRunningContainers func() ([]*docker.ContainerInfo, error)
-	createVolume          func(string) error
-	listVolumeNames       func() ([]string, error)
-	removeVolume          func(string) error
-	listContexts          func() ([]string, error)
-	currentContext        func() (string, error)
-	version               func() (string, error)
-}
-
-func (f *fakeDocker) Context() string { return f.context }
-
-// Capabilities returns Docker's real capabilities, which tests have no reason to change.
-func (f *fakeDocker) Capabilities() sandbox.Capabilities {
-	return (&docker.Client{}).Capabilities()
-}
-
-func (f *fakeDocker) CurrentContext() (string, error) {
-	if f.currentContext == nil {
-		return f.context, nil
-	}
-	return f.currentContext()
-}
-
-func (f *fakeDocker) CheckDaemon() error {
-	if f.checkDaemon == nil {
-		return nil
-	}
-	return f.checkDaemon()
-}
-
-func (f *fakeDocker) BuildTool(tool, image string, opts tools.BuildOptions) error {
-	if f.buildTool == nil {
-		return nil
-	}
-	return f.buildTool(tool, image, opts)
-}
-
-func (f *fakeDocker) RestampImage(string, docker.ImageInfo) {}
-
-func (f *fakeDocker) BuildProxyImage(image, version, sourceDir string, opts tools.BuildOptions) error {
-	if f.buildProxyImage == nil {
-		return nil
-	}
-	return f.buildProxyImage(image, version, sourceDir, opts)
-}
-
-func (f *fakeDocker) BuildDindImage(image string, opts tools.BuildOptions) error {
-	if f.buildDindImage == nil {
-		return nil
-	}
-	return f.buildDindImage(image, opts)
-}
-
-func (f *fakeDocker) BuildAquaImage(opts tools.BuildOptions) error {
-	if f.buildAquaImage == nil {
-		return nil
-	}
-	return f.buildAquaImage(opts)
-}
-
-// RunAqua answers through the field for command: the update script, aqua list or aqua generate --detail.
-func (f *fakeDocker) RunAqua(_ redact.String, config string, command ...string) (string, error) {
-	switch {
-	case slices.Equal(command, []string{tools.AquaUpdate}) && f.aquaUpdate != nil:
-		return f.aquaUpdate(config)
-	case slices.Equal(command, []string{tools.AquaRun, "list"}) && f.aquaList != nil:
-		return f.aquaList(config)
-	case len(command) > 3 && slices.Equal(command[:3], []string{tools.AquaRun, "generate", "--detail"}) && f.aquaDescribe != nil:
-		return f.aquaDescribe(config, command[3:])
-	}
-	return "", nil
-}
-
-func (f *fakeDocker) InspectImage(name string) (*docker.ImageInfo, error) {
-	if f.inspectImage == nil {
-		return nil, nil
-	}
-	return f.inspectImage(name)
-}
-
-func (f *fakeDocker) ListAllImages(filters ...docker.ImageFilter) ([]*docker.ImageInfo, error) {
-	if f.listAllImages == nil {
-		return nil, nil
-	}
-	return f.listAllImages(filters...)
-}
-
-func (f *fakeDocker) CleanImage(image string) error {
-	if f.cleanImage == nil {
-		return nil
-	}
-	return f.cleanImage(image)
-}
-
-func (f *fakeMicrosandbox) ListVolumeNames() ([]string, error) {
-	if f.listVolumeNames == nil {
-		return nil, nil
-	}
-	return f.listVolumeNames()
-}
-
-func (f *fakeMicrosandbox) RemoveVolume(name string) error {
-	if f.removeVolume == nil {
-		return nil
-	}
-	return f.removeVolume(name)
-}
-
-func (f *fakeDocker) CleanBaseImages() error {
-	if f.cleanBaseImages == nil {
-		return nil
-	}
-	return f.cleanBaseImages()
-}
-
-func (f *fakeDocker) PruneImages() (string, error) {
-	if f.pruneImages == nil {
-		return "", nil
-	}
-	return f.pruneImages()
-}
-
-func (f *fakeDocker) PruneBuildCache() (string, error) {
-	if f.pruneBuildCache == nil {
-		return "", nil
-	}
-	return f.pruneBuildCache()
-}
-
-func (f *fakeDocker) DryRun(sandbox.RunSpec, string) error {
-	return nil
-}
-
-func (f *fakeDocker) DryRunPublishedProxy(sandbox.RunSpec, string, sandbox.Runtime) (docker.PublishedProxy, error) {
-	return docker.PublishedProxy{}, nil
-}
-
-func (f *fakeDocker) StartPublishedProxy(sandbox.RunSpec, string, sandbox.Runtime) (docker.PublishedProxy, error) {
-	return docker.PublishedProxy{}, nil
-}
-
-func (f *fakeDocker) StartSidecars(rs sandbox.RunSpec, proxyLog string) (docker.Sidecars, error) {
-	if f.startSidecars == nil {
-		return docker.Sidecars{}, nil
-	}
-	return f.startSidecars(rs, proxyLog)
-}
-
-func (f *fakeDocker) RunTool(docker.Sidecars) error { return nil }
-
-func (f *fakeDocker) StopSidecars(docker.Sidecars) {}
-
-func (f *fakeDocker) SaveImage(image string, w io.Writer) error {
-	if f.saveImage == nil {
-		return nil
-	}
-	return f.saveImage(image, w)
-}
-
-// ReadImageFile returns test roots.
-func (f *fakeDocker) ReadImageFile(string, string) ([]byte, error) {
-	return []byte("test-roots"), nil
-}
-
-func (f *fakeDocker) BuildDockerdImage(string, *docker.ImageInfo) error { return nil }
-
-func (f *fakeDocker) ListRunningContainers() ([]*docker.ContainerInfo, error) {
-	if f.listRunningContainers == nil {
-		return nil, nil
-	}
-	return f.listRunningContainers()
-}
-
-func (f *fakeDocker) RemoveNetwork() error { return nil }
-
-func (f *fakeDocker) EnsureNamedVolumes(sandbox.RunSpec, string) error { return nil }
-
-func (f *fakeDocker) CreateVolume(name string) error {
-	if f.createVolume == nil {
-		return nil
-	}
-	return f.createVolume(name)
-}
-
-func (f *fakeDocker) ListVolumeNames() ([]string, error) {
-	if f.listVolumeNames == nil {
-		return nil, nil
-	}
-	return f.listVolumeNames()
-}
-
-func (f *fakeDocker) RemoveVolume(name string) error {
-	if f.removeVolume == nil {
-		return nil
-	}
-	return f.removeVolume(name)
-}
-
-func (f *fakeDocker) SweepRuns(string) (docker.SweptRuns, error) { return docker.SweptRuns{}, nil }
-
-func (f *fakeDocker) Teardown(string, sandbox.RunID) error { return nil }
-
-func (f *fakeDocker) ListContexts() ([]string, error) {
-	if f.listContexts == nil {
-		return nil, nil
-	}
-	return f.listContexts()
-}
-
-func (f *fakeDocker) Version() (string, error) {
-	if f.version == nil {
-		return "", nil
-	}
-	return f.version()
-}
-
-// ServerVersion reports a recent Docker Engine.
-func (f *fakeDocker) ServerVersion() (engine, version string, err error) {
-	return "Engine", "29.0.0", nil
-}
-
-func (f *fakeDocker) RequireLocalContext(string) error { return nil }
-
-// overlay copies o's set fields onto f.
-func (f *fakeDocker) overlay(o *fakeDocker) {
-	if o.context != "" {
-		f.context = o.context
-	}
-	if o.checkDaemon != nil {
-		f.checkDaemon = o.checkDaemon
-	}
-	if o.buildTool != nil {
-		f.buildTool = o.buildTool
-	}
-	if o.buildProxyImage != nil {
-		f.buildProxyImage = o.buildProxyImage
-	}
-	if o.buildDindImage != nil {
-		f.buildDindImage = o.buildDindImage
-	}
-	if o.buildAquaImage != nil {
-		f.buildAquaImage = o.buildAquaImage
-	}
-	if o.aquaUpdate != nil {
-		f.aquaUpdate = o.aquaUpdate
-	}
-	if o.aquaList != nil {
-		f.aquaList = o.aquaList
-	}
-	if o.aquaDescribe != nil {
-		f.aquaDescribe = o.aquaDescribe
-	}
-	if o.inspectImage != nil {
-		f.inspectImage = o.inspectImage
-	}
-	if o.listAllImages != nil {
-		f.listAllImages = o.listAllImages
-	}
-	if o.cleanImage != nil {
-		f.cleanImage = o.cleanImage
-	}
-	if o.cleanBaseImages != nil {
-		f.cleanBaseImages = o.cleanBaseImages
-	}
-	if o.pruneImages != nil {
-		f.pruneImages = o.pruneImages
-	}
-	if o.pruneBuildCache != nil {
-		f.pruneBuildCache = o.pruneBuildCache
-	}
-	if o.startSidecars != nil {
-		f.startSidecars = o.startSidecars
-	}
-	if o.saveImage != nil {
-		f.saveImage = o.saveImage
-	}
-	if o.listRunningContainers != nil {
-		f.listRunningContainers = o.listRunningContainers
-	}
-	if o.createVolume != nil {
-		f.createVolume = o.createVolume
-	}
-	if o.listVolumeNames != nil {
-		f.listVolumeNames = o.listVolumeNames
-	}
-	if o.removeVolume != nil {
-		f.removeVolume = o.removeVolume
-	}
-	if o.listContexts != nil {
-		f.listContexts = o.listContexts
-	}
-	if o.currentContext != nil {
-		f.currentContext = o.currentContext
-	}
-	if o.version != nil {
-		f.version = o.version
-	}
-}
-
-// stubDocker installs a fakeDocker as dockerClient if the test has none yet, and overlays d's set fields on it until the test ends.
-func stubDocker(t *testing.T, d *fakeDocker) {
+// stubDocker installs a dockertest.Fake as dockerClient if the test has none yet, and overlays d's set fields on it until the test ends.
+func stubDocker(t *testing.T, d *dockertest.Fake) {
 	t.Helper()
 
-	f, ok := dockerClient.(*fakeDocker)
+	f, ok := dockerClient.(*dockertest.Fake)
 	if !ok {
 		orig := dockerClient
-		f = &fakeDocker{}
+		f = &dockertest.Fake{}
 		dockerClient = f
 		t.Cleanup(func() { dockerClient = orig })
 	}
 
 	prev := *f
-	f.overlay(d)
+	overlay(f, d)
 	t.Cleanup(func() { *f = prev })
+}
+
+// overlay copies o's set (non-zero) fields onto f.
+func overlay(f, o *dockertest.Fake) {
+	dst := reflect.ValueOf(f).Elem()
+	src := reflect.ValueOf(o).Elem()
+	for i := range src.NumField() {
+		if !src.Field(i).IsZero() {
+			dst.Field(i).Set(src.Field(i))
+		}
+	}
 }
 
 // restoreDockerClient puts dockerClient back when the test ends, for code under test that rebuilds it.
@@ -374,12 +66,12 @@ func captureToolRun(t *testing.T) func() sandbox.RunSpec {
 	t.Helper()
 	var capturedSpec sandbox.RunSpec
 
-	stubDocker(t, &fakeDocker{
-		startSidecars: func(rs sandbox.RunSpec, _ string) (docker.Sidecars, error) {
+	stubDocker(t, &dockertest.Fake{
+		StartSidecarsFn: func(rs sandbox.RunSpec, _ string) (docker.Sidecars, error) {
 			capturedSpec = rs
 			return docker.Sidecars{}, nil
 		},
-		inspectImage: func(name string) (*docker.ImageInfo, error) {
+		InspectImageFn: func(name string) (*docker.ImageInfo, error) {
 			return &docker.ImageInfo{Image: name}, nil
 		},
 	})
@@ -387,86 +79,8 @@ func captureToolRun(t *testing.T) func() sandbox.RunSpec {
 	return func() sandbox.RunSpec { return capturedSpec }
 }
 
-// fakeMicrosandbox is a hand-written msbAPI with a func field per method a test stubs; nil funcs and methods without one succeed.
-type fakeMicrosandbox struct {
-	available       func() error
-	run             func(rs sandbox.RunSpec) error
-	cleanImage      func(image string) error
-	listRunning     func() ([]*microsandbox.Sandbox, error)
-	listVolumeNames func() ([]string, error)
-	removeVolume    func(name string) error
-	version         func() (string, error)
-}
-
-// Capabilities returns msb's real capabilities, which tests have no reason to change.
-func (f *fakeMicrosandbox) Capabilities(agenticProxy bool) sandbox.Capabilities {
-	return (&microsandbox.Client{}).Capabilities(agenticProxy)
-}
-
-func (f *fakeMicrosandbox) Available() error {
-	if f.available == nil {
-		return nil
-	}
-	return f.available()
-}
-
-// Ref reports image as its own ref.
-func (f *fakeMicrosandbox) Ref(_ microsandbox.ImageSource, image string) (string, bool, error) {
-	return image, true, nil
-}
-
-// EnsureImage reports image as its own ref.
-func (f *fakeMicrosandbox) EnsureImage(_ microsandbox.ImageSource, image string) (string, error) {
-	return image, nil
-}
-
-func (f *fakeMicrosandbox) Run(rs sandbox.RunSpec) error {
-	if f.run == nil {
-		return nil
-	}
-	return f.run(rs)
-}
-
-func (f *fakeMicrosandbox) DryRun(sandbox.RunSpec) error {
-	return nil
-}
-
-func (f *fakeMicrosandbox) DryRunThroughProxy(sandbox.RunSpec, microsandbox.ProxyRoute) error {
-	return nil
-}
-
-func (f *fakeMicrosandbox) RunThroughProxy(rs sandbox.RunSpec, _ microsandbox.ProxyRoute) error {
-	return f.Run(rs)
-}
-
-func (f *fakeMicrosandbox) Teardown(sandbox.RunID) error { return nil }
-
-func (f *fakeMicrosandbox) CleanImage(image string) error {
-	if f.cleanImage == nil {
-		return nil
-	}
-	return f.cleanImage(image)
-}
-
-func (f *fakeMicrosandbox) ListRunning() ([]*microsandbox.Sandbox, error) {
-	if f.listRunning == nil {
-		return nil, nil
-	}
-	return f.listRunning()
-}
-
-func (f *fakeMicrosandbox) Ports(string) ([]microsandbox.PublishedPort, error) { return nil, nil }
-
-// Version reports a recent msb unless stubbed.
-func (f *fakeMicrosandbox) Version() (string, error) {
-	if f.version == nil {
-		return "0.7.12", nil
-	}
-	return f.version()
-}
-
 // stubMicrosandbox installs f as msbClient until the test ends.
-func stubMicrosandbox(t *testing.T, f *fakeMicrosandbox) {
+func stubMicrosandbox(t *testing.T, f *microsandboxtest.Fake) {
 	t.Helper()
 	orig := msbClient
 	msbClient = f
@@ -503,41 +117,6 @@ func withTempToolHome(t *testing.T) {
 	t.Cleanup(func() { toolHome = orig })
 }
 
-func stubCheckDockerDaemon(t *testing.T, fn func() error) {
-	t.Helper()
-	stubDocker(t, &fakeDocker{checkDaemon: fn})
-}
-
-func stubCleanImage(t *testing.T, fn func(string) error) {
-	t.Helper()
-	stubDocker(t, &fakeDocker{cleanImage: fn})
-}
-
-func stubInspectImage(t *testing.T, info *docker.ImageInfo, err error) {
-	t.Helper()
-	stubDocker(t, &fakeDocker{inspectImage: inspectReturns(info, err)})
-}
-
-func stubListAllImages(t *testing.T, fn func(...docker.ImageFilter) ([]*docker.ImageInfo, error)) {
-	t.Helper()
-	stubDocker(t, &fakeDocker{listAllImages: fn})
-}
-
-func stubListRunningContainers(t *testing.T, fn func() ([]*docker.ContainerInfo, error)) {
-	t.Helper()
-	stubDocker(t, &fakeDocker{listRunningContainers: fn})
-}
-
-func stubListVolumeNames(t *testing.T, fn func() ([]string, error)) {
-	t.Helper()
-	stubDocker(t, &fakeDocker{listVolumeNames: fn})
-}
-
-func stubRemoveVolume(t *testing.T, fn func(string) error) {
-	t.Helper()
-	stubDocker(t, &fakeDocker{removeVolume: fn})
-}
-
 // stubUpstream makes upstreamClient report latest, newer and ok for every tool for the duration of the test.
 func stubUpstream(t *testing.T, latest string, newer, ok bool) {
 	t.Helper()
@@ -555,11 +134,6 @@ type fakeUpstream struct {
 
 func (f fakeUpstream) LatestToolVersion(string, string) (string, bool, bool) {
 	return f.latest, f.newer, f.ok
-}
-
-// inspectReturns returns an InspectImage func that always yields info and err.
-func inspectReturns(info *docker.ImageInfo, err error) func(string) (*docker.ImageInfo, error) {
-	return func(string) (*docker.ImageInfo, error) { return info, err }
 }
 
 // stubFlag sets cmd's flag name to value for the duration of the test, then restores its default and Changed state.
@@ -623,12 +197,12 @@ func newTestPruneCmd(force, logs bool) *cobra.Command {
 func stubBuildTool(t *testing.T, info *docker.ImageInfo) *tools.BuildOptions {
 	t.Helper()
 	var opts tools.BuildOptions
-	stubDocker(t, &fakeDocker{
-		buildTool: func(_, _ string, o tools.BuildOptions) error {
+	stubDocker(t, &dockertest.Fake{
+		BuildToolFn: func(_, _ string, o tools.BuildOptions) error {
 			opts = o
 			return nil
 		},
-		inspectImage: inspectReturns(info, nil),
+		InspectImageFn: dockertest.InspectReturns(info, nil),
 	})
 	return &opts
 }

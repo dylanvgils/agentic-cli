@@ -12,6 +12,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/network/proxy"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -31,7 +32,7 @@ func Test_dockerRunner_Check(t *testing.T) {
 		req := newCredentialRequest(t)
 
 		// Act
-		err := newTestDockerRunner(&fakeDocker{serverVersion: engine("Engine", "26.0.0")}).Check(req)
+		err := newTestDockerRunner(&dockertest.Fake{ServerVersionFn: engine("Engine", "26.0.0")}).Check(req)
 
 		// Assert
 		assert.NoError(t, err)
@@ -42,7 +43,7 @@ func Test_dockerRunner_Check(t *testing.T) {
 		buf := iostreamstest.StubErr(t)
 
 		// Act
-		err := newTestDockerRunner(&fakeDocker{serverVersion: engine("Podman Engine", "5.2.0")}).Check(plain)
+		err := newTestDockerRunner(&dockertest.Fake{ServerVersionFn: engine("Podman Engine", "5.2.0")}).Check(plain)
 
 		// Assert
 		require.NoError(t, err)
@@ -51,7 +52,7 @@ func Test_dockerRunner_Check(t *testing.T) {
 
 	t.Run("returns an unreadable version", func(t *testing.T) {
 		// Arrange
-		d := &fakeDocker{serverVersion: func() (string, string, error) { return "", "", errors.New("cannot connect to the docker daemon") }}
+		d := &dockertest.Fake{ServerVersionFn: func() (string, string, error) { return "", "", errors.New("cannot connect to the docker daemon") }}
 
 		// Act
 		err := newTestDockerRunner(d).Check(plain)
@@ -65,7 +66,7 @@ func Test_dockerRunner_Check(t *testing.T) {
 		req := Request{Flags: Flags{DryRun: true}, Project: agenticrc.Project{Config: &agenticrc.Config{}}}
 
 		// Act
-		err := newTestDockerRunner(&fakeDocker{serverVersion: engine("Engine", "20.10.24")}).Check(req)
+		err := newTestDockerRunner(&dockertest.Fake{ServerVersionFn: engine("Engine", "20.10.24")}).Check(req)
 
 		// Assert
 		assert.NoError(t, err)
@@ -74,7 +75,7 @@ func Test_dockerRunner_Check(t *testing.T) {
 	t.Run("refuses ports on a remote daemon", func(t *testing.T) {
 		// Arrange
 		req := Request{Flags: Flags{Ports: []string{"3000"}}, Project: agenticrc.Project{Config: &agenticrc.Config{}}}
-		d := &fakeDocker{requireLocalContext: func(reason string) error { return errors.New("remote: " + reason) }}
+		d := &dockertest.Fake{RequireLocalContextFn: func(reason string) error { return errors.New("remote: " + reason) }}
 
 		// Act
 		err := newTestDockerRunner(d).Check(req)
@@ -88,7 +89,7 @@ func Test_dockerRunner_Check(t *testing.T) {
 		req := Request{Flags: Flags{DryRun: true, Dind: precedence.DindInput{DindFlag: true}}, Project: agenticrc.Project{Config: &agenticrc.Config{}}}
 
 		// Act
-		err := newTestDockerRunner(&fakeDocker{inspectImage: withoutDockerLayer}).Check(req)
+		err := newTestDockerRunner(&dockertest.Fake{InspectImageFn: withoutDockerLayer}).Check(req)
 
 		// Assert
 		assert.ErrorContains(t, err, "--base docker")
@@ -96,7 +97,7 @@ func Test_dockerRunner_Check(t *testing.T) {
 
 	t.Run("skips the docker layer without dind", func(t *testing.T) {
 		// Act
-		err := newTestDockerRunner(&fakeDocker{inspectImage: withoutDockerLayer, serverVersion: engine("Engine", "26.0.0")}).Check(plain)
+		err := newTestDockerRunner(&dockertest.Fake{InspectImageFn: withoutDockerLayer, ServerVersionFn: engine("Engine", "26.0.0")}).Check(plain)
 
 		// Assert
 		assert.NoError(t, err)
@@ -109,7 +110,7 @@ func Test_dockerRunner_Check(t *testing.T) {
 			Flags:   Flags{DryRun: true, Proxy: precedence.ProxyInput{ProxyFlag: true, Backend: agenticrc.BackendNative}},
 			Project: agenticrc.Project{Config: &agenticrc.Config{}},
 		}
-		r := newTestDockerRunner(&fakeDocker{})
+		r := newTestDockerRunner(&dockertest.Fake{})
 		r.nativeBackend = true
 
 		// Act
@@ -128,7 +129,7 @@ func Test_dockerRunner_Check(t *testing.T) {
 			// Arrange
 			buf := iostreamstest.StubErr(t)
 			req := Request{Flags: Flags{DryRun: true, Proxy: proxy}, Project: agenticrc.Project{Config: &agenticrc.Config{}}}
-			r := newTestDockerRunner(&fakeDocker{})
+			r := newTestDockerRunner(&dockertest.Fake{})
 			r.nativeBackend = proxy.Backend == agenticrc.BackendNative
 
 			// Act
@@ -145,20 +146,20 @@ func Test_dockerRunner_Run(t *testing.T) {
 	t.Run("readies the host, starts the sidecars, runs the tool, then stops the sidecars", func(t *testing.T) {
 		// Arrange
 		var calls []string
-		d := &fakeDocker{
-			ensureNamedVolumes: func(sandbox.RunSpec, string) error {
+		d := &dockertest.Fake{
+			EnsureNamedVolumesFn: func(sandbox.RunSpec, string) error {
 				calls = append(calls, "volumes")
 				return nil
 			},
-			startSidecars: func(sandbox.RunSpec, string) (docker.Sidecars, error) {
+			StartSidecarsFn: func(sandbox.RunSpec, string) (docker.Sidecars, error) {
 				calls = append(calls, "start")
 				return docker.Sidecars{}, nil
 			},
-			runTool: func(docker.Sidecars) error {
+			RunToolFn: func(docker.Sidecars) error {
 				calls = append(calls, "run")
 				return nil
 			},
-			stopSidecars: func(docker.Sidecars) { calls = append(calls, "stop") },
+			StopSidecarsFn: func(docker.Sidecars) { calls = append(calls, "stop") },
 		}
 
 		// Act
@@ -173,8 +174,8 @@ func Test_dockerRunner_Run(t *testing.T) {
 		// Arrange
 		ws := chdirSymlinkWorkspace(t)
 		started := false
-		d := &fakeDocker{
-			startSidecars: func(sandbox.RunSpec, string) (docker.Sidecars, error) {
+		d := &dockertest.Fake{
+			StartSidecarsFn: func(sandbox.RunSpec, string) (docker.Sidecars, error) {
 				started = true
 				return docker.Sidecars{}, nil
 			},
@@ -194,15 +195,15 @@ func Test_dockerRunner_Run(t *testing.T) {
 		ws := chdirSymlinkWorkspace(t)
 		late := filepath.Join(ws.dir, "late")
 		ran, stopped := false, false
-		d := &fakeDocker{
-			startSidecars: func(sandbox.RunSpec, string) (docker.Sidecars, error) {
+		d := &dockertest.Fake{
+			StartSidecarsFn: func(sandbox.RunSpec, string) (docker.Sidecars, error) {
 				return docker.Sidecars{}, os.Symlink(ws.real, late)
 			},
-			runTool: func(docker.Sidecars) error {
+			RunToolFn: func(docker.Sidecars) error {
 				ran = true
 				return nil
 			},
-			stopSidecars: func(docker.Sidecars) { stopped = true },
+			StopSidecarsFn: func(docker.Sidecars) { stopped = true },
 		}
 		rs := sandbox.RunSpec{Image: "agentic-claude", ToolHome: t.TempDir(), Mounts: parseMounts(t, "", "$PWD/late/sub:/data:ro")}
 
@@ -218,15 +219,15 @@ func Test_dockerRunner_Run(t *testing.T) {
 	t.Run("a sidecar start error stops the run", func(t *testing.T) {
 		// Arrange
 		ran, stopped := false, false
-		d := &fakeDocker{
-			startSidecars: func(sandbox.RunSpec, string) (docker.Sidecars, error) {
+		d := &dockertest.Fake{
+			StartSidecarsFn: func(sandbox.RunSpec, string) (docker.Sidecars, error) {
 				return docker.Sidecars{}, errors.New("proxy error")
 			},
-			runTool: func(docker.Sidecars) error {
+			RunToolFn: func(docker.Sidecars) error {
 				ran = true
 				return nil
 			},
-			stopSidecars: func(docker.Sidecars) { stopped = true },
+			StopSidecarsFn: func(docker.Sidecars) { stopped = true },
 		}
 
 		// Act
@@ -241,9 +242,9 @@ func Test_dockerRunner_Run(t *testing.T) {
 	t.Run("a host setup error stops the run", func(t *testing.T) {
 		// Arrange
 		ran := false
-		d := &fakeDocker{
-			ensureNamedVolumes: func(sandbox.RunSpec, string) error { return errors.New("volume error") },
-			runTool: func(docker.Sidecars) error {
+		d := &dockertest.Fake{
+			EnsureNamedVolumesFn: func(sandbox.RunSpec, string) error { return errors.New("volume error") },
+			RunToolFn: func(docker.Sidecars) error {
 				ran = true
 				return nil
 			},
@@ -262,7 +263,7 @@ func Test_dockerRunner_Run(t *testing.T) {
 		rs := newProxyRunSpec(t, sandbox.EgressEnforce)
 		logDir := t.TempDir()
 		var proxyLog string
-		d := &fakeDocker{startSidecars: func(_ sandbox.RunSpec, log string) (docker.Sidecars, error) {
+		d := &dockertest.Fake{StartSidecarsFn: func(_ sandbox.RunSpec, log string) (docker.Sidecars, error) {
 			proxyLog = log
 			return docker.Sidecars{}, nil
 		}}
@@ -280,13 +281,13 @@ func Test_dockerRunner_Run(t *testing.T) {
 		logs := iostreamstest.StubErr(t)
 		rs := newProxyRunSpec(t, sandbox.EgressEnforce)
 		var proxyLog string
-		d := &fakeDocker{
-			inspectImage: func(name string) (*docker.ImageInfo, error) { return &docker.ImageInfo{Image: name}, nil },
-			startSidecars: func(_ sandbox.RunSpec, log string) (docker.Sidecars, error) {
+		d := &dockertest.Fake{
+			InspectImageFn: func(name string) (*docker.ImageInfo, error) { return &docker.ImageInfo{Image: name}, nil },
+			StartSidecarsFn: func(_ sandbox.RunSpec, log string) (docker.Sidecars, error) {
 				proxyLog = log
 				return docker.Sidecars{}, nil
 			},
-			stopSidecars: func(docker.Sidecars) {
+			StopSidecarsFn: func(docker.Sidecars) {
 				// The proxy logs a last request while it stops
 				require.NoError(t, os.WriteFile(proxyLog, []byte(`{"host":"evil.example.test","decision":"deny"}`+"\n"), 0o600))
 			},
@@ -307,7 +308,7 @@ func Test_dockerRunner_prepareDockerHost(t *testing.T) {
 		// Arrange
 		var gotMounts []sandbox.Mount
 		var gotChownImage string
-		d := &fakeDocker{ensureNamedVolumes: func(rs sandbox.RunSpec, chownImage string) error {
+		d := &dockertest.Fake{EnsureNamedVolumesFn: func(rs sandbox.RunSpec, chownImage string) error {
 			gotMounts, gotChownImage = rs.Mounts, chownImage
 			return nil
 		}}
@@ -335,7 +336,7 @@ func Test_dockerRunner_prepareDockerHost(t *testing.T) {
 		rs.Dind.Enabled = true
 
 		// Act
-		err := dockerRunner{docker: &fakeDocker{}, sidecarImages: si}.prepareDockerHost(rs, "registry.example.test")
+		err := dockerRunner{docker: &dockertest.Fake{}, sidecarImages: si}.prepareDockerHost(rs, "registry.example.test")
 
 		// Assert
 		require.NoError(t, err)
@@ -350,7 +351,7 @@ func Test_dockerRunner_prepareDockerHost(t *testing.T) {
 		rs := newProxyRunSpec(t, sandbox.EgressMonitor)
 
 		// Act
-		err := dockerRunner{docker: &fakeDocker{}, sidecarImages: si}.prepareDockerHost(rs, "")
+		err := dockerRunner{docker: &dockertest.Fake{}, sidecarImages: si}.prepareDockerHost(rs, "")
 
 		// Assert
 		assert.EqualError(t, err, "proxy build failed")
@@ -361,16 +362,16 @@ func Test_dockerRunner_DryRun(t *testing.T) {
 	// Arrange
 	rs := newProxyRunSpec(t, sandbox.EgressEnforce)
 	var proxyLog string
-	d := &fakeDocker{
-		dryRun: func(_ sandbox.RunSpec, log string) error {
+	d := &dockertest.Fake{
+		DryRunFn: func(_ sandbox.RunSpec, log string) error {
 			proxyLog = log
 			return nil
 		},
-		ensureNamedVolumes: func(sandbox.RunSpec, string) error {
+		EnsureNamedVolumesFn: func(sandbox.RunSpec, string) error {
 			t.Fatal("readied the host")
 			return nil
 		},
-		startSidecars: func(sandbox.RunSpec, string) (docker.Sidecars, error) {
+		StartSidecarsFn: func(sandbox.RunSpec, string) (docker.Sidecars, error) {
 			t.Fatal("started the sidecars")
 			return docker.Sidecars{}, nil
 		},

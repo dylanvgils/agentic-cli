@@ -8,6 +8,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -16,8 +17,8 @@ func TestService_startAqua(t *testing.T) {
 	t.Run("builds the image on the registry's base and holds the token", func(t *testing.T) {
 		// Arrange
 		var opts tools.BuildOptions
-		d := &fakeDocker{
-			buildAquaImage: func(o tools.BuildOptions) error {
+		d := &dockertest.Fake{
+			BuildAquaImageFn: func(o tools.BuildOptions) error {
 				opts = o
 				return nil
 			},
@@ -35,8 +36,8 @@ func TestService_startAqua(t *testing.T) {
 
 	t.Run("refuses when the image build fails", func(t *testing.T) {
 		// Arrange
-		d := &fakeDocker{
-			buildAquaImage: func(tools.BuildOptions) error { return errors.New("build failed") },
+		d := &dockertest.Fake{
+			BuildAquaImageFn: func(tools.BuildOptions) error { return errors.New("build failed") },
 		}
 
 		// Act
@@ -88,7 +89,7 @@ func TestService_githubToken(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			t.Setenv("GITHUB_TOKEN", tc.env)
-			svc := New(&fakeDocker{}, tc.secrets)
+			svc := New(&dockertest.Fake{}, tc.secrets)
 			stderr := iostreamstest.StubErr(t)
 
 			// Act

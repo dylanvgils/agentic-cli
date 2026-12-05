@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/test/integration/platform"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -126,6 +127,23 @@ func curlFromEgressNet(t *testing.T, proxy, url string) string {
 func pathsScript() string {
 	return `curl -sS -o /dev/null -w 'allowed=%{http_code}\n' -H "X-Api-Key: $EXAMPLE_API_KEY" https://` + pathHost + `/org/repo/README.md
 curl -sS -o /dev/null -w 'refused=%{http_code}\n' https://` + pathHost + `/other/README.md`
+}
+
+// assertPathRefused checks pathsScript's output and that the proxy logged the path it refused.
+func assertPathRefused(t *testing.T, tool *platform.ToolRun, out string) {
+	t.Helper()
+	assert.Contains(t, out, "allowed=502")
+	assert.Contains(t, out, "refused=403")
+	assert.Contains(t, proxyLog(t, tool), platform.ProxyEntry{
+		Protocol:    platform.ProtocolHTTPS,
+		Host:        pathHost,
+		Port:        "443",
+		Decision:    platform.DecisionDeny,
+		Enforced:    true,
+		Intercepted: true,
+		Path:        "/other/README.md",
+		Reason:      platform.ReasonPathBlocked,
+	})
 }
 
 // proxyLog returns the entries of tool's proxy access log.

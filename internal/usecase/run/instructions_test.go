@@ -9,6 +9,8 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox/microsandboxtest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -24,14 +26,14 @@ func Test_Service_buildInstructions(t *testing.T) {
 		c.RC = &agenticrc.Config{Run: agenticrc.Run{Instructions: agenticrc.Instructions{Enabled: &disabled}}}
 
 		// Act
-		content := newTestService(&fakeDocker{}, nil).buildInstructions(c)
+		content := newTestService(&dockertest.Fake{}, nil).buildInstructions(c)
 
 		// Assert
 		assert.Empty(t, content)
 	})
 
-	built := &fakeDocker{
-		inspectImage: func(string) (*docker.ImageInfo, error) {
+	built := &dockertest.Fake{
+		InspectImageFn: func(string) (*docker.ImageInfo, error) {
 			return &docker.ImageInfo{
 				Base:           "node@24.2.0,java@21.0.1",
 				Apt:            "make,gcc",
@@ -41,7 +43,7 @@ func Test_Service_buildInstructions(t *testing.T) {
 			}, nil
 		},
 	}
-	noDaemon := &fakeMicrosandbox{capabilities: func(bool) sandbox.Capabilities {
+	noDaemon := &microsandboxtest.Fake{CapabilitiesFn: func(bool) sandbox.Capabilities {
 		return sandbox.Capabilities{Isolation: sandbox.Isolation{Boundary: sandbox.BoundaryVM}}
 	}}
 	custom := agenticrc.Instructions{Custom: "Always run go test before finishing."}
@@ -54,8 +56,8 @@ func Test_Service_buildInstructions(t *testing.T) {
 
 	cases := []struct {
 		golden string
-		docker *fakeDocker
-		msb    *fakeMicrosandbox
+		docker *dockertest.Fake
+		msb    *microsandboxtest.Fake
 		tool   string
 		flags  Flags
 		rc     agenticrc.Run
@@ -64,7 +66,7 @@ func Test_Service_buildInstructions(t *testing.T) {
 	}{
 		{
 			golden: "no-image",
-			docker: &fakeDocker{},
+			docker: &dockertest.Fake{},
 			tool:   "claude",
 		},
 		{
@@ -111,7 +113,7 @@ func Test_Service_buildInstructions(t *testing.T) {
 		{
 			golden: "vm",
 			docker: built,
-			msb:    &fakeMicrosandbox{},
+			msb:    &microsandboxtest.Fake{},
 			tool:   "copilot",
 			flags: Flags{
 				Runtime: sandbox.RuntimeMicrosandbox,
@@ -125,7 +127,7 @@ func Test_Service_buildInstructions(t *testing.T) {
 		{
 			golden: "vm-proxy-dind",
 			docker: built,
-			msb:    &fakeMicrosandbox{},
+			msb:    &microsandboxtest.Fake{},
 			tool:   "opencode",
 			flags: Flags{
 				Runtime: sandbox.RuntimeMicrosandbox,
@@ -137,7 +139,7 @@ func Test_Service_buildInstructions(t *testing.T) {
 		{
 			golden: "vm-ports-dind",
 			docker: built,
-			msb:    &fakeMicrosandbox{},
+			msb:    &microsandboxtest.Fake{},
 			tool:   "claude",
 			flags: Flags{
 				Runtime: sandbox.RuntimeMicrosandbox,
@@ -148,7 +150,7 @@ func Test_Service_buildInstructions(t *testing.T) {
 		{
 			golden: "vm-agentic-proxy-dind",
 			docker: built,
-			msb:    &fakeMicrosandbox{},
+			msb:    &microsandboxtest.Fake{},
 			tool:   "claude",
 			flags: Flags{
 				Runtime: sandbox.RuntimeMicrosandbox,
@@ -161,7 +163,7 @@ func Test_Service_buildInstructions(t *testing.T) {
 		},
 		{
 			golden: "vm-no-daemon",
-			docker: &fakeDocker{inspectImage: func(string) (*docker.ImageInfo, error) { return &docker.ImageInfo{}, nil }},
+			docker: &dockertest.Fake{InspectImageFn: func(string) (*docker.ImageInfo, error) { return &docker.ImageInfo{}, nil }},
 			msb:    noDaemon,
 			tool:   "claude",
 			flags:  Flags{Runtime: sandbox.RuntimeMicrosandbox},
@@ -206,7 +208,7 @@ func Test_Service_prepareInstructions(t *testing.T) {
 		hostPath := c.Tool.Runtime.InstructionsHostPath(c.Homes.Tool)
 
 		// Act
-		mountSpec, err := newTestService(&fakeDocker{}, nil).prepareInstructions(c, testRunID, "")
+		mountSpec, err := newTestService(&dockertest.Fake{}, nil).prepareInstructions(c, testRunID, "")
 
 		// Assert
 		require.NoError(t, err)
@@ -223,7 +225,7 @@ func Test_Service_prepareInstructions(t *testing.T) {
 		require.NoError(t, c.Tool.Runtime.Setup(c.Homes.Tool))
 
 		// Act
-		mountSpec, err := newTestService(&fakeDocker{}, nil).prepareInstructions(c, testRunID, "generated block")
+		mountSpec, err := newTestService(&dockertest.Fake{}, nil).prepareInstructions(c, testRunID, "generated block")
 
 		// Assert
 		require.NoError(t, err)
@@ -245,7 +247,7 @@ func Test_saveSnapshot(t *testing.T) {
 		require.NoError(t, tools.Configs["claude"].Runtime.Setup(run.ToolHome))
 		c := newTestRunConfig(t)
 		c.Homes.Tool = run.ToolHome
-		mountSpec, err := newTestService(&fakeDocker{}, nil).prepareInstructions(c, run.ID, "generated block")
+		mountSpec, err := newTestService(&dockertest.Fake{}, nil).prepareInstructions(c, run.ID, "generated block")
 		require.NoError(t, err)
 		snapshot := parseMounts(t, "", mountSpec)[0].Source
 		require.NoError(t, appendFile(snapshot, "\nuser note\n"))
@@ -297,7 +299,7 @@ func TestPreviewInstructions(t *testing.T) {
 		require.NoError(t, os.WriteFile(hostPath, []byte("my own global notes\n"), 0o640))
 
 		// Act
-		content, err := newTestService(&fakeDocker{}, nil).PreviewInstructions(req)
+		content, err := newTestService(&dockertest.Fake{}, nil).PreviewInstructions(req)
 
 		// Assert
 		require.NoError(t, err)
@@ -312,7 +314,7 @@ func TestPreviewInstructions(t *testing.T) {
 		req.Project.Config.Run.Instructions.Enabled = &disabled
 
 		// Act
-		content, err := newTestService(&fakeDocker{}, nil).PreviewInstructions(req)
+		content, err := newTestService(&dockertest.Fake{}, nil).PreviewInstructions(req)
 
 		// Assert
 		require.NoError(t, err)
