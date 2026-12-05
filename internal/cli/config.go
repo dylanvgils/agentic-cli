@@ -202,8 +202,7 @@ func limitFields(layers []agenticrc.Layer, get func(*agenticrc.Config) agenticrc
 
 // scalarField shows value with the innermost layer that sets key, else as a default.
 func scalarField(layers []agenticrc.Layer, key string, get func(*agenticrc.Config) string, value string) field {
-	isSet := func(v string) bool { return v != "" }
-	path, ok := innermost(layers, get, isSet)
+	path, ok := agenticrc.InnermostLayer(layers, func(rc *agenticrc.Config) bool { return get(rc) != "" })
 	if !ok && value == "" {
 		return field{key: key}
 	}
@@ -213,8 +212,7 @@ func scalarField(layers []agenticrc.Layer, key string, get func(*agenticrc.Confi
 
 // boolField shows value with the innermost layer that sets key, else as a default.
 func boolField(layers []agenticrc.Layer, key string, get func(*agenticrc.Config) *bool, value bool) field {
-	isSet := func(v *bool) bool { return v != nil }
-	path, _ := innermost(layers, get, isSet)
+	path, _ := agenticrc.InnermostLayer(layers, func(rc *agenticrc.Config) bool { return get(rc) != nil })
 	return field{key: key, entries: []entry{{value: strconv.FormatBool(value), source: path}}}
 }
 
@@ -228,16 +226,6 @@ func listField(layers []agenticrc.Layer, key string, get func(*agenticrc.Config)
 	}
 
 	return f
-}
-
-// innermost returns the path of the innermost layer that sets get's value.
-func innermost[T any](layers []agenticrc.Layer, get func(*agenticrc.Config) T, isSet func(T) bool) (string, bool) {
-	for i := len(layers) - 1; i >= 0; i-- {
-		if isSet(get(layers[i].Config)) {
-			return layers[i].Path, true
-		}
-	}
-	return "", false
 }
 
 // writeSection writes s's header, if any, and its fields indented below it.

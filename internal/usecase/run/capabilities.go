@@ -277,10 +277,8 @@ func dindLimitsSet(flags Flags, rc *agenticrc.Config) bool {
 
 // layerSource returns key plus the path of the innermost layer where set holds, or key alone when none does.
 func layerSource(layers []agenticrc.Layer, key string, set func(*agenticrc.Config) bool) string {
-	for i := len(layers) - 1; i >= 0; i-- {
-		if layers[i].Config != nil && set(layers[i].Config) {
-			return fmt.Sprintf("%s in %s", key, layers[i].Path)
-		}
+	if path, ok := agenticrc.InnermostLayer(layers, set); ok {
+		return key + " in " + path
 	}
 	return key
 }

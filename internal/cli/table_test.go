@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -102,6 +103,25 @@ func Test_writeFields(t *testing.T) {
 			// Assert
 			require.NoError(t, err)
 			assert.Equal(t, tc.want, buf.String())
+		})
+	}
+}
+
+func Test_logImages(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		targets []string
+		want    string
+	}{
+		{name: "lists the images", targets: []string{"agentic-claude", "agentic-copilot"}, want: "agentic: building 2 image(s): agentic-claude, agentic-copilot\n"},
+		{name: "prints nothing without images"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			out := iostreamstest.CaptureErr(t, func() { logImages("building", tc.targets, func(s string) string { return s }) })
+
+			// Assert
+			assert.Equal(t, tc.want, out)
 		})
 	}
 }
