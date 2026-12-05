@@ -23,7 +23,6 @@ func Test_Service_prepareProxyTrust(t *testing.T) {
 
 	for _, tc := range []struct {
 		name      string
-		caps      sandbox.Capabilities
 		creds     []credentials.Resolved
 		image     *docker.ImageInfo
 		dryRun    bool
@@ -34,32 +33,27 @@ func Test_Service_prepareProxyTrust(t *testing.T) {
 	}{
 		{
 			name: "nothing when the proxy doesn't decrypt",
-			caps: viaProxy,
 		},
 		{
 			name:      "credentials get a CA and a bundle over the system one",
-			caps:      viaProxy,
 			creds:     creds,
 			wantCA:    true,
 			wantRoots: "test-roots",
 		},
 		{
 			name:   "a dry run reads no roots, as it starts no container",
-			caps:   viaProxy,
 			creds:  creds,
 			dryRun: true,
 			wantCA: true,
 		},
 		{
 			name:    "an image without the trust label is refused",
-			caps:    viaProxy,
 			creds:   creds,
 			image:   &docker.ImageInfo{},
 			wantErr: "agentic update claude",
 		},
 		{
 			name:    "an unreadable system bundle fails the run",
-			caps:    viaProxy,
 			creds:   creds,
 			readErr: errors.New("stub: no bundle"),
 			wantErr: "stub: no bundle",
@@ -68,7 +62,7 @@ func Test_Service_prepareProxyTrust(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			c := newTestRunConfig(t)
-			c.Runtime.Caps = tc.caps
+			c.Runtime.Caps = viaProxy
 			c.Egress.Mode = sandbox.EgressEnforce
 			c.Egress.Credentials = tc.creds
 			c.Image = tc.image
@@ -199,6 +193,20 @@ func Test_newProxyCA(t *testing.T) {
 	// Assert
 	require.NoError(t, err)
 	assert.Equal(t, []string{"api.example.test"}, parseCert(t, ca.CertPEM).PermittedDNSDomains)
+}
+
+func Test_proxyTrustEnv(t *testing.T) {
+	// Act
+	env := proxyTrustEnv()
+
+	// Assert
+	assert.Equal(t, []string{
+		"SSL_CERT_FILE=" + tools.SystemCABundlePath,
+		"CURL_CA_BUNDLE=" + tools.SystemCABundlePath,
+		"GIT_SSL_CAINFO=" + tools.SystemCABundlePath,
+		"REQUESTS_CA_BUNDLE=" + tools.SystemCABundlePath,
+		"NODE_EXTRA_CA_CERTS=" + tools.SystemCABundlePath,
+	}, env)
 }
 
 // parseCert parses the first cert in certPEM.

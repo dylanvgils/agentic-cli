@@ -131,8 +131,7 @@ func (s *Service) build(c runConfig) (sandbox.RunSpec, error) {
 	return newRunSpec(c, mounts, env), nil
 }
 
-// buildWithInstructions wraps build with run id's instructions snapshot and CA bundle mounted in; endRun saves the
-// snapshot back.
+// buildWithInstructions wraps build with run id's instructions snapshot and CA bundle; endRun saves the snapshot back.
 func (s *Service) buildWithInstructions(id sandbox.RunID, c runConfig) (sandbox.RunSpec, error) {
 	instructions, err := s.prepareInstructions(c, id, s.buildInstructions(c))
 	if err != nil {
@@ -180,7 +179,7 @@ func needsMarketplaceSync(toolConfig tools.ToolConfig, rc *agenticrc.Config, too
 	return len(rc.MarketplacesFor(tool)) > 0
 }
 
-// runEnv resolves the tool's env, refusing managed names, checks the credentials against it and adds the marketplace names.
+// runEnv resolves the tool's env, refusing managed names, checks the credentials and adds the trust and marketplace vars.
 func runEnv(c runConfig, mounts mountSet, marketplaceNames []string) ([]string, error) {
 	env := precedence.Env(c.Env, c.RC)
 	if err := validateEnv(env, c.Egress.Mode.Enabled(), c.Dind.Enabled, c.Egress.Integrations); err != nil {
