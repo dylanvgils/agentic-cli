@@ -63,6 +63,16 @@ func (s *Service) Teardown(run sandbox.RunRef) error {
 	return errors.Join(runtimeErr, endRun(run))
 }
 
+// Capabilities returns what the runtime and proxy backend rc picks offer, as a run without flags gets them.
+func (s *Service) Capabilities(rc *agenticrc.Config) (sandbox.Capabilities, error) {
+	choice := chooseRuntime(Flags{}, rc)
+	r, err := s.runner(choice.name, choice.backend)
+	if err != nil {
+		return sandbox.Capabilities{}, err
+	}
+	return r.Capabilities(), nil
+}
+
 // start starts plan's run, watched when watch is set, and builds its RunSpec, refusing one that needs a feature the
 // runner lacks; on an error it ends the run.
 func (s *Service) start(plan *Plan, watch bool) (sandbox.RunRef, sandbox.RunSpec, error) {

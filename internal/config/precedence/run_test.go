@@ -204,3 +204,55 @@ func TestRuntime(t *testing.T) {
 		})
 	}
 }
+
+func TestCheckUpdates(t *testing.T) {
+	on := true
+	off := false
+
+	for _, tc := range []struct {
+		name  string
+		check *bool
+		want  bool
+	}{
+		{name: "unset checks", want: true},
+		{name: "explicit true checks", check: &on, want: true},
+		{name: "explicit false skips", check: &off, want: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			rc := &agenticrc.Config{Run: agenticrc.Run{CheckUpdates: tc.check}}
+
+			// Act
+			result := CheckUpdates(rc)
+
+			// Assert
+			assert.Equal(t, tc.want, result)
+		})
+	}
+}
+
+func TestInstructionsEnabled(t *testing.T) {
+	on := true
+	off := false
+
+	for _, tc := range []struct {
+		name    string
+		enabled *bool
+		want    bool
+	}{
+		{name: "unset defaults to enabled", want: true},
+		{name: "explicit true is enabled", enabled: &on, want: true},
+		{name: "explicit false is disabled", enabled: &off, want: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			rc := &agenticrc.Config{Run: agenticrc.Run{Instructions: agenticrc.Instructions{Enabled: tc.enabled}}}
+
+			// Act
+			result := InstructionsEnabled(rc)
+
+			// Assert
+			assert.Equal(t, tc.want, result)
+		})
+	}
+}

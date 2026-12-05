@@ -7,6 +7,16 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
+// CheckUpdates reports whether rc lets a run check for tool updates; unset means it does.
+func CheckUpdates(rc *agenticrc.Config) bool {
+	return rc.Run.CheckUpdates == nil || *rc.Run.CheckUpdates
+}
+
+// InstructionsEnabled reports whether rc lets a run write the environment instructions; unset means it does.
+func InstructionsEnabled(rc *agenticrc.Config) bool {
+	return rc.Run.Instructions.Enabled == nil || *rc.Run.Instructions.Enabled
+}
+
 // Mounts parses the tool's built-in mounts, --volume flag values, and .agenticrc.toml mounts, in that order; user bind mounts are read-only unless they set rw.
 func Mounts(toolMounts, extra []string, rc *agenticrc.Config, toolHome, containerHome string) ([]sandbox.Mount, error) {
 	var mounts []sandbox.Mount

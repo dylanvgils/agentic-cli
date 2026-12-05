@@ -10,7 +10,11 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc/agenticrctest"
+	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -61,12 +65,14 @@ func Test_printGlobalConfig(t *testing.T) {
 }
 
 func Test_printProjectConfig(t *testing.T) {
+	dockerCaps := (&docker.Client{}).Capabilities()
+
 	t.Run("no layers", func(t *testing.T) {
 		// Arrange
 		buf := iostreamstest.StubOut(t)
 
 		// Act
-		printProjectConfig(nil)
+		printProjectConfig(agenticrc.Project{}, dockerCaps)
 
 		// Assert
 		assert.Equal(t, "Project (.agenticrc.toml)\n  (no .agenticrc.toml files found)\n", buf.String())
@@ -75,10 +81,13 @@ func Test_printProjectConfig(t *testing.T) {
 	t.Run("groups keys under table headers", func(t *testing.T) {
 		// Arrange
 		buf := iostreamstest.StubOut(t)
-		layers := []agenticrc.Layer{{Path: "/project/.agenticrc.toml", Config: &agenticrc.Config{}}}
+		project := agenticrc.Project{
+			Layers: []agenticrc.Layer{{Path: "/project/.agenticrc.toml", Config: &agenticrc.Config{}}},
+			Config: &agenticrc.Config{},
+		}
 
 		// Act
-		printProjectConfig(layers)
+		printProjectConfig(project, dockerCaps)
 
 		// Assert
 		want := `Project (.agenticrc.toml, 1 file)
@@ -110,7 +119,7 @@ func Test_printProjectConfig(t *testing.T) {
   [run.proxy]
     enabled: false  (default)
     mode: enforce  (default)
-    backend: native  (default)
+    backend: agentic  (default)
     allowed_hosts: (none)
     allowed_paths: (none)
     credentials: (none)
@@ -128,13 +137,16 @@ func Test_printProjectConfig(t *testing.T) {
 	t.Run("multi layers name the file count", func(t *testing.T) {
 		// Arrange
 		buf := iostreamstest.StubOut(t)
-		layers := []agenticrc.Layer{
-			{Path: "/home/.agenticrc.toml", Config: &agenticrc.Config{}},
-			{Path: "/project/.agenticrc.toml", Config: &agenticrc.Config{}},
+		project := agenticrc.Project{
+			Layers: []agenticrc.Layer{
+				{Path: "/home/.agenticrc.toml", Config: &agenticrc.Config{}},
+				{Path: "/project/.agenticrc.toml", Config: &agenticrc.Config{}},
+			},
+			Config: &agenticrc.Config{},
 		}
 
 		// Act
-		printProjectConfig(layers)
+		printProjectConfig(project, dockerCaps)
 
 		// Assert
 		assert.Contains(t, buf.String(), "Project (.agenticrc.toml, 2 files)")
@@ -142,46 +154,112 @@ func Test_printProjectConfig(t *testing.T) {
 }
 
 func Test_projectSections(t *testing.T) {
-	t.Run("dind limits inherit tool values unless set", func(t *testing.T) {
+	dockerCaps := (&docker.Client{}).Capabilities()
+	msbCaps := (&microsandbox.Client{}).Capabilities(false)
+	msbAgenticCaps := (&microsandbox.Client{}).Capabilities(true)
+	creds := "[[run.proxy.credentials]]\npreset = \"github\"\nsecret = \"~/.config/test-secret\"\n"
+
+	for _, tc := range []struct {
+		name        string
+		outer       string
+		inner       string
+		caps        sandbox.Capabilities
+		wantEnabled string
+		wantBackend string
+	}{
+		{
+			name:        "docker defaults to agentic-proxy",
+			caps:        dockerCaps,
+			wantEnabled: "false",
+			wantBackend: agenticrc.BackendAgentic,
+		},
+		{
+			name:        "docker ignores a native backend",
+			inner:       "[run.proxy]\nbackend = \"native\"\n",
+			caps:        dockerCaps,
+			wantEnabled: "false",
+			wantBackend: agenticrc.BackendAgentic,
+		},
+		{
+			name:        "docker credentials turn the proxy on",
+			outer:       creds,
+			caps:        dockerCaps,
+			wantEnabled: "true",
+			wantBackend: agenticrc.BackendAgentic,
+		},
+		{
+			name:        "msb native credentials leave the proxy off",
+			outer:       "[run]\nruntime = \"microsandbox\"\n",
+			inner:       creds,
+			caps:        msbCaps,
+			wantEnabled: "false",
+			wantBackend: agenticrc.BackendNative,
+		},
+		{
+			name:        "msb agentic credentials turn the proxy on",
+			outer:       "[run]\nruntime = \"microsandbox\"\n[run.proxy]\nbackend = \"agentic\"\n",
+			inner:       creds,
+			caps:        msbAgenticCaps,
+			wantEnabled: "true",
+			wantBackend: agenticrc.BackendAgentic,
+		},
+		{
+			name:        "monitor mode turns the proxy on",
+			inner:       "[run.proxy]\nmode = \"monitor\"\n",
+			caps:        dockerCaps,
+			wantEnabled: "true",
+			wantBackend: agenticrc.BackendAgentic,
+		},
+		{
+			name:        "limits and versions merge over layers",
+			outer:       "[build]\nbases = [\"java\", \"go\"]\nversions = { java = \"11\", go = \"1.25\" }\n[run]\ncpus = \"8\"\npids_limit = \"100\"\n",
+			inner:       "[build]\nversions = { java = \"17\" }\n[run.dind]\nmemory = \"16g\"\n",
+			caps:        dockerCaps,
+			wantEnabled: "false",
+			wantBackend: agenticrc.BackendAgentic,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			project := loadLayers(t, tc.outer, tc.inner)
+			rc := project.Config
+			limits := precedence.ResourceLimitsFor(sandbox.ResourceLimits{}, rc)
+			dindLimits := precedence.DindResourceLimitsFor(sandbox.ResourceLimits{}, rc, limits)
+			var wantBases []string
+			for _, base := range rc.Build.Bases {
+				wantBases = append(wantBases, base+"@"+rc.Build.Versions[base])
+			}
+
+			// Act
+			sections := projectSections(project.Layers, rc, tc.caps)
+
+			// Assert
+			assert.Equal(t, tc.wantEnabled, shownValues(sections, "run.proxy", "enabled")[0])
+			assert.Equal(t, tc.wantBackend, shownValues(sections, "run.proxy", "backend")[0])
+			assert.Equal(t, []string{precedence.ProxyModeName(rc)}, shownValues(sections, "run.proxy", "mode"))
+			assert.Equal(t, []string{dindLimits.PidsLimit}, shownValues(sections, "run.dind", "pids_limit"))
+			assert.Equal(t, []string{dindLimits.CPUs}, shownValues(sections, "run.dind", "cpus"))
+			assert.Equal(t, []string{dindLimits.Memory}, shownValues(sections, "run.dind", "memory"))
+			assert.Equal(t, wantBases, shownValues(sections, "build", "bases"))
+		})
+	}
+
+	t.Run("sources each value from the innermost layer that sets it", func(t *testing.T) {
 		// Arrange
-		layers := []agenticrc.Layer{{
-			Path: "/project/.agenticrc.toml",
-			Config: &agenticrc.Config{Run: agenticrc.Run{
-				Limits: agenticrc.Limits{CPUs: "8", PidsLimit: "100"},
-				Dind:   agenticrc.Dind{Limits: agenticrc.Limits{Memory: "16g"}},
-			}},
-		}}
+		project := loadLayers(t, "[run]\ncpus = \"8\"\n", "[run.dind]\nmemory = \"16g\"\n")
 
 		// Act
-		sections := projectSections(layers)
+		sections := projectSections(project.Layers, project.Config, dockerCaps)
 
 		// Assert
 		dind := sections[len(sections)-1]
 		assert.Equal(t, "run.dind", dind.header)
 		assert.Equal(t, []field{
 			{key: "enabled", entries: []entry{{value: "false"}}},
-			{key: "pids_limit", entries: []entry{{value: "100"}}},
+			{key: "pids_limit", entries: []entry{{value: sandbox.DefaultLimits.PidsLimit}}},
 			{key: "cpus", entries: []entry{{value: "8"}}},
-			{key: "memory", entries: []entry{{value: "16g", source: "/project/.agenticrc.toml"}}},
+			{key: "memory", entries: []entry{{value: "16g", source: project.Layers[1].Path}}},
 		}, dind.fields)
-	})
-
-	t.Run("bases show the innermost version", func(t *testing.T) {
-		// Arrange
-		layers := []agenticrc.Layer{
-			{Path: "/home/.agenticrc.toml", Config: &agenticrc.Config{Build: agenticrc.Build{Bases: []string{"java", "go"}, Versions: map[string]string{"java": "11"}}}},
-			{Path: "/project/.agenticrc.toml", Config: &agenticrc.Config{Build: agenticrc.Build{Versions: map[string]string{"java": "17"}}}},
-		}
-
-		// Act
-		sections := projectSections(layers)
-
-		// Assert
-		bases := sections[1].fields[0]
-		assert.Equal(t, []entry{
-			{value: "java@17", source: "/home/.agenticrc.toml"},
-			{value: "go", source: "/home/.agenticrc.toml"},
-		}, bases.entries)
 	})
 }
 
@@ -200,7 +278,7 @@ func Test_projectSections_everyKey(t *testing.T) {
 	})
 
 	// Act
-	sections := projectSections(layers)
+	sections := projectSections(layers, &cfg, (&docker.Client{}).Capabilities())
 
 	// Assert
 	var shown []string
@@ -212,37 +290,6 @@ func Test_projectSections_everyKey(t *testing.T) {
 	assert.ElementsMatch(t, want, shown, "every .agenticrc.toml key needs a field in projectSections, or a reason in notShown")
 }
 
-func Test_proxyEnabledDefault(t *testing.T) {
-	for _, tc := range []struct {
-		name  string
-		outer agenticrc.Proxy
-		inner agenticrc.Proxy
-		want  bool
-	}{
-		{name: "off without monitor mode or credentials"},
-		{name: "on when the innermost mode is monitor", outer: agenticrc.Proxy{Mode: agenticrc.ModeEnforce}, inner: agenticrc.Proxy{Mode: agenticrc.ModeMonitor}, want: true},
-		{
-			name:  "on when any layer has credentials",
-			outer: agenticrc.Proxy{Credentials: []agenticrc.Credential{{Preset: "github", Secret: "~/.config/test-secret"}}},
-			want:  true,
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			// Arrange
-			layers := []agenticrc.Layer{
-				{Path: "/.agenticrc.toml", Config: &agenticrc.Config{Run: agenticrc.Run{Proxy: tc.outer}}},
-				{Path: "/project/.agenticrc.toml", Config: &agenticrc.Config{Run: agenticrc.Run{Proxy: tc.inner}}},
-			}
-
-			// Act
-			enabled := proxyEnabledDefault(layers)
-
-			// Assert
-			assert.Equal(t, tc.want, enabled)
-		})
-	}
-}
-
 func Test_scalarField(t *testing.T) {
 	namespace := func(rc *agenticrc.Config) string { return rc.Namespace }
 
@@ -250,17 +297,23 @@ func Test_scalarField(t *testing.T) {
 		name  string
 		outer string
 		inner string
-		def   string
+		value string
 		want  field
 	}{
 		{
-			name:  "innermost layer wins",
+			name:  "innermost layer that sets it is the source",
 			outer: "outer",
 			inner: "inner",
-			def:   "agentic",
+			value: "inner",
 			want:  field{key: "namespace", entries: []entry{{value: "inner", source: "/project/.agenticrc.toml"}}},
 		},
-		{name: "default when no layer sets it", def: "agentic", want: field{key: "namespace", entries: []entry{{value: "agentic"}}}},
+		{
+			name:  "outer layer is the source when the inner one doesn't set it",
+			outer: "outer",
+			value: "outer",
+			want:  field{key: "namespace", entries: []entry{{value: "outer", source: "/home/.agenticrc.toml"}}},
+		},
+		{name: "default when no layer sets it", value: "agentic", want: field{key: "namespace", entries: []entry{{value: "agentic"}}}},
 		{name: "no entry without value or default", want: field{key: "namespace"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -271,7 +324,7 @@ func Test_scalarField(t *testing.T) {
 			}
 
 			// Act
-			f := scalarField(layers, "namespace", namespace, tc.def)
+			f := scalarField(layers, "namespace", namespace, tc.value)
 
 			// Assert
 			assert.Equal(t, tc.want, f)
@@ -286,10 +339,11 @@ func Test_boolField(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		layers []agenticrc.Layer
+		value  bool
 		want   field
 	}{
 		{
-			name: "innermost layer that sets it wins",
+			name: "innermost layer that sets it is the source",
 			layers: []agenticrc.Layer{
 				{Path: "/home/.agenticrc.toml", Config: &agenticrc.Config{Run: agenticrc.Run{Proxy: agenticrc.Proxy{Enabled: &on}}}},
 				{Path: "/project/.agenticrc.toml", Config: &agenticrc.Config{Run: agenticrc.Run{Proxy: agenticrc.Proxy{Enabled: &off}}}},
@@ -299,12 +353,13 @@ func Test_boolField(t *testing.T) {
 		{
 			name:   "default when no layer sets it",
 			layers: []agenticrc.Layer{{Path: "/project/.agenticrc.toml", Config: &agenticrc.Config{}}},
+			value:  true,
 			want:   field{key: "enabled", entries: []entry{{value: "true"}}},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			f := boolField(tc.layers, "enabled", enabled, true)
+			f := boolField(tc.layers, "enabled", enabled, tc.value)
 
 			// Assert
 			assert.Equal(t, tc.want, f)
@@ -619,4 +674,33 @@ func documentedKeys(doc string) []string {
 	// A list of tables is both a row of its parent and its own heading
 	slices.Sort(keys)
 	return slices.Compact(keys)
+}
+
+// loadLayers loads an outer and an inner .agenticrc.toml layer from temp dirs, as agentic config does.
+func loadLayers(t *testing.T, outer, inner string) agenticrc.Project {
+	t.Helper()
+	outerDir := t.TempDir()
+	innerDir := filepath.Join(outerDir, "project")
+	require.NoError(t, os.Mkdir(innerDir, 0o755))
+	writeRC(t, outerDir, "root = true\n"+outer)
+	writeRC(t, innerDir, inner)
+
+	project, err := agenticrc.Load(innerDir)
+	require.NoError(t, err)
+	return project
+}
+
+// shownValues returns the values sections show for key under header.
+func shownValues(sections []section, header, key string) []string {
+	var values []string
+	for _, s := range sections {
+		for _, f := range s.fields {
+			if s.header == header && f.key == key {
+				for _, e := range f.entries {
+					values = append(values, e.value)
+				}
+			}
+		}
+	}
+	return values
 }
