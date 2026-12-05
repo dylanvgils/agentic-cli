@@ -188,19 +188,27 @@ func TestClient_ReadImageFile(t *testing.T) {
 			}
 			require.NoError(t, err)
 			assert.Equal(t, tc.want, got)
-			wantArgs := append([]string{"run"}, hardenedRunArgs(platform.HostUser())...)
-			wantArgs = append(wantArgs,
-				"--pull=never",
-				"--network=none",
-				"--entrypoint=head",
-				"agentic-claude",
-				"-c",
-				"4194305",
-				"/etc/test.crt",
-			)
-			assert.Equal(t, wantArgs, gotArgs)
+			assert.Equal(t, readImageFileArgs("agentic-claude", "/etc/test.crt"), gotArgs)
 		})
 	}
+}
+
+func Test_readImageFileArgs(t *testing.T) {
+	// Act
+	args := readImageFileArgs("agentic-claude", "/etc/test.crt")
+
+	// Assert
+	want := hardenedRunArgs(platform.HostUser())
+	want = append(want,
+		"--pull=never",
+		"--network=none",
+		"--entrypoint=head",
+		"agentic-claude",
+		"-c",
+		"4194305",
+		"/etc/test.crt",
+	)
+	assert.Equal(t, want, args)
 }
 
 func Test_extractShortID(t *testing.T) {

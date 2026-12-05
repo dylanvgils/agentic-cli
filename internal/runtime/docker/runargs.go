@@ -30,8 +30,11 @@ func buildRunArgs(rs toolRun, sidecarArgs, owner []string) ([]string, error) {
 // buildBaseArgs builds the mandatory security and resource-limit args for running the container with minimal permissions.
 func buildBaseArgs(rs toolRun, owner []string) []string {
 	args := []string{
-		// Run container read-only, remove when done
-		"run", rmFlag, readOnlyFlag,
+		"run",
+		// Remove when done
+		rmFlag,
+		// Read-only root filesystem
+		readOnlyFlag,
 		// Identify the container in `docker ps`/logs; randomized per run
 		arg("name", rs.container),
 		label(sandbox.LabelProject, sandbox.LabelProjectVal),
@@ -92,10 +95,11 @@ func buildPortArgs(rs sandbox.RunSpec) []string {
 	return args
 }
 
-// hardenedRunArgs returns the `docker run` flags a throwaway helper container gets.
+// hardenedRunArgs returns `docker run` with the flags a throwaway helper container gets.
 func hardenedRunArgs(user platform.User) []string {
 	limits := sandbox.DefaultLimits
 	return []string{
+		"run",
 		// Removed on exit
 		rmFlag,
 		// No writes to the image's filesystem

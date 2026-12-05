@@ -118,16 +118,7 @@ func (c *Client) SaveImage(image string, w io.Writer) error {
 // ReadImageFile returns the file at path in the local image, up to maxImageFileSize, read by a hardened container.
 func (c *Client) ReadImageFile(image, path string) ([]byte, error) {
 	var out bytes.Buffer
-	args := append([]string{"run"}, hardenedRunArgs(platform.HostUser())...)
-	args = append(args,
-		arg("pull", "never"),
-		arg("network", "none"),
-		arg("entrypoint", "head"),
-		image,
-		"-c",
-		strconv.Itoa(maxImageFileSize+1),
-		path,
-	)
+	args := readImageFileArgs(image, path)
 	if err := c.stream(&out, args...); err != nil {
 		return nil, fmt.Errorf("read %s from %s: %w", path, image, err)
 	}
@@ -161,6 +152,20 @@ func BuiltTools(images []*ImageInfo) map[string]bool {
 		built[img.Tool] = true
 	}
 	return built
+}
+
+// readImageFileArgs runs head on path in a network-less, local-only container, one byte past the cap to spot a larger file.
+func readImageFileArgs(image, path string) []string {
+	args := hardenedRunArgs(platform.HostUser())
+	return append(args,
+		arg("pull", "never"),
+		arg("network", "none"),
+		arg("entrypoint", "head"),
+		image,
+		"-c",
+		strconv.Itoa(maxImageFileSize+1),
+		path,
+	)
 }
 
 // resolveToolName determines the tool name and namespace for an image, preferring labels over parsing the image name.

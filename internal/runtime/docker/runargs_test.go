@@ -192,6 +192,7 @@ func Test_hardenedRunArgs(t *testing.T) {
 
 	// Assert
 	assert.Equal(t, []string{
+		"run",
 		"--rm",
 		"--read-only",
 		"--label=" + sandbox.LabelProject + "=" + sandbox.LabelProjectVal,
