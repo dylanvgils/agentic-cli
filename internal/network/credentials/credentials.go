@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
 	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore"
 	"github.com/dylanvgils/agentic-cli/internal/network/proxy"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -35,8 +36,8 @@ type Resolved struct {
 
 // Secret is a secret read from its source.
 type Secret struct {
-	// Value is the trimmed secret; never log or print it
-	Value string
+	// Value is the trimmed secret
+	Value redact.String
 	// Notice warns about the secret, e.g. its expiry; empty when none
 	Notice string
 	// Source describes where the secret came from, for display
@@ -242,7 +243,7 @@ func (res resolver) readSecret(spec string) (Secret, error) {
 	}
 
 	return Secret{
-		Value:  string(value),
+		Value:  redact.String(value),
 		Notice: notice,
 		Source: source.String(),
 		Path:   sourcePath(source),

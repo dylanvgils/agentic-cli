@@ -11,6 +11,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
+	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
 	"github.com/dylanvgils/agentic-cli/internal/network/proxy"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
@@ -384,7 +385,7 @@ func Test_proxyHandle_boot(t *testing.T) {
 		require.NoError(t, json.Unmarshal(files[proxyCredentialsSubdir+"/"+proxyCredentialsFile].content, &loaded))
 		assert.Equal(t, handle.credentials, loaded)
 		require.Len(t, loaded, 1)
-		assert.Equal(t, "test-secret", loaded[0].Secret)
+		assert.Equal(t, redact.String("test-secret"), loaded[0].Secret)
 
 		assert.Equal(t, testProxyCA.CertPEM, files[proxyCredentialsSubdir+"/"+proxy.CACertFile].content, "the tool must trust the CA the proxy got")
 		assert.Equal(t, testProxyCA.KeyPEM, files[proxyCredentialsSubdir+"/"+proxy.CAKeyFile].content)

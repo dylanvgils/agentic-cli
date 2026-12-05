@@ -1,9 +1,13 @@
 package credentials
 
 import (
+	"bytes"
+	"fmt"
+	"log/slog"
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
 	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
@@ -107,7 +111,7 @@ func TestResolve(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		require.Len(t, resolved, 1)
-		assert.Equal(t, "test-secret", resolved[0].Value)
+		assert.Equal(t, redact.String("test-secret"), resolved[0].Value)
 		assert.Equal(t, "store:github", resolved[0].Source)
 		assert.Empty(t, resolved[0].Path)
 		assert.Equal(t, "secret github expired on 2020-01-01; replace it with: agentic secret set github", resolved[0].Notice)
@@ -382,4 +386,51 @@ func Test_sourcePath(t *testing.T) {
 
 	// Assert
 	assert.Equal(t, "/secrets/example", path)
+}
+
+func TestResolved_redactsSecret(t *testing.T) {
+	resolved := Resolved{
+		Hosts:  []string{"api.example.test"},
+		Secret: Secret{Value: "test-secret", Source: "store:example"},
+	}
+
+	for _, tc := range []struct {
+		name  string
+		print func() string
+	}{
+		{
+			name:  "plus v",
+			print: func() string { return fmt.Sprintf("%+v", resolved) },
+		},
+		{
+			name:  "go syntax",
+			print: func() string { return fmt.Sprintf("%#v", resolved) },
+		},
+		{
+			name: "slog attr",
+			print: func() string {
+				var buf bytes.Buffer
+				slog.New(slog.NewTextHandler(&buf, nil)).Info("credential", "credential", resolved)
+				return buf.String()
+			},
+		},
+		{
+			name: "slog json attr",
+			print: func() string {
+				var buf bytes.Buffer
+				slog.New(slog.NewJSONHandler(&buf, nil)).Info("credential", "credential", resolved)
+				return buf.String()
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			out := tc.print()
+
+			// Assert
+			assert.NotContains(t, out, "test-secret")
+			assert.Contains(t, out, "[redacted]")
+			assert.Contains(t, out, "store:example")
+		})
+	}
 }

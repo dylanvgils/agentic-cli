@@ -37,7 +37,7 @@ func substitute(header http.Header, cred Credential) {
 
 		values := header[canonical]
 		for i, value := range values {
-			values[i] = substituteValue(value, cred.Placeholder, cred.Secret)
+			values[i] = substituteValue(value, cred.Placeholder, cred.Secret.Reveal())
 		}
 	}
 }
@@ -62,21 +62,21 @@ func newScrubber(header http.Header, cred Credential) *strings.Replacer {
 	var pairs []string
 	for _, name := range cred.Headers {
 		for _, value := range header.Values(name) {
-			sent, ok := basicCredential(substituteValue(value, cred.Placeholder, cred.Secret))
+			sent, ok := basicCredential(substituteValue(value, cred.Placeholder, cred.Secret.Reveal()))
 			original, _ := basicCredential(value)
 			if ok && sent != original {
 				pairs = append(pairs, sent, original)
 			}
 		}
 	}
-	return strings.NewReplacer(append(pairs, cred.Secret, cred.Placeholder)...)
+	return strings.NewReplacer(append(pairs, cred.Secret.Reveal(), cred.Placeholder)...)
 }
 
 // hasPlaceholder reports whether any of cred's headers in header carries its placeholder, plain or Basic-encoded.
 func hasPlaceholder(header http.Header, cred Credential) bool {
 	for _, name := range cred.Headers {
 		for _, value := range header.Values(name) {
-			if substituteValue(value, cred.Placeholder, cred.Secret) != value {
+			if substituteValue(value, cred.Placeholder, cred.Secret.Reveal()) != value {
 				return true
 			}
 		}
