@@ -49,14 +49,9 @@ func (p PublishedPort) String() string {
 
 // ListRunning returns the running VMs agentic started.
 func (c *Client) ListRunning() ([]*Sandbox, error) {
-	out, err := c.runner.Run("ls", arg("running"), arg("label", projectLabel), arg("format", "json"))
+	results, err := c.listVMs(projectLabel)
 	if err != nil {
 		return nil, fmt.Errorf("list msb sandboxes: %w", err)
-	}
-
-	var results []sandboxListResult
-	if err := json.Unmarshal([]byte(out), &results); err != nil {
-		return nil, fmt.Errorf("parse msb sandbox list: %w", err)
 	}
 
 	sandboxes := make([]*Sandbox, len(results))
@@ -88,4 +83,23 @@ func (c *Client) Ports(name string) ([]PublishedPort, error) {
 		return nil, fmt.Errorf("parse msb sandbox %s: %w", name, err)
 	}
 	return result.ActiveConfig.Network.Ports, nil
+}
+
+// listVMs returns the running VMs labelled label; blank output lists none.
+func (c *Client) listVMs(label string) ([]sandboxListResult, error) {
+	out, err := c.runner.Run(
+		"ls",
+		arg("running"),
+		arg("label", label),
+		arg("format", "json"),
+	)
+	if err != nil || strings.TrimSpace(out) == "" {
+		return nil, err
+	}
+
+	var vms []sandboxListResult
+	if err := json.Unmarshal([]byte(out), &vms); err != nil {
+		return nil, fmt.Errorf("parse msb sandbox list: %w", err)
+	}
+	return vms, nil
 }

@@ -76,7 +76,9 @@ func (c *Client) run(rs sandbox.RunSpec, route *ProxyRoute) error {
 	}
 	defer removeRunFile(envConf)
 
-	credArgs, secretConf, err := credentialArgs(rs, route)
+	credArgs, secretConf, err := credentialArgs(rs, route, func(placeholders map[string]string) (string, error) {
+		return writeSecretConf(rs.RunID, rs.Credentials, placeholders)
+	})
 	if err != nil {
 		return err
 	}
@@ -123,7 +125,9 @@ func dryRun(rs sandbox.RunSpec, route *ProxyRoute) error {
 		envArgs = append(envArgs, arg("runtime-conf", dryRunEnvConfPlaceholder))
 	}
 
-	credArgs, err := dryRunCredentialArgs(rs, route)
+	credArgs, _, err := credentialArgs(rs, route, func(map[string]string) (string, error) {
+		return dryRunSecretConfPlaceholder, nil
+	})
 	if err != nil {
 		return err
 	}
@@ -237,9 +241,9 @@ func buildPortArgs(rs sandbox.RunSpec) []string {
 	return args
 }
 
-// credentialArgs returns rs's credential flags and the --secret-conf file it wrote, if any, for the caller to remove;
-// none through route, as the proxy injects them.
-func credentialArgs(rs sandbox.RunSpec, route *ProxyRoute) (args []string, confPath string, err error) {
+// credentialArgs returns rs's credential flags and the --secret-conf file writeConf gave for its placeholders; none
+// through route, as the proxy injects them.
+func credentialArgs(rs sandbox.RunSpec, route *ProxyRoute, writeConf func(placeholders map[string]string) (string, error)) (args []string, confPath string, err error) {
 	if route != nil || len(rs.Credentials) == 0 {
 		return nil, "", nil
 	}
@@ -248,24 +252,11 @@ func credentialArgs(rs sandbox.RunSpec, route *ProxyRoute) (args []string, confP
 	if err != nil {
 		return nil, "", err
 	}
-	confPath, err = writeSecretConf(rs.RunID, rs.Credentials, placeholders)
+	confPath, err = writeConf(placeholders)
 	if err != nil {
 		return nil, "", err
 	}
 	return buildCredentialArgs(rs, placeholders, confPath), confPath, nil
-}
-
-// dryRunCredentialArgs returns credentialArgs' flags with a stand-in for the secret file, writing none.
-func dryRunCredentialArgs(rs sandbox.RunSpec, route *ProxyRoute) ([]string, error) {
-	if route != nil || len(rs.Credentials) == 0 {
-		return nil, nil
-	}
-
-	placeholders, err := newPlaceholders(rs.Credentials)
-	if err != nil {
-		return nil, err
-	}
-	return buildCredentialArgs(rs, placeholders, dryRunSecretConfPlaceholder), nil
 }
 
 // buildCredentialArgs returns the --secret-conf flag plus --env flags giving each alias its credential's placeholder
