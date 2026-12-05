@@ -25,16 +25,18 @@ var copilotAllowedHosts = []string{
 	"docs.github.com",    // Copilot CLI docs
 }
 
-// copilotEphemeralDirs adds a cache dir to /tmp, as Copilot unpacks its runtime there.
-var copilotEphemeralDirs = []sandbox.EphemeralDir{
-	tmpEphemeralDir,
-	{Path: "$CONTAINER_HOME/.cache", Size: "1g"},
+func copilotEphemeralDirs() []sandbox.EphemeralDir {
+	return []sandbox.EphemeralDir{
+		tmpEphemeralDir,
+		{Path: "$CONTAINER_HOME/.cache", Size: "1g"},
+	}
 }
 
-// copilotMounts are Copilot CLI's baseline volume mounts.
-var copilotMounts = []string{
-	sandbox.VolumeMount("$PWD", sandbox.WorkspaceContainerPath),
-	sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, toolCopilot), "$CONTAINER_HOME/.copilot"),
+func copilotMounts() []string {
+	return []string{
+		sandbox.VolumeMount("$PWD", sandbox.WorkspaceContainerPath),
+		sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, toolCopilot), "$CONTAINER_HOME/.copilot"),
+	}
 }
 
 func copilotStage(prevStage string, img ImageInfo) df.Stage {

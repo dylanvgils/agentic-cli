@@ -200,7 +200,7 @@ func (s *Service) resolveRun(req Request, rc *agenticrc.Config, choice runtimeCh
 		containerHome = image.ContainerHome
 	}
 
-	mounts, err := precedence.Mounts(req.Tool.Runtime.Mounts, flags.Volumes, rc, flags.ToolHome, containerHome)
+	mounts, err := precedence.Mounts(req.Tool.Runtime.Mounts(), flags.Volumes, rc, flags.ToolHome, containerHome)
 	if err != nil {
 		return runConfig{}, err
 	}

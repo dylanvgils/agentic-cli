@@ -27,7 +27,7 @@ var Configs = map[string]ToolConfig{
 		Runtime: RuntimeConfig{
 			Setup:                     setupClaude,
 			Mounts:                    claudeMounts,
-			EphemeralDirs:             []sandbox.EphemeralDir{tmpEphemeralDir},
+			EphemeralDirs:             claudeEphemeralDirs,
 			AllowedHosts:              claudeAllowedHosts,
 			WebSearchTool:             "WebSearch",
 			MarketplaceMount:          marketplaceMount,
@@ -58,7 +58,7 @@ var Configs = map[string]ToolConfig{
 		Runtime: RuntimeConfig{
 			Setup:                     setupOpencode,
 			Mounts:                    opencodeMounts,
-			EphemeralDirs:             []sandbox.EphemeralDir{tmpEphemeralDir},
+			EphemeralDirs:             opencodeEphemeralDirs,
 			AllowedHosts:              opencodeAllowedHosts,
 			InstructionsFile:          opencodeInstructionsFile,
 			InstructionsContainerPath: opencodeInstructionsContainerPath,
@@ -83,9 +83,9 @@ type BuildConfig struct {
 type RuntimeConfig struct {
 	Setup func(toolHome string) error
 	// Mounts is the tool's baseline volume mounts; user-configured mounts are merged on top.
-	Mounts []string
+	Mounts func() []string
 	// EphemeralDirs are the dirs the tool writes outside its mounts; it needs at least /tmp.
-	EphemeralDirs []sandbox.EphemeralDir
+	EphemeralDirs func() []sandbox.EphemeralDir
 	// AllowedHosts is the tool's baseline egress allowlist; user-configured hosts are merged on top.
 	AllowedHosts []string
 	// WebSearchTool names the tool's built-in web search when it runs on the model provider's side, past the allowlist; empty if none.

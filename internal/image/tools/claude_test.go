@@ -5,9 +5,30 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func TestClaudeEphemeralDirs_returnsExpected(t *testing.T) {
+	// Act
+	dirs := claudeEphemeralDirs()
+
+	// Assert
+	assert.Equal(t, []sandbox.EphemeralDir{{Path: "/tmp", Size: "1g"}}, dirs)
+}
+
+func TestClaudeMounts_returnsExpected(t *testing.T) {
+	// Act
+	mounts := claudeMounts()
+
+	// Assert
+	assert.Equal(t, []string{
+		"$PWD:/workspace",
+		"$TOOL_HOME/tools/claude/data:$CONTAINER_HOME/.claude",
+		"$TOOL_HOME/tools/claude/.claude.json:$CONTAINER_HOME/.claude.json",
+	}, mounts)
+}
 
 func TestSetupClaude(t *testing.T) {
 	t.Run("creates data dir and default JSON", func(t *testing.T) {

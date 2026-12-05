@@ -26,11 +26,18 @@ var claudeAllowedHosts = []string{
 	".claude.com",    // OAuth/login flow and Claude Code docs (code.claude.com)
 }
 
-// claudeMounts are Claude Code's baseline volume mounts.
-var claudeMounts = []string{
-	sandbox.VolumeMount("$PWD", sandbox.WorkspaceContainerPath),
-	sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, toolClaude, "data"), "$CONTAINER_HOME/.claude"),
-	sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, toolClaude, ".claude.json"), "$CONTAINER_HOME/.claude.json"),
+func claudeEphemeralDirs() []sandbox.EphemeralDir {
+	return []sandbox.EphemeralDir{
+		tmpEphemeralDir,
+	}
+}
+
+func claudeMounts() []string {
+	return []string{
+		sandbox.VolumeMount("$PWD", sandbox.WorkspaceContainerPath),
+		sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, toolClaude, "data"), "$CONTAINER_HOME/.claude"),
+		sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, toolClaude, ".claude.json"), "$CONTAINER_HOME/.claude.json"),
+	}
 }
 
 func claudeStage(prevStage string, img ImageInfo) df.Stage {

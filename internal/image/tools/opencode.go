@@ -23,17 +23,22 @@ var opencodeAllowedHosts = []string{
 	"opencode.ai", // OpenCode auth, update checks and docs
 }
 
-// opencodeStateDirs maps each dir OpenCode keeps under the tools dir to where it reads it in the container.
-var opencodeStateDirs = []struct{ host, container string }{
-	{"data", "$CONTAINER_HOME/.opencode"},
-	{"share", "$CONTAINER_HOME/.local/share/opencode"},
-	{"state", "$CONTAINER_HOME/.local/state/opencode"},
-	{"cache", "$CONTAINER_HOME/.cache/opencode"},
-	{"config", "$CONTAINER_HOME/.config/opencode"},
+func opencodeEphemeralDirs() []sandbox.EphemeralDir {
+	return []sandbox.EphemeralDir{
+		tmpEphemeralDir,
+	}
 }
 
-// opencodeMounts are OpenCode's baseline volume mounts: the workspace and its state dirs.
-var opencodeMounts = opencodeStateMounts()
+func opencodeMounts() []string {
+	return []string{
+		sandbox.VolumeMount("$PWD", sandbox.WorkspaceContainerPath),
+		sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, toolOpencode, "data"), "$CONTAINER_HOME/.opencode"),
+		sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, toolOpencode, "share"), "$CONTAINER_HOME/.local/share/opencode"),
+		sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, toolOpencode, "state"), "$CONTAINER_HOME/.local/state/opencode"),
+		sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, toolOpencode, "cache"), "$CONTAINER_HOME/.cache/opencode"),
+		sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, toolOpencode, "config"), "$CONTAINER_HOME/.config/opencode"),
+	}
+}
 
 func opencodeStage(prevStage string, img ImageInfo) df.Stage {
 	return df.NewStage(df.From{Image: prevStage, As: toolStage}).
@@ -67,19 +72,10 @@ func opencodeLatestVersion() (string, error) {
 }
 
 func setupOpencode(toolHome string) error {
-	for _, dir := range opencodeStateDirs {
-		if err := hostfs.Data.MkdirAll(filepath.Join(toolHome, ToolsDirName, toolOpencode, dir.host)); err != nil {
+	for _, sub := range []string{"data", "share", "state", "cache", "config"} {
+		if err := hostfs.Data.MkdirAll(filepath.Join(toolHome, ToolsDirName, toolOpencode, sub)); err != nil {
 			return err
 		}
 	}
 	return nil
-}
-
-// opencodeStateMounts returns the workspace mount and a mount per state dir.
-func opencodeStateMounts() []string {
-	mounts := []string{sandbox.VolumeMount("$PWD", sandbox.WorkspaceContainerPath)}
-	for _, dir := range opencodeStateDirs {
-		mounts = append(mounts, sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, toolOpencode, dir.host), dir.container))
-	}
-	return mounts
 }
