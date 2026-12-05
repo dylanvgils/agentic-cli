@@ -9,6 +9,8 @@ import (
 	"net/textproto"
 	"slices"
 	"strings"
+
+	"github.com/dylanvgils/agentic-cli/internal/infra/hostname"
 )
 
 // hopHeaders are per-connection (RFC 9110 7.6.1), so the proxy never forwards them.
@@ -64,7 +66,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // handleConnect checks a CONNECT and intercepts or tunnels it.
 func (s *Server) handleConnect(w http.ResponseWriter, r *http.Request) {
 	host, port := splitHostPort(r.Host)
-	host = normalizeHost(host)
+	host = hostname.Normalize(host)
 
 	entry, forward := s.verdict(ProtocolHTTPS, host, port)
 	if !forward {
@@ -87,7 +89,7 @@ func (s *Server) handleConnect(w http.ResponseWriter, r *http.Request) {
 // handleHTTP checks a plain HTTP request and forwards it.
 func (s *Server) handleHTTP(w http.ResponseWriter, r *http.Request) {
 	host, port := splitHostPort(r.Host)
-	host = normalizeHost(host)
+	host = hostname.Normalize(host)
 	if port == "" {
 		port = defaultPort(r.URL.Scheme)
 	}
@@ -144,7 +146,8 @@ func (s *Server) upstreamContext(r *http.Request, host string) context.Context {
 	return withPrivateOK(r.Context(), s.allow.exactMatch(host))
 }
 
-// decrypt reports whether to terminate host's tunnel, with its credential if it has one.
+// decrypt reports whether to terminate host's tunnel, with its credential if it has one: exactly the DecryptedHosts
+// of the injector's credentials and the allowlist's rules, on the intercepted port.
 func (s *Server) decrypt(host, port string) (Credential, bool) {
 	if cred, ok := s.inject.credentialFor(host, port); ok {
 		return cred, true

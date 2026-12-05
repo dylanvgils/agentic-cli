@@ -112,7 +112,12 @@ func proxyCredentials(creds []sandbox.Credential) ([]proxy.Credential, []string,
 			return nil, nil, err
 		}
 
-		proxyCreds = append(proxyCreds, proxy.Credential{Hosts: cred.Hosts, Headers: cred.Headers, Placeholder: placeholder, Secret: cred.Secret})
+		proxyCreds = append(proxyCreds, proxy.Credential{
+			Hosts:       cred.Hosts,
+			Headers:     cred.Headers,
+			Placeholder: placeholder,
+			Secret:      cred.Secret,
+		})
 		env = append(env, credentialEnv(cred, placeholder)...)
 	}
 

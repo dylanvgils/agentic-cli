@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/dylanvgils/agentic-cli/internal/infra/hostname"
 	"github.com/dylanvgils/agentic-cli/internal/infra/pathpattern"
 )
 
@@ -38,16 +39,19 @@ func LoadRules(value string) ([]Rule, error) {
 	return rules, nil
 }
 
+// DecryptedHosts returns the hosts the Server decrypts: creds' hosts, then those of rules with paths, normalized and
+// without duplicates.
+func DecryptedHosts(creds []Credential, rules []Rule) []string {
+	var hosts []string
+	for _, cred := range creds {
+		hosts = append(hosts, cred.Hosts...)
+	}
+	return hostname.NormalizeAll(slices.Concat(hosts, pathRuleHosts(rules)))
+}
+
 // PathHosts returns the host of every rule with paths, normalized and without duplicates.
 func PathHosts(rules []Rule) []string {
-	var hosts []string
-	for _, rule := range rules {
-		host := normalizeHost(rule.Host)
-		if len(rule.Paths) > 0 && !slices.Contains(hosts, host) {
-			hosts = append(hosts, host)
-		}
-	}
-	return hosts
+	return hostname.NormalizeAll(pathRuleHosts(rules))
 }
 
 // ValidateRules requires a rule with paths to have an exact hostname or IP and a non-empty list of valid patterns.
@@ -60,7 +64,7 @@ func ValidateRules(rules []Rule) error {
 			return fmt.Errorf("host %s: paths must not be empty", rule.Host)
 		}
 
-		if !validHost(normalizeHost(rule.Host)) {
+		if !validHost(hostname.Normalize(rule.Host)) {
 			return fmt.Errorf("invalid host %q: a host with paths must be an exact hostname or IP, without wildcards", rule.Host)
 		}
 		for _, pattern := range rule.Paths {
@@ -70,4 +74,15 @@ func ValidateRules(rules []Rule) error {
 		}
 	}
 	return nil
+}
+
+// pathRuleHosts returns the host of every rule with paths, as written.
+func pathRuleHosts(rules []Rule) []string {
+	var hosts []string
+	for _, rule := range rules {
+		if len(rule.Paths) > 0 {
+			hosts = append(hosts, rule.Host)
+		}
+	}
+	return hosts
 }

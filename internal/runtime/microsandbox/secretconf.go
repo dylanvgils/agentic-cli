@@ -7,7 +7,7 @@ import (
 	"strings"
 	"text/template"
 
-	"github.com/dylanvgils/agentic-cli/internal/network/proxy"
+	"github.com/dylanvgils/agentic-cli/internal/infra/hostname"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -63,11 +63,10 @@ func writeSecretConf(id sandbox.RunID, creds []sandbox.Credential, placeholders 
 func secretEntries(creds []sandbox.Credential, placeholders map[string]string) []secretEntry {
 	entries := make([]secretEntry, 0, len(creds))
 	for _, cred := range creds {
-		hostsOnly := []proxy.Credential{{Hosts: cred.Hosts}}
 		entries = append(entries, secretEntry{
 			Name:        cred.Name,
 			Placeholder: placeholders[cred.Name],
-			Hosts:       proxy.CredentialHosts(hostsOnly),
+			Hosts:       hostname.NormalizeAll(cred.Hosts),
 			Headers:     cred.Headers,
 		})
 	}

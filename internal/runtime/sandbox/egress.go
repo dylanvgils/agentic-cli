@@ -3,6 +3,8 @@ package sandbox
 import (
 	"fmt"
 	"slices"
+
+	"github.com/dylanvgils/agentic-cli/internal/infra/hostname"
 )
 
 // Egress modes; EgressOff is the zero value, so a RunSpec without one leaves egress unfiltered.
@@ -58,6 +60,21 @@ func (ca ProxyCA) GoString() string {
 // HasPathRules reports whether any rule allows only some paths.
 func (p EgressPolicy) HasPathRules() bool {
 	return slices.ContainsFunc(p.Rules, func(r AllowRule) bool { return len(r.Paths) > 0 })
+}
+
+// DecryptedHosts returns the hosts the proxy decrypts: creds' hosts, then those of rules with paths, normalized and
+// without duplicates; the proxy CA is scoped to them.
+func DecryptedHosts(creds []Credential, rules []AllowRule) []string {
+	var hosts []string
+	for _, cred := range creds {
+		hosts = append(hosts, cred.Hosts...)
+	}
+	for _, rule := range rules {
+		if len(rule.Paths) > 0 {
+			hosts = append(hosts, rule.Host)
+		}
+	}
+	return hostname.NormalizeAll(hosts)
 }
 
 // WholeHosts returns the hosts of the rules that allow every path.

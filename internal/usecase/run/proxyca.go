@@ -2,11 +2,9 @@ package run
 
 import (
 	"fmt"
-	"slices"
 
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/network/certs"
-	"github.com/dylanvgils/agentic-cli/internal/network/proxy"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -75,7 +73,7 @@ func proxyDecrypts(c runConfig) bool {
 
 // newProxyCA issues a CA scoped to the hosts the proxy decrypts.
 func newProxyCA(creds []sandbox.Credential, rules []sandbox.AllowRule) (*sandbox.ProxyCA, error) {
-	ca, err := certs.NewScopedCA(proxyCAName, decryptedHosts(creds, rules))
+	ca, err := certs.NewScopedCA(proxyCAName, sandbox.DecryptedHosts(creds, rules))
 	if err != nil {
 		return nil, err
 	}
@@ -87,38 +85,6 @@ func newProxyCA(creds []sandbox.Credential, rules []sandbox.AllowRule) (*sandbox
 		CertPEM: ca.CertPEM(),
 		KeyPEM:  keyPEM,
 	}, nil
-}
-
-// decryptedHosts returns the credential and path rule hosts, normalized, without duplicates.
-func decryptedHosts(creds []sandbox.Credential, rules []sandbox.AllowRule) []string {
-	hosts := credentialHosts(creds)
-	for _, host := range pathHosts(rules) {
-		if !slices.Contains(hosts, host) {
-			hosts = append(hosts, host)
-		}
-	}
-	return hosts
-}
-
-// credentialHosts returns creds' hosts, normalized, without duplicates.
-func credentialHosts(creds []sandbox.Credential) []string {
-	converted := make([]proxy.Credential, 0, len(creds))
-	for _, cred := range creds {
-		converted = append(converted, proxy.Credential{Hosts: cred.Hosts})
-	}
-	return proxy.CredentialHosts(converted)
-}
-
-// pathHosts returns the hosts of rules with paths, normalized, without duplicates.
-func pathHosts(rules []sandbox.AllowRule) []string {
-	converted := make([]proxy.Rule, 0, len(rules))
-	for _, rule := range rules {
-		converted = append(converted, proxy.Rule{
-			Host:  rule.Host,
-			Paths: rule.Paths,
-		})
-	}
-	return proxy.PathHosts(converted)
 }
 
 // caBundle returns roots with caPEM appended.
