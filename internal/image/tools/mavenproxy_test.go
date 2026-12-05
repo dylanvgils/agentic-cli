@@ -56,7 +56,7 @@ func Test_mavenSettingsBlock(t *testing.T) {
 
 	t.Run("renders the port and puts the settings before the user's args", func(t *testing.T) {
 		// Act
-		out, _ := runScript(t, "mavensettings.sh", vars, probe, sandbox.MavenProxyPortEnv+"=3128", "MAVEN_ARGS=-Dtest=1")
+		out, _ := runScript(t, "mavensettings.sh", vars, "", probe, sandbox.MavenProxyPortEnv+"=3128", "MAVEN_ARGS=-Dtest=1")
 
 		// Assert
 		assert.Equal(t, "MAVEN_ARGS=--global-settings "+vars.Settings+" -Dtest=1\n", out)
@@ -68,7 +68,7 @@ func Test_mavenSettingsBlock(t *testing.T) {
 		resetFiles(t, vars.Settings)
 
 		// Act
-		out, _ := runScript(t, "mavensettings.sh", vars, probe)
+		out, _ := runScript(t, "mavensettings.sh", vars, "", probe)
 
 		// Assert
 		assert.Equal(t, "MAVEN_ARGS=\n", out)
