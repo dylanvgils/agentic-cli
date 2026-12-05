@@ -35,7 +35,7 @@ flowchart LR
 
 | Layer | What it stops | What it doesn't stop |
 | --- | --- | --- |
-| **Tool container**: read-only root, all capabilities dropped, `no-new-privileges`, your uid/gid, pid/cpu/memory limits | Changing the system, becoming root, fork bombs and runaway memory | Anything it can do with its mounts; a kernel bug |
+| **Tool container**: your locally built image only, read-only root, all capabilities dropped, `no-new-privileges`, your uid/gid, pid/cpu/memory limits | A registry image run in place of a missing one; changing the system, becoming root, fork bombs and runaway memory | Anything it can do with its mounts; a kernel bug |
 | **Mounts**: only `/workspace`, the tool's home, read-only secrets, and your [mounts](volumes-and-ports.md#volumes) (read-only unless `:rw`) | Reading the rest of your files (`~/.ssh`, other repos, browser data); [mount tricks](volume-mounts.md#mount-safety) | Reading everything that *is* mounted, including its own credentials; editing the workspace |
 | **Run network**: its own Docker network per run | Reaching other agentic runs and other Docker networks | Without `--proxy`: the internet, your LAN, the Docker host and its published ports |
 | **[Egress proxy](egress-proxy.md)** (`--proxy`): an internal network whose only way out is the proxy | Hosts not on the allowlist; services on the Docker host; containers outside the run using the proxy. Every attempt is logged. | Sending data to an allowed host |

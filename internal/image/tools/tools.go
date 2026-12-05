@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -12,6 +13,9 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/image/instructions"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
+
+// validNamespace is a Docker repository name component, so an image name never points at another registry or account.
+var validNamespace = regexp.MustCompile(`^[a-z0-9]+([._-][a-z0-9]+)*$`)
 
 // Configs maps tool names to their container configuration.
 var Configs = map[string]ToolConfig{
@@ -123,10 +127,13 @@ func CheckTool(name string) error {
 	return nil
 }
 
-// ImageName returns the Docker image name for tool in namespace, or an error if the tool is unknown.
+// ImageName returns the Docker image name for tool in namespace, or an error if the tool or namespace is invalid.
 func ImageName(name, namespace string) (string, error) {
 	if err := CheckTool(name); err != nil {
 		return "", err
+	}
+	if !validNamespace.MatchString(namespace) {
+		return "", fmt.Errorf("invalid namespace %q: use lowercase letters and digits, separated by '.', '_' or '-'", namespace)
 	}
 	return namespace + "-" + name, nil
 }

@@ -66,7 +66,7 @@ Add a `#:schema` comment on the first line to get validation and autocomplete fr
 | Key              | Type   | Description                                                                                  | Default   |
 | ---------------- | ------ | -------------------------------------------------------------------------------------------- | --------- |
 | `root`           | bool   | Stop the upward directory walk at this file                                                  | -         |
-| `namespace`      | string | Image namespace. Images are named `<namespace>-<tool>`. See [Per-project image set](recipes.md#per-project-image-set). | `agentic` |
+| `namespace`      | string | Image namespace: lowercase letters and digits, separated by `.`, `_` or `-`. Images are named `<namespace>-<tool>`. See [Per-project image set](recipes.md#per-project-image-set). | `agentic` |
 | `docker_context` | string | [Docker context](commands.md#global-flags) to use for this project                            | -         |
 
 ### `[build]`

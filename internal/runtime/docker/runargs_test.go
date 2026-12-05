@@ -41,6 +41,7 @@ func TestBuildBaseArgs(t *testing.T) {
 		assert.Contains(t, args, "run")
 		assert.Contains(t, args, "--rm")
 		assert.Contains(t, args, "--read-only")
+		assert.Contains(t, args, "--pull=never")
 		assert.Contains(t, args, "--cap-drop=ALL")
 		assert.Contains(t, args, "--security-opt=no-new-privileges:true")
 		assert.Contains(t, args, "--user="+testUser.String())
