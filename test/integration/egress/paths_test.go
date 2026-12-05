@@ -28,19 +28,8 @@ func TestEgressPaths(t *testing.T) {
 		out := tool.Run(pathsScript())
 
 		// Assert
-		assert.Contains(t, out, "allowed=502")
-		assert.Contains(t, out, "refused=403")
+		assertPathRefused(t, tool, out)
 		assert.Contains(t, out, "proxy blocked 1 request(s) to paths no rule allows: "+pathHost+"/other/README.md")
-		assert.Contains(t, proxyLog(t, tool), platform.ProxyEntry{
-			Protocol:    platform.ProtocolHTTPS,
-			Host:        pathHost,
-			Port:        "443",
-			Decision:    platform.DecisionDeny,
-			Enforced:    true,
-			Intercepted: true,
-			Path:        "/other/README.md",
-			Reason:      platform.ReasonPathBlocked,
-		})
 	})
 }
 
@@ -60,18 +49,7 @@ func TestEgressCredentialPaths(t *testing.T) {
 		out := tool.Run(pathsScript())
 
 		// Assert
-		assert.Contains(t, out, "allowed=502")
-		assert.Contains(t, out, "refused=403")
+		assertPathRefused(t, tool, out)
 		assert.NotContains(t, out, "without the placeholder")
-		assert.Contains(t, proxyLog(t, tool), platform.ProxyEntry{
-			Protocol:    platform.ProtocolHTTPS,
-			Host:        pathHost,
-			Port:        "443",
-			Decision:    platform.DecisionDeny,
-			Enforced:    true,
-			Intercepted: true,
-			Path:        "/other/README.md",
-			Reason:      platform.ReasonPathBlocked,
-		})
 	})
 }
