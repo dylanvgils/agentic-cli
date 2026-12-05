@@ -117,8 +117,7 @@ func marketplaceMount(name, url string) string {
 	return sandbox.VolumeMount(
 		path.Join(toolHomeVar, marketplace.MarketplacesDirName, marketplace.CloneDirName(url)),
 		path.Join("$CONTAINER_HOME", marketplace.MarketplacesDirName, name),
-		sandbox.VolumeOptions{ReadOnly: true},
-	)
+	) + ":ro"
 }
 
 // defaultMarketplacesVars returns the marketplacesVars the images bake in.

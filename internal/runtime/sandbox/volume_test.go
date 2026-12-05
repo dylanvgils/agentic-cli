@@ -10,22 +10,11 @@ import (
 )
 
 func TestVolumeMount(t *testing.T) {
-	for _, tc := range []struct {
-		name string
-		opts []VolumeOptions
-		want string
-	}{
-		{name: "no options", want: "/host/path:/container/path"},
-		{name: "read only", opts: []VolumeOptions{{ReadOnly: true}}, want: "/host/path:/container/path:ro"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			// Act
-			result := VolumeMount("/host/path", "/container/path", tc.opts...)
+	// Act
+	result := VolumeMount("/host/path", "/container/path")
 
-			// Assert
-			assert.Equal(t, tc.want, result)
-		})
-	}
+	// Assert
+	assert.Equal(t, "/host/path:/container/path", result)
 }
 
 func Test_splitMountHost(t *testing.T) {

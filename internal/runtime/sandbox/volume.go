@@ -20,19 +20,9 @@ type Mount struct {
 	Options  []string // the other options in the given order, rw included; only Docker passes them on
 }
 
-// VolumeOptions configures a volume mount.
-type VolumeOptions struct {
-	ReadOnly bool
-}
-
-// VolumeMount builds a Docker volume spec: host:container[:options]
-func VolumeMount(host, container string, opts ...VolumeOptions) string {
-	s := host + ":" + container
-	if len(opts) > 0 && opts[0].ReadOnly {
-		s += ":ro"
-	}
-
-	return s
+// VolumeMount builds a host:container volume spec; append ":ro" for a read-only one.
+func VolumeMount(host, container string) string {
+	return host + ":" + container
 }
 
 // ParseMount parses a host:container[:options] spec as written, expanding $TOOL_HOME, ~, $HOME and $PWD on the host side and

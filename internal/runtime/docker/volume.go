@@ -60,9 +60,8 @@ func (c *Client) ensureVolume(name, chownImage string, owner platform.User) erro
 		return nil
 	}
 
-	createArgs := []string{"volume", "create", label(sandbox.LabelProject, sandbox.LabelProjectVal), name}
-	if _, err := c.run(createArgs...); err != nil {
-		return fmt.Errorf("create volume %s: %w", name, err)
+	if err := c.CreateVolume(name); err != nil {
+		return err
 	}
 
 	chownArgs := []string{
