@@ -95,15 +95,6 @@ func (f *fakeRunner) interactive(args []string) error {
 	return f.runInteractive(args...)
 }
 
-// stubDocker writes a shell script named "docker" to a temp dir and prepends it to PATH.
-func stubDocker(t *testing.T, script string) {
-	t.Helper()
-	dir := t.TempDir()
-	bin := filepath.Join(dir, "docker")
-	require.NoError(t, os.WriteFile(bin, []byte("#!/bin/sh\n"+script+"\n"), 0o755))
-	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
-}
-
 // newTestClient returns a Client backed by a fakeRunner, for the stub helpers below.
 func newTestClient() *Client {
 	return &Client{runner: &fakeRunner{}, timing: defaultTiming()}

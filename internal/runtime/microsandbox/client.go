@@ -2,19 +2,19 @@
 package microsandbox
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"os/exec"
 	"regexp"
-	"time"
 
 	"github.com/dylanvgils/agentic-cli/internal/infra/cmdlog"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
+
+// binary is the microsandbox CLI looked up on PATH.
+const binary = "msb"
 
 // errNotInstalled is returned when the msb binary is not on PATH.
 var errNotInstalled = errors.New("msb not found on PATH; install microsandbox (docs.microsandbox.dev)")
@@ -36,14 +36,14 @@ type Client struct {
 	runner runner
 }
 
-// execRunner runs the msb binary found on PATH, recording each command to log.
+// execRunner runs the msb binary found on PATH.
 type execRunner struct {
-	log *cmdlog.Log
+	sandbox.Exec
 }
 
 // New returns a Client that runs the msb binary found on PATH, recording its commands to log.
 func New(log *cmdlog.Log) *Client {
-	return &Client{runner: execRunner{log: log}}
+	return &Client{runner: newExecRunner(log)}
 }
 
 // Capabilities reports what msb runs offer; msb injects credentials and enforces the allowlist itself, but keeps no
@@ -74,8 +74,10 @@ func (c *Client) Capabilities(agenticProxy bool) sandbox.Capabilities {
 
 // Available returns an error with an install hint when msb is not on PATH.
 func (c *Client) Available() error {
-	_, err := lookPath()
-	return err
+	if _, err := exec.LookPath(binary); err != nil {
+		return errNotInstalled
+	}
+	return nil
 }
 
 // Version returns the installed msb version.
@@ -92,71 +94,15 @@ func (c *Client) Version() (string, error) {
 	return v, nil
 }
 
-func (r execRunner) Run(args ...string) (string, error) {
-	cmd, err := command(args...)
-	if err != nil {
-		return "", err
-	}
-	return r.output(cmd, args)
-}
-
-func (r execRunner) RunWithStdin(in io.Reader, args ...string) (string, error) {
-	cmd, err := command(args...)
-	if err != nil {
-		return "", err
-	}
-	cmd.Stdin = in
-	return r.output(cmd, args)
-}
-
 func (r execRunner) RunInteractive(env []string, args ...string) error {
-	cmd, err := command(args...)
-	if err != nil {
-		return err
-	}
-	if len(env) > 0 {
-		cmd.Env = append(os.Environ(), env...)
-	}
-	cmd.Stdin = iostreams.Default().In
-	cmd.Stdout = iostreams.Default().Out
-	cmd.Stderr = iostreams.Default().Err
-	return r.run(cmd, args)
+	return r.Attached(iostreams.Default().Out, env, args...)
 }
 
-// output runs cmd and returns its combined stdout+stderr, which the error includes on failure.
-func (r execRunner) output(cmd *exec.Cmd, args []string) (string, error) {
-	var buf bytes.Buffer
-	cmd.Stdout = &buf
-	cmd.Stderr = &buf
-	if err := r.run(cmd, args); err != nil {
-		return "", fmt.Errorf("msb %v: %w\n%s", args, err, buf.String())
-	}
-	return buf.String(), nil
-}
-
-// run runs cmd, recording `msb <args>` with its env values masked, how it ended and how long it took; env given to
-// the process itself is never recorded.
-func (r execRunner) run(cmd *exec.Cmd, args []string) error {
-	start := time.Now()
-	err := cmd.Run()
-	r.log.Record("msb", sandbox.RedactEnvArgs(args), start, err)
-	return err
-}
-
-// command returns an `msb <args>` command for the msb binary on PATH.
-func command(args ...string) (*exec.Cmd, error) {
-	bin, err := lookPath()
-	if err != nil {
-		return nil, err
-	}
-	return exec.Command(bin, args...), nil // NOSONAR - the user's own msb from PATH is intended
-}
-
-// lookPath finds the msb binary on PATH.
-func lookPath() (string, error) {
-	bin, err := exec.LookPath("msb")
-	if err != nil {
-		return "", errNotInstalled
-	}
-	return bin, nil
+// newExecRunner returns an execRunner recording its commands to log.
+func newExecRunner(log *cmdlog.Log) execRunner {
+	return execRunner{sandbox.Exec{
+		Bin:      binary,
+		NotFound: errNotInstalled,
+		Log:      log,
+	}}
 }

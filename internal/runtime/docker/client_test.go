@@ -1,8 +1,7 @@
 package docker
 
 import (
-	"os"
-	"path/filepath"
+	"io"
 	"strings"
 	"testing"
 
@@ -21,7 +20,7 @@ func TestNew(t *testing.T) {
 
 	// Assert
 	assert.Equal(t, "prod", client.Context())
-	assert.Equal(t, execRunner{log: log}, client.runner)
+	assert.Equal(t, newExecRunner(log), client.runner)
 	assert.Equal(t, defaultTiming(), client.timing)
 }
 
@@ -52,87 +51,36 @@ func TestClient_Capabilities(t *testing.T) {
 }
 
 func TestClient_run(t *testing.T) {
-	for _, tc := range []struct {
-		name    string
-		context string
-		want    string
-	}{
-		{
-			name:    "captures output",
-			context: "",
-			want:    "images\n--quiet\n",
-		},
-		{
-			name:    "prepends --context to the executed command",
-			context: "prod",
-			want:    "--context\nprod\nimages\n--quiet\n",
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			// Arrange
-			stubDocker(t, `printf '%s\n' "$@"`)
-			client := New(tc.context, cmdlog.New())
-
-			// Act
-			out, err := client.run("images", "--quiet")
-
-			// Assert
-			require.NoError(t, err)
-			assert.Equal(t, tc.want, out)
-		})
-	}
-
-	t.Run("returns error on failure", func(t *testing.T) {
-		// Arrange
-		stubDocker(t, `exit 1`)
-		client := New("", cmdlog.New())
-
-		// Act
-		_, err := client.run("bad-command")
-
-		// Assert
-		assert.Error(t, err)
+	// Arrange
+	client := newTestClient()
+	var got []string
+	stubDockerRun(t, client, func(args ...string) (string, error) {
+		got = args
+		return "out", nil
 	})
+	client.context = "prod"
+
+	// Act
+	out, err := client.run("images", "--quiet")
+
+	// Assert
+	require.NoError(t, err)
+	assert.Equal(t, "out", out)
+	assert.Equal(t, []string{"--context", "prod", "images", "--quiet"}, got)
 }
 
 func TestClient_runWithStdin(t *testing.T) {
-	t.Run("pipes stdin", func(t *testing.T) {
-		// Arrange
-		stubDocker(t, `cat`)
-		client := New("", cmdlog.New())
+	// Arrange
+	client := newTestClient()
+	get := stubDockerRunWithStdinCapture(t, client, nil)
+	client.context = "prod"
 
-		// Act
-		out, err := client.runWithStdin(strings.NewReader("hello\n"), "build", "-")
+	// Act
+	_, err := client.runWithStdin(strings.NewReader("hello"), "build", "-")
 
-		// Assert
-		require.NoError(t, err)
-		assert.Equal(t, "hello\n", out)
-	})
-
-	t.Run("prepends --context to the executed command", func(t *testing.T) {
-		// Arrange
-		stubDocker(t, `printf '%s\n' "$@"`)
-		client := New("prod", cmdlog.New())
-
-		// Act
-		out, err := client.runWithStdin(strings.NewReader(""), "build", "-")
-
-		// Assert
-		require.NoError(t, err)
-		assert.Equal(t, "--context\nprod\nbuild\n-\n", out)
-	})
-
-	t.Run("returns error with output on failure", func(t *testing.T) {
-		// Arrange
-		stubDocker(t, `echo boom; exit 1`)
-		client := New("", cmdlog.New())
-
-		// Act
-		_, err := client.runWithStdin(strings.NewReader(""), "build", "-")
-
-		// Assert
-		assert.ErrorContains(t, err, "boom")
-	})
+	// Assert
+	require.NoError(t, err)
+	assert.Equal(t, []dockerStdinCall{{args: []string{"--context", "prod", "build", "-"}, input: []byte("hello")}}, get())
 }
 
 func TestClient_runInteractive(t *testing.T) {
@@ -166,52 +114,24 @@ func TestClient_runProgress(t *testing.T) {
 }
 
 func TestClient_stream(t *testing.T) {
-	t.Run("writes stdout to the writer", func(t *testing.T) {
-		// Arrange
-		stubDocker(t, `printf '%s\n' "$@"; echo noise >&2`)
-		client := New("prod", cmdlog.New())
-		var out strings.Builder
-
-		// Act
-		err := client.stream(&out, "save", "img")
-
-		// Assert
-		require.NoError(t, err)
-		assert.Equal(t, "--context\nprod\nsave\nimg\n", out.String())
-	})
-
-	t.Run("returns stderr in the error on failure", func(t *testing.T) {
-		// Arrange
-		stubDocker(t, `echo boom >&2; exit 1`)
-		client := New("", cmdlog.New())
-		var out strings.Builder
-
-		// Act
-		err := client.stream(&out, "save", "img")
-
-		// Assert
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "boom")
-	})
-}
-
-func Test_execRunner_run(t *testing.T) {
 	// Arrange
-	stubDocker(t, `exit 3`)
-	path := filepath.Join(t.TempDir(), "commands.jsonl")
-	log := cmdlog.New()
-	require.NoError(t, log.Open(path))
-	t.Cleanup(func() { log.Close() }) //nolint:errcheck
+	client := newTestClient()
+	var got []string
+	fakeOf(client).stream = func(w io.Writer, args ...string) error {
+		got = args
+		_, err := io.WriteString(w, "tar")
+		return err
+	}
+	client.context = "prod"
+	var out strings.Builder
 
 	// Act
-	_, err := New("", log).run("run", "--env=API_KEY=test-secret", "img")
+	err := client.stream(&out, "save", "img")
 
 	// Assert
-	require.Error(t, err)
-	got, err := os.ReadFile(path)
 	require.NoError(t, err)
-	assert.Contains(t, string(got), `"command":"docker","args":["run","--env=API_KEY=***","img"],"exit_code":3`)
-	assert.NotContains(t, string(got), "test-secret")
+	assert.Equal(t, "tar", out.String())
+	assert.Equal(t, []string{"--context", "prod", "save", "img"}, got)
 }
 
 func Test_defaultTiming(t *testing.T) {

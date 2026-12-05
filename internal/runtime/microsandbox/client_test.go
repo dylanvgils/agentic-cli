@@ -1,9 +1,6 @@
 package microsandbox
 
 import (
-	"os"
-	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/infra/cmdlog"
@@ -20,7 +17,7 @@ func TestNew(t *testing.T) {
 	client := New(log)
 
 	// Assert
-	assert.Equal(t, execRunner{log: log}, client.runner)
+	assert.Equal(t, newExecRunner(log), client.runner)
 }
 
 func TestClient_Capabilities(t *testing.T) {
@@ -132,76 +129,4 @@ func TestClient_Version(t *testing.T) {
 		// Assert
 		require.Error(t, err)
 	})
-}
-
-func Test_execRunner_Run(t *testing.T) {
-	t.Run("captures output", func(t *testing.T) {
-		// Arrange
-		stubMsb(t, `printf '%s\n' "$@"`)
-
-		// Act
-		out, err := execRunner{log: cmdlog.New()}.Run("images", "--quiet")
-
-		// Assert
-		require.NoError(t, err)
-		assert.Equal(t, "images\n--quiet\n", out)
-	})
-
-	t.Run("returns output in the error on failure", func(t *testing.T) {
-		// Arrange
-		stubMsb(t, `echo boom; exit 1`)
-
-		// Act
-		_, err := execRunner{log: cmdlog.New()}.Run("load")
-
-		// Assert
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "boom")
-	})
-}
-
-func Test_execRunner_RunWithStdin(t *testing.T) {
-	// Arrange
-	stubMsb(t, `printf '%s\n' "$@"; cat`)
-
-	// Act
-	out, err := execRunner{log: cmdlog.New()}.RunWithStdin(strings.NewReader("tar"), "load")
-
-	// Assert
-	require.NoError(t, err)
-	assert.Equal(t, "load\ntar", out)
-}
-
-func Test_execRunner_RunInteractive(t *testing.T) {
-	// Arrange
-	out := filepath.Join(t.TempDir(), "env")
-	stubMsb(t, `echo "$EXAMPLE_TOKEN" > "`+out+`"`)
-
-	// Act
-	err := execRunner{log: cmdlog.New()}.RunInteractive([]string{"EXAMPLE_TOKEN=test-secret"}, "run", "img")
-
-	// Assert
-	require.NoError(t, err)
-	got, err := os.ReadFile(out)
-	require.NoError(t, err)
-	assert.Equal(t, "test-secret\n", string(got))
-}
-
-func Test_execRunner_run(t *testing.T) {
-	// Arrange
-	stubMsb(t, `exit 0`)
-	path := filepath.Join(t.TempDir(), "commands.jsonl")
-	log := cmdlog.New()
-	require.NoError(t, log.Open(path))
-	t.Cleanup(func() { log.Close() }) //nolint:errcheck
-
-	// Act
-	err := execRunner{log: log}.RunInteractive([]string{"EXAMPLE_TOKEN=test-secret"}, "run", "--env=API_KEY=test-secret", "img")
-
-	// Assert
-	require.NoError(t, err)
-	got, err := os.ReadFile(path)
-	require.NoError(t, err)
-	assert.Contains(t, string(got), `"command":"msb","args":["run","--env=API_KEY=***","img"],"exit_code":0`)
-	assert.NotContains(t, string(got), "test-secret")
 }
