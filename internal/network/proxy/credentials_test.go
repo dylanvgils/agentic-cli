@@ -201,17 +201,3 @@ func TestCredential_redactsSecret(t *testing.T) {
 		})
 	}
 }
-
-func TestCredentialHosts(t *testing.T) {
-	// Arrange
-	creds := []Credential{
-		{Hosts: []string{"API.example.test.", "a.example.test"}},
-		{Hosts: []string{"api.example.test", "b.example.test"}},
-	}
-
-	// Act
-	hosts := CredentialHosts(creds)
-
-	// Assert
-	assert.Equal(t, []string{"api.example.test", "a.example.test", "b.example.test"}, hosts)
-}

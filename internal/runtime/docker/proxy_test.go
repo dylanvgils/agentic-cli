@@ -301,6 +301,83 @@ func TestNewProxyHandle(t *testing.T) {
 	}
 }
 
+// Test_proxyHandle_decrypts pins the proxy's decrypted hosts to the CA scope.
+func Test_proxyHandle_decrypts(t *testing.T) {
+	cred := sandbox.Credential{
+		Name:    "API_TOKEN",
+		Hosts:   []string{"API.example.test."},
+		Headers: []string{"Authorization"},
+		Secret:  "test-secret",
+	}
+	pathRule := sandbox.AllowRule{
+		Host:  "Raw.Example.Test.",
+		Paths: []string{"/org/**"},
+	}
+	wholeRules := []sandbox.AllowRule{
+		{Host: "whole.example.test"},
+		{Host: "*.wild.example.test"},
+	}
+
+	for _, tc := range []struct {
+		name  string
+		creds []sandbox.Credential
+		rules []sandbox.AllowRule
+	}{
+		{
+			name: "nothing",
+		},
+		{
+			name:  "whole-host and wildcard rules only",
+			rules: wholeRules,
+		},
+		{
+			name:  "credentials only",
+			creds: []sandbox.Credential{cred},
+		},
+		{
+			name:  "path rules only",
+			rules: []sandbox.AllowRule{pathRule},
+		},
+		{
+			name:  "credential host with a path rule",
+			creds: []sandbox.Credential{cred},
+			rules: []sandbox.AllowRule{
+				pathRule,
+				{
+					Host:  "api.example.test",
+					Paths: []string{"/v1/**"},
+				},
+			},
+		},
+		{
+			name:  "everything",
+			creds: []sandbox.Credential{cred},
+			rules: append([]sandbox.AllowRule{pathRule}, wholeRules...),
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			creds, _, err := proxyCredentials(tc.creds)
+			require.NoError(t, err)
+			rules, err := proxyRules(tc.rules)
+			require.NoError(t, err)
+			h := proxyHandle{
+				credentials: creds,
+				rules:       rules,
+			}
+
+			// Act
+			hosts := proxy.DecryptedHosts(creds, rules)
+			decrypts := h.decrypts()
+
+			// Assert
+			want := sandbox.DecryptedHosts(tc.creds, tc.rules)
+			assert.Equal(t, want, hosts)
+			assert.Equal(t, len(want) > 0, decrypts)
+		})
+	}
+}
+
 func Test_proxyHandle_toolEnvArgs(t *testing.T) {
 	t.Run("adds the placeholders and integrations' env", func(t *testing.T) {
 		// Arrange

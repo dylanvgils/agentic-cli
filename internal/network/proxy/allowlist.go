@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/dylanvgils/agentic-cli/internal/infra/hostname"
 	"github.com/dylanvgils/agentic-cli/internal/infra/pathpattern"
 )
 
@@ -27,7 +28,7 @@ func NewAllowlist(rules []Rule) *Allowlist {
 	allowList := &Allowlist{exact: make(map[string]bool), paths: make(map[string][]string)}
 
 	for _, rule := range rules {
-		entry := normalizeHost(strings.TrimSpace(rule.Host))
+		entry := hostname.Normalize(strings.TrimSpace(rule.Host))
 		if entry == "" {
 			continue
 		}
@@ -60,7 +61,7 @@ func (a *Allowlist) Allows(host, port string) bool {
 
 // AllowsPath reports whether path is allowed on host; always true for a host without path rules.
 func (a *Allowlist) AllowsPath(host, path string) bool {
-	patterns, restricted := a.paths[normalizeHost(host)]
+	patterns, restricted := a.paths[hostname.Normalize(host)]
 	if !restricted {
 		return true
 	}
@@ -69,7 +70,7 @@ func (a *Allowlist) AllowsPath(host, path string) bool {
 
 // matchesHost reports whether host matches an entry, ignoring the port.
 func (a *Allowlist) matchesHost(host string) bool {
-	host = normalizeHost(host)
+	host = hostname.Normalize(host)
 	if a.exact[host] {
 		return true
 	}
@@ -86,17 +87,12 @@ func (a *Allowlist) matchesHost(host string) bool {
 
 // exactMatch reports whether host matches an exact entry or path rule, which may then resolve to a private address.
 func (a *Allowlist) exactMatch(host string) bool {
-	return a.exact[normalizeHost(host)] || a.pathRestricted(host)
+	return a.exact[hostname.Normalize(host)] || a.pathRestricted(host)
 }
 
 // pathRestricted reports whether host is allowed only on the paths of its rules.
 func (a *Allowlist) pathRestricted(host string) bool {
-	return len(a.paths[normalizeHost(host)]) > 0
-}
-
-// normalizeHost lower-cases host and drops a trailing root dot, so equivalent spellings compare equal.
-func normalizeHost(host string) string {
-	return strings.ToLower(strings.TrimSuffix(host, "."))
+	return len(a.paths[hostname.Normalize(host)]) > 0
 }
 
 // validHost reports whether host is an IP or a DNS name of letters, digits and inner hyphens.

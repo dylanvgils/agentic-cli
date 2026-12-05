@@ -102,7 +102,7 @@ func (h proxyHandle) published() bool {
 
 // decrypts reports whether the proxy terminates TLS, for credentials or path rules, and so needs a CA.
 func (h proxyHandle) decrypts() bool {
-	return len(h.credentials) > 0 || len(proxy.PathHosts(h.rules)) > 0
+	return len(proxy.DecryptedHosts(h.credentials, h.rules)) > 0
 }
 
 // checkCA refuses a decrypting proxy without the run's CA.

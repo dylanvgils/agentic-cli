@@ -45,6 +45,31 @@ func TestLoadRules(t *testing.T) {
 	})
 }
 
+func TestDecryptedHosts(t *testing.T) {
+	// Arrange
+	creds := []Credential{
+		{Hosts: []string{"API.example.test.", "a.example.test"}},
+		{Hosts: []string{"api.example.test", "b.example.test"}},
+	}
+	rules := []Rule{
+		{Host: "whole.example.test"},
+		{Host: "A.Example.Test", Paths: []string{"/a"}},
+		{Host: "raw.example.test.", Paths: []string{"/b"}},
+	}
+
+	// Act
+	hosts := DecryptedHosts(creds, rules)
+
+	// Assert
+	want := []string{
+		"api.example.test",
+		"a.example.test",
+		"b.example.test",
+		"raw.example.test",
+	}
+	assert.Equal(t, want, hosts)
+}
+
 func TestPathHosts(t *testing.T) {
 	// Arrange
 	rules := []Rule{

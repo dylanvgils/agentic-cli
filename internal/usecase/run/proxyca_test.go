@@ -165,27 +165,6 @@ func Test_proxyDecrypts(t *testing.T) {
 	}
 }
 
-func Test_decryptedHosts(t *testing.T) {
-	// Arrange
-	creds := []sandbox.Credential{{Hosts: []string{"api.example.test"}}}
-	rules := []sandbox.AllowRule{
-		{
-			Host:  "api.example.test",
-			Paths: []string{"/v1/**"},
-		},
-		{
-			Host:  "raw.example.test",
-			Paths: []string{"/org/**"},
-		},
-	}
-
-	// Act
-	hosts := decryptedHosts(creds, rules)
-
-	// Assert
-	assert.Equal(t, []string{"api.example.test", "raw.example.test"}, hosts)
-}
-
 func Test_newProxyCA(t *testing.T) {
 	// Act
 	ca, err := newProxyCA([]sandbox.Credential{{Hosts: []string{"api.example.test"}}}, nil)

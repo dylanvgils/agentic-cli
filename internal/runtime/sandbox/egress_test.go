@@ -66,6 +66,53 @@ func TestEgressPolicy_HasPathRules(t *testing.T) {
 	}
 }
 
+func TestDecryptedHosts(t *testing.T) {
+	creds := []Credential{{Hosts: []string{"API.example.test."}}}
+	rules := []AllowRule{
+		{Host: "whole.example.test"},
+		{
+			Host:  "api.example.test",
+			Paths: []string{"/v1/**"},
+		},
+		{
+			Host:  "raw.example.test",
+			Paths: []string{"/org/**"},
+		},
+	}
+
+	for _, tc := range []struct {
+		name  string
+		creds []Credential
+		rules []AllowRule
+		want  []string
+	}{
+		{
+			name: "none",
+		},
+		{
+			name:  "whole-host rules aren't decrypted",
+			rules: []AllowRule{{Host: "whole.example.test"}},
+		},
+		{
+			name:  "credential and path rule hosts, normalized, without duplicates",
+			creds: creds,
+			rules: rules,
+			want: []string{
+				"api.example.test",
+				"raw.example.test",
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			hosts := DecryptedHosts(tc.creds, tc.rules)
+
+			// Assert
+			assert.Equal(t, tc.want, hosts)
+		})
+	}
+}
+
 func TestAllowWhole(t *testing.T) {
 	// Arrange
 	rules := []AllowRule{{Host: "api.example.test"}, {Host: "raw.example.test", Paths: []string{"/a"}}}

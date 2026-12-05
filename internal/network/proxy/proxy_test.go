@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -445,6 +446,36 @@ func Test_Server_decrypt(t *testing.T) {
 			// Assert
 			assert.Equal(t, tc.wantOK, ok)
 			assert.Equal(t, tc.wantCred, got)
+		})
+	}
+}
+
+func Test_Server_decrypt_matchesDecryptedHosts(t *testing.T) {
+	// Arrange
+	creds := []Credential{testPlaceholderCredential("API.example.test.", testPlaceholder)}
+	rules := []Rule{
+		{Host: "whole.example.test"},
+		{Host: "*.wild.example.test"},
+		{Host: "Raw.Example.Test.", Paths: []string{"/a"}},
+	}
+	candidates := []string{
+		"api.example.test",
+		"raw.example.test",
+		"whole.example.test",
+		"sub.wild.example.test",
+		"other.example.test",
+	}
+	inject := NewInjector(newTestProxyCA(t, "api.example.test", "raw.example.test"), creds)
+	s := NewServer(NewAllowlist(rules), NewLogger(nil), false, inject)
+	decrypted := DecryptedHosts(creds, rules)
+
+	for _, host := range candidates {
+		t.Run(host, func(t *testing.T) {
+			// Act
+			_, ok := s.decrypt(host, injectPort)
+
+			// Assert
+			assert.Equal(t, slices.Contains(decrypted, host), ok)
 		})
 	}
 }

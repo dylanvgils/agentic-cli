@@ -3,9 +3,9 @@ package precedence
 import (
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/infra/hostname"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -84,7 +84,7 @@ func ProxyRules(toolAllowedHosts, credentialHosts []string, dindEnabled bool, rc
 
 	var rules []sandbox.AllowRule
 	for _, host := range proxyAllowList(toolAllowedHosts, credentialHosts, dindEnabled, rc) {
-		if ruleIndex(pathRules, normalizeHost(host)) < 0 {
+		if ruleIndex(pathRules, hostname.Normalize(host)) < 0 {
 			rules = append(rules, sandbox.AllowRule{Host: host})
 		}
 	}
@@ -139,7 +139,7 @@ func proxyAllowList(toolAllowedHosts, credentialHosts []string, dindEnabled bool
 func mergePathRules(rules []agenticrc.AllowedPath) []sandbox.AllowRule {
 	var merged []sandbox.AllowRule
 	for _, rule := range rules {
-		host := normalizeHost(rule.Host)
+		host := hostname.Normalize(rule.Host)
 		i := ruleIndex(merged, host)
 		if i < 0 {
 			i = len(merged)
@@ -158,9 +158,4 @@ func mergePathRules(rules []agenticrc.AllowedPath) []sandbox.AllowRule {
 // ruleIndex returns the index of host's rule in rules, or -1.
 func ruleIndex(rules []sandbox.AllowRule, host string) int {
 	return slices.IndexFunc(rules, func(rule sandbox.AllowRule) bool { return rule.Host == host })
-}
-
-// normalizeHost lower-cases host and drops a trailing root dot, as the proxy compares hosts.
-func normalizeHost(host string) string {
-	return strings.ToLower(strings.TrimSuffix(host, "."))
 }

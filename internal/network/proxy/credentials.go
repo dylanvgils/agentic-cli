@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/dylanvgils/agentic-cli/internal/infra/hostname"
 	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
 )
 
@@ -41,20 +42,6 @@ type credentialFile struct {
 	Headers     []string `json:"headers"`
 	Placeholder string   `json:"placeholder"`
 	Secret      string   `json:"secret"`
-}
-
-// CredentialHosts returns every host in creds, normalized and without duplicates.
-func CredentialHosts(creds []Credential) []string {
-	var hosts []string
-	for _, cred := range creds {
-		for _, host := range cred.Hosts {
-			host = normalizeHost(host)
-			if !slices.Contains(hosts, host) {
-				hosts = append(hosts, host)
-			}
-		}
-	}
-	return hosts
 }
 
 // MarshalCredentials encodes creds as the credentials file LoadCredentials reads, secrets included.
@@ -136,7 +123,7 @@ func validateUniqueHosts(creds []Credential) error {
 	seen := make(map[string]bool)
 	for _, cred := range creds {
 		for _, host := range cred.Hosts {
-			host = normalizeHost(host)
+			host = hostname.Normalize(host)
 			if seen[host] {
 				return fmt.Errorf("host %s is listed in more than one credential", host)
 			}
@@ -165,7 +152,7 @@ func validateHosts(hosts []string) error {
 	}
 
 	for _, host := range hosts {
-		if !validHost(normalizeHost(host)) {
+		if !validHost(hostname.Normalize(host)) {
 			return fmt.Errorf("invalid host %q: must be an exact hostname or IP, without wildcards", host)
 		}
 	}
