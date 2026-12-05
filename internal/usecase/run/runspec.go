@@ -80,6 +80,7 @@ type homes struct {
 type runMounts struct {
 	Base         []sandbox.Mount // the tool's own, the flags' and the config's
 	Instructions string          // the instructions snapshot, empty when disabled
+	CABundle     string          // the system CA bundle with the proxy CA, empty when the proxy doesn't decrypt
 }
 
 // egressConfig is how the run's egress is controlled.
@@ -88,6 +89,7 @@ type egressConfig struct {
 	Backend      string // empty means the runtime's default
 	Integrations []string
 	Credentials  []credentials.Resolved
+	CA           *sandbox.ProxyCA // set when the proxy decrypts
 }
 
 // New returns a Service over its runtimes, tool updates, sidecar images, watchdog, command log and secret store.
@@ -126,28 +128,20 @@ func (s *Service) build(c runConfig) (sandbox.RunSpec, error) {
 		return sandbox.RunSpec{}, err
 	}
 
-	rs := newRunSpec(c, mounts, env)
-
-	// Only a proxy that decrypts, for credentials or path rules, needs a CA the tool trusts
-	spec := specFeatures(rs)
-	if (spec.CredentialInjection || spec.PathRules) && c.Runtime.Caps.CredentialsViaProxy {
-		if err := checkProxyTrust(c.Target, c.Image); err != nil {
-			return sandbox.RunSpec{}, err
-		}
-		if rs.Egress.CA, err = newProxyCA(rs); err != nil {
-			return sandbox.RunSpec{}, fmt.Errorf("issue proxy CA: %w", err)
-		}
-	}
-	return rs, nil
+	return newRunSpec(c, mounts, env), nil
 }
 
-// buildWithInstructions wraps build with run id's instructions snapshot mounted in; endRun saves it back.
+// buildWithInstructions wraps build with run id's instructions snapshot and CA bundle; endRun saves the snapshot back.
 func (s *Service) buildWithInstructions(id sandbox.RunID, c runConfig) (sandbox.RunSpec, error) {
 	instructions, err := s.prepareInstructions(c, id, s.buildInstructions(c))
 	if err != nil {
 		return sandbox.RunSpec{}, fmt.Errorf("prepare instructions for %s: %w", c.Target.ToolName, err)
 	}
 	c.Mounts.Instructions = instructions
+
+	if c.Egress.CA, c.Mounts.CABundle, err = s.prepareProxyTrust(c, id); err != nil {
+		return sandbox.RunSpec{}, err
+	}
 
 	rs, err := s.build(c)
 	if err != nil {
@@ -185,7 +179,7 @@ func needsMarketplaceSync(toolConfig tools.ToolConfig, rc *agenticrc.Config, too
 	return len(rc.MarketplacesFor(tool)) > 0
 }
 
-// runEnv resolves the tool's env, refusing managed names, checks the credentials against it and adds the marketplace names.
+// runEnv resolves the tool's env, refusing managed names, checks the credentials and adds the trust and marketplace vars.
 func runEnv(c runConfig, mounts mountSet, marketplaceNames []string) ([]string, error) {
 	env := precedence.Env(c.Env, c.RC)
 	if err := validateEnv(env, c.Egress.Mode.Enabled(), c.Dind.Enabled, c.Egress.Integrations); err != nil {
@@ -196,6 +190,13 @@ func runEnv(c runConfig, mounts mountSet, marketplaceNames []string) ([]string, 
 		return nil, err
 	}
 
+	if c.Egress.CA != nil {
+		if err := checkProxyTrustEnv(env); err != nil {
+			return nil, err
+		}
+		env = append(env, proxyTrustEnv()...)
+	}
+
 	// Tells entrypoint.sh exactly which names to register instead of globbing.
 	if len(marketplaceNames) > 0 {
 		env = append(env, sandbox.EnvEntry(sandbox.MarketplacesEnv, strings.Join(marketplaceNames, ",")))
@@ -204,12 +205,14 @@ func runEnv(c runConfig, mounts mountSet, marketplaceNames []string) ([]string, 
 	return env, nil
 }
 
-// runMountList lists the tool's mounts: its own, flag and config mounts, marketplaces, then instructions.
+// runMountList lists the tool's mounts: its own, flag and config mounts, marketplaces, instructions, then the CA bundle.
 func runMountList(c runConfig, marketplaceMounts []string) ([]sandbox.Mount, error) {
 	mounts := slices.Clone(c.Mounts.Base)
-	specs := marketplaceMounts
-	if c.Mounts.Instructions != "" {
-		specs = append(slices.Clone(specs), c.Mounts.Instructions)
+	specs := slices.Clone(marketplaceMounts)
+	for _, spec := range []string{c.Mounts.Instructions, c.Mounts.CABundle} {
+		if spec != "" {
+			specs = append(specs, spec)
+		}
 	}
 	for _, spec := range specs {
 		m, err := sandbox.ParseMount(spec, c.Homes.Tool, c.Homes.Container)
@@ -240,6 +243,7 @@ func newRunSpec(c runConfig, mounts mountSet, env []string) sandbox.RunSpec {
 			Mode:         c.Egress.Mode,
 			Rules:        proxyRules(c),
 			Integrations: c.Egress.Integrations,
+			CA:           c.Egress.CA,
 		}).
 		WithDind(c.Dind).
 		Build()

@@ -162,21 +162,6 @@ func Test_checkCredentialEnv(t *testing.T) {
 		assert.NoError(t, err)
 	})
 
-	t.Run("refuses an env entry for a proxy trust var", func(t *testing.T) {
-		for _, entry := range []string{"AGENTIC_PROXY_CA=test-ca", "SSL_CERT_FILE=/certs/example.pem", "NODE_EXTRA_CA_CERTS"} {
-			t.Run(entry, func(t *testing.T) {
-				// Arrange
-				in := runConfig{Egress: egressConfig{Credentials: []credentials.Resolved{{Env: []string{"EXAMPLE_TOKEN"}}}}}
-
-				// Act
-				err := checkCredentialEnv(in, []string{entry})
-
-				// Assert
-				assert.ErrorContains(t, err, "set by agentic when proxy credentials are configured")
-			})
-		}
-	})
-
 	t.Run("refuses an env entry for the same name", func(t *testing.T) {
 		for _, entry := range []string{"EXAMPLE_TOKEN=value", "EXAMPLE_TOKEN"} {
 			t.Run(entry, func(t *testing.T) {
@@ -423,7 +408,7 @@ func Test_checkProxyTrust(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		assert.Contains(t, stderr.String(), "proxy CA is not trusted")
+		assert.Contains(t, stderr.String(), "Java won't trust the proxy CA")
 	})
 }
 

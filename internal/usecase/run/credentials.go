@@ -39,10 +39,10 @@ func (s *Service) resolveCredentials(approved agentichome.Approved, toolHome str
 	return credentials.Resolve(declared, s.secrets)
 }
 
-// checkProxyTrust warns when the proxy CA entrypoint is skipped and refuses an image without it, as TLS would fail.
+// checkProxyTrust warns that a skipped entrypoint leaves Java without the proxy CA and refuses an image without the trust label.
 func checkProxyTrust(target Target, info *docker.ImageInfo) error {
 	if target.SkipEntrypoint {
-		logging.Warn("skipping the entrypoint: TLS to proxy credential and path rule hosts will fail, as the proxy CA is not trusted")
+		logging.Warn("skipping the entrypoint: Java won't trust the proxy CA")
 		return nil
 	}
 
@@ -114,13 +114,10 @@ func checkCredentialEnvName(c runConfig, name string, env, hostEnv []string) err
 	return nil
 }
 
-// checkEnvOverrides refuses env entries for the proxy trust vars or hostEnv names.
+// checkEnvOverrides refuses env entries for hostEnv names.
 func checkEnvOverrides(env, hostEnv []string) error {
 	for _, entry := range env {
 		name := envKey(entry)
-		if isProxyTrustEnvName(name) {
-			return fmt.Errorf("--env: %q is set by agentic when proxy credentials are configured", name)
-		}
 		if slices.Contains(hostEnv, name) {
 			return fmt.Errorf("--env: %q is set by a proxy credential's host and cannot be overridden", name)
 		}
@@ -165,7 +162,7 @@ func envKey(entry string) string {
 	return key
 }
 
-// isProxyTrustEnvName reports whether name carries the proxy CA or is pointed at its bundle by the tool's entrypoint.
+// isProxyTrustEnvName reports whether name carries the proxy CA or is pointed at its bundle by agentic.
 func isProxyTrustEnvName(name string) bool {
 	return name == tools.ProxyCAEnvName || slices.Contains(tools.ProxyTrustEnvNames, name)
 }

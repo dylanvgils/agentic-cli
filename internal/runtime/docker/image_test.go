@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/dylanvgils/agentic-cli/internal/infra/buildinfo"
+	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -139,6 +140,75 @@ func TestSaveImage(t *testing.T) {
 		// Assert
 		assert.ErrorContains(t, err, "save image agentic-claude: boom")
 	})
+}
+
+func TestClient_ReadImageFile(t *testing.T) {
+	client := newTestClient()
+
+	for _, tc := range []struct {
+		name    string
+		out     string
+		err     error
+		want    []byte
+		wantErr string
+	}{
+		{
+			name: "reads the file in a hardened container",
+			out:  "test-roots",
+			want: []byte("test-roots"),
+		},
+		{
+			name:    "refuses a file past the cap",
+			out:     strings.Repeat("x", maxImageFileSize+1),
+			wantErr: "read /etc/test.crt from agentic-claude: larger than 4194304 bytes",
+		},
+		{
+			name:    "wraps the error",
+			err:     errors.New("boom"),
+			wantErr: "read /etc/test.crt from agentic-claude: boom",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			var gotArgs []string
+			fakeOf(client).stream = func(w io.Writer, args ...string) error {
+				gotArgs = args
+				_, _ = io.WriteString(w, tc.out)
+				return tc.err
+			}
+			t.Cleanup(func() { fakeOf(client).stream = nil })
+
+			// Act
+			got, err := client.ReadImageFile("agentic-claude", "/etc/test.crt")
+
+			// Assert
+			if tc.wantErr != "" {
+				require.ErrorContains(t, err, tc.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, got)
+			assert.Equal(t, readImageFileArgs("agentic-claude", "/etc/test.crt"), gotArgs)
+		})
+	}
+}
+
+func Test_readImageFileArgs(t *testing.T) {
+	// Act
+	args := readImageFileArgs("agentic-claude", "/etc/test.crt")
+
+	// Assert
+	want := hardenedRunArgs(platform.HostUser())
+	want = append(want,
+		"--pull=never",
+		"--network=none",
+		"--entrypoint=head",
+		"agentic-claude",
+		"-c",
+		"4194305",
+		"/etc/test.crt",
+	)
+	assert.Equal(t, want, args)
 }
 
 func Test_extractShortID(t *testing.T) {

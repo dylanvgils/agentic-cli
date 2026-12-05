@@ -21,6 +21,17 @@ import (
 // .done exists.
 const waitScript = "hostname > .ready.tmp && mv .ready.tmp .ready; while [ ! -f .done ]; do sleep 0.1; done"
 
+// entrypointShimScript puts a fake {{tool}} running {{script}} first on the PATH, then runs the entrypoint, which execs it.
+const entrypointShimScript = `mkdir -p /tmp/shim
+cat > /tmp/shim/{{tool}} <<'EOF'
+#!/bin/sh
+# Skip the entrypoint's own tool calls, which pass args
+[ $# -eq 0 ] || exit 0
+{{script}}
+EOF
+chmod +x /tmp/shim/{{tool}}
+PATH=/tmp/shim:$PATH exec /usr/local/bin/entrypoint.sh`
+
 // credentialRule is a [[run.proxy.credentials]] entry.
 type credentialRule struct {
 	Hosts  []string `toml:"hosts"`
@@ -379,10 +390,7 @@ func proxyLogs(t *testing.T) map[string]bool {
 	return logs
 }
 
-// entrypointScript runs the image entrypoint with a shim for tool on the PATH that runs script.
+// entrypointScript runs the image entrypoint with a tool shim that runs script.
 func entrypointScript(tool, script string) string {
-	return "mkdir -p /tmp/shim\n" +
-		"cat > /tmp/shim/" + tool + " <<'EOF'\n#!/bin/sh\n" + script + "\nEOF\n" +
-		"chmod +x /tmp/shim/" + tool + "\n" +
-		"PATH=/tmp/shim:$PATH exec /usr/local/bin/entrypoint.sh"
+	return strings.NewReplacer("{{tool}}", tool, "{{script}}", script).Replace(entrypointShimScript)
 }

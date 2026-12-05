@@ -60,6 +60,9 @@ All enforced by `depguard` in `.golangci.yml`, except `network/certs`; a new lay
 - A function lives in the file that owns its subject, not next to its caller. Move it (and its tests) only when its subject changes.
 - Comments are short, one line unless genuinely needed. `main` packages get `// Command x ...`; others `// Package x ...` (ST1000).
 - One per line, in code and tests: fields of a struct literal with 2+ fields (a single field may stay inline), entries of a slice or map literal that has several entries or wraps, args of a call that wraps.
+- Command args with 3+ flags go one per line:
+  - In code: `[]string{...}` and `append(args, ...)`; start from a variable, never `append([]string{...}, f()...)`.
+  - In shell (docs, scripts, Makefile, replies): continue with `\`.
 - Cobra `init()`: `AddCommand`, the command's own flags, then shared flag helpers.
 - Constants used by several files of a package, or by other packages, go in its `consts.go`; typed enums stay with their type. One short doc line each.
 - Grep for an existing helper before adding one; no second variant (sorted, filtered) beside it.

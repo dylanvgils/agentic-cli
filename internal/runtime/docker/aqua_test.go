@@ -149,15 +149,10 @@ func Test_aquaRunArgs(t *testing.T) {
 		args := aquaRunArgs(testUser, nil, tools.AquaRun, "list")
 
 		// Assert
-		assert.Equal(t, []string{"run", "--rm", "--interactive", "--read-only"}, args[:4])
-		for _, want := range []string{
-			"--cap-drop=ALL",
-			"--security-opt=no-new-privileges:true",
-			"--user=1000:1000",
-			"--tmpfs=" + tools.AquaWorkDir + ":mode=1777",
-		} {
-			assert.Contains(t, args, want)
-		}
+		hardened := hardenedRunArgs(testUser)
+		assert.Equal(t, hardened, args[:len(hardened)])
+		assert.Contains(t, args, "--interactive")
+		assert.Contains(t, args, "--tmpfs="+tools.AquaWorkDir+":mode=1777")
 		assert.Equal(t, []string{tools.AquaImage, tools.AquaRun, "list"}, args[len(args)-3:])
 	})
 

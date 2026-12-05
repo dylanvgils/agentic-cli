@@ -23,7 +23,6 @@ func Test_renderScript(t *testing.T) {
 		"dockerd-init.sh":         nil,
 		"javatrust.sh":            defaultJavaTrustVars(),
 		"mavensettings.sh":        defaultMavenSettingsVars(),
-		"proxytrust.sh":           defaultProxyTrustVars(),
 	}
 
 	t.Run("covers every embedded script", func(t *testing.T) {

@@ -69,21 +69,12 @@ func aquaEnv(token string) []string {
 
 // aquaRunArgs returns the hardened `docker run` args for command, passing env on by name.
 func aquaRunArgs(user platform.User, env []string, command ...string) []string {
-	limits := sandbox.DefaultLimits
-	runArgs := []string{
-		"run",
-		rmFlag,
+	tmpfs := sandbox.TmpfsMount(tools.AquaWorkDir, sandbox.TmpfsOptions{Mode: "1777"})
+	runArgs := hardenedRunArgs(user)
+	runArgs = append(runArgs,
 		"--interactive",
-		readOnlyFlag,
-		label(sandbox.LabelProject, sandbox.LabelProjectVal),
-		arg("pids-limit", limits.PidsLimit),
-		arg("cpus", limits.CPUs),
-		arg("memory", limits.Memory),
-		arg("cap-drop", "ALL"),
-		arg("security-opt", "no-new-privileges:true"),
-		arg("user", user.String()),
-		arg("tmpfs", sandbox.TmpfsMount(tools.AquaWorkDir, sandbox.TmpfsOptions{Mode: "1777"})),
-	}
+		arg("tmpfs", tmpfs),
+	)
 	runArgs = append(runArgs, envNameArgs(env)...)
 	runArgs = append(runArgs, tools.AquaImage)
 	return append(runArgs, command...)

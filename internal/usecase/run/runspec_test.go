@@ -13,7 +13,6 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
-	"github.com/dylanvgils/agentic-cli/internal/network/certs"
 	"github.com/dylanvgils/agentic-cli/internal/network/credentials"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -57,7 +56,6 @@ func Test_Service_build(t *testing.T) {
 		assert.Equal(t, sandbox.ResourceLimits{PidsLimit: "512", CPUs: "2", Memory: "2g"}, rs.Limits)
 		assert.Equal(t, rs.Limits, rs.Dind.Limits, "dind limits inherit the tool's")
 		assert.Equal(t, sandbox.EgressMonitor, rs.Egress.Mode)
-		assert.Nil(t, rs.Egress.CA, "no CA when the proxy decrypts nothing")
 		for _, m := range rs.Mounts {
 			assert.NotContains(t, m.Target, "CLAUDE.md", "no instructions mount without one in the config")
 		}
@@ -104,34 +102,45 @@ func Test_Service_build(t *testing.T) {
 		assert.True(t, rs.SkipEntrypoint)
 		assert.Equal(t, sandbox.EgressEnforce, rs.Egress.Mode)
 		assert.Equal(t, sandbox.AllowRule{Host: "raw.example.test", Paths: []string{"/org/repo/**"}}, rs.Egress.Rules[len(rs.Egress.Rules)-1])
-		require.NotNil(t, rs.Egress.CA, "the proxy decrypts the path rule host")
-		ca, err := certs.LoadCA(rs.Egress.CA.CertPEM, rs.Egress.CA.KeyPEM)
-		require.NoError(t, err)
-		assert.True(t, ca.Scoped())
-		assert.Equal(t, []string{"raw.example.test"}, parseCert(t, rs.Egress.CA.CertPEM).PermittedDNSDomains)
 	})
 
-	t.Run("path rules refuse an image that can't trust the proxy CA", func(t *testing.T) {
-		// Arrange
-		untrusted := &fakeDocker{inspectImage: func(string) (*docker.ImageInfo, error) { return &docker.ImageInfo{}, nil }}
-		target := Target{ToolName: "claude", ImageName: "agentic-claude"}
-		rc := &agenticrc.Config{Run: agenticrc.Run{Proxy: agenticrc.Proxy{AllowedPaths: []agenticrc.AllowedPath{
-			{Host: "raw.example.test", Paths: []string{"/org/repo/**"}},
-		}}}}
+	for _, tc := range []struct {
+		name    string
+		env     []string
+		wantErr string
+	}{
+		{
+			name: "a proxy CA points the trust vars at the system bundle",
+		},
+		{
+			name:    "a proxy CA refuses overriding a trust var",
+			env:     []string{"SSL_CERT_FILE=/certs/example.pem"},
+			wantErr: `--env: "SSL_CERT_FILE" is set by agentic when the proxy decrypts TLS`,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			target := Target{ToolName: "claude", ImageName: "agentic-claude"}
+			svc := newTestService(d, nil)
+			flags := Flags{
+				ToolHome: t.TempDir(),
+				Env:      tc.env,
+			}
+			c := resolvedConfig(t, svc, target, flags, &agenticrc.Config{})
+			c.Egress.CA = &sandbox.ProxyCA{CertPEM: []byte("test-ca")}
 
-		svc := newTestService(untrusted, nil)
-		flags := Flags{
-			ToolHome: t.TempDir(),
-			Proxy:    precedence.ProxyInput{ProxyFlag: true},
-		}
-		c := resolvedConfig(t, svc, target, flags, rc)
+			// Act
+			rs, err := svc.build(c)
 
-		// Act
-		_, err := svc.build(c)
-
-		// Assert
-		assert.ErrorContains(t, err, "can't trust the proxy CA")
-	})
+			// Assert
+			if tc.wantErr != "" {
+				require.EqualError(t, err, tc.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Contains(t, rs.Env, "SSL_CERT_FILE="+tools.SystemCABundlePath)
+		})
+	}
 
 	for _, tc := range []struct {
 		name     string
@@ -176,29 +185,6 @@ func Test_Service_build(t *testing.T) {
 			assert.Equal(t, tc.wantMode, rs.Egress.Mode)
 		})
 	}
-
-	t.Run("proxy credentials refused on an image without proxy trust", func(t *testing.T) {
-		// Arrange
-		d := &fakeDocker{
-			inspectImage: func(string) (*docker.ImageInfo, error) { return &docker.ImageInfo{}, nil },
-		}
-		target := Target{ToolName: "claude", ImageName: "agentic-claude"}
-		resolved := credentials.Resolved{Hosts: []string{"api.example.test"}, Env: []string{"EXAMPLE_API_KEY"}}
-
-		svc := newTestService(d, nil)
-		flags := Flags{
-			ToolHome: t.TempDir(),
-			Proxy:    precedence.ProxyInput{ProxyFlag: true},
-		}
-		c := resolvedConfig(t, svc, target, flags, &agenticrc.Config{})
-		c.Egress.Credentials = []credentials.Resolved{resolved}
-
-		// Act
-		_, err := svc.build(c)
-
-		// Assert
-		assert.ErrorContains(t, err, "agentic update claude")
-	})
 
 	t.Run("proxy credentials rejected when the secret is mounted", func(t *testing.T) {
 		// Arrange

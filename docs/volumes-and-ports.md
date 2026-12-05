@@ -69,5 +69,6 @@ Names agentic manages are refused:
 | `HTTP_PROXY`, `HTTPS_PROXY`, `NODE_USE_ENV_PROXY` and the other proxy vars | With [`--proxy`](egress-proxy.md) |
 | `DOCKER_HOST`, `DOCKER_TLS_VERIFY`, `DOCKER_CERT_PATH`, `DOCKER_CONFIG`, `DOCKER_CONTEXT` | With [`--dind`](docker-in-docker.md) |
 | `AGENTIC_MAVEN_PROXY_*`, `GRADLE_OPTS` | With the `maven` and `gradle` [proxy integrations](egress-proxy.md#tools-that-ignore-proxy-env-vars) |
-| The CA trust vars and each entry's `env` names | With [credential injection](credential-injection.md#how-it-works) |
+| The [CA trust vars](credential-injection.md#how-it-works) | With credential injection or [path rules](egress-proxy.md#path-rules) |
+| Each credential entry's `env` names | With [credential injection](credential-injection.md#how-it-works) |
 | `GH_HOST` | With a credential [`host`](config.md#runproxycredentials) |

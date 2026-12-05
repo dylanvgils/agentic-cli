@@ -1,6 +1,7 @@
 package docker
 
 import (
+	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -29,8 +30,11 @@ func buildRunArgs(rs toolRun, sidecarArgs, owner []string) ([]string, error) {
 // buildBaseArgs builds the mandatory security and resource-limit args for running the container with minimal permissions.
 func buildBaseArgs(rs toolRun, owner []string) []string {
 	args := []string{
-		// Run container read-only, remove when done
-		"run", rmFlag, readOnlyFlag,
+		"run",
+		// Remove when done
+		rmFlag,
+		// Read-only root filesystem
+		readOnlyFlag,
 		// Identify the container in `docker ps`/logs; randomized per run
 		arg("name", rs.container),
 		label(sandbox.LabelProject, sandbox.LabelProjectVal),
@@ -89,4 +93,30 @@ func buildPortArgs(rs sandbox.RunSpec) []string {
 		args = append(args, arg("publish", sandbox.PortLoopback+":"+port.String()))
 	}
 	return args
+}
+
+// hardenedRunArgs returns `docker run` with the flags a throwaway helper container gets.
+func hardenedRunArgs(user platform.User) []string {
+	limits := sandbox.DefaultLimits
+	return []string{
+		"run",
+		// Removed on exit
+		rmFlag,
+		// No writes to the image's filesystem
+		readOnlyFlag,
+		// Found by the orphan sweeps if left behind
+		label(sandbox.LabelProject, sandbox.LabelProjectVal),
+		// No fork bombs
+		arg("pids-limit", limits.PidsLimit),
+		// Bounded CPU
+		arg("cpus", limits.CPUs),
+		// Bounded memory
+		arg("memory", limits.Memory),
+		// No Linux capabilities
+		arg("cap-drop", "ALL"),
+		// Setuid binaries can't gain privileges
+		arg("security-opt", "no-new-privileges:true"),
+		// The host user, not the image's (often root)
+		arg("user", user.String()),
+	}
 }
