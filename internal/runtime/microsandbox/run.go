@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/infra/hostname"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
 	"github.com/dylanvgils/agentic-cli/internal/network/proxy"
@@ -65,7 +66,7 @@ func (c *Client) DryRunThroughProxy(rs sandbox.RunSpec, route ProxyRoute) error 
 
 // run runs rs, through route when set.
 func (c *Client) run(rs sandbox.RunSpec, route *ProxyRoute) error {
-	if _, err := sandbox.ParseRunID(rs.RunID.String()); err != nil {
+	if err := rs.RunID.Validate(); err != nil {
 		return err
 	}
 
@@ -89,7 +90,8 @@ func (c *Client) run(rs sandbox.RunSpec, route *ProxyRoute) error {
 
 	// Set agentic startup messages apart from the tool output
 	logging.Separate()
-	return c.runner.RunInteractive(processEnv(rs, route, hidden), args...)
+	env := processEnv(rs, route, hidden)
+	return c.runner.RunInteractive(env, args...)
 }
 
 // hiddenEnv returns the guest's proxy and integration env, kept out of args for the token.
@@ -98,27 +100,28 @@ func (r *ProxyRoute) hiddenEnv(integrations []string) []string {
 		return nil
 	}
 
-	url := "http://" + proxy.AuthUser + ":" + r.Token + "@" + tools.MicrosandboxHostAlias + ":" + r.Port // NOSONAR - proxy on host loopback; HTTPS stays TLS via CONNECT
-	env := sandbox.ProxyEnv(url, routeNoProxy)
-	if len(r.CAPEM) > 0 {
-		env = append(env, sandbox.EnvEntry(tools.ProxyCAEnvName, string(r.CAPEM)))
-	}
 	endpoint := sandbox.ProxyEndpoint{
 		Host:     tools.MicrosandboxHostAlias,
 		Port:     r.Port,
 		User:     proxy.AuthUser,
 		Password: r.Token,
 	}
+	proxyURL := endpoint.URL()
+	env := sandbox.ProxyEnv(proxyURL, routeNoProxy)
+	if len(r.CAPEM) > 0 {
+		env = append(env, sandbox.EnvEntry(tools.ProxyCAEnvName, string(r.CAPEM)))
+	}
 	return append(env, sandbox.IntegrationEnv(integrations, endpoint)...)
 }
 
 // dryRun prints rs's `msb run` command, through route when set, with stand-ins for the conf files.
 func dryRun(rs sandbox.RunSpec, route *ProxyRoute) error {
-	if _, err := sandbox.ParseRunID(rs.RunID.String()); err != nil {
+	if err := rs.RunID.Validate(); err != nil {
 		return err
 	}
 
-	envArgs, refs := buildEnvArgs(rs, route.hiddenEnv(rs.Egress.Integrations))
+	hidden := route.hiddenEnv(rs.Egress.Integrations)
+	envArgs, refs := buildEnvArgs(rs, hidden)
 	if len(refs) > 0 {
 		envArgs = append(envArgs, arg("runtime-conf", dryRunEnvConfPlaceholder))
 	}
@@ -204,7 +207,8 @@ func buildLimitArgs(limits sandbox.ResourceLimits) ([]string, error) {
 		if err != nil {
 			return nil, fmt.Errorf("invalid cpus %q: %w", limits.CPUs, err)
 		}
-		args = append(args, arg("cpus", strconv.Itoa(int(math.Ceil(cpus)))))
+		wholeCPUs := int(math.Ceil(cpus))
+		args = append(args, arg("cpus", strconv.Itoa(wholeCPUs)))
 	}
 
 	// msb spells units in upper case (512M, 4G)
@@ -331,7 +335,8 @@ func netRuleTargets(allow []string) ([]string, error) {
 // "*.example.test" entry becomes "*.example.test", which msb matches against the domain and its subdomains. It refuses
 // an entry that isn't a hostname, since msb would read it as something broader, like a group or a CIDR.
 func netRuleTarget(entry string) (string, error) {
-	host := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(entry)), ".")
+	trimmed := strings.TrimSpace(entry)
+	host := hostname.Normalize(trimmed)
 	if host == "" {
 		return "", nil
 	}

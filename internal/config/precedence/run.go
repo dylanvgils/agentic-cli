@@ -9,12 +9,12 @@ import (
 
 // CheckUpdates reports whether runs check for tool updates, default on.
 func CheckUpdates(rc *agenticrc.Config) bool {
-	return rc.Run.CheckUpdates == nil || *rc.Run.CheckUpdates
+	return !setFalse(rc.Run.CheckUpdates)
 }
 
 // InstructionsEnabled reports whether runs write the environment instructions, default on.
 func InstructionsEnabled(rc *agenticrc.Config) bool {
-	return rc.Run.Instructions.Enabled == nil || *rc.Run.Instructions.Enabled
+	return !setFalse(rc.Run.Instructions.Enabled)
 }
 
 // Mounts parses the tool's built-in mounts, --volume flag values, and .agenticrc.toml mounts, in that order; user bind mounts are read-only unless they set rw.
@@ -80,7 +80,9 @@ func ToolArgs(tool string, cliArgs []string, skipEntrypoint bool, rc *agenticrc.
 
 // ResourceLimitsFor resolves each limit through flag, then rc, then hardcoded default.
 func ResourceLimitsFor(flags sandbox.ResourceLimits, rc *agenticrc.Config) sandbox.ResourceLimits {
-	return flags.Or(sandbox.ResourceLimits(rc.Run.Limits)).Or(sandbox.DefaultLimits)
+	configured := sandbox.ResourceLimits(rc.Run.Limits)
+	limits := flags.Or(configured)
+	return limits.Or(sandbox.DefaultLimits)
 }
 
 // Runtime resolves where the tool runs through flag, then rc, then Docker.

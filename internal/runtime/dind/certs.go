@@ -26,10 +26,12 @@ func WriteCerts(dir string, serverNames []string) error {
 		return err
 	}
 
-	if err := writeCertDir(filepath.Join(dir, ServerCertSubdir), ca, server); err != nil {
+	serverDir := filepath.Join(dir, ServerCertSubdir)
+	if err := writeCertDir(serverDir, ca, server); err != nil {
 		return err
 	}
-	return writeCertDir(filepath.Join(dir, ClientCertSubdir), ca, client)
+	clientDir := filepath.Join(dir, ClientCertSubdir)
+	return writeCertDir(clientDir, ca, client)
 }
 
 // writeCertDir writes ca.pem, cert.pem and key.pem. Files are world-readable for the sidecar's
@@ -50,7 +52,8 @@ func writeCertDir(dir string, ca certs.CA, leaf certs.KeyPair) error {
 		"key.pem":  keyPEM,
 	}
 	for name, content := range files {
-		if err := hostfs.Shared.WriteFile(filepath.Join(dir, name), content); err != nil {
+		path := filepath.Join(dir, name)
+		if err := hostfs.Shared.WriteFile(path, content); err != nil {
 			return fmt.Errorf("write %s: %w", name, err)
 		}
 	}

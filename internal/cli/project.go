@@ -27,7 +27,11 @@ func withProject(cmd *cobra.Command) {
 
 	// Always wrap again: Cobra keeps a command's context between Execute calls, so the newest load must win
 	project, err := loadCurrentProject()
-	cmd.SetContext(context.WithValue(ctx, projectKey{}, loadedProject{project: project, err: err}))
+	loaded := loadedProject{
+		project: project,
+		err:     err,
+	}
+	cmd.SetContext(context.WithValue(ctx, projectKey{}, loaded))
 }
 
 // currentProject returns the project persistentPreRunE loaded for the working dir, loading it now when RunE ran without pre-run or in another dir.

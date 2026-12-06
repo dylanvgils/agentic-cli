@@ -15,7 +15,8 @@ import (
 
 // BuildAquaImage builds the aqua helper image, with its log only in the error.
 func (c *Client) BuildAquaImage(opts tools.BuildOptions) (retErr error) {
-	tmpDir, err := writeTempDockerfile(tools.GenerateAquaDockerfile(opts.Registry))
+	content := tools.GenerateAquaDockerfile(opts.Registry)
+	tmpDir, err := writeTempDockerfile(content)
 	if err != nil {
 		return err
 	}
@@ -23,7 +24,8 @@ func (c *Client) BuildAquaImage(opts tools.BuildOptions) (retErr error) {
 	defer cleanup.Capture(&retErr, removeTempDir(tmpDir))
 
 	dockerfilePath := filepath.Join(tmpDir, "Dockerfile")
-	if _, err := c.run(globalImageBuildArgs(dockerfilePath, tools.AquaImage, tools.AquaImageSuffix, tmpDir, opts)...); err != nil {
+	args := globalImageBuildArgs(dockerfilePath, tools.AquaImage, tools.AquaImageSuffix, tmpDir, opts)
+	if _, err := c.run(args...); err != nil {
 		return fmt.Errorf("aqua image (downloads aqua from GitHub; check that it is reachable): %w", err)
 	}
 

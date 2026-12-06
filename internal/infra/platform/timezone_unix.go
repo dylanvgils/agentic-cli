@@ -13,10 +13,12 @@ func timezone() string {
 	if tz := readEtcTimezone(); tz != "" {
 		return tz
 	}
-	if tz := parseLocaltimeSymlink(readEtcLocaltimeTarget()); tz != "" {
+	target := readEtcLocaltimeTarget()
+	if tz := parseLocaltimeSymlink(target); tz != "" {
 		return tz
 	}
-	return parseLocaltimePosixFooter(readEtcLocaltimeBytes())
+	data := readEtcLocaltimeBytes()
+	return parseLocaltimePosixFooter(data)
 }
 
 func readEtcTimezone() string {

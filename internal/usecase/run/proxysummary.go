@@ -60,7 +60,8 @@ func printRefused(refused proxy.HostCount) {
 		return
 	}
 
-	logging.Infof("proxy refused %d request(s) to local or private addresses: %s", refused.Count, strings.Join(refused.Hosts, ", "))
+	hosts := strings.Join(refused.Hosts, ", ")
+	logging.Infof("proxy refused %d request(s) to local or private addresses: %s", refused.Count, hosts)
 	logging.Detail("list an internal host exactly in [run.proxy] allowed_hosts to permit its private address; loopback and link-local stay refused.")
 }
 
@@ -74,7 +75,8 @@ func printMismatched(mismatched proxy.HostCount, monitor bool) {
 	if monitor {
 		verb = "saw"
 	}
-	logging.Warnf("proxy %s %d tunnel(s) whose TLS server name wasn't the host they connected to: %s", verb, mismatched.Count, strings.Join(mismatched.Hosts, ", "))
+	hosts := strings.Join(mismatched.Hosts, ", ")
+	logging.Warnf("proxy %s %d tunnel(s) whose TLS server name wasn't the host they connected to: %s", verb, mismatched.Count, hosts)
 	logging.Detail("the tool may be reaching a site that isn't allowlisted through an allowed host; tunnels must carry TLS for that host.")
 }
 
@@ -84,6 +86,7 @@ func printMissed(missed proxy.HostCount) {
 		return
 	}
 
-	logging.Warnf("proxy saw %d connection(s) to credential hosts without the placeholder, so they likely ran unauthenticated: %s", missed.Count, strings.Join(missed.Hosts, ", "))
+	hosts := strings.Join(missed.Hosts, ", ")
+	logging.Warnf("proxy saw %d connection(s) to credential hosts without the placeholder, so they likely ran unauthenticated: %s", missed.Count, hosts)
 	logging.Detail("check that the tool reads one of the credential's env names and sends it in a listed header.")
 }

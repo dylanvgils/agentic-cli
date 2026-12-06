@@ -28,7 +28,8 @@ func NewAllowlist(rules []Rule) *Allowlist {
 	allowList := &Allowlist{exact: make(map[string]bool), paths: make(map[string][]string)}
 
 	for _, rule := range rules {
-		entry := hostname.Normalize(strings.TrimSpace(rule.Host))
+		trimmed := strings.TrimSpace(rule.Host)
+		entry := hostname.Normalize(trimmed)
 		if entry == "" {
 			continue
 		}

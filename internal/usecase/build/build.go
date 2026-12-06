@@ -52,7 +52,8 @@ func (s *Service) Resolve(req Request, approver agentichome.SettingsApprover) (P
 		return Plan{}, err
 	}
 
-	namespace := precedence.Namespace(req.NamespaceFlag, approved.Config())
+	rc := approved.Config()
+	namespace := precedence.Namespace(req.NamespaceFlag, rc)
 	targets := make([]Target, len(req.Names))
 	for i, name := range req.Names {
 		image, err := tools.ImageName(name, namespace)
@@ -62,7 +63,7 @@ func (s *Service) Resolve(req Request, approver agentichome.SettingsApprover) (P
 		targets[i] = Target{Name: name, Image: image}
 	}
 
-	opts := tools.BuildOptionsFor(req.Flags, approved.Config())
+	opts := tools.BuildOptionsFor(req.Flags, rc)
 	return Plan{Targets: targets, Opts: opts}, nil
 }
 

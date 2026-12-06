@@ -63,3 +63,21 @@ func TestParseRunID(t *testing.T) {
 		})
 	}
 }
+
+func TestRunID_Validate(t *testing.T) {
+	t.Run("accepts a valid ID", func(t *testing.T) {
+		// Act
+		err := RunID("0123456789ab").Validate()
+
+		// Assert
+		require.NoError(t, err)
+	})
+
+	t.Run("refuses an invalid ID", func(t *testing.T) {
+		// Act
+		err := RunID("../escape").Validate()
+
+		// Assert
+		require.EqualError(t, err, `invalid run id "../escape"`)
+	})
+}

@@ -65,7 +65,7 @@ func (r microsandboxRunner) Run(rs sandbox.RunSpec, registry, logDir string) err
 	}
 
 	rs.Image = ref
-	if r.agenticProxy && rs.Egress.Mode.Enabled() {
+	if r.agenticProxy && rs.ProxyEnabled() {
 		return r.runThroughProxy(rs, registry, logDir)
 	}
 
@@ -92,15 +92,17 @@ func (r microsandboxRunner) DryRun(rs sandbox.RunSpec, logDir string) error {
 	}
 	rs.Image = ref
 
-	if !r.agenticProxy || !rs.Egress.Mode.Enabled() {
+	if !r.agenticProxy || !rs.ProxyEnabled() {
 		return r.microsandbox.DryRun(rs)
 	}
 
-	published, err := r.docker.DryRunPublishedProxy(rs, proxyLogFile(rs, logDir), sandbox.RuntimeMicrosandbox)
+	proxyLog := proxyLogFile(rs, logDir)
+	published, err := r.docker.DryRunPublishedProxy(rs, proxyLog, sandbox.RuntimeMicrosandbox)
 	if err != nil {
 		return err
 	}
-	return r.microsandbox.DryRunThroughProxy(rs, proxyRoute(rs, published))
+	route := proxyRoute(rs, published)
+	return r.microsandbox.DryRunThroughProxy(rs, route)
 }
 
 // Teardown stops run id's VM and removes its published proxy.
@@ -128,7 +130,8 @@ func (r microsandboxRunner) runThroughProxy(rs sandbox.RunSpec, registry, logDir
 	if err := recheckMounts(rs); err != nil {
 		return err
 	}
-	return r.microsandbox.RunThroughProxy(rs, proxyRoute(rs, published))
+	route := proxyRoute(rs, published)
+	return r.microsandbox.RunThroughProxy(rs, route)
 }
 
 // ensureDockerdImage builds image's dockerd image when it's missing or stale.

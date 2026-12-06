@@ -167,7 +167,9 @@ func singleIP(ip net.IP) *net.IPNet {
 
 // certTemplate returns a template with a random serial and the per-run validity window.
 func certTemplate(cn string) (*x509.Certificate, error) {
-	serial, err := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 128))
+	// A random 128-bit serial
+	limit := new(big.Int).Lsh(big.NewInt(1), 128)
+	serial, err := rand.Int(rand.Reader, limit)
 	if err != nil {
 		return nil, fmt.Errorf("generate cert serial: %w", err)
 	}

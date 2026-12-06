@@ -34,8 +34,10 @@ func runWatch(cmd *cobra.Command, _ []string) error {
 		return err
 	}
 
-	runs := newRunServiceFor(docker.New(target.DockerContext, commandLog))
-	return watch.New(runs).Watch(target)
+	client := docker.New(target.DockerContext, commandLog)
+	runs := newRunServiceFor(client)
+	svc := watch.New(runs)
+	return svc.Watch(target)
 }
 
 // watchTarget reads the watchdog's target from cmd's flags, with the root's --home and --docker-context.

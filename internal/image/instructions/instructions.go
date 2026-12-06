@@ -60,7 +60,8 @@ func PrepareSnapshot(toolsDir, hostPath, block, snapshotPath string) error {
 		return err
 	}
 
-	return hostfs.Private.WriteFile(snapshotPath, []byte(mergeInstructions(existing, block)))
+	merged := mergeInstructions(existing, block)
+	return hostfs.Private.WriteFile(snapshotPath, []byte(merged))
 }
 
 // FinalizeSnapshot strips the managed block from snapshotPath and persists the rest back to hostPath, then removes snapshotPath.
@@ -88,7 +89,8 @@ func FinalizeSnapshot(toolsDir, hostPath, snapshotPath string) error {
 		return err
 	}
 
-	return writeInstructions(root, name, stripManaged(content))
+	stripped := stripManaged(content)
+	return writeInstructions(root, name, stripped)
 }
 
 // stripManaged removes the agentic-managed block from existing, or returns it untouched if the markers are missing or malformed.
@@ -130,7 +132,8 @@ func WriteManaged(toolsDir, path, block string) error {
 	if err := root.MkdirAll(filepath.Dir(name), hostfs.Data.Dir()); err != nil {
 		return err
 	}
-	return writeInstructions(root, name, mergeInstructions(existing, block))
+	merged := mergeInstructions(existing, block)
+	return writeInstructions(root, name, merged)
 }
 
 // createRoot is openRoot, creating toolsDir first.
@@ -205,7 +208,7 @@ func openRegular(root *os.Root, name string, checked os.FileInfo) (*os.File, err
 	}
 
 	opened, err := f.Stat()
-	if err == nil && (!opened.Mode().IsRegular() || !os.SameFile(checked, opened)) {
+	if err == nil && !sameRegularFile(checked, opened) {
 		err = fmt.Errorf("%s changed while reading it", name)
 	}
 	if err != nil {
@@ -217,7 +220,8 @@ func openRegular(root *os.Root, name string, checked os.FileInfo) (*os.File, err
 
 // readCapped reads r up to maxInstructionsBytes, so an agent-written file can't exhaust host memory.
 func readCapped(r io.Reader, path string) (string, error) {
-	data, err := io.ReadAll(io.LimitReader(r, maxInstructionsBytes+1))
+	limited := io.LimitReader(r, maxInstructionsBytes+1)
+	data, err := io.ReadAll(limited)
 	if err != nil {
 		return "", err
 	}
@@ -260,6 +264,11 @@ func checkRegular(path string, info os.FileInfo) error {
 	return nil
 }
 
+// sameRegularFile reports whether opened is a regular file and the same file as checked.
+func sameRegularFile(checked, opened os.FileInfo) bool {
+	return opened.Mode().IsRegular() && os.SameFile(checked, opened)
+}
+
 // mergeInstructions returns existing with its managed block replaced by block, or removed when block is empty.
 func mergeInstructions(existing, block string) string {
 	rest := stripManaged(existing)
@@ -267,7 +276,8 @@ func mergeInstructions(existing, block string) string {
 	var b strings.Builder
 	if block != "" {
 		b.WriteString(instructionsBeginMarker + "\n")
-		b.WriteString(strings.TrimSuffix(block, "\n"))
+		trimmed := strings.TrimSuffix(block, "\n")
+		b.WriteString(trimmed)
 		b.WriteString("\n" + instructionsEndMarker + "\n")
 		if rest != "" {
 			b.WriteString("\n")

@@ -73,8 +73,9 @@ func (s *Service) Resolve(req Request, approver agentichome.SettingsApprover) (P
 		return Plan{}, err
 	}
 
-	namespace := precedence.Namespace(req.Scope.NamespaceFlag, approved.Config())
-	opts := tools.UpdateOptionsFor(req.Flags, req.BaseSet, req.AptSet, approved.Config())
+	rc := approved.Config()
+	namespace := precedence.Namespace(req.Scope.NamespaceFlag, rc)
+	opts := tools.UpdateOptionsFor(req.Flags, req.BaseSet, req.AptSet, rc)
 	targets, err := s.resolveTargets(req, namespace, opts)
 	if err != nil {
 		return Plan{}, err
@@ -169,7 +170,8 @@ func (s *Service) resolveAll(filterTool string, opts tools.BuildOptions, pullExp
 		if _, ok := tools.Configs[info.Tool]; !ok {
 			continue
 		}
-		toolOpts := applyPullThrottle(recoverOpts(s.home, info, opts), info, pullExplicit)
+		recovered := recoverOpts(s.home, info, opts)
+		toolOpts := applyPullThrottle(recovered, info, pullExplicit)
 		targets = append(targets, Target{Name: info.Tool, Image: info.Image, Opts: toolOpts})
 	}
 	return targets, nil
@@ -198,44 +200,56 @@ func (s *Service) resolveTool(name, namespace string, opts tools.BuildOptions, p
 
 // rebuild restamps an up-to-date image, or rebuilds it with base/version/apt recovered from info's labels.
 func (s *Service) rebuild(tool, image string, info *docker.ImageInfo, upToDate bool, opts tools.BuildOptions) error {
-	hasUserApt := len(opts.AptPackages) > 0
-	userPkgs := opts.AptPackages
-	opts.VerifyApt = hasUserApt
+	opts.VerifyApt = len(opts.AptPackages) > 0
 
 	if info != nil {
 		if !opts.NoCache && !opts.Pull && upToDate {
 			s.docker.RestampImage(image, *info)
 			return nil
 		}
-
-		opts.BaseOverride = docker.RecoveredBaseOverride(info, opts)
-
-		if info.VersionArgs != "" {
-			opts.Versions = mergeVersions(docker.RecoverVersionArgs(info.VersionArgs), opts.Versions)
-		}
-
-		var recoveredPkgs []string
-		opts.AptPackages, recoveredPkgs = docker.RecoveredAptPackages(info, opts)
-		if recoveredPkgs != nil {
-			opts.VerifyApt = hasUserApt && hasNewAptPackages(userPkgs, recoveredPkgs)
-		}
+		opts = recoverRebuildOpts(info, opts)
 	}
-
-	if !opts.NoCache && upToDate {
-		// Reuse the existing CacheBust (LabelCacheBust) instead of clearing it,
-		// or Docker's cache falls back to a stale unrelated build.
-		if info != nil {
-			opts.CacheBust = info.CacheBust
-		}
-	} else if opts.CacheBust == "" {
-		opts.CacheBust = docker.NewCacheBust()
-	}
+	opts.CacheBust = rebuildCacheBust(opts, info, upToDate)
 
 	if err := agentichome.SaveCustomInstalls(s.home, opts.CustomInstalls); err != nil {
 		return fmt.Errorf("saving custom installs: %w", err)
 	}
 
 	return s.docker.BuildTool(tool, image, opts)
+}
+
+// recoverRebuildOpts fills opts with the base, versions and apt packages info was built with; it verifies apt only when
+// the user's packages add to the recovered ones.
+func recoverRebuildOpts(info *docker.ImageInfo, opts tools.BuildOptions) tools.BuildOptions {
+	userPkgs := opts.AptPackages
+	opts.BaseOverride = docker.RecoveredBaseOverride(info, opts)
+
+	if info.VersionArgs != "" {
+		recovered := docker.RecoverVersionArgs(info.VersionArgs)
+		opts.Versions = mergeVersions(recovered, opts.Versions)
+	}
+
+	var recoveredPkgs []string
+	opts.AptPackages, recoveredPkgs = docker.RecoveredAptPackages(info, opts)
+	if recoveredPkgs != nil {
+		opts.VerifyApt = len(userPkgs) > 0 && hasNewAptPackages(userPkgs, recoveredPkgs)
+	}
+	return opts
+}
+
+// rebuildCacheBust returns the cache bust of a rebuild: info's when the image is up to date and the cache is kept, so
+// Docker's cache doesn't fall back to a stale unrelated build, else opts' or a new one.
+func rebuildCacheBust(opts tools.BuildOptions, info *docker.ImageInfo, upToDate bool) string {
+	if !opts.NoCache && upToDate {
+		if info != nil {
+			return info.CacheBust
+		}
+		return opts.CacheBust
+	}
+	if opts.CacheBust == "" {
+		return docker.NewCacheBust()
+	}
+	return opts.CacheBust
 }
 
 // applyPullThrottle leaves opts.Pull untouched if --pull was explicit or there's no image to check; otherwise it disables auto-pull if agentic.pulled shows a pull within autoPullInterval.
@@ -274,7 +288,8 @@ func recoverCustomInstalls(home string, info *docker.ImageInfo, configInstalls [
 			continue
 		}
 
-		idx := slices.IndexFunc(configInstalls, func(ci agenticrc.CustomInstall) bool { return ci.Name == name })
+		named := func(ci agenticrc.CustomInstall) bool { return ci.Name == name }
+		idx := slices.IndexFunc(configInstalls, named)
 		if idx < 0 {
 			missing = append(missing, name)
 			continue
@@ -283,7 +298,8 @@ func recoverCustomInstalls(home string, info *docker.ImageInfo, configInstalls [
 	}
 
 	if len(missing) > 0 {
-		logging.Warnf("%s: custom installs %s not found in .agenticrc.toml, rebuilding without them", info.Image, strings.Join(missing, ", "))
+		names := strings.Join(missing, ", ")
+		logging.Warnf("%s: custom installs %s not found in .agenticrc.toml, rebuilding without them", info.Image, names)
 	}
 	return installs
 }

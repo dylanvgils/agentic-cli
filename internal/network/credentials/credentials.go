@@ -144,7 +144,8 @@ func (res resolver) resolveEntry(entry agenticrc.Credential) (Resolved, error) {
 		Format:  e.format,
 		Secret:  secret,
 	}
-	if err := proxy.ValidateCredential(validationCredential(r, 0)); err != nil {
+	cred := validationCredential(r, 0)
+	if err := proxy.ValidateCredential(cred); err != nil {
 		return Resolved{}, err
 	}
 	return r, nil

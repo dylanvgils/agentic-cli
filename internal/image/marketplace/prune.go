@@ -79,7 +79,8 @@ func pruneDir(baseDir, dirName string, entries []RegistryEntry) ([]RegistryEntry
 	survivors, dead := splitLiveEntries(dirName, entries)
 
 	if len(survivors) == 0 {
-		if err := os.RemoveAll(filepath.Join(baseDir, dirName)); err != nil {
+		dir := filepath.Join(baseDir, dirName)
+		if err := os.RemoveAll(dir); err != nil {
 			return nil, nil, err
 		}
 		return nil, pruneResults(dirName, PruneRemoved, dead), nil

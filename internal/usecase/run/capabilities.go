@@ -74,7 +74,9 @@ var featureRules = []featureRule{
 		has:    func(f sandbox.Features) bool { return f.PathRules },
 		policy: policyWarn,
 		warn: func(req Request) string {
-			return fmt.Sprintf("%s can't limit hosts to paths, so it allows the hosts of %s on every path; use --runtime docker to limit them", runtimeSource(req), pathRulesSource(req))
+			runtime := runtimeSource(req)
+			rules := pathRulesSource(req)
+			return fmt.Sprintf("%s can't limit hosts to paths, so it allows the hosts of %s on every path; use --runtime docker to limit them", runtime, rules)
 		},
 		spec: "path rules",
 	},
@@ -82,7 +84,9 @@ var featureRules = []featureRule{
 		has:    func(f sandbox.Features) bool { return f.ProxyIntegrations },
 		policy: policyWarn,
 		warn: func(req Request) string {
-			return fmt.Sprintf("%s ignores %s; it can't route those tools through the proxy", runtimeSource(req), integrationsSource(req))
+			runtime := runtimeSource(req)
+			integrations := integrationsSource(req)
+			return fmt.Sprintf("%s ignores %s; it can't route those tools through the proxy", runtime, integrations)
 		},
 	},
 	{
@@ -107,36 +111,41 @@ func (r featureRule) reported(missing sandbox.Features) bool {
 
 // requiredFeatures returns what a run with flags and rc needs; the proxy counts only when asked for, not when credentials force it.
 func requiredFeatures(flags Flags, rc *agenticrc.Config) sandbox.Features {
+	proxy := rc.Run.Proxy
 	proxyMode := precedence.RequestedProxyMode(flags.Proxy, rc)
 	dind := precedence.DindEnabled(flags.Dind, rc)
 	ports := portsSet(flags, rc)
+	integrations := precedence.ProxyIntegrations(flags.Proxy, rc)
+	hasCredentials := len(proxy.Credentials) > 0
+	viaProxy := proxyMode.Enabled() || hasCredentials
 	return sandbox.Features{
 		Proxy:               proxyMode.Enabled(),
 		ProxyMonitor:        proxyMode == sandbox.EgressMonitor,
 		Dind:                dind,
 		DindLimits:          dind && dindLimitsSet(flags, rc),
-		CredentialInjection: len(rc.Run.Proxy.Credentials) > 0,
-		PathRules:           len(rc.Run.Proxy.AllowedPaths) > 0 && (proxyMode.Enabled() || len(rc.Run.Proxy.Credentials) > 0),
-		ProxyIntegrations:   len(precedence.ProxyIntegrations(flags.Proxy, rc)) > 0 && (proxyMode.Enabled() || len(rc.Run.Proxy.Credentials) > 0),
+		CredentialInjection: hasCredentials,
+		PathRules:           len(proxy.AllowedPaths) > 0 && viaProxy,
+		ProxyIntegrations:   len(integrations) > 0 && viaProxy,
 		PidsLimit:           flags.Limits.PidsLimit != "" || rc.Run.PidsLimit != "",
-		PortsWithProxy:      ports && (proxyMode.Enabled() || len(rc.Run.Proxy.Credentials) > 0),
+		PortsWithProxy:      ports && viaProxy,
 	}
 }
 
 // specFeatures returns the security features rs relies on its runtime to enforce.
 func specFeatures(rs sandbox.RunSpec) sandbox.Features {
 	return sandbox.Features{
-		Proxy:               rs.Egress.Mode.Enabled(),
+		Proxy:               rs.ProxyEnabled(),
 		ProxyMonitor:        rs.Egress.Mode == sandbox.EgressMonitor,
 		CredentialInjection: len(rs.Credentials) > 0,
-		PathRules:           rs.Egress.Mode.Enabled() && rs.Egress.HasPathRules(),
-		PortsWithProxy:      rs.Egress.Mode.Enabled() && len(rs.Ports) > 0,
+		PathRules:           rs.ProxyEnabled() && rs.Egress.HasPathRules(),
+		PortsWithProxy:      rs.ProxyEnabled() && len(rs.Ports) > 0,
 	}
 }
 
 // checkCapabilities refuses missing security features and warns about ignored settings.
 func checkCapabilities(req Request, runtime sandbox.Runtime, offered sandbox.Features) error {
-	missing := offered.Missing(requiredFeatures(req.Flags, req.Project.Config))
+	needs := requiredFeatures(req.Flags, req.Project.Config)
+	missing := offered.Missing(needs)
 	if err := refuseMissing(req, runtime, missing); err != nil {
 		return err
 	}
@@ -148,7 +157,8 @@ func checkCapabilities(req Request, runtime sandbox.Runtime, offered sandbox.Fea
 // checkSpec refuses rs if it relies on a security feature offered lacks; a backstop for checkCapabilities, which refuses the
 // request before any prompt, so a spec built some other way can't run with a control silently dropped.
 func checkSpec(rs sandbox.RunSpec, offered sandbox.Features) error {
-	missing := offered.Missing(specFeatures(rs))
+	needs := specFeatures(rs)
+	missing := offered.Missing(needs)
 
 	var refused []string
 	for _, r := range featureRules {
@@ -179,7 +189,9 @@ func refuseMissing(req Request, runtime sandbox.Runtime, missing sandbox.Feature
 		}
 	}
 	if len(refused) > 0 {
-		return fmt.Errorf("%s does not support %s; %suse --runtime docker", runtimeSource(req), strings.Join(refused, " or "), hint)
+		source := runtimeSource(req)
+		features := strings.Join(refused, " or ")
+		return fmt.Errorf("%s does not support %s; %suse --runtime docker", source, features, hint)
 	}
 	return nil
 }
@@ -199,7 +211,7 @@ func runtimeSource(req Request) string {
 		return "--runtime " + string(req.Flags.Runtime)
 	}
 	key := fmt.Sprintf("[run] runtime = %q", req.Project.Config.Run.Runtime)
-	return layerSource(req.Project.Layers, key, func(rc *agenticrc.Config) bool { return rc.Run.Runtime != "" })
+	return layerSource(req.Project.Layers, key, setsRuntime)
 }
 
 // proxyBackendSource names what picks req's proxy backend: --proxy-backend, or [run.proxy] backend and the innermost layer
@@ -209,7 +221,7 @@ func proxyBackendSource(req Request) string {
 		return "--proxy-backend " + req.Flags.Proxy.Backend
 	}
 	key := fmt.Sprintf("[run.proxy] backend = %q", req.Project.Config.Run.Proxy.Backend)
-	return layerSource(req.Project.Layers, key, func(rc *agenticrc.Config) bool { return rc.Run.Proxy.Backend != "" })
+	return layerSource(req.Project.Layers, key, setsProxyBackend)
 }
 
 // proxySource names what asks for the proxy in req: its flag, or the [run.proxy] key and the innermost layer setting it.
@@ -219,10 +231,10 @@ func proxySource(req Request) string {
 		return "--proxy-monitor"
 	case req.Flags.Proxy.ProxyFlag:
 		return "--proxy"
-	case req.Project.Config.Run.Proxy.Mode == agenticrc.ModeMonitor:
-		return layerSource(req.Project.Layers, "[run.proxy] mode", func(rc *agenticrc.Config) bool { return rc.Run.Proxy.Mode == agenticrc.ModeMonitor })
+	case setsProxyMonitor(req.Project.Config):
+		return layerSource(req.Project.Layers, "[run.proxy] mode", setsProxyMonitor)
 	default:
-		return layerSource(req.Project.Layers, "[run.proxy] enabled", func(rc *agenticrc.Config) bool { return rc.Run.Proxy.Enabled != nil })
+		return layerSource(req.Project.Layers, "[run.proxy] enabled", setsProxyEnabled)
 	}
 }
 
@@ -231,17 +243,17 @@ func dindSource(req Request) string {
 	if req.Flags.Dind.DindFlag {
 		return "--dind"
 	}
-	return layerSource(req.Project.Layers, "[run.dind] enabled", func(rc *agenticrc.Config) bool { return rc.Run.Dind.Enabled != nil })
+	return layerSource(req.Project.Layers, "[run.dind] enabled", setsDindEnabled)
 }
 
 // credentialsSource names the innermost layer that declares proxy credentials.
 func credentialsSource(req Request) string {
-	return layerSource(req.Project.Layers, "[[run.proxy.credentials]]", func(rc *agenticrc.Config) bool { return len(rc.Run.Proxy.Credentials) > 0 })
+	return layerSource(req.Project.Layers, "[[run.proxy.credentials]]", setsCredentials)
 }
 
 // pathRulesSource names the innermost layer that declares proxy path rules.
 func pathRulesSource(req Request) string {
-	return layerSource(req.Project.Layers, "[[run.proxy.allowed_paths]]", func(rc *agenticrc.Config) bool { return len(rc.Run.Proxy.AllowedPaths) > 0 })
+	return layerSource(req.Project.Layers, "[[run.proxy.allowed_paths]]", setsPathRules)
 }
 
 // integrationsSource names what sets proxy integrations in req: --proxy-integration, or the innermost layer setting them.
@@ -249,7 +261,7 @@ func integrationsSource(req Request) string {
 	if len(req.Flags.Proxy.Integrations) > 0 {
 		return "--proxy-integration"
 	}
-	return layerSource(req.Project.Layers, "[run.proxy] integrations", func(rc *agenticrc.Config) bool { return len(rc.Run.Proxy.Integrations) > 0 })
+	return layerSource(req.Project.Layers, "[run.proxy] integrations", setsIntegrations)
 }
 
 // portsSource names what sets ports in req: --port, or [run] ports and the innermost layer setting them.
@@ -257,17 +269,21 @@ func portsSource(req Request) string {
 	if len(req.Flags.Ports) > 0 {
 		return "--port"
 	}
-	return layerSource(req.Project.Layers, "[run] ports", func(rc *agenticrc.Config) bool { return len(rc.Run.Ports) > 0 })
+	return layerSource(req.Project.Layers, "[run] ports", setsPorts)
 }
 
 // refusePortsWithProxy errors on ports in a run of req on runtime whose egress goes through the proxy, naming what turns
 // it on.
 func refusePortsWithProxy(req Request, runtime sandbox.Runtime) error {
-	cause, hint := credentialsSource(req), "use --runtime microsandbox"
-	if precedence.RequestedProxyMode(req.Flags.Proxy, req.Project.Config).Enabled() {
-		cause, hint = proxySource(req), "pass --no-proxy or "+hint
+	cause := credentialsSource(req)
+	hint := "use --runtime microsandbox"
+	proxyMode := precedence.RequestedProxyMode(req.Flags.Proxy, req.Project.Config)
+	if proxyMode.Enabled() {
+		cause = proxySource(req)
+		hint = "pass --no-proxy or " + hint
 	}
-	return fmt.Errorf("%s can't be used with the egress proxy (%s) on the %s runtime, as its run network has no route to the host; %s", portsSource(req), cause, runtime, hint)
+	ports := portsSource(req)
+	return fmt.Errorf("%s can't be used with the egress proxy (%s) on the %s runtime, as its run network has no route to the host; %s", ports, cause, runtime, hint)
 }
 
 // dindLimitsSet reports whether flags or rc set Docker daemon limits.
@@ -281,4 +297,49 @@ func layerSource(layers []agenticrc.Layer, key string, set func(*agenticrc.Confi
 		return key + " in " + path
 	}
 	return key
+}
+
+// setsRuntime reports whether rc sets [run] runtime.
+func setsRuntime(rc *agenticrc.Config) bool {
+	return rc.Run.Runtime != ""
+}
+
+// setsProxyBackend reports whether rc sets [run.proxy] backend.
+func setsProxyBackend(rc *agenticrc.Config) bool {
+	return rc.Run.Proxy.Backend != ""
+}
+
+// setsProxyMonitor reports whether rc sets [run.proxy] mode to monitor.
+func setsProxyMonitor(rc *agenticrc.Config) bool {
+	return rc.Run.Proxy.Mode == agenticrc.ModeMonitor
+}
+
+// setsProxyEnabled reports whether rc sets [run.proxy] enabled.
+func setsProxyEnabled(rc *agenticrc.Config) bool {
+	return rc.Run.Proxy.Enabled != nil
+}
+
+// setsDindEnabled reports whether rc sets [run.dind] enabled.
+func setsDindEnabled(rc *agenticrc.Config) bool {
+	return rc.Run.Dind.Enabled != nil
+}
+
+// setsCredentials reports whether rc declares proxy credentials.
+func setsCredentials(rc *agenticrc.Config) bool {
+	return len(rc.Run.Proxy.Credentials) > 0
+}
+
+// setsPathRules reports whether rc declares proxy path rules.
+func setsPathRules(rc *agenticrc.Config) bool {
+	return len(rc.Run.Proxy.AllowedPaths) > 0
+}
+
+// setsIntegrations reports whether rc sets proxy integrations.
+func setsIntegrations(rc *agenticrc.Config) bool {
+	return len(rc.Run.Proxy.Integrations) > 0
+}
+
+// setsPorts reports whether rc sets [run] ports.
+func setsPorts(rc *agenticrc.Config) bool {
+	return len(rc.Run.Ports) > 0
 }

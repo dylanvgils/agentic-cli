@@ -31,7 +31,8 @@ func (state *State) Save(toolHome string) error {
 		return err
 	}
 
-	return hostfs.Data.ReplaceFile(StateFile(toolHome), data)
+	path := StateFile(toolHome)
+	return hostfs.Data.ReplaceFile(path, data)
 }
 
 // IsTrusted reports whether dir, once symlinks are resolved, is a trusted entry or below one; entries compare as stored, since a link inside one could otherwise widen trust.
@@ -101,5 +102,6 @@ func approvalKey(path string) string {
 	if resolved, err := filepath.EvalSymlinks(dir); err == nil {
 		dir = resolved
 	}
-	return filepath.Join(dir, filepath.Base(path))
+	base := filepath.Base(path)
+	return filepath.Join(dir, base)
 }

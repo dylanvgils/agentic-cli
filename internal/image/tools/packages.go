@@ -30,7 +30,8 @@ func MergePackages(base, additional []string) []string {
 
 // collectPackages merges the base packages, extra layers' packages, and user-supplied apt packages, deduplicating.
 func collectPackages(extras, userPkgs []string) []string {
-	return MergePackages(expandPackages(extras), userPkgs)
+	expanded := expandPackages(extras)
+	return MergePackages(expanded, userPkgs)
 }
 
 // expandPackages expands layer names to their package lists.

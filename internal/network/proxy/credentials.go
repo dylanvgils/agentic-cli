@@ -112,7 +112,8 @@ func ValidateCredential(cred Credential) error {
 	if !validPlaceholder(cred.Placeholder) {
 		return fmt.Errorf("placeholder must be at least %d letters, digits, - or _", minPlaceholderLen)
 	}
-	if !validHeaderValue(cred.Secret.Reveal()) {
+	secret := cred.Secret.Reveal()
+	if !validHeaderValue(secret) {
 		return fmt.Errorf("invalid secret")
 	}
 	return nil
@@ -152,7 +153,8 @@ func validateHosts(hosts []string) error {
 	}
 
 	for _, host := range hosts {
-		if !validHost(hostname.Normalize(host)) {
+		normalized := hostname.Normalize(host)
+		if !validHost(normalized) {
 			return fmt.Errorf("invalid host %q: must be an exact hostname or IP, without wildcards", host)
 		}
 	}
@@ -178,7 +180,8 @@ func validateHeader(name string) error {
 	if !validHeaderName(name) {
 		return fmt.Errorf("invalid header name %q", name)
 	}
-	if slices.Contains(reservedHeaders, http.CanonicalHeaderKey(name)) {
+	canonical := http.CanonicalHeaderKey(name)
+	if slices.Contains(reservedHeaders, canonical) {
 		return fmt.Errorf("header %s cannot be injected", name)
 	}
 	return nil

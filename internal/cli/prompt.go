@@ -97,7 +97,8 @@ func (p ttyPrompter) ConfirmCachePrune() bool {
 
 // ConfirmSecretReplace asks before replacing secret name; without a terminal it refuses.
 func (p ttyPrompter) ConfirmSecretReplace(name string) bool {
-	return p.ask(fmt.Sprintf("secret %s exists - replace it?", name), "")
+	question := fmt.Sprintf("secret %s exists - replace it?", name)
+	return p.ask(question, "")
 }
 
 // ConfirmSecretPrune asks before removing every stored secret; without a terminal it refuses.

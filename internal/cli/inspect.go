@@ -71,7 +71,8 @@ func runInspect(cmd *cobra.Command, args []string) error {
 
 // printAllNamespaceDetail prints the detail of tool's image in every namespace.
 func printAllNamespaceDetail(tool string) error {
-	images, err := dockerClient.ListAllImages(docker.ToolFilter(tool))
+	filter := docker.ToolFilter(tool)
+	images, err := dockerClient.ListAllImages(filter)
 	if err != nil {
 		return err
 	}

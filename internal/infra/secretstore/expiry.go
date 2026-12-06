@@ -12,10 +12,12 @@ func (e Entry) ExpiryNotice(now time.Time) string {
 	}
 
 	date := e.Expires.Format(time.DateOnly)
+	dayAfter := e.Expires.AddDate(0, 0, 1)
+	warnBy := now.Add(expiryWarning)
 	switch {
-	case !now.Before(e.Expires.AddDate(0, 0, 1)):
+	case !now.Before(dayAfter):
 		return "secret " + e.Name + " expired on " + date + "; replace it with: agentic secret set " + e.Name
-	case now.Add(expiryWarning).After(e.Expires):
+	case warnBy.After(e.Expires):
 		return "secret " + e.Name + " expires on " + date + "; replace it with: agentic secret set " + e.Name
 	default:
 		return ""

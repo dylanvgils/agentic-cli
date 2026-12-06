@@ -22,7 +22,8 @@ type index struct {
 
 // find returns name's entry, and whether the index holds it.
 func (idx index) find(name string) (Entry, bool) {
-	i := slices.IndexFunc(idx.Secrets, func(e Entry) bool { return e.Name == name })
+	named := func(e Entry) bool { return e.Name == name }
+	i := slices.IndexFunc(idx.Secrets, named)
 	if i < 0 {
 		return Entry{}, false
 	}
@@ -39,7 +40,8 @@ func (idx index) put(entry Entry) index {
 
 // without returns the index without name's entry.
 func (idx index) without(name string) index {
-	idx.Secrets = slices.DeleteFunc(idx.Secrets, func(e Entry) bool { return e.Name == name })
+	named := func(e Entry) bool { return e.Name == name }
+	idx.Secrets = slices.DeleteFunc(idx.Secrets, named)
 	return idx
 }
 
@@ -60,7 +62,8 @@ func (idx index) save(dir string) error {
 	if err := hostfs.Private.MkdirAll(dir); err != nil {
 		return fmt.Errorf("create secret store: %w", err)
 	}
-	if err := hostfs.Private.ReplaceFile(indexPath(dir), data); err != nil {
+	path := indexPath(dir)
+	if err := hostfs.Private.ReplaceFile(path, data); err != nil {
 		return fmt.Errorf("write secret index: %w", err)
 	}
 	return nil

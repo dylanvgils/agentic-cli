@@ -28,7 +28,8 @@ type Registry struct {
 
 // LoadRegistry reads the usage registry from baseDir. A missing or undecodable file returns an empty Registry, not an error.
 func LoadRegistry(baseDir string) (*Registry, error) {
-	data, err := os.ReadFile(filepath.Join(baseDir, registryFileName))
+	path := filepath.Join(baseDir, registryFileName)
+	data, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
 		return &Registry{Marketplaces: map[string][]RegistryEntry{}}, nil
 	}
@@ -58,7 +59,8 @@ func SaveRegistry(baseDir string, reg *Registry) error {
 		return err
 	}
 
-	return hostfs.Data.WriteFile(filepath.Join(baseDir, registryFileName), data)
+	path := filepath.Join(baseDir, registryFileName)
+	return hostfs.Data.WriteFile(path, data)
 }
 
 // RecordUsage loads baseDir's registry, records projectDir against each result, and saves it back.

@@ -43,10 +43,9 @@ func Show(s *iostreams.Streams, text string) error {
 
 // terminals returns s's In and Err, ok only when both are terminals.
 func terminals(s *iostreams.Streams) (*os.File, *os.File, bool) {
-	in, inOK := s.In.(*os.File)
-	out, outOK := s.Err.(*os.File)
-	ok := inOK && outOK && term.IsTerminal(int(in.Fd())) && term.IsTerminal(int(out.Fd()))
-	return in, out, ok
+	in, inOK := iostreams.TerminalFile(s.In)
+	out, outOK := iostreams.TerminalFile(s.Err)
+	return in, out, inOK && outOK
 }
 
 // screensFor splits text into screens that fit out, leaving a row for the more line.
@@ -109,6 +108,7 @@ func pages(text string, rows, width int) []string {
 // rowsOf returns the terminal rows line takes when wrapped at width.
 func rowsOf(line string, width int) int {
 	width = max(width, 1)
-	runes := utf8.RuneCountInString(strings.TrimSuffix(line, "\n"))
+	line = strings.TrimSuffix(line, "\n")
+	runes := utf8.RuneCountInString(line)
 	return max(1, (runes+width-1)/width)
 }

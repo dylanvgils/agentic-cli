@@ -71,13 +71,16 @@ func (s *Server) tunnel(w http.ResponseWriter, r *http.Request, entry Entry) {
 	carried := splice(client, upstream)
 	carried.sent += int64(len(hello))
 	<-logged
-	s.logger.Log(carried.closeEntry(entry, start))
+	closed := carried.closeEntry(entry, start)
+	s.logger.Log(closed)
 }
 
 // dialUpstream connects to entry's host, adding the connect and DNS time to entry.
 func (s *Server) dialUpstream(r *http.Request, entry Entry) (net.Conn, Entry, error) {
-	ctx, timing := withDialTiming(s.upstreamContext(r, entry.Host))
-	conn, err := s.upstream.dialer.DialContext(ctx, "tcp", net.JoinHostPort(entry.Host, entry.Port)) // NOSONAR - allowlisted host, address guard in the dialer
+	upstreamCtx := s.upstreamContext(r, entry.Host)
+	ctx, timing := withDialTiming(upstreamCtx)
+	address := net.JoinHostPort(entry.Host, entry.Port)
+	conn, err := s.upstream.dialer.DialContext(ctx, "tcp", address) // NOSONAR - allowlisted host, address guard in the dialer
 	entry.UpstreamConnectMillis = timing.elapsedMillis()
 	entry.DNSMillis = timing.dnsMillis()
 	return conn, entry, err
@@ -139,5 +142,8 @@ func splice(client, upstream net.Conn) splicedBytes {
 
 // clientClosed reports whether a conn error outside a request means the client hung up.
 func clientClosed(err error) bool {
-	return errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, syscall.ECONNRESET) || errors.Is(err, syscall.EPIPE)
+	return errors.Is(err, io.EOF) ||
+		errors.Is(err, io.ErrUnexpectedEOF) ||
+		errors.Is(err, syscall.ECONNRESET) ||
+		errors.Is(err, syscall.EPIPE)
 }

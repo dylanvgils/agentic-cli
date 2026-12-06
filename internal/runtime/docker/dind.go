@@ -122,40 +122,61 @@ func (h dindHandle) runArgs(rs toolRun) []string {
 		arg("cap-drop", "ALL"),
 	}
 	args = append(args, ownerLabels(rs.container, rs.RunID)...)
-
-	args = append(args, sandbox.RepeatArg("cap-add", dindCapabilities)...)
-	args = append(args, arg("security-opt", "seccomp="+filepath.Join(h.runDir, dind.SeccompFileName)))
-	args = append(args, sandbox.RepeatArg("security-opt", dindSecurityOpts)...)
-	args = append(args, sandbox.RepeatArg("device", dindDevices)...)
-
-	args = append(args,
-		// dockerd's runtime dir and scratch space
-		arg("tmpfs", "/run:rw,mode=1777"),
-		arg("tmpfs", "/tmp:rw,mode=1777"),
-		sandbox.EnvArg("DOCKER_TLS_CERTDIR", dindCertMountDir),
-		arg("volume", h.certVolume(dind.ServerCertSubdir, dindCertMountDir+"/"+dind.ServerCertSubdir)),
-		// Client cert for waitReady's probe
-		arg("volume", h.certVolume(dind.ClientCertSubdir, dindCertMountDir+"/"+dind.ClientCertSubdir)),
-	)
-
-	for _, name := range dind.IdentityFiles {
-		args = append(args, arg("volume", volumeSpec(sandbox.Mount{
-			Source:   filepath.Join(h.runDir, dindEtcSubdir, name),
-			Target:   "/etc/" + name,
-			ReadOnly: true,
-		})))
-	}
-
+	args = append(args, h.securityArgs()...)
+	args = append(args, h.daemonDirArgs()...)
+	args = append(args, h.identityMountArgs()...)
 	for _, m := range workspaceMounts(rs.RunSpec) {
-		args = append(args, arg("volume", volumeSpec(m)))
+		spec := volumeSpec(m)
+		args = append(args, arg("volume", spec))
 	}
 
-	if rs.Egress.Mode.Enabled() {
+	if rs.ProxyEnabled() {
 		args = append(args, proxyEnvArgs(false)...)
 	}
 
 	// Trailing flags are passed through to dockerd
-	return append(args, tools.DindImage, arg("data-root", dindDataRoot), arg("default-address-pool", h.addressPool))
+	return append(args,
+		tools.DindImage,
+		arg("data-root", dindDataRoot),
+		arg("default-address-pool", h.addressPool),
+	)
+}
+
+// securityArgs returns the sidecar's added capabilities, seccomp profile, security options and devices.
+func (h dindHandle) securityArgs() []string {
+	seccompProfile := filepath.Join(h.runDir, dind.SeccompFileName)
+	args := sandbox.RepeatArg("cap-add", dindCapabilities)
+	args = append(args, arg("security-opt", "seccomp="+seccompProfile))
+	args = append(args, sandbox.RepeatArg("security-opt", dindSecurityOpts)...)
+	return append(args, sandbox.RepeatArg("device", dindDevices)...)
+}
+
+// daemonDirArgs returns dockerd's runtime and scratch dirs and its TLS cert mounts.
+func (h dindHandle) daemonDirArgs() []string {
+	serverCerts := h.certVolume(dind.ServerCertSubdir, dindCertMountDir+"/"+dind.ServerCertSubdir)
+	// Client cert for waitReady's probe
+	clientCerts := h.certVolume(dind.ClientCertSubdir, dindCertMountDir+"/"+dind.ClientCertSubdir)
+	return []string{
+		arg("tmpfs", "/run:rw,mode=1777"),
+		arg("tmpfs", "/tmp:rw,mode=1777"),
+		sandbox.EnvArg("DOCKER_TLS_CERTDIR", dindCertMountDir),
+		arg("volume", serverCerts),
+		arg("volume", clientCerts),
+	}
+}
+
+// identityMountArgs returns the read-only mounts of the sidecar's /etc identity files.
+func (h dindHandle) identityMountArgs() []string {
+	var args []string
+	for _, name := range dind.IdentityFiles {
+		spec := volumeSpec(sandbox.Mount{
+			Source:   filepath.Join(h.runDir, dindEtcSubdir, name),
+			Target:   "/etc/" + name,
+			ReadOnly: true,
+		})
+		args = append(args, arg("volume", spec))
+	}
+	return args
 }
 
 // toolArgs returns the env and mounts pointing the tool's docker CLI at the sidecar.
@@ -253,17 +274,21 @@ func (c *Client) startDind(rs toolRun, interrupt <-chan os.Signal) (dindHandle, 
 	if err := dind.WriteCerts(h.runDir, []string{dindHostAlias, "localhost", "127.0.0.1", "::1"}); err != nil {
 		return dindHandle{}, err
 	}
-	if err := writeDindClientConfig(filepath.Join(h.runDir, dindConfigSubdir), rs.Egress.Mode.Enabled()); err != nil {
+	configDir := filepath.Join(h.runDir, dindConfigSubdir)
+	if err := writeDindClientConfig(configDir, rs.ProxyEnabled()); err != nil {
 		return dindHandle{}, err
 	}
-	if err := dind.WriteSeccompProfile(filepath.Join(h.runDir, dind.SeccompFileName)); err != nil {
+	seccompProfile := filepath.Join(h.runDir, dind.SeccompFileName)
+	if err := dind.WriteSeccompProfile(seccompProfile); err != nil {
 		return dindHandle{}, err
 	}
-	if err := dind.WriteIdentityFiles(filepath.Join(h.runDir, dindEtcSubdir), h.identity); err != nil {
+	etcDir := filepath.Join(h.runDir, dindEtcSubdir)
+	if err := dind.WriteIdentityFiles(etcDir, h.identity); err != nil {
 		return dindHandle{}, err
 	}
 
-	if _, err := c.run(h.runArgs(rs)...); err != nil {
+	args := h.runArgs(rs)
+	if _, err := c.run(args...); err != nil {
 		return dindHandle{}, fmt.Errorf("start docker sidecar: %w", err)
 	}
 

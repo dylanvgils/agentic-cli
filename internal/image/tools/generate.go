@@ -72,7 +72,8 @@ func composeStages(tool string, extras []string, opts BuildOptions) ([]dockerfil
 
 	if len(opts.AquaPackages) > 0 {
 		copyStage := aquaPackagesStage(prev)
-		stages = append(stages, aquaStage(base.From.As, opts.AquaPackages), copyStage)
+		installStage := aquaStage(base.From.As, opts.AquaPackages)
+		stages = append(stages, installStage, copyStage)
 		prev = copyStage.From.As
 	}
 
@@ -117,7 +118,9 @@ func resolveToolStage(tool, prevStage string, img ImageInfo) (dockerfile.Stage, 
 	}
 
 	stage := cfg.Build.Stage(prevStage, img)
-	prepend := append(cacheBustInstructions(), skipInstallChecksumArg())
+	prepend := cacheBustInstructions()
+	skipChecksum := skipInstallChecksumArg()
+	prepend = append(prepend, skipChecksum)
 	stage.Instructions = append(prepend, stage.Instructions...)
 	return stage, nil
 }

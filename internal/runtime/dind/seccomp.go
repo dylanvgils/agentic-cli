@@ -59,7 +59,8 @@ func deriveSeccompProfile() ([]byte, error) {
 	if !ok {
 		return nil, fmt.Errorf("vendored seccomp profile has no syscalls list")
 	}
-	profile["syscalls"] = append(withoutDroppedRules(rules), seccompExtraRules...)
+	kept := withoutDroppedRules(rules)
+	profile["syscalls"] = append(kept, seccompExtraRules...)
 
 	return json.MarshalIndent(profile, "", "  ")
 }

@@ -22,10 +22,12 @@ func restrictClients(next http.Handler, nets []*net.IPNet) http.Handler {
 
 // requireToken refuses requests without the Basic token for AuthUser and strips the header before the upstream.
 func requireToken(next http.Handler, token string) http.Handler {
-	want := []byte("Basic " + base64.StdEncoding.EncodeToString([]byte(AuthUser+":"+token)))
+	encoded := base64.StdEncoding.EncodeToString([]byte(AuthUser + ":" + token))
+	want := []byte("Basic " + encoded)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		header := proxyAuthHeader(r)
-		if subtle.ConstantTimeCompare([]byte(r.Header.Get(header)), want) != 1 {
+		got := []byte(r.Header.Get(header))
+		if subtle.ConstantTimeCompare(got, want) != 1 {
 			w.Header().Set("Proxy-Authenticate", `Basic realm="agentic"`)
 			http.Error(w, "agentic proxy needs authentication", http.StatusProxyAuthRequired)
 			return

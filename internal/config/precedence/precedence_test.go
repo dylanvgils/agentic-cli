@@ -90,3 +90,29 @@ func TestDockerContext(t *testing.T) {
 		})
 	}
 }
+
+func Test_setTrue_setFalse(t *testing.T) {
+	on := true
+	off := false
+
+	for _, tc := range []struct {
+		name      string
+		value     *bool
+		wantTrue  bool
+		wantFalse bool
+	}{
+		{name: "unset is neither"},
+		{name: "true", value: &on, wantTrue: true},
+		{name: "false", value: &off, wantFalse: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			isTrue := setTrue(tc.value)
+			isFalse := setFalse(tc.value)
+
+			// Assert
+			assert.Equal(t, tc.wantTrue, isTrue)
+			assert.Equal(t, tc.wantFalse, isFalse)
+		})
+	}
+}

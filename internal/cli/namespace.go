@@ -58,7 +58,8 @@ func runNamespacePrune(cmd *cobra.Command, _ []string) error {
 		return err
 	}
 
-	images, err := dockerClient.ListAllImages(docker.NamespaceFilter(namespace))
+	filter := docker.NamespaceFilter(namespace)
+	images, err := dockerClient.ListAllImages(filter)
 	if err != nil {
 		return err
 	}

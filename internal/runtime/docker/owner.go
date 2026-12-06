@@ -91,21 +91,25 @@ func (c *Client) listOwned(network bool, args ...string) ([]ownedResource, error
 
 // ownerLabels tie a container or network to run id and its owner, scoping a pid owner to this host.
 func ownerLabels(owner string, id sandbox.RunID) []string {
+	started := formatLabelTime(time.Now())
 	labels := []string{
 		label(labelOwner, owner),
-		label(labelStarted, formatLabelTime(time.Now())),
+		label(labelStarted, started),
 		label(sandbox.LabelRun, id.String()),
 	}
 	// A separate label, as older versions read a host in the owner as a dead pid
-	if _, ok := ownerPID(owner); ok && hostname() != "" {
-		labels = append(labels, label(labelHost, hostname()))
+	if _, ok := ownerPID(owner); ok {
+		if host := hostname(); host != "" {
+			labels = append(labels, label(labelHost, host))
+		}
 	}
 	return labels
 }
 
 // parseOwnedRow parses one ownedFormat row; unparseable times and run IDs stay zero.
 func parseOwnedRow(line string) (ownedResource, bool) {
-	fields := strings.Split(strings.TrimRight(line, "\r\n"), "\t")
+	line = strings.TrimRight(line, "\r\n")
+	fields := strings.Split(line, "\t")
 	if len(fields) != 5 || fields[0] == "" {
 		return ownedResource{}, false
 	}

@@ -24,7 +24,8 @@ type envRef struct {
 
 // buildEnvArgs returns rs's --env flags, and the forwarded and hidden entries a --runtime-conf file must carry.
 func buildEnvArgs(rs sandbox.RunSpec, hidden []string) (flags []string, refs []envRef) {
-	flags, refs = splitEnv(sandbox.ResolveEnv(rs.Env))
+	resolved := sandbox.ResolveEnv(rs.Env)
+	flags, refs = splitEnv(resolved)
 	for _, entry := range hidden {
 		key, _, _ := strings.Cut(entry, "=")
 		refs = append(refs, envRef{guest: key, source: guestEnvName(key)})

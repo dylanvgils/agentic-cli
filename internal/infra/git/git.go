@@ -25,7 +25,9 @@ func (c *Client) Clone(url, dir string) error {
 
 // FetchReset resets dir to match its upstream over https or ssh only, tolerating a force-pushed repo.
 func (c *Client) FetchReset(dir string) error {
-	if out, err := c.runIn(dir, append(slices.Clone(remoteProtocols), "fetch")...); err != nil {
+	fetch := slices.Clone(remoteProtocols)
+	fetch = append(fetch, "fetch")
+	if out, err := c.runIn(dir, fetch...); err != nil {
 		return fmt.Errorf("git fetch: %w\n%s", err, out)
 	}
 	if out, err := c.runIn(dir, "reset", "--hard", "@{upstream}"); err != nil {

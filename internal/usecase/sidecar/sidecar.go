@@ -83,5 +83,6 @@ func (s *Service) ensureDind(registry string) error {
 
 // buildProxy builds the proxy image; ensureProxy uses it directly so `agentic run` never prunes.
 func (s *Service) buildProxy(opts tools.BuildOptions) error {
-	return s.docker.BuildProxyImage(tools.ProxyImage, buildinfo.Version, buildinfo.DevSourceDir(tools.ProxyModulePath), opts)
+	sourceDir := buildinfo.DevSourceDir(tools.ProxyModulePath)
+	return s.docker.BuildProxyImage(tools.ProxyImage, buildinfo.Version, sourceDir, opts)
 }

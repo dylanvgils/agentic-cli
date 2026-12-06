@@ -173,3 +173,28 @@ func TestIsTerminal(t *testing.T) {
 	// Assert
 	assert.False(t, got)
 }
+
+func TestTerminalFile(t *testing.T) {
+	t.Run("a stream that isn't a file is no terminal", func(t *testing.T) {
+		// Act
+		f, ok := TerminalFile(strings.NewReader(""))
+
+		// Assert
+		assert.Nil(t, f)
+		assert.False(t, ok)
+	})
+
+	t.Run("a regular file is returned but is no terminal", func(t *testing.T) {
+		// Arrange
+		file, err := os.CreateTemp(t.TempDir(), "stream")
+		require.NoError(t, err)
+		defer file.Close() //nolint:errcheck
+
+		// Act
+		f, ok := TerminalFile(file)
+
+		// Assert
+		assert.Same(t, file, f)
+		assert.False(t, ok)
+	})
+}

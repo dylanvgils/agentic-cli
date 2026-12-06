@@ -18,10 +18,11 @@ func RunTempDir(id RunID) string {
 
 // CreateRunTempDir creates run id's temp dir, failing if it exists, so nobody else can have prepared it.
 func CreateRunTempDir(id RunID) error {
-	if _, err := ParseRunID(id.String()); err != nil {
+	if err := id.Validate(); err != nil {
 		return err
 	}
-	if err := hostfs.Private.Mkdir(RunTempDir(id)); err != nil {
+	dir := RunTempDir(id)
+	if err := hostfs.Private.Mkdir(dir); err != nil {
 		return fmt.Errorf("create run temp dir: %w", err)
 	}
 	return nil
@@ -29,7 +30,8 @@ func CreateRunTempDir(id RunID) error {
 
 // CreateRunFile creates name in run id's temp dir, readable only by this user and failing if it exists.
 func CreateRunFile(id RunID, name string) (*os.File, error) {
-	return os.OpenFile(filepath.Join(RunTempDir(id), name), os.O_CREATE|os.O_EXCL|os.O_WRONLY, hostfs.Private.File())
+	path := filepath.Join(RunTempDir(id), name)
+	return os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, hostfs.Private.File())
 }
 
 // WriteRunFile writes content to a new CreateRunFile file, removing it on failure.
@@ -52,10 +54,11 @@ func WriteRunFile(id RunID, name, content string) (string, error) {
 
 // RemoveRunTempDir removes run id's temp dir with its files; a missing one is fine.
 func RemoveRunTempDir(id RunID) error {
-	if _, err := ParseRunID(id.String()); err != nil {
+	if err := id.Validate(); err != nil {
 		return err
 	}
-	if err := os.RemoveAll(RunTempDir(id)); err != nil {
+	dir := RunTempDir(id)
+	if err := os.RemoveAll(dir); err != nil {
 		return fmt.Errorf("remove run temp dir: %w", err)
 	}
 	return nil

@@ -17,7 +17,8 @@ func (s *Service) requireImage(image, tool string) error {
 		return nil
 	}
 
-	images, err := s.docker.ListAllImages(docker.ToolFilter(tool))
+	filter := docker.ToolFilter(tool)
+	images, err := s.docker.ListAllImages(filter)
 	if err != nil {
 		return err
 	}

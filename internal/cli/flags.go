@@ -50,7 +50,8 @@ func namespaceFlag(cmd *cobra.Command) string {
 
 // resolveNamespace returns the effective namespace, preferring the --namespace flag over the rc file value.
 func resolveNamespace(cmd *cobra.Command, rc *agenticrc.Config) string {
-	return precedence.Namespace(namespaceFlag(cmd), rc)
+	flag := namespaceFlag(cmd)
+	return precedence.Namespace(flag, rc)
 }
 
 // collectRegistry returns the registry prefix from the --registry flag or the tool home config.

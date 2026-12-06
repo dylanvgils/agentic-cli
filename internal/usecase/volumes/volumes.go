@@ -115,7 +115,8 @@ func (s *Service) store(runtime sandbox.Runtime) (Store, error) {
 // named pairs each of names with runtime, sorted by name so every runtime lists in the same order.
 func named(names []string, runtime sandbox.Runtime) []Volume {
 	volumes := make([]Volume, 0, len(names))
-	for _, n := range slices.Sorted(slices.Values(names)) {
+	sorted := slices.Sorted(slices.Values(names))
+	for _, n := range sorted {
 		volumes = append(volumes, Volume{Name: n, Runtime: runtime})
 	}
 	return volumes

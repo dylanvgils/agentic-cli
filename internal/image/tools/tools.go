@@ -111,7 +111,8 @@ func (c ImageInfo) HasExtra(name string) bool {
 
 // InstructionsHostPath returns the persistent host-side path to the tool's global instructions file.
 func (c RuntimeConfig) InstructionsHostPath(toolHome string) string {
-	return filepath.Join(toolHome, ToolsDirName, filepath.FromSlash(c.InstructionsFile))
+	file := filepath.FromSlash(c.InstructionsFile)
+	return filepath.Join(toolHome, ToolsDirName, file)
 }
 
 // WriteInstructions writes content as the managed block of the tool's global instructions file.
@@ -122,7 +123,8 @@ func (c RuntimeConfig) WriteInstructions(toolHome, content string) error {
 // CheckTool returns an error if name isn't a known tool.
 func CheckTool(name string) error {
 	if _, ok := Configs[name]; !ok {
-		return fmt.Errorf("unknown tool %q, available: %s", name, strings.Join(Names(), ", "))
+		available := strings.Join(Names(), ", ")
+		return fmt.Errorf("unknown tool %q, available: %s", name, available)
 	}
 	return nil
 }

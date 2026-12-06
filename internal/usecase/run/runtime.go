@@ -48,7 +48,8 @@ func (s *Service) DryRun(plan *Plan) error {
 		return err
 	}
 	defer func() { warnOnEndRunError(endRun(run)) }()
-	return plan.runner.DryRun(rs, runLogDir(run, time.Now()))
+	logDir := runLogDir(run, time.Now())
+	return plan.runner.DryRun(rs, logDir)
 }
 
 // Teardown removes everything run left: its runtime resources first, so nothing writes its host files while endRun
@@ -60,7 +61,8 @@ func (s *Service) Teardown(run sandbox.RunRef) error {
 	}
 
 	runtimeErr := r.Teardown(run.ToolHome, run.ID)
-	return errors.Join(runtimeErr, endRun(run))
+	endErr := endRun(run)
+	return errors.Join(runtimeErr, endErr)
 }
 
 // Capabilities returns what the runtime and backend rc picks offer.
@@ -83,10 +85,12 @@ func (s *Service) start(plan *Plan, watch bool) (sandbox.RunRef, sandbox.RunSpec
 
 	rs, err := s.buildWithInstructions(run.ID, plan.config)
 	if err == nil {
-		err = checkSpec(rs, plan.runner.Capabilities().Features)
+		caps := plan.runner.Capabilities()
+		err = checkSpec(rs, caps.Features)
 	}
 	if err != nil {
-		warnOnEndRunError(endRun(run))
+		endErr := endRun(run)
+		warnOnEndRunError(endErr)
 		return sandbox.RunRef{}, sandbox.RunSpec{}, err
 	}
 	return run, rs, nil
@@ -148,7 +152,8 @@ func (s *Service) checkRuntime(req Request, choice runtimeChoice) (runner, error
 		return nil, err
 	}
 
-	if err := checkCapabilities(req, choice.name, r.Capabilities().Features); err != nil {
+	caps := r.Capabilities()
+	if err := checkCapabilities(req, choice.name, caps.Features); err != nil {
 		return nil, err
 	}
 	if err := r.Check(req); err != nil {
@@ -160,7 +165,8 @@ func (s *Service) checkRuntime(req Request, choice runtimeChoice) (runner, error
 // endRun saves run's instructions snapshot back to its tool, then removes its temp dir; idempotent.
 func endRun(run sandbox.RunRef) error {
 	saveErr := saveSnapshot(run)
-	return errors.Join(saveErr, sandbox.RemoveRunTempDir(run.ID))
+	removeErr := sandbox.RemoveRunTempDir(run.ID)
+	return errors.Join(saveErr, removeErr)
 }
 
 // warnOnEndRunError reports a failed endRun without failing the run.

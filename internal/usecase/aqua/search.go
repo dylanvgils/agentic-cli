@@ -48,7 +48,8 @@ func (a aquaSession) matchingNames(config, term string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return matching(tools.ParseAquaList(out), term), nil
+	names := tools.ParseAquaList(out)
+	return matching(names, term), nil
 }
 
 // describe returns names with their latest version and description.
@@ -67,7 +68,8 @@ func matching(names []string, term string) []string {
 	term = strings.ToLower(term)
 	var matches []string
 	for _, name := range names {
-		if strings.Contains(strings.ToLower(name), term) {
+		lower := strings.ToLower(name)
+		if strings.Contains(lower, term) {
 			matches = append(matches, name)
 		}
 	}

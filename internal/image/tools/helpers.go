@@ -59,6 +59,8 @@ func skipInstallChecksumArg() df.Instruction {
 // installScriptRun installs s.Tool with its verified install script; any failed step fails the build.
 func installScriptRun(s installScript) df.Run {
 	script := "/tmp/" + s.Tool + "_install.sh"
+	runArgs := append([]string{"bash", script}, s.Args...)
+	run := strings.Join(runArgs, " ")
 
 	blocks := []df.Block{
 		{Comment: "Download install script", Lines: []string{
@@ -72,7 +74,7 @@ func installScriptRun(s installScript) df.Run {
 			`fi`,
 		}},
 		{Comment: "Run it", Chain: true, Lines: []string{
-			strings.Join(append([]string{"bash", script}, s.Args...), " "),
+			run,
 			"rm " + script,
 		}},
 	}
@@ -113,13 +115,19 @@ func versionCheckScript(tool, command string) df.Heredoc {
 	}
 }
 
+// toolStateMount mounts tool's state entry sub under $TOOL_HOME/tools/<tool> at containerPath; an empty sub mounts the
+// whole tool dir.
+func toolStateMount(tool, sub, containerPath string) string {
+	hostPath := path.Join(toolHomeVar, ToolsDirName, tool, sub)
+	return sandbox.VolumeMount(hostPath, containerPath)
+}
+
 // marketplaceMount mounts a synced marketplace clone read-only under $CONTAINER_HOME/marketplaces, outside any tool's own state tree.
 func marketplaceMount(name, url string) string {
-	return sandbox.VolumeMount(
-		path.Join(toolHomeVar, marketplace.MarketplacesDirName, marketplace.CloneDirName(url)),
-		path.Join("$CONTAINER_HOME", marketplace.MarketplacesDirName, name),
-		sandbox.VolumeOptions{ReadOnly: true},
-	)
+	cloneDir := marketplace.CloneDirName(url)
+	hostPath := path.Join(toolHomeVar, marketplace.MarketplacesDirName, cloneDir)
+	containerPath := path.Join("$CONTAINER_HOME", marketplace.MarketplacesDirName, name)
+	return sandbox.VolumeMount(hostPath, containerPath, sandbox.VolumeOptions{ReadOnly: true})
 }
 
 // defaultMarketplacesVars returns the marketplacesVars the images bake in.
@@ -132,7 +140,8 @@ func defaultMarketplacesVars() marketplacesVars {
 func toolEntrypoint(tool, marketplacesScript string, img ImageInfo) df.Heredoc {
 	header := []df.Block{entrypointHeader}
 	if marketplacesScript != "" {
-		header = append(header, scriptBlock(marketplacesScript, defaultMarketplacesVars()))
+		vars := defaultMarketplacesVars()
+		header = append(header, scriptBlock(marketplacesScript, vars))
 	}
 	return df.Heredoc{
 		Dest: entrypointPath,

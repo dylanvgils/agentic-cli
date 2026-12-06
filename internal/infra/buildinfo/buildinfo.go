@@ -36,7 +36,8 @@ func findModuleRoot(modulePath string) string {
 	}
 
 	for {
-		if data, err := os.ReadFile(filepath.Join(dir, "go.mod")); err == nil && moduleMatches(data, modulePath) {
+		gomod := filepath.Join(dir, "go.mod")
+		if data, err := os.ReadFile(gomod); err == nil && moduleMatches(data, modulePath) {
 			return dir
 		}
 
@@ -51,7 +52,8 @@ func findModuleRoot(modulePath string) string {
 // moduleMatches reports whether a go.mod declares the given module path.
 func moduleMatches(gomod []byte, modulePath string) bool {
 	for line := range strings.SplitSeq(string(gomod), "\n") {
-		if after, ok := strings.CutPrefix(strings.TrimSpace(line), "module "); ok {
+		line = strings.TrimSpace(line)
+		if after, ok := strings.CutPrefix(line, "module "); ok {
 			return strings.TrimSpace(after) == modulePath
 		}
 	}

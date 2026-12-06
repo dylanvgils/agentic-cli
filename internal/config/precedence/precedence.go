@@ -38,3 +38,13 @@ func DockerContext(rc *agenticrc.Config, homeDir string) string {
 	}
 	return ""
 }
+
+// setTrue reports whether an optional setting is set to true.
+func setTrue(p *bool) bool {
+	return p != nil && *p
+}
+
+// setFalse reports whether an optional setting is set to false.
+func setFalse(p *bool) bool {
+	return p != nil && !*p
+}

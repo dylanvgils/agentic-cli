@@ -111,7 +111,9 @@ func (s *Server) handleHTTP(w http.ResponseWriter, r *http.Request) {
 func (s *Server) forward(w http.ResponseWriter, r *http.Request, entry Entry) {
 	r.RequestURI = ""
 	removeHopHeaders(r.Header)
-	resp, err := s.upstream.transport.RoundTrip(r.WithContext(s.upstreamContext(r, entry.Host)))
+	ctx := s.upstreamContext(r, entry.Host)
+	out := r.WithContext(ctx)
+	resp, err := s.upstream.transport.RoundTrip(out)
 	if err != nil {
 		s.refuseUpstream(w, entry, err)
 		return
@@ -216,7 +218,8 @@ func copyResponse(w http.ResponseWriter, resp *http.Response) {
 
 // removeHopHeaders drops hop-by-hop headers, including the ones Connection names.
 func removeHopHeaders(h http.Header) {
-	listed := strings.Split(strings.Join(h.Values("Connection"), ","), ",")
+	connection := strings.Join(h.Values("Connection"), ",")
+	listed := strings.Split(connection, ",")
 	for _, name := range slices.Concat(hopHeaders, listed) {
 		h.Del(textproto.TrimString(name))
 	}

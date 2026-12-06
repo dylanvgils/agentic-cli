@@ -119,7 +119,8 @@ func newGuardedDialer(blocked func(addr netip.Addr, privateOK bool) bool) *net.D
 // allowPrivate passes whether next's upstream dials may reach private addresses.
 func allowPrivate(next http.Handler, ok bool) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		next.ServeHTTP(w, r.WithContext(withPrivateOK(r.Context(), ok)))
+		ctx := withPrivateOK(r.Context(), ok)
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 
@@ -157,14 +158,25 @@ func guardAddr(blocked func(addr netip.Addr, privateOK bool) bool) func(ctx cont
 
 // blockedAddr reports whether addr is local, link-local or multicast, or private without privateOK.
 func blockedAddr(addr netip.Addr, privateOK bool) bool {
-	addr = embeddedIPv4(addr.Unmap())
-	if addr.IsLoopback() || addr.IsLinkLocalUnicast() || addr.IsMulticast() || addr.IsUnspecified() || inPrefixes(addr, alwaysBlocked) {
+	addr = addr.Unmap()
+	addr = embeddedIPv4(addr)
+	if alwaysBlockedAddr(addr) {
 		return true
 	}
 	if privateOK {
 		return false
 	}
 	return addr.IsPrivate() || inPrefixes(addr, privateRanges)
+}
+
+// alwaysBlockedAddr reports whether addr is refused even to a client allowed private addresses: loopback, link-local,
+// multicast, unspecified or in alwaysBlocked.
+func alwaysBlockedAddr(addr netip.Addr) bool {
+	return addr.IsLoopback() ||
+		addr.IsLinkLocalUnicast() ||
+		addr.IsMulticast() ||
+		addr.IsUnspecified() ||
+		inPrefixes(addr, alwaysBlocked)
 }
 
 // inPrefixes reports whether addr falls in any of prefixes.

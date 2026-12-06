@@ -21,6 +21,15 @@ var integrationEnv = map[string]func(ProxyEndpoint) []string{
 	"maven":  mavenEnv,
 }
 
+// URL returns the endpoint as an http:// proxy URL, with its user and password when it has a user; the proxy is on a
+// private network or host loopback, and HTTPS stays TLS via CONNECT.
+func (e ProxyEndpoint) URL() string {
+	if e.User == "" {
+		return "http://" + e.Host + ":" + e.Port // NOSONAR - private proxy, see above
+	}
+	return "http://" + e.User + ":" + e.Password + "@" + e.Host + ":" + e.Port // NOSONAR - private proxy, see above
+}
+
 // EgressIntegrations returns the known egress integration names, sorted.
 func EgressIntegrations() []string {
 	return slices.Sorted(maps.Keys(integrationEnv))

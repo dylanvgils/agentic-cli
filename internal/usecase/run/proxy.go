@@ -12,7 +12,8 @@ import (
 
 // proxyRules resolves the proxy's allow rules, allowing path rule hosts whole on a runtime that can't match paths.
 func proxyRules(c runConfig) []sandbox.AllowRule {
-	rules := precedence.ProxyRules(c.Tool.Runtime.AllowedHosts, credentials.Hosts(c.RC.Run.Proxy.Credentials), c.Dind.Enabled, c.RC)
+	credentialHosts := credentials.Hosts(c.RC.Run.Proxy.Credentials)
+	rules := precedence.ProxyRules(c.Tool.Runtime.AllowedHosts, credentialHosts, c.Dind.Enabled, c.RC)
 	if c.Runtime.Caps.PathRules {
 		return rules
 	}
@@ -29,7 +30,7 @@ func proxyIntegrations(flags precedence.ProxyInput, rc *agenticrc.Config, mode s
 
 // proxyLogFile returns rs's access-log path in logDir when the proxy is enabled, else "".
 func proxyLogFile(rs sandbox.RunSpec, logDir string) string {
-	if !rs.Egress.Mode.Enabled() {
+	if !rs.ProxyEnabled() {
 		return ""
 	}
 	return filepath.Join(logDir, proxy.LogFileName)

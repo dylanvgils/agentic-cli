@@ -99,3 +99,38 @@ func TestIntegrationEnvNames(t *testing.T) {
 		"AGENTIC_MAVEN_PROXY_PASSWORD",
 	}, names)
 }
+
+func TestProxyEndpoint_URL(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		endpoint ProxyEndpoint
+		want     string
+	}{
+		{
+			name: "without a user",
+			endpoint: ProxyEndpoint{
+				Host: "proxy.example.test",
+				Port: "3128",
+			},
+			want: "http://proxy.example.test:3128",
+		},
+		{
+			name: "with a user",
+			endpoint: ProxyEndpoint{
+				Host:     "proxy.example.test",
+				Port:     "3128",
+				User:     "agentic",
+				Password: "test-secret",
+			},
+			want: "http://agentic:test-secret@proxy.example.test:3128",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			url := tc.endpoint.URL()
+
+			// Assert
+			assert.Equal(t, tc.want, url)
+		})
+	}
+}

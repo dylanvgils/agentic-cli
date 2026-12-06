@@ -14,20 +14,21 @@ import (
 // Teardown removes run id's tool, then its sidecars, network and dind run dir; best-effort and idempotent. Its other
 // host files go with its temp dir.
 func (c *Client) Teardown(toolHome string, id sandbox.RunID) error {
-	if _, err := sandbox.ParseRunID(id.String()); err != nil {
+	if err := id.Validate(); err != nil {
 		return err
 	}
 
-	return errors.Join(
-		c.removeRunContainers(id),
-		c.removeNetwork(runNetworkName(id)),
-		removeDindRunDir(toolHome, id),
-	)
+	containersErr := c.removeRunContainers(id)
+	network := runNetworkName(id)
+	networkErr := c.removeNetwork(network)
+	dirErr := removeDindRunDir(toolHome, id)
+	return errors.Join(containersErr, networkErr, dirErr)
 }
 
 // removeRunContainers removes id's containers, the tool first.
 func (c *Client) removeRunContainers(id sandbox.RunID) error {
-	rows, err := c.listOwned(false, runContainersArgs(id)...)
+	filters := runContainersArgs(id)
+	rows, err := c.listOwned(false, filters...)
 	if err != nil {
 		return fmt.Errorf("list the containers of run %s: %w", id, err)
 	}
@@ -65,7 +66,8 @@ func removeDindRunDir(toolHome string, id sandbox.RunID) error {
 	if toolHome == "" {
 		return nil
 	}
-	if err := os.RemoveAll(dindRunDir(toolHome, id)); err != nil {
+	runDir := dindRunDir(toolHome, id)
+	if err := os.RemoveAll(runDir); err != nil {
 		return fmt.Errorf("remove dind run dir: %w", err)
 	}
 	return nil

@@ -15,7 +15,9 @@ func merge(layers []Layer) (*Config, error) {
 
 	merged := mergeConfigs(configs)
 	if name, ok := duplicateInstall(merged.Build.CustomInstalls); ok {
-		return nil, fmt.Errorf("custom install %q in %s: name must be unique across .agenticrc.toml layers", name, strings.Join(installPaths(layers, name), " and "))
+		paths := installPaths(layers, name)
+		declared := strings.Join(paths, " and ")
+		return nil, fmt.Errorf("custom install %q in %s: name must be unique across .agenticrc.toml layers", name, declared)
 	}
 
 	return merged, nil
@@ -23,9 +25,10 @@ func merge(layers []Layer) (*Config, error) {
 
 // installPaths returns the paths of the layers that declare the custom install name, outermost first.
 func installPaths(layers []Layer, name string) []string {
+	named := func(ci CustomInstall) bool { return ci.Name == name }
 	var paths []string
 	for _, layer := range layers {
-		if slices.ContainsFunc(layer.Config.Build.CustomInstalls, func(ci CustomInstall) bool { return ci.Name == name }) {
+		if slices.ContainsFunc(layer.Config.Build.CustomInstalls, named) {
 			paths = append(paths, layer.Path)
 		}
 	}

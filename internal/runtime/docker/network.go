@@ -103,7 +103,7 @@ func (c *Client) networkSubnets(network string) ([]string, error) {
 // only way out.
 func runNetworkArgs(rs toolRun) []string {
 	args := []string{"network", "create"}
-	if rs.Egress.Mode.Enabled() {
+	if rs.ProxyEnabled() {
 		args = append(args,
 			// Security: no route to the internet, so the proxy is the only way out
 			arg("internal"),

@@ -27,6 +27,7 @@ func (w *scrubWriter) Unwrap() http.ResponseWriter {
 
 // substitute swaps cred's placeholder for its secret in its headers and drops their aliases.
 func substitute(header http.Header, cred Credential) {
+	secret := cred.Secret.Reveal()
 	for _, name := range cred.Headers {
 		canonical := http.CanonicalHeaderKey(name)
 		for key := range header {
@@ -37,7 +38,7 @@ func substitute(header http.Header, cred Credential) {
 
 		values := header[canonical]
 		for i, value := range values {
-			values[i] = substituteValue(value, cred.Placeholder, cred.Secret.Reveal())
+			values[i] = substituteValue(value, cred.Placeholder, secret)
 		}
 	}
 }
@@ -59,24 +60,28 @@ func newScrubber(header http.Header, cred Credential) *strings.Replacer {
 	}
 
 	// Encoded forms first, as the replacer tries its pairs in order
+	secret := cred.Secret.Reveal()
 	var pairs []string
 	for _, name := range cred.Headers {
 		for _, value := range header.Values(name) {
-			sent, ok := basicCredential(substituteValue(value, cred.Placeholder, cred.Secret.Reveal()))
+			substituted := substituteValue(value, cred.Placeholder, secret)
+			sent, ok := basicCredential(substituted)
 			original, _ := basicCredential(value)
 			if ok && sent != original {
 				pairs = append(pairs, sent, original)
 			}
 		}
 	}
-	return strings.NewReplacer(append(pairs, cred.Secret.Reveal(), cred.Placeholder)...)
+	pairs = append(pairs, secret, cred.Placeholder)
+	return strings.NewReplacer(pairs...)
 }
 
 // hasPlaceholder reports whether any of cred's headers in header carries its placeholder, plain or Basic-encoded.
 func hasPlaceholder(header http.Header, cred Credential) bool {
+	secret := cred.Secret.Reveal()
 	for _, name := range cred.Headers {
 		for _, value := range header.Values(name) {
-			if substituteValue(value, cred.Placeholder, cred.Secret.Reveal()) != value {
+			if substituteValue(value, cred.Placeholder, secret) != value {
 				return true
 			}
 		}
@@ -88,9 +93,11 @@ func hasPlaceholder(header http.Header, cred Credential) bool {
 func substituteValue(value, placeholder, secret string) string {
 	if encoded, ok := basicCredential(value); ok {
 		decoded, err := base64.StdEncoding.DecodeString(encoded)
-		if err == nil && strings.Contains(string(decoded), placeholder) {
-			swapped := strings.ReplaceAll(string(decoded), placeholder, secret)
-			return strings.Replace(value, encoded, base64.StdEncoding.EncodeToString([]byte(swapped)), 1)
+		plain := string(decoded)
+		if err == nil && strings.Contains(plain, placeholder) {
+			swapped := strings.ReplaceAll(plain, placeholder, secret)
+			reencoded := base64.StdEncoding.EncodeToString([]byte(swapped))
+			return strings.Replace(value, encoded, reencoded, 1)
 		}
 	}
 	return strings.ReplaceAll(value, placeholder, secret)

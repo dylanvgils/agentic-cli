@@ -61,6 +61,12 @@ All enforced by `depguard` in `.golangci.yml`, except `network/certs`; a new lay
 - A function lives in the file that owns its subject, not next to its caller. Move it (and its tests) only when its subject changes.
 - Comments are short, one line unless genuinely needed. `main` packages get `// Command x ...`; others `// Package x ...` (ST1000).
 - One per line, in code and tests: fields of a struct literal with 2+ fields (a single field may stay inline), entries of a slice or map literal that has several entries or wraps, args of a call that wraps.
+- One step per line, in code and tests; `funlen`, `nestif` and `gocognit` guard function size in production code:
+  - Never nest or chain calls (`f(g(x))`, `New(d).Run(x)`, `a.B().C()`, `if err := f(g(x)); ...`): assign each step to a named variable first. Exempt: type conversions, `append(args, f()...)` arg building and the Dockerfile DSL's `.Add(...)` chains.
+  - A field chain of 3+ hops used more than once (`rc.Run.Proxy.Credentials`) gets a local (`proxy := rc.Run.Proxy`); when the same chain repeats across files, add a method naming its intent (`RunSpec.ProxyEnabled()`).
+  - Name a long condition: a bool local, a predicate func (`alwaysBlockedAddr(addr)`) or one operand per line. A closure that makes a condition or call line long gets a name first.
+  - Code lines stay under 120 chars; only string literals and comments may run longer.
+- A readability refactor never changes behavior: same output, args, errors, log text, order and side effects. Bind a new local instead of reassigning a param a later line still reads (e.g. in an error message).
 - Command args with 3+ flags go one per line:
   - In code: `[]string{...}` and `append(args, ...)`; start from a variable, never `append([]string{...}, f()...)`.
   - In shell (docs, scripts, Makefile, replies): continue with `\`.

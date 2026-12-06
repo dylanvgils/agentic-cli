@@ -73,7 +73,8 @@ func UpdateOptionsFor(in BuildFlags, baseSet, aptSet bool, rc *agenticrc.Config)
 
 // bases merges extra base layers from the project config with flagBases.
 func bases(flagBases []string, rc *agenticrc.Config) []string {
-	return sortByKnownExtras(MergePackages(rc.Build.Bases, flagBases))
+	merged := MergePackages(rc.Build.Bases, flagBases)
+	return sortByKnownExtras(merged)
 }
 
 // basesExact returns flagBases sorted by canonical order, ignoring rc.Build.Bases entirely.

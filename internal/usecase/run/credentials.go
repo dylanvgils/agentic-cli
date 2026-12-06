@@ -30,7 +30,8 @@ func (s *Service) resolveCredentials(approved agentichome.Approved, toolHome str
 
 	isCredentials := func(s agenticrc.GuardedSetting) bool { return s.Key == agenticrc.CredentialsSetting }
 	for _, layer := range approved.Layers() {
-		changed := layer.ChangedSettings(state.ApprovedSettingsOf(layer.Path), agenticrc.PhaseRun)
+		approvedSettings := state.ApprovedSettingsOf(layer.Path)
+		changed := layer.ChangedSettings(approvedSettings, agenticrc.PhaseRun)
 		if slices.ContainsFunc(changed, isCredentials) {
 			return nil, fmt.Errorf("proxy credentials in %s are new or changed and not approved", layer.Path)
 		}
@@ -108,7 +109,10 @@ func checkCredentialEnv(c runConfig, env []string) error {
 
 // checkCredentialEnvName refuses a credential env name agentic manages or env sets.
 func checkCredentialEnvName(c runConfig, name string, env, hostEnv []string) error {
-	if isReservedEnvName(name, true, c.Dind.Enabled, c.Egress.Integrations) || isProxyTrustEnvName(name) || slices.Contains(hostEnv, name) {
+	managed := isReservedEnvName(name, true, c.Dind.Enabled, c.Egress.Integrations) ||
+		isProxyTrustEnvName(name) ||
+		slices.Contains(hostEnv, name)
+	if managed {
 		return fmt.Errorf("credential env %q is managed by agentic", name)
 	}
 	if slices.ContainsFunc(env, func(entry string) bool { return envKey(entry) == name }) {

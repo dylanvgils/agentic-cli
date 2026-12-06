@@ -3,8 +3,6 @@ package iostreams
 import (
 	"io"
 	"os"
-
-	"golang.org/x/term"
 )
 
 const (
@@ -53,6 +51,6 @@ func useColor(w io.Writer) bool {
 		return false
 	}
 
-	f, ok := w.(*os.File)
-	return ok && term.IsTerminal(int(f.Fd()))
+	_, ok := TerminalFile(w)
+	return ok
 }
