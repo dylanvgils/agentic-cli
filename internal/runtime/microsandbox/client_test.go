@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/infra/cmdlog"
+	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -129,4 +130,19 @@ func TestClient_Version(t *testing.T) {
 		// Assert
 		require.Error(t, err)
 	})
+}
+
+func Test_execRunner_RunInteractive(t *testing.T) {
+	// Arrange
+	stubMsb(t, `echo "$EXAMPLE_TOKEN"`)
+	var err error
+
+	// Act
+	out := iostreamstest.CaptureOut(t, func() {
+		err = newExecRunner(cmdlog.New()).RunInteractive([]string{"EXAMPLE_TOKEN=test-secret"}, "run", "img")
+	})
+
+	// Assert
+	require.NoError(t, err)
+	assert.Equal(t, "test-secret\n", out)
 }

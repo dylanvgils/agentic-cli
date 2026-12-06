@@ -47,6 +47,25 @@ func TestProxyCA_String(t *testing.T) {
 	}
 }
 
+func Test_redactedKey(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		key  []byte
+		want string
+	}{
+		{name: "set key is redacted", key: []byte("test-ca-key"), want: "[redacted]"},
+		{name: "empty key shows nothing", key: nil, want: ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			result := redactedKey(tc.key)
+
+			// Assert
+			assert.Equal(t, tc.want, result)
+		})
+	}
+}
+
 func TestEgressPolicy_HasPathRules(t *testing.T) {
 	for _, tc := range []struct {
 		name  string

@@ -39,17 +39,6 @@ func TestExec_Run(t *testing.T) {
 		// Assert
 		assert.ErrorContains(t, err, "boom")
 	})
-
-	t.Run("NotFound when the binary is missing", func(t *testing.T) {
-		// Arrange
-		t.Setenv("PATH", t.TempDir())
-
-		// Act
-		_, err := testExec(cmdlog.New()).Run("images")
-
-		// Assert
-		assert.ErrorIs(t, err, errTestNotFound)
-	})
 }
 
 func TestExec_RunWithStdin(t *testing.T) {
@@ -102,6 +91,42 @@ func TestExec_Stream(t *testing.T) {
 		// Assert
 		assert.ErrorContains(t, err, "boom")
 	})
+}
+
+func TestExec_missingBinary(t *testing.T) {
+	e := testExec(cmdlog.New())
+
+	for _, tc := range []struct {
+		name string
+		call func() error
+	}{
+		{
+			name: "run",
+			call: func() error {
+				_, err := e.Run("images")
+				return err
+			},
+		},
+		{
+			name: "attached",
+			call: func() error { return e.Attached(&strings.Builder{}, nil, "run", "img") },
+		},
+		{
+			name: "stream",
+			call: func() error { return e.Stream(&strings.Builder{}, "save", "img") },
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			t.Setenv("PATH", t.TempDir())
+
+			// Act
+			err := tc.call()
+
+			// Assert
+			require.ErrorIs(t, err, errTestNotFound)
+		})
+	}
 }
 
 func TestExec_records(t *testing.T) {
