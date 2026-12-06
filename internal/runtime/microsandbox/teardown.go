@@ -9,7 +9,7 @@ import (
 
 // Teardown stops run id's VMs; best-effort and idempotent. The run's env file goes with its temp dir.
 func (c *Client) Teardown(id sandbox.RunID) error {
-	if _, err := sandbox.ParseRunID(id.String()); err != nil {
+	if err := id.Validate(); err != nil {
 		return err
 	}
 	return c.stopRunVMs(id)

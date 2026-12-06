@@ -296,8 +296,12 @@ func Test_Service_syncToolMarketplaces(t *testing.T) {
 	}
 
 	t.Run("tool that doesn't need marketplace sync returns nil", func(t *testing.T) {
+		// Arrange
+		svc := newTestService(&dockertest.Fake{}, nil)
+		c := marketplaceRun("/home", &agenticrc.Config{})
+
 		// Act
-		mounts, names, err := newTestService(&dockertest.Fake{}, nil).syncToolMarketplaces("/home", "claude", tools.Configs["claude"], &agenticrc.Config{})
+		mounts, names, err := svc.syncToolMarketplaces(c)
 
 		// Assert
 		require.NoError(t, err)
@@ -316,8 +320,10 @@ func Test_Service_syncToolMarketplaces(t *testing.T) {
 			return []marketplace.Result{{Entry: entries[0], Dir: dirFor(entries[0])}}, nil
 		})
 
+		c := marketplaceRun(home, acme)
+
 		// Act
-		mounts, names, err := svc.syncToolMarketplaces(home, "claude", tools.Configs["claude"], acme)
+		mounts, names, err := svc.syncToolMarketplaces(c)
 
 		// Assert
 		require.NoError(t, err)
@@ -334,8 +340,10 @@ func Test_Service_syncToolMarketplaces(t *testing.T) {
 			return nil, fmt.Errorf("clone failed")
 		})
 
+		c := marketplaceRun(t.TempDir(), acme)
+
 		// Act
-		_, _, err := svc.syncToolMarketplaces(t.TempDir(), "claude", tools.Configs["claude"], acme)
+		_, _, err := svc.syncToolMarketplaces(c)
 
 		// Assert
 		require.ErrorContains(t, err, "claude")
@@ -347,9 +355,11 @@ func Test_Service_syncToolMarketplaces(t *testing.T) {
 		home := t.TempDir()
 		cwd, err := os.Getwd()
 		require.NoError(t, err)
+		svc := newSyncingService(&dockertest.Fake{}, synced)
+		c := marketplaceRun(home, acme)
 
 		// Act
-		_, _, err = newSyncingService(&dockertest.Fake{}, synced).syncToolMarketplaces(home, "claude", tools.Configs["claude"], acme)
+		_, _, err = svc.syncToolMarketplaces(c)
 
 		// Assert
 		require.NoError(t, err)
@@ -364,9 +374,11 @@ func Test_Service_syncToolMarketplaces(t *testing.T) {
 		// Arrange
 		home := t.TempDir()
 		require.NoError(t, os.WriteFile(filepath.Join(home, "marketplaces"), nil, 0o600), "a file where the dir should be")
+		svc := newSyncingService(&dockertest.Fake{}, synced)
+		c := marketplaceRun(home, acme)
 
 		// Act
-		mounts, names, err := newSyncingService(&dockertest.Fake{}, synced).syncToolMarketplaces(home, "claude", tools.Configs["claude"], acme)
+		mounts, names, err := svc.syncToolMarketplaces(c)
 
 		// Assert
 		require.NoError(t, err)

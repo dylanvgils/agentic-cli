@@ -43,7 +43,8 @@ func (s *Service) writeCABundle(c runConfig, id sandbox.RunID, caPEM []byte) (st
 		return "", err
 	}
 
-	path, err := sandbox.WriteRunFile(id, caBundleFileName, caBundle(roots, caPEM))
+	bundle := caBundle(roots, caPEM)
+	path, err := sandbox.WriteRunFile(id, caBundleFileName, bundle)
 	if err != nil {
 		return "", fmt.Errorf("write CA bundle: %w", err)
 	}
@@ -73,7 +74,8 @@ func proxyDecrypts(c runConfig) bool {
 
 // newProxyCA issues a CA scoped to the hosts the proxy decrypts.
 func newProxyCA(creds []sandbox.Credential, rules []sandbox.AllowRule) (*sandbox.ProxyCA, error) {
-	ca, err := certs.NewScopedCA(proxyCAName, sandbox.DecryptedHosts(creds, rules))
+	hosts := sandbox.DecryptedHosts(creds, rules)
+	ca, err := certs.NewScopedCA(proxyCAName, hosts)
 	if err != nil {
 		return nil, err
 	}

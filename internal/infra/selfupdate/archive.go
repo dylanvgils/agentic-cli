@@ -40,7 +40,8 @@ func extractTarGz(archivePath, destPath string) (err error) {
 	}
 	defer cleanup.Capture(&err, reader.Close)
 
-	return scanTarEntries(tar.NewReader(reader), destPath)
+	tarReader := tar.NewReader(reader)
+	return scanTarEntries(tarReader, destPath)
 }
 
 func extractZip(archivePath, destPath string) (err error) {

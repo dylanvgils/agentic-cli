@@ -83,7 +83,8 @@ func (Releases) Update(version string) error {
 
 		cosignTimeout: cosignTimeout,
 	}
-	return u.update(newReleaseFiles(releasesBaseURL, version), execPath)
+	files := newReleaseFiles(releasesBaseURL, version)
+	return u.update(files, execPath)
 }
 
 // update installs rel over targetPath.

@@ -39,27 +39,35 @@ func (r Run) renderBlocks() string {
 
 	sb.WriteString("RUN ")
 	for i, block := range r.Blocks {
-		if i == 0 {
-			if block.Comment != "" {
-				fmt.Fprintf(&sb, "%s# %s\n  ", startContinuation, block.Comment)
-			}
-		} else {
-			if block.Comment != "" {
-				fmt.Fprintf(&sb, "%s# %s\n  ", blankContinuation, block.Comment)
-			} else {
-				sb.WriteString(continuation)
-			}
-			sb.WriteString("&& ")
-		}
+		writeBlockStart(&sb, i, block.Comment)
 
 		lineSep := continuation
 		if block.Chain {
 			lineSep = continuation + "&& "
 		}
-		sb.WriteString(strings.Join(block.Lines, lineSep))
+		lines := strings.Join(block.Lines, lineSep)
+		sb.WriteString(lines)
 	}
 
 	return sb.String()
+}
+
+// writeBlockStart writes what comes before block i's lines: its comment, and for every block but the first the && that
+// chains it to the previous one.
+func writeBlockStart(sb *strings.Builder, i int, comment string) {
+	if i == 0 {
+		if comment != "" {
+			fmt.Fprintf(sb, "%s# %s\n  ", startContinuation, comment)
+		}
+		return
+	}
+
+	if comment != "" {
+		fmt.Fprintf(sb, "%s# %s\n  ", blankContinuation, comment)
+	} else {
+		sb.WriteString(continuation)
+	}
+	sb.WriteString("&& ")
 }
 
 func (r Run) renderCommand() string {

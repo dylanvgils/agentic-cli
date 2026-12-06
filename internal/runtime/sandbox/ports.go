@@ -42,7 +42,9 @@ func ParsePorts(specs []string) ([]PortMapping, error) {
 // lets both bind (macOS, IPv6), and one taken between the check and the run.
 func CheckPortsFree(ports []PortMapping) error {
 	for _, port := range ports {
-		listener, err := net.Listen("tcp", net.JoinHostPort(PortLoopback, strconv.Itoa(int(port.Host))))
+		hostPort := strconv.Itoa(int(port.Host))
+		address := net.JoinHostPort(PortLoopback, hostPort)
+		listener, err := net.Listen("tcp", address)
 		if err != nil {
 			if addrInUse(err) {
 				return fmt.Errorf("host port %d is in use", port.Host)

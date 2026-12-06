@@ -40,7 +40,8 @@ func runPs(cmd *cobra.Command, _ []string) error {
 	}
 
 	svc := toolruns.New(dockerClient, msbClient)
-	return writeRuns(namespace, svc.List(namespace))
+	runs := svc.List(namespace)
+	return writeRuns(namespace, runs)
 }
 
 // writeRuns prints runs, one row each; namespace is the one listed, or empty for every namespace.

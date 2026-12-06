@@ -77,6 +77,7 @@ func (s *Service) dockerRuns() []Run {
 
 	runs := make([]Run, len(containers))
 	for i, c := range containers {
+		ports := strings.Split(c.Ports, ", ")
 		runs[i] = Run{
 			Tool:      c.Tool,
 			Namespace: c.Namespace,
@@ -84,7 +85,7 @@ func (s *Service) dockerRuns() []Run {
 			Image:     c.Image,
 			Status:    c.Status,
 			Name:      c.Name,
-			Ports:     shownPorts(strings.Split(c.Ports, ", ")),
+			Ports:     shownPorts(ports),
 		}
 	}
 	return runs

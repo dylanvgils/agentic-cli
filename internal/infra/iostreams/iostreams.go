@@ -71,20 +71,22 @@ func (s *Streams) ErrStyle() Style {
 
 // IsTerminal reports whether In is an interactive terminal.
 func (s *Streams) IsTerminal() bool {
-	f, ok := s.In.(*os.File)
-	return ok && term.IsTerminal(int(f.Fd()))
+	_, ok := TerminalFile(s.In)
+	return ok
 }
 
 // ReadHidden reads a line without echo from a terminal, else up to limit bytes from In.
 func (s *Streams) ReadHidden(limit int64) ([]byte, error) {
 	var data []byte
 	var err error
-	if f, ok := s.In.(*os.File); ok && term.IsTerminal(int(f.Fd())) {
-		data, err = term.ReadPassword(int(f.Fd()))
+	if f, ok := TerminalFile(s.In); ok {
+		fd := int(f.Fd())
+		data, err = term.ReadPassword(fd)
 		// The user's Enter isn't echoed either
 		fmt.Fprintln(s.Err)
 	} else {
-		data, err = io.ReadAll(io.LimitReader(s.In, limit+1))
+		limited := io.LimitReader(s.In, limit+1)
+		data, err = io.ReadAll(limited)
 	}
 
 	if err != nil {
@@ -124,4 +126,14 @@ func Println(a ...any) {
 // IsTerminal calls Default().IsTerminal.
 func IsTerminal() bool {
 	return Default().IsTerminal()
+}
+
+// TerminalFile returns stream as a file when it is one, ok only when that file is a terminal.
+func TerminalFile(stream any) (*os.File, bool) {
+	f, isFile := stream.(*os.File)
+	if !isFile {
+		return nil, false
+	}
+	fd := int(f.Fd())
+	return f, term.IsTerminal(fd)
 }

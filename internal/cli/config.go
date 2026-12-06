@@ -148,47 +148,88 @@ func printProjectConfig(project agenticrc.Project, caps sandbox.Capabilities) {
 func projectSections(layers []agenticrc.Layer, rc *agenticrc.Config, caps sandbox.Capabilities) []section {
 	limits := precedence.ResourceLimitsFor(sandbox.ResourceLimits{}, rc)
 	dindLimits := precedence.DindResourceLimitsFor(sandbox.ResourceLimits{}, rc, limits)
+	return []section{
+		rootSection(layers, rc),
+		buildSection(layers, rc),
+		runSection(layers, rc, limits),
+		instructionsSection(layers, rc),
+		proxySection(layers, rc, caps),
+		dindSection(layers, rc, dindLimits),
+	}
+}
+
+// rootSection returns the top-level keys.
+func rootSection(layers []agenticrc.Layer, rc *agenticrc.Config) section {
+	namespace := precedence.Namespace("", rc)
+	return section{fields: []field{
+		scalarField(layers, "namespace", rcNamespace, namespace),
+		scalarField(layers, "docker_context", rcDockerContext, rc.DockerContext),
+		listField(layers, "marketplaces", marketplaceNames),
+	}}
+}
+
+// buildSection returns the [build] keys.
+func buildSection(layers []agenticrc.Layer, rc *agenticrc.Config) section {
 	versions := rc.Build.Versions
+	bases := func(rc *agenticrc.Config) []string { return baseNames(rc, versions) }
+	return section{header: "build", fields: []field{
+		listField(layers, "bases", bases),
+		listField(layers, "apt_packages", rcAptPackages),
+		listField(layers, "aqua_packages", rcAquaPackages),
+		listField(layers, "custom_installs", customInstallNames),
+	}}
+}
+
+// runSection returns the [run] keys, with limits as their run values.
+func runSection(layers []agenticrc.Layer, rc *agenticrc.Config, limits sandbox.ResourceLimits) section {
+	runtime := precedence.Runtime("", rc)
+	checkUpdates := precedence.CheckUpdates(rc)
+	fields := limitFields(layers, rcRunLimits, limits)
+	fields = append(fields,
+		listField(layers, "mounts", rcMounts),
+		listField(layers, "env", envKeys),
+		listField(layers, "ports", rcPorts),
+		listField(layers, "args", toolArgs),
+		scalarField(layers, "runtime", rcRuntime, string(runtime)),
+		boolField(layers, "check_updates", rcCheckUpdates, checkUpdates),
+	)
+	return section{header: "run", fields: fields}
+}
+
+// instructionsSection returns the [run.instructions] keys.
+func instructionsSection(layers []agenticrc.Layer, rc *agenticrc.Config) section {
+	enabled := precedence.InstructionsEnabled(rc)
+	return section{header: "run.instructions", fields: []field{
+		boolField(layers, "enabled", rcInstructionsEnabled, enabled),
+		listField(layers, "custom", customInstructions),
+	}}
+}
+
+// proxySection returns the [run.proxy] keys on a runtime offering caps.
+func proxySection(layers []agenticrc.Layer, rc *agenticrc.Config, caps sandbox.Capabilities) section {
 	// An error leaves the proxy off; the run reports it
 	proxyMode, _ := precedence.ProxyMode(precedence.ProxyInput{}, rc, caps.CredentialsViaProxy)
+	modeName := precedence.ProxyModeName(rc)
+	backend := precedence.EffectiveProxyBackend(caps)
+	return section{header: "run.proxy", fields: []field{
+		boolField(layers, "enabled", rcProxyEnabled, proxyMode.Enabled()),
+		scalarField(layers, "mode", rcProxyMode, modeName),
+		scalarField(layers, "backend", rcProxyBackend, backend),
+		listField(layers, "allowed_hosts", rcAllowedHosts),
+		listField(layers, "allowed_paths", allowedPaths),
+		listField(layers, "credentials", credentialNames),
+		listField(layers, "integrations", rcIntegrations),
+	}}
+}
 
-	return []section{
-		{fields: []field{
-			scalarField(layers, "namespace", func(rc *agenticrc.Config) string { return rc.Namespace }, precedence.Namespace("", rc)),
-			scalarField(layers, "docker_context", func(rc *agenticrc.Config) string { return rc.DockerContext }, rc.DockerContext),
-			listField(layers, "marketplaces", marketplaceNames),
-		}},
-		{header: "build", fields: []field{
-			listField(layers, "bases", func(rc *agenticrc.Config) []string { return baseNames(rc, versions) }),
-			listField(layers, "apt_packages", func(rc *agenticrc.Config) []string { return rc.Build.AptPackages }),
-			listField(layers, "aqua_packages", func(rc *agenticrc.Config) []string { return rc.Build.AquaPackages }),
-			listField(layers, "custom_installs", customInstallNames),
-		}},
-		{header: "run", fields: append(limitFields(layers, func(rc *agenticrc.Config) agenticrc.Limits { return rc.Run.Limits }, limits),
-			listField(layers, "mounts", func(rc *agenticrc.Config) []string { return rc.Run.Mounts }),
-			listField(layers, "env", envKeys),
-			listField(layers, "ports", func(rc *agenticrc.Config) []string { return rc.Run.Ports }),
-			listField(layers, "args", toolArgs),
-			scalarField(layers, "runtime", func(rc *agenticrc.Config) string { return rc.Run.Runtime }, string(precedence.Runtime("", rc))),
-			boolField(layers, "check_updates", func(rc *agenticrc.Config) *bool { return rc.Run.CheckUpdates }, precedence.CheckUpdates(rc)),
-		)},
-		{header: "run.instructions", fields: []field{
-			boolField(layers, "enabled", func(rc *agenticrc.Config) *bool { return rc.Run.Instructions.Enabled }, precedence.InstructionsEnabled(rc)),
-			listField(layers, "custom", customInstructions),
-		}},
-		{header: "run.proxy", fields: []field{
-			boolField(layers, "enabled", func(rc *agenticrc.Config) *bool { return rc.Run.Proxy.Enabled }, proxyMode.Enabled()),
-			scalarField(layers, "mode", func(rc *agenticrc.Config) string { return rc.Run.Proxy.Mode }, precedence.ProxyModeName(rc)),
-			scalarField(layers, "backend", func(rc *agenticrc.Config) string { return rc.Run.Proxy.Backend }, precedence.EffectiveProxyBackend(caps)),
-			listField(layers, "allowed_hosts", func(rc *agenticrc.Config) []string { return rc.Run.Proxy.AllowedHosts }),
-			listField(layers, "allowed_paths", allowedPaths),
-			listField(layers, "credentials", credentialNames),
-			listField(layers, "integrations", func(rc *agenticrc.Config) []string { return rc.Run.Proxy.Integrations }),
-		}},
-		{header: "run.dind", fields: append([]field{
-			boolField(layers, "enabled", func(rc *agenticrc.Config) *bool { return rc.Run.Dind.Enabled }, precedence.DindEnabled(precedence.DindInput{}, rc)),
-		}, limitFields(layers, func(rc *agenticrc.Config) agenticrc.Limits { return rc.Run.Dind.Limits }, dindLimits)...)},
+// dindSection returns the [run.dind] keys, with limits as the daemon's run values.
+func dindSection(layers []agenticrc.Layer, rc *agenticrc.Config, limits sandbox.ResourceLimits) section {
+	enabled := precedence.DindEnabled(precedence.DindInput{}, rc)
+	fields := []field{
+		boolField(layers, "enabled", rcDindEnabled, enabled),
 	}
+	fields = append(fields, limitFields(layers, rcDindLimits, limits)...)
+	return section{header: "run.dind", fields: fields}
 }
 
 // limitFields returns the pids_limit, cpus and memory fields of limits.
@@ -357,3 +398,54 @@ func customInstructions(rc *agenticrc.Config) []string {
 	}
 	return []string{fmt.Sprintf("(%d lines)", lines)}
 }
+
+// rcNamespace returns rc's namespace.
+func rcNamespace(rc *agenticrc.Config) string { return rc.Namespace }
+
+// rcDockerContext returns rc's docker_context.
+func rcDockerContext(rc *agenticrc.Config) string { return rc.DockerContext }
+
+// rcAptPackages returns rc's [build] apt_packages.
+func rcAptPackages(rc *agenticrc.Config) []string { return rc.Build.AptPackages }
+
+// rcAquaPackages returns rc's [build] aqua_packages.
+func rcAquaPackages(rc *agenticrc.Config) []string { return rc.Build.AquaPackages }
+
+// rcRunLimits returns rc's [run] limits.
+func rcRunLimits(rc *agenticrc.Config) agenticrc.Limits { return rc.Run.Limits }
+
+// rcMounts returns rc's [run] mounts.
+func rcMounts(rc *agenticrc.Config) []string { return rc.Run.Mounts }
+
+// rcPorts returns rc's [run] ports.
+func rcPorts(rc *agenticrc.Config) []string { return rc.Run.Ports }
+
+// rcRuntime returns rc's [run] runtime.
+func rcRuntime(rc *agenticrc.Config) string { return rc.Run.Runtime }
+
+// rcCheckUpdates returns rc's [run] check_updates.
+func rcCheckUpdates(rc *agenticrc.Config) *bool { return rc.Run.CheckUpdates }
+
+// rcInstructionsEnabled returns rc's [run.instructions] enabled.
+func rcInstructionsEnabled(rc *agenticrc.Config) *bool { return rc.Run.Instructions.Enabled }
+
+// rcProxyEnabled returns rc's [run.proxy] enabled.
+func rcProxyEnabled(rc *agenticrc.Config) *bool { return rc.Run.Proxy.Enabled }
+
+// rcProxyMode returns rc's [run.proxy] mode.
+func rcProxyMode(rc *agenticrc.Config) string { return rc.Run.Proxy.Mode }
+
+// rcProxyBackend returns rc's [run.proxy] backend.
+func rcProxyBackend(rc *agenticrc.Config) string { return rc.Run.Proxy.Backend }
+
+// rcAllowedHosts returns rc's [run.proxy] allowed_hosts.
+func rcAllowedHosts(rc *agenticrc.Config) []string { return rc.Run.Proxy.AllowedHosts }
+
+// rcIntegrations returns rc's [run.proxy] integrations.
+func rcIntegrations(rc *agenticrc.Config) []string { return rc.Run.Proxy.Integrations }
+
+// rcDindEnabled returns rc's [run.dind] enabled.
+func rcDindEnabled(rc *agenticrc.Config) *bool { return rc.Run.Dind.Enabled }
+
+// rcDindLimits returns rc's [run.dind] limits.
+func rcDindLimits(rc *agenticrc.Config) agenticrc.Limits { return rc.Run.Dind.Limits }

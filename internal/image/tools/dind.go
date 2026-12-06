@@ -16,7 +16,8 @@ func GenerateDindDockerfile(registry string) string {
 
 // dindStage swaps setuid-root newuidmap/newgidmap for file capabilities, so nothing in the image can become root.
 func dindStage(registry string) df.Stage {
-	return df.NewStage(df.From{Image: dindBaseImageFor(registry), As: "dind"}).
+	image := dindBaseImageFor(registry)
+	return df.NewStage(df.From{Image: image, As: "dind"}).
 		Add(df.User{Name: "root"}).
 		Add(df.Run{Blocks: []df.Block{
 			{Comment: "Strip every setuid/setgid bit", Lines: []string{

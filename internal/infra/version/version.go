@@ -31,7 +31,8 @@ func AtLeast(have, minimum string) (bool, error) {
 // parts parses the numeric parts of version.
 func parts(version string) ([]int, error) {
 	var nums []int
-	for _, p := range strings.Split(strings.TrimPrefix(version, "v"), ".") {
+	numbers := strings.TrimPrefix(version, "v")
+	for _, p := range strings.Split(numbers, ".") {
 		digits := p[:len(p)-len(strings.TrimLeft(p, "0123456789"))]
 		n, err := strconv.Atoi(digits)
 		if err != nil {

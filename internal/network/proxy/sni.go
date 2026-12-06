@@ -72,7 +72,8 @@ func (s *Server) checkServerName(client net.Conn, entry Entry) ([]byte, Entry, b
 // readServerName reads the tunnel's ClientHello and returns its SNI plus the bytes read.
 func readServerName(client net.Conn) (serverName string, read []byte, err error) {
 	var recorded bytes.Buffer
-	reader := io.TeeReader(io.LimitReader(client, maxHelloBytes), &recorded)
+	limited := io.LimitReader(client, maxHelloBytes)
+	reader := io.TeeReader(limited, &recorded)
 
 	var hello *tls.ClientHelloInfo
 	peek := tls.Server(helloConn{reader: reader}, &tls.Config{

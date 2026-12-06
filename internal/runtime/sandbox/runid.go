@@ -42,3 +42,9 @@ func ParseRunID(s string) (RunID, error) {
 func (id RunID) String() string {
 	return string(id)
 }
+
+// Validate refuses an ID ParseRunID would refuse, such as one that didn't come from NewRunID.
+func (id RunID) Validate() error {
+	_, err := ParseRunID(id.String())
+	return err
+}

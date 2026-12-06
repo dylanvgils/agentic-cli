@@ -22,7 +22,8 @@ type Approver interface {
 // CheckContextTrust trusts and approves the config when it sets docker_context.
 func CheckContextTrust(project agenticrc.Project, toolHome string, trustFlag bool, approver Approver) (Approved, error) {
 	layers := project.Layers
-	if !slices.ContainsFunc(layers, func(l agenticrc.Layer) bool { return l.Config.DockerContext != "" }) {
+	setsContext := func(l agenticrc.Layer) bool { return l.Config.DockerContext != "" }
+	if !slices.ContainsFunc(layers, setsContext) {
 		return Approved{}, nil
 	}
 

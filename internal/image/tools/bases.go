@@ -217,41 +217,7 @@ func goStage(prevStage, ver string) df.Stage {
 		Add(versionArg).
 		Add(df.Arg{Key: "TARGETARCH"}).
 		Add(pipefailShell).
-		Add(df.Run{Blocks: []df.Block{
-			{
-				Comment: "Map Docker arch to Go arch",
-				Lines: []string{
-					`case "${TARGETARCH}" in`,
-					`amd64)  GO_ARCH=amd64  ;;`,
-					`arm64)  GO_ARCH=arm64  ;;`,
-					`arm)    GO_ARCH=armv6l ;;`,
-					`*)      echo "Unsupported arch: ${TARGETARCH}" && exit 1 ;;`,
-					`esac`,
-				},
-			},
-			{Comment: "Source os-release for PRETTY_NAME", Lines: []string{`. /etc/os-release`}},
-			{
-				Comment: "Fetch checksum from the official API",
-				Lines: []string{
-					`EXPECTED_SHA=$(curl -fsSL "https://go.dev/dl/?mode=json&include=all"`,
-					`| jq -r --arg ver "go${GO_VERSION}"`,
-					`--arg arch "${GO_ARCH}"`,
-					`'.[].files[] | select(.version == $ver and .os == "linux" and .arch == $arch and .kind == "archive") | .sha256')`,
-				},
-			},
-			{Lines: []string{`echo "Installing Go ${GO_VERSION} on ${PRETTY_NAME} (${GO_ARCH})"`}},
-			{Lines: []string{`echo "Expected SHA256: ${EXPECTED_SHA}"`}},
-			{Comment: "Download and verify", Chain: true, Lines: []string{
-				`TARBALL="go${GO_VERSION}.linux-${GO_ARCH}.tar.gz"`,
-				`curl -fsSL "https://go.dev/dl/${TARBALL}" -o /tmp/go.tar.gz`,
-				`echo "${EXPECTED_SHA}  /tmp/go.tar.gz" | sha256sum -c --quiet -`,
-				`echo "go archive checksum verified OK"`,
-			}},
-			{Comment: "Install and clean up", Chain: true, Lines: []string{
-				`tar -C /usr/local -xzf /tmp/go.tar.gz`,
-				`rm /tmp/go.tar.gz`,
-			}},
-		}}).
+		Add(goInstallRun()).
 		Add(df.Env{Key: "PATH", Value: "${PATH}:/usr/local/go/bin"}).
 		Add(versionCheckScript(LayerGo, "go version")).
 		Build()
@@ -264,44 +230,88 @@ func dockerStage(prevStage, ver string) df.Stage {
 	return df.NewStage(df.From{Image: prevStage, As: LayerDocker}).
 		Add(versionArg).
 		Add(pipefailShell).
-		Add(df.Run{Blocks: []df.Block{
-			{Comment: "Add Docker GPG key", Chain: true, Lines: []string{
-				`install -m 0755 -d /etc/apt/keyrings`,
-				`curl -fsSL "https://download.docker.com/linux/debian/gpg" -o /etc/apt/keyrings/docker.asc`,
-				`chmod a+r /etc/apt/keyrings/docker.asc`,
-			}},
-			{
-				Comment: "Add apt repository in deb822 format",
-				Lines: []string{
-					`printf '%s\n'`,
-					`'Types: deb'`,
-					`'URIs: https://download.docker.com/linux/debian'`,
-					`"Suites: $(. /etc/os-release && echo "${VERSION_CODENAME}")"`,
-					`'Components: stable'`,
-					`"Architectures: $(dpkg --print-architecture)"`,
-					`'Signed-By: /etc/apt/keyrings/docker.asc'`,
-					`> /etc/apt/sources.list.d/docker.sources`,
-				},
-			},
-			{Lines: []string{aptUpdate}},
-			{
-				Comment: "Resolve the newest docker-ce-cli release matching DOCKER_VERSION",
-				Lines: []string{
-					`CLI_VERSION="$(apt-cache madison docker-ce-cli`,
-					`| awk -v v="5:${DOCKER_VERSION}" 'index($3, v ".") == 1 || index($3, v "-") == 1 { print $3; exit }')"`,
-				},
-			},
-			{Lines: []string{
-				`if [ -z "${CLI_VERSION}" ]; then`,
-				`echo "No docker-ce-cli release found for ${DOCKER_VERSION}" >&2;`,
-				`exit 1;`,
-				`fi`,
-			}},
-			{Comment: "Install Docker CLI and plugins and clean up", Chain: true, Lines: []string{
-				`apt-get install -yq --no-install-recommends "docker-ce-cli=${CLI_VERSION}" docker-buildx-plugin docker-compose-plugin`,
-				aptCleanup,
-			}},
-		}}).
+		Add(dockerCLIRun()).
 		Add(versionCheckScript(LayerDocker, "docker --version")).
 		Build()
+}
+
+// goInstallRun downloads Go for the target arch, verifies it against the official checksum and installs it.
+func goInstallRun() df.Run {
+	return df.Run{Blocks: []df.Block{
+		{
+			Comment: "Map Docker arch to Go arch",
+			Lines: []string{
+				`case "${TARGETARCH}" in`,
+				`amd64)  GO_ARCH=amd64  ;;`,
+				`arm64)  GO_ARCH=arm64  ;;`,
+				`arm)    GO_ARCH=armv6l ;;`,
+				`*)      echo "Unsupported arch: ${TARGETARCH}" && exit 1 ;;`,
+				`esac`,
+			},
+		},
+		{Comment: "Source os-release for PRETTY_NAME", Lines: []string{`. /etc/os-release`}},
+		{
+			Comment: "Fetch checksum from the official API",
+			Lines: []string{
+				`EXPECTED_SHA=$(curl -fsSL "https://go.dev/dl/?mode=json&include=all"`,
+				`| jq -r --arg ver "go${GO_VERSION}"`,
+				`--arg arch "${GO_ARCH}"`,
+				`'.[].files[] | select(.version == $ver and .os == "linux" and .arch == $arch and .kind == "archive") | .sha256')`,
+			},
+		},
+		{Lines: []string{`echo "Installing Go ${GO_VERSION} on ${PRETTY_NAME} (${GO_ARCH})"`}},
+		{Lines: []string{`echo "Expected SHA256: ${EXPECTED_SHA}"`}},
+		{Comment: "Download and verify", Chain: true, Lines: []string{
+			`TARBALL="go${GO_VERSION}.linux-${GO_ARCH}.tar.gz"`,
+			`curl -fsSL "https://go.dev/dl/${TARBALL}" -o /tmp/go.tar.gz`,
+			`echo "${EXPECTED_SHA}  /tmp/go.tar.gz" | sha256sum -c --quiet -`,
+			`echo "go archive checksum verified OK"`,
+		}},
+		{Comment: "Install and clean up", Chain: true, Lines: []string{
+			`tar -C /usr/local -xzf /tmp/go.tar.gz`,
+			`rm /tmp/go.tar.gz`,
+		}},
+	}}
+}
+
+// dockerCLIRun installs the newest docker-ce-cli release matching DOCKER_VERSION with buildx and compose from Docker's apt repo.
+func dockerCLIRun() df.Run {
+	return df.Run{Blocks: []df.Block{
+		{Comment: "Add Docker GPG key", Chain: true, Lines: []string{
+			`install -m 0755 -d /etc/apt/keyrings`,
+			`curl -fsSL "https://download.docker.com/linux/debian/gpg" -o /etc/apt/keyrings/docker.asc`,
+			`chmod a+r /etc/apt/keyrings/docker.asc`,
+		}},
+		{
+			Comment: "Add apt repository in deb822 format",
+			Lines: []string{
+				`printf '%s\n'`,
+				`'Types: deb'`,
+				`'URIs: https://download.docker.com/linux/debian'`,
+				`"Suites: $(. /etc/os-release && echo "${VERSION_CODENAME}")"`,
+				`'Components: stable'`,
+				`"Architectures: $(dpkg --print-architecture)"`,
+				`'Signed-By: /etc/apt/keyrings/docker.asc'`,
+				`> /etc/apt/sources.list.d/docker.sources`,
+			},
+		},
+		{Lines: []string{aptUpdate}},
+		{
+			Comment: "Resolve the newest docker-ce-cli release matching DOCKER_VERSION",
+			Lines: []string{
+				`CLI_VERSION="$(apt-cache madison docker-ce-cli`,
+				`| awk -v v="5:${DOCKER_VERSION}" 'index($3, v ".") == 1 || index($3, v "-") == 1 { print $3; exit }')"`,
+			},
+		},
+		{Lines: []string{
+			`if [ -z "${CLI_VERSION}" ]; then`,
+			`echo "No docker-ce-cli release found for ${DOCKER_VERSION}" >&2;`,
+			`exit 1;`,
+			`fi`,
+		}},
+		{Comment: "Install Docker CLI and plugins and clean up", Chain: true, Lines: []string{
+			`apt-get install -yq --no-install-recommends "docker-ce-cli=${CLI_VERSION}" docker-buildx-plugin docker-compose-plugin`,
+			aptCleanup,
+		}},
+	}}
 }

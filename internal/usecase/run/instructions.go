@@ -41,9 +41,10 @@ func (s *Service) prepareInstructions(c runConfig, id sandbox.RunID, content str
 		return "", c.Tool.Runtime.WriteInstructions(c.Homes.Tool, "")
 	}
 
+	toolsDir := filepath.Join(c.Homes.Tool, tools.ToolsDirName)
 	hostPath := c.Tool.Runtime.InstructionsHostPath(c.Homes.Tool)
 	path := snapshotPath(id, hostPath)
-	if err := instructions.PrepareSnapshot(filepath.Join(c.Homes.Tool, tools.ToolsDirName), hostPath, content, path); err != nil {
+	if err := instructions.PrepareSnapshot(toolsDir, hostPath, content, path); err != nil {
 		return "", err
 	}
 	return sandbox.VolumeMount(path, c.Tool.Runtime.InstructionsContainerPath), nil
@@ -55,7 +56,8 @@ func (s *Service) buildInstructions(c runConfig) string {
 		return ""
 	}
 
-	return renderInstructions(s.instructionsFacts(c))
+	facts := s.instructionsFacts(c)
+	return renderInstructions(facts)
 }
 
 // PreviewInstructions returns the effective content a run of req would write, without prompting or touching any files.
@@ -76,9 +78,9 @@ func (s *Service) PreviewInstructions(req Request) (string, error) {
 		return "", nil
 	}
 
+	toolsDir := filepath.Join(c.Homes.Tool, tools.ToolsDirName)
 	hostPath := c.Tool.Runtime.InstructionsHostPath(c.Homes.Tool)
-
-	return instructions.Merged(filepath.Join(c.Homes.Tool, tools.ToolsDirName), hostPath, content)
+	return instructions.Merged(toolsDir, hostPath, content)
 }
 
 // instructionsFacts inspects the image and resolves the run's settings into what the block describes.
@@ -184,7 +186,8 @@ func writeFilesystemSection(b *strings.Builder, f instructionsFacts) {
 
 	if f.caps.ReadOnlyRoot {
 		for _, p := range f.ephemeralDirs {
-			fmt.Fprintf(b, "- `%s`: writable, cleared when the container exits.\n", sandbox.ExpandTmpfsSpec(p.Path, f.containerHome))
+			dir := sandbox.ExpandTmpfsSpec(p.Path, f.containerHome)
+			fmt.Fprintf(b, "- `%s`: writable, cleared when the container exits.\n", dir)
 		}
 		b.WriteString("- Every other path is read-only.\n\n")
 	} else {
@@ -252,13 +255,15 @@ func writeNetworkSection(b *strings.Builder, f instructionsFacts) {
 		b.WriteString("- The VM's network policy filters all traffic and inspects HTTPS.\n")
 	}
 
-	fmt.Fprintf(b, "- Only these hosts are reachable, and only on ports %s (HTTP and HTTPS):\n", strings.Join(proxy.DefaultPorts, " and "))
+	ports := strings.Join(proxy.DefaultPorts, " and ")
+	fmt.Fprintf(b, "- Only these hosts are reachable, and only on ports %s (HTTP and HTTPS):\n", ports)
 	for _, rule := range f.rules {
 		if len(rule.Paths) == 0 {
 			fmt.Fprintf(b, "  - %s\n", rule.Host)
 			continue
 		}
-		fmt.Fprintf(b, "  - %s, only paths matching %s (`*` is one path segment, `**` the rest)\n", rule.Host, strings.Join(rule.Paths, ", "))
+		paths := strings.Join(rule.Paths, ", ")
+		fmt.Fprintf(b, "  - %s, only paths matching %s (`*` is one path segment, `**` the rest)\n", rule.Host, paths)
 	}
 
 	b.WriteString("- Everything else is blocked: other hosts, other ports and SSH, git over SSH included. ")
@@ -329,9 +334,11 @@ func writeDockerSection(b *strings.Builder, f instructionsFacts) {
 
 	b.WriteString("- `docker` uses a rootless daemon in a per-run sidecar. DOCKER_HOST and TLS certs are preset; don't change them.\n")
 	b.WriteString("- Bind mounts work only under `/workspace`, which has the same path in the daemon. Other paths, such as `/tmp` or your home, don't exist there.\n")
-	fmt.Fprintf(b, "- Published ports are on the sidecar: use `agentic-docker:<port>`, not `localhost`. %s\n", publishedReach(f.ports))
+	reach := publishedReach(f.ports)
+	fmt.Fprintf(b, "- Published ports are on the sidecar: use `agentic-docker:<port>`, not `localhost`. %s\n", reach)
 	b.WriteString("- Images, containers and volumes are deleted when this session ends.\n")
-	fmt.Fprintf(b, "- Daemon limits, shared by all its containers: %s processes, %s CPUs, %s memory. To raise them, tell the user to set pids_limit/cpus/memory under [run.dind] in .agenticrc.toml (or --dind-pids-limit/--dind-cpus/--dind-memory).\n", f.dindLimits.PidsLimit, f.dindLimits.CPUs, f.dindLimits.Memory)
+	limits := f.dindLimits
+	fmt.Fprintf(b, "- Daemon limits, shared by all its containers: %s processes, %s CPUs, %s memory. To raise them, tell the user to set pids_limit/cpus/memory under [run.dind] in .agenticrc.toml (or --dind-pids-limit/--dind-cpus/--dind-memory).\n", limits.PidsLimit, limits.CPUs, limits.Memory)
 	writeDaemonAllowlistLine(b, f.proxyMode)
 	b.WriteString("\n")
 }
@@ -388,7 +395,8 @@ func saveSnapshot(run sandbox.RunRef) error {
 		return nil
 	}
 
-	if err := instructions.FinalizeSnapshot(filepath.Join(run.ToolHome, tools.ToolsDirName), hostPath, path); err != nil {
+	toolsDir := filepath.Join(run.ToolHome, tools.ToolsDirName)
+	if err := instructions.FinalizeSnapshot(toolsDir, hostPath, path); err != nil {
 		return fmt.Errorf("save instructions: %w", err)
 	}
 	return nil

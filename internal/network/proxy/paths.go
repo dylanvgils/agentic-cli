@@ -34,7 +34,11 @@ func (s *Server) passPath(w http.ResponseWriter, entry Entry, u *url.URL) bool {
 
 // passTunnelPath refuses a plain tunnel to a path rule host, as it hides the path; monitor mode only logs it.
 func (s *Server) passTunnelPath(w http.ResponseWriter, entry Entry) bool {
-	return !s.allow.pathRestricted(entry.Host) || s.passBlocked(w, s.markPathBlocked(entry))
+	if !s.allow.pathRestricted(entry.Host) {
+		return true
+	}
+	blocked := s.markPathBlocked(entry)
+	return s.passBlocked(w, blocked)
 }
 
 // passBlocked refuses a path-blocked entry, or only logs it in monitor mode and lets it pass.
@@ -91,7 +95,8 @@ func requestPath(u *url.URL) (string, bool) {
 		return "", false
 	}
 
-	if strings.ContainsFunc(u.Path, func(r rune) bool { return r < ' ' || r > '~' }) {
+	unprintable := func(r rune) bool { return r < ' ' || r > '~' }
+	if strings.ContainsFunc(u.Path, unprintable) {
 		return "", false
 	}
 
@@ -105,7 +110,8 @@ func requestPath(u *url.URL) (string, bool) {
 
 // dropUpgrade removes non-WebSocket upgrades, whose connections would skip the path check.
 func dropUpgrade(h http.Header) {
-	if strings.EqualFold(strings.TrimSpace(h.Get("Upgrade")), "websocket") {
+	upgrade := strings.TrimSpace(h.Get("Upgrade"))
+	if strings.EqualFold(upgrade, "websocket") {
 		return
 	}
 	h.Del("Upgrade")

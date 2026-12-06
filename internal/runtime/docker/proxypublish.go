@@ -142,7 +142,8 @@ func (h proxyHandle) writeTokenFile() (path string, remove func(), err error) {
 		return "", noCleanup, nil
 	}
 
-	path, err = sandbox.WriteRunFile(h.id, tokenFileName, sandbox.EnvEntry(proxy.EnvAuthToken, h.token)+"\n")
+	content := sandbox.EnvEntry(proxy.EnvAuthToken, h.token) + "\n"
+	path, err = sandbox.WriteRunFile(h.id, tokenFileName, content)
 	if err != nil {
 		return "", nil, fmt.Errorf("write proxy token file: %w", err)
 	}
@@ -151,8 +152,10 @@ func (h proxyHandle) writeTokenFile() (path string, remove func(), err error) {
 
 // parsePublishedPort returns the port of the first `docker port` line, e.g. "127.0.0.1:49153".
 func parsePublishedPort(out string) (string, error) {
-	line, _, _ := strings.Cut(strings.TrimSpace(out), "\n")
-	port := strings.TrimSpace(line[strings.LastIndex(line, ":")+1:])
+	trimmed := strings.TrimSpace(out)
+	line, _, _ := strings.Cut(trimmed, "\n")
+	portStart := strings.LastIndex(line, ":") + 1
+	port := strings.TrimSpace(line[portStart:])
 	if n, err := strconv.Atoi(port); err != nil || n <= 0 || n > 65535 {
 		return "", fmt.Errorf("unexpected docker port output %q", strings.TrimSpace(out))
 	}

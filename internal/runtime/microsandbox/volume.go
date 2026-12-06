@@ -14,7 +14,8 @@ func (c *Client) ListVolumeNames() ([]string, error) {
 
 	var names []string
 	for line := range strings.Lines(out) {
-		if name, ok := strings.CutPrefix(strings.TrimSpace(line), volumePrefix); ok && name != "" {
+		line = strings.TrimSpace(line)
+		if name, ok := strings.CutPrefix(line, volumePrefix); ok && name != "" {
 			names = append(names, name)
 		}
 	}

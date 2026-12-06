@@ -8,7 +8,8 @@ import (
 
 // Normalize lower-cases host and drops a trailing root dot.
 func Normalize(host string) string {
-	return strings.ToLower(strings.TrimSuffix(host, "."))
+	host = strings.TrimSuffix(host, ".")
+	return strings.ToLower(host)
 }
 
 // NormalizeAll returns hosts normalized, without duplicates, in first-seen order.

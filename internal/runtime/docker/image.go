@@ -65,30 +65,34 @@ func (c *Client) InspectImage(name string) (*ImageInfo, error) {
 		return nil, nil
 	}
 
-	namespace, tool := resolveToolName(name, result.Config.Labels[labelTool], result.Config.Labels[labelNamespace])
+	labels := result.Config.Labels
+	namespace, tool := resolveToolName(name, labels[labelTool], labels[labelNamespace])
+	shortID := extractShortID(result.ID)
+	home := containerHome(result.Config.Env)
+	size := c.imageSize(name)
 
 	return &ImageInfo{
 		Image:              name,
 		Namespace:          namespace,
 		Tool:               tool,
-		ID:                 extractShortID(result.ID),
+		ID:                 shortID,
 		FullID:             result.ID,
 		User:               result.Config.User,
-		ContainerHome:      containerHome(result.Config.Env),
-		Version:            result.Config.Labels[labelToolVersion],
-		Base:               result.Config.Labels[labelBase],
-		VersionArgs:        result.Config.Labels[labelVersionArgs],
-		Apt:                result.Config.Labels[labelApt],
-		Aqua:               result.Config.Labels[labelAqua],
-		CustomInstalls:     result.Config.Labels[labelCustomInstalls],
-		CustomInstallsHash: result.Config.Labels[labelCustomInstallsHash],
-		Built:              result.Config.Labels[labelBuilt],
-		Pulled:             result.Config.Labels[labelPulled],
-		CLIVersion:         result.Config.Labels[labelCLIVersion],
-		CacheBust:          result.Config.Labels[labelCacheBust],
-		ProxyTrust:         result.Config.Labels[labelProxyTrust] == "true",
-		DockerdParent:      result.Config.Labels[labelDockerdParent],
-		Size:               c.imageSize(name),
+		ContainerHome:      home,
+		Version:            labels[labelToolVersion],
+		Base:               labels[labelBase],
+		VersionArgs:        labels[labelVersionArgs],
+		Apt:                labels[labelApt],
+		Aqua:               labels[labelAqua],
+		CustomInstalls:     labels[labelCustomInstalls],
+		CustomInstallsHash: labels[labelCustomInstallsHash],
+		Built:              labels[labelBuilt],
+		Pulled:             labels[labelPulled],
+		CLIVersion:         labels[labelCLIVersion],
+		CacheBust:          labels[labelCacheBust],
+		ProxyTrust:         labels[labelProxyTrust] == "true",
+		DockerdParent:      labels[labelDockerdParent],
+		Size:               size,
 	}, nil
 }
 

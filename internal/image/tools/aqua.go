@@ -38,13 +38,15 @@ type AquaPackage struct {
 // GenerateAquaDockerfile returns AquaImage's Dockerfile: debian with a pinned, verified aqua.
 func GenerateAquaDockerfile(registry string) string {
 	base := debianStage("", registry, []string{"ca-certificates", "curl"})
+	runScript := renderScript("aqua-run.sh", nil)
+	updateScript := renderScript("aqua-update.sh", defaultAquaUpdateVars())
 	helper := df.NewStage(df.From{Image: base.From.As, As: AquaImageSuffix}).
 		Add(aquaInstall()...).
 		Add(df.Env{Key: "HOME", Value: AquaWorkDir}).
 		Add(df.Env{Key: "AQUA_ROOT_DIR", Value: AquaWorkDir + "/root"}).
 		Add(df.Env{Key: "AQUA_LOG_LEVEL", Value: "warn"}).
-		Add(df.Heredoc{Dest: AquaRun, Lines: renderScript("aqua-run.sh", nil)}).
-		Add(df.Heredoc{Dest: AquaUpdate, Lines: renderScript("aqua-update.sh", defaultAquaUpdateVars())}).
+		Add(df.Heredoc{Dest: AquaRun, Lines: runScript}).
+		Add(df.Heredoc{Dest: AquaUpdate, Lines: updateScript}).
 		Add(df.Workdir{Path: AquaWorkDir}).
 		Build()
 	return df.File{Stages: []df.Stage{base, helper}}.Render()
@@ -52,19 +54,22 @@ func GenerateAquaDockerfile(registry string) string {
 
 // AquaConfig returns the aqua.yaml aquaStage generates for packages.
 func AquaConfig(packages []string) string {
-	return strings.Join(aquaConfig(packages), "\n") + "\n"
+	lines := aquaConfig(packages)
+	return strings.Join(lines, "\n") + "\n"
 }
 
 // ParseAquaConfig returns each package's version in an aqua.yaml in AquaConfig's format.
 func ParseAquaConfig(content string) map[string]string {
 	versions := map[string]string{}
 	for line := range strings.Lines(content) {
-		entry, ok := strings.CutPrefix(strings.TrimSpace(line), "- name:")
+		line = strings.TrimSpace(line)
+		entry, ok := strings.CutPrefix(line, "- name:")
 		if !ok {
 			continue
 		}
 		entry, _, _ = strings.Cut(entry, " #")
-		name, version, _ := strings.Cut(strings.TrimSpace(entry), "@")
+		entry = strings.TrimSpace(entry)
+		name, version, _ := strings.Cut(entry, "@")
 		versions[name] = version
 	}
 	return versions
@@ -83,7 +88,8 @@ func ParseAquaUpdate(out string) (updated, log string, err error) {
 func ParseAquaList(out string) []string {
 	var names []string
 	for line := range strings.Lines(out) {
-		if _, name, ok := strings.Cut(strings.TrimSpace(line), ","); ok {
+		line = strings.TrimSpace(line)
+		if _, name, ok := strings.Cut(line, ","); ok {
 			names = append(names, name)
 		}
 	}

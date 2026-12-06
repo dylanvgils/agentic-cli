@@ -68,7 +68,8 @@ func parseMount(spec, toolHome, containerHome string, readOnlyByDefault bool) (M
 	}
 
 	host = expandHostVars(host, toolHome)
-	target, opts, _ := strings.Cut(expandContainerVars(rest[1:], containerHome), ":")
+	containerSpec := expandContainerVars(rest[1:], containerHome)
+	target, opts, _ := strings.Cut(containerSpec, ":")
 	if target == "" {
 		return Mount{}, fmt.Errorf("invalid volume %q: expected host:container[:options]", spec)
 	}

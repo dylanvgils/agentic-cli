@@ -168,7 +168,8 @@ func (s *Store) List() ([]Entry, error) {
 func (s *Store) Prune() ([]Entry, error) {
 	idx, err := loadIndex(s.dir)
 	if err != nil {
-		logging.Warnf("secret index %s is unreadable; removing the store - remove its keychain entries of service %s* by hand", indexPath(s.dir), servicePrefix)
+		path := indexPath(s.dir)
+		logging.Warnf("secret index %s is unreadable; removing the store - remove its keychain entries of service %s* by hand", path, servicePrefix)
 	}
 
 	if err := s.deleteKeychainEntries(idx); err != nil {

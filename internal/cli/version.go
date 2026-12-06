@@ -38,10 +38,12 @@ func runVersion(_ *cobra.Command, _ []string) error {
 // writeVersion prints the agentic version, then each section with a value after a blank line.
 func writeVersion() error {
 	iostreams.Println("agentic version " + buildinfo.Version)
-	if err := writeVersionSection(versionExtras()); err != nil {
+	extras := versionExtras()
+	if err := writeVersionSection(extras); err != nil {
 		return err
 	}
-	return writeVersionSection(runtimeVersions())
+	runtimes := runtimeVersions()
+	return writeVersionSection(runtimes)
 }
 
 func versionExtras() buildDetail {

@@ -54,7 +54,8 @@ func (s *Syncer) Sync(entries []Entry, dirFor func(e Entry) string) ([]Result, e
 
 	results := make([]Result, 0, len(entries))
 	for _, e := range entries {
-		result, err := s.syncEntry(e, dirFor(e))
+		dir := dirFor(e)
+		result, err := s.syncEntry(e, dir)
 		if err != nil {
 			return nil, err
 		}
@@ -72,7 +73,8 @@ func (s *Syncer) syncEntry(e Entry, dir string) (Result, error) {
 
 	if !exists {
 		// Create the parent ourselves; git clone would create it with the umask default
-		if err := hostfs.Data.MkdirAll(filepath.Dir(dir)); err != nil {
+		parent := filepath.Dir(dir)
+		if err := hostfs.Data.MkdirAll(parent); err != nil {
 			return Result{}, fmt.Errorf("marketplace %q: %w", e.Name, err)
 		}
 		if err := s.git.Clone(e.URL, dir); err != nil {
@@ -97,7 +99,8 @@ func CloneDirName(url string) string {
 
 // urlSlug extracts a filesystem-safe label from url's last path segment.
 func urlSlug(url string) string {
-	trimmed := strings.TrimSuffix(strings.TrimRight(url, "/"), ".git")
+	trimmed := strings.TrimRight(url, "/")
+	trimmed = strings.TrimSuffix(trimmed, ".git")
 	if i := strings.LastIndexAny(trimmed, "/:"); i != -1 {
 		trimmed = trimmed[i+1:]
 	}

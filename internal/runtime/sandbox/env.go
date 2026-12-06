@@ -92,7 +92,11 @@ func IsPortableEnvName(name string) bool {
 
 // ResolveEnv returns the sandbox env: terminal vars and host timezone, then env entries; later entries win.
 func ResolveEnv(env []string) []string {
-	return slices.Concat(terminalEnv(), timezoneEnv(platform.Timezone()), entryEnv(env))
+	terminal := terminalEnv()
+	tz := platform.Timezone()
+	timezone := timezoneEnv(tz)
+	entries := entryEnv(env)
+	return slices.Concat(terminal, timezone, entries)
 }
 
 // EnvArgs returns ResolveEnv(env) as --env flags.

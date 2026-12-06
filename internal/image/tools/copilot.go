@@ -1,7 +1,6 @@
 package tools
 
 import (
-	"path"
 	"path/filepath"
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
@@ -35,7 +34,7 @@ func copilotEphemeralDirs() []sandbox.EphemeralDir {
 func copilotMounts() []string {
 	return []string{
 		sandbox.VolumeMount("$PWD", sandbox.WorkspaceContainerPath),
-		sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, toolCopilot), "$CONTAINER_HOME/.copilot"),
+		toolStateMount(toolCopilot, "", "$CONTAINER_HOME/.copilot"),
 	}
 }
 
@@ -67,5 +66,6 @@ func copilotLatestVersion() (string, error) {
 }
 
 func setupCopilot(toolHome string) error {
-	return hostfs.Data.MkdirAll(filepath.Join(toolHome, ToolsDirName, toolCopilot))
+	dir := filepath.Join(toolHome, ToolsDirName, toolCopilot)
+	return hostfs.Data.MkdirAll(dir)
 }

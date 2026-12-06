@@ -60,7 +60,8 @@ func (c *Client) BuildProxyImage(image, version, sourceDir string, opts tools.Bu
 	}
 
 	dockerfilePath := filepath.Join(tmpDir, "Dockerfile")
-	if err := c.runProgress(globalImageBuildArgs(dockerfilePath, image, tools.ProxyImageSuffix, context, opts)...); err != nil {
+	args := globalImageBuildArgs(dockerfilePath, image, tools.ProxyImageSuffix, context, opts)
+	if err := c.runProgress(args...); err != nil {
 		return fmt.Errorf("proxy image: %w", err)
 	}
 
@@ -69,7 +70,8 @@ func (c *Client) BuildProxyImage(image, version, sourceDir string, opts tools.Bu
 
 // BuildDindImage builds the Docker sidecar image, always pulling the upstream base for security patches.
 func (c *Client) BuildDindImage(image string, opts tools.BuildOptions) (retErr error) {
-	tmpDir, err := writeTempDockerfile(tools.GenerateDindDockerfile(opts.Registry))
+	content := tools.GenerateDindDockerfile(opts.Registry)
+	tmpDir, err := writeTempDockerfile(content)
 	if err != nil {
 		return err
 	}
@@ -78,7 +80,8 @@ func (c *Client) BuildDindImage(image string, opts tools.BuildOptions) (retErr e
 
 	opts.Pull = true
 	dockerfilePath := filepath.Join(tmpDir, "Dockerfile")
-	if err := c.runProgress(globalImageBuildArgs(dockerfilePath, image, tools.DindImageSuffix, tmpDir, opts)...); err != nil {
+	args := globalImageBuildArgs(dockerfilePath, image, tools.DindImageSuffix, tmpDir, opts)
+	if err := c.runProgress(args...); err != nil {
 		return fmt.Errorf("docker sidecar image: %w", err)
 	}
 
@@ -88,14 +91,16 @@ func (c *Client) BuildDindImage(image string, opts tools.BuildOptions) (retErr e
 // BuildDockerdImage builds image, which adds dockerd to the local tool image parent; it never pulls, since the parent only
 // exists locally.
 func (c *Client) BuildDockerdImage(image string, parent *ImageInfo) (retErr error) {
-	tmpDir, err := writeTempDockerfile(tools.GenerateDockerdDockerfile(parent.Image, parent.User))
+	content := tools.GenerateDockerdDockerfile(parent.Image, parent.User)
+	tmpDir, err := writeTempDockerfile(content)
 	if err != nil {
 		return err
 	}
 
 	defer cleanup.Capture(&retErr, removeTempDir(tmpDir))
 
-	if err := c.runProgress(dockerdImageBuildArgs(tmpDir, image, parent)...); err != nil {
+	args := dockerdImageBuildArgs(tmpDir, image, parent)
+	if err := c.runProgress(args...); err != nil {
 		return fmt.Errorf("dockerd image: %w", err)
 	}
 	return nil
@@ -225,7 +230,8 @@ func buildImageArgs(tmpDir, image, tool string, opts tools.BuildOptions) []strin
 
 	for _, name := range tools.BuildLayers(opts.BaseOverride) {
 		if ver := opts.Versions[name]; ver != "" {
-			args = append(args, buildArg(strings.ToUpper(name)+"_VERSION", ver))
+			key := strings.ToUpper(name) + "_VERSION"
+			args = append(args, buildArg(key, ver))
 		}
 	}
 

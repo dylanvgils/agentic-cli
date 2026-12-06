@@ -94,7 +94,9 @@ func persistentPreRunE(cmd *cobra.Command, args []string) error {
 	}
 
 	if cmd.Parent() != nil && !inCommandChain(cmd, noUpdateCmds) {
-		return restartAfterUpgrade(upgradecheck.New(releasesClient).Check(toolHome, newTTYPrompter()))
+		checker := upgradecheck.New(releasesClient)
+		updated, err := checker.Check(toolHome, newTTYPrompter())
+		return restartAfterUpgrade(updated, err)
 	}
 
 	return nil

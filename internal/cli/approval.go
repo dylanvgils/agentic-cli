@@ -161,7 +161,8 @@ func describeValue(value any) []string {
 	if v := reflect.ValueOf(value); v.Kind() == reflect.Slice {
 		var lines []string
 		for i := range v.Len() {
-			lines = append(lines, describeValue(v.Index(i).Interface())...)
+			item := v.Index(i).Interface()
+			lines = append(lines, describeValue(item)...)
 		}
 		return lines
 	}

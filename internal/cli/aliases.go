@@ -38,7 +38,8 @@ func runAliases(_ *cobra.Command, _ []string) error {
 		return nil
 	}
 
-	printAliases(shell, docker.BuiltTools(images))
+	built := docker.BuiltTools(images)
+	printAliases(shell, built)
 	return nil
 }
 

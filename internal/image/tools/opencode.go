@@ -1,7 +1,6 @@
 package tools
 
 import (
-	"path"
 	"path/filepath"
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
@@ -32,11 +31,11 @@ func opencodeEphemeralDirs() []sandbox.EphemeralDir {
 func opencodeMounts() []string {
 	return []string{
 		sandbox.VolumeMount("$PWD", sandbox.WorkspaceContainerPath),
-		sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, toolOpencode, "data"), "$CONTAINER_HOME/.opencode"),
-		sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, toolOpencode, "share"), "$CONTAINER_HOME/.local/share/opencode"),
-		sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, toolOpencode, "state"), "$CONTAINER_HOME/.local/state/opencode"),
-		sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, toolOpencode, "cache"), "$CONTAINER_HOME/.cache/opencode"),
-		sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, toolOpencode, "config"), "$CONTAINER_HOME/.config/opencode"),
+		toolStateMount(toolOpencode, "data", "$CONTAINER_HOME/.opencode"),
+		toolStateMount(toolOpencode, "share", "$CONTAINER_HOME/.local/share/opencode"),
+		toolStateMount(toolOpencode, "state", "$CONTAINER_HOME/.local/state/opencode"),
+		toolStateMount(toolOpencode, "cache", "$CONTAINER_HOME/.cache/opencode"),
+		toolStateMount(toolOpencode, "config", "$CONTAINER_HOME/.config/opencode"),
 	}
 }
 
@@ -73,7 +72,8 @@ func opencodeLatestVersion() (string, error) {
 
 func setupOpencode(toolHome string) error {
 	for _, sub := range []string{"data", "share", "state", "cache", "config"} {
-		if err := hostfs.Data.MkdirAll(filepath.Join(toolHome, ToolsDirName, toolOpencode, sub)); err != nil {
+		dir := filepath.Join(toolHome, ToolsDirName, toolOpencode, sub)
+		if err := hostfs.Data.MkdirAll(dir); err != nil {
 			return err
 		}
 	}

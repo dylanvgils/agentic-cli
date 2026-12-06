@@ -165,7 +165,8 @@ func sameRef(a, b string) bool {
 
 // withTag returns image with :latest added when it has no tag, as an untagged name would save every tag of the repo.
 func withTag(image string) string {
-	if strings.Contains(image[strings.LastIndex(image, "/")+1:], ":") {
+	nameStart := strings.LastIndex(image, "/") + 1
+	if strings.Contains(image[nameStart:], ":") {
 		return image
 	}
 	return image + ":latest"

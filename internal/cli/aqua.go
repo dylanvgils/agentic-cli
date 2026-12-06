@@ -67,7 +67,9 @@ func init() {
 }
 
 func runAquaSearch(cmd *cobra.Command, args []string) error {
-	result, err := aqua.New(dockerClient, secretStore).Search(args[0], collectRegistry(cmd))
+	registry := collectRegistry(cmd)
+	svc := aqua.New(dockerClient, secretStore)
+	result, err := svc.Search(args[0], registry)
 	if err != nil {
 		return err
 	}
@@ -187,7 +189,8 @@ func printAquaFile(file aqua.FileBumps) error {
 	logging.Step(file.Path)
 	header, body, _ := strings.Cut(table, "\n")
 	logging.Detail("  " + header)
-	for i, line := range strings.Split(strings.TrimSuffix(body, "\n"), "\n") {
+	body = strings.TrimSuffix(body, "\n")
+	for i, line := range strings.Split(body, "\n") {
 		if file.Bumps[i].Changed() {
 			logging.Detail("~ " + line)
 		} else {

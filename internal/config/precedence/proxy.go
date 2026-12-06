@@ -32,15 +32,16 @@ type ProxyInput struct {
 // ProxyMode resolves whether the proxy is off, enforcing or monitoring; when proxyInjects, credentials turn it on and refuse an
 // explicit off.
 func ProxyMode(in ProxyInput, rc *agenticrc.Config, proxyInjects bool) (sandbox.EgressMode, error) {
+	proxy := rc.Run.Proxy
 	mode := RequestedProxyMode(in, rc)
-	if mode.Enabled() || !proxyInjects || len(rc.Run.Proxy.Credentials) == 0 {
+	if mode.Enabled() || !proxyInjects || len(proxy.Credentials) == 0 {
 		return mode, nil
 	}
 
 	if in.NoProxy {
 		return sandbox.EgressOff, fmt.Errorf("--no-proxy cannot be used with [[run.proxy.credentials]], which the proxy injects")
 	}
-	if rc.Run.Proxy.Enabled != nil && !*rc.Run.Proxy.Enabled {
+	if setFalse(proxy.Enabled) {
 		return sandbox.EgressOff, fmt.Errorf("[run.proxy] enabled = false cannot be used with [[run.proxy.credentials]], which the proxy injects")
 	}
 
@@ -66,7 +67,8 @@ func EffectiveProxyBackend(caps sandbox.Capabilities) string {
 // ProxyIntegrations returns rc's proxy integrations plus the flag's, sorted and unique.
 func ProxyIntegrations(in ProxyInput, rc *agenticrc.Config) []string {
 	names := slices.Concat(rc.Run.Proxy.Integrations, in.Integrations)
-	return slices.Compact(slices.Sorted(slices.Values(names)))
+	sorted := slices.Sorted(slices.Values(names))
+	return slices.Compact(sorted)
 }
 
 // ProxyModeName returns rc's proxy mode, default enforce.
@@ -82,9 +84,11 @@ func ProxyModeName(rc *agenticrc.Config) string {
 func ProxyRules(toolAllowedHosts, credentialHosts []string, dindEnabled bool, rc *agenticrc.Config) []sandbox.AllowRule {
 	pathRules := mergePathRules(rc.Run.Proxy.AllowedPaths)
 
+	allow := proxyAllowList(toolAllowedHosts, credentialHosts, dindEnabled, rc)
 	var rules []sandbox.AllowRule
-	for _, host := range proxyAllowList(toolAllowedHosts, credentialHosts, dindEnabled, rc) {
-		if ruleIndex(pathRules, hostname.Normalize(host)) < 0 {
+	for _, host := range allow {
+		normalized := hostname.Normalize(host)
+		if ruleIndex(pathRules, normalized) < 0 {
 			rules = append(rules, sandbox.AllowRule{Host: host})
 		}
 	}
@@ -103,14 +107,15 @@ func RequestedProxyMode(in ProxyInput, rc *agenticrc.Config) sandbox.EgressMode 
 		return sandbox.EgressEnforce
 	}
 
-	if rc.Run.Proxy.Enabled != nil && !*rc.Run.Proxy.Enabled {
+	enabled := rc.Run.Proxy.Enabled
+	if setFalse(enabled) {
 		return sandbox.EgressOff
 	}
 	if ProxyModeName(rc) == agenticrc.ModeMonitor {
 		return sandbox.EgressMonitor
 	}
 
-	if rc.Run.Proxy.Enabled != nil && *rc.Run.Proxy.Enabled {
+	if setTrue(enabled) {
 		return sandbox.EgressEnforce
 	}
 

@@ -17,13 +17,15 @@ import (
 
 // ConfigFromEnv builds a Config from the proxy environment variables.
 func ConfigFromEnv() (Config, error) {
-	rules, err := LoadRules(os.Getenv(EnvRules))
+	rulesJSON := os.Getenv(EnvRules)
+	rules, err := LoadRules(rulesJSON)
 	if err != nil {
 		return Config{}, err
 	}
 
 	offset, _ := strconv.Atoi(os.Getenv(EnvTZOffset))
 	monitor, _ := strconv.ParseBool(os.Getenv(EnvMonitor))
+	clientNets := splitEnvValues(os.Getenv(EnvClientNets))
 
 	return Config{
 		Addr:            os.Getenv(EnvAddr),
@@ -33,7 +35,7 @@ func ConfigFromEnv() (Config, error) {
 		Monitor:         monitor,
 		CADir:           os.Getenv(EnvCADir),
 		CredentialsPath: os.Getenv(EnvCredentials),
-		ClientNets:      splitEnvValues(os.Getenv(EnvClientNets)),
+		ClientNets:      clientNets,
 		AuthToken:       os.Getenv(EnvAuthToken),
 	}, nil
 }
@@ -125,7 +127,8 @@ func loadInjector(caDir, credsPath string, pathRules bool) (*Injector, error) {
 		return nil, err
 	}
 
-	removeSecretFiles(filepath.Join(caDir, CAKeyFile), credsPath)
+	keyPath := filepath.Join(caDir, CAKeyFile)
+	removeSecretFiles(keyPath, credsPath)
 	return NewInjector(ca, creds), nil
 }
 
@@ -140,12 +143,14 @@ func removeSecretFiles(paths ...string) {
 
 // loadCA reads the CA from CACertFile and CAKeyFile in dir.
 func loadCA(dir string) (certs.CA, error) {
-	certPEM, err := os.ReadFile(filepath.Join(dir, CACertFile))
+	certPath := filepath.Join(dir, CACertFile)
+	certPEM, err := os.ReadFile(certPath)
 	if err != nil {
 		return certs.CA{}, fmt.Errorf("read proxy CA: %w", err)
 	}
 
-	keyPEM, err := os.ReadFile(filepath.Join(dir, CAKeyFile))
+	keyPath := filepath.Join(dir, CAKeyFile)
+	keyPEM, err := os.ReadFile(keyPath)
 	if err != nil {
 		return certs.CA{}, fmt.Errorf("read proxy CA key: %w", err)
 	}

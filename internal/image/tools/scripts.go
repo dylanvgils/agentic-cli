@@ -29,5 +29,6 @@ func renderScript(name string, vars any) []string {
 		panic(err)
 	}
 
-	return strings.Split(strings.TrimSuffix(sb.String(), "\n"), "\n")
+	script := strings.TrimSuffix(sb.String(), "\n")
+	return strings.Split(script, "\n")
 }

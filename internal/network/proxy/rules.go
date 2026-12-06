@@ -45,7 +45,9 @@ func DecryptedHosts(creds []Credential, rules []Rule) []string {
 	for _, cred := range creds {
 		hosts = append(hosts, cred.Hosts...)
 	}
-	return hostname.NormalizeAll(slices.Concat(hosts, pathRuleHosts(rules)))
+	pathHosts := pathRuleHosts(rules)
+	all := slices.Concat(hosts, pathHosts)
+	return hostname.NormalizeAll(all)
 }
 
 // ValidateRules requires a rule with paths to have an exact hostname or IP and a non-empty list of valid patterns.
@@ -58,7 +60,8 @@ func ValidateRules(rules []Rule) error {
 			return fmt.Errorf("host %s: paths must not be empty", rule.Host)
 		}
 
-		if !validHost(hostname.Normalize(rule.Host)) {
+		normalized := hostname.Normalize(rule.Host)
+		if !validHost(normalized) {
 			return fmt.Errorf("invalid host %q: a host with paths must be an exact hostname or IP, without wildcards", rule.Host)
 		}
 		for _, pattern := range rule.Paths {

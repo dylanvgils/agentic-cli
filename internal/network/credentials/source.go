@@ -149,7 +149,8 @@ func checkRegular(info os.FileInfo) error {
 
 // readLimited reads file, failing if it holds more than secretstore.MaxValueSize bytes.
 func readLimited(file *os.File) ([]byte, error) {
-	data, err := io.ReadAll(io.LimitReader(file, secretstore.MaxValueSize+1))
+	limited := io.LimitReader(file, secretstore.MaxValueSize+1)
+	data, err := io.ReadAll(limited)
 	if err != nil {
 		return nil, err
 	}

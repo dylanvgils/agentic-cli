@@ -2,7 +2,6 @@ package tools
 
 import (
 	"os"
-	"path"
 	"path/filepath"
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
@@ -35,8 +34,8 @@ func claudeEphemeralDirs() []sandbox.EphemeralDir {
 func claudeMounts() []string {
 	return []string{
 		sandbox.VolumeMount("$PWD", sandbox.WorkspaceContainerPath),
-		sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, toolClaude, "data"), "$CONTAINER_HOME/.claude"),
-		sandbox.VolumeMount(path.Join(toolHomeVar, ToolsDirName, toolClaude, ".claude.json"), "$CONTAINER_HOME/.claude.json"),
+		toolStateMount(toolClaude, "data", "$CONTAINER_HOME/.claude"),
+		toolStateMount(toolClaude, ".claude.json", "$CONTAINER_HOME/.claude.json"),
 	}
 }
 
@@ -71,7 +70,8 @@ func claudeLatestVersion() (string, error) {
 }
 
 func setupClaude(toolHome string) error {
-	if err := hostfs.Data.MkdirAll(filepath.Join(toolHome, ToolsDirName, toolClaude, "data")); err != nil {
+	dataDir := filepath.Join(toolHome, ToolsDirName, toolClaude, "data")
+	if err := hostfs.Data.MkdirAll(dataDir); err != nil {
 		return err
 	}
 

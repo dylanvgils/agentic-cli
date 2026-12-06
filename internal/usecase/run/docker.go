@@ -29,23 +29,26 @@ func (r dockerRunner) Capabilities() sandbox.Capabilities {
 // minDockerEngine, and warns that other engines can't be checked and that the native proxy backend is ignored; a dry run
 // starts nothing, so it skips the daemon checks.
 func (r dockerRunner) Check(req Request) error {
-	needs := requiredFeatures(req.Flags, req.Project.Config)
+	flags := req.Flags
+	rc := req.Project.Config
+	needs := requiredFeatures(flags, rc)
 	if r.nativeBackend && (needs.Proxy || needs.CredentialInjection) {
 		logging.Warnf("%s is ignored: Docker always uses agentic-proxy", proxyBackendSource(req))
 	}
 
-	if precedence.DindEnabled(req.Flags.Dind, req.Project.Config) {
+	if precedence.DindEnabled(flags.Dind, rc) {
 		if err := r.requireDockerLayer(req); err != nil {
 			return err
 		}
 	}
 
-	if req.Flags.DryRun {
+	if flags.DryRun {
 		return nil
 	}
 
-	if portsSet(req.Flags, req.Project.Config) {
-		if err := r.docker.RequireLocalContext(portsSource(req) + " would open the ports on that machine"); err != nil {
+	if portsSet(flags, rc) {
+		reason := portsSource(req) + " would open the ports on that machine"
+		if err := r.docker.RequireLocalContext(reason); err != nil {
 			return err
 		}
 	}
@@ -80,7 +83,7 @@ func (r dockerRunner) Run(rs sandbox.RunSpec, registry, logDir string) error {
 	defer func() {
 		// Stop first, so requests the proxy logs while stopping make the summary
 		r.docker.StopSidecars(sidecars)
-		if rs.Egress.Mode.Enabled() {
+		if rs.ProxyEnabled() {
 			printProxySummary(proxyLog, rs.Egress.Mode)
 		}
 	}()
@@ -93,7 +96,8 @@ func (r dockerRunner) Run(rs sandbox.RunSpec, registry, logDir string) error {
 
 // DryRun prints the network, sidecar and tool commands Run would run.
 func (r dockerRunner) DryRun(rs sandbox.RunSpec, logDir string) error {
-	return r.docker.DryRun(rs, proxyLogFile(rs, logDir))
+	proxyLog := proxyLogFile(rs, logDir)
+	return r.docker.DryRun(rs, proxyLog)
 }
 
 // Teardown removes run id's containers, network and host files.
@@ -103,8 +107,9 @@ func (r dockerRunner) Teardown(toolHome string, id sandbox.RunID) error {
 
 // prepareDockerHost creates rs's named volumes and builds missing sidecar images.
 func (r dockerRunner) prepareDockerHost(rs sandbox.RunSpec, registry string) error {
-	if err := r.docker.EnsureNamedVolumes(rs, tools.BusyboxImageFor(registry)); err != nil {
+	busybox := tools.BusyboxImageFor(registry)
+	if err := r.docker.EnsureNamedVolumes(rs, busybox); err != nil {
 		return err
 	}
-	return r.sidecarImages.Ensure(rs.Egress.Mode.Enabled(), rs.Dind.Enabled, registry)
+	return r.sidecarImages.Ensure(rs.ProxyEnabled(), rs.Dind.Enabled, registry)
 }

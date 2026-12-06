@@ -45,7 +45,7 @@ func (c *Client) DryRun(spec sandbox.RunSpec, proxyLog string) error {
 
 	sandbox.PrintDryRun("run network", "docker", runNetworkArgs(rs))
 	var sidecarArgs []string
-	if rs.Egress.Mode.Enabled() {
+	if rs.ProxyEnabled() {
 		proxyEnv, err := c.dryRunProxy(rs)
 		if err != nil {
 			return err
@@ -80,7 +80,7 @@ func (c *Client) StartSidecars(spec sandbox.RunSpec, proxyLog string) (Sidecars,
 	warnOnSweepError(c.sweepOrphanedSidecars(rs.ToolHome))
 
 	// Only sidecars have a startup to interrupt
-	guard := c.guardRun(rs.ToolHome, rs.RunID, rs.Egress.Mode.Enabled() || rs.Dind.Enabled)
+	guard := c.guardRun(rs.ToolHome, rs.RunID, rs.HasSidecars())
 	args, err := c.startSidecars(rs, guard.signals)
 	if err != nil {
 		guard.release()
@@ -91,7 +91,8 @@ func (c *Client) StartSidecars(spec sandbox.RunSpec, proxyLog string) (Sidecars,
 
 // RunTool runs the tool container of sc's run.
 func (c *Client) RunTool(sc Sidecars) error {
-	owner := ownerLabels(pidOwner(sandbox.RuntimeDocker, os.Getpid()), sc.run.RunID)
+	runOwner := pidOwner(sandbox.RuntimeDocker, os.Getpid())
+	owner := ownerLabels(runOwner, sc.run.RunID)
 	args, err := buildRunArgs(sc.run, sc.args, owner)
 	if err != nil {
 		return err
@@ -141,7 +142,7 @@ func newToolRun(spec sandbox.RunSpec, proxyLog string) (toolRun, error) {
 	if spec.User == nil {
 		return toolRun{}, errNoHostUser
 	}
-	if _, err := sandbox.ParseRunID(spec.RunID.String()); err != nil {
+	if err := spec.RunID.Validate(); err != nil {
 		return toolRun{}, err
 	}
 

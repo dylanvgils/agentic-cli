@@ -389,3 +389,13 @@ func parseMounts(t *testing.T, toolHome string, specs ...string) []sandbox.Mount
 	}
 	return mounts
 }
+
+// marketplaceRun returns a claude run in toolHome reading rc, for syncToolMarketplaces.
+func marketplaceRun(toolHome string, rc *agenticrc.Config) runConfig {
+	return runConfig{
+		Target: Target{ToolName: "claude"},
+		Tool:   tools.Configs["claude"],
+		RC:     rc,
+		Homes:  homes{Tool: toolHome},
+	}
+}

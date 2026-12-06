@@ -137,15 +137,21 @@ func (i *Injector) serve(tlsConn *tls.Conn, handler http.Handler) {
 		return
 	}
 
-	server := newHTTPServer(blockMethods(handler))
+	blocking := blockMethods(handler)
+	server := newHTTPServer(blocking)
 	server.Protocols = interceptProtocols()
-	_ = server.Serve(newOneConnListener(conn))
+	listener := newOneConnListener(conn)
+	_ = server.Serve(listener)
 }
 
 // reverseProxy forwards to host:port with cred's secret swapped in; onResponse sees each response before the scrub.
 func (i *Injector) reverseProxy(host, port string, cred Credential, scrub *strings.Replacer, onResponse func(*http.Response)) *httputil.ReverseProxy {
 	// JoinHostPort brackets IPv6; the default port is then dropped to keep the Host header clean
-	target := &url.URL{Scheme: "https", Host: strings.TrimSuffix(net.JoinHostPort(host, port), ":443")}
+	hostPort := net.JoinHostPort(host, port)
+	target := &url.URL{
+		Scheme: "https",
+		Host:   strings.TrimSuffix(hostPort, ":443"),
+	}
 
 	return &httputil.ReverseProxy{
 		Rewrite: func(pr *httputil.ProxyRequest) {

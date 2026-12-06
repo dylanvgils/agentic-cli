@@ -20,10 +20,12 @@ func DindEnabled(in DindInput, rc *agenticrc.Config) bool {
 		return true
 	}
 
-	return rc.Run.Dind.Enabled != nil && *rc.Run.Dind.Enabled
+	return setTrue(rc.Run.Dind.Enabled)
 }
 
 // DindResourceLimitsFor resolves each sidecar limit: flag, then [run.dind], then the tool's limit.
 func DindResourceLimitsFor(flags sandbox.ResourceLimits, rc *agenticrc.Config, tool sandbox.ResourceLimits) sandbox.ResourceLimits {
-	return flags.Or(sandbox.ResourceLimits(rc.Run.Dind.Limits)).Or(tool)
+	configured := sandbox.ResourceLimits(rc.Run.Dind.Limits)
+	limits := flags.Or(configured)
+	return limits.Or(tool)
 }

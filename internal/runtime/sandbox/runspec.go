@@ -32,3 +32,13 @@ type EphemeralDir struct {
 	Path string
 	Size string // cap on its contents, e.g. "1g"; empty means the runtime's default
 }
+
+// ProxyEnabled reports whether the run's egress goes through the proxy.
+func (rs RunSpec) ProxyEnabled() bool {
+	return rs.Egress.Mode.Enabled()
+}
+
+// HasSidecars reports whether the run starts a proxy or Docker daemon sidecar.
+func (rs RunSpec) HasSidecars() bool {
+	return rs.ProxyEnabled() || rs.Dind.Enabled
+}

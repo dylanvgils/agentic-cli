@@ -113,7 +113,7 @@ func (s *Service) ToolNeedsMarketplaceSync(toolConfig tools.ToolConfig, rc *agen
 
 // build assembles the sandbox.RunSpec for c, syncing marketplaces; the runtime readies its own host resources in Run.
 func (s *Service) build(c runConfig) (sandbox.RunSpec, error) {
-	marketplaceMounts, marketplaceNames, err := s.syncToolMarketplaces(c.Homes.Tool, c.Target.ToolName, c.Tool, c.RC)
+	marketplaceMounts, marketplaceNames, err := s.syncToolMarketplaces(c)
 	if err != nil {
 		return sandbox.RunSpec{}, err
 	}
@@ -133,7 +133,8 @@ func (s *Service) build(c runConfig) (sandbox.RunSpec, error) {
 
 // buildWithInstructions wraps build with run id's instructions snapshot and CA bundle; endRun saves the snapshot back.
 func (s *Service) buildWithInstructions(id sandbox.RunID, c runConfig) (sandbox.RunSpec, error) {
-	instructions, err := s.prepareInstructions(c, id, s.buildInstructions(c))
+	content := s.buildInstructions(c)
+	instructions, err := s.prepareInstructions(c, id, content)
 	if err != nil {
 		return sandbox.RunSpec{}, fmt.Errorf("prepare instructions for %s: %w", c.Target.ToolName, err)
 	}
@@ -152,21 +153,24 @@ func (s *Service) buildWithInstructions(id sandbox.RunID, c runConfig) (sandbox.
 	return rs, nil
 }
 
-// syncToolMarketplaces syncs tool's configured marketplaces and returns each mount spec plus name.
-func (s *Service) syncToolMarketplaces(toolHome, tool string, toolConfig tools.ToolConfig, rc *agenticrc.Config) (mounts, names []string, err error) {
-	if !needsMarketplaceSync(toolConfig, rc, tool) {
+// syncToolMarketplaces syncs the marketplaces c's tool configures and returns each mount spec plus name.
+func (s *Service) syncToolMarketplaces(c runConfig) (mounts, names []string, err error) {
+	tool := c.Target.ToolName
+	if !needsMarketplaceSync(c.Tool, c.RC, tool) {
 		return nil, nil, nil
 	}
 
-	baseDir := filepath.Join(toolHome, marketplace.MarketplacesDirName)
-	results, err := s.syncMarketplaces(marketplaceEntries(rc, tool), func(e marketplace.Entry) string {
-		return filepath.Join(baseDir, marketplace.CloneDirName(e.URL))
+	baseDir := filepath.Join(c.Homes.Tool, marketplace.MarketplacesDirName)
+	entries := marketplaceEntries(c.RC, tool)
+	results, err := s.syncMarketplaces(entries, func(e marketplace.Entry) string {
+		cloneDir := marketplace.CloneDirName(e.URL)
+		return filepath.Join(baseDir, cloneDir)
 	})
 	if err != nil {
 		return nil, nil, fmt.Errorf("sync marketplaces for %s: %w", tool, err)
 	}
 
-	mounts, names = toolMarketplaceMounts(toolConfig, results)
+	mounts, names = toolMarketplaceMounts(c.Tool, results)
 	recordMarketplaceUsage(baseDir, results)
 	return mounts, names, nil
 }
@@ -182,7 +186,8 @@ func needsMarketplaceSync(toolConfig tools.ToolConfig, rc *agenticrc.Config, too
 // runEnv resolves the tool's env, refusing managed names, checks the credentials and adds the trust and marketplace vars.
 func runEnv(c runConfig, mounts mountSet, marketplaceNames []string) ([]string, error) {
 	env := precedence.Env(c.Env, c.RC)
-	if err := validateEnv(env, c.Egress.Mode.Enabled(), c.Dind.Enabled, c.Egress.Integrations); err != nil {
+	proxyEnabled := c.Egress.Mode.Enabled()
+	if err := validateEnv(env, proxyEnabled, c.Dind.Enabled, c.Egress.Integrations); err != nil {
 		return nil, err
 	}
 
@@ -199,7 +204,8 @@ func runEnv(c runConfig, mounts mountSet, marketplaceNames []string) ([]string, 
 
 	// Tells entrypoint.sh exactly which names to register instead of globbing.
 	if len(marketplaceNames) > 0 {
-		env = append(env, sandbox.EnvEntry(sandbox.MarketplacesEnv, strings.Join(marketplaceNames, ",")))
+		names := strings.Join(marketplaceNames, ",")
+		env = append(env, sandbox.EnvEntry(sandbox.MarketplacesEnv, names))
 	}
 
 	return env, nil

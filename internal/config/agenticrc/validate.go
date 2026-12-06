@@ -142,7 +142,7 @@ func validateAllowedPath(rule AllowedPath) error {
 	if host == "" {
 		return fmt.Errorf("host must not be empty")
 	}
-	if strings.HasPrefix(host, ".") || strings.ContainsAny(host, "*/:,") || strings.ContainsFunc(host, func(r rune) bool { return unicode.IsSpace(r) || !unicode.IsPrint(r) }) {
+	if !isExactHostname(host) {
 		return fmt.Errorf("host %q must be an exact hostname, without wildcards, port or path", host)
 	}
 
@@ -262,4 +262,13 @@ func duplicateInstall(installs []CustomInstall) (string, bool) {
 // isPrintable reports whether s has only printable characters.
 func isPrintable(s string) bool {
 	return !strings.ContainsFunc(s, func(r rune) bool { return !unicode.IsPrint(r) })
+}
+
+// isExactHostname reports whether host names one host: no leading dot, wildcard, path, port, list, space or control
+// character.
+func isExactHostname(host string) bool {
+	unprintable := func(r rune) bool { return unicode.IsSpace(r) || !unicode.IsPrint(r) }
+	return !strings.HasPrefix(host, ".") &&
+		!strings.ContainsAny(host, "*/:,") &&
+		!strings.ContainsFunc(host, unprintable)
 }

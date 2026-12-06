@@ -11,7 +11,7 @@ func (c *Client) startSidecars(rs toolRun, interrupt <-chan os.Signal) ([]string
 	}
 
 	var args []string
-	if rs.Egress.Mode.Enabled() {
+	if rs.ProxyEnabled() {
 		proxyEnv, err := c.launchProxy(rs, interrupt)
 		if err != nil {
 			return nil, err

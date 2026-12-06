@@ -10,12 +10,22 @@ linters:
     - errorlint
     - forbidigo
     - funcorder
+    - funlen
+    - gocognit
     - goconst
     - gosec
+    - nestif
     - nolintlint
     - testifylint
     - unparam
   settings:
+    funlen:
+      lines: 60
+      statements: 40
+    gocognit:
+      min-complexity: 20
+    nestif:
+      min-complexity: 4
     depguard:
       rules:
         # ---- Proxy service ----
@@ -281,10 +291,12 @@ linters:
         linters:
           - forbidigo
           - gosec
-      # tests pin literal values on purpose
+      # tests pin literal values on purpose; table tests are long and loop over cases by design
       - path: _test\.go$
         linters:
           - goconst
+          - funlen
+          - gocognit
       # hostfs is where the modes live
       - path: ^internal/infra/hostfs/
         linters:

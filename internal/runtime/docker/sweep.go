@@ -96,7 +96,8 @@ func (c *Client) sweepRuns(toolHome string, scope sweepScope) (SweptRuns, error)
 		return SweptRuns{}, err
 	}
 
-	targets := newSweepTargets(sweepableResources(resources, c.timing.sidecarOrphanGrace, scope))
+	sweepable := sweepableResources(resources, c.timing.sidecarOrphanGrace, scope)
+	targets := newSweepTargets(sweepable)
 	swept := targets.report(resources)
 	removeErr := c.removeTargets(toolHome, targets)
 
@@ -104,7 +105,8 @@ func (c *Client) sweepRuns(toolHome string, scope sweepScope) (SweptRuns, error)
 	if toolHome == "" {
 		return swept, removeErr
 	}
-	return swept, errors.Join(removeErr, c.sweepDindRunDirs(toolHome, resources))
+	sweepErr := c.sweepDindRunDirs(toolHome, resources)
+	return swept, errors.Join(removeErr, sweepErr)
 }
 
 // removeTargets tears down t's runs, then removes its containers before its networks.

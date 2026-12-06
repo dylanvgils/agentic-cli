@@ -32,7 +32,8 @@ func (h proxyHandle) copyCredentials() error {
 	}
 
 	// --archive keeps the tar's owner, so the proxy user can read the 0600 files and delete them from its 0700 dir
-	if _, err := h.client.runWithStdin(bytes.NewReader(archive), "cp", arg("archive"), "-", h.container+":"+proxyRunMountDir); err != nil {
+	dest := h.container + ":" + proxyRunMountDir
+	if _, err := h.client.runWithStdin(bytes.NewReader(archive), "cp", arg("archive"), "-", dest); err != nil {
 		return fmt.Errorf("copy proxy credentials: %w", err)
 	}
 	return nil

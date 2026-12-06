@@ -67,7 +67,7 @@ func (s GuardedSetting) hash() string {
 }
 
 // GuardedSettings returns c's keys that can reach the host, the network or other projects, in config file order.
-func (c *Config) GuardedSettings() []GuardedSetting {
+func (c *Config) GuardedSettings() []GuardedSetting { //nolint:funlen // one flat entry per setting
 	return []GuardedSetting{
 		{
 			Key:    "root",

@@ -60,7 +60,8 @@ func LoadCustomInstalls(toolHome, hash string) (installs []agenticrc.CustomInsta
 		return nil, false
 	}
 
-	data, err := os.ReadFile(customInstallsPath(toolHome, hash))
+	path := customInstallsPath(toolHome, hash)
+	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, false
 	}
@@ -79,7 +80,8 @@ func RemoveCustomInstalls(toolHome, hash string) error {
 		return nil
 	}
 
-	err := os.Remove(customInstallsPath(toolHome, hash))
+	path := customInstallsPath(toolHome, hash)
+	err := os.Remove(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}

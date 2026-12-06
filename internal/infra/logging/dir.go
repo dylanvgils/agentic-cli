@@ -18,7 +18,8 @@ var logDirPattern = regexp.MustCompile(`^(\d{8}-\d{6})-.+$`)
 
 // Dir returns the log dir of name (a run ID or command), started at start, under home.
 func Dir(home, name string, start time.Time) string {
-	return filepath.Join(home, DirName, start.Format(logTimeLayout)+"-"+name)
+	dirName := start.Format(logTimeLayout) + "-" + name
+	return filepath.Join(home, DirName, dirName)
 }
 
 // Prune removes the log dirs and loose log files under home older than maxAge (<= 0 removes all), ignoring errors.
@@ -35,7 +36,8 @@ func Prune(home string, maxAge time.Duration) {
 		if !ok || (maxAge > 0 && started.After(cutoff)) {
 			continue
 		}
-		_ = os.RemoveAll(filepath.Join(dir, entry.Name()))
+		path := filepath.Join(dir, entry.Name())
+		_ = os.RemoveAll(path)
 	}
 }
 

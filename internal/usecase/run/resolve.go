@@ -10,6 +10,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/network/credentials"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -59,24 +60,8 @@ func (s *Service) Resolve(req Request, prompter Prompter) (*Plan, error) {
 	home := req.Flags.ToolHome
 
 	// Before any prompt, so a run the runtime can't do doesn't waste the user's approvals
-	choice := chooseRuntime(req.Flags, req.Project.Config)
-	r, err := s.checkRuntime(req, choice)
+	choice, r, err := s.preflight(req)
 	if err != nil {
-		return nil, err
-	}
-	if err := checkPorts(req); err != nil {
-		return nil, err
-	}
-	if err := credentials.Check(req.Project.Config.Run.Proxy.Credentials); err != nil {
-		return nil, err
-	}
-
-	// Existence check only, so a missing image errors before any prompt
-	preflightImage, err := imageName(req, req.Project.Config)
-	if err != nil {
-		return nil, err
-	}
-	if err := s.requireImage(preflightImage, req.Target.ToolName); err != nil {
 		return nil, err
 	}
 
@@ -90,10 +75,11 @@ func (s *Service) Resolve(req Request, prompter Prompter) (*Plan, error) {
 	if err != nil {
 		return nil, err
 	}
-	if req.Target.ImageName, err = imageName(req, approved.Config()); err != nil {
+	rc := approved.Config()
+	if req.Target.ImageName, err = imageName(req, rc); err != nil {
 		return nil, err
 	}
-	if err := requireSameRuntime(choice, req.Flags, approved.Config()); err != nil {
+	if err := requireSameRuntime(choice, req.Flags, rc); err != nil {
 		return nil, err
 	}
 
@@ -109,6 +95,33 @@ func (s *Service) Resolve(req Request, prompter Prompter) (*Plan, error) {
 		runner: r,
 		config: c,
 	}, nil
+}
+
+// preflight checks what req's runtime, ports, credentials and image allow, before any prompt; it returns the checked
+// runtime choice and its runner.
+func (s *Service) preflight(req Request) (runtimeChoice, runner, error) {
+	rc := req.Project.Config
+	choice := chooseRuntime(req.Flags, rc)
+	r, err := s.checkRuntime(req, choice)
+	if err != nil {
+		return runtimeChoice{}, nil, err
+	}
+	if err := checkPorts(req); err != nil {
+		return runtimeChoice{}, nil, err
+	}
+	if err := credentials.Check(rc.Run.Proxy.Credentials); err != nil {
+		return runtimeChoice{}, nil, err
+	}
+
+	// Existence check only, so a missing image errors before any prompt
+	image, err := imageName(req, rc)
+	if err != nil {
+		return runtimeChoice{}, nil, err
+	}
+	if err := s.requireImage(image, req.Target.ToolName); err != nil {
+		return runtimeChoice{}, nil, err
+	}
+	return choice, r, nil
 }
 
 // checkTool offers a due tool update, unless it's a dry run, and creates the tool's host files.
@@ -141,7 +154,8 @@ func (s *Service) offerToolUpdate(req Request, approved agentichome.Approved, pr
 
 // imageName returns req's tool image in the namespace from --namespace or rc.
 func imageName(req Request, rc *agenticrc.Config) (string, error) {
-	return tools.ImageName(req.Target.ToolName, precedence.Namespace(req.Flags.Namespace, rc))
+	namespace := precedence.Namespace(req.Flags.Namespace, rc)
+	return tools.ImageName(req.Target.ToolName, namespace)
 }
 
 // CheckProjectDir refuses a working dir Docker can't bind-mount; run it before reading the dir's config.
@@ -192,21 +206,20 @@ func (s *Service) resolveRun(req Request, rc *agenticrc.Config, choice runtimeCh
 	}
 
 	// After the tool update, which can rebuild the image
-	image, err := s.docker.InspectImage(req.Target.ImageName)
+	image, containerHome, err := s.inspectToolImage(req.Target.ImageName)
 	if err != nil {
-		return runConfig{}, fmt.Errorf("inspect %s: %w", req.Target.ImageName, err)
-	}
-	containerHome := "/root"
-	if image != nil {
-		containerHome = image.ContainerHome
+		return runConfig{}, err
 	}
 
-	mounts, err := precedence.Mounts(req.Tool.Runtime.Mounts(), flags.Volumes, rc, flags.ToolHome, containerHome)
+	toolMounts := req.Tool.Runtime.Mounts()
+	mounts, err := precedence.Mounts(toolMounts, flags.Volumes, rc, flags.ToolHome, containerHome)
 	if err != nil {
 		return runConfig{}, err
 	}
 
 	limits := precedence.ResourceLimitsFor(flags.Limits, rc)
+	integrations := proxyIntegrations(flags.Proxy, rc, proxyMode, caps)
+	dind := dindSpec(flags, rc, caps, limits)
 	return runConfig{
 		Target: req.Target,
 		Tool:   req.Tool,
@@ -223,20 +236,39 @@ func (s *Service) resolveRun(req Request, rc *agenticrc.Config, choice runtimeCh
 		Egress: egressConfig{
 			Mode:         proxyMode,
 			Backend:      choice.backend,
-			Integrations: proxyIntegrations(flags.Proxy, rc, proxyMode, caps),
+			Integrations: integrations,
 		},
-		Limits: limits,
-		Dind: sandbox.DindSpec{
-			// A runtime without a daemon ignores dind, so its env names and registry hosts stay free
-			Enabled: caps.Dind && precedence.DindEnabled(flags.Dind, rc),
-			Limits:  precedence.DindResourceLimitsFor(flags.DindLimits, rc, limits),
-		},
+		Limits:   limits,
+		Dind:     dind,
 		Mounts:   runMounts{Base: mounts},
 		Env:      flags.Env,
 		Ports:    ports,
 		Registry: flags.Registry,
 		DryRun:   flags.DryRun,
 	}, nil
+}
+
+// dindSpec resolves the Docker daemon a run with flags and rc gets on a runtime offering caps; toolLimits are the tool's.
+func dindSpec(flags Flags, rc *agenticrc.Config, caps sandbox.Capabilities, toolLimits sandbox.ResourceLimits) sandbox.DindSpec {
+	// A runtime without a daemon ignores dind, so its env names and registry hosts stay free
+	enabled := caps.Dind && precedence.DindEnabled(flags.Dind, rc)
+	limits := precedence.DindResourceLimitsFor(flags.DindLimits, rc, toolLimits)
+	return sandbox.DindSpec{
+		Enabled: enabled,
+		Limits:  limits,
+	}
+}
+
+// inspectToolImage returns the tool image and its container home, "/root" when the image isn't built.
+func (s *Service) inspectToolImage(name string) (*docker.ImageInfo, string, error) {
+	image, err := s.docker.InspectImage(name)
+	if err != nil {
+		return nil, "", fmt.Errorf("inspect %s: %w", name, err)
+	}
+	if image == nil {
+		return nil, "/root", nil
+	}
+	return image, image.ContainerHome, nil
 }
 
 // chooseRuntime picks a run's runtime and proxy backend: the flags, then rc, then Docker and its default backend.

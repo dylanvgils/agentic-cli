@@ -33,7 +33,8 @@ func GenerateProxyDockerfile(version, registry string) string {
 
 // proxyStages builds the proxy image: a Go builder stage that produces the binary, then a distroless stage that runs it.
 func proxyStages(version, registry string) []df.Stage {
-	final := df.NewStage(df.From{Image: prefixImage(registry, proxyFinalImagePrefix+DefaultVersions.DistrolessDebian, proxyFinalTag), As: "proxy"}).
+	finalImage := prefixImage(registry, proxyFinalImagePrefix+DefaultVersions.DistrolessDebian, proxyFinalTag)
+	final := df.NewStage(df.From{Image: finalImage, As: "proxy"}).
 		Add(df.Copy{
 			From: "proxy-builder",
 			Src:  proxyBuilderBin,
@@ -56,7 +57,8 @@ func proxyBuilderStage(version, registry string) df.Stage {
 
 // proxyBuilderBase returns the shared Go builder setup common to both the dev and release proxy builder stages.
 func proxyBuilderBase(registry string) *df.StageBuilder {
-	return df.NewStage(df.From{Image: prefixImage(registry, "golang", DefaultVersions.Go), As: "proxy-builder"}).
+	image := prefixImage(registry, "golang", DefaultVersions.Go)
+	return df.NewStage(df.From{Image: image, As: "proxy-builder"}).
 		Add(df.Env{Key: "CGO_ENABLED", Value: "0"})
 }
 

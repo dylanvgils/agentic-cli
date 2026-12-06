@@ -77,7 +77,8 @@ func baseline(toolHome string, pending []Migration) error {
 	if err := hostfs.Data.MkdirAll(toolHome); err != nil {
 		return err
 	}
-	return saveState(toolHome, state{Version: latestVersion(pending)})
+	latest := latestVersion(pending)
+	return saveState(toolHome, state{Version: latest})
 }
 
 // latestVersion returns the highest Version in pending, or 0 if empty.
@@ -101,7 +102,8 @@ func oldestSupportedVersion(pending []Migration) int {
 
 // loadState reads TOOL_HOME/.migrations.json, returning state{Version: 0} if the file does not exist.
 func loadState(toolHome string) (state, error) {
-	data, err := os.ReadFile(filepath.Join(toolHome, stateFileName))
+	path := filepath.Join(toolHome, stateFileName)
+	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return state{}, nil
 	}
@@ -124,5 +126,6 @@ func saveState(toolHome string, s state) error {
 		return err
 	}
 
-	return hostfs.Data.ReplaceFile(filepath.Join(toolHome, stateFileName), data)
+	path := filepath.Join(toolHome, stateFileName)
+	return hostfs.Data.ReplaceFile(path, data)
 }

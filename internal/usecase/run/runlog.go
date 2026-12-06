@@ -25,9 +25,11 @@ func (s *Service) openRunLog(logDir, toolHome string) error {
 	if err != nil {
 		cfg = &agentichome.Config{}
 	}
-	logging.Prune(toolHome, cfg.LogRetention())
+	retention := cfg.LogRetention()
+	logging.Prune(toolHome, retention)
 
-	if err := s.commandLog.Open(filepath.Join(logDir, commandLogFileName)); err != nil {
+	logFile := filepath.Join(logDir, commandLogFileName)
+	if err := s.commandLog.Open(logFile); err != nil {
 		logging.Warnf("the run's commands won't be logged: %v", err)
 	}
 	return nil
@@ -42,5 +44,6 @@ func (s *Service) closeRunLog() {
 
 // runLogDir returns run's log dir under its tool home, named by its ID and start.
 func runLogDir(run sandbox.RunRef, start time.Time) string {
-	return logging.Dir(run.ToolHome, run.ID.String(), start)
+	id := run.ID.String()
+	return logging.Dir(run.ToolHome, id, start)
 }
