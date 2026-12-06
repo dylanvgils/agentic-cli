@@ -82,7 +82,7 @@ func (f *Fake) CheckDaemon() error {
 	return f.CheckDaemonFn()
 }
 
-func (f *Fake) BuildTool(tool string, image string, opts tools.BuildOptions) error {
+func (f *Fake) BuildTool(tool, image string, opts tools.BuildOptions) error {
 	if f.BuildToolFn == nil {
 		return nil
 	}
@@ -96,7 +96,7 @@ func (f *Fake) RestampImage(image string, info docker.ImageInfo) {
 	f.RestampImageFn(image, info)
 }
 
-func (f *Fake) BuildProxyImage(image string, version string, sourceDir string, opts tools.BuildOptions) error {
+func (f *Fake) BuildProxyImage(image, version, sourceDir string, opts tools.BuildOptions) error {
 	if f.BuildProxyImageFn == nil {
 		return nil
 	}
@@ -146,7 +146,7 @@ func (f *Fake) SaveImage(image string, w io.Writer) error {
 }
 
 // ReadImageFile returns test roots unless stubbed.
-func (f *Fake) ReadImageFile(image string, path string) ([]byte, error) {
+func (f *Fake) ReadImageFile(image, path string) ([]byte, error) {
 	if f.ReadImageFileFn == nil {
 		return []byte("test-roots"), nil
 	}

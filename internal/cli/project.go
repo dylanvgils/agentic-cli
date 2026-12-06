@@ -5,6 +5,7 @@ import (
 	"os"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/spf13/cobra"
 )
 
@@ -50,6 +51,23 @@ func projectNamespace(cmd *cobra.Command) (string, error) {
 	}
 
 	return resolveNamespace(cmd, project.Config), nil
+}
+
+// listedNamespace returns the namespace a list command shows: the project's, or empty for every one with --all.
+func listedNamespace(cmd *cobra.Command) (string, error) {
+	if all, _ := cmd.Flags().GetBool(allFlagName); all {
+		return "", nil
+	}
+	return projectNamespace(cmd)
+}
+
+// logNoneFound reports that a list of what is empty, in namespace unless it's empty.
+func logNoneFound(what, namespace string) {
+	if namespace == "" {
+		logging.Info("no " + what)
+		return
+	}
+	logging.Infof("no %s in namespace %q", what, namespace)
 }
 
 // loadCurrentProject loads the project for the working dir.

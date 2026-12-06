@@ -2,8 +2,6 @@ package agentichome
 
 import (
 	"encoding/json"
-	"errors"
-	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -23,20 +21,7 @@ type State struct {
 
 // LoadState reads $AGENTIC_HOME/state.json, returning an empty State if the file does not exist.
 func LoadState(toolHome string) (*State, error) {
-	data, err := os.ReadFile(StateFile(toolHome))
-	if errors.Is(err, os.ErrNotExist) {
-		return &State{}, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-
-	var state State
-	if err := json.Unmarshal(data, &state); err != nil {
-		return nil, err
-	}
-
-	return &state, nil
+	return loadJSON[State](StateFile(toolHome))
 }
 
 // Save replaces $AGENTIC_HOME/state.json with the state, so a parallel run never loads a partial file.

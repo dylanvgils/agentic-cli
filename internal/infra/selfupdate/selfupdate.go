@@ -94,42 +94,43 @@ func (u updater) update(rel releaseFiles, targetPath string) (err error) {
 	}
 	defer cleanup.Capture(&err, func() error { return os.RemoveAll(tmpDir) })
 
-	newBinaryPath, err := u.download(rel, tmpDir)
-	if err != nil {
+	// Extract next to the target so the rename stays on one filesystem; a crash leaves the old binary intact.
+	stagingPath := targetPath + ".new"
+	if err := u.download(rel, tmpDir, stagingPath); err != nil {
+		_ = os.Remove(stagingPath)
 		return err
 	}
 
-	return installBinary(newBinaryPath, targetPath)
+	return installBinary(stagingPath, targetPath)
 }
 
-// download downloads and verifies rel into tmpDir and returns the extracted binary's path.
-func (u updater) download(rel releaseFiles, tmpDir string) (string, error) {
+// download downloads and verifies rel into tmpDir and extracts its binary to binaryPath.
+func (u updater) download(rel releaseFiles, tmpDir, binaryPath string) error {
 	archivePath := filepath.Join(tmpDir, rel.archiveName)
 	checksumsPath := filepath.Join(tmpDir, checksumFile)
 
 	if err := downloadFile(u.client, rel.archiveURL, archivePath); err != nil {
-		return "", fmt.Errorf("downloading archive: %w", err)
+		return fmt.Errorf("downloading archive: %w", err)
 	}
 
 	if err := downloadFile(u.client, rel.checksumsURL, checksumsPath); err != nil {
-		return "", fmt.Errorf("downloading checksums: %w", err)
+		return fmt.Errorf("downloading checksums: %w", err)
 	}
 
 	if err := u.checkSignature(rel, checksumsPath); err != nil {
-		return "", err
+		return err
 	}
 
 	logging.Detail("verifying checksum...")
 	if err := verifyChecksum(archivePath, rel.archiveName, checksumsPath); err != nil {
-		return "", err
+		return err
 	}
 
-	newBinaryPath := filepath.Join(tmpDir, binaryName)
-	if err := extractBinary(archivePath, rel.ext, newBinaryPath); err != nil {
-		return "", fmt.Errorf("extracting binary: %w", err)
+	if err := extractBinary(archivePath, rel.ext, binaryPath); err != nil {
+		return fmt.Errorf("extracting binary: %w", err)
 	}
 
-	return newBinaryPath, nil
+	return nil
 }
 
 // newReleaseFiles returns the location of version's archive for this platform under baseURL.
@@ -162,16 +163,11 @@ func executablePath() (string, error) {
 	return execPath, nil
 }
 
-func installBinary(newBinaryPath, targetPath string) error {
+// installBinary moves the staged binary over targetPath, keeping its mode.
+func installBinary(stagingPath, targetPath string) error {
 	mode := fs.FileMode(0o755)
 	if info, err := os.Stat(targetPath); err == nil {
 		mode = info.Mode()
-	}
-
-	// Stage then rename for atomicity: a crash between these two steps leaves the old binary intact.
-	stagingPath := targetPath + ".new"
-	if err := copyFile(newBinaryPath, stagingPath); err != nil {
-		return fmt.Errorf("staging new binary: %w", err)
 	}
 
 	if err := os.Chmod(stagingPath, mode); err != nil {

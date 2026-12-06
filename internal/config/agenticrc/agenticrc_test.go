@@ -312,3 +312,30 @@ func TestLoad(t *testing.T) {
 		assert.Equal(t, Project{WorkDir: dir}, project)
 	})
 }
+
+func TestInnermostLayer(t *testing.T) {
+	outer := Layer{Path: "/example.test/.agenticrc.toml", Config: &Config{DockerContext: "outer"}}
+	inner := Layer{Path: "/example.test/project/.agenticrc.toml", Config: &Config{DockerContext: "inner"}}
+	unset := Layer{Path: "/example.test/project/sub/.agenticrc.toml", Config: &Config{}}
+	hasContext := func(rc *Config) bool { return rc.DockerContext != "" }
+
+	for _, tc := range []struct {
+		name     string
+		layers   []Layer
+		wantPath string
+		wantOK   bool
+	}{
+		{name: "innermost setting layer wins", layers: []Layer{outer, inner, unset}, wantPath: inner.Path, wantOK: true},
+		{name: "none set", layers: []Layer{unset}},
+		{name: "no layers"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			path, ok := InnermostLayer(tc.layers, hasContext)
+
+			// Assert
+			assert.Equal(t, tc.wantPath, path)
+			assert.Equal(t, tc.wantOK, ok)
+		})
+	}
+}

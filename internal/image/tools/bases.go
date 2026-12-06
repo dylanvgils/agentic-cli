@@ -58,11 +58,6 @@ func prefixImage(registry, image, tag string) string {
 	return strings.TrimRight(registry, "/") + "/" + ref
 }
 
-// baseStage returns the foundational Debian base stage.
-func baseStage(ver, registry string, pkgs []string) df.Stage {
-	return debianStage(ver, registry, pkgs)
-}
-
 // extraStage returns the stage for a named extra layer (docker, dotnet, go, java, node), built FROM prevStage; ver overrides the default version.
 func extraStage(name, prevStage, ver string) (df.Stage, error) {
 	switch name {

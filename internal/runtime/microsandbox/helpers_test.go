@@ -180,3 +180,13 @@ func readConfArg(args []string, prefix string) (path, content string, err error)
 	}
 	return "", "", nil
 }
+
+// envConfPath returns where writeEnvConf puts run id's file.
+func envConfPath(id sandbox.RunID) string {
+	return filepath.Join(sandbox.RunTempDir(id), envConfName)
+}
+
+// secretConfPath returns where writeSecretConf puts run id's file.
+func secretConfPath(id sandbox.RunID) string {
+	return filepath.Join(sandbox.RunTempDir(id), secretConfName)
+}

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"fmt"
 	"io"
 	"reflect"
@@ -31,7 +32,7 @@ func writeTable[T any](out io.Writer, rows []T) error {
 		v := reflect.ValueOf(row)
 		cells := make([]string, len(columns))
 		for i, column := range columns {
-			cells[i] = orDash(v.Field(column).String())
+			cells[i] = cmp.Or(v.Field(column).String(), "-")
 		}
 		if _, err := fmt.Fprintln(w, strings.Join(cells, "\t")); err != nil {
 			return err
@@ -60,12 +61,4 @@ func writeFields[T any](out io.Writer, indent string, v T) error {
 	}
 
 	return w.Flush()
-}
-
-// orDash returns s, or "-" when it is empty.
-func orDash(s string) string {
-	if s == "" {
-		return "-"
-	}
-	return s
 }

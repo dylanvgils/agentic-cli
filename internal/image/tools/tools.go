@@ -155,7 +155,7 @@ func Names() []string {
 	return slices.Sorted(maps.Keys(Configs))
 }
 
-// versionScript returns the filename for a language's version-check helper script.
-func versionScript(lang string) string {
+// VersionScript returns the filename for a language's version-check helper script.
+func VersionScript(lang string) string {
 	return "agentic-version-" + lang
 }

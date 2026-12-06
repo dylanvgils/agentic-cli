@@ -200,9 +200,7 @@ func (s *Server) startIntercept(w http.ResponseWriter, entry Entry) (*tls.Conn, 
 		return nil, entry, false
 	}
 	if err != nil {
-		entry.Reason = ReasonProxyFailed
-		entry.Error = err.Error()
-		s.logger.Log(entry)
+		s.logger.Log(entry.failed(ReasonProxyFailed, err))
 		return nil, entry, false
 	}
 	return tlsConn, entry, true

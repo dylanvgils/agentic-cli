@@ -424,6 +424,18 @@ func Test_writeField(t *testing.T) {
 	}
 }
 
+func Test_baseNames(t *testing.T) {
+	// Arrange
+	rc := &agenticrc.Config{}
+	rc.Build.Bases = []string{"go", "node"}
+
+	// Act
+	result := baseNames(rc, map[string]string{"go": "1.27"})
+
+	// Assert
+	assert.Equal(t, []string{"go@1.27", "node"}, result)
+}
+
 func Test_customInstallNames(t *testing.T) {
 	// Arrange
 	rc := &agenticrc.Config{}

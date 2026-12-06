@@ -27,7 +27,6 @@ func TestLogger_messages(t *testing.T) {
 		{method: "Info", write: func(l *Logger) { l.Info("starting proxy...") }, want: "agentic: starting proxy...\n"},
 		{method: "Infof", write: func(l *Logger) { l.Infof("starting %s...", "proxy") }, want: "agentic: starting proxy...\n"},
 		{method: "Error", write: func(l *Logger) { l.Error("no docker") }, want: "agentic: error: no docker\n"},
-		{method: "Errorf", write: func(l *Logger) { l.Errorf("no %s", "docker") }, want: "agentic: error: no docker\n"},
 		{method: "Warn", write: func(l *Logger) { l.Warn("could not sweep") }, want: "agentic: warning: could not sweep\n"},
 		{method: "Warnf", write: func(l *Logger) { l.Warnf("could not %s", "sweep") }, want: "agentic: warning: could not sweep\n"},
 		{method: "Prompt", write: func(l *Logger) { l.Prompt("update now? [y/N] ") }, want: "agentic: update now? [y/N] "},

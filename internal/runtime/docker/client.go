@@ -2,16 +2,17 @@
 package docker
 
 import (
-	"bytes"
-	"fmt"
+	"errors"
 	"io"
-	"os/exec"
 	"time"
 
 	"github.com/dylanvgils/agentic-cli/internal/infra/cmdlog"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
+
+// errNotInstalled is returned when the docker binary is not on PATH.
+var errNotInstalled = errors.New("docker not found on PATH")
 
 // runner executes docker CLI invocations; tests swap in a fake.
 type runner interface {
@@ -49,9 +50,9 @@ type timing struct {
 	proxyPollInterval time.Duration
 }
 
-// execRunner runs the docker binary found on PATH, recording each command to log.
+// execRunner runs the docker binary found on PATH.
 type execRunner struct {
-	log *cmdlog.Log
+	sandbox.Exec
 }
 
 // New returns a Client for the given Docker context (empty = the docker CLI's active context), recording its commands
@@ -59,7 +60,7 @@ type execRunner struct {
 func New(context string, log *cmdlog.Log) *Client {
 	return &Client{
 		context: context,
-		runner:  execRunner{log: log},
+		runner:  newExecRunner(log),
 		timing:  defaultTiming(),
 	}
 }
@@ -126,66 +127,21 @@ func (c *Client) withContext(args []string) []string {
 	return append([]string{"--context", c.context}, args...)
 }
 
-func (r execRunner) Run(args ...string) (string, error) {
-	return r.output(command(args...), args)
-}
-
-func (r execRunner) RunWithStdin(in io.Reader, args ...string) (string, error) {
-	cmd := command(args...)
-	cmd.Stdin = in
-	return r.output(cmd, args)
-}
-
 func (r execRunner) RunInteractive(args ...string) error {
-	return r.attached(iostreams.Default().Out, args)
+	return r.Attached(iostreams.Default().Out, nil, args...)
 }
 
 func (r execRunner) RunProgress(args ...string) error {
-	return r.attached(iostreams.Default().Err, args)
+	return r.Attached(iostreams.Default().Err, nil, args...)
 }
 
-func (r execRunner) Stream(w io.Writer, args ...string) error {
-	cmd := command(args...)
-	cmd.Stdout = w
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	if err := r.run(cmd, args); err != nil {
-		return fmt.Errorf("docker %v: %w\n%s", args, err, stderr.String())
-	}
-	return nil
-}
-
-// attached runs `docker <args>` with the default In and Err, and stdout on out.
-func (r execRunner) attached(out io.Writer, args []string) error {
-	cmd := command(args...)
-	cmd.Stdin = iostreams.Default().In
-	cmd.Stdout = out
-	cmd.Stderr = iostreams.Default().Err
-	return r.run(cmd, args)
-}
-
-// output runs cmd and returns its combined stdout+stderr, which the error includes on failure.
-func (r execRunner) output(cmd *exec.Cmd, args []string) (string, error) {
-	var buf bytes.Buffer
-	cmd.Stdout = &buf
-	cmd.Stderr = &buf
-	if err := r.run(cmd, args); err != nil {
-		return "", fmt.Errorf("docker %v: %w\n%s", args, err, buf.String())
-	}
-	return buf.String(), nil
-}
-
-// run runs cmd, recording `docker <args>` with its env values masked, how it ended and how long it took.
-func (r execRunner) run(cmd *exec.Cmd, args []string) error {
-	start := time.Now()
-	err := cmd.Run()
-	r.log.Record("docker", sandbox.RedactEnvArgs(args), start, err)
-	return err
-}
-
-// command returns a `docker <args>` command for the docker binary on PATH.
-func command(args ...string) *exec.Cmd {
-	return exec.Command("docker", args...) // NOSONAR - the user's own docker from PATH is intended
+// newExecRunner returns an execRunner recording its commands to log.
+func newExecRunner(log *cmdlog.Log) execRunner {
+	return execRunner{sandbox.Exec{
+		Bin:      "docker",
+		NotFound: errNotInstalled,
+		Log:      log,
+	}}
 }
 
 // defaultTiming returns the waits and grace periods real runs use.

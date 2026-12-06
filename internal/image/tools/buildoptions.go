@@ -73,12 +73,12 @@ func UpdateOptionsFor(in BuildFlags, baseSet, aptSet bool, rc *agenticrc.Config)
 
 // bases merges extra base layers from the project config with flagBases.
 func bases(flagBases []string, rc *agenticrc.Config) []string {
-	return SortExtras(MergePackages(rc.Build.Bases, flagBases))
+	return sortByKnownExtras(MergePackages(rc.Build.Bases, flagBases))
 }
 
 // basesExact returns flagBases sorted by canonical order, ignoring rc.Build.Bases entirely.
 func basesExact(flagBases []string) []string {
-	return SortExtras(flagBases)
+	return sortByKnownExtras(flagBases)
 }
 
 // versions builds the per-layer version map with RC values as defaults, overridden by flagOverrides.

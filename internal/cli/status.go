@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"strconv"
 
 	"github.com/spf13/cobra"
@@ -39,7 +40,7 @@ func runStatus(_ *cobra.Command, _ []string) error {
 	}
 	detail := statusDetail{
 		docker:        docker,
-		dockerContext: orDash(ctx),
+		dockerContext: cmp.Or(ctx, "-"),
 		microsandbox:  msbStatus(),
 	}
 

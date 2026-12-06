@@ -83,11 +83,6 @@ func addResourceLimitFlags(cmd *cobra.Command) {
 	cmd.Flags().String("memory", "", "memory limit")
 }
 
-// resolveResourceLimitFlags returns the --pids-limit, --cpus, and --memory flag values.
-func resolveResourceLimitFlags(cmd *cobra.Command) sandbox.ResourceLimits {
-	return limitFlags(cmd, "pids-limit", "cpus", "memory")
-}
-
 // addProxyFlags registers the mutually exclusive --proxy, --no-proxy, and --proxy-monitor flags, plus --proxy-integration
 // and --proxy-backend, shared by the run and instructions commands.
 func addProxyFlags(cmd *cobra.Command) {
@@ -120,11 +115,6 @@ func addPortFlag(cmd *cobra.Command) {
 func addRuntimeFlag(cmd *cobra.Command) {
 	cmd.Flags().String("runtime", "", "where the tool runs: "+sandbox.RuntimeNames()+" (overrides config; default "+string(sandbox.RuntimeDocker)+")")
 	_ = cmd.RegisterFlagCompletionFunc("runtime", runtimesFunc)
-}
-
-// resolveDindResourceLimitFlags returns the --dind-* limit flag values.
-func resolveDindResourceLimitFlags(cmd *cobra.Command) sandbox.ResourceLimits {
-	return limitFlags(cmd, "dind-pids-limit", "dind-cpus", "dind-memory")
 }
 
 // proxyInput reads the proxy-related flags.
@@ -175,8 +165,8 @@ func runtimeFlags(cmd *cobra.Command) (run.Flags, error) {
 		ToolHome:   toolHome,
 		Proxy:      proxy,
 		Dind:       dindInput(cmd),
-		Limits:     resolveResourceLimitFlags(cmd),
-		DindLimits: resolveDindResourceLimitFlags(cmd),
+		Limits:     limitFlags(cmd, "pids-limit", "cpus", "memory"),
+		DindLimits: limitFlags(cmd, "dind-pids-limit", "dind-cpus", "dind-memory"),
 		Runtime:    runtime,
 		Ports:      ports,
 	}, nil

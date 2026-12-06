@@ -177,17 +177,13 @@ func (s *Server) refuseUpstream(w http.ResponseWriter, entry Entry, err error) {
 
 // failUpstream logs entry with err, which can name resolved IPs and the resolver, and answers a fixed 502 without it.
 func (s *Server) failUpstream(w http.ResponseWriter, entry Entry, err error) {
-	entry.Reason = ReasonUpstreamFailed
-	entry.Error = err.Error()
-	s.logger.Log(entry)
+	s.logger.Log(entry.failed(ReasonUpstreamFailed, err))
 	http.Error(w, "upstream unreachable via agentic proxy", http.StatusBadGateway)
 }
 
 // failProxy logs entry with err, a failure of the proxy itself, and answers a fixed 500 without it.
 func (s *Server) failProxy(w http.ResponseWriter, entry Entry, err error) {
-	entry.Reason = ReasonProxyFailed
-	entry.Error = err.Error()
-	s.logger.Log(entry)
+	s.logger.Log(entry.failed(ReasonProxyFailed, err))
 	http.Error(w, proxyFailedText, http.StatusInternalServerError)
 }
 
@@ -203,7 +199,7 @@ func (s *Server) logBehind(entry Entry) <-chan struct{} {
 
 // logClientClosed logs entry as closed by the client with err.
 func (s *Server) logClientClosed(entry Entry, err error) {
-	s.logger.Log(entry.closedByClient(err))
+	s.logger.Log(entry.failed(ReasonClientClosed, err))
 }
 
 // copyResponse writes resp's status, end-to-end headers and body to w.

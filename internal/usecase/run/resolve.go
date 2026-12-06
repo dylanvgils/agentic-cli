@@ -85,7 +85,8 @@ func (s *Service) Resolve(req Request, prompter Prompter) (*Plan, error) {
 		return nil, err
 	}
 
-	approved, err := checkSettings(req.Project, home, prompter)
+	// A run reads its settings only from what this approved
+	approved, err := agentichome.CheckSettings(req.Project, home, agenticrc.PhaseRun, prompter)
 	if err != nil {
 		return nil, err
 	}

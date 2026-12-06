@@ -28,11 +28,8 @@ func Registry(flagVal, homeDir string) string {
 	return ""
 }
 
-// DockerContext returns the active Docker context: flagVal > rc.DockerContext > agentic.json's docker_context; empty if none are set, letting the docker CLI's own resolution apply.
-func DockerContext(flagVal string, rc *agenticrc.Config, homeDir string) string {
-	if flagVal != "" {
-		return flagVal
-	}
+// DockerContext returns the active Docker context: rc.DockerContext > agentic.json's docker_context; empty if neither is set, letting the docker CLI's own resolution apply.
+func DockerContext(rc *agenticrc.Config, homeDir string) string {
 	if rc != nil && rc.DockerContext != "" {
 		return rc.DockerContext
 	}

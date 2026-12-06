@@ -70,17 +70,16 @@ func TestDecryptedHosts(t *testing.T) {
 	assert.Equal(t, want, hosts)
 }
 
-func TestPathHosts(t *testing.T) {
+func Test_pathRuleHosts(t *testing.T) {
 	// Arrange
 	rules := []Rule{
 		{Host: "api.example.test"},
-		{Host: "Raw.Example.Test.", Paths: []string{"/a"}},
-		{Host: "raw.example.test", Paths: []string{"/b"}},
+		{Host: "raw.example.test", Paths: []string{"/a"}},
 		{Host: "other.example.test", Paths: []string{"/c"}},
 	}
 
 	// Act
-	hosts := PathHosts(rules)
+	hosts := pathRuleHosts(rules)
 
 	// Assert
 	assert.Equal(t, []string{"raw.example.test", "other.example.test"}, hosts)

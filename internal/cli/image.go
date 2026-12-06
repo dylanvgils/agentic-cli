@@ -65,12 +65,9 @@ func init() {
 }
 
 func runImageList(cmd *cobra.Command, _ []string) error {
-	namespace, err := projectNamespace(cmd)
+	namespace, err := listedNamespace(cmd)
 	if err != nil {
 		return err
-	}
-	if all, _ := cmd.Flags().GetBool(allFlagName); all {
-		namespace = ""
 	}
 	return runImageTable(namespace)
 }
@@ -100,12 +97,8 @@ func runImageTable(namespace string) error {
 
 // writeImageTable prints images, one row per tool and namespace; namespace is the one listed, or empty for every namespace.
 func writeImageTable(namespace string, images []*docker.ImageInfo) error {
-	if len(images) == 0 && namespace != "" {
-		logging.Infof("no images found in namespace %q", namespace)
-		return nil
-	}
 	if len(images) == 0 {
-		logging.Info("no images found")
+		logNoneFound("images found", namespace)
 		return nil
 	}
 

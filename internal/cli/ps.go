@@ -4,7 +4,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams"
-	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/toolruns"
 )
@@ -35,12 +34,9 @@ func init() {
 }
 
 func runPs(cmd *cobra.Command, _ []string) error {
-	namespace, err := projectNamespace(cmd)
+	namespace, err := listedNamespace(cmd)
 	if err != nil {
 		return err
-	}
-	if all, _ := cmd.Flags().GetBool(allFlagName); all {
-		namespace = ""
 	}
 
 	svc := toolruns.New(dockerClient, msbClient)
@@ -49,12 +45,8 @@ func runPs(cmd *cobra.Command, _ []string) error {
 
 // writeRuns prints runs, one row each; namespace is the one listed, or empty for every namespace.
 func writeRuns(namespace string, runs []toolruns.Run) error {
-	if len(runs) == 0 && namespace != "" {
-		logging.Infof("no running containers or VMs in namespace %q", namespace)
-		return nil
-	}
 	if len(runs) == 0 {
-		logging.Info("no running containers or VMs")
+		logNoneFound("running containers or VMs", namespace)
 		return nil
 	}
 

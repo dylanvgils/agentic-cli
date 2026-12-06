@@ -132,6 +132,16 @@ type Project struct {
 	Config  *Config
 }
 
+// InnermostLayer returns the path of the innermost of layers where set holds, and false when none does.
+func InnermostLayer(layers []Layer, set func(*Config) bool) (string, bool) {
+	for i := len(layers) - 1; i >= 0; i-- {
+		if layers[i].Config != nil && set(layers[i].Config) {
+			return layers[i].Path, true
+		}
+	}
+	return "", false
+}
+
 // MarketplacesFor returns the marketplace entries applicable to tool.
 func (c *Config) MarketplacesFor(tool string) []Marketplace {
 	var result []Marketplace

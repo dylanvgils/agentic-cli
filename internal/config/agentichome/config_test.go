@@ -50,6 +50,18 @@ func TestLoadConfig(t *testing.T) {
 		// Assert
 		require.Error(t, err)
 	})
+
+	t.Run("unreadable file returns error", func(t *testing.T) {
+		// Arrange
+		dir := t.TempDir()
+		require.NoError(t, os.Mkdir(filepath.Join(dir, "agentic.json"), 0o750))
+
+		// Act
+		_, err := LoadConfig(dir)
+
+		// Assert
+		require.Error(t, err)
+	})
 }
 
 func TestConfigFile(t *testing.T) {

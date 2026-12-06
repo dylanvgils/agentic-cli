@@ -1,3 +1,4 @@
+// Package platform provides platform utilities, such as paths, shell, timezone and user.
 package platform
 
 import "fmt"

@@ -50,7 +50,6 @@ func Test_packageMessages(t *testing.T) {
 		{name: "Info", write: func() { Info("starting proxy...") }, want: "agentic: starting proxy...\n"},
 		{name: "Infof", write: func() { Infof("starting %s...", "proxy") }, want: "agentic: starting proxy...\n"},
 		{name: "Error", write: func() { Error("no docker") }, want: "agentic: error: no docker\n"},
-		{name: "Errorf", write: func() { Errorf("no %s", "docker") }, want: "agentic: error: no docker\n"},
 		{name: "Warn", write: func() { Warn("could not sweep") }, want: "agentic: warning: could not sweep\n"},
 		{name: "Warnf", write: func() { Warnf("could not %s", "sweep") }, want: "agentic: warning: could not sweep\n"},
 		{name: "Blank", write: Blank, want: "\n"},

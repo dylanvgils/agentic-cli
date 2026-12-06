@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"fmt"
 
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
@@ -113,30 +114,6 @@ func printImageDetail(tool, namespace string) error {
 
 // printInfoDetail prints one image's labels, with placeholders for missing ones and no line for an empty apt, aqua or installs.
 func printInfoDetail(info *docker.ImageInfo) error {
-	version := info.Version
-	if version == "" {
-		version = "(unknown - rebuild to capture)"
-	}
-	base := info.Base
-	if base == "" {
-		base = unknownValue
-	}
-	built := info.Built
-	if built == "" {
-		built = unknownValue
-	}
-	size := info.Size
-	if size == "" {
-		size = unknownValue
-	}
-	cliVersion := info.CLIVersion
-	if cliVersion == "" {
-		cliVersion = unknownValue
-	}
-	pulled := info.Pulled
-	if pulled == "" {
-		pulled = "never"
-	}
 	proxy := "trusts the proxy CA"
 	if !info.ProxyTrust {
 		proxy = fmt.Sprintf("can't trust the proxy CA - rebuild with \"agentic update %s\"", info.Tool)
@@ -144,15 +121,15 @@ func printInfoDetail(info *docker.ImageInfo) error {
 
 	return writeFields(iostreams.Default().Out, detailIndent, imageDetail{
 		image:      fmt.Sprintf("%s (%s)", info.Image, info.ID),
-		version:    version,
-		base:       base,
+		version:    cmp.Or(info.Version, "(unknown - rebuild to capture)"),
+		base:       cmp.Or(info.Base, unknownValue),
 		apt:        info.Apt,
 		aqua:       info.Aqua,
 		installs:   info.CustomInstalls,
-		built:      built,
-		pulled:     pulled,
-		cliVersion: cliVersion,
+		built:      cmp.Or(info.Built, unknownValue),
+		pulled:     cmp.Or(info.Pulled, "never"),
+		cliVersion: cmp.Or(info.CLIVersion, unknownValue),
 		proxy:      proxy,
-		size:       size,
+		size:       cmp.Or(info.Size, unknownValue),
 	})
 }

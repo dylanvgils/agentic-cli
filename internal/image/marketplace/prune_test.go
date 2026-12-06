@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestLiveProjects(t *testing.T) {
+func Test_liveProjects(t *testing.T) {
 	dirName := CloneDirName("git@example.com:acme.git")
 
 	for _, tc := range []struct {
@@ -33,7 +33,7 @@ func TestLiveProjects(t *testing.T) {
 			}
 
 			// Act
-			live := LiveProjects(dirName, "acme", []string{proj})
+			live := liveProjects(dirName, "acme", []string{proj})
 
 			// Assert
 			if tc.wantLive {

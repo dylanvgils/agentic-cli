@@ -1,10 +1,8 @@
 package microsandbox
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
@@ -19,23 +17,9 @@ func (c *Client) Teardown(id sandbox.RunID) error {
 
 // stopRunVMs stops the running VMs labelled with run id.
 func (c *Client) stopRunVMs(id sandbox.RunID) error {
-	out, err := c.runner.Run(
-		"ls",
-		arg("running"),
-		arg("label", runLabel(id)),
-		arg("format", "json"),
-	)
+	vms, err := c.listVMs(runLabel(id))
 	if err != nil {
 		return fmt.Errorf("list the VMs of run %s: %w", id, err)
-	}
-
-	if strings.TrimSpace(out) == "" {
-		return nil
-	}
-
-	var vms []sandboxListResult
-	if err := json.Unmarshal([]byte(out), &vms); err != nil {
-		return fmt.Errorf("parse msb sandbox list: %w", err)
 	}
 
 	var errs []error
