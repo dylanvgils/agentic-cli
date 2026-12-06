@@ -91,7 +91,9 @@ func Test_printImageDetail(t *testing.T) {
 
 	t.Run("docker error propagates", func(t *testing.T) {
 		// Arrange
-		stubDocker(t, &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(nil, fmt.Errorf("docker daemon not running"))})
+		stubDocker(t, &dockertest.Fake{
+			InspectImageFn: dockertest.InspectReturns(nil, fmt.Errorf("docker daemon not running")),
+		})
 
 		// Act
 		err := printImageDetail("claude", "agentic")

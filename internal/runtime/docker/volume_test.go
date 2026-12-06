@@ -31,7 +31,10 @@ func TestEnsureNamedVolumes(t *testing.T) {
 		get := stubDockerRunCapture(t, client)
 
 		// Act
-		err := client.EnsureNamedVolumes(sandbox.RunSpec{User: &testUser, Mounts: []sandbox.Mount{{Source: "/host/path", Target: "/container"}}}, "")
+		err := client.EnsureNamedVolumes(sandbox.RunSpec{
+			User:   &testUser,
+			Mounts: []sandbox.Mount{{Source: "/host/path", Target: "/container"}},
+		}, "")
 
 		// Assert
 		require.NoError(t, err)
@@ -69,7 +72,11 @@ func TestEnsureNamedVolumes(t *testing.T) {
 		assert.Contains(t, calls[2].args, "--volume=maven:/vol")
 		assert.Contains(t, calls[2].args, "--user=root")
 		assert.Contains(t, calls[2].args, "busybox")
-		assert.Equal(t, []string{"chown", testUser.String(), "/vol"}, calls[2].args[len(calls[2].args)-3:], "owned by the run's user")
+		assert.Equal(t, []string{
+			"chown",
+			testUser.String(),
+			"/vol",
+		}, calls[2].args[len(calls[2].args)-3:], "owned by the run's user")
 	})
 
 	for _, tc := range []struct {
@@ -276,7 +283,11 @@ func Test_volumeSpec(t *testing.T) {
 	}{
 		{name: "bind mount", mount: sandbox.Mount{Source: "/host", Target: "/container"}, want: "/host:/container"},
 		{name: "named volume", mount: sandbox.Mount{Source: "maven", Target: "/m2", Named: true}, want: "maven:/m2"},
-		{name: "read-only", mount: sandbox.Mount{Source: "/host", Target: "/container", ReadOnly: true}, want: "/host:/container:ro"},
+		{
+			name:  "read-only",
+			mount: sandbox.Mount{Source: "/host", Target: "/container", ReadOnly: true},
+			want:  "/host:/container:ro",
+		},
 		{
 			name:  "options then ro",
 			mount: sandbox.Mount{Source: "/host", Target: "/container", ReadOnly: true, Options: []string{"z"}},

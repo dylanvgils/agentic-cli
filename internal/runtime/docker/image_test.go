@@ -239,8 +239,20 @@ func Test_resolveToolName(t *testing.T) {
 		wantNamespace string
 		wantTool      string
 	}{
-		{name: "labels take precedence over the parsed name", image: "agentic-claude", toolLabel: "copilot", nsLabel: "myproject", wantNamespace: "myproject", wantTool: "copilot"},
-		{name: "falls back to the parsed name without labels", image: "myproject-claude", wantNamespace: "myproject", wantTool: "claude"},
+		{
+			name:          "labels take precedence over the parsed name",
+			image:         "agentic-claude",
+			toolLabel:     "copilot",
+			nsLabel:       "myproject",
+			wantNamespace: "myproject",
+			wantTool:      "copilot",
+		},
+		{
+			name:          "falls back to the parsed name without labels",
+			image:         "myproject-claude",
+			wantNamespace: "myproject",
+			wantTool:      "claude",
+		},
 		{name: "unknown tool with no label returns empty tool", image: "agentic-bogus"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -398,8 +410,18 @@ func TestImageRefreshReason(t *testing.T) {
 		want   string
 	}{
 		{name: "missing image", maxAge: maxAge, want: "image missing"},
-		{name: "different CLI version", info: &ImageInfo{CLIVersion: "v0.0.0", Built: fresh}, maxAge: maxAge, want: "built by a different agentic version"},
-		{name: "older than max age", info: &ImageInfo{CLIVersion: buildinfo.Version, Built: stale}, maxAge: maxAge, want: "older than 7 days"},
+		{
+			name:   "different CLI version",
+			info:   &ImageInfo{CLIVersion: "v0.0.0", Built: fresh},
+			maxAge: maxAge,
+			want:   "built by a different agentic version",
+		},
+		{
+			name:   "older than max age",
+			info:   &ImageInfo{CLIVersion: buildinfo.Version, Built: stale},
+			maxAge: maxAge,
+			want:   "older than 7 days",
+		},
 		{name: "zero max age skips the age check", info: &ImageInfo{CLIVersion: buildinfo.Version, Built: stale}},
 		{name: "current image", info: &ImageInfo{CLIVersion: buildinfo.Version, Built: fresh}, maxAge: maxAge},
 	} {

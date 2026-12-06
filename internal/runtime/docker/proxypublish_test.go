@@ -31,9 +31,10 @@ func TestClient_StartPublishedProxy(t *testing.T) {
 		stubRunTempDir(t)
 		calls, tokenFile := stubPublishedProxyDocker(t, client, "unix:///var/run/docker.sock")
 		spec := newSpec(t)
+		proxyLog := filepath.Join(t.TempDir(), "proxy_abc.jsonl")
 
 		// Act
-		published, err := client.StartPublishedProxy(spec, filepath.Join(t.TempDir(), "proxy_abc.jsonl"), sandbox.RuntimeMicrosandbox)
+		published, err := client.StartPublishedProxy(spec, proxyLog, sandbox.RuntimeMicrosandbox)
 
 		// Assert
 		require.NoError(t, err)
@@ -62,9 +63,10 @@ func TestClient_StartPublishedProxy(t *testing.T) {
 		spec := newSpec(t)
 		spec.Credentials = testCredentials
 		spec.Egress.CA = testProxyCA
+		proxyLog := filepath.Join(t.TempDir(), "proxy_abc.jsonl")
 
 		// Act
-		published, err := client.StartPublishedProxy(spec, filepath.Join(t.TempDir(), "proxy_abc.jsonl"), sandbox.RuntimeMicrosandbox)
+		published, err := client.StartPublishedProxy(spec, proxyLog, sandbox.RuntimeMicrosandbox)
 
 		// Assert
 		require.NoError(t, err)
@@ -77,9 +79,10 @@ func TestClient_StartPublishedProxy(t *testing.T) {
 		calls, _ := stubPublishedProxyDocker(t, client, "unix:///var/run/docker.sock")
 		spec := newSpec(t)
 		spec.RunID = "../x"
+		proxyLog := filepath.Join(t.TempDir(), "proxy_abc.jsonl")
 
 		// Act
-		_, err := client.StartPublishedProxy(spec, filepath.Join(t.TempDir(), "proxy_abc.jsonl"), sandbox.RuntimeMicrosandbox)
+		_, err := client.StartPublishedProxy(spec, proxyLog, sandbox.RuntimeMicrosandbox)
 
 		// Assert
 		require.EqualError(t, err, `invalid run id "../x"`)
@@ -90,7 +93,8 @@ func TestClient_StartPublishedProxy(t *testing.T) {
 		// Arrange
 		stubRunTempDir(t)
 		calls, _ := stubPublishedProxyDocker(t, client, "unix:///var/run/docker.sock")
-		published, err := client.StartPublishedProxy(newSpec(t), filepath.Join(t.TempDir(), "proxy_abc.jsonl"), sandbox.RuntimeMicrosandbox)
+		proxyLog := filepath.Join(t.TempDir(), "proxy_abc.jsonl")
+		published, err := client.StartPublishedProxy(newSpec(t), proxyLog, sandbox.RuntimeMicrosandbox)
 		require.NoError(t, err)
 
 		// Act
@@ -104,9 +108,10 @@ func TestClient_StartPublishedProxy(t *testing.T) {
 		// Arrange
 		stubRunTempDir(t)
 		calls, _ := stubPublishedProxyDocker(t, client, "unix:///var/run/docker.sock", "port")
+		proxyLog := filepath.Join(t.TempDir(), "proxy_abc.jsonl")
 
 		// Act
-		_, err := client.StartPublishedProxy(newSpec(t), filepath.Join(t.TempDir(), "proxy_abc.jsonl"), sandbox.RuntimeMicrosandbox)
+		_, err := client.StartPublishedProxy(newSpec(t), proxyLog, sandbox.RuntimeMicrosandbox)
 
 		// Assert
 		require.ErrorContains(t, err, "read the proxy's published port")
@@ -116,9 +121,10 @@ func TestClient_StartPublishedProxy(t *testing.T) {
 	t.Run("refuses a remote Docker context before creating anything", func(t *testing.T) {
 		// Arrange
 		calls, _ := stubPublishedProxyDocker(t, client, "tcp://docker.example.test:2376")
+		proxyLog := filepath.Join(t.TempDir(), "proxy_abc.jsonl")
 
 		// Act
-		_, err := client.StartPublishedProxy(newSpec(t), filepath.Join(t.TempDir(), "proxy_abc.jsonl"), sandbox.RuntimeMicrosandbox)
+		_, err := client.StartPublishedProxy(newSpec(t), proxyLog, sandbox.RuntimeMicrosandbox)
 
 		// Assert
 		require.ErrorContains(t, err, "isn't on this machine")
@@ -140,12 +146,13 @@ func TestClient_DryRunPublishedProxy(t *testing.T) {
 		},
 		Credentials: testCredentials,
 	}
+	proxyLog := filepath.Join(t.TempDir(), "proxy_abc.jsonl")
 
 	// Act
 	var published PublishedProxy
 	out := iostreamstest.CaptureOut(t, func() {
 		var err error
-		published, err = client.DryRunPublishedProxy(spec, filepath.Join(t.TempDir(), "proxy_abc.jsonl"), sandbox.RuntimeMicrosandbox)
+		published, err = client.DryRunPublishedProxy(spec, proxyLog, sandbox.RuntimeMicrosandbox)
 		require.NoError(t, err)
 	})
 

@@ -12,7 +12,11 @@ import (
 
 func TestCredential_String(t *testing.T) {
 	// Arrange
-	cred := Credential{Name: "EXAMPLE_TOKEN", Hosts: []string{"api.example.test", "git.example.test"}, Secret: "test-secret"}
+	cred := Credential{
+		Name:   "EXAMPLE_TOKEN",
+		Hosts:  []string{"api.example.test", "git.example.test"},
+		Secret: "test-secret",
+	}
 
 	// Act
 	result := cred.String()

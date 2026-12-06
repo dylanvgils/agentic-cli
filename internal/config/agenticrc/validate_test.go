@@ -221,7 +221,12 @@ func Test_validateCredential(t *testing.T) {
 	t.Run("accepts a preset or hosts with a header", func(t *testing.T) {
 		for _, cred := range []Credential{
 			{Preset: "example", Secret: "/example.test/secret"},
-			{Hosts: []string{"api.example.test"}, Header: "Authorization", Env: []string{"EXAMPLE_TOKEN"}, Secret: "/example.test/secret"},
+			{
+				Hosts:  []string{"api.example.test"},
+				Header: "Authorization",
+				Env:    []string{"EXAMPLE_TOKEN"},
+				Secret: "/example.test/secret",
+			},
 		} {
 			// Act
 			err := validateCredential(cred)
@@ -233,10 +238,14 @@ func Test_validateCredential(t *testing.T) {
 
 	t.Run("refuses a bad shape", func(t *testing.T) {
 		cases := map[string]Credential{
-			"secret must not be empty":                                 {Preset: "example"},
-			`preset "example" cannot be combined with hosts or header`: {Preset: "example", Hosts: []string{"api.example.test"}, Secret: "/s"},
-			"cannot be combined with hosts or header":                  {Preset: "example", Header: "X-Api-Key", Secret: "/s"},
-			"set either preset or both hosts and header":               {Hosts: []string{"api.example.test"}, Secret: "/s"},
+			"secret must not be empty": {Preset: "example"},
+			`preset "example" cannot be combined with hosts or header`: {
+				Preset: "example",
+				Hosts:  []string{"api.example.test"},
+				Secret: "/s",
+			},
+			"cannot be combined with hosts or header":    {Preset: "example", Header: "X-Api-Key", Secret: "/s"},
+			"set either preset or both hosts and header": {Hosts: []string{"api.example.test"}, Secret: "/s"},
 		}
 		for want, cred := range cases {
 			// Act
@@ -253,12 +262,24 @@ func Test_validateCredential(t *testing.T) {
 			cred  Credential
 			value string
 		}{
-			{name: "host in hosts", cred: Credential{Hosts: []string{"evil.example.test\u001b[2K"}, Header: "X-Token", Secret: "/s"}, value: "evil.example.test\u001b[2K"},
-			{name: "header", cred: Credential{Hosts: []string{"api.example.test"}, Header: "X-Token\r", Secret: "/s"}, value: "X-Token\r"},
+			{
+				name:  "host in hosts",
+				cred:  Credential{Hosts: []string{"evil.example.test\u001b[2K"}, Header: "X-Token", Secret: "/s"},
+				value: "evil.example.test\u001b[2K",
+			},
+			{
+				name:  "header",
+				cred:  Credential{Hosts: []string{"api.example.test"}, Header: "X-Token\r", Secret: "/s"},
+				value: "X-Token\r",
+			},
 			{name: "secret", cred: Credential{Preset: "anthropic", Secret: "/s\u001b[2K\rhidden"}, value: "/s\u001b[2K\rhidden"},
 			{name: "preset", cred: Credential{Preset: "anthropic\u0007", Secret: "/s"}, value: "anthropic\u0007"},
 			{name: "env", cred: Credential{Preset: "anthropic", Env: []string{"KEY\u202e"}, Secret: "/s"}, value: "KEY\u202e"},
-			{name: "host", cred: Credential{Preset: "github", Host: "acme.ghe.com\u001b[2K", Secret: "/s"}, value: "acme.ghe.com\u001b[2K"},
+			{
+				name:  "host",
+				cred:  Credential{Preset: "github", Host: "acme.ghe.com\u001b[2K", Secret: "/s"},
+				value: "acme.ghe.com\u001b[2K",
+			},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				// Act

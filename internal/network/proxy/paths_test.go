@@ -85,7 +85,9 @@ func TestServerPaths(t *testing.T) {
 
 	t.Run("credentialed host with path rules still swaps the placeholder", func(t *testing.T) {
 		// Arrange
-		creds := []Credential{{Hosts: []string{upstreamHost}, Headers: []string{"X-Api-Key"}, Placeholder: testPlaceholder, Secret: "real-secret"}}
+		creds := []Credential{
+			{Hosts: []string{upstreamHost}, Headers: []string{"X-Api-Key"}, Placeholder: testPlaceholder, Secret: "real-secret"},
+		}
 		inject, roots := newTestInjector(t, upstream, creds, upstreamHost)
 		proxy := startProxy(t, NewServer(NewAllowlist(rules), NewLogger(nil), false, inject))
 
@@ -104,7 +106,9 @@ func TestServerPaths(t *testing.T) {
 
 	t.Run("credential host without path rules forwards any path", func(t *testing.T) {
 		// Arrange
-		creds := []Credential{{Hosts: []string{upstreamHost}, Headers: []string{"X-Api-Key"}, Placeholder: testPlaceholder, Secret: "real-secret"}}
+		creds := []Credential{
+			{Hosts: []string{upstreamHost}, Headers: []string{"X-Api-Key"}, Placeholder: testPlaceholder, Secret: "real-secret"},
+		}
 		inject, roots := newTestInjector(t, upstream, creds)
 		proxy := startProxy(t, NewServer(NewAllowlist(hostRules(upstreamHost)), NewLogger(nil), false, inject))
 

@@ -152,7 +152,10 @@ func clientHello(t *testing.T, serverName string) []byte {
 		_ = server.Close()
 	})
 	go func() {
-		_ = tls.Client(client, &tls.Config{ServerName: serverName, InsecureSkipVerify: true}).Handshake() // only the hello is used
+		_ = tls.Client(client, &tls.Config{
+			ServerName:         serverName,
+			InsecureSkipVerify: true,
+		}).Handshake() // only the hello is used
 	}()
 
 	header := make([]byte, 5)
@@ -307,7 +310,12 @@ func writeCredentials(t *testing.T, creds ...Credential) string {
 
 // testPlaceholderCredential returns a valid placeholder credential for host swapping placeholder for test-secret in Authorization and X-Api-Key.
 func testPlaceholderCredential(host, placeholder string) Credential {
-	return Credential{Hosts: []string{host}, Headers: []string{"Authorization", "X-Api-Key"}, Placeholder: placeholder, Secret: "test-secret"}
+	return Credential{
+		Hosts:       []string{host},
+		Headers:     []string{"Authorization", "X-Api-Key"},
+		Placeholder: placeholder,
+		Secret:      "test-secret",
+	}
 }
 
 // writeAccessLog writes lines as an access log in a temp dir and returns its path.

@@ -128,7 +128,10 @@ func Test_ensureProxy(t *testing.T) {
 		// Arrange
 		built := false
 		svc := New(&dockertest.Fake{
-			InspectImageFn: dockertest.InspectReturns(&docker.ImageInfo{Image: tools.ProxyImage, CLIVersion: buildinfo.Version}, nil),
+			InspectImageFn: dockertest.InspectReturns(&docker.ImageInfo{
+				Image:      tools.ProxyImage,
+				CLIVersion: buildinfo.Version,
+			}, nil),
 			BuildProxyImageFn: func(string, string, string, tools.BuildOptions) error {
 				built = true
 				return nil
@@ -163,8 +166,11 @@ func Test_ensureDind(t *testing.T) {
 			wantLog: "building agentic-dind (image missing)",
 		},
 		{
-			name:    "stale image is rebuilt to pick up base patches",
-			info:    &docker.ImageInfo{CLIVersion: buildinfo.Version, Built: formatTestLabelTime(time.Now().Add(-tools.DindImageMaxAge - time.Hour))},
+			name: "stale image is rebuilt to pick up base patches",
+			info: &docker.ImageInfo{
+				CLIVersion: buildinfo.Version,
+				Built:      formatTestLabelTime(time.Now().Add(-tools.DindImageMaxAge - time.Hour)),
+			},
 			want:    []string{tools.DindImage},
 			wantLog: "building agentic-dind (older than",
 		},
@@ -204,7 +210,9 @@ func Test_ensureDind(t *testing.T) {
 	t.Run("failed build of a missing image errors", func(t *testing.T) {
 		// Arrange
 		iostreamstest.StubErr(t)
-		svc := New(&dockertest.Fake{BuildDindImageFn: func(string, tools.BuildOptions) error { return fmt.Errorf("offline") }})
+		svc := New(&dockertest.Fake{
+			BuildDindImageFn: func(string, tools.BuildOptions) error { return fmt.Errorf("offline") },
+		})
 
 		// Act
 		err := svc.ensureDind("")

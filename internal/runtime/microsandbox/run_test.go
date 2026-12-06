@@ -16,7 +16,12 @@ import (
 
 func TestClient_Run(t *testing.T) {
 	creds := []sandbox.Credential{
-		{Name: "EXAMPLE_TOKEN", Hosts: []string{"api.example.test"}, Headers: []string{"Authorization"}, Secret: "test-secret"},
+		{
+			Name:    "EXAMPLE_TOKEN",
+			Hosts:   []string{"api.example.test"},
+			Headers: []string{"Authorization"},
+			Secret:  "test-secret",
+		},
 	}
 
 	t.Run("refuses an invalid run id", func(t *testing.T) {
@@ -108,7 +113,14 @@ func TestClient_Run(t *testing.T) {
 		// Arrange
 		stubRunTempDir(t)
 		client, call := stubRunInteractive()
-		apiKey := []sandbox.Credential{{Name: "EXAMPLE_API_KEY", Hosts: []string{"api.example.test"}, Headers: []string{"X-Api-Key"}, Secret: "test-secret"}}
+		apiKey := []sandbox.Credential{
+			{
+				Name:    "EXAMPLE_API_KEY",
+				Hosts:   []string{"api.example.test"},
+				Headers: []string{"X-Api-Key"},
+				Secret:  "test-secret",
+			},
+		}
 		rs := sandbox.RunSpec{
 			RunID:       testRunID,
 			Image:       "agentic-claude",
@@ -171,7 +183,12 @@ func TestClient_DryRun(t *testing.T) {
 		stubRunTempDir(t)
 		client := newTestClient(&fakeRunner{})
 		creds := []sandbox.Credential{
-			{Name: "EXAMPLE_TOKEN", Hosts: []string{"api.example.test"}, Headers: []string{"Authorization"}, Secret: "test-secret"},
+			{
+				Name:    "EXAMPLE_TOKEN",
+				Hosts:   []string{"api.example.test"},
+				Headers: []string{"Authorization"},
+				Secret:  "test-secret",
+			},
 		}
 		rs := sandbox.RunSpec{RunID: testRunID, Image: "agentic-claude", Credentials: creds}
 
@@ -206,7 +223,11 @@ func TestClient_DryRun(t *testing.T) {
 
 func TestClient_DryRunThroughProxy(t *testing.T) {
 	// Arrange
-	rs := sandbox.RunSpec{RunID: testRunID, Image: "agentic-claude", Egress: sandbox.EgressPolicy{Mode: sandbox.EgressEnforce}}
+	rs := sandbox.RunSpec{
+		RunID:  testRunID,
+		Image:  "agentic-claude",
+		Egress: sandbox.EgressPolicy{Mode: sandbox.EgressEnforce},
+	}
 	route := ProxyRoute{Port: "49153", Token: "test-token"}
 
 	// Act
@@ -231,9 +252,14 @@ func Test_buildRunArgs(t *testing.T) {
 			wantTail: []string{"agentic-claude", "--", "-p", "hi"},
 		},
 		{
-			name:     "omits -- without tool args",
-			rs:       sandbox.RunSpec{RunID: testRunID, Image: "agentic-claude"},
-			wantTail: []string{"--label=project=agentic-cli", "--label=agentic.run=" + string(testRunID), "--net=public", "agentic-claude"},
+			name: "omits -- without tool args",
+			rs:   sandbox.RunSpec{RunID: testRunID, Image: "agentic-claude"},
+			wantTail: []string{
+				"--label=project=agentic-cli",
+				"--label=agentic.run=" + string(testRunID),
+				"--net=public",
+				"agentic-claude",
+			},
 		},
 		{
 			name:     "passes only the tool args the entrypoint leaves",
@@ -259,7 +285,10 @@ func Test_buildRunArgs(t *testing.T) {
 			Limits:        sandbox.ResourceLimits{CPUs: "2"},
 			Mounts:        []sandbox.Mount{{Source: "/example.test/data", Target: "/data"}},
 			Ports:         []sandbox.PortMapping{{Host: 8080, Guest: 80}},
-			Egress:        sandbox.EgressPolicy{Mode: sandbox.EgressEnforce, Rules: []sandbox.AllowRule{{Host: "api.example.test"}}},
+			Egress: sandbox.EgressPolicy{
+				Mode:  sandbox.EgressEnforce,
+				Rules: []sandbox.AllowRule{{Host: "api.example.test"}},
+			},
 		}
 
 		// Act
@@ -338,7 +367,10 @@ func Test_buildVolumeArgs(t *testing.T) {
 	args := buildVolumeArgs(rs)
 
 	// Assert
-	assert.Equal(t, []string{"--mount-dir=" + dir + ":/workspace", "--mount-named=agentic-cache-vol:/cache:" + ownerOptions()}, args)
+	assert.Equal(t, []string{
+		"--mount-dir=" + dir + ":/workspace",
+		"--mount-named=agentic-cache-vol:/cache:" + ownerOptions(),
+	}, args)
 }
 
 func Test_namedVolumeArg(t *testing.T) {
@@ -348,7 +380,11 @@ func Test_namedVolumeArg(t *testing.T) {
 		want     string
 	}{
 		{name: "owns the volume by the host user", want: "--mount-named=agentic-maven:/home/claude/.m2:" + ownerOptions()},
-		{name: "adds ro before the owner", readOnly: true, want: "--mount-named=agentic-maven:/home/claude/.m2:ro," + ownerOptions()},
+		{
+			name:     "adds ro before the owner",
+			readOnly: true,
+			want:     "--mount-named=agentic-maven:/home/claude/.m2:ro," + ownerOptions(),
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
@@ -654,7 +690,11 @@ func Test_mountArg(t *testing.T) {
 		mount sandbox.Mount
 		want  string
 	}{
-		{name: "mounts a directory with --mount-dir", mount: sandbox.Mount{Source: dir, Target: "/workspace"}, want: "--mount-dir=" + dir + ":/workspace"},
+		{
+			name:  "mounts a directory with --mount-dir",
+			mount: sandbox.Mount{Source: dir, Target: "/workspace"},
+			want:  "--mount-dir=" + dir + ":/workspace",
+		},
 		{
 			name:  "mounts a file with --mount-file",
 			mount: sandbox.Mount{Source: file, Target: "/home/claude/.claude.json"},

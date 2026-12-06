@@ -307,8 +307,14 @@ func Test_boolField(t *testing.T) {
 		{
 			name: "innermost layer that sets it is the source",
 			layers: []agenticrc.Layer{
-				{Path: "/home/.agenticrc.toml", Config: &agenticrc.Config{Run: agenticrc.Run{Proxy: agenticrc.Proxy{Enabled: &on}}}},
-				{Path: "/project/.agenticrc.toml", Config: &agenticrc.Config{Run: agenticrc.Run{Proxy: agenticrc.Proxy{Enabled: &off}}}},
+				{
+					Path:   "/home/.agenticrc.toml",
+					Config: &agenticrc.Config{Run: agenticrc.Run{Proxy: agenticrc.Proxy{Enabled: &on}}},
+				},
+				{
+					Path:   "/project/.agenticrc.toml",
+					Config: &agenticrc.Config{Run: agenticrc.Run{Proxy: agenticrc.Proxy{Enabled: &off}}},
+				},
 			},
 			want: field{key: "enabled", entries: []entry{{value: "false", source: "/project/.agenticrc.toml"}}},
 		},

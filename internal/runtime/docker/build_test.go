@@ -137,7 +137,10 @@ func TestBuildImage(t *testing.T) {
 		},
 		{
 			name: "extra versions add uppercased build args",
-			opts: tools.BuildOptions{BaseOverride: []string{"node", "dotnet", "java"}, Versions: map[string]string{"node": "20.11.0", "java": "21", "dotnet": "8"}},
+			opts: tools.BuildOptions{
+				BaseOverride: []string{"node", "dotnet", "java"},
+				Versions:     map[string]string{"node": "20.11.0", "java": "21", "dotnet": "8"},
+			},
 			want: []string{"--build-arg=NODE_VERSION=20.11.0", "--build-arg=JAVA_VERSION=21", "--build-arg=DOTNET_VERSION=8"},
 		},
 		{

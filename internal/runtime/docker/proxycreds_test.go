@@ -40,8 +40,20 @@ func Test_proxyCredentials(t *testing.T) {
 	t.Run("gives each credential its own placeholder in the proxy and the tool env, plus its host env", func(t *testing.T) {
 		// Arrange
 		creds := []sandbox.Credential{
-			{Name: "GITHUB_TOKEN", Aliases: []string{"GH_TOKEN"}, Hosts: []string{"api.example.test"}, Headers: []string{"Authorization"}, Secret: "test-secret"},
-			{Name: "OTHER_KEY", Hosts: []string{"other.example.test"}, Headers: []string{"X-Api-Key"}, Secret: "other-secret", HostEnv: []string{"GH_HOST=acme.ghe.com"}},
+			{
+				Name:    "GITHUB_TOKEN",
+				Aliases: []string{"GH_TOKEN"},
+				Hosts:   []string{"api.example.test"},
+				Headers: []string{"Authorization"},
+				Secret:  "test-secret",
+			},
+			{
+				Name:    "OTHER_KEY",
+				Hosts:   []string{"other.example.test"},
+				Headers: []string{"X-Api-Key"},
+				Secret:  "other-secret",
+				HostEnv: []string{"GH_HOST=acme.ghe.com"},
+			},
 		}
 
 		// Act
@@ -53,14 +65,30 @@ func Test_proxyCredentials(t *testing.T) {
 		first, second := proxyCreds[0].Placeholder, proxyCreds[1].Placeholder
 		assert.Regexp(t, `^agentic-`, first)
 		assert.NotEqual(t, first, second)
-		assert.Equal(t, proxy.Credential{Hosts: []string{"api.example.test"}, Headers: []string{"Authorization"}, Placeholder: first, Secret: "test-secret"}, proxyCreds[0])
-		assert.Equal(t, []string{"GITHUB_TOKEN=" + first, "GH_TOKEN=" + first, "OTHER_KEY=" + second, "GH_HOST=acme.ghe.com"}, env)
+		assert.Equal(t, proxy.Credential{
+			Hosts:       []string{"api.example.test"},
+			Headers:     []string{"Authorization"},
+			Placeholder: first,
+			Secret:      "test-secret",
+		}, proxyCreds[0])
+		assert.Equal(t, []string{
+			"GITHUB_TOKEN=" + first,
+			"GH_TOKEN=" + first,
+			"OTHER_KEY=" + second,
+			"GH_HOST=acme.ghe.com",
+		}, env)
 	})
 
 	t.Run("passes a credential's format to its placeholder", func(t *testing.T) {
 		// Arrange
 		creds := []sandbox.Credential{
-			{Name: "GITHUB_TOKEN", Hosts: []string{"api.acme.ghe.com"}, Headers: []string{"Authorization"}, Secret: "test-secret", Format: sandbox.PlaceholderGitHubPAT},
+			{
+				Name:    "GITHUB_TOKEN",
+				Hosts:   []string{"api.acme.ghe.com"},
+				Headers: []string{"Authorization"},
+				Secret:  "test-secret",
+				Format:  sandbox.PlaceholderGitHubPAT,
+			},
 		}
 
 		// Act
@@ -73,7 +101,9 @@ func Test_proxyCredentials(t *testing.T) {
 
 	t.Run("an invalid credential is an error without the secret", func(t *testing.T) {
 		// Arrange
-		creds := []sandbox.Credential{{Name: "EXAMPLE_KEY", Hosts: []string{"*.example.test"}, Headers: []string{"X-Api-Key"}, Secret: "test-secret"}}
+		creds := []sandbox.Credential{
+			{Name: "EXAMPLE_KEY", Hosts: []string{"*.example.test"}, Headers: []string{"X-Api-Key"}, Secret: "test-secret"},
+		}
 
 		// Act
 		_, _, err := proxyCredentials(creds)
@@ -96,7 +126,11 @@ func Test_proxyCredentials(t *testing.T) {
 
 func Test_credentialEnv(t *testing.T) {
 	// Arrange
-	cred := sandbox.Credential{Name: "GITHUB_TOKEN", Aliases: []string{"GH_TOKEN"}, HostEnv: []string{"GH_HOST=acme.ghe.com"}}
+	cred := sandbox.Credential{
+		Name:    "GITHUB_TOKEN",
+		Aliases: []string{"GH_TOKEN"},
+		HostEnv: []string{"GH_HOST=acme.ghe.com"},
+	}
 
 	// Act
 	env := credentialEnv(cred, "agentic-example")

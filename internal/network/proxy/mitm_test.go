@@ -65,7 +65,9 @@ func TestServerConnectInject(t *testing.T) {
 	upstreamAddr := upstream.Listener.Addr().String()
 	upstreamHost, upstreamPort := splitHostPort(upstreamAddr)
 	stubDefaultPorts(t, upstreamPort)
-	creds := []Credential{{Hosts: []string{upstreamHost}, Headers: []string{"X-Api-Key"}, Placeholder: testPlaceholder, Secret: "real-secret"}}
+	creds := []Credential{
+		{Hosts: []string{upstreamHost}, Headers: []string{"X-Api-Key"}, Placeholder: testPlaceholder, Secret: "real-secret"},
+	}
 
 	// startInjecting starts a proxy allowing the upstream that swaps creds, logging to w, and a client trusting its CA
 	startInjecting := func(t *testing.T, w io.Writer) (*httptest.Server, *http.Client, *Injector) {
@@ -169,9 +171,16 @@ func TestServerConnectInject(t *testing.T) {
 		keys       []string
 		wantLogged bool
 	}{
-		{name: "rejected tunnel that never sent the placeholder is logged once it closes", keys: []string{""}, wantLogged: true},
+		{
+			name:       "rejected tunnel that never sent the placeholder is logged once it closes",
+			keys:       []string{""},
+			wantLogged: true,
+		},
 		{name: "accepted tunnel that never sent the placeholder is not logged", keys: []string{testPlaceholder}},
-		{name: "tunnel that sent the placeholder after an unauthenticated request is not logged", keys: []string{"", testPlaceholder}},
+		{
+			name: "tunnel that sent the placeholder after an unauthenticated request is not logged",
+			keys: []string{"", testPlaceholder},
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
@@ -403,14 +412,27 @@ func TestServerConnectInject(t *testing.T) {
 		name     string
 		credHost func(echoHost string) string
 	}{
-		{name: "host without a credential tunnels without issuing a cert", credHost: func(string) string { return "other.test" }},
-		{name: "credentialed host on another port tunnels without issuing a cert", credHost: func(echoHost string) string { return echoHost }},
+		{
+			name:     "host without a credential tunnels without issuing a cert",
+			credHost: func(string) string { return "other.test" },
+		},
+		{
+			name:     "credentialed host on another port tunnels without issuing a cert",
+			credHost: func(echoHost string) string { return echoHost },
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			echoHost, echoPort := startEchoServer(t)
 			stubDefaultPorts(t, echoPort)
-			echoCreds := []Credential{{Hosts: []string{tc.credHost(echoHost)}, Headers: creds[0].Headers, Placeholder: testPlaceholder, Secret: "real-secret"}}
+			echoCreds := []Credential{
+				{
+					Hosts:       []string{tc.credHost(echoHost)},
+					Headers:     creds[0].Headers,
+					Placeholder: testPlaceholder,
+					Secret:      "real-secret",
+				},
+			}
 			inject, _ := newTestInjector(t, upstream, echoCreds)
 			var logBuf syncBuffer
 			proxy := startProxy(t, allowLocal(NewServer(NewAllowlist(hostRules(echoHost)), NewLogger(&logBuf), false, inject)))
@@ -608,9 +630,10 @@ func Test_reverseProxy(t *testing.T) {
 			// Arrange
 			in := httptest.NewRequest(http.MethodGet, "https://evil.test/path", nil)
 			pr := &httputil.ProxyRequest{In: in, Out: in.Clone(in.Context())}
+			reverse := inject.reverseProxy(target.host, target.port, Credential{}, strings.NewReplacer(), func(*http.Response) {})
 
 			// Act
-			inject.reverseProxy(target.host, target.port, Credential{}, strings.NewReplacer(), func(*http.Response) {}).Rewrite(pr)
+			reverse.Rewrite(pr)
 
 			// Assert
 			assert.Equal(t, want, pr.Out.URL.Host)

@@ -77,7 +77,9 @@ func Test_nodeStage(t *testing.T) {
 func Test_customInstallsStage(t *testing.T) {
 	t.Run("builds from prev stage with pipefail so a failed curl in a pipeline fails the build", func(t *testing.T) {
 		// Act
-		stage := customInstallsStage("base", []agenticrc.CustomInstall{{Name: "helm", Run: []string{"curl -fsSL https://get.helm.sh | bash"}}})
+		stage := customInstallsStage("base", []agenticrc.CustomInstall{
+			{Name: "helm", Run: []string{"curl -fsSL https://get.helm.sh | bash"}},
+		})
 
 		// Assert
 		assert.Equal(t, df.From{Image: "base", As: "custom-installs"}, stage.From)
@@ -97,8 +99,10 @@ func Test_customInstallsStage(t *testing.T) {
 			want:     []string{"# helm", "curl -fsSL https://get.helm.sh | bash"},
 		},
 		{
-			name:     "single entry with multiple lines chains them with &&",
-			installs: []agenticrc.CustomInstall{{Name: "helm", Run: []string{"curl -fsSL https://get.helm.sh -o /tmp/get-helm.sh", "bash /tmp/get-helm.sh"}}},
+			name: "single entry with multiple lines chains them with &&",
+			installs: []agenticrc.CustomInstall{
+				{Name: "helm", Run: []string{"curl -fsSL https://get.helm.sh -o /tmp/get-helm.sh", "bash /tmp/get-helm.sh"}},
+			},
 			wantRuns: 1,
 			want:     []string{"/tmp/get-helm.sh \\\n  && bash /tmp/get-helm.sh"},
 		},
@@ -135,8 +139,16 @@ func Test_prefixImage(t *testing.T) {
 		want     string
 	}{
 		{name: "empty registry returns image:tag unchanged", want: "node:24-bookworm-slim"},
-		{name: "registry prepended with slash", registry: "registry.example.test", want: "registry.example.test/node:24-bookworm-slim"},
-		{name: "trailing slash on registry is stripped", registry: "registry.example.test/", want: "registry.example.test/node:24-bookworm-slim"},
+		{
+			name:     "registry prepended with slash",
+			registry: "registry.example.test",
+			want:     "registry.example.test/node:24-bookworm-slim",
+		},
+		{
+			name:     "trailing slash on registry is stripped",
+			registry: "registry.example.test/",
+			want:     "registry.example.test/node:24-bookworm-slim",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act

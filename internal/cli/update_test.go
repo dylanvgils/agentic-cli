@@ -29,8 +29,18 @@ func Test_runUpdate(t *testing.T) {
 		want  func(tools.BuildOptions) bool
 	}{
 		{name: "pull flag defaults true", info: built, want: func(o tools.BuildOptions) bool { return o.Pull }},
-		{name: "pull flag can be disabled", info: built, flags: map[string]string{"pull": "false"}, want: func(o tools.BuildOptions) bool { return !o.Pull }},
-		{name: "explicit pull is kept after a recent pull", info: recentlyPulled, flags: map[string]string{"pull": "true"}, want: func(o tools.BuildOptions) bool { return o.Pull }},
+		{
+			name:  "pull flag can be disabled",
+			info:  built,
+			flags: map[string]string{"pull": "false"},
+			want:  func(o tools.BuildOptions) bool { return !o.Pull },
+		},
+		{
+			name:  "explicit pull is kept after a recent pull",
+			info:  recentlyPulled,
+			flags: map[string]string{"pull": "true"},
+			want:  func(o tools.BuildOptions) bool { return o.Pull },
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange

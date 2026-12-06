@@ -58,7 +58,11 @@ func TestMounts(t *testing.T) {
 		rc := &agenticrc.Config{Run: agenticrc.Run{Mounts: []string{"/host/rc:/mnt/rc"}}}
 
 		// Act
-		result, err := Mounts([]string{"$TOOL_HOME/claude/data:$CONTAINER_HOME/.claude"}, []string{"/host/flag:/mnt/flag"}, rc, "/tool", "/root")
+		result, err := Mounts([]string{
+			"$TOOL_HOME/claude/data:$CONTAINER_HOME/.claude",
+		}, []string{
+			"/host/flag:/mnt/flag",
+		}, rc, "/tool", "/root")
 
 		// Assert
 		require.NoError(t, err)
@@ -156,7 +160,11 @@ func TestResourceLimitsFor(t *testing.T) {
 		{
 			name: "falls back to hardcoded default when nothing else set",
 			rc:   &agenticrc.Config{},
-			want: sandbox.ResourceLimits{PidsLimit: sandbox.DefaultPidsLimit, CPUs: sandbox.DefaultCPUs, Memory: sandbox.DefaultMemory},
+			want: sandbox.ResourceLimits{
+				PidsLimit: sandbox.DefaultPidsLimit,
+				CPUs:      sandbox.DefaultCPUs,
+				Memory:    sandbox.DefaultMemory,
+			},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -14,19 +14,28 @@ import (
 func Test_Service_List(t *testing.T) {
 	t.Run("returns docker volumes then msb volumes", func(t *testing.T) {
 		// Arrange
-		svc := New(&dockertest.Fake{ListVolumeNamesFn: namesFunc("maven")}, msbRuntime(&fakeStore{listVolumeNames: namesFunc("gradle")}))
+		svc := New(&dockertest.Fake{
+			ListVolumeNamesFn: namesFunc("maven"),
+		}, msbRuntime(&fakeStore{
+			listVolumeNames: namesFunc("gradle"),
+		}))
 
 		// Act
 		volumes, err := svc.List()
 
 		// Assert
 		require.NoError(t, err)
-		assert.Equal(t, []Volume{{Name: "maven", Runtime: sandbox.RuntimeDocker}, {Name: "gradle", Runtime: sandbox.RuntimeMicrosandbox}}, volumes)
+		assert.Equal(t, []Volume{
+			{Name: "maven", Runtime: sandbox.RuntimeDocker},
+			{Name: "gradle", Runtime: sandbox.RuntimeMicrosandbox},
+		}, volumes)
 	})
 
 	t.Run("returns a docker listing error", func(t *testing.T) {
 		// Arrange
-		svc := New(&dockertest.Fake{ListVolumeNamesFn: func() ([]string, error) { return nil, errors.New("daemon down") }}, msbRuntime(&fakeStore{}))
+		svc := New(&dockertest.Fake{
+			ListVolumeNamesFn: func() ([]string, error) { return nil, errors.New("daemon down") },
+		}, msbRuntime(&fakeStore{}))
 
 		// Act
 		_, err := svc.List()
@@ -38,7 +47,11 @@ func Test_Service_List(t *testing.T) {
 	t.Run("skips another runtime that can't list its volumes", func(t *testing.T) {
 		// Arrange
 		logs := iostreamstest.StubErr(t)
-		svc := New(&dockertest.Fake{ListVolumeNamesFn: namesFunc("maven")}, msbRuntime(&fakeStore{listVolumeNames: func() ([]string, error) { return nil, errors.New("boom") }}))
+		svc := New(&dockertest.Fake{
+			ListVolumeNamesFn: namesFunc("maven"),
+		}, msbRuntime(&fakeStore{
+			listVolumeNames: func() ([]string, error) { return nil, errors.New("boom") },
+		}))
 
 		// Act
 		volumes, err := svc.List()
@@ -57,7 +70,10 @@ func Test_Service_RemoveAll(t *testing.T) {
 		var removed []string
 		d := &dockertest.Fake{RemoveVolumeFn: func(n string) error { removed = append(removed, "docker "+n); return nil }}
 		m := msbRuntime(&fakeStore{removeVolume: func(n string) error { removed = append(removed, "msb "+n); return nil }})
-		vols := []Volume{{Name: "maven", Runtime: sandbox.RuntimeDocker}, {Name: "gradle", Runtime: sandbox.RuntimeMicrosandbox}}
+		vols := []Volume{
+			{Name: "maven", Runtime: sandbox.RuntimeDocker},
+			{Name: "gradle", Runtime: sandbox.RuntimeMicrosandbox},
+		}
 
 		// Act
 		err := New(d, m).RemoveAll(vols)

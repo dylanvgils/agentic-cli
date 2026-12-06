@@ -34,7 +34,9 @@ func TestService_Offer(t *testing.T) {
 			project := agenticrc.Project{Config: &agenticrc.Config{Run: agenticrc.Run{CheckUpdates: tc.checkUpdates}}}
 
 			// Act
-			err := newTestService(t, &dockertest.Fake{InspectImageFn: built}, upstream).Offer("claude", "agentic-claude", project, &fakePrompter{})
+			err := newTestService(t, &dockertest.Fake{
+				InspectImageFn: built,
+			}, upstream).Offer("claude", "agentic-claude", project, &fakePrompter{})
 
 			// Assert
 			require.NoError(t, err)
@@ -51,7 +53,11 @@ func TestService_Offer(t *testing.T) {
 		// Act
 		var err error
 		iostreamstest.CaptureErr(t, func() {
-			err = newTestService(t, d, &fakeUpstream{latest: "1.3.0", newer: true, ok: true}).Offer("claude", "agentic-claude", emptyProject(), prompter)
+			err = newTestService(t, d, &fakeUpstream{
+				latest: "1.3.0",
+				newer:  true,
+				ok:     true,
+			}).Offer("claude", "agentic-claude", emptyProject(), prompter)
 		})
 
 		// Assert
@@ -68,7 +74,13 @@ func TestService_Offer(t *testing.T) {
 		// Act
 		var err error
 		iostreamstest.CaptureErr(t, func() {
-			err = newTestService(t, d, &fakeUpstream{latest: "1.3.0", newer: true, ok: true}).Offer("claude", "agentic-claude", emptyProject(), &fakePrompter{accept: true})
+			err = newTestService(t, d, &fakeUpstream{
+				latest: "1.3.0",
+				newer:  true,
+				ok:     true,
+			}).Offer("claude", "agentic-claude", emptyProject(), &fakePrompter{
+				accept: true,
+			})
 		})
 
 		// Assert
@@ -81,7 +93,11 @@ func TestService_Offer(t *testing.T) {
 		builds := stubBuilds(d, nil)
 
 		// Act
-		err := newTestService(t, d, &fakeUpstream{latest: "1.3.0", newer: true, ok: true}).Offer("claude", "agentic-claude", emptyProject(), &fakePrompter{})
+		err := newTestService(t, d, &fakeUpstream{
+			latest: "1.3.0",
+			newer:  true,
+			ok:     true,
+		}).Offer("claude", "agentic-claude", emptyProject(), &fakePrompter{})
 
 		// Assert
 		require.NoError(t, err)
@@ -157,7 +173,13 @@ func Test_Service_fetchIfDue(t *testing.T) {
 		before := time.Now()
 
 		// Act
-		installed, latest, ok := New(&dockertest.Fake{InspectImageFn: built}, &fakeUpstream{latest: "1.3.0", newer: true, ok: true}, home).fetchIfDue("claude", "agentic-claude")
+		installed, latest, ok := New(&dockertest.Fake{
+			InspectImageFn: built,
+		}, &fakeUpstream{
+			latest: "1.3.0",
+			newer:  true,
+			ok:     true,
+		}, home).fetchIfDue("claude", "agentic-claude")
 
 		// Assert
 		require.True(t, ok)
@@ -177,7 +199,11 @@ func Test_shouldCheck(t *testing.T) {
 	}{
 		{name: "never checked returns true", want: true},
 		{name: "recently checked returns false", last: map[string]time.Time{"claude": time.Now().Add(-1 * time.Hour)}},
-		{name: "past interval returns true", last: map[string]time.Time{"claude": time.Now().Add(-7 * time.Hour)}, want: true},
+		{
+			name: "past interval returns true",
+			last: map[string]time.Time{"claude": time.Now().Add(-7 * time.Hour)},
+			want: true,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act

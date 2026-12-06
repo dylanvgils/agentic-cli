@@ -21,7 +21,11 @@ func Test_builtToolNamesFunc(t *testing.T) {
 		info    *docker.ImageInfo
 		inspect error
 	}{
-		{name: "tool already provided", args: []string{"claude"}, info: &docker.ImageInfo{Image: "agentic-claude", ID: "abc"}},
+		{
+			name: "tool already provided",
+			args: []string{"claude"},
+			info: &docker.ImageInfo{Image: "agentic-claude", ID: "abc"},
+		},
 		{name: "none built"},
 		{name: "inspect error", inspect: assert.AnError},
 	} {
@@ -93,7 +97,9 @@ func Test_volumeNamesFunc(t *testing.T) {
 	t.Run("adds msb volume names once", func(t *testing.T) {
 		// Arrange
 		stubDocker(t, &dockertest.Fake{ListVolumeNamesFn: func() ([]string, error) { return []string{"maven"}, nil }})
-		stubMicrosandbox(t, &microsandboxtest.Fake{ListVolumeNamesFn: func() ([]string, error) { return []string{"maven", "npm"}, nil }})
+		stubMicrosandbox(t, &microsandboxtest.Fake{
+			ListVolumeNamesFn: func() ([]string, error) { return []string{"maven", "npm"}, nil },
+		})
 
 		// Act
 		names, directive := volumeNamesFunc(&cobra.Command{}, nil, "")

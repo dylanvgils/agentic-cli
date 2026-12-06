@@ -126,10 +126,18 @@ func TestRegistry_Record(t *testing.T) {
 	t.Run("refreshes Stale on each call", func(t *testing.T) {
 		// Arrange
 		reg := &Registry{Marketplaces: map[string][]RegistryEntry{}}
-		reg.Record("acme-abcd1234", RegistryEntry{Name: "acme", URL: "git@example.com:acme.git", Stale: true}, "/home/user/projA")
+		reg.Record("acme-abcd1234", RegistryEntry{
+			Name:  "acme",
+			URL:   "git@example.com:acme.git",
+			Stale: true,
+		}, "/home/user/projA")
 
 		// Act
-		reg.Record("acme-abcd1234", RegistryEntry{Name: "acme", URL: "git@example.com:acme.git", Stale: false}, "/home/user/projA")
+		reg.Record("acme-abcd1234", RegistryEntry{
+			Name:  "acme",
+			URL:   "git@example.com:acme.git",
+			Stale: false,
+		}, "/home/user/projA")
 
 		// Assert
 		entries := reg.Marketplaces["acme-abcd1234"]

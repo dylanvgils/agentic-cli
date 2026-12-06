@@ -51,8 +51,10 @@ func Test_microsandboxRunner_Check(t *testing.T) {
 			wantErr: "msb 0.7.11 is older than the minimum 0.7.12; update it and run again",
 		},
 		{
-			name:    "returns an unreadable msb version",
-			m:       &microsandboxtest.Fake{VersionFn: func() (string, error) { return "", errors.New("no version in msb --version output") }},
+			name: "returns an unreadable msb version",
+			m: &microsandboxtest.Fake{
+				VersionFn: func() (string, error) { return "", errors.New("no version in msb --version output") },
+			},
 			wantErr: "read the msb version: no version in msb --version output",
 		},
 	} {
@@ -213,7 +215,12 @@ func Test_microsandboxRunner_Run(t *testing.T) {
 		ran := stubRunImage(m)
 
 		// Act
-		err := microsandboxRunner{docker: &dockertest.Fake{}, microsandbox: m}.Run(sandbox.RunSpec{Image: "agentic-claude"}, "", t.TempDir())
+		err := microsandboxRunner{
+			docker:       &dockertest.Fake{},
+			microsandbox: m,
+		}.Run(sandbox.RunSpec{
+			Image: "agentic-claude",
+		}, "", t.TempDir())
 
 		// Assert
 		require.EqualError(t, err, "image agentic-claude not found")
@@ -226,7 +233,11 @@ func Test_microsandboxRunner_Run(t *testing.T) {
 		m := &microsandboxtest.Fake{}
 		ran := stubRunImage(m)
 		msb := microsandboxRunner{docker: &dockertest.Fake{}, microsandbox: m}
-		rs := sandbox.RunSpec{Image: "agentic-claude", ToolHome: t.TempDir(), Mounts: parseMounts(t, "", "$PWD/link:/data:ro")}
+		rs := sandbox.RunSpec{
+			Image:    "agentic-claude",
+			ToolHome: t.TempDir(),
+			Mounts:   parseMounts(t, "", "$PWD/link:/data:ro"),
+		}
 
 		// Act
 		err := msb.Run(rs, "", t.TempDir())
@@ -239,13 +250,24 @@ func Test_microsandboxRunner_Run(t *testing.T) {
 	t.Run("dind runs the dockerd image", func(t *testing.T) {
 		// Arrange
 		d := &dockertest.Fake{InspectImageFn: func(name string) (*docker.ImageInfo, error) {
-			return &docker.ImageInfo{Image: name, FullID: "sha256:same", DockerdParent: "sha256:same", CLIVersion: buildinfo.Version}, nil
+			return &docker.ImageInfo{
+				Image:         name,
+				FullID:        "sha256:same",
+				DockerdParent: "sha256:same",
+				CLIVersion:    buildinfo.Version,
+			}, nil
 		}}
 		m := &microsandboxtest.Fake{}
 		ran := stubRunImage(m)
 
 		// Act
-		err := microsandboxRunner{docker: d, microsandbox: m}.Run(sandbox.RunSpec{Image: "agentic-claude", Dind: sandbox.DindSpec{Enabled: true}}, "", t.TempDir())
+		err := microsandboxRunner{
+			docker:       d,
+			microsandbox: m,
+		}.Run(sandbox.RunSpec{
+			Image: "agentic-claude",
+			Dind:  sandbox.DindSpec{Enabled: true},
+		}, "", t.TempDir())
 
 		// Assert
 		require.NoError(t, err)
@@ -298,7 +320,13 @@ func Test_microsandboxRunner_DryRun(t *testing.T) {
 		}
 
 		// Act
-		err := microsandboxRunner{docker: d, microsandbox: m}.DryRun(sandbox.RunSpec{Image: "agentic-claude", Dind: sandbox.DindSpec{Enabled: true}}, t.TempDir())
+		err := microsandboxRunner{
+			docker:       d,
+			microsandbox: m,
+		}.DryRun(sandbox.RunSpec{
+			Image: "agentic-claude",
+			Dind:  sandbox.DindSpec{Enabled: true},
+		}, t.TempDir())
 
 		// Assert
 		require.NoError(t, err)
@@ -355,7 +383,11 @@ func Test_microsandboxRunner_ensureDockerdImage(t *testing.T) {
 	}{
 		{name: "builds a missing dockerd image from the tool image", wantBuilt: true},
 		{name: "reuses a dockerd image derived from the current tool image", dockerd: current},
-		{name: "rebuilds after the tool image changed", dockerd: &docker.ImageInfo{CLIVersion: buildinfo.Version, DockerdParent: "sha256:old"}, wantBuilt: true},
+		{
+			name:      "rebuilds after the tool image changed",
+			dockerd:   &docker.ImageInfo{CLIVersion: buildinfo.Version, DockerdParent: "sha256:old"},
+			wantBuilt: true,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
@@ -493,8 +525,16 @@ func Test_dockerdRefreshReason(t *testing.T) {
 		want    string
 	}{
 		{name: "missing", want: "image missing"},
-		{name: "built by another agentic version", dockerd: &docker.ImageInfo{CLIVersion: "v0.0.1-other", DockerdParent: "sha256:new"}, want: "built by a different agentic version"},
-		{name: "derived from another tool image", dockerd: &docker.ImageInfo{CLIVersion: buildinfo.Version, DockerdParent: "sha256:old"}, want: "tool image changed"},
+		{
+			name:    "built by another agentic version",
+			dockerd: &docker.ImageInfo{CLIVersion: "v0.0.1-other", DockerdParent: "sha256:new"},
+			want:    "built by a different agentic version",
+		},
+		{
+			name:    "derived from another tool image",
+			dockerd: &docker.ImageInfo{CLIVersion: buildinfo.Version, DockerdParent: "sha256:old"},
+			want:    "tool image changed",
+		},
 		{name: "current", dockerd: &docker.ImageInfo{CLIVersion: buildinfo.Version, DockerdParent: "sha256:new"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

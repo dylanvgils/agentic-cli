@@ -33,10 +33,20 @@ func TestBuildBaseLabel(t *testing.T) {
 		versions map[string]string
 		want     string
 	}{
-		{name: "single extra with version", extras: []string{"node"}, versions: map[string]string{"node": "24.0.0"}, want: "node@24.0.0"},
+		{
+			name:     "single extra with version",
+			extras:   []string{"node"},
+			versions: map[string]string{"node": "24.0.0"},
+			want:     "node@24.0.0",
+		},
 		{name: "single extra version missing", extras: []string{"node"}, want: "node"},
 		{name: "no extras returns empty string"},
-		{name: "multiple extras with versions", extras: []string{"java", "python"}, versions: map[string]string{"java": "21.0.1", "python": ""}, want: "java@21.0.1,python"},
+		{
+			name:     "multiple extras with versions",
+			extras:   []string{"java", "python"},
+			versions: map[string]string{"java": "21.0.1", "python": ""},
+			want:     "java@21.0.1,python",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
@@ -54,9 +64,20 @@ func TestBuildVersionArgsLabel(t *testing.T) {
 		overrides map[string]string
 		want      string
 	}{
-		{name: "uses overrides when given", overrides: map[string]string{"node": "22", "java": "17"}, want: "node@22,java@17"},
-		{name: "falls back to embedded defaults", want: "node@" + tools.DefaultVersions.Node + ",java@" + tools.DefaultVersions.Java},
-		{name: "mixes overrides and defaults", overrides: map[string]string{"java": "17"}, want: "node@" + tools.DefaultVersions.Node + ",java@17"},
+		{
+			name:      "uses overrides when given",
+			overrides: map[string]string{"node": "22", "java": "17"},
+			want:      "node@22,java@17",
+		},
+		{
+			name: "falls back to embedded defaults",
+			want: "node@" + tools.DefaultVersions.Node + ",java@" + tools.DefaultVersions.Java,
+		},
+		{
+			name:      "mixes overrides and defaults",
+			overrides: map[string]string{"java": "17"},
+			want:      "node@" + tools.DefaultVersions.Node + ",java@17",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
@@ -74,7 +95,11 @@ func TestRecoverVersionArgs(t *testing.T) {
 		label string
 		want  map[string]string
 	}{
-		{name: "parses layer name and version pairs", label: "node@24,java@17", want: map[string]string{"node": "24", "java": "17"}},
+		{
+			name:  "parses layer name and version pairs",
+			label: "node@24,java@17",
+			want:  map[string]string{"node": "24", "java": "17"},
+		},
 		{name: "skips entries without a version", label: "node@24,java", want: map[string]string{"node": "24"}},
 		{name: "empty string returns empty map", want: map[string]string{}},
 	} {
@@ -114,7 +139,11 @@ func Test_recoverExtras(t *testing.T) {
 		label string
 		want  []string
 	}{
-		{name: "strips versions from entries", label: "node@24.0.0,java@21.0.1,python@3.11", want: []string{"node", "java", "python"}},
+		{
+			name:  "strips versions from entries",
+			label: "node@24.0.0,java@21.0.1,python@3.11",
+			want:  []string{"node", "java", "python"},
+		},
 		{name: "node only", label: "node@24.0.0", want: []string{"node"}},
 		{name: "empty string returns nil"},
 	} {
@@ -136,8 +165,18 @@ func TestRecoveredBaseOverride(t *testing.T) {
 		want []string
 	}{
 		{name: "recovers from label when override is empty", base: "node@24,java@21", want: []string{"node", "java"}},
-		{name: "explicit override wins over label", base: "node@24", opts: tools.BuildOptions{BaseOverride: []string{"go"}}, want: []string{"go"}},
-		{name: "exact mode skips recovery even when empty", base: "node@24", opts: tools.BuildOptions{BaseOverride: []string{}, BaseExact: true}, want: []string{}},
+		{
+			name: "explicit override wins over label",
+			base: "node@24",
+			opts: tools.BuildOptions{BaseOverride: []string{"go"}},
+			want: []string{"go"},
+		},
+		{
+			name: "exact mode skips recovery even when empty",
+			base: "node@24",
+			opts: tools.BuildOptions{BaseOverride: []string{}, BaseExact: true},
+			want: []string{},
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
@@ -157,13 +196,23 @@ func TestRecoveredAptPackages(t *testing.T) {
 		wantMerged    []string
 		wantRecovered []string
 	}{
-		{name: "recovers from label and merges with opts", apt: "make,gcc", wantMerged: []string{"make", "gcc", "cmake"}, wantRecovered: []string{"make", "gcc"}},
+		{
+			name:          "recovers from label and merges with opts",
+			apt:           "make,gcc",
+			wantMerged:    []string{"make", "gcc", "cmake"},
+			wantRecovered: []string{"make", "gcc"},
+		},
 		{name: "no label to recover from", wantMerged: []string{"cmake"}},
 		{name: "exact mode skips recovery", apt: "make", exact: true, wantMerged: []string{"cmake"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			merged, recovered := RecoveredAptPackages(&ImageInfo{Apt: tc.apt}, tools.BuildOptions{AptPackages: []string{"cmake"}, AptExact: tc.exact})
+			merged, recovered := RecoveredAptPackages(&ImageInfo{
+				Apt: tc.apt,
+			}, tools.BuildOptions{
+				AptPackages: []string{"cmake"},
+				AptExact:    tc.exact,
+			})
 
 			// Assert
 			assert.Equal(t, tc.wantMerged, merged)

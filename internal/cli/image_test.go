@@ -118,7 +118,11 @@ func Test_writeImageTable(t *testing.T) {
 		namespace string
 		want      string
 	}{
-		{name: "empty names the namespace", namespace: "agentic", want: "agentic: no images found in namespace \"agentic\"\n"},
+		{
+			name:      "empty names the namespace",
+			namespace: "agentic",
+			want:      "agentic: no images found in namespace \"agentic\"\n",
+		},
 		{name: "empty in every namespace says so", want: "agentic: no images found\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

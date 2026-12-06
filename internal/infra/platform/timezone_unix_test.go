@@ -14,7 +14,11 @@ func Test_parseLocaltimeSymlink(t *testing.T) {
 		target string
 		want   string
 	}{
-		{name: "extracts zone name after zoneinfo segment", target: "/usr/share/zoneinfo/America/New_York", want: "America/New_York"},
+		{
+			name:   "extracts zone name after zoneinfo segment",
+			target: "/usr/share/zoneinfo/America/New_York",
+			want:   "America/New_York",
+		},
 		{name: "no zoneinfo segment returns empty", target: "/some/other/path"},
 		{name: "empty input returns empty"},
 	} {
@@ -34,7 +38,11 @@ func Test_parseLocaltimePosixFooter(t *testing.T) {
 		data string
 		want string
 	}{
-		{name: "extracts POSIX TZ string from TZif footer", data: "TZif2\x00...binary header and body...\nCET-1CEST,M3.5.0,M10.5.0/3\n", want: "CET-1CEST,M3.5.0,M10.5.0/3"},
+		{
+			name: "extracts POSIX TZ string from TZif footer",
+			data: "TZif2\x00...binary header and body...\nCET-1CEST,M3.5.0,M10.5.0/3\n",
+			want: "CET-1CEST,M3.5.0,M10.5.0/3",
+		},
 		{name: "no trailing newline returns empty", data: "TZif2\x00...binary header and body..."},
 		{name: "single newline returns empty", data: "no footer delimiter here\n"},
 		{name: "empty input returns empty"},

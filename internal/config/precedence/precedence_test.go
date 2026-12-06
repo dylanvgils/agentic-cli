@@ -40,8 +40,17 @@ func TestRegistry(t *testing.T) {
 		config string
 		want   string
 	}{
-		{name: "flag takes priority over config", flag: "flag.example.com", config: `{"registry":"config.example.com"}`, want: "flag.example.com"},
-		{name: "falls back to agentic.json when flag not set", config: `{"registry":"config.example.com"}`, want: "config.example.com"},
+		{
+			name:   "flag takes priority over config",
+			flag:   "flag.example.com",
+			config: `{"registry":"config.example.com"}`,
+			want:   "flag.example.com",
+		},
+		{
+			name:   "falls back to agentic.json when flag not set",
+			config: `{"registry":"config.example.com"}`,
+			want:   "config.example.com",
+		},
 		{name: "empty when neither set"},
 		{name: "empty when agentic.json is invalid", config: "invalid json"},
 	} {

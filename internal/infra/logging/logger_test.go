@@ -17,20 +17,40 @@ func TestLogger_messages(t *testing.T) {
 		want   string
 	}{
 		{method: "Step", write: func(l *Logger) { l.Step("building image") }, want: "=> building image\n"},
-		{method: "Stepf", write: func(l *Logger) { l.Stepf("building %s image", "claude") }, want: "=> building claude image\n"},
-		{method: "StepNote", write: func(l *Logger) { l.StepNote("run.mounts", "what it does") }, want: "=> run.mounts - what it does\n"},
+		{
+			method: "Stepf",
+			write:  func(l *Logger) { l.Stepf("building %s image", "claude") },
+			want:   "=> building claude image\n",
+		},
+		{
+			method: "StepNote",
+			write:  func(l *Logger) { l.StepNote("run.mounts", "what it does") },
+			want:   "=> run.mounts - what it does\n",
+		},
 		{method: "Detail", write: func(l *Logger) { l.Detail("base: java") }, want: "   base: java\n"},
 		{method: "Detailf", write: func(l *Logger) { l.Detailf("version: %s", "1.0.0") }, want: "   version: 1.0.0\n"},
 		{method: "Dimmed", write: func(l *Logger) { l.Dimmed("what it does") }, want: "   what it does\n"},
 		{method: "Added", write: func(l *Logger) { l.Added("+ host") }, want: "   + host\n"},
 		{method: "Removed", write: func(l *Logger) { l.Removed("- host") }, want: "   - host\n"},
 		{method: "Info", write: func(l *Logger) { l.Info("starting proxy...") }, want: "agentic: starting proxy...\n"},
-		{method: "Infof", write: func(l *Logger) { l.Infof("starting %s...", "proxy") }, want: "agentic: starting proxy...\n"},
+		{
+			method: "Infof",
+			write:  func(l *Logger) { l.Infof("starting %s...", "proxy") },
+			want:   "agentic: starting proxy...\n",
+		},
 		{method: "Error", write: func(l *Logger) { l.Error("no docker") }, want: "agentic: error: no docker\n"},
 		{method: "Warn", write: func(l *Logger) { l.Warn("could not sweep") }, want: "agentic: warning: could not sweep\n"},
-		{method: "Warnf", write: func(l *Logger) { l.Warnf("could not %s", "sweep") }, want: "agentic: warning: could not sweep\n"},
+		{
+			method: "Warnf",
+			write:  func(l *Logger) { l.Warnf("could not %s", "sweep") },
+			want:   "agentic: warning: could not sweep\n",
+		},
 		{method: "Prompt", write: func(l *Logger) { l.Prompt("update now? [y/N] ") }, want: "agentic: update now? [y/N] "},
-		{method: "Promptf", write: func(l *Logger) { l.Promptf("update %s? [y/N] ", "now") }, want: "agentic: update now? [y/N] "},
+		{
+			method: "Promptf",
+			write:  func(l *Logger) { l.Promptf("update %s? [y/N] ", "now") },
+			want:   "agentic: update now? [y/N] ",
+		},
 	} {
 		t.Run(tc.method, func(t *testing.T) {
 			// Arrange
@@ -52,8 +72,16 @@ func TestLogger_color(t *testing.T) {
 		write  func(*Logger)
 		want   string
 	}{
-		{method: "Infof", write: func(l *Logger) { l.Infof("starting %s...", "proxy") }, want: "\x1b[2magentic: \x1b[0mstarting proxy...\n"},
-		{method: "StepNote", write: func(l *Logger) { l.StepNote("run.mounts", "what it does") }, want: "=> run.mounts\x1b[2m - what it does\x1b[0m\n"},
+		{
+			method: "Infof",
+			write:  func(l *Logger) { l.Infof("starting %s...", "proxy") },
+			want:   "\x1b[2magentic: \x1b[0mstarting proxy...\n",
+		},
+		{
+			method: "StepNote",
+			write:  func(l *Logger) { l.StepNote("run.mounts", "what it does") },
+			want:   "=> run.mounts\x1b[2m - what it does\x1b[0m\n",
+		},
 		{method: "Dimmed", write: func(l *Logger) { l.Dimmed("what it does") }, want: "   \x1b[2mwhat it does\x1b[0m\n"},
 		{method: "Added", write: func(l *Logger) { l.Added("+ host") }, want: "   \x1b[32m+ host\x1b[0m\n"},
 		{method: "Removed", write: func(l *Logger) { l.Removed("- host") }, want: "   \x1b[31m- host\x1b[0m\n"},

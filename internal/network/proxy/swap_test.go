@@ -146,10 +146,13 @@ func Test_substituteValue(t *testing.T) {
 	placeholder := testPlaceholder
 	basic := func(s string) string { return base64.StdEncoding.EncodeToString([]byte(s)) }
 	cases := map[string]struct{ value, want string }{
-		"bare value":                           {placeholder, "test-secret"},
-		"bearer token":                         {"Bearer " + placeholder, "Bearer test-secret"},
-		"every occurrence":                     {placeholder + "," + placeholder, "test-secret,test-secret"},
-		"basic credential is decoded":          {"Basic " + basic("x-access-token:"+placeholder), "Basic " + basic("x-access-token:test-secret")},
+		"bare value":       {placeholder, "test-secret"},
+		"bearer token":     {"Bearer " + placeholder, "Bearer test-secret"},
+		"every occurrence": {placeholder + "," + placeholder, "test-secret,test-secret"},
+		"basic credential is decoded": {
+			"Basic " + basic("x-access-token:"+placeholder),
+			"Basic " + basic("x-access-token:test-secret"),
+		},
 		"basic scheme in any case":             {"basic " + basic("user:"+placeholder), "basic " + basic("user:test-secret")},
 		"basic credential without placeholder": {"Basic " + basic("user:pass"), "Basic " + basic("user:pass")},
 		"basic with a plain-text placeholder":  {"Basic " + placeholder, "Basic test-secret"},

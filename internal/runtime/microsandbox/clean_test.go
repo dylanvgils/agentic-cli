@@ -61,7 +61,11 @@ func TestCleanImage(t *testing.T) {
 
 func Test_repoRefs(t *testing.T) {
 	// Act
-	matching, tags := repoRefs([]string{"agentic-claude:abc123", "agentic-codex:abc123", "docker.io/library/agentic-claude"}, "agentic-claude")
+	matching, tags := repoRefs([]string{
+		"agentic-claude:abc123",
+		"agentic-codex:abc123",
+		"docker.io/library/agentic-claude",
+	}, "agentic-claude")
 
 	// Assert
 	assert.Equal(t, []string{"agentic-claude:abc123", "docker.io/library/agentic-claude"}, matching)

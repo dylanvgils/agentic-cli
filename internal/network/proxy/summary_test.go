@@ -88,7 +88,9 @@ func TestReadSummary(t *testing.T) {
 		summary := ReadSummary(path)
 
 		// Assert
-		assert.Equal(t, []string{"down.example.test"}, summary.Denied.Hosts, "a denied host whose upstream failed in monitor mode still counts")
+		assert.Equal(t, []string{
+			"down.example.test",
+		}, summary.Denied.Hosts, "a denied host whose upstream failed in monitor mode still counts")
 		assert.Equal(t, []string{"raw.example.test/other"}, summary.Paths.Hosts)
 		assert.Equal(t, []string{"local.example.test"}, summary.Refused.Hosts)
 		assert.Equal(t, []string{"cdn.example.test"}, summary.Mismatched.Hosts)

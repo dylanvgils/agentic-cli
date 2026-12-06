@@ -138,7 +138,9 @@ func TestExec_records(t *testing.T) {
 	t.Cleanup(func() { log.Close() }) //nolint:errcheck
 
 	// Act
-	err := testExec(log).Attached(&strings.Builder{}, []string{"EXAMPLE_TOKEN=test-secret"}, "run", "--env=API_KEY=test-secret", "img")
+	err := testExec(log).Attached(&strings.Builder{}, []string{
+		"EXAMPLE_TOKEN=test-secret",
+	}, "run", "--env=API_KEY=test-secret", "img")
 
 	// Assert
 	require.Error(t, err)

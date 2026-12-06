@@ -91,7 +91,9 @@ func TestService_Apply(t *testing.T) {
 		m := &microsandboxtest.Fake{}
 		ran := stubRunImage(m)
 		w := &fakeWatchdog{}
-		svc := New(&dockertest.Fake{InspectImageFn: inspectImageID()}, m, &fakeToolUpdates{}, &fakeSidecarImages{}, w, &fakeCommandLog{}, nil)
+		svc := New(&dockertest.Fake{
+			InspectImageFn: inspectImageID(),
+		}, m, &fakeToolUpdates{}, &fakeSidecarImages{}, w, &fakeCommandLog{}, nil)
 		c := newTestRunConfig(t)
 		c.Runtime.Name = sandbox.RuntimeMicrosandbox
 		c.Egress.Mode = sandbox.EgressMonitor
@@ -205,7 +207,11 @@ func Test_Service_runner(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		assert.Equal(t, microsandboxRunner{docker: svc.docker, microsandbox: svc.microsandbox, sidecarImages: svc.sidecarImages}, r)
+		assert.Equal(t, microsandboxRunner{
+			docker:        svc.docker,
+			microsandbox:  svc.microsandbox,
+			sidecarImages: svc.sidecarImages,
+		}, r)
 	})
 
 	t.Run("microsandbox with the agentic backend gets the agentic-proxy runner", func(t *testing.T) {
@@ -214,7 +220,12 @@ func Test_Service_runner(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		assert.Equal(t, microsandboxRunner{docker: svc.docker, microsandbox: svc.microsandbox, sidecarImages: svc.sidecarImages, agenticProxy: true}, r)
+		assert.Equal(t, microsandboxRunner{
+			docker:        svc.docker,
+			microsandbox:  svc.microsandbox,
+			sidecarImages: svc.sidecarImages,
+			agenticProxy:  true,
+		}, r)
 	})
 
 	t.Run("every parseable runtime has a runner", func(t *testing.T) {
@@ -275,9 +286,11 @@ func Test_Service_checkRuntime(t *testing.T) {
 		req.Flags.Runtime = sandbox.RuntimeMicrosandbox
 		req.Flags.Proxy.ProxyFlag = true
 		req.Flags.Proxy.Integrations = []string{"maven"}
+		svc := newTestService(&dockertest.Fake{}, &microsandboxtest.Fake{})
+		choice := chooseRuntime(req.Flags, req.Project.Config)
 
 		// Act
-		_, err := newTestService(&dockertest.Fake{}, &microsandboxtest.Fake{}).checkRuntime(req, chooseRuntime(req.Flags, req.Project.Config))
+		_, err := svc.checkRuntime(req, choice)
 
 		// Assert
 		require.NoError(t, err)

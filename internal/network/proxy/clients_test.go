@@ -129,7 +129,11 @@ func Test_requireToken(t *testing.T) {
 		header string
 	}{
 		{name: "matching token is served without the header", method: http.MethodGet, header: "Proxy-Authorization"},
-		{name: "matching token in a CONNECT's Authorization is served without it", method: http.MethodConnect, header: "Authorization"},
+		{
+			name:   "matching token in a CONNECT's Authorization is served without it",
+			method: http.MethodConnect,
+			header: "Authorization",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
@@ -157,7 +161,11 @@ func Test_requireToken(t *testing.T) {
 		{name: "missing header", method: http.MethodConnect},
 		{name: "wrong token", method: http.MethodConnect, proxyAuth: basicAuth(AuthUser, "other-secret")},
 		{name: "wrong user", method: http.MethodConnect, proxyAuth: basicAuth("someone", "test-secret")},
-		{name: "token in a plain request's Authorization", method: http.MethodGet, authorization: basicAuth(AuthUser, "test-secret")},
+		{
+			name:          "token in a plain request's Authorization",
+			method:        http.MethodGet,
+			authorization: basicAuth(AuthUser, "test-secret"),
+		},
 		{
 			name:          "wrong Proxy-Authorization beside a matching Authorization",
 			method:        http.MethodConnect,

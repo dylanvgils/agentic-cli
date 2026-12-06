@@ -36,7 +36,9 @@ func TestService_Resolve(t *testing.T) {
 		t.Setenv("TMPDIR", t.TempDir())
 		req := newResolveRequest(t)
 		w := &fakeWatchdog{}
-		svc := New(&dockertest.Fake{InspectImageFn: built}, nil, &fakeToolUpdates{}, &fakeSidecarImages{}, w, &fakeCommandLog{}, nil)
+		svc := New(&dockertest.Fake{
+			InspectImageFn: built,
+		}, nil, &fakeToolUpdates{}, &fakeSidecarImages{}, w, &fakeCommandLog{}, nil)
 
 		// Act
 		_, err := svc.Resolve(req, &fakePrompter{})
@@ -169,7 +171,13 @@ func TestService_Resolve(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		assert.Equal(t, ToolUpdate{Home: req.Flags.ToolHome, RC: req.Project.Config, Layers: req.Project.Layers, Tool: "claude", Image: "agentic-claude"}, got)
+		assert.Equal(t, ToolUpdate{
+			Home:   req.Flags.ToolHome,
+			RC:     req.Project.Config,
+			Layers: req.Project.Layers,
+			Tool:   "claude",
+			Image:  "agentic-claude",
+		}, got)
 		assert.Equal(t, []string{"claude"}, p.updatesOffered)
 	})
 
@@ -421,7 +429,9 @@ func Test_Service_resolveRun(t *testing.T) {
 	t.Run("a proxy conflict is an error", func(t *testing.T) {
 		// Arrange
 		rc := &agenticrc.Config{}
-		rc.Run.Proxy.Credentials = []agenticrc.Credential{{Hosts: []string{"api.example.test"}, Header: "X-Api-Key", Secret: "/example.test/key"}}
+		rc.Run.Proxy.Credentials = []agenticrc.Credential{
+			{Hosts: []string{"api.example.test"}, Header: "X-Api-Key", Secret: "/example.test/key"},
+		}
 		req := Request{
 			Target: target,
 			Tool:   tools.Configs["claude"],
@@ -497,7 +507,9 @@ func Test_Service_resolveRun(t *testing.T) {
 	t.Run("credentials leave the proxy off when the runtime injects them", func(t *testing.T) {
 		// Arrange
 		rc := &agenticrc.Config{}
-		rc.Run.Proxy.Credentials = []agenticrc.Credential{{Hosts: []string{"api.example.test"}, Header: "X-Api-Key", Secret: "/example.test/key"}}
+		rc.Run.Proxy.Credentials = []agenticrc.Credential{
+			{Hosts: []string{"api.example.test"}, Header: "X-Api-Key", Secret: "/example.test/key"},
+		}
 
 		// Act
 		c, err := resolveWith(t, newSvc(noDaemonCaps), Request{Target: target, Tool: tools.Configs["claude"]}, rc)

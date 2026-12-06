@@ -88,7 +88,11 @@ func TestParseAquaConfig(t *testing.T) {
 	result := ParseAquaConfig(updated)
 
 	// Assert
-	assert.Equal(t, map[string]string{"example/tool": "v1.0.0", "example/other": "2.0.0", "example/third": "v3.0.0"}, result)
+	assert.Equal(t, map[string]string{
+		"example/tool":  "v1.0.0",
+		"example/other": "2.0.0",
+		"example/third": "v3.0.0",
+	}, result)
 }
 
 func TestParseAquaUpdate(t *testing.T) {
@@ -135,7 +139,12 @@ func TestParseAquaGenerate(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		assert.Equal(t, []AquaPackage{
-			{Name: "cli/cli", Version: "v2.2.0", Description: "GitHub's official command line tool: gh", Link: "https://github.com/cli/cli"},
+			{
+				Name:        "cli/cli",
+				Version:     "v2.2.0",
+				Description: "GitHub's official command line tool: gh",
+				Link:        "https://github.com/cli/cli",
+			},
 			{Name: "example/tool"},
 			{Name: "example/unknown"},
 		}, result)

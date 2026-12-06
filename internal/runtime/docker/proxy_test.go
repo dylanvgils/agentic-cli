@@ -74,7 +74,9 @@ func TestClient_createProxy(t *testing.T) {
 	t.Run("creates a hardened sidecar on the run network without starting it", func(t *testing.T) {
 		// Arrange
 		get := stubProxyDocker(t, client, "true")
-		rs := newProxyRun(t, sandbox.RunSpec{Egress: sandbox.EgressPolicy{Rules: []sandbox.AllowRule{{Host: "api.anthropic.com"}}}})
+		rs := newProxyRun(t, sandbox.RunSpec{
+			Egress: sandbox.EgressPolicy{Rules: []sandbox.AllowRule{{Host: "api.anthropic.com"}}},
+		})
 		rs.container = "agentic-claude-abc"
 
 		// Act
@@ -235,7 +237,9 @@ func TestNewProxyHandle(t *testing.T) {
 
 	t.Run("refuses a spec without a host user", func(t *testing.T) {
 		// Act
-		_, err := client.newProxyHandle(toolRun{RunSpec: sandbox.RunSpec{Egress: sandbox.EgressPolicy{Mode: sandbox.EgressEnforce}}})
+		_, err := client.newProxyHandle(toolRun{
+			RunSpec: sandbox.RunSpec{Egress: sandbox.EgressPolicy{Mode: sandbox.EgressEnforce}},
+		})
 
 		// Assert
 		assert.ErrorIs(t, err, errNoHostUser)
@@ -269,7 +273,9 @@ func TestNewProxyHandle(t *testing.T) {
 
 	t.Run("points the integrations at the sidecar", func(t *testing.T) {
 		// Arrange
-		rs := toolRun{RunSpec: sandbox.RunSpec{User: &testUser, Egress: sandbox.EgressPolicy{Integrations: []string{"maven"}}}}
+		rs := toolRun{
+			RunSpec: sandbox.RunSpec{User: &testUser, Egress: sandbox.EgressPolicy{Integrations: []string{"maven"}}},
+		}
 
 		// Act
 		handle, err := client.newProxyHandle(rs)
@@ -519,7 +525,14 @@ func Test_proxyHandle_checkStarted(t *testing.T) {
 	client := newTestClient()
 
 	stubTiming(t, client, func(tm *timing) { tm.proxyReadyTimeout = 0 })
-	creds := []proxy.Credential{{Hosts: []string{"api.example.test"}, Headers: []string{"X-Api-Key"}, Placeholder: "agentic-0123456789abcdef", Secret: "test-secret"}}
+	creds := []proxy.Credential{
+		{
+			Hosts:       []string{"api.example.test"},
+			Headers:     []string{"X-Api-Key"},
+			Placeholder: "agentic-0123456789abcdef",
+			Secret:      "test-secret",
+		},
+	}
 
 	t.Run("ready proxy passes without waiting for the timeout", func(t *testing.T) {
 		// Arrange

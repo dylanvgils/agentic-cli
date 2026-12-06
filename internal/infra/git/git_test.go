@@ -52,7 +52,9 @@ func TestClient_Clone(t *testing.T) {
 		calls := get()
 		require.Len(t, calls, 1)
 		assert.Empty(t, calls[0].dir)
-		assert.Equal(t, append(slices.Clone(remoteProtocols), "clone", "--", "git@example.com:acme/marketplace.git", "/tmp/acme"), calls[0].args)
+		want := slices.Clone(remoteProtocols)
+		want = append(want, "clone", "--", "git@example.com:acme/marketplace.git", "/tmp/acme")
+		assert.Equal(t, want, calls[0].args)
 	})
 
 	t.Run("refuses a local path", func(t *testing.T) {

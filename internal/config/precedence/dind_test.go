@@ -58,7 +58,9 @@ func TestDindResourceLimitsFor(t *testing.T) {
 
 	t.Run("flag wins over rc, which wins over the tool's", func(t *testing.T) {
 		// Arrange
-		rc := &agenticrc.Config{Run: agenticrc.Run{Dind: agenticrc.Dind{Limits: agenticrc.Limits{PidsLimit: "2048", Memory: "8g"}}}}
+		rc := &agenticrc.Config{
+			Run: agenticrc.Run{Dind: agenticrc.Dind{Limits: agenticrc.Limits{PidsLimit: "2048", Memory: "8g"}}},
+		}
 
 		// Act
 		result := DindResourceLimitsFor(sandbox.ResourceLimits{Memory: "16g"}, rc, tool)

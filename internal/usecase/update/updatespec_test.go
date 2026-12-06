@@ -135,8 +135,11 @@ func TestService_Resolve(t *testing.T) {
 
 func Test_resolveTool(t *testing.T) {
 	t.Run("unbuilt tool is included", func(t *testing.T) {
+		// Arrange
+		svc := newTestService(t, &dockertest.Fake{}, &fakeUpstream{})
+
 		// Act
-		target, err := newTestService(t, &dockertest.Fake{}, &fakeUpstream{}).resolveTool("claude", "agentic", tools.BuildOptions{}, true)
+		target, err := svc.resolveTool("claude", "agentic", tools.BuildOptions{}, true)
 
 		// Assert
 		require.NoError(t, err)
@@ -149,7 +152,9 @@ func Test_resolveTool(t *testing.T) {
 		d := &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(&docker.ImageInfo{Apt: "make", Pulled: fresh}, nil)}
 
 		// Act
-		target, err := newTestService(t, d, &fakeUpstream{}).resolveTool("claude", "agentic", tools.BuildOptions{Pull: true}, false)
+		target, err := newTestService(t, d, &fakeUpstream{}).resolveTool("claude", "agentic", tools.BuildOptions{
+			Pull: true,
+		}, false)
 
 		// Assert
 		require.NoError(t, err)
@@ -169,8 +174,11 @@ func Test_resolveTool(t *testing.T) {
 	})
 
 	t.Run("unknown tool returns an error", func(t *testing.T) {
+		// Arrange
+		svc := newTestService(t, &dockertest.Fake{}, &fakeUpstream{})
+
 		// Act
-		_, err := newTestService(t, &dockertest.Fake{}, &fakeUpstream{}).resolveTool("nonexistent", "agentic", tools.BuildOptions{}, true)
+		_, err := svc.resolveTool("nonexistent", "agentic", tools.BuildOptions{}, true)
 
 		// Assert
 		assert.ErrorContains(t, err, "unknown tool")
@@ -204,10 +212,19 @@ func Test_resolveAll(t *testing.T) {
 		d := &dockertest.Fake{ListAllImagesFn: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
 			return []*docker.ImageInfo{
 				{Image: "agentic-claude", Namespace: "agentic", Tool: "claude", Apt: "make,gcc"},
-				{Image: "work-claude", Namespace: "work", Tool: "claude", Apt: "cmake", CustomInstalls: "helm", CustomInstallsHash: helmHash},
+				{
+					Image:              "work-claude",
+					Namespace:          "work",
+					Tool:               "claude",
+					Apt:                "cmake",
+					CustomInstalls:     "helm",
+					CustomInstallsHash: helmHash,
+				},
 			}, nil
 		}}
-		opts := tools.BuildOptions{CustomInstalls: []agenticrc.CustomInstall{{Name: "golangci-lint", Run: []string{"echo lint"}}}}
+		opts := tools.BuildOptions{
+			CustomInstalls: []agenticrc.CustomInstall{{Name: "golangci-lint", Run: []string{"echo lint"}}},
+		}
 
 		// Act
 		targets, err := New(d, &fakeUpstream{}, home).resolveAll("", opts, true)
@@ -324,10 +341,11 @@ func Test_Service_apply(t *testing.T) {
 		t.Run("reports "+tc.name, func(t *testing.T) {
 			// Arrange
 			d := &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(tc.info, nil)}
+			svc := newTestService(t, d, &tc.upstream)
 
 			// Act
 			var err error
-			out := iostreamstest.CaptureErr(t, func() { err = newTestService(t, d, &tc.upstream).apply("claude", "agentic-claude", tc.opts) })
+			out := iostreamstest.CaptureErr(t, func() { err = svc.apply("claude", "agentic-claude", tc.opts) })
 
 			// Assert
 			require.NoError(t, err)
@@ -403,14 +421,21 @@ func Test_Service_apply(t *testing.T) {
 }
 
 func Test_Service_applyRecovered(t *testing.T) {
-	rc := &agenticrc.Config{Build: agenticrc.Build{CustomInstalls: []agenticrc.CustomInstall{{Name: "helm", Run: []string{"true"}}}}}
+	rc := &agenticrc.Config{
+		Build: agenticrc.Build{CustomInstalls: []agenticrc.CustomInstall{{Name: "helm", Run: []string{"true"}}}},
+	}
 	project := agenticrc.Project{Config: rc}
 
 	t.Run("custom installs come from the built image, not rc", func(t *testing.T) {
 		// Arrange
 		home := t.TempDir()
 		lintHash := storeCustomInstalls(t, home, agenticrc.CustomInstall{Name: "golangci-lint", Run: []string{"echo lint"}})
-		d := &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(&docker.ImageInfo{CustomInstalls: "golangci-lint", CustomInstallsHash: lintHash}, nil)}
+		d := &dockertest.Fake{
+			InspectImageFn: dockertest.InspectReturns(&docker.ImageInfo{
+				CustomInstalls:     "golangci-lint",
+				CustomInstallsHash: lintHash,
+			}, nil),
+		}
 		built := stubBuilds(d, nil)
 
 		// Act
@@ -422,18 +447,21 @@ func Test_Service_applyRecovered(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		require.Len(t, built.opts, 1)
-		assert.Equal(t, []agenticrc.CustomInstall{{Name: "golangci-lint", Run: []string{"echo lint"}}}, built.opts[0].CustomInstalls)
+		assert.Equal(t, []agenticrc.CustomInstall{
+			{Name: "golangci-lint", Run: []string{"echo lint"}},
+		}, built.opts[0].CustomInstalls)
 	})
 
 	t.Run("missing image builds with the rc's custom installs", func(t *testing.T) {
 		// Arrange
 		d := &dockertest.Fake{}
 		built := stubBuilds(d, nil)
+		svc := newTestService(t, d, &fakeUpstream{})
 
 		// Act
 		var err error
 		iostreamstest.CaptureErr(t, func() {
-			err = newTestService(t, d, &fakeUpstream{}).applyRecovered("claude", "agentic-claude", project, &agentichometest.Approver{})
+			err = svc.applyRecovered("claude", "agentic-claude", project, &agentichometest.Approver{})
 		})
 
 		// Assert
@@ -446,11 +474,12 @@ func Test_Service_applyRecovered(t *testing.T) {
 		// Arrange
 		d := &dockertest.Fake{}
 		stubBuilds(d, errors.New("build failed"))
+		svc := newTestService(t, d, &fakeUpstream{})
 
 		// Act
 		var err error
 		iostreamstest.CaptureErr(t, func() {
-			err = newTestService(t, d, &fakeUpstream{}).applyRecovered("claude", "agentic-claude", project, &agentichometest.Approver{})
+			err = svc.applyRecovered("claude", "agentic-claude", project, &agentichometest.Approver{})
 		})
 
 		// Assert
@@ -463,9 +492,10 @@ func Test_Service_applyRecovered(t *testing.T) {
 		built := stubBuilds(d, nil)
 		layer := agentichometest.CustomInstallLayer(t)
 		refused := agenticrc.Project{Layers: []agenticrc.Layer{layer}, Config: layer.Config}
+		svc := newTestService(t, d, &fakeUpstream{})
 
 		// Act
-		err := newTestService(t, d, &fakeUpstream{}).applyRecovered("claude", "agentic-claude", refused, agentichometest.Refusing())
+		err := svc.applyRecovered("claude", "agentic-claude", refused, agentichometest.Refusing())
 
 		// Assert
 		require.EqualError(t, err, "settings not approved")
@@ -478,9 +508,11 @@ func Test_rebuild(t *testing.T) {
 		// Arrange
 		home := t.TempDir()
 		installs := []agenticrc.CustomInstall{{Name: "helm", Run: []string{"echo helm"}}}
+		svc := New(&dockertest.Fake{}, &fakeUpstream{}, home)
+		opts := tools.BuildOptions{CustomInstalls: installs}
 
 		// Act
-		err := New(&dockertest.Fake{}, &fakeUpstream{}, home).rebuild("claude", "agentic-claude", nil, false, tools.BuildOptions{CustomInstalls: installs})
+		err := svc.rebuild("claude", "agentic-claude", nil, false, opts)
 
 		// Assert
 		require.NoError(t, err)
@@ -517,8 +549,17 @@ func Test_rebuild(t *testing.T) {
 		wantVerify bool
 	}{
 		{name: "skips apt verification without user packages", info: &docker.ImageInfo{Apt: "make"}},
-		{name: "skips apt verification when the image has every user package", info: &docker.ImageInfo{Apt: "make,gcc"}, userApt: []string{"make"}},
-		{name: "verifies apt when a user package is new to the image", info: &docker.ImageInfo{Apt: "make"}, userApt: []string{"gcc"}, wantVerify: true},
+		{
+			name:    "skips apt verification when the image has every user package",
+			info:    &docker.ImageInfo{Apt: "make,gcc"},
+			userApt: []string{"make"},
+		},
+		{
+			name:       "verifies apt when a user package is new to the image",
+			info:       &docker.ImageInfo{Apt: "make"},
+			userApt:    []string{"gcc"},
+			wantVerify: true,
+		},
 		{name: "verifies apt for a user package on an unbuilt image", userApt: []string{"gcc"}, wantVerify: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -527,7 +568,9 @@ func Test_rebuild(t *testing.T) {
 			built := stubBuilds(d, nil)
 
 			// Act
-			err := newTestService(t, d, &fakeUpstream{}).rebuild("claude", "agentic-claude", tc.info, false, tools.BuildOptions{AptPackages: tc.userApt})
+			err := newTestService(t, d, &fakeUpstream{}).rebuild("claude", "agentic-claude", tc.info, false, tools.BuildOptions{
+				AptPackages: tc.userApt,
+			})
 
 			// Assert
 			require.NoError(t, err)
@@ -631,7 +674,12 @@ func Test_recoverCustomInstalls(t *testing.T) {
 		hash := storeCustomInstalls(t, home, agenticrc.CustomInstall{Name: "helm", Run: []string{"echo helm"}})
 
 		// Act
-		installs := recoverCustomInstalls(home, &docker.ImageInfo{CustomInstalls: "helm", CustomInstallsHash: hash}, []agenticrc.CustomInstall{configHelm})
+		installs := recoverCustomInstalls(home, &docker.ImageInfo{
+			CustomInstalls:     "helm",
+			CustomInstallsHash: hash,
+		}, []agenticrc.CustomInstall{
+			configHelm,
+		})
 
 		// Assert
 		assert.Equal(t, []agenticrc.CustomInstall{{Name: "helm", Run: []string{"echo helm"}}}, installs)
@@ -647,7 +695,11 @@ func Test_recoverCustomInstalls(t *testing.T) {
 
 	t.Run("unstored installs are looked up by name in config", func(t *testing.T) {
 		// Arrange
-		info := &docker.ImageInfo{Image: "agentic-claude", CustomInstalls: "helm", CustomInstallsHash: agentichome.CustomInstallsHash([]agenticrc.CustomInstall{configHelm})}
+		info := &docker.ImageInfo{
+			Image:              "agentic-claude",
+			CustomInstalls:     "helm",
+			CustomInstallsHash: agentichome.CustomInstallsHash([]agenticrc.CustomInstall{configHelm}),
+		}
 
 		// Act
 		installs := recoverCustomInstalls(t.TempDir(), info, []agenticrc.CustomInstall{{Name: "kubectl"}, configHelm})

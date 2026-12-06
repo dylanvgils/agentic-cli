@@ -167,5 +167,11 @@ func Test_splicedBytes_closeEntry(t *testing.T) {
 
 	// Assert
 	got.DurationMillis = 0 // closed's to test
-	assert.Equal(t, Entry{Event: EventClose, Host: "api.example.test", BytesSent: 10, BytesReceived: 20, ClosedBy: ClosedByClient}, got)
+	assert.Equal(t, Entry{
+		Event:         EventClose,
+		Host:          "api.example.test",
+		BytesSent:     10,
+		BytesReceived: 20,
+		ClosedBy:      ClosedByClient,
+	}, got)
 }
