@@ -86,18 +86,66 @@ func TestValidateCredentials(t *testing.T) {
 		{name: "a root-only host", breakIt: func(c *Credential) { c.Hosts = []string{"."} }, want: `invalid host "."`},
 		{name: "no headers", breakIt: func(c *Credential) { c.Headers = nil }, want: "no headers"},
 		{name: "an empty header", breakIt: func(c *Credential) { c.Headers = []string{""} }, want: `invalid header name ""`},
-		{name: "a header with a colon", breakIt: func(c *Credential) { c.Headers = []string{"a:"} }, want: `invalid header name "a:"`},
-		{name: "a header with a space", breakIt: func(c *Credential) { c.Headers = []string{"X Api"} }, want: `invalid header name "X Api"`},
-		{name: "a header with parentheses", breakIt: func(c *Credential) { c.Headers = []string{"X(Api)"} }, want: `invalid header name "X(Api)"`},
-		{name: "a non-ascii header", breakIt: func(c *Credential) { c.Headers = []string{"X-Ápi"} }, want: `invalid header name "X-Ápi"`},
-		{name: "the host header", breakIt: func(c *Credential) { c.Headers = []string{"Host"} }, want: "header Host cannot be injected"},
-		{name: "a lowercase host header", breakIt: func(c *Credential) { c.Headers = []string{"host"} }, want: "header host cannot be injected"},
-		{name: "a hop-by-hop header", breakIt: func(c *Credential) { c.Headers = []string{"Connection"} }, want: "header Connection cannot be injected"},
-		{name: "a short placeholder", breakIt: func(c *Credential) { c.Placeholder = "agentic-short" }, want: "placeholder must be at least 16"},
-		{name: "a placeholder with a space", breakIt: func(c *Credential) { c.Placeholder = "agentic 0123456789abcdef" }, want: "letters, digits, - or _"},
-		{name: "a secret with a newline", breakIt: func(c *Credential) { c.Secret = "test-secret\n" }, want: "invalid secret"},
-		{name: "a secret with a nul", breakIt: func(c *Credential) { c.Secret = "test-secret\u0000" }, want: "invalid secret"},
-		{name: "a secret with a del", breakIt: func(c *Credential) { c.Secret = "test-secret\u007f" }, want: "invalid secret"},
+		{
+			name:    "a header with a colon",
+			breakIt: func(c *Credential) { c.Headers = []string{"a:"} },
+			want:    `invalid header name "a:"`,
+		},
+		{
+			name:    "a header with a space",
+			breakIt: func(c *Credential) { c.Headers = []string{"X Api"} },
+			want:    `invalid header name "X Api"`,
+		},
+		{
+			name:    "a header with parentheses",
+			breakIt: func(c *Credential) { c.Headers = []string{"X(Api)"} },
+			want:    `invalid header name "X(Api)"`,
+		},
+		{
+			name:    "a non-ascii header",
+			breakIt: func(c *Credential) { c.Headers = []string{"X-Ápi"} },
+			want:    `invalid header name "X-Ápi"`,
+		},
+		{
+			name:    "the host header",
+			breakIt: func(c *Credential) { c.Headers = []string{"Host"} },
+			want:    "header Host cannot be injected",
+		},
+		{
+			name:    "a lowercase host header",
+			breakIt: func(c *Credential) { c.Headers = []string{"host"} },
+			want:    "header host cannot be injected",
+		},
+		{
+			name:    "a hop-by-hop header",
+			breakIt: func(c *Credential) { c.Headers = []string{"Connection"} },
+			want:    "header Connection cannot be injected",
+		},
+		{
+			name:    "a short placeholder",
+			breakIt: func(c *Credential) { c.Placeholder = "agentic-short" },
+			want:    "placeholder must be at least 16",
+		},
+		{
+			name:    "a placeholder with a space",
+			breakIt: func(c *Credential) { c.Placeholder = "agentic 0123456789abcdef" },
+			want:    "letters, digits, - or _",
+		},
+		{
+			name:    "a secret with a newline",
+			breakIt: func(c *Credential) { c.Secret = "test-secret\n" },
+			want:    "invalid secret",
+		},
+		{
+			name:    "a secret with a nul",
+			breakIt: func(c *Credential) { c.Secret = "test-secret\u0000" },
+			want:    "invalid secret",
+		},
+		{
+			name:    "a secret with a del",
+			breakIt: func(c *Credential) { c.Secret = "test-secret\u007f" },
+			want:    "invalid secret",
+		},
 		{name: "an empty secret", breakIt: func(c *Credential) { c.Secret = "" }, want: "invalid secret"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

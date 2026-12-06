@@ -52,7 +52,17 @@ func TestConfigFromEnv(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
-			for _, key := range []string{EnvRules, EnvLog, EnvAddr, EnvTZOffset, EnvMonitor, EnvCADir, EnvCredentials, EnvClientNets, EnvAuthToken} {
+			for _, key := range []string{
+				EnvRules,
+				EnvLog,
+				EnvAddr,
+				EnvTZOffset,
+				EnvMonitor,
+				EnvCADir,
+				EnvCredentials,
+				EnvClientNets,
+				EnvAuthToken,
+			} {
 				t.Setenv(key, tc.env[key])
 			}
 

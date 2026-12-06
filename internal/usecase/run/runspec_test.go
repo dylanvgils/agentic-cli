@@ -103,7 +103,10 @@ func Test_Service_build(t *testing.T) {
 		require.NoError(t, err)
 		assert.True(t, rs.SkipEntrypoint)
 		assert.Equal(t, sandbox.EgressEnforce, rs.Egress.Mode)
-		assert.Equal(t, sandbox.AllowRule{Host: "raw.example.test", Paths: []string{"/org/repo/**"}}, rs.Egress.Rules[len(rs.Egress.Rules)-1])
+		assert.Equal(t, sandbox.AllowRule{
+			Host:  "raw.example.test",
+			Paths: []string{"/org/repo/**"},
+		}, rs.Egress.Rules[len(rs.Egress.Rules)-1])
 	})
 
 	for _, tc := range []struct {
@@ -182,7 +185,13 @@ func Test_Service_build(t *testing.T) {
 			// Assert
 			require.NoError(t, err)
 			assert.Equal(t, []sandbox.Credential{
-				{Name: "EXAMPLE_API_KEY", Aliases: []string{}, Hosts: []string{"api.example.test"}, Headers: []string{"X-Api-Key"}, Secret: "test-secret"},
+				{
+					Name:    "EXAMPLE_API_KEY",
+					Aliases: []string{},
+					Hosts:   []string{"api.example.test"},
+					Headers: []string{"X-Api-Key"},
+					Secret:  "test-secret",
+				},
 			}, rs.Credentials)
 			assert.Equal(t, tc.wantMode, rs.Egress.Mode)
 		})
@@ -276,7 +285,11 @@ func TestToolNeedsMarketplaceSync(t *testing.T) {
 		want bool
 	}{
 		{name: "tool without marketplace support returns false", tool: "opencode", rc: acme},
-		{name: "marketplace-capable tool with no marketplaces configured returns false", tool: "claude", rc: &agenticrc.Config{}},
+		{
+			name: "marketplace-capable tool with no marketplaces configured returns false",
+			tool: "claude",
+			rc:   &agenticrc.Config{},
+		},
 		{name: "marketplace-capable tool with marketplaces configured returns true", tool: "claude", rc: acme, want: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -330,7 +343,9 @@ func Test_Service_syncToolMarketplaces(t *testing.T) {
 		assert.Equal(t, []marketplace.Entry{{Name: "acme", URL: "git@example.com:acme.git"}}, gotEntries)
 		wantDirName := marketplace.CloneDirName("git@example.com:acme.git")
 		assert.Equal(t, filepath.Join(home, "marketplaces", wantDirName), gotDir)
-		assert.Equal(t, []string{tools.Configs["claude"].Runtime.MarketplaceMount("acme", "git@example.com:acme.git")}, mounts)
+		assert.Equal(t, []string{
+			tools.Configs["claude"].Runtime.MarketplaceMount("acme", "git@example.com:acme.git"),
+		}, mounts)
 		assert.Equal(t, []string{"acme"}, names)
 	})
 
@@ -391,7 +406,13 @@ func Test_toolMarketplaceMounts(t *testing.T) {
 	t.Run("warns about a stale clone and still mounts it", func(t *testing.T) {
 		// Arrange
 		logs := iostreamstest.StubErr(t)
-		results := []marketplace.Result{{Entry: marketplace.Entry{Name: "acme", URL: "git@example.test:acme.git"}, Stale: true, Warning: fmt.Errorf("offline")}}
+		results := []marketplace.Result{
+			{
+				Entry:   marketplace.Entry{Name: "acme", URL: "git@example.test:acme.git"},
+				Stale:   true,
+				Warning: fmt.Errorf("offline"),
+			},
+		}
 
 		// Act
 		mounts, names := toolMarketplaceMounts(tools.Configs["claude"], results)
@@ -418,7 +439,13 @@ func Test_validateEnv(t *testing.T) {
 		{name: "rejects proxy var when proxy enabled", env: "HTTP_PROXY=http://evil", proxy: true, wantErr: "HTTP_PROXY"},
 		{name: "accepts docker var when dind disabled", env: "DOCKER_HOST=tcp://build-host:2376"},
 		{name: "rejects docker var when dind enabled", env: "DOCKER_CERT_PATH=/tmp", dind: true, wantErr: "DOCKER_CERT_PATH"},
-		{name: "rejects a var a proxy integration sets", env: "GRADLE_OPTS=-Dexample", proxy: true, integrations: []string{"gradle"}, wantErr: `"GRADLE_OPTS" is managed by agentic`},
+		{
+			name:         "rejects a var a proxy integration sets",
+			env:          "GRADLE_OPTS=-Dexample",
+			proxy:        true,
+			integrations: []string{"gradle"},
+			wantErr:      `"GRADLE_OPTS" is managed by agentic`,
+		},
 		{name: "accepts a var no proxy integration sets", env: "GRADLE_OPTS=-Dexample", proxy: true},
 		{name: "rejects bare reserved name regardless of proxy", env: "TOOL_HOME", wantErr: "TOOL_HOME"},
 	} {

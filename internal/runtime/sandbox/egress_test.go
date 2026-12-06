@@ -73,7 +73,11 @@ func TestEgressPolicy_HasPathRules(t *testing.T) {
 		want  bool
 	}{
 		{name: "whole-host rules have none", rules: []AllowRule{{Host: "api.example.test"}}},
-		{name: "a rule with paths counts", rules: []AllowRule{{Host: "api.example.test"}, {Host: "raw.example.test", Paths: []string{"/a"}}}, want: true},
+		{
+			name:  "a rule with paths counts",
+			rules: []AllowRule{{Host: "api.example.test"}, {Host: "raw.example.test", Paths: []string{"/a"}}},
+			want:  true,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
@@ -146,7 +150,13 @@ func TestAllowWhole(t *testing.T) {
 
 func TestEgressPolicy_WholeHosts(t *testing.T) {
 	// Arrange
-	policy := EgressPolicy{Rules: []AllowRule{{Host: "api.example.test"}, {Host: "raw.example.test", Paths: []string{"/a"}}, {Host: ".example.org"}}}
+	policy := EgressPolicy{
+		Rules: []AllowRule{
+			{Host: "api.example.test"},
+			{Host: "raw.example.test", Paths: []string{"/a"}},
+			{Host: ".example.org"},
+		},
+	}
 
 	// Act
 	hosts := policy.WholeHosts()

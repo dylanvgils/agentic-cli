@@ -246,7 +246,11 @@ func Test_checkCredentialEnv(t *testing.T) {
 			t.Run(tc.name, func(t *testing.T) {
 				// Arrange
 				without := runConfig{Egress: egressConfig{Credentials: []credentials.Resolved{{Env: tc.credEnv}}}}
-				with := runConfig{Egress: egressConfig{Credentials: []credentials.Resolved{{Env: tc.credEnv, HostEnv: []string{"GH_HOST=acme.ghe.com"}}}}}
+				with := runConfig{
+					Egress: egressConfig{
+						Credentials: []credentials.Resolved{{Env: tc.credEnv, HostEnv: []string{"GH_HOST=acme.ghe.com"}}},
+					},
+				}
 
 				// Act
 				withoutErr := checkCredentialEnv(without, tc.env)

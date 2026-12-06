@@ -66,17 +66,29 @@ func TestParseMount(t *testing.T) {
 	}{
 		{name: "bind mount", spec: "/host/path:/container", want: Mount{Source: "/host/path", Target: "/container"}},
 		{name: "named volume", spec: "maven:/container", want: Mount{Source: "maven", Target: "/container", Named: true}},
-		{name: "ro becomes ReadOnly", spec: "/host:/container:ro", want: Mount{Source: "/host", Target: "/container", ReadOnly: true}},
+		{
+			name: "ro becomes ReadOnly",
+			spec: "/host:/container:ro",
+			want: Mount{Source: "/host", Target: "/container", ReadOnly: true},
+		},
 		{
 			name: "other options kept in order",
 			spec: "/host:/container:rw,z",
 			want: Mount{Source: "/host", Target: "/container", Options: []string{"rw", "z"}},
 		},
-		{name: "trailing colon has no options", spec: "/host:/container:", want: Mount{Source: "/host", Target: "/container"}},
+		{
+			name: "trailing colon has no options",
+			spec: "/host:/container:",
+			want: Mount{Source: "/host", Target: "/container"},
+		},
 		{name: "TOOL_HOME", spec: "$TOOL_HOME/data:/data", want: Mount{Source: "/tool/data", Target: "/data"}},
 		{name: "TOOL_HOME with braces", spec: "${TOOL_HOME}/data:/data", want: Mount{Source: "/tool/data", Target: "/data"}},
 		{name: "CONTAINER_HOME", spec: "/data:$CONTAINER_HOME/data", want: Mount{Source: "/data", Target: "/root/data"}},
-		{name: "CONTAINER_HOME with braces", spec: "/data:${CONTAINER_HOME}/data", want: Mount{Source: "/data", Target: "/root/data"}},
+		{
+			name: "CONTAINER_HOME with braces",
+			spec: "/data:${CONTAINER_HOME}/data",
+			want: Mount{Source: "/data", Target: "/root/data"},
+		},
 		{name: "PWD", spec: "$PWD:/workspace", want: Mount{Source: pwd, Target: "/workspace"}},
 		{name: "braced PWD", spec: "${PWD}:/workspace", want: Mount{Source: pwd, Target: "/workspace"}},
 		{name: "tilde", spec: "~/.cache:/cache", want: Mount{Source: home + "/.cache", Target: "/cache"}},
@@ -87,12 +99,32 @@ func TestParseMount(t *testing.T) {
 			spec: "/x/$CONTAINER_HOME:/data",
 			want: Mount{Source: "/x/$CONTAINER_HOME", Target: "/data"},
 		},
-		{name: "TOOL_HOME in container part not expanded", spec: "/host:$TOOL_HOME/data", want: Mount{Source: "/host", Target: "$TOOL_HOME/data"}},
-		{name: "redundant slashes on host side cleaned", spec: "/host//data:/data", want: Mount{Source: "/host/data", Target: "/data"}},
-		{name: "container side untouched", spec: "/host:/container//path", want: Mount{Source: "/host", Target: "/container//path"}},
+		{
+			name: "TOOL_HOME in container part not expanded",
+			spec: "/host:$TOOL_HOME/data",
+			want: Mount{Source: "/host", Target: "$TOOL_HOME/data"},
+		},
+		{
+			name: "redundant slashes on host side cleaned",
+			spec: "/host//data:/data",
+			want: Mount{Source: "/host/data", Target: "/data"},
+		},
+		{
+			name: "container side untouched",
+			spec: "/host:/container//path",
+			want: Mount{Source: "/host", Target: "/container//path"},
+		},
 		{name: "dot-slash path stays a bind mount", spec: "./data:/data", want: Mount{Source: relative, Target: "/data"}},
-		{name: "dot-dot path stays a bind mount", spec: "other/../data:/data", want: Mount{Source: relative, Target: "/data"}},
-		{name: "windows drive path", spec: `C:\data:/container`, want: Mount{Source: filepath.Clean(`C:\data`), Target: "/container"}},
+		{
+			name: "dot-dot path stays a bind mount",
+			spec: "other/../data:/data",
+			want: Mount{Source: relative, Target: "/data"},
+		},
+		{
+			name: "windows drive path",
+			spec: `C:\data:/container`,
+			want: Mount{Source: filepath.Clean(`C:\data`), Target: "/container"},
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
@@ -128,9 +160,21 @@ func TestParseUserMount(t *testing.T) {
 		want Mount
 	}{
 		{name: "bind mount becomes read-only", spec: "/host:/a", want: Mount{Source: "/host", Target: "/a", ReadOnly: true}},
-		{name: "rw stays read-write", spec: "/host:/a:rw", want: Mount{Source: "/host", Target: "/a", Options: []string{"rw"}}},
-		{name: "rw among other options stays read-write", spec: "/host:/a:z,rw", want: Mount{Source: "/host", Target: "/a", Options: []string{"z", "rw"}}},
-		{name: "other options become read-only", spec: "/host:/a:z", want: Mount{Source: "/host", Target: "/a", ReadOnly: true, Options: []string{"z"}}},
+		{
+			name: "rw stays read-write",
+			spec: "/host:/a:rw",
+			want: Mount{Source: "/host", Target: "/a", Options: []string{"rw"}},
+		},
+		{
+			name: "rw among other options stays read-write",
+			spec: "/host:/a:z,rw",
+			want: Mount{Source: "/host", Target: "/a", Options: []string{"z", "rw"}},
+		},
+		{
+			name: "other options become read-only",
+			spec: "/host:/a:z",
+			want: Mount{Source: "/host", Target: "/a", ReadOnly: true, Options: []string{"z"}},
+		},
 		{name: "named volume stays read-write", spec: "maven:/a", want: Mount{Source: "maven", Target: "/a", Named: true}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -151,7 +195,11 @@ func TestExpandTmpfsSpec(t *testing.T) {
 		want string
 	}{
 		{name: "CONTAINER_HOME", spec: "$CONTAINER_HOME/.cache:exec,size=1g", want: "/root/.cache:exec,size=1g"},
-		{name: "CONTAINER_HOME with braces", spec: "${CONTAINER_HOME}/.cache:exec,size=1g", want: "/root/.cache:exec,size=1g"},
+		{
+			name: "CONTAINER_HOME with braces",
+			spec: "${CONTAINER_HOME}/.cache:exec,size=1g",
+			want: "/root/.cache:exec,size=1g",
+		},
 		{name: "no options", spec: "$CONTAINER_HOME/.cache", want: "/root/.cache"},
 		{name: "no placeholders", spec: "/tmp/cache:exec,size=512m", want: "/tmp/cache:exec,size=512m"},
 	} {

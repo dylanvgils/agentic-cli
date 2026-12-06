@@ -65,7 +65,9 @@ func TestIntegrationEnv(t *testing.T) {
 			name:        "gradle sets the proxy system properties",
 			integration: "gradle",
 			endpoint:    noAuth,
-			want:        []string{"GRADLE_OPTS=-Dhttp.proxyHost=proxy.example.test -Dhttp.proxyPort=3128 -Dhttps.proxyHost=proxy.example.test -Dhttps.proxyPort=3128"},
+			want: []string{
+				"GRADLE_OPTS=-Dhttp.proxyHost=proxy.example.test -Dhttp.proxyPort=3128 -Dhttps.proxyHost=proxy.example.test -Dhttps.proxyPort=3128",
+			},
 		},
 		{
 			name:        "gradle passes the auth and allows Basic for tunnels",

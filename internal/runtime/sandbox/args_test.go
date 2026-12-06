@@ -14,7 +14,12 @@ func TestArg(t *testing.T) {
 		values []string
 		want   string
 	}{
-		{name: "builds flag with value", flag: "volume", values: []string{"/host:/container"}, want: "--volume=/host:/container"},
+		{
+			name:   "builds flag with value",
+			flag:   "volume",
+			values: []string{"/host:/container"},
+			want:   "--volume=/host:/container",
+		},
 		{name: "keeps an = in the value", flag: "env", values: []string{"FOO=bar"}, want: "--env=FOO=bar"},
 		{name: "builds flag without value", flag: "force", want: "--force"},
 	} {
@@ -148,7 +153,12 @@ func Test_singleQuote(t *testing.T) {
 		escaped string
 		want    string
 	}{
-		{name: "leaves letters, digits and safe chars as is", arg: "--env=A_1=b.c/d:e", escaped: "''", want: "--env=A_1=b.c/d:e"},
+		{
+			name:    "leaves letters, digits and safe chars as is",
+			arg:     "--env=A_1=b.c/d:e",
+			escaped: "''",
+			want:    "--env=A_1=b.c/d:e",
+		},
 		{name: "leaves extra safe chars as is", arg: "a,b", safe: ",", escaped: "''", want: "a,b"},
 		{name: "quotes other chars", arg: "--env=B=$X y", escaped: "''", want: "'--env=B=$X y'"},
 		{name: "quotes an empty arg", arg: "", escaped: "''", want: "''"},

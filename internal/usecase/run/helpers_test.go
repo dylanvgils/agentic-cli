@@ -206,7 +206,9 @@ func appendFile(path, content string) error {
 func credentialLayer(t *testing.T, secret string) agenticrc.Layer {
 	t.Helper()
 	rc := &agenticrc.Config{}
-	rc.Run.Proxy.Credentials = []agenticrc.Credential{{Hosts: []string{"api.example.test"}, Header: "X-Api-Key", Env: []string{"EXAMPLE_API_KEY"}, Secret: secret}}
+	rc.Run.Proxy.Credentials = []agenticrc.Credential{
+		{Hosts: []string{"api.example.test"}, Header: "X-Api-Key", Env: []string{"EXAMPLE_API_KEY"}, Secret: secret},
+	}
 	return agenticrc.Layer{Path: filepath.Join(t.TempDir(), ".agenticrc.toml"), Config: rc}
 }
 

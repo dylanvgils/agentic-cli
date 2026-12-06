@@ -158,7 +158,12 @@ url = "git@example.com:shared.git"
 					Integrations: []string{"maven"},
 					Credentials: []Credential{
 						{Preset: "example", Secret: "~/.example/secret"},
-						{Hosts: []string{"api.example.test"}, Header: "Authorization", Env: []string{"EXAMPLE_TOKEN"}, Secret: "/example/secret"},
+						{
+							Hosts:  []string{"api.example.test"},
+							Header: "Authorization",
+							Env:    []string{"EXAMPLE_TOKEN"},
+							Secret: "/example/secret",
+						},
 					},
 					AllowedPaths: []AllowedPath{{Host: "raw.example.test", Paths: []string{"/org/repo/**", "/org/*/README.md"}}},
 				},

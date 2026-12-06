@@ -28,6 +28,10 @@ func verifyLeaf(ca CA, leaf KeyPair, dnsName string) error {
 	roots := x509.NewCertPool()
 	roots.AddCert(ca.cert)
 
-	_, err := leaf.cert.Verify(x509.VerifyOptions{Roots: roots, DNSName: dnsName, KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}})
+	_, err := leaf.cert.Verify(x509.VerifyOptions{
+		Roots:     roots,
+		DNSName:   dnsName,
+		KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	})
 	return err
 }

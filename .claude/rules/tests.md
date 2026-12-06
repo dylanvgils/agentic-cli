@@ -12,6 +12,8 @@ paths:
   - Any setup before the act gets `// Arrange`; shared setup at the top of the parent doesn't.
   - `// Act + Assert` only for calls like `assert.Panics`.
   - Assign the result in Act; don't call inside the assertion.
+  - Build the subject and its inputs in Arrange (`svc := newTestService(...)`, `proxyLog := filepath.Join(...)`) so Act is a single call on it, never `newTestService(...).resolveTool(...)`.
+- A table entry or literal that passes 120 chars goes one field per line, like any other literal.
 - Name `TestFunc` / `Test_func` (`TestType_Method` / `Test_type_method` for methods). Several cases go in `t.Run` subtests with lowercase sentence names; a single case stays flat.
 - Subtests that differ only in inputs and expected values go in a table (`for _, tc := range []struct{...}`) with `t.Run(tc.name, ...)` per case and AAA in the loop body. Prefer exact `Equal`/`EqualError` over several `Contains`.
 - Assertions use `require` for errors and `expected, actual` order (`testifylint` enforces it).

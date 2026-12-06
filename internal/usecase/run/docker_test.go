@@ -52,7 +52,9 @@ func Test_dockerRunner_Check(t *testing.T) {
 
 	t.Run("returns an unreadable version", func(t *testing.T) {
 		// Arrange
-		d := &dockertest.Fake{ServerVersionFn: func() (string, string, error) { return "", "", errors.New("cannot connect to the docker daemon") }}
+		d := &dockertest.Fake{
+			ServerVersionFn: func() (string, string, error) { return "", "", errors.New("cannot connect to the docker daemon") },
+		}
 
 		// Act
 		err := newTestDockerRunner(d).Check(plain)
@@ -86,7 +88,10 @@ func Test_dockerRunner_Check(t *testing.T) {
 
 	t.Run("refuses dind on an image without the docker layer, even on a dry run", func(t *testing.T) {
 		// Arrange
-		req := Request{Flags: Flags{DryRun: true, Dind: precedence.DindInput{DindFlag: true}}, Project: agenticrc.Project{Config: &agenticrc.Config{}}}
+		req := Request{
+			Flags:   Flags{DryRun: true, Dind: precedence.DindInput{DindFlag: true}},
+			Project: agenticrc.Project{Config: &agenticrc.Config{}},
+		}
 
 		// Act
 		err := newTestDockerRunner(&dockertest.Fake{InspectImageFn: withoutDockerLayer}).Check(req)
@@ -97,7 +102,10 @@ func Test_dockerRunner_Check(t *testing.T) {
 
 	t.Run("skips the docker layer without dind", func(t *testing.T) {
 		// Act
-		err := newTestDockerRunner(&dockertest.Fake{InspectImageFn: withoutDockerLayer, ServerVersionFn: engine("Engine", "26.0.0")}).Check(plain)
+		err := newTestDockerRunner(&dockertest.Fake{
+			InspectImageFn:  withoutDockerLayer,
+			ServerVersionFn: engine("Engine", "26.0.0"),
+		}).Check(plain)
 
 		// Assert
 		assert.NoError(t, err)
@@ -180,7 +188,11 @@ func Test_dockerRunner_Run(t *testing.T) {
 				return docker.Sidecars{}, nil
 			},
 		}
-		rs := sandbox.RunSpec{Image: "agentic-claude", ToolHome: t.TempDir(), Mounts: parseMounts(t, "", "$PWD/link:/data:ro")}
+		rs := sandbox.RunSpec{
+			Image:    "agentic-claude",
+			ToolHome: t.TempDir(),
+			Mounts:   parseMounts(t, "", "$PWD/link:/data:ro"),
+		}
 
 		// Act
 		err := newTestDockerRunner(d).Run(rs, "", t.TempDir())
@@ -205,7 +217,11 @@ func Test_dockerRunner_Run(t *testing.T) {
 			},
 			StopSidecarsFn: func(docker.Sidecars) { stopped = true },
 		}
-		rs := sandbox.RunSpec{Image: "agentic-claude", ToolHome: t.TempDir(), Mounts: parseMounts(t, "", "$PWD/late/sub:/data:ro")}
+		rs := sandbox.RunSpec{
+			Image:    "agentic-claude",
+			ToolHome: t.TempDir(),
+			Mounts:   parseMounts(t, "", "$PWD/late/sub:/data:ro"),
+		}
 
 		// Act
 		err := newTestDockerRunner(d).Run(rs, "", t.TempDir())

@@ -12,7 +12,9 @@ import (
 
 func Test_buildEnvArgs(t *testing.T) {
 	// Act
-	flags, refs := buildEnvArgs(sandbox.RunSpec{}, []string{"HTTPS_PROXY=http://agentic:test-token@proxy.example.test:3128"})
+	flags, refs := buildEnvArgs(sandbox.RunSpec{}, []string{
+		"HTTPS_PROXY=http://agentic:test-token@proxy.example.test:3128",
+	})
 
 	// Assert
 	assert.NotContains(t, strings.Join(flags, " "), "test-token", "hidden entries are forwarded, not flags")
@@ -66,7 +68,10 @@ func Test_guestProcessEnv(t *testing.T) {
 	env := guestProcessEnv([]string{"HTTPS_PROXY=http://proxy.example.test:3128", "EXAMPLE_OPTS=a=b"})
 
 	// Assert
-	assert.Equal(t, []string{"AGENTIC_GUEST_HTTPS_PROXY=http://proxy.example.test:3128", "AGENTIC_GUEST_EXAMPLE_OPTS=a=b"}, env)
+	assert.Equal(t, []string{
+		"AGENTIC_GUEST_HTTPS_PROXY=http://proxy.example.test:3128",
+		"AGENTIC_GUEST_EXAMPLE_OPTS=a=b",
+	}, env)
 }
 
 func Test_writeEnvConf(t *testing.T) {

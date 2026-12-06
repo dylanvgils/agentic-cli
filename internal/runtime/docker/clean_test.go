@@ -25,7 +25,13 @@ func TestCleanImage(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		require.Len(t, calls, 2)
-		assert.Equal(t, []string{"ps", "--all", "--quiet", "--filter=label=project=agentic-cli", "--filter=ancestor=agentic-claude"}, calls[0])
+		assert.Equal(t, []string{
+			"ps",
+			"--all",
+			"--quiet",
+			"--filter=label=project=agentic-cli",
+			"--filter=ancestor=agentic-claude",
+		}, calls[0])
 		assert.Equal(t, []string{"images", "--quiet", "agentic-claude"}, calls[1])
 	})
 

@@ -122,7 +122,9 @@ func TestServerConnect(t *testing.T) {
 			_, upstreamPort := startEchoServer(t)
 			stubDefaultPorts(t, upstreamPort)
 			var logBuf syncBuffer
-			proxy := startProxy(t, tc.guard(NewServer(NewAllowlist(hostRules(tc.hosts...)), NewLogger(&logBuf), tc.monitor, nil)))
+			allow := NewAllowlist(hostRules(tc.hosts...))
+			server := NewServer(allow, NewLogger(&logBuf), tc.monitor, nil)
+			proxy := startProxy(t, tc.guard(server))
 			hello := clientHello(t, tc.serverName)
 
 			// Act
@@ -142,7 +144,9 @@ func TestServerConnect(t *testing.T) {
 		// Arrange
 		upstreamHost, upstreamPort := startEchoServer(t)
 		stubDefaultPorts(t, upstreamPort)
-		proxy := startProxy(t, allowLocal(NewServer(NewAllowlist(hostRules(upstreamHost)), NewLogger(stubBlockedLog(t)), false, nil)))
+		allow := NewAllowlist(hostRules(upstreamHost))
+		server := NewServer(allow, NewLogger(stubBlockedLog(t)), false, nil)
+		proxy := startProxy(t, allowLocal(server))
 		target := net.JoinHostPort(upstreamHost, upstreamPort)
 		hello := clientHello(t, "")
 		first := rawConnect(t, proxy.Listener.Addr().String(), target)
@@ -411,8 +415,21 @@ func Test_Server_decrypt(t *testing.T) {
 		wantOK   bool
 		wantCred Credential
 	}{
-		{name: "credentialed host is decrypted with its credential", inject: inject, host: "api.example.test", port: "443", wantOK: true, wantCred: cred},
-		{name: "path rule host is decrypted without a credential", inject: inject, host: "raw.example.test.", port: "443", wantOK: true},
+		{
+			name:     "credentialed host is decrypted with its credential",
+			inject:   inject,
+			host:     "api.example.test",
+			port:     "443",
+			wantOK:   true,
+			wantCred: cred,
+		},
+		{
+			name:   "path rule host is decrypted without a credential",
+			inject: inject,
+			host:   "raw.example.test.",
+			port:   "443",
+			wantOK: true,
+		},
 		{name: "path rule host on another port is not decrypted", inject: inject, host: "raw.example.test", port: "80"},
 		{name: "host allowed whole is not decrypted", inject: inject, host: "other.example.test", port: "443"},
 		{name: "nothing is decrypted without an injector", host: "raw.example.test", port: "443"},

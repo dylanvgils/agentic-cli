@@ -31,7 +31,13 @@ func TestIsReservedEnvName(t *testing.T) {
 	})
 
 	t.Run("docker client names are reserved only with dind", func(t *testing.T) {
-		for _, key := range []string{"DOCKER_HOST", "DOCKER_TLS_VERIFY", "DOCKER_CERT_PATH", "DOCKER_CONTEXT", "DOCKER_CONFIG"} {
+		for _, key := range []string{
+			"DOCKER_HOST",
+			"DOCKER_TLS_VERIFY",
+			"DOCKER_CERT_PATH",
+			"DOCKER_CONTEXT",
+			"DOCKER_CONFIG",
+		} {
 			// Act
 			without, with := IsReservedEnvName(key, false, false), IsReservedEnvName(key, false, true)
 
@@ -129,7 +135,12 @@ func TestResolveEnv(t *testing.T) {
 	env := ResolveEnv([]string{"NO_COLOR=0", "TZ=UTC"})
 
 	// Assert
-	assert.Equal(t, []string{"NO_COLOR=1", "TZ=America/New_York", "NO_COLOR=0", "TZ=UTC"}, env, "entries come last so they win")
+	assert.Equal(t, []string{
+		"NO_COLOR=1",
+		"TZ=America/New_York",
+		"NO_COLOR=0",
+		"TZ=UTC",
+	}, env, "entries come last so they win")
 }
 
 func TestEnvArgs(t *testing.T) {
@@ -234,5 +245,8 @@ func Test_entryEnv(t *testing.T) {
 	env := entryEnv([]string{"MAVEN_OPTS=-Dfoo=bar", "CI", "AGENTIC_NONEXISTENT_VAR"})
 
 	// Assert
-	assert.Equal(t, []string{"MAVEN_OPTS=-Dfoo=bar", "CI"}, env, "a set bare key stays bare, so its value stays out of argv")
+	assert.Equal(t, []string{
+		"MAVEN_OPTS=-Dfoo=bar",
+		"CI",
+	}, env, "a set bare key stays bare, so its value stays out of argv")
 }

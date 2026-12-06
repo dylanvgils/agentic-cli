@@ -136,7 +136,9 @@ func TestPlan_Changed(t *testing.T) {
 		},
 		{
 			name: "one newer package is a change",
-			plan: Plan{Files: []FileBumps{{Bumps: []Bump{{Current: "v1", Latest: "v1"}}}, {Bumps: []Bump{{Current: "v1", Latest: "v2"}}}}},
+			plan: Plan{
+				Files: []FileBumps{{Bumps: []Bump{{Current: "v1", Latest: "v1"}}}, {Bumps: []Bump{{Current: "v1", Latest: "v2"}}}},
+			},
 			want: true,
 		},
 	} {

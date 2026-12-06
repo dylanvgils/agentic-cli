@@ -19,9 +19,18 @@ func Test_liveProjects(t *testing.T) {
 		missing  bool
 		wantLive bool
 	}{
-		{name: "keeps projects that still declare a matching marketplace", rcName: "acme", rcURL: "git@example.com:acme.git", wantLive: true},
+		{
+			name:     "keeps projects that still declare a matching marketplace",
+			rcName:   "acme",
+			rcURL:    "git@example.com:acme.git",
+			wantLive: true,
+		},
 		{name: "drops projects whose config no longer references it", rcName: "acme", rcURL: "git@example.com:different.git"},
-		{name: "drops projects that kept the URL but renamed the marketplace's name key", rcName: "renamed", rcURL: "git@example.com:acme.git"},
+		{
+			name:   "drops projects that kept the URL but renamed the marketplace's name key",
+			rcName: "renamed",
+			rcURL:  "git@example.com:acme.git",
+		},
 		{name: "drops projects whose directory no longer exists", missing: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

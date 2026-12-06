@@ -80,7 +80,9 @@ func Test_runNamespacesPrune(t *testing.T) {
 			return oneImage()
 		}})
 		var cleaned []string
-		stubDocker(t, &dockertest.Fake{CleanImageFn: func(image string) error { cleaned = append(cleaned, image); return nil }})
+		stubDocker(t, &dockertest.Fake{
+			CleanImageFn: func(image string) error { cleaned = append(cleaned, image); return nil },
+		})
 		iostreamstest.StubIn(t, "y\n")
 		iostreamstest.StubErr(t)
 
@@ -112,7 +114,9 @@ func Test_runNamespacesPrune(t *testing.T) {
 
 	t.Run("empty namespace says so without prompting", func(t *testing.T) {
 		// Arrange
-		stubDocker(t, &dockertest.Fake{ListAllImagesFn: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) { return nil, nil }})
+		stubDocker(t, &dockertest.Fake{
+			ListAllImagesFn: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) { return nil, nil },
+		})
 		logBuf := iostreamstest.StubErr(t)
 
 		// Act
@@ -148,8 +152,14 @@ func Test_removeNamespaceImages(t *testing.T) {
 		// Arrange
 		logBuf := iostreamstest.StubErr(t)
 		var cleaned []string
-		stubDocker(t, &dockertest.Fake{CleanImageFn: func(image string) error { cleaned = append(cleaned, image); return nil }})
-		withDockerd := append(images, &docker.ImageInfo{Image: "agentic-claude-dockerd", Namespace: "agentic", Tool: tools.DockerdImageSuffix})
+		stubDocker(t, &dockertest.Fake{
+			CleanImageFn: func(image string) error { cleaned = append(cleaned, image); return nil },
+		})
+		withDockerd := append(images, &docker.ImageInfo{
+			Image:     "agentic-claude-dockerd",
+			Namespace: "agentic",
+			Tool:      tools.DockerdImageSuffix,
+		})
 
 		// Act
 		err := removeNamespaceImages("agentic", withDockerd)

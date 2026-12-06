@@ -15,7 +15,9 @@ import (
 func Test_proxyRules(t *testing.T) {
 	rc := &agenticrc.Config{}
 	rc.Run.Proxy.AllowedPaths = []agenticrc.AllowedPath{{Host: "raw.example.test", Paths: []string{"/a"}}}
-	rc.Run.Proxy.Credentials = []agenticrc.Credential{{Hosts: []string{"cred.example.test"}, Header: "Authorization", Secret: "/example/token"}}
+	rc.Run.Proxy.Credentials = []agenticrc.Credential{
+		{Hosts: []string{"cred.example.test"}, Header: "Authorization", Secret: "/example/token"},
+	}
 	c := runConfig{
 		Tool: tools.ToolConfig{Runtime: tools.RuntimeConfig{AllowedHosts: []string{"api.example.test"}}},
 		RC:   rc,
@@ -30,7 +32,11 @@ func Test_proxyRules(t *testing.T) {
 		rules := proxyRules(withPaths)
 
 		// Assert
-		assert.Equal(t, []sandbox.AllowRule{{Host: "api.example.test"}, {Host: "cred.example.test"}, {Host: "raw.example.test", Paths: []string{"/a"}}}, rules)
+		assert.Equal(t, []sandbox.AllowRule{
+			{Host: "api.example.test"},
+			{Host: "cred.example.test"},
+			{Host: "raw.example.test", Paths: []string{"/a"}},
+		}, rules)
 	})
 
 	t.Run("a runtime without path rules allows their hosts whole", func(t *testing.T) {
@@ -38,7 +44,11 @@ func Test_proxyRules(t *testing.T) {
 		rules := proxyRules(c)
 
 		// Assert
-		assert.Equal(t, []sandbox.AllowRule{{Host: "api.example.test"}, {Host: "cred.example.test"}, {Host: "raw.example.test"}}, rules)
+		assert.Equal(t, []sandbox.AllowRule{
+			{Host: "api.example.test"},
+			{Host: "cred.example.test"},
+			{Host: "raw.example.test"},
+		}, rules)
 	})
 }
 

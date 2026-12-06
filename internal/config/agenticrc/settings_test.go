@@ -31,7 +31,11 @@ func TestConfig_GuardedSettings(t *testing.T) {
 		assert.Contains(t, compared, GuardedSetting{Key: "run.args", Value: rc.Run.Args, Phase: PhaseRun})
 		assert.Contains(t, compared, GuardedSetting{Key: "run.proxy.enabled", Value: &disabled, Phase: PhaseRun})
 		assert.Contains(t, compared, GuardedSetting{Key: "run.proxy.backend", Value: BackendAgentic, Phase: PhaseRun})
-		assert.Contains(t, compared, GuardedSetting{Key: CredentialsSetting, Value: rc.Run.Proxy.Credentials, Phase: PhaseRun})
+		assert.Contains(t, compared, GuardedSetting{
+			Key:   CredentialsSetting,
+			Value: rc.Run.Proxy.Credentials,
+			Phase: PhaseRun,
+		})
 	})
 
 	t.Run("classifies every config key as guarded or deliberately unguarded", func(t *testing.T) {
@@ -228,7 +232,8 @@ func TestLayer_ChangedSettings(t *testing.T) {
 		return []Credential{{Preset: "github", Host: host, Secret: "/example.test/key"}}
 	}
 	otherTenant := layerWith(func(rc *Config) { rc.Run.Proxy.Credentials = tenantCreds("other.ghe.com") })
-	approvedTenant := layerWith(func(rc *Config) { rc.Run.Proxy.Credentials = tenantCreds("acme.ghe.com") }).Approve(nil, PhaseRun)
+	acmeTenant := layerWith(func(rc *Config) { rc.Run.Proxy.Credentials = tenantCreds("acme.ghe.com") })
+	approvedTenant := acmeTenant.Approve(nil, PhaseRun)
 	approvedMounts := mounts.Approve(nil, PhaseRun)
 	otherMount := map[string]ApprovedSetting{
 		"run.mounts": {Hash: "example-hash", Value: json.RawMessage(`["~/.old:/x:ro"]`)},

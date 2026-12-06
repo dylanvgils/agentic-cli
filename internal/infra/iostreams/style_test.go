@@ -17,8 +17,18 @@ func TestStyle(t *testing.T) {
 		apply func(Style) string
 		want  string
 	}{
-		{name: "dim", color: true, apply: func(st Style) string { return st.Dim("what it does") }, want: "\x1b[2mwhat it does\x1b[0m"},
-		{name: "green", color: true, apply: func(st Style) string { return st.Green("+ host") }, want: "\x1b[32m+ host\x1b[0m"},
+		{
+			name:  "dim",
+			color: true,
+			apply: func(st Style) string { return st.Dim("what it does") },
+			want:  "\x1b[2mwhat it does\x1b[0m",
+		},
+		{
+			name:  "green",
+			color: true,
+			apply: func(st Style) string { return st.Green("+ host") },
+			want:  "\x1b[32m+ host\x1b[0m",
+		},
 		{name: "red", color: true, apply: func(st Style) string { return st.Red("- host") }, want: "\x1b[31m- host\x1b[0m"},
 		{name: "dim without color", apply: func(st Style) string { return st.Dim("what it does") }, want: "what it does"},
 		{name: "green without color", apply: func(st Style) string { return st.Green("+ host") }, want: "+ host"},

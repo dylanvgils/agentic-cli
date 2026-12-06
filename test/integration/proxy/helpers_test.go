@@ -89,7 +89,18 @@ func newServiceEnv(t *testing.T) *serviceEnv {
 // curl requests url through the proxy from a client on the network, with a final status=<code> line.
 func (e *serviceEnv) curl(url string, args ...string) string {
 	e.t.Helper()
-	cmd := []string{"curl", "-sS", "-m", "10", "--noproxy", "", "-x", "http://" + proxyAlias + ":" + tools.ProxyPort, "-w", "\nstatus=%{http_code}"}
+	cmd := []string{
+		"curl",
+		"-sS",
+		"-m",
+		"10",
+		"--noproxy",
+		"",
+		"-x",
+		"http://" + proxyAlias + ":" + tools.ProxyPort,
+		"-w",
+		"\nstatus=%{http_code}",
+	}
 	cmd = append(cmd, args...)
 	return e.client(append(cmd, url)...)
 }

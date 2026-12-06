@@ -163,10 +163,12 @@ func Test_Service_buildInstructions(t *testing.T) {
 		},
 		{
 			golden: "vm-no-daemon",
-			docker: &dockertest.Fake{InspectImageFn: func(string) (*docker.ImageInfo, error) { return &docker.ImageInfo{}, nil }},
-			msb:    noDaemon,
-			tool:   "claude",
-			flags:  Flags{Runtime: sandbox.RuntimeMicrosandbox},
+			docker: &dockertest.Fake{
+				InspectImageFn: func(string) (*docker.ImageInfo, error) { return &docker.ImageInfo{}, nil },
+			},
+			msb:   noDaemon,
+			tool:  "claude",
+			flags: Flags{Runtime: sandbox.RuntimeMicrosandbox},
 			// resolveRun keeps dind off without a daemon, so no run reaches this fallback
 			pin: func(c *runConfig) { c.Dind.Enabled = true },
 		},

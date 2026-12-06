@@ -17,7 +17,12 @@ func Test_bases(t *testing.T) {
 		want  []string
 	}{
 		{name: "rc bases are included", rc: rc, want: []string{"java"}},
-		{name: "flag appends to rc bases in canonical order", flags: []string{"dotnet"}, rc: rc, want: []string{"dotnet", "java"}},
+		{
+			name:  "flag appends to rc bases in canonical order",
+			flags: []string{"dotnet"},
+			rc:    rc,
+			want:  []string{"dotnet", "java"},
+		},
 		{name: "empty when no sources set", rc: &agenticrc.Config{}, want: []string{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -48,8 +53,18 @@ func Test_versions(t *testing.T) {
 		want  map[string]string
 	}{
 		{name: "rc versions used as defaults", rc: rc, want: map[string]string{"java": "17"}},
-		{name: "flag overrides rc version", flags: map[string]string{"java": "21"}, rc: rc, want: map[string]string{"java": "21"}},
-		{name: "empty flag value keeps rc version", flags: map[string]string{"java": ""}, rc: rc, want: map[string]string{"java": "17"}},
+		{
+			name:  "flag overrides rc version",
+			flags: map[string]string{"java": "21"},
+			rc:    rc,
+			want:  map[string]string{"java": "21"},
+		},
+		{
+			name:  "empty flag value keeps rc version",
+			flags: map[string]string{"java": ""},
+			rc:    rc,
+			want:  map[string]string{"java": "17"},
+		},
 		{name: "empty when no sources set", rc: &agenticrc.Config{}, want: map[string]string{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -144,9 +159,19 @@ func TestBuildOptionsFor(t *testing.T) {
 		wantBases  []string
 		wantApt    []string
 	}{
-		{name: "base-exact overrides rc bases entirely", basesExact: []string{"node"}, wantBases: []string{"node"}, wantApt: []string{"make"}},
+		{
+			name:       "base-exact overrides rc bases entirely",
+			basesExact: []string{"node"},
+			wantBases:  []string{"node"},
+			wantApt:    []string{"make"},
+		},
 		{name: "empty base-exact clears rc bases", basesExact: []string{}, wantApt: []string{"make"}},
-		{name: "apt-exact overrides rc apt entirely", aptExact: []string{"gcc"}, wantBases: []string{"java"}, wantApt: []string{"gcc"}},
+		{
+			name:      "apt-exact overrides rc apt entirely",
+			aptExact:  []string{"gcc"},
+			wantBases: []string{"java"},
+			wantApt:   []string{"gcc"},
+		},
 		{name: "empty apt-exact clears rc apt and disables verify", aptExact: []string{}, wantBases: []string{"java"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

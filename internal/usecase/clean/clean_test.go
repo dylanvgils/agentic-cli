@@ -152,7 +152,12 @@ func TestService_Apply(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		assert.Equal(t, []string{"agentic-claude-dockerd", "agentic-claude", "agentic-copilot-dockerd", "agentic-copilot"}, cleaned)
+		assert.Equal(t, []string{
+			"agentic-claude-dockerd",
+			"agentic-claude",
+			"agentic-copilot-dockerd",
+			"agentic-copilot",
+		}, cleaned)
 		assert.Equal(t, "=> agentic-claude\n=> agentic-copilot\n", out)
 	})
 
@@ -172,7 +177,12 @@ func TestService_Apply(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		assert.Equal(t, []string{"agentic-claude-dockerd", "agentic-claude", "agentic-copilot-dockerd", "agentic-copilot"}, cleaned)
+		assert.Equal(t, []string{
+			"agentic-claude-dockerd",
+			"agentic-claude",
+			"agentic-copilot-dockerd",
+			"agentic-copilot",
+		}, cleaned)
 		assert.Contains(t, errLog.String(), "kept agentic-claude: fail on agentic-claude")
 	})
 
@@ -255,7 +265,12 @@ func TestService_Apply(t *testing.T) {
 		})
 
 		// Assert
-		assert.Equal(t, []string{"agentic-copilot-dockerd", "msb agentic-copilot-dockerd", "agentic-copilot", "msb agentic-copilot"}, cleaned)
+		assert.Equal(t, []string{
+			"agentic-copilot-dockerd",
+			"msb agentic-copilot-dockerd",
+			"agentic-copilot",
+			"msb agentic-copilot",
+		}, cleaned)
 	})
 
 	t.Run("running containers list error propagates", func(t *testing.T) {

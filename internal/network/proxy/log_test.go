@@ -133,7 +133,13 @@ func TestLogger_Log(t *testing.T) {
 		logger.now = func() time.Time { return now }
 
 		// Act
-		logger.Log(Entry{Protocol: ProtocolHTTPS, Host: "api.example.test", Port: "443", Decision: DecisionAllow, Enforced: true})
+		logger.Log(Entry{
+			Protocol: ProtocolHTTPS,
+			Host:     "api.example.test",
+			Port:     "443",
+			Decision: DecisionAllow,
+			Enforced: true,
+		})
 
 		// Assert
 		assert.Equal(t, "time=2026-06-17T12:00:00.000Z level=INFO msg=request proto=https host=api.example.test port=443 decision=allow\n", buf.String())
@@ -212,7 +218,13 @@ func Test_Entry_refused(t *testing.T) {
 
 func Test_Entry_closed(t *testing.T) {
 	// Arrange
-	entry := Entry{Host: "api.example.test", Decision: DecisionAllow, UpstreamConnectMillis: 42, DNSMillis: 40, HandshakeMillis: 12}
+	entry := Entry{
+		Host:                  "api.example.test",
+		Decision:              DecisionAllow,
+		UpstreamConnectMillis: 42,
+		DNSMillis:             40,
+		HandshakeMillis:       12,
+	}
 
 	// Act
 	got := entry.closed(time.Now().Add(-2 * time.Second))

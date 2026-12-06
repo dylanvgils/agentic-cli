@@ -44,7 +44,9 @@ func Test_requiredFeatures(t *testing.T) {
 		},
 		{
 			name: "config asks for the proxy and dind",
-			rc:   agenticrc.Config{Run: agenticrc.Run{Proxy: agenticrc.Proxy{Enabled: &enabled}, Dind: agenticrc.Dind{Enabled: &enabled}}},
+			rc: agenticrc.Config{
+				Run: agenticrc.Run{Proxy: agenticrc.Proxy{Enabled: &enabled}, Dind: agenticrc.Dind{Enabled: &enabled}},
+			},
 			want: sandbox.Features{Proxy: true, Dind: true},
 		},
 		{
@@ -53,7 +55,9 @@ func Test_requiredFeatures(t *testing.T) {
 				Proxy: precedence.ProxyInput{NoProxy: true},
 				Dind:  precedence.DindInput{NoDindFlag: true},
 			},
-			rc:   agenticrc.Config{Run: agenticrc.Run{Proxy: agenticrc.Proxy{Enabled: &enabled}, Dind: agenticrc.Dind{Enabled: &enabled}}},
+			rc: agenticrc.Config{
+				Run: agenticrc.Run{Proxy: agenticrc.Proxy{Enabled: &enabled}, Dind: agenticrc.Dind{Enabled: &enabled}},
+			},
 			want: sandbox.Features{},
 		},
 		{
@@ -100,7 +104,9 @@ func Test_requiredFeatures(t *testing.T) {
 		},
 		{
 			name: "proxy integrations ask for integration support with credentials",
-			rc:   agenticrc.Config{Run: agenticrc.Run{Proxy: agenticrc.Proxy{Integrations: []string{"maven"}, Credentials: creds}}},
+			rc: agenticrc.Config{
+				Run: agenticrc.Run{Proxy: agenticrc.Proxy{Integrations: []string{"maven"}, Credentials: creds}},
+			},
 			want: sandbox.Features{CredentialInjection: true, ProxyIntegrations: true},
 		},
 		{
@@ -235,7 +241,13 @@ func Test_checkCapabilities(t *testing.T) {
 		req.Flags.Dind.DindFlag = true
 
 		// Act
-		err := checkCapabilities(req, sandbox.RuntimeDocker, sandbox.Features{Proxy: true, ProxyMonitor: true, Dind: true, CredentialInjection: true, PidsLimit: true})
+		err := checkCapabilities(req, sandbox.RuntimeDocker, sandbox.Features{
+			Proxy:               true,
+			ProxyMonitor:        true,
+			Dind:                true,
+			CredentialInjection: true,
+			PidsLimit:           true,
+		})
 
 		// Assert
 		assert.NoError(t, err)
@@ -374,7 +386,12 @@ func Test_dindSource(t *testing.T) {
 func Test_runtimeSource(t *testing.T) {
 	// Arrange
 	rc := &agenticrc.Config{Run: agenticrc.Run{Runtime: "microsandbox"}}
-	req := Request{Project: agenticrc.Project{Config: rc, Layers: []agenticrc.Layer{{Path: "/example.test/.agenticrc.toml", Config: rc}}}}
+	req := Request{
+		Project: agenticrc.Project{
+			Config: rc,
+			Layers: []agenticrc.Layer{{Path: "/example.test/.agenticrc.toml", Config: rc}},
+		},
+	}
 
 	// Act
 	source := runtimeSource(req)
@@ -488,7 +505,10 @@ func Test_checkSpec(t *testing.T) {
 
 	t.Run("refuses every missing feature at once", func(t *testing.T) {
 		// Arrange
-		rs := sandbox.RunSpec{Egress: sandbox.EgressPolicy{Mode: sandbox.EgressMonitor}, Credentials: []sandbox.Credential{{Name: "API_TOKEN"}}}
+		rs := sandbox.RunSpec{
+			Egress:      sandbox.EgressPolicy{Mode: sandbox.EgressMonitor},
+			Credentials: []sandbox.Credential{{Name: "API_TOKEN"}},
+		}
 
 		// Act
 		err := checkSpec(rs, sandbox.Features{})

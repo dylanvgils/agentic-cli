@@ -34,7 +34,11 @@ func Test_verifyAptPackages(t *testing.T) {
 		wantImage string
 	}{
 		{name: "pulls the debian image before checking packages", wantImage: "debian:" + tools.DefaultVersions.Debian},
-		{name: "pulls the registry-prefixed image when a registry is set", registry: "myregistry.example.com", wantImage: "myregistry.example.com/debian:" + tools.DefaultVersions.Debian},
+		{
+			name:      "pulls the registry-prefixed image when a registry is set",
+			registry:  "myregistry.example.com",
+			wantImage: "myregistry.example.com/debian:" + tools.DefaultVersions.Debian,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange

@@ -307,7 +307,11 @@ func Test_Client_hasImage(t *testing.T) {
 	}{
 		{name: "msb resolves the ref", want: true},
 		{name: "msb exiting non-zero means missing", err: fmt.Errorf("msb inspect: %w", notFound)},
-		{name: "msb failing to start is an error", err: errors.New("boom"), wantErr: "inspect msb image agentic-claude:abc123: boom"},
+		{
+			name:    "msb failing to start is an error",
+			err:     errors.New("boom"),
+			wantErr: "inspect msb image agentic-claude:abc123: boom",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
@@ -386,7 +390,11 @@ func TestSplitRef(t *testing.T) {
 		wantTag string
 	}{
 		{name: "name and tag", ref: "agentic-claude:abc123", wantTag: "abc123"},
-		{name: "drops a registry and namespace prefix", ref: "registry.example.test:5000/library/agentic-claude:abc123", wantTag: "abc123"},
+		{
+			name:    "drops a registry and namespace prefix",
+			ref:     "registry.example.test:5000/library/agentic-claude:abc123",
+			wantTag: "abc123",
+		},
 		{name: "no tag means latest", ref: "agentic-claude", wantTag: "latest"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -427,7 +435,11 @@ func Test_withTag(t *testing.T) {
 	}{
 		{name: "adds latest to an untagged name", image: "agentic-claude", want: "agentic-claude:latest"},
 		{name: "keeps a tag", image: "agentic-claude:abc123", want: "agentic-claude:abc123"},
-		{name: "a registry port is no tag", image: "registry.example.test:5000/agentic-claude", want: "registry.example.test:5000/agentic-claude:latest"},
+		{
+			name:  "a registry port is no tag",
+			image: "registry.example.test:5000/agentic-claude",
+			want:  "registry.example.test:5000/agentic-claude:latest",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act

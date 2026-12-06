@@ -44,8 +44,16 @@ func TestWriteCerts(t *testing.T) {
 		roots, leaf := loadCertSide(t, filepath.Join(dir, ServerCertSubdir))
 
 		// Act
-		_, aliasErr := leaf.Verify(x509.VerifyOptions{Roots: roots, DNSName: "agentic-docker", KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}})
-		_, ipErr := leaf.Verify(x509.VerifyOptions{Roots: roots, DNSName: "127.0.0.1", KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}})
+		_, aliasErr := leaf.Verify(x509.VerifyOptions{
+			Roots:     roots,
+			DNSName:   "agentic-docker",
+			KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+		})
+		_, ipErr := leaf.Verify(x509.VerifyOptions{
+			Roots:     roots,
+			DNSName:   "127.0.0.1",
+			KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+		})
 
 		// Assert
 		assert.NoError(t, aliasErr)
@@ -57,8 +65,14 @@ func TestWriteCerts(t *testing.T) {
 		roots, leaf := loadCertSide(t, filepath.Join(dir, ClientCertSubdir))
 
 		// Act
-		_, clientErr := leaf.Verify(x509.VerifyOptions{Roots: roots, KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}})
-		_, serverErr := leaf.Verify(x509.VerifyOptions{Roots: roots, KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}})
+		_, clientErr := leaf.Verify(x509.VerifyOptions{
+			Roots:     roots,
+			KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
+		})
+		_, serverErr := leaf.Verify(x509.VerifyOptions{
+			Roots:     roots,
+			KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+		})
 
 		// Assert
 		require.NoError(t, clientErr)

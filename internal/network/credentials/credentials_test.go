@@ -27,7 +27,12 @@ func TestResolve(t *testing.T) {
 			hosts:   []string{"api.tenanted.test"},
 			headers: []string{"Authorization"},
 			env:     []string{"TENANT_TOKEN"},
-			tenant:  &tenant{domain: "tenant.test", hosts: []string{tenantHost, "api." + tenantHost}, env: "TENANT_HOST", format: "test-format"},
+			tenant: &tenant{
+				domain: "tenant.test",
+				hosts:  []string{tenantHost, "api." + tenantHost},
+				env:    "TENANT_HOST",
+				format: "test-format",
+			},
 		},
 	})
 
@@ -52,7 +57,9 @@ func TestResolve(t *testing.T) {
 
 	t.Run("explicit env replaces the preset env", func(t *testing.T) {
 		// Act
-		resolved, err := Resolve([]agenticrc.Credential{{Preset: "example", Env: []string{"CUSTOM_TOKEN"}, Secret: secret}}, nil)
+		resolved, err := Resolve([]agenticrc.Credential{
+			{Preset: "example", Env: []string{"CUSTOM_TOKEN"}, Secret: secret},
+		}, nil)
 
 		// Assert
 		require.NoError(t, err)
@@ -61,7 +68,12 @@ func TestResolve(t *testing.T) {
 
 	t.Run("generic entry uses its own host, header and env", func(t *testing.T) {
 		// Arrange
-		entry := agenticrc.Credential{Hosts: []string{"api.custom.test"}, Header: "Authorization", Env: []string{"CUSTOM_TOKEN"}, Secret: secret}
+		entry := agenticrc.Credential{
+			Hosts:  []string{"api.custom.test"},
+			Header: "Authorization",
+			Env:    []string{"CUSTOM_TOKEN"},
+			Secret: secret,
+		}
 
 		// Act
 		resolved, err := Resolve([]agenticrc.Credential{entry}, nil)
@@ -74,7 +86,10 @@ func TestResolve(t *testing.T) {
 
 	t.Run("entries merged from several config levels resolve in order", func(t *testing.T) {
 		// Act
-		resolved, err := Resolve([]agenticrc.Credential{{Preset: "example", Secret: secret}, {Preset: "other", Secret: secret}}, nil)
+		resolved, err := Resolve([]agenticrc.Credential{
+			{Preset: "example", Secret: secret},
+			{Preset: "other", Secret: secret},
+		}, nil)
 
 		// Assert
 		require.NoError(t, err)
@@ -84,7 +99,9 @@ func TestResolve(t *testing.T) {
 
 	t.Run("host replaces the preset hosts with its tenant's, keeping an explicit env", func(t *testing.T) {
 		// Act
-		resolved, err := Resolve([]agenticrc.Credential{{Preset: "tenanted", Host: "acme.tenant.test", Env: []string{"CUSTOM_TOKEN"}, Secret: secret}}, nil)
+		resolved, err := Resolve([]agenticrc.Credential{
+			{Preset: "tenanted", Host: "acme.tenant.test", Env: []string{"CUSTOM_TOKEN"}, Secret: secret},
+		}, nil)
 
 		// Assert
 		require.NoError(t, err)
@@ -128,12 +145,23 @@ func TestResolve(t *testing.T) {
 
 	t.Run("invalid entries are rejected", func(t *testing.T) {
 		cases := map[string]agenticrc.Credential{
-			`unknown preset "bogus"`:                {Preset: "bogus", Secret: secret},
-			"credential 1 (api.custom.test)":        {Hosts: []string{"api.custom.test"}, Header: "X Api", Env: []string{"CUSTOM_TOKEN"}, Secret: secret},
+			`unknown preset "bogus"`: {Preset: "bogus", Secret: secret},
+			"credential 1 (api.custom.test)": {
+				Hosts:  []string{"api.custom.test"},
+				Header: "X Api",
+				Env:    []string{"CUSTOM_TOKEN"},
+				Secret: secret,
+			},
 			`invalid env name "BAD-NAME"`:           {Preset: "example", Env: []string{"BAD-NAME"}, Secret: secret},
 			`unsupported secret source "keychain:"`: {Preset: "example", Secret: "keychain:example-item"},
 			`preset "example" doesn't take host`:    {Preset: "example", Host: "acme.tenant.test", Secret: secret},
-			`host needs a preset that takes one`:    {Hosts: []string{"api.custom.test"}, Header: "Authorization", Env: []string{"CUSTOM_TOKEN"}, Host: "acme.tenant.test", Secret: secret},
+			`host needs a preset that takes one`: {
+				Hosts:  []string{"api.custom.test"},
+				Header: "Authorization",
+				Env:    []string{"CUSTOM_TOKEN"},
+				Host:   "acme.tenant.test",
+				Secret: secret,
+			},
 		}
 		for want, entry := range cases {
 			// Act
@@ -145,7 +173,15 @@ func TestResolve(t *testing.T) {
 	})
 
 	t.Run("invalid tenant host is rejected", func(t *testing.T) {
-		for _, host := range []string{"https://acme.tenant.test", "acme.tenant.test:443", "*.tenant.test", "a.b.tenant.test", "tenant.test", "ACME.tenant.test", "acme.example.test"} {
+		for _, host := range []string{
+			"https://acme.tenant.test",
+			"acme.tenant.test:443",
+			"*.tenant.test",
+			"a.b.tenant.test",
+			"tenant.test",
+			"ACME.tenant.test",
+			"acme.example.test",
+		} {
 			t.Run(host, func(t *testing.T) {
 				// Act
 				_, err := Resolve([]agenticrc.Credential{{Preset: "tenanted", Host: host, Secret: secret}}, nil)

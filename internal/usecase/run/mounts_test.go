@@ -95,7 +95,10 @@ func Test_mountSet_checkResolvable(t *testing.T) {
 
 	t.Run("missing path is accepted", func(t *testing.T) {
 		// Arrange
-		mounts := mountSet{mounts: parseMounts(t, toolHome, filepath.Join(t.TempDir(), "missing", "dir")+":/data"), toolHome: toolHome}
+		mounts := mountSet{
+			mounts:   parseMounts(t, toolHome, filepath.Join(t.TempDir(), "missing", "dir")+":/data"),
+			toolHome: toolHome,
+		}
 
 		// Act
 		err := mounts.checkResolvable()

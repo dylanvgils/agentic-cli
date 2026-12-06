@@ -47,7 +47,9 @@ func Test_runVolumeList(t *testing.T) {
 	t.Run("lists the volumes in a table", func(t *testing.T) {
 		// Arrange
 		stubDocker(t, &dockertest.Fake{ListVolumeNamesFn: func() ([]string, error) { return []string{"maven", "npm"}, nil }})
-		stubMicrosandbox(t, &microsandboxtest.Fake{ListVolumeNamesFn: func() ([]string, error) { return []string{"gradle"}, nil }})
+		stubMicrosandbox(t, &microsandboxtest.Fake{
+			ListVolumeNamesFn: func() ([]string, error) { return []string{"gradle"}, nil },
+		})
 		var err error
 
 		// Act
@@ -135,7 +137,9 @@ func Test_runVolumeRemove(t *testing.T) {
 		logBuf := iostreamstest.StubErr(t)
 		stubDocker(t, &dockertest.Fake{ListVolumeNamesFn: func() ([]string, error) { return []string{"maven"}, nil }})
 		var removed []string
-		stubDocker(t, &dockertest.Fake{RemoveVolumeFn: func(name string) error { removed = append(removed, "docker "+name); return nil }})
+		stubDocker(t, &dockertest.Fake{
+			RemoveVolumeFn: func(name string) error { removed = append(removed, "docker "+name); return nil },
+		})
 		stubMicrosandbox(t, &microsandboxtest.Fake{
 			ListVolumeNamesFn: func() ([]string, error) { return []string{"gradle"}, nil },
 			RemoveVolumeFn:    func(name string) error { removed = append(removed, "msb "+name); return nil },
@@ -154,7 +158,9 @@ func Test_runVolumeRemove(t *testing.T) {
 
 	t.Run("no name declined lists the volumes before the prompt and removes nothing", func(t *testing.T) {
 		// Arrange
-		stubDocker(t, &dockertest.Fake{ListVolumeNamesFn: func() ([]string, error) { return []string{"gradle", "maven"}, nil }})
+		stubDocker(t, &dockertest.Fake{
+			ListVolumeNamesFn: func() ([]string, error) { return []string{"gradle", "maven"}, nil },
+		})
 		var removeCalled bool
 		stubDocker(t, &dockertest.Fake{RemoveVolumeFn: func(string) error { removeCalled = true; return nil }})
 		iostreamstest.StubIn(t, "n\n")

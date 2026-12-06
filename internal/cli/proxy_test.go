@@ -20,7 +20,13 @@ func Test_runProxyBuildOrUpdate(t *testing.T) {
 		wantNoCache bool
 	}{
 		{name: "build does not force no-cache by default", run: runProxyBuild, cmd: proxyBuildCmd},
-		{name: "build --no-cache forces a fresh build", run: runProxyBuild, cmd: proxyBuildCmd, noCacheFlag: true, wantNoCache: true},
+		{
+			name:        "build --no-cache forces a fresh build",
+			run:         runProxyBuild,
+			cmd:         proxyBuildCmd,
+			noCacheFlag: true,
+			wantNoCache: true,
+		},
 		{name: "update always forces no-cache", run: runProxyUpdate, cmd: proxyUpdateCmd, wantNoCache: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

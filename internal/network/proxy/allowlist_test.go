@@ -15,18 +15,81 @@ func TestAllowlistAllows(t *testing.T) {
 		port  string
 		want  bool
 	}{
-		{name: "exact host matches", hosts: []string{"api.anthropic.com"}, host: "api.anthropic.com", port: "443", want: true},
-		{name: "exact host does not match a subdomain", hosts: []string{"anthropic.com"}, host: "api.anthropic.com", port: "443"},
-		{name: "leading-dot wildcard matches a subdomain", hosts: []string{".anthropic.com"}, host: "api.anthropic.com", port: "443", want: true},
-		{name: "leading-dot wildcard matches the bare domain", hosts: []string{".anthropic.com"}, host: "anthropic.com", port: "443", want: true},
-		{name: "star-dot wildcard normalizes to a leading dot", hosts: []string{"*.githubcopilot.com"}, host: "api.githubcopilot.com", port: "443", want: true},
-		{name: "wildcard does not match a lookalike suffix", hosts: []string{".anthropic.com"}, host: "evil-anthropic.com", port: "443"},
-		{name: "disallowed port is denied for an allowed host", hosts: []string{"api.anthropic.com"}, host: "api.anthropic.com", port: "22"},
-		{name: "matching is case-insensitive and ignores a trailing dot", hosts: []string{"API.Anthropic.com"}, host: "api.anthropic.com.", port: "443", want: true},
-		{name: "exact entry with a trailing dot matches", hosts: []string{"api.example.test."}, host: "api.example.test", port: "443", want: true},
-		{name: "wildcard entry with a trailing dot matches", hosts: []string{"*.example.org."}, host: "sub.example.org", port: "443", want: true},
+		{
+			name:  "exact host matches",
+			hosts: []string{"api.anthropic.com"},
+			host:  "api.anthropic.com",
+			port:  "443",
+			want:  true,
+		},
+		{
+			name:  "exact host does not match a subdomain",
+			hosts: []string{"anthropic.com"},
+			host:  "api.anthropic.com",
+			port:  "443",
+		},
+		{
+			name:  "leading-dot wildcard matches a subdomain",
+			hosts: []string{".anthropic.com"},
+			host:  "api.anthropic.com",
+			port:  "443",
+			want:  true,
+		},
+		{
+			name:  "leading-dot wildcard matches the bare domain",
+			hosts: []string{".anthropic.com"},
+			host:  "anthropic.com",
+			port:  "443",
+			want:  true,
+		},
+		{
+			name:  "star-dot wildcard normalizes to a leading dot",
+			hosts: []string{"*.githubcopilot.com"},
+			host:  "api.githubcopilot.com",
+			port:  "443",
+			want:  true,
+		},
+		{
+			name:  "wildcard does not match a lookalike suffix",
+			hosts: []string{".anthropic.com"},
+			host:  "evil-anthropic.com",
+			port:  "443",
+		},
+		{
+			name:  "disallowed port is denied for an allowed host",
+			hosts: []string{"api.anthropic.com"},
+			host:  "api.anthropic.com",
+			port:  "22",
+		},
+		{
+			name:  "matching is case-insensitive and ignores a trailing dot",
+			hosts: []string{"API.Anthropic.com"},
+			host:  "api.anthropic.com.",
+			port:  "443",
+			want:  true,
+		},
+		{
+			name:  "exact entry with a trailing dot matches",
+			hosts: []string{"api.example.test."},
+			host:  "api.example.test",
+			port:  "443",
+			want:  true,
+		},
+		{
+			name:  "wildcard entry with a trailing dot matches",
+			hosts: []string{"*.example.org."},
+			host:  "sub.example.org",
+			port:  "443",
+			want:  true,
+		},
 		{name: "empty allowlist denies everything", host: "api.anthropic.com", port: "443"},
-		{name: "blank entries are ignored", hosts: []string{"", "  ", "api.anthropic.com"}, host: "api.anthropic.com", port: "80", want: true},
+		{
+			name:  "blank entries are ignored",
+			hosts: []string{"", "  ", "api.anthropic.com"},
+			host:  "api.anthropic.com",
+			port:  "80",
+			want:  true,
+		},
 		{name: "blank entries match no empty host", hosts: []string{"", "  ", "api.anthropic.com"}, host: "", port: "80"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -75,7 +138,10 @@ func Test_Allowlist_exactMatch(t *testing.T) {
 }
 
 func TestAllowlistPaths(t *testing.T) {
-	rules := []Rule{{Host: "Raw.Example.Test", Paths: []string{"/org/repo/**"}}, {Host: "raw.example.test", Paths: []string{"/other/README.md"}}}
+	rules := []Rule{
+		{Host: "Raw.Example.Test", Paths: []string{"/org/repo/**"}},
+		{Host: "raw.example.test", Paths: []string{"/other/README.md"}},
+	}
 	al := NewAllowlist(rules)
 
 	t.Run("path rule host is allowed on default ports only", func(t *testing.T) {

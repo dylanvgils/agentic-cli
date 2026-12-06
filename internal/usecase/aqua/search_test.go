@@ -51,7 +51,12 @@ func TestService_Search(t *testing.T) {
 		want []tools.AquaPackage
 	}{
 		{name: "no match returns nothing", list: list, term: "terraform", want: []tools.AquaPackage{}},
-		{name: "more matches than the detail limit return names only", list: manyPackages(detailLimit + 1), term: "example", want: namesOnly(tools.ParseAquaList(manyPackages(detailLimit + 1)))},
+		{
+			name: "more matches than the detail limit return names only",
+			list: manyPackages(detailLimit + 1),
+			term: "example",
+			want: namesOnly(tools.ParseAquaList(manyPackages(detailLimit + 1))),
+		},
 	} {
 		t.Run(tc.name+" without describing", func(t *testing.T) {
 			// Arrange
