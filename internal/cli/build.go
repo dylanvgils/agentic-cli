@@ -1,7 +1,10 @@
 package cli
 
 import (
+	"strings"
+
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/build"
 	"github.com/spf13/cobra"
 )
@@ -69,6 +72,15 @@ func runBuild(cmd *cobra.Command, args []string) error {
 		return svc.DryRun(plan)
 	}
 
-	logImages("building", plan.Targets, func(t build.Target) string { return t.Image })
+	logBuildSummary(plan)
 	return svc.Apply(plan)
+}
+
+// logBuildSummary prints the summary line of the images about to be built.
+func logBuildSummary(plan build.Plan) {
+	images := make([]string, len(plan.Targets))
+	for i, t := range plan.Targets {
+		images[i] = t.Image
+	}
+	logging.Infof("building %d image(s): %s", len(images), strings.Join(images, ", "))
 }

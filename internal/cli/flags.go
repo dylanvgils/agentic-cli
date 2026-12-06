@@ -92,11 +92,8 @@ func addProxyFlags(cmd *cobra.Command) {
 	cmd.Flags().StringSlice(proxyIntegrationFlag, nil, "route a tool that ignores the proxy env vars through the proxy: "+strings.Join(sandbox.EgressIntegrations(), ", ")+"; repeatable or comma-separated, added to .agenticrc.toml's integrations")
 	cmd.Flags().String(proxyBackendFlag, "", "what enforces the allowlist on microsandbox: "+agenticrc.BackendNative+" (msb rules, default) or "+agenticrc.BackendAgentic+" (agentic-proxy); Docker always uses agentic-proxy (overrides config)")
 	cmd.MarkFlagsMutuallyExclusive("proxy", noProxyFlagName, proxyMonitorFlagName)
-	_ = cmd.RegisterFlagCompletionFunc(proxyIntegrationFlag, cobra.FixedCompletions(sandbox.EgressIntegrations(), cobra.ShellCompDirectiveNoFileComp))
-	_ = cmd.RegisterFlagCompletionFunc(proxyBackendFlag, cobra.FixedCompletions(
-		[]string{agenticrc.BackendNative, agenticrc.BackendAgentic},
-		cobra.ShellCompDirectiveNoFileComp,
-	))
+	_ = cmd.RegisterFlagCompletionFunc(proxyIntegrationFlag, proxyIntegrationsFunc)
+	_ = cmd.RegisterFlagCompletionFunc(proxyBackendFlag, proxyBackendsFunc)
 }
 
 // addDindFlags registers the exclusive --dind/--no-dind pair and the sidecar limit flags.
@@ -168,8 +165,8 @@ func runtimeFlags(cmd *cobra.Command) (run.Flags, error) {
 		ToolHome:   toolHome,
 		Proxy:      proxy,
 		Dind:       dindInput(cmd),
-		Limits:     limitFlags(cmd, ""),
-		DindLimits: limitFlags(cmd, "dind-"),
+		Limits:     limitFlags(cmd, "pids-limit", "cpus", "memory"),
+		DindLimits: limitFlags(cmd, "dind-pids-limit", "dind-cpus", "dind-memory"),
 		Runtime:    runtime,
 		Ports:      ports,
 	}, nil
@@ -253,11 +250,11 @@ func exactFlagValue(cmd *cobra.Command, name string) *[]string {
 	return &v
 }
 
-// limitFlags reads the --<prefix>pids-limit, --<prefix>cpus and --<prefix>memory flags into ResourceLimits.
-func limitFlags(cmd *cobra.Command, prefix string) sandbox.ResourceLimits {
-	pidsLimit, _ := cmd.Flags().GetString(prefix + "pids-limit")
-	cpus, _ := cmd.Flags().GetString(prefix + "cpus")
-	memory, _ := cmd.Flags().GetString(prefix + "memory")
+// limitFlags reads the named PID, CPU and memory flags into ResourceLimits.
+func limitFlags(cmd *cobra.Command, pidsLimitFlag, cpusFlag, memoryFlag string) sandbox.ResourceLimits {
+	pidsLimit, _ := cmd.Flags().GetString(pidsLimitFlag)
+	cpus, _ := cmd.Flags().GetString(cpusFlag)
+	memory, _ := cmd.Flags().GetString(memoryFlag)
 
 	return sandbox.ResourceLimits{PidsLimit: pidsLimit, CPUs: cpus, Memory: memory}
 }

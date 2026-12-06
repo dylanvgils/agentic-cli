@@ -3,23 +3,30 @@ package docker
 import (
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/infra/cleanup"
 	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
 	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
 // BuildAquaImage builds the aqua helper image, with its log only in the error.
-func (c *Client) BuildAquaImage(opts tools.BuildOptions) error {
-	err := withTempDockerfile(tools.GenerateAquaDockerfile(opts.Registry), func(dir string) error {
-		_, err := c.run(globalImageBuildArgs(dir, tools.AquaImage, tools.AquaImageSuffix, dir, opts)...)
-		return err
-	})
+func (c *Client) BuildAquaImage(opts tools.BuildOptions) (retErr error) {
+	tmpDir, err := writeTempDockerfile(tools.GenerateAquaDockerfile(opts.Registry))
 	if err != nil {
+		return err
+	}
+
+	defer cleanup.Capture(&retErr, removeTempDir(tmpDir))
+
+	dockerfilePath := filepath.Join(tmpDir, "Dockerfile")
+	if _, err := c.run(globalImageBuildArgs(dockerfilePath, tools.AquaImage, tools.AquaImageSuffix, tmpDir, opts)...); err != nil {
 		return fmt.Errorf("aqua image (downloads aqua from GitHub; check that it is reachable): %w", err)
 	}
+
 	return nil
 }
 

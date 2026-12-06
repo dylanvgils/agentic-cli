@@ -1,6 +1,9 @@
 package cli
 
 import (
+	"strings"
+
+	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/clean"
 	"github.com/spf13/cobra"
 )
@@ -50,6 +53,19 @@ func runClean(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	logImages("removing", plan.Targets, func(t clean.Target) string { return t.Label })
+	logCleanSummary(plan)
 	return svc.Apply(plan)
+}
+
+// logCleanSummary prints the summary line of images about to be removed, or nothing when there are none.
+func logCleanSummary(plan clean.Plan) {
+	if len(plan.Targets) == 0 {
+		return
+	}
+
+	labels := make([]string, len(plan.Targets))
+	for i, t := range plan.Targets {
+		labels[i] = t.Label
+	}
+	logging.Infof("removing %d image(s): %s", len(labels), strings.Join(labels, ", "))
 }

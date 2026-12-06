@@ -70,14 +70,16 @@ func (p ttyPrompter) ApproveSettings(layer agenticrc.Layer, changed []agenticrc.
 
 // OfferToolUpdate asks whether to apply a tool update; without a terminal it suggests `agentic update <tool>`.
 func (p ttyPrompter) OfferToolUpdate(tool, installed, latest string) bool {
-	available := fmt.Sprintf("%s update available: %s (current: %s)", tool, latest, installed)
-	return p.ask(available+" - update now?", available+" - run: agentic update "+tool)
+	question := fmt.Sprintf("%s update available: %s (current: %s) - update now?", tool, latest, installed)
+	hint := fmt.Sprintf("%s update available: %s (current: %s) - run: agentic update %s", tool, latest, installed, tool)
+	return p.ask(question, hint)
 }
 
 // OfferUpgrade asks whether to upgrade agentic; without a terminal it suggests `agentic upgrade`.
 func (p ttyPrompter) OfferUpgrade(installed, latest string) bool {
-	available := fmt.Sprintf("new release available: %s (current: %s)", latest, installed)
-	return p.ask(available+" - update now?", available+" - run: agentic upgrade")
+	question := fmt.Sprintf("new release available: %s (current: %s) - update now?", latest, installed)
+	hint := fmt.Sprintf("new release available: %s (current: %s) - run: agentic upgrade", latest, installed)
+	return p.ask(question, hint)
 }
 
 // ConfirmAquaUpdate asks before writing aqua package updates; without a terminal it writes nothing.
@@ -95,7 +97,7 @@ func (p ttyPrompter) ConfirmCachePrune() bool {
 
 // ConfirmSecretReplace asks before replacing secret name; without a terminal it refuses.
 func (p ttyPrompter) ConfirmSecretReplace(name string) bool {
-	return p.ask("secret "+name+" exists - replace it?", "")
+	return p.ask(fmt.Sprintf("secret %s exists - replace it?", name), "")
 }
 
 // ConfirmSecretPrune asks before removing every stored secret; without a terminal it refuses.

@@ -34,17 +34,23 @@ func (s *Server) passPath(w http.ResponseWriter, entry Entry, u *url.URL) bool {
 
 // passTunnelPath refuses a plain tunnel to a path rule host, as it hides the path; monitor mode only logs it.
 func (s *Server) passTunnelPath(w http.ResponseWriter, entry Entry) bool {
-	return !s.allow.pathRestricted(entry.Host) || s.passBlocked(w, entry.refused(ReasonPathBlocked, s.monitor))
+	return !s.allow.pathRestricted(entry.Host) || s.passBlocked(w, s.markPathBlocked(entry))
 }
 
 // passBlocked refuses a path-blocked entry, or only logs it in monitor mode and lets it pass.
 func (s *Server) passBlocked(w http.ResponseWriter, blocked Entry) bool {
 	if blocked.Enforced {
-		s.answer(w, blocked, http.StatusForbidden, pathBlockedText)
+		s.refusePath(w, blocked)
 		return false
 	}
 	s.logger.Log(blocked)
 	return true
+}
+
+// refusePath logs entry and answers 403 for a path its host's rules don't allow.
+func (s *Server) refusePath(w http.ResponseWriter, entry Entry) {
+	s.logger.Log(entry)
+	http.Error(w, pathBlockedText, http.StatusForbidden)
 }
 
 // pathVerdict reports whether u's path is allowed on entry's host, else returns entry marked path-blocked.
@@ -58,9 +64,14 @@ func (s *Server) pathVerdict(entry Entry, u *url.URL) (Entry, bool) {
 		return entry, true
 	}
 
-	entry = entry.refused(ReasonPathBlocked, s.monitor)
+	entry = s.markPathBlocked(entry)
 	entry.Path = u.EscapedPath()
 	return entry, false
+}
+
+// markPathBlocked returns entry denied for its path, enforced unless in monitor mode.
+func (s *Server) markPathBlocked(entry Entry) Entry {
+	return entry.refused(ReasonPathBlocked, s.monitor)
 }
 
 // requestPath returns u's decoded path ("/" when empty), or ok=false for one an upstream may read differently.

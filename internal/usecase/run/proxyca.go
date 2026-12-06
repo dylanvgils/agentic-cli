@@ -47,7 +47,7 @@ func (s *Service) writeCABundle(c runConfig, id sandbox.RunID, caPEM []byte) (st
 	if err != nil {
 		return "", fmt.Errorf("write CA bundle: %w", err)
 	}
-	return sandbox.VolumeMount(path, tools.SystemCABundlePath) + ":ro", nil
+	return sandbox.VolumeMount(path, tools.SystemCABundlePath, sandbox.VolumeOptions{ReadOnly: true}), nil
 }
 
 // systemRoots returns the image's system CA bundle; none in a dry run, which starts no container.

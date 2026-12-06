@@ -13,9 +13,6 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostname"
 )
 
-// hostDeniedText answers a host the allowlist doesn't allow.
-const hostDeniedText = "host not allowed by agentic proxy allowlist"
-
 // hopHeaders are per-connection (RFC 9110 7.6.1), so the proxy never forwards them.
 var hopHeaders = []string{
 	"Connection",
@@ -73,7 +70,7 @@ func (s *Server) handleConnect(w http.ResponseWriter, r *http.Request) {
 
 	entry, forward := s.verdict(ProtocolHTTPS, host, port)
 	if !forward {
-		s.answer(w, entry, http.StatusForbidden, hostDeniedText)
+		s.refuseHost(w, entry)
 		return
 	}
 
@@ -99,7 +96,7 @@ func (s *Server) handleHTTP(w http.ResponseWriter, r *http.Request) {
 
 	entry, forward := s.verdict(ProtocolHTTP, host, port)
 	if !forward {
-		s.answer(w, entry, http.StatusForbidden, hostDeniedText)
+		s.refuseHost(w, entry)
 		return
 	}
 
@@ -157,20 +154,37 @@ func (s *Server) decrypt(host, port string) (Credential, bool) {
 	return Credential{}, s.inject.intercepts(port) && s.allow.pathRestricted(host)
 }
 
-// answer logs entry and answers the client with code and a fixed text, never an error that may name internal addresses.
-func (s *Server) answer(w http.ResponseWriter, entry Entry, code int, text string) {
+// refuseHost logs entry and answers 403 for a host the allowlist doesn't allow.
+func (s *Server) refuseHost(w http.ResponseWriter, entry Entry) {
 	s.logger.Log(entry)
-	http.Error(w, text, code)
+	http.Error(w, "host not allowed by agentic proxy allowlist", http.StatusForbidden)
 }
 
-// refuseUpstream answers a failed upstream dial or request: 403 for a blocked address, which monitor mode also enforces,
-// else 502.
+// refuseBlocked logs entry as denied by the address guard, which monitor mode also enforces, and answers 403.
+func (s *Server) refuseBlocked(w http.ResponseWriter, entry Entry) {
+	s.logger.Log(entry.refused(ReasonBlockedAddr, false))
+	http.Error(w, errBlockedAddr.Error(), http.StatusForbidden)
+}
+
+// refuseUpstream answers a failed upstream dial or request: 403 for a blocked address, else 502.
 func (s *Server) refuseUpstream(w http.ResponseWriter, entry Entry, err error) {
 	if errors.Is(err, errBlockedAddr) {
-		s.answer(w, entry.refused(ReasonBlockedAddr, false), http.StatusForbidden, errBlockedAddr.Error())
+		s.refuseBlocked(w, entry)
 		return
 	}
-	s.answer(w, entry.failed(ReasonUpstreamFailed, err), http.StatusBadGateway, "upstream unreachable via agentic proxy")
+	s.failUpstream(w, entry, err)
+}
+
+// failUpstream logs entry with err, which can name resolved IPs and the resolver, and answers a fixed 502 without it.
+func (s *Server) failUpstream(w http.ResponseWriter, entry Entry, err error) {
+	s.logger.Log(entry.failed(ReasonUpstreamFailed, err))
+	http.Error(w, "upstream unreachable via agentic proxy", http.StatusBadGateway)
+}
+
+// failProxy logs entry with err, a failure of the proxy itself, and answers a fixed 500 without it.
+func (s *Server) failProxy(w http.ResponseWriter, entry Entry, err error) {
+	s.logger.Log(entry.failed(ReasonProxyFailed, err))
+	http.Error(w, proxyFailedText, http.StatusInternalServerError)
 }
 
 // logBehind logs entry without holding up its connection, as concurrent tunnels queue on the log; the channel closes once it's written.

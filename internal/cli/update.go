@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"strings"
+
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/update"
@@ -82,7 +84,7 @@ func runUpdate(cmd *cobra.Command, args []string) error {
 		return svc.DryRun(plan)
 	}
 
-	logImages("updating", plan.Targets, func(t update.Target) string { return t.Image })
+	logUpdateSummary(plan)
 	return svc.Apply(plan)
 }
 
@@ -91,4 +93,14 @@ func buildFlagsSet(cmd *cobra.Command) (baseSet, aptSet bool) {
 	baseSet = cmd.Flags().Changed("base") || cmd.Flags().Changed(baseExactFlagName)
 	aptSet = cmd.Flags().Changed("apt") || cmd.Flags().Changed(aptExactFlagName)
 	return baseSet, aptSet
+}
+
+// logUpdateSummary prints the summary line of images to update.
+func logUpdateSummary(plan update.Plan) {
+	images := make([]string, len(plan.Targets))
+	for i, t := range plan.Targets {
+		images[i] = t.Image
+	}
+
+	logging.Infof("updating %d image(s): %s", len(images), strings.Join(images, ", "))
 }

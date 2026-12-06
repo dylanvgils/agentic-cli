@@ -2,10 +2,10 @@ package cli
 
 import (
 	"context"
-	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"os"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/spf13/cobra"
 )
 

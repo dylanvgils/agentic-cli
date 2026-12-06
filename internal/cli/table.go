@@ -6,8 +6,6 @@ import (
 	"io"
 	"reflect"
 	"strings"
-
-	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"text/tabwriter"
 )
 
@@ -63,16 +61,4 @@ func writeFields[T any](out io.Writer, indent string, v T) error {
 	}
 
 	return w.Flush()
-}
-
-// logImages prints the summary line of the images about to be verb-ed, named by name; nothing when there are none.
-func logImages[T any](verb string, targets []T, name func(T) string) {
-	if len(targets) == 0 {
-		return
-	}
-	names := make([]string, len(targets))
-	for i, t := range targets {
-		names[i] = name(t)
-	}
-	logging.Infof("%s %d image(s): %s", verb, len(names), strings.Join(names, ", "))
 }

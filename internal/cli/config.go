@@ -48,7 +48,7 @@ type section struct {
 func init() {
 	rootCmd.AddCommand(configCmd)
 	configCmd.Flags().String(formatFlagName, formatText, "output format: "+formatText+" or "+formatTOML)
-	_ = configCmd.RegisterFlagCompletionFunc(formatFlagName, cobra.FixedCompletions([]string{formatText, formatTOML}, cobra.ShellCompDirectiveNoFileComp))
+	_ = configCmd.RegisterFlagCompletionFunc(formatFlagName, configFormatsFunc)
 }
 
 func showConfig(cmd *cobra.Command, _ []string) error {
