@@ -5,7 +5,7 @@ import (
 	"slices"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
-	"github.com/dylanvgils/agentic-cli/internal/infra/hostname"
+	"github.com/dylanvgils/agentic-cli/internal/infra/urlmatch"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -87,7 +87,7 @@ func ProxyRules(toolAllowedHosts, credentialHosts []string, dindEnabled bool, rc
 	allow := proxyAllowList(toolAllowedHosts, credentialHosts, dindEnabled, rc)
 	var rules []sandbox.AllowRule
 	for _, host := range allow {
-		normalized := hostname.Normalize(host)
+		normalized := urlmatch.NormalizeHost(host)
 		if ruleIndex(pathRules, normalized) < 0 {
 			rules = append(rules, sandbox.AllowRule{Host: host})
 		}
@@ -144,7 +144,7 @@ func proxyAllowList(toolAllowedHosts, credentialHosts []string, dindEnabled bool
 func mergePathRules(rules []agenticrc.AllowedPath) []sandbox.AllowRule {
 	var merged []sandbox.AllowRule
 	for _, rule := range rules {
-		host := hostname.Normalize(rule.Host)
+		host := urlmatch.NormalizeHost(rule.Host)
 		i := ruleIndex(merged, host)
 		if i < 0 {
 			i = len(merged)

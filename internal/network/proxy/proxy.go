@@ -10,7 +10,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/dylanvgils/agentic-cli/internal/infra/hostname"
+	"github.com/dylanvgils/agentic-cli/internal/infra/urlmatch"
 )
 
 // hopHeaders are per-connection (RFC 9110 7.6.1), so the proxy never forwards them.
@@ -66,7 +66,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // handleConnect checks a CONNECT and intercepts or tunnels it.
 func (s *Server) handleConnect(w http.ResponseWriter, r *http.Request) {
 	host, port := splitHostPort(r.Host)
-	host = hostname.Normalize(host)
+	host = urlmatch.NormalizeHost(host)
 
 	entry, forward := s.verdict(ProtocolHTTPS, host, port)
 	if !forward {
@@ -89,7 +89,7 @@ func (s *Server) handleConnect(w http.ResponseWriter, r *http.Request) {
 // handleHTTP checks a plain HTTP request and forwards it.
 func (s *Server) handleHTTP(w http.ResponseWriter, r *http.Request) {
 	host, port := splitHostPort(r.Host)
-	host = hostname.Normalize(host)
+	host = urlmatch.NormalizeHost(host)
 	if port == "" {
 		port = defaultPort(r.URL.Scheme)
 	}

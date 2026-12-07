@@ -10,7 +10,7 @@ import (
 	"net/netip"
 	"time"
 
-	"github.com/dylanvgils/agentic-cli/internal/infra/hostname"
+	"github.com/dylanvgils/agentic-cli/internal/infra/urlmatch"
 )
 
 // maxHelloBytes bounds how much of a tunnel the proxy reads looking for the ClientHello.
@@ -99,5 +99,5 @@ func serverNameMatches(serverName, host string) bool {
 		_, err := netip.ParseAddr(host)
 		return err == nil
 	}
-	return hostname.Normalize(serverName) == host
+	return urlmatch.NormalizeHost(serverName) == host
 }

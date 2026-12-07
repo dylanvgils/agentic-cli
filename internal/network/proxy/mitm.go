@@ -16,7 +16,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/dylanvgils/agentic-cli/internal/infra/hostname"
+	"github.com/dylanvgils/agentic-cli/internal/infra/urlmatch"
 	"github.com/dylanvgils/agentic-cli/internal/network/certs"
 )
 
@@ -53,7 +53,7 @@ func NewInjector(ca certs.CA, creds []Credential) *Injector {
 	byHost := make(map[string]Credential)
 	for _, cred := range creds {
 		for _, host := range cred.Hosts {
-			byHost[hostname.Normalize(host)] = cred
+			byHost[urlmatch.NormalizeHost(host)] = cred
 		}
 	}
 
@@ -81,7 +81,7 @@ func (i *Injector) credentialFor(host, port string) (Credential, bool) {
 	if !i.intercepts(port) {
 		return Credential{}, false
 	}
-	cred, ok := i.creds[hostname.Normalize(host)]
+	cred, ok := i.creds[urlmatch.NormalizeHost(host)]
 	return cred, ok
 }
 

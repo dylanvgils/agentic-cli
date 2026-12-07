@@ -11,9 +11,9 @@ import (
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
-	"github.com/dylanvgils/agentic-cli/internal/infra/hostname"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
+	"github.com/dylanvgils/agentic-cli/internal/infra/urlmatch"
 	"github.com/dylanvgils/agentic-cli/internal/network/proxy"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
@@ -336,7 +336,7 @@ func netRuleTargets(allow []string) ([]string, error) {
 // an entry that isn't a hostname, since msb would read it as something broader, like a group or a CIDR.
 func netRuleTarget(entry string) (string, error) {
 	trimmed := strings.TrimSpace(entry)
-	host := hostname.Normalize(trimmed)
+	host := urlmatch.NormalizeHost(trimmed)
 	if host == "" {
 		return "", nil
 	}
