@@ -19,6 +19,9 @@ func merge(layers []Layer) (*Config, error) {
 		declared := strings.Join(paths, " and ")
 		return nil, fmt.Errorf("custom install %q in %s: name must be unique across .agenticrc.toml layers", name, declared)
 	}
+	if err := validatePresets(merged.Run.Proxy.Credentials); err != nil {
+		return nil, fmt.Errorf(".agenticrc.toml layers: %w", err)
+	}
 
 	return merged, nil
 }

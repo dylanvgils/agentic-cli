@@ -14,6 +14,9 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore"
 )
 
+// rejectedWarning is warned once when GitHub answers 401 to the token.
+const rejectedWarning = "GitHub rejected the token from GITHUB_TOKEN or agentic secret github-public; continuing without it"
+
 // tokenHosts get the token.
 var tokenHosts = []string{
 	"api.github.com",
@@ -27,9 +30,10 @@ type Store interface {
 
 // Token is the optional GitHub token, read once on first use.
 type Token struct {
-	secrets Store
-	once    sync.Once
-	value   redact.String
+	secrets  Store
+	once     sync.Once
+	value    redact.String
+	warnOnce sync.Once
 }
 
 // transport adds token to base's requests to tokenHosts.
@@ -55,6 +59,11 @@ func (t *Token) Transport() http.RoundTripper {
 		token: t,
 		base:  http.DefaultTransport,
 	}
+}
+
+// warnRejected warns once that GitHub rejected the token.
+func (t *Token) warnRejected() {
+	t.warnOnce.Do(func() { logging.Warn(rejectedWarning) })
 }
 
 // resolve reads the token into value.
@@ -94,7 +103,7 @@ func (t *Token) readSecret() (redact.String, error) {
 	return redact.String(value), nil
 }
 
-// RoundTrip adds the token when authorizes allows it.
+// RoundTrip adds the token when authorizes allows it, and resends a bodyless request without it on 401.
 func (t transport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if !t.authorizes(req) {
 		return t.base.RoundTrip(req)
@@ -107,7 +116,14 @@ func (t transport) RoundTrip(req *http.Request) (*http.Response, error) {
 
 	authorized := req.Clone(req.Context())
 	authorized.Header.Set("Authorization", "Bearer "+token.Reveal())
-	return t.base.RoundTrip(authorized)
+	resp, err := t.base.RoundTrip(authorized)
+	if err != nil || !retriesAnonymously(req, resp) {
+		return resp, err
+	}
+
+	_ = resp.Body.Close()
+	t.token.warnRejected()
+	return t.base.RoundTrip(req)
 }
 
 // authorizes reports whether req is an https GitHub request without Authorization.
@@ -116,4 +132,11 @@ func (t transport) authorizes(req *http.Request) bool {
 	secure := req.URL.Scheme == "https"
 	unset := req.Header.Get("Authorization") == ""
 	return gitHub && secure && unset
+}
+
+// retriesAnonymously reports whether resp rejected the token and req, having no body, can be sent again.
+func retriesAnonymously(req *http.Request, resp *http.Response) bool {
+	rejected := resp.StatusCode == http.StatusUnauthorized
+	bodyless := req.Body == nil || req.Body == http.NoBody
+	return rejected && bodyless
 }

@@ -29,6 +29,11 @@ type countingStore struct {
 	gets int
 }
 
+// rejectingTransport records its requests and answers 401 to those with Authorization, else 200.
+type rejectingTransport struct {
+	reqs []*http.Request
+}
+
 // recordingTransport records its last request and answers 200 with body.
 type recordingTransport struct {
 	body string
@@ -61,6 +66,20 @@ func (r *recordingTransport) RoundTrip(req *http.Request) (*http.Response, error
 	response := &http.Response{
 		StatusCode: http.StatusOK,
 		Body:       io.NopCloser(strings.NewReader(r.body)),
+		Request:    req,
+	}
+	return response, nil
+}
+
+func (r *rejectingTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	r.reqs = append(r.reqs, req)
+	status := http.StatusOK
+	if req.Header.Get("Authorization") != "" {
+		status = http.StatusUnauthorized
+	}
+	response := &http.Response{
+		StatusCode: status,
+		Body:       http.NoBody,
 		Request:    req,
 	}
 	return response, nil

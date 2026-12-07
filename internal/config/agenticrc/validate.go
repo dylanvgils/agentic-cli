@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -90,6 +91,10 @@ func validateProxy(proxy Proxy) error {
 		}
 	}
 
+	if err := validatePresets(proxy.Credentials); err != nil {
+		return err
+	}
+
 	for i, rule := range proxy.AllowedPaths {
 		if err := validateAllowedPath(rule); err != nil {
 			return fmt.Errorf("[[run.proxy.allowed_paths]] entry %d: %w", i+1, err)
@@ -121,6 +126,25 @@ func validateCredential(cred Credential) error {
 		return unprintableCredential(cred, entry)
 	}
 	return nil
+}
+
+// validatePresets refuses the github and copilot presets together, as copilot already covers github.
+func validatePresets(creds []Credential) error {
+	gitHub := slices.ContainsFunc(creds, hasPreset(PresetGitHub))
+	copilot := slices.ContainsFunc(creds, hasPreset(PresetCopilot))
+	if gitHub && copilot {
+		return fmt.Errorf(
+			"presets %q and %q can't be combined: copilot already includes github's hosts; keep only copilot",
+			PresetGitHub,
+			PresetCopilot,
+		)
+	}
+	return nil
+}
+
+// hasPreset returns a predicate matching credentials with preset.
+func hasPreset(preset string) func(Credential) bool {
+	return func(cred Credential) bool { return cred.Preset == preset }
 }
 
 // unprintableCredential names cred's first value with a non-printable character, or the whole entry if none has one.

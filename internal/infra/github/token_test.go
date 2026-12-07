@@ -3,6 +3,7 @@ package github
 import (
 	"errors"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
@@ -146,4 +147,64 @@ func Test_transport_RoundTrip(t *testing.T) {
 			assert.Equal(t, tc.auth, req.Header.Get("Authorization"))
 		})
 	}
+}
+
+func Test_transport_RoundTrip_rejectedToken(t *testing.T) {
+	const url = "https://api.github.com/repos/example/tool/releases/latest"
+	const warning = "agentic: warning: " + rejectedWarning + "\n"
+
+	t.Run("retries a GET without the token and warns once", func(t *testing.T) {
+		// Arrange
+		t.Setenv("GITHUB_TOKEN", "test-secret")
+		stderr := iostreamstest.StubErr(t)
+		base := &rejectingTransport{}
+		rt := transport{
+			token: NewToken(fakeStore{}),
+			base:  base,
+		}
+		first, err := http.NewRequest(http.MethodGet, url, nil)
+		require.NoError(t, err)
+		second, err := http.NewRequest(http.MethodGet, url, nil)
+		require.NoError(t, err)
+
+		// Act
+		firstResp, firstErr := rt.RoundTrip(first)
+		secondResp, secondErr := rt.RoundTrip(second)
+
+		// Assert
+		require.NoError(t, firstErr)
+		require.NoError(t, secondErr)
+		defer firstResp.Body.Close()  //nolint:errcheck
+		defer secondResp.Body.Close() //nolint:errcheck
+		assert.Equal(t, http.StatusOK, firstResp.StatusCode)
+		assert.Equal(t, http.StatusOK, secondResp.StatusCode)
+		require.Len(t, base.reqs, 4)
+		assert.Equal(t, "Bearer test-secret", base.reqs[0].Header.Get("Authorization"))
+		assert.Empty(t, base.reqs[1].Header.Get("Authorization"))
+		assert.Equal(t, warning, stderr.String())
+	})
+
+	t.Run("returns the 401 of a request with a body", func(t *testing.T) {
+		// Arrange
+		t.Setenv("GITHUB_TOKEN", "test-secret")
+		stderr := iostreamstest.StubErr(t)
+		base := &rejectingTransport{}
+		rt := transport{
+			token: NewToken(fakeStore{}),
+			base:  base,
+		}
+		body := strings.NewReader("{}")
+		req, err := http.NewRequest(http.MethodPost, url, body)
+		require.NoError(t, err)
+
+		// Act
+		resp, err := rt.RoundTrip(req)
+
+		// Assert
+		require.NoError(t, err)
+		defer resp.Body.Close() //nolint:errcheck
+		assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+		assert.Len(t, base.reqs, 1)
+		assert.Empty(t, stderr.String())
+	})
 }

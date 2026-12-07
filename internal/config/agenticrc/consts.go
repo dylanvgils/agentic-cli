@@ -21,3 +21,9 @@ const (
 	BackendNative  = "native"
 	BackendAgentic = "agentic"
 )
+
+// PresetGitHub and PresetCopilot are the GitHub credential presets; copilot covers github's hosts.
+const (
+	PresetGitHub  = "github"
+	PresetCopilot = "copilot"
+)

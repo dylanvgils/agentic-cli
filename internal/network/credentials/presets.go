@@ -1,6 +1,9 @@
 package credentials
 
-import "github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
+import (
+	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
+)
 
 // presets maps a preset name to the hosts, headers and placeholder env it expands to.
 var presets = map[string]preset{
@@ -14,9 +17,9 @@ var presets = map[string]preset{
 		headers: []string{"Authorization"},
 		env:     []string{"OPENAI_API_KEY"},
 	},
-	"github": githubPreset(nil, nil),
+	agenticrc.PresetGitHub: githubPreset(nil, nil),
 	// GitHub plus the Copilot API and remote GitHub MCP server, which Copilot sends the GitHub token to directly
-	"copilot": githubPreset(
+	agenticrc.PresetCopilot: githubPreset(
 		[]string{
 			"api.githubcopilot.com",
 			"api.individual.githubcopilot.com",
