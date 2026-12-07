@@ -28,6 +28,8 @@ Integration tests:
 - To run one package, run `make test-integration PKGS=<package>`.
 - Never run the `images` or `microsandbox` packages. They always fail here: `images` needs download hosts outside the allowlist, `microsandbox` needs KVM.
 - Never run `make test-integration` without `PKGS`, as it includes both.
+
+SonarCloud: before fixing Sonar issues, list them with `curl -s "https://sonarcloud.io/api/issues/search?componentKeys=agentic-cli&ps=100" | jq -c '.issues[] | {component, line: .textRange.startLine, rule, message}'`.
 """
 
 [run.dind]

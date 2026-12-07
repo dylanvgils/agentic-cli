@@ -10,34 +10,98 @@ import (
 )
 
 func Test_presets(t *testing.T) {
-	// Arrange
 	secret := writeSecret(t, "test-secret")
-	var entries []agenticrc.Credential
 	for name := range presets {
-		entries = append(entries, agenticrc.Credential{Preset: name, Secret: secret})
-	}
+		t.Run(name, func(t *testing.T) {
+			// Arrange
+			entries := []agenticrc.Credential{
+				{
+					Preset: name,
+					Secret: secret,
+				},
+			}
 
-	// Act
-	resolved, err := Resolve(entries, nil)
+			// Act
+			resolved, err := Resolve(entries, nil)
 
-	// Assert
-	require.NoError(t, err, "every preset passes the proxy's validation and claims distinct hosts")
-	for _, r := range resolved {
-		assert.NotEmpty(t, r.Env)
-		assert.NotEmpty(t, r.Headers)
+			// Assert
+			require.NoError(t, err, "the preset passes the proxy's validation")
+			assert.NotEmpty(t, resolved[0].Env)
+			assert.NotEmpty(t, resolved[0].Headers)
+		})
 	}
 }
 
-func Test_presets_githubHost(t *testing.T) {
-	// Arrange
+func Test_presets_github(t *testing.T) {
 	secret := writeSecret(t, "test-secret")
+	tests := []struct {
+		name   string
+		preset string
+		host   string
+		want   []string
+	}{
+		{
+			name:   "github",
+			preset: "github",
+			want: []string{
+				"api.github.com",
+				"github.com",
+			},
+		},
+		{
+			name:   "copilot",
+			preset: "copilot",
+			want: []string{
+				"api.github.com",
+				"github.com",
+				"api.githubcopilot.com",
+				"api.individual.githubcopilot.com",
+				"api.business.githubcopilot.com",
+				"api.enterprise.githubcopilot.com",
+			},
+		},
+		{
+			name:   "github tenant",
+			preset: "github",
+			host:   "acme.ghe.com",
+			want: []string{
+				"acme.ghe.com",
+				"api.acme.ghe.com",
+			},
+		},
+		{
+			name:   "copilot tenant",
+			preset: "copilot",
+			host:   "acme.ghe.com",
+			want: []string{
+				"acme.ghe.com",
+				"api.acme.ghe.com",
+				"copilot-api.acme.ghe.com",
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			entries := []agenticrc.Credential{
+				{
+					Preset: tt.preset,
+					Host:   tt.host,
+					Secret: secret,
+				},
+			}
 
-	// Act
-	resolved, err := Resolve([]agenticrc.Credential{{Preset: "github", Host: "acme.ghe.com", Secret: secret}}, nil)
+			// Act
+			resolved, err := Resolve(entries, nil)
 
-	// Assert
-	require.NoError(t, err)
-	assert.Equal(t, []string{"acme.ghe.com", "api.acme.ghe.com", "copilot-api.acme.ghe.com"}, resolved[0].Hosts)
-	assert.Equal(t, []string{"GH_HOST=acme.ghe.com"}, resolved[0].HostEnv)
-	assert.Equal(t, sandbox.PlaceholderGitHubPAT, resolved[0].Format)
+			// Assert
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, resolved[0].Hosts)
+			assert.Equal(t, []string{"GITHUB_TOKEN", "GH_TOKEN"}, resolved[0].Env)
+			if tt.host != "" {
+				assert.Equal(t, []string{"GH_HOST=acme.ghe.com"}, resolved[0].HostEnv)
+				assert.Equal(t, sandbox.PlaceholderGitHubPAT, resolved[0].Format)
+			}
+		})
+	}
 }

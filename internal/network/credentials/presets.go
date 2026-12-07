@@ -14,29 +14,17 @@ var presets = map[string]preset{
 		headers: []string{"Authorization"},
 		env:     []string{"OPENAI_API_KEY"},
 	},
-	"github": {
-		hosts: []string{
-			"api.github.com",
-			"github.com",
-			// Copilot API and remote GitHub MCP server, which Copilot sends the GitHub token to directly
+	"github": githubPreset(nil, nil),
+	// GitHub plus the Copilot API and remote GitHub MCP server, which Copilot sends the GitHub token to directly
+	"copilot": githubPreset(
+		[]string{
 			"api.githubcopilot.com",
 			"api.individual.githubcopilot.com",
 			"api.business.githubcopilot.com",
 			"api.enterprise.githubcopilot.com",
 		},
-		headers: []string{"Authorization"},
-		env:     []string{"GITHUB_TOKEN", "GH_TOKEN"},
-		tenant: &tenant{
-			domain: "ghe.com",
-			hosts: []string{
-				tenantHost,
-				"api." + tenantHost,
-				"copilot-api." + tenantHost,
-			},
-			env:    "GH_HOST",
-			format: sandbox.PlaceholderGitHubPAT,
-		},
-	},
+		[]string{"copilot-api." + tenantHost},
+	),
 }
 
 // preset is a named credential for a well-known service.
@@ -62,4 +50,30 @@ type tenant struct {
 	env string
 	// format is the placeholder shape the tenant's tools require
 	format sandbox.PlaceholderFormat
+}
+
+// githubPreset returns the GitHub API preset plus extra hosts, and extra tenant host templates for a ghe.com tenant.
+func githubPreset(hosts, tenantHosts []string) preset {
+	allHosts := []string{
+		"api.github.com",
+		"github.com",
+	}
+	allTenantHosts := []string{
+		tenantHost,
+		"api." + tenantHost,
+	}
+	return preset{
+		hosts:   append(allHosts, hosts...),
+		headers: []string{"Authorization"},
+		env: []string{
+			"GITHUB_TOKEN",
+			"GH_TOKEN",
+		},
+		tenant: &tenant{
+			domain: "ghe.com",
+			hosts:  append(allTenantHosts, tenantHosts...),
+			env:    "GH_HOST",
+			format: sandbox.PlaceholderGitHubPAT,
+		},
+	}
 }

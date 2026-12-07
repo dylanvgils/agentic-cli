@@ -16,9 +16,9 @@ Credential injection keeps API keys out of the tool. The tool gets a random plac
    preset = "github"
    secret = "store:github"
 
-   # ghe.com tenant
+   # Copilot on a ghe.com tenant
    [[run.proxy.credentials]]
-   preset = "github"
+   preset = "copilot"
    host = "acme.ghe.com"
    secret = "~/.secrets/ghe_pat"
 
@@ -57,8 +57,8 @@ Use a [fine-grained personal access token](https://github.com/settings/personal-
 
 | Use | Repository access | Permissions |
 | --- | --- | --- |
-| Copilot (`preset = "github"`) | None needed | Account: **Copilot Requests** |
-| `gh` and the GitHub API on your repos | Only select repositories | Only what the task needs, e.g. **Contents** and **Pull requests** read and write |
+| Copilot (`preset = "copilot"`) | None needed | Account: **Copilot Requests** |
+| `gh` and the GitHub API on your repos (`preset = "github"`) | Only select repositories | Only what the task needs, e.g. **Contents** and **Pull requests** read and write |
 | `agentic aqua`, `update`, `upgrade` (`github-public`) | Public repositories | None: any token lifts the rate limit |
 
 Set an expiry date on the token and pass the same date to `--expires`.
@@ -81,7 +81,7 @@ A host `GITHUB_TOKEN` wins over `github-public`.
 - **Static keys only**: OAuth logins (Claude subscription, Copilot device flow) keep their token in the tool home, where the agent can read it. Setting a key's env var (e.g. `ANTHROPIC_API_KEY`) switches the tool to API-key auth.
 - **Headers only**: a key sent in the URL or body, or used to sign requests (e.g. AWS SigV4), can't be a placeholder.
 - **git**: git over HTTPS sends no credentials, as no credential helper is set. The `github` preset covers API calls only.
-- **Copilot**: the `github` preset covers the Copilot API hosts and the remote GitHub MCP server. With [`host`](config.md#runproxycredentials), it covers a `ghe.com` tenant's instead, with a PAT-shaped placeholder that secret scanners may flag.
+- **Copilot**: the `copilot` preset covers the `github` preset's hosts plus the Copilot API hosts and the remote GitHub MCP server. A project uses one of the two, as both set `GITHUB_TOKEN`. With [`host`](config.md#runproxycredentials), it covers a `ghe.com` tenant's instead, with a PAT-shaped placeholder that secret scanners may flag.
 - **Use, not theft**: the agent can't read the key but can still use it on its hosts during the run. `allowed_paths` narrows that, but a path like GitHub's `/graphql` reaches everything, so a token the provider scopes is the stronger limit.
 - **Echoed keys**: the proxy swaps the key back in response headers and trailers, not in bodies. A host that echoes the request in its body hands the key to the tool.
 - **CA trust gaps**: containers started through `--dind` don't trust the CA, nor does Java under [`run -- <cmd>`](commands.md#running-a-command), so TLS to credential and path-limited hosts fails there.
