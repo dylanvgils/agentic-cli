@@ -1,5 +1,4 @@
-// Package pathpattern validates and matches the URL path patterns of proxy path rules.
-package pathpattern
+package urlmatch
 
 import (
 	"fmt"
@@ -16,9 +15,9 @@ const (
 // patternForbidden are characters a path pattern can't hold: encodings, queries and separators other servers split on.
 const patternForbidden = "%?#;\\"
 
-// Validate checks that pattern is an absolute path of literal segments, "*" or a final "**", with no dot
+// ValidatePath checks that pattern is an absolute path of literal segments, "*" or a final "**", with no dot
 // segments, empty inner segments or partial wildcards.
-func Validate(pattern string) error {
+func ValidatePath(pattern string) error {
 	if !strings.HasPrefix(pattern, "/") {
 		return fmt.Errorf("path %q must start with /", pattern)
 	}
@@ -46,9 +45,9 @@ func Validate(pattern string) error {
 	return nil
 }
 
-// Match reports whether path matches a pattern Validate accepts: literal segments match exactly,
+// MatchPath reports whether path matches a pattern ValidatePath accepts: literal segments match exactly,
 // "*" one non-empty segment and a final "**" whatever is left, including nothing.
-func Match(pattern, path string) bool {
+func MatchPath(pattern, path string) bool {
 	if !strings.HasPrefix(pattern, "/") || !strings.HasPrefix(path, "/") {
 		return false
 	}

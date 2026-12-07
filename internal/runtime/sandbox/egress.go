@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/dylanvgils/agentic-cli/internal/infra/hostname"
+	"github.com/dylanvgils/agentic-cli/internal/infra/urlmatch"
 )
 
 // Egress modes; EgressOff is the zero value, so a RunSpec without one leaves egress unfiltered.
@@ -73,7 +73,7 @@ func DecryptedHosts(creds []Credential, rules []AllowRule) []string {
 			hosts = append(hosts, rule.Host)
 		}
 	}
-	return hostname.NormalizeAll(hosts)
+	return urlmatch.NormalizeHosts(hosts)
 }
 
 // WholeHosts returns the hosts of the rules that allow every path.

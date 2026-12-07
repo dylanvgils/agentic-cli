@@ -6,7 +6,7 @@ import (
 	"strings"
 	"text/template"
 
-	"github.com/dylanvgils/agentic-cli/internal/infra/hostname"
+	"github.com/dylanvgils/agentic-cli/internal/infra/urlmatch"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -65,7 +65,7 @@ func secretEntries(creds []sandbox.Credential, placeholders map[string]string) [
 		entries = append(entries, secretEntry{
 			Name:        cred.Name,
 			Placeholder: placeholders[cred.Name],
-			Hosts:       hostname.NormalizeAll(cred.Hosts),
+			Hosts:       urlmatch.NormalizeHosts(cred.Hosts),
 			Headers:     cred.Headers,
 		})
 	}

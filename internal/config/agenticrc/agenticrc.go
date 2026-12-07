@@ -61,7 +61,7 @@ type Proxy struct {
 	Integrations []string `toml:"integrations,omitempty"`
 }
 
-// AllowedPath allows requests to Host whose path matches one of Paths (see pathpattern.Match).
+// AllowedPath allows requests to Host whose path matches one of Paths (see urlmatch.MatchPath).
 type AllowedPath struct {
 	Host  string   `toml:"host,omitempty"`
 	Paths []string `toml:"paths,omitempty"`
