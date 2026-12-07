@@ -21,7 +21,7 @@ var secretSetCmd = &cobra.Command{
 	Use:   "set <name>",
 	Short: "Store a one-line secret, read hidden from the terminal or from stdin",
 	Example: `  agentic secret set github --expires 2027-03-01
-  agentic secret set aqua < ~/aqua-token
+  agentic secret set github-public < ~/github-token
   gh auth token | agentic secret set github --yes  # gh's token can reach every repo you can`,
 	Args:              cobra.ExactArgs(1),
 	RunE:              runSecretSet,

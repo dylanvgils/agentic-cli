@@ -76,7 +76,7 @@ func renderStage(stage df.Stage) string {
 }
 
 // stubLatestVersion replaces tool's Build.LatestVersion fetcher for the duration of the test.
-func stubLatestVersion(t *testing.T, tool string, fn func() (string, error)) {
+func stubLatestVersion(t *testing.T, tool string, fn func(*http.Client) (string, error)) {
 	t.Helper()
 	orig := Configs[tool]
 	cfg := orig

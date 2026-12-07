@@ -1,6 +1,7 @@
 package tools
 
 import (
+	"net/http"
 	"os"
 	"path/filepath"
 
@@ -65,8 +66,8 @@ func claudeStage(prevStage string, img ImageInfo) df.Stage {
 }
 
 // claudeLatestVersion fetches the latest Claude Code version available upstream.
-func claudeLatestVersion() (string, error) {
-	return fetchTextVersion(claudeLatestVersionURL)
+func claudeLatestVersion(client *http.Client) (string, error) {
+	return fetchTextVersion(client, claudeLatestVersionURL)
 }
 
 func setupClaude(toolHome string) error {

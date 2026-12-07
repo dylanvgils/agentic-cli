@@ -17,8 +17,10 @@ import (
 )
 
 const (
-	checkInterval   = 24 * time.Hour
-	releasesBaseURL = "https://github.com/dylanvgils/agentic-cli/releases/download"
+	checkInterval = 24 * time.Hour
+	// repo is agentic's GitHub repository.
+	repo            = "dylanvgils/agentic-cli"
+	releasesBaseURL = "https://github.com/" + repo + "/releases/download"
 
 	checksumFile = "checksums.txt"
 )
@@ -28,8 +30,10 @@ var (
 	ErrBinaryNotFound   = errors.New("binary not found in release archive")
 )
 
-// Releases fetches and installs agentic's GitHub releases.
-type Releases struct{}
+// Releases fetches and installs agentic's GitHub releases through Transport, http.DefaultTransport when nil.
+type Releases struct {
+	Transport http.RoundTripper
+}
 
 // updater downloads, verifies and installs releases; progress goes through the logging package defaults.
 type updater struct {
@@ -71,20 +75,25 @@ func IsNewer(current, latest string) bool {
 
 // Update downloads the given release version and replaces the running binary, verifying its signature when cosign is
 // installed. Progress goes to stderr.
-func (Releases) Update(version string) error {
+func (r Releases) Update(version string) error {
 	execPath, err := executablePath()
 	if err != nil {
 		return err
 	}
 
 	u := updater{
-		client: http.DefaultClient,
+		client: r.client(),
 		cosign: cosignPath(),
 
 		cosignTimeout: cosignTimeout,
 	}
 	files := newReleaseFiles(releasesBaseURL, version)
 	return u.update(files, execPath)
+}
+
+// client returns an http.Client sending through Transport.
+func (r Releases) client() *http.Client {
+	return &http.Client{Transport: r.Transport}
 }
 
 // update installs rel over targetPath.

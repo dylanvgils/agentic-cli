@@ -21,7 +21,7 @@ var aquaSearchCmd = &cobra.Command{
 	Short: "Search the aqua registry for packages",
 	Long: "List the aqua registry packages whose <owner>/<name> contains term, ignoring case. Up to 10 matches show their\n" +
 		"latest version and description, ready to add to [build] aqua_packages. aqua runs in a throwaway container and\n" +
-		"needs access to GitHub; to avoid rate limits, store a token with agentic secret set aqua or set GITHUB_TOKEN.",
+		"needs access to GitHub; to avoid rate limits, store a token with agentic secret set github-public or set GITHUB_TOKEN.",
 	Example: `  agentic aqua search helm
   agentic aqua search golangci-lint`,
 	Args: cobra.ExactArgs(1),
@@ -32,7 +32,7 @@ var aquaUpdateCmd = &cobra.Command{
 	Use:   "update [package...]",
 	Short: "Bump pinned aqua packages to their latest versions",
 	Long: "Bump each [build] aqua_packages entry to its latest version in its own .agenticrc.toml, after confirmation.\n" +
-		"aqua needs GitHub; to avoid rate limits, store a token with agentic secret set aqua or set GITHUB_TOKEN. Run agentic\n" +
+		"aqua needs GitHub; to avoid rate limits, store a token with agentic secret set github-public or set GITHUB_TOKEN. Run agentic\n" +
 		"build afterwards.",
 	Example: `  agentic aqua update
   agentic aqua update helm/helm
@@ -68,7 +68,7 @@ func init() {
 
 func runAquaSearch(cmd *cobra.Command, args []string) error {
 	registry := collectRegistry(cmd)
-	svc := aqua.New(dockerClient, secretStore)
+	svc := aqua.New(dockerClient, githubToken)
 	result, err := svc.Search(args[0], registry)
 	if err != nil {
 		return err
@@ -93,7 +93,7 @@ func runAquaUpdate(cmd *cobra.Command, args []string) error {
 	}
 
 	logging.Info("checking aqua packages for updates")
-	service := aqua.New(dockerClient, secretStore)
+	service := aqua.New(dockerClient, githubToken)
 	plan, err := service.Resolve(project, args, collectRegistry(cmd))
 	if err != nil {
 		return err

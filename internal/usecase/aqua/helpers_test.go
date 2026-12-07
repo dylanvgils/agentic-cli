@@ -6,34 +6,18 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
-	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore"
+	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
 	"github.com/stretchr/testify/require"
 )
 
-// fakeSecrets is an in-memory Secrets of name to value, each expiring on expires; err fails every Get.
-type fakeSecrets struct {
-	values  map[string]string
-	expires time.Time
-	err     error
-}
+// fakeToken is a TokenSource returning its own value.
+type fakeToken redact.String
 
-func (f fakeSecrets) Get(name string) ([]byte, secretstore.Entry, error) {
-	if f.err != nil {
-		return nil, secretstore.Entry{}, f.err
-	}
-	value, ok := f.values[name]
-	if !ok {
-		return nil, secretstore.Entry{}, secretstore.ErrNotFound
-	}
-	entry := secretstore.Entry{
-		Name:    name,
-		Expires: f.expires,
-	}
-	return []byte(value), entry, nil
+func (f fakeToken) Value() redact.String {
+	return redact.String(f)
 }
 
 // writeRC writes content as dir's .agenticrc.toml and returns its path.

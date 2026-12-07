@@ -3,6 +3,7 @@ package cli
 import (
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/cmdlog"
+	"github.com/dylanvgils/agentic-cli/internal/infra/github"
 	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore"
 	"github.com/dylanvgils/agentic-cli/internal/infra/selfupdate"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
@@ -29,11 +30,14 @@ var (
 	// msbClient runs tools for `agentic run --runtime microsandbox` and manages their images and volumes.
 	msbClient msbAPI = microsandbox.New(commandLog)
 
+	// githubToken is the optional token of agentic's own GitHub calls, read from secretStore on first use.
+	githubToken = github.NewToken(currentSecretStore{})
+
 	// upstreamClient looks up the tools' latest released versions for `agentic update`.
-	upstreamClient update.Upstream = tools.Upstream{}
+	upstreamClient update.Upstream = tools.Upstream{Transport: githubToken.Transport()}
 
 	// releasesClient fetches and installs agentic's own releases for `agentic upgrade` and the upgrade check.
-	releasesClient upgradecheck.Releases = selfupdate.Releases{}
+	releasesClient upgradecheck.Releases = selfupdate.Releases{Transport: githubToken.Transport()}
 
 	// secretStore keeps named secrets in the OS keychain; persistentPreRunE rebuilds it for the resolved home.
 	secretStore = secretstore.New(defaultToolHome())
@@ -41,6 +45,9 @@ var (
 	// watchdogs starts the watchdog that tears each run down once agentic exits.
 	watchdogs watchdogStarter = spawnedWatchdogs{}
 )
+
+// currentSecretStore reads the secretStore persistentPreRunE last built for the resolved home.
+type currentSecretStore struct{}
 
 // dockerAPI is the subset of *docker.Client the cli and the usecases it calls use.
 type dockerAPI interface {
@@ -84,4 +91,9 @@ type spawnedWatchdogs struct{}
 
 func (spawnedWatchdogs) For(dockerContext string) run.Watchdog {
 	return watch.NewSpawner(watchCmdName, dockerContext)
+}
+
+// Get reads name from secretStore.
+func (currentSecretStore) Get(name string) ([]byte, secretstore.Entry, error) {
+	return secretStore.Get(name)
 }

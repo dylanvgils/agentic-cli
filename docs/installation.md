@@ -89,7 +89,7 @@ agentic upgrade --force            # reinstall even if already up to date
 agentic upgrade --version v1.2.0   # install a specific release
 ```
 
-agentic also checks for a new release once a day and offers to upgrade.
+agentic also checks for a new release once a day and offers to upgrade. To avoid GitHub rate limits, give it a [GitHub token](credential-injection.md#github-tokens).
 
 ## Building from source
 

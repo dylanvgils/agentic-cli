@@ -1,6 +1,7 @@
 package tools
 
 import (
+	"net/http"
 	"path/filepath"
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
@@ -66,8 +67,8 @@ func opencodeStage(prevStage string, img ImageInfo) df.Stage {
 }
 
 // opencodeLatestVersion fetches the latest OpenCode version available upstream.
-func opencodeLatestVersion() (string, error) {
-	return fetchJSONVersion(opencodeLatestVersionURL)
+func opencodeLatestVersion(client *http.Client) (string, error) {
+	return fetchJSONVersion(client, opencodeLatestVersionURL)
 }
 
 func setupOpencode(toolHome string) error {

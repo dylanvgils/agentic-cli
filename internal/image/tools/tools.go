@@ -4,6 +4,7 @@ package tools
 import (
 	"fmt"
 	"maps"
+	"net/http"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -75,8 +76,8 @@ type ImageInfo struct {
 // BuildConfig holds the build-time configuration for a tool container.
 type BuildConfig struct {
 	Stage func(prevStage string, img ImageInfo) dockerfile.Stage // returns the tool's Dockerfile stage built FROM prevStage
-	// LatestVersion fetches the latest version available upstream.
-	LatestVersion func() (string, error)
+	// LatestVersion fetches the latest version available upstream through client.
+	LatestVersion func(client *http.Client) (string, error)
 }
 
 // RuntimeConfig holds the runtime configuration for a tool container.
