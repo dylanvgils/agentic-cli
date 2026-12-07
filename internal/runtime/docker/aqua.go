@@ -43,7 +43,7 @@ func (c *Client) RunAqua(token redact.String, config string, command ...string) 
 	runArgs := aquaRunArgs(platform.HostUser(), command...)
 	out, err := c.runWithStdin(strings.NewReader(stdin), runArgs...)
 	if err != nil {
-		return "", fmt.Errorf("aqua failed; check that GitHub is reachable, or store a token with agentic secret set aqua: %w", err)
+		return "", fmt.Errorf("aqua failed; check that GitHub is reachable, or store a token with agentic secret set github-public: %w", err)
 	}
 	return out, nil
 }

@@ -46,6 +46,8 @@ linters:
               desc: the proxy logs through log/slog
             - pkg: github.com/dylanvgils/agentic-cli/internal/infra/selfupdate
               desc: CLI-only, and pulls in logging
+            - pkg: github.com/dylanvgils/agentic-cli/internal/infra/github
+              desc: CLI-only, and pulls in logging
         # Its binary only wires the streams and starts it
         proxy-main:
           list-mode: strict

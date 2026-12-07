@@ -9,37 +9,12 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func Test_fetchGithubRelease(t *testing.T) {
-	t.Run("parses tag_name from response", func(t *testing.T) {
-		// Arrange
-		url := serveUpstream(t, http.StatusOK, `{"tag_name":"v1.0.63"}`)
-
-		// Act
-		release, err := fetchGithubRelease(url)
-
-		// Assert
-		require.NoError(t, err)
-		assert.Equal(t, "v1.0.63", release.TagName)
-	})
-
-	t.Run("returns error on invalid JSON", func(t *testing.T) {
-		// Arrange
-		url := serveUpstream(t, http.StatusOK, "not json")
-
-		// Act
-		_, err := fetchGithubRelease(url)
-
-		// Assert
-		assert.Error(t, err)
-	})
-}
-
 func Test_fetchTextVersion(t *testing.T) {
 	// Arrange
 	url := serveUpstream(t, http.StatusOK, "2.1.185\n")
 
 	// Act
-	version, err := fetchTextVersion(url)
+	version, err := fetchTextVersion(http.DefaultClient, url)
 
 	// Assert
 	require.NoError(t, err)
@@ -52,7 +27,7 @@ func Test_fetchJSONVersion(t *testing.T) {
 		url := serveUpstream(t, http.StatusOK, `{"channel":"latest","version":"2.0.31"}`)
 
 		// Act
-		version, err := fetchJSONVersion(url)
+		version, err := fetchJSONVersion(http.DefaultClient, url)
 
 		// Assert
 		require.NoError(t, err)
@@ -64,7 +39,7 @@ func Test_fetchJSONVersion(t *testing.T) {
 		url := serveUpstream(t, http.StatusOK, `{"channel":"latest"}`)
 
 		// Act
-		_, err := fetchJSONVersion(url)
+		_, err := fetchJSONVersion(http.DefaultClient, url)
 
 		// Assert
 		assert.Error(t, err)
@@ -77,7 +52,7 @@ func Test_fetchBody(t *testing.T) {
 		url := serveUpstream(t, http.StatusOK, "body")
 
 		// Act
-		body, err := fetchBody(url)
+		body, err := fetchBody(http.DefaultClient, url)
 
 		// Assert
 		require.NoError(t, err)
@@ -89,7 +64,7 @@ func Test_fetchBody(t *testing.T) {
 		url := serveUpstream(t, http.StatusNotFound, "")
 
 		// Act
-		_, err := fetchBody(url)
+		_, err := fetchBody(http.DefaultClient, url)
 
 		// Assert
 		assert.Error(t, err)
@@ -97,13 +72,13 @@ func Test_fetchBody(t *testing.T) {
 }
 
 func TestUpstream_LatestToolVersion(t *testing.T) {
-	latest := func(version string, err error) func() (string, error) {
-		return func() (string, error) { return version, err }
+	latest := func(version string, err error) func(*http.Client) (string, error) {
+		return func(*http.Client) (string, error) { return version, err }
 	}
 
 	for _, tc := range []struct {
 		name       string
-		fetch      func() (string, error)
+		fetch      func(*http.Client) (string, error)
 		installed  string
 		wantLatest string
 		wantNewer  bool
@@ -149,4 +124,22 @@ func TestParseVersion(t *testing.T) {
 
 	// Assert
 	assert.Equal(t, "3.7.0", result)
+
+	t.Run("fetches through Transport", func(t *testing.T) {
+		// Arrange
+		transport := http.DefaultTransport
+		var got http.RoundTripper
+		stubLatestVersion(t, "claude", func(client *http.Client) (string, error) {
+			got = client.Transport
+			return "1.2.3", nil
+		})
+		upstream := Upstream{Transport: transport}
+
+		// Act
+		_, _, ok := upstream.LatestToolVersion("claude", "1.2.3")
+
+		// Assert
+		assert.True(t, ok)
+		assert.Same(t, transport, got)
+	})
 }

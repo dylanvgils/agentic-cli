@@ -64,7 +64,7 @@ func TestClient_RunAqua(t *testing.T) {
 			name:      "failure points at GitHub access",
 			runErr:    errors.New("boom"),
 			wantInput: "\nconfig",
-			wantErr:   "aqua failed; check that GitHub is reachable, or store a token with agentic secret set aqua: boom",
+			wantErr:   "aqua failed; check that GitHub is reachable, or store a token with agentic secret set github-public: boom",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

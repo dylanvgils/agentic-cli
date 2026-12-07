@@ -1,9 +1,11 @@
 package tools
 
 import (
+	"net/http"
 	"path/filepath"
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
+	"github.com/dylanvgils/agentic-cli/internal/infra/github"
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
@@ -61,8 +63,8 @@ func copilotStage(prevStage string, img ImageInfo) df.Stage {
 }
 
 // copilotLatestVersion fetches the latest GitHub Copilot CLI version available upstream.
-func copilotLatestVersion() (string, error) {
-	return latestGithubTag(copilotReleaseRepo)
+func copilotLatestVersion(client *http.Client) (string, error) {
+	return github.LatestTag(client, copilotReleaseRepo)
 }
 
 func setupCopilot(toolHome string) error {
