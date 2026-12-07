@@ -29,7 +29,7 @@ type countingStore struct {
 	gets int
 }
 
-// recordingTransport is a RoundTripper that records its last request and answers 200 with body.
+// recordingTransport records its last request and answers 200 with body.
 type recordingTransport struct {
 	body string
 	req  *http.Request
@@ -66,7 +66,7 @@ func (r *recordingTransport) RoundTrip(req *http.Request) (*http.Response, error
 	return response, nil
 }
 
-// stubStatusServer serves status and body for every request.
+// stubStatusServer answers every request with status and body.
 func stubStatusServer(t *testing.T, status int, body string) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

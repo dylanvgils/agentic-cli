@@ -30,7 +30,7 @@ var (
 	ErrBinaryNotFound   = errors.New("binary not found in release archive")
 )
 
-// Releases fetches and installs agentic's GitHub releases through Transport, http.DefaultTransport when nil.
+// Releases fetches and installs agentic's GitHub releases through Transport.
 type Releases struct {
 	Transport http.RoundTripper
 }
@@ -91,7 +91,7 @@ func (r Releases) Update(version string) error {
 	return u.update(files, execPath)
 }
 
-// client returns an http.Client sending through Transport.
+// client sends through Transport.
 func (r Releases) client() *http.Client {
 	return &http.Client{Transport: r.Transport}
 }

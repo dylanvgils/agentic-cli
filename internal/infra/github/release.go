@@ -10,18 +10,18 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/infra/cleanup"
 )
 
-// release is the part of a GitHub release this package reads.
+// release is a GitHub release.
 type release struct {
 	TagName string `json:"tag_name"`
 }
 
-// LatestTag returns the tag of repo's latest release (e.g. "github/copilot-cli"), fetched through client.
+// LatestTag returns repo's latest release tag, e.g. for "github/copilot-cli".
 func LatestTag(client *http.Client, repo string) (string, error) {
 	url := apiURL + "/repos/" + repo + "/releases/latest"
 	return latestTag(client, url)
 }
 
-// latestTag returns the tag_name of the release at url.
+// latestTag returns the tag of the release at url.
 func latestTag(client *http.Client, url string) (_ string, err error) {
 	ctx, cancel := context.WithTimeout(context.Background(), requestTimeout)
 	defer cancel()

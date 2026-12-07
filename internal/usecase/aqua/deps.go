@@ -11,7 +11,7 @@ type Docker interface {
 	RunAqua(token redact.String, config string, command ...string) (string, error)
 }
 
-// TokenSource yields the optional GitHub token; github.Token reads it.
+// TokenSource yields the optional GitHub token.
 type TokenSource interface {
 	Value() redact.String
 }

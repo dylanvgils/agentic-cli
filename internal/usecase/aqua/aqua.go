@@ -18,7 +18,7 @@ type aquaSession struct {
 	token  redact.String
 }
 
-// New returns a Service that runs aqua through d, with its GitHub token from token.
+// New returns a Service that runs aqua through d with token.
 func New(d Docker, token TokenSource) *Service {
 	return &Service{
 		docker: d,

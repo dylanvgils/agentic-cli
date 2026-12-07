@@ -30,23 +30,26 @@ var (
 	// msbClient runs tools for `agentic run --runtime microsandbox` and manages their images and volumes.
 	msbClient msbAPI = microsandbox.New(commandLog)
 
-	// githubToken is the optional token of agentic's own GitHub calls, read from secretStore on first use.
-	githubToken = github.NewToken(currentSecretStore{})
-
-	// upstreamClient looks up the tools' latest released versions for `agentic update`.
-	upstreamClient update.Upstream = tools.Upstream{Transport: githubToken.Transport()}
-
-	// releasesClient fetches and installs agentic's own releases for `agentic upgrade` and the upgrade check.
-	releasesClient upgradecheck.Releases = selfupdate.Releases{Transport: githubToken.Transport()}
-
 	// secretStore keeps named secrets in the OS keychain; persistentPreRunE rebuilds it for the resolved home.
 	secretStore = secretstore.New(defaultToolHome())
+
+	// githubToken is the token for agentic's own GitHub calls.
+	githubToken = github.NewToken(currentSecretStore{})
+
+	// githubTransport sends githubToken to GitHub only.
+	githubTransport = githubToken.Transport()
+
+	// upstreamClient looks up the tools' latest released versions for `agentic update`.
+	upstreamClient update.Upstream = tools.Upstream{Transport: githubTransport}
+
+	// releasesClient fetches and installs agentic's own releases for `agentic upgrade` and the upgrade check.
+	releasesClient upgradecheck.Releases = selfupdate.Releases{Transport: githubTransport}
 
 	// watchdogs starts the watchdog that tears each run down once agentic exits.
 	watchdogs watchdogStarter = spawnedWatchdogs{}
 )
 
-// currentSecretStore reads the secretStore persistentPreRunE last built for the resolved home.
+// currentSecretStore reads the current secretStore, which persistentPreRunE replaces.
 type currentSecretStore struct{}
 
 // dockerAPI is the subset of *docker.Client the cli and the usecases it calls use.

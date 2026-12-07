@@ -1,4 +1,4 @@
-// Package github talks to GitHub for agentic's own calls: the optional token and its transport, and release lookups.
+// Package github holds the token and release lookups for agentic's own GitHub calls.
 package github
 
 import (
@@ -14,18 +14,18 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore"
 )
 
-// tokenHosts are the hosts Token's transport sends the token to.
+// tokenHosts get the token.
 var tokenHosts = []string{
 	"api.github.com",
 	"github.com",
 }
 
-// Store returns a stored secret by name; secretstore.ErrNotFound when it isn't stored.
+// Store returns a stored secret by name.
 type Store interface {
 	Get(name string) ([]byte, secretstore.Entry, error)
 }
 
-// Token is the optional GitHub token of agentic's own calls, read once, on first use.
+// Token is the optional GitHub token, read once on first use.
 type Token struct {
 	secrets Store
 	once    sync.Once
@@ -38,18 +38,18 @@ type transport struct {
 	base  http.RoundTripper
 }
 
-// NewToken returns a Token read from the host's GITHUB_TOKEN, else the stored github-public secret.
+// NewToken returns a Token from GITHUB_TOKEN, else the github-public secret.
 func NewToken(secrets Store) *Token {
 	return &Token{secrets: secrets}
 }
 
-// Value returns the token, or empty without one; a secret that can't be read is warned about and skipped.
+// Value returns the token, or empty; read errors only warn.
 func (t *Token) Value() redact.String {
 	t.once.Do(t.resolve)
 	return t.value
 }
 
-// Transport returns an http.DefaultTransport that sends the token to GitHub's hosts only.
+// Transport returns a RoundTripper that sends the token to GitHub only.
 func (t *Token) Transport() http.RoundTripper {
 	return transport{
 		token: t,
@@ -72,7 +72,7 @@ func (t *Token) resolve() {
 	t.value = value
 }
 
-// readSecret returns the stored TokenSecret, warning when it expires soon; empty when it isn't stored.
+// readSecret returns the stored token, or empty when there is none.
 func (t *Token) readSecret() (redact.String, error) {
 	data, entry, err := t.secrets.Get(TokenSecret)
 	if errors.Is(err, secretstore.ErrNotFound) {
@@ -94,7 +94,7 @@ func (t *Token) readSecret() (redact.String, error) {
 	return redact.String(value), nil
 }
 
-// RoundTrip sends req through base, with the token when req goes to GitHub over https and has no Authorization yet.
+// RoundTrip adds the token when authorizes allows it.
 func (t transport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if !t.authorizes(req) {
 		return t.base.RoundTrip(req)
@@ -110,7 +110,7 @@ func (t transport) RoundTrip(req *http.Request) (*http.Response, error) {
 	return t.base.RoundTrip(authorized)
 }
 
-// authorizes reports whether req should carry the token.
+// authorizes reports whether req is an https GitHub request without Authorization.
 func (t transport) authorizes(req *http.Request) bool {
 	gitHub := slices.Contains(tokenHosts, req.URL.Hostname())
 	secure := req.URL.Scheme == "https"

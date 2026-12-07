@@ -35,7 +35,7 @@ With the [microsandbox runtime](microsandbox.md), msb swaps the key in itself, u
 
 ## Stored secrets
 
-`agentic secret` keeps named secrets for `secret = "store:<name>"`, and the one named `github-public` for agentic's own GitHub calls (see [GitHub tokens](#github-tokens)):
+`agentic secret` keeps named secrets for `secret = "store:<name>"` and [`github-public`](#github-tokens):
 
 ```bash
 agentic secret set github --expires 2027-03-01      # asks for the value without echo
@@ -48,7 +48,7 @@ agentic secret prune                                # every secret; --yes skips 
 - **Where**: the OS keychain (macOS Keychain, Windows Credential Manager, Secret Service on Linux). Without one, such as headless Linux or WSL, a private file in the [data directory](disk-space.md#data-directory), with a warning. `--file` forces the file.
 - **Keychain refuses**: a locked keychain or cancelled prompt fails `set`; retry, or use `--file`.
 - **Replacing**: `set` asks before replacing a secret; `--yes` skips that, and is needed when piping the value in.
-- **Expiry**: with `--expires`, runs and commands using `github-public` warn from a week before that date. Nothing is blocked.
+- **Expiry**: with `--expires`, agentic warns from a week before that date. Nothing is blocked.
 - **No re-approval**: changing a stored value doesn't change the config entry, so it isn't asked again.
 
 ### GitHub tokens
@@ -63,7 +63,7 @@ Use a [fine-grained personal access token](https://github.com/settings/personal-
 
 Set an expiry date on the token and pass the same date to `--expires`.
 
-agentic's own GitHub calls (`agentic aqua`, `agentic update`, `agentic upgrade` and the daily upgrade check) use the host's `GITHUB_TOKEN`, else the stored `github-public` secret, and send it only to `github.com` and `api.github.com`.
+`agentic aqua`, `update` and `upgrade` use `GITHUB_TOKEN`, else `github-public`, and send it only to GitHub.
 
 `gh auth token | agentic secret set github --yes` stores the `gh` CLI's token instead. That token is broad: it reaches every repository you can, never expires and can't be narrowed.
 

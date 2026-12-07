@@ -21,7 +21,7 @@ type jsonVersion struct {
 	Version string `json:"version"`
 }
 
-// Upstream looks up the tools' latest released versions through Transport, http.DefaultTransport when nil.
+// Upstream looks up the tools' latest versions through Transport.
 type Upstream struct {
 	Transport http.RoundTripper
 }
@@ -86,7 +86,7 @@ func fetchJSONVersion(client *http.Client, url string) (string, error) {
 	return doc.Version, nil
 }
 
-// fetchBody GETs url through client and returns the body of a 200 response.
+// fetchBody returns url's body when it answers 200.
 func fetchBody(client *http.Client, url string) (_ []byte, err error) {
 	resp, err := client.Get(url)
 	if err != nil {

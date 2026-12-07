@@ -222,7 +222,7 @@ func stubStatusServer(t *testing.T, status int, body string) *httptest.Server {
 	return srv
 }
 
-// fakeTransport is a RoundTripper that answers every request with status and body, recording each URL.
+// fakeTransport answers with status and body, recording each URL.
 type fakeTransport struct {
 	status int
 	body   string

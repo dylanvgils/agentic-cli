@@ -79,7 +79,7 @@ agentic aqua update --dry-run  # only show
 agentic aqua update --yes      # don't ask
 ```
 
-- aqua runs in a throwaway container that needs GitHub. To avoid rate limits, give it a [GitHub token](credential-injection.md#github-tokens).
+- aqua runs in a throwaway container that needs GitHub; a [GitHub token](credential-injection.md#github-tokens) avoids rate limits.
 - A package aqua couldn't look up shows as up to date, with aqua's warning above the table.
 - Run `agentic build <tool>` afterwards and approve the changed `[build]` settings; `agentic update` keeps the old packages.
 
