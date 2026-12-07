@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/dylanvgils/agentic-cli/internal/infra/hostname"
 	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
+	"github.com/dylanvgils/agentic-cli/internal/infra/urlmatch"
 )
 
 // minPlaceholderLen keeps placeholders long enough that no real header value contains one by chance.
@@ -124,7 +124,7 @@ func validateUniqueHosts(creds []Credential) error {
 	seen := make(map[string]bool)
 	for _, cred := range creds {
 		for _, host := range cred.Hosts {
-			host = hostname.Normalize(host)
+			host = urlmatch.NormalizeHost(host)
 			if seen[host] {
 				return fmt.Errorf("host %s is listed in more than one credential", host)
 			}
@@ -153,7 +153,7 @@ func validateHosts(hosts []string) error {
 	}
 
 	for _, host := range hosts {
-		normalized := hostname.Normalize(host)
+		normalized := urlmatch.NormalizeHost(host)
 		if !validHost(normalized) {
 			return fmt.Errorf("invalid host %q: must be an exact hostname or IP, without wildcards", host)
 		}

@@ -1,4 +1,4 @@
-package hostname
+package urlmatch
 
 import (
 	"testing"
@@ -6,7 +6,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestNormalize(t *testing.T) {
+func TestNormalizeHost(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		host string
@@ -30,7 +30,7 @@ func TestNormalize(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			got := Normalize(tc.host)
+			got := NormalizeHost(tc.host)
 
 			// Assert
 			assert.Equal(t, tc.want, got)
@@ -38,7 +38,7 @@ func TestNormalize(t *testing.T) {
 	}
 }
 
-func TestNormalizeAll(t *testing.T) {
+func TestNormalizeHosts(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		hosts []string
@@ -62,7 +62,7 @@ func TestNormalizeAll(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			got := NormalizeAll(tc.hosts)
+			got := NormalizeHosts(tc.hosts)
 
 			// Assert
 			assert.Equal(t, tc.want, got)

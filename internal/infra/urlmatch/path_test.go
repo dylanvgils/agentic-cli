@@ -1,4 +1,4 @@
-package pathpattern
+package urlmatch
 
 import (
 	"testing"
@@ -6,7 +6,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestValidate(t *testing.T) {
+func TestValidatePath(t *testing.T) {
 	t.Run("accepts literal, * and final ** segments", func(t *testing.T) {
 		patterns := []string{
 			"/",
@@ -19,7 +19,7 @@ func TestValidate(t *testing.T) {
 		}
 		for _, pattern := range patterns {
 			// Act
-			err := Validate(pattern)
+			err := ValidatePath(pattern)
 
 			// Assert
 			assert.NoError(t, err, pattern)
@@ -44,7 +44,7 @@ func TestValidate(t *testing.T) {
 		}
 		for pattern, want := range cases {
 			// Act
-			err := Validate(pattern)
+			err := ValidatePath(pattern)
 
 			// Assert
 			assert.ErrorContains(t, err, want, pattern)
@@ -52,7 +52,7 @@ func TestValidate(t *testing.T) {
 	})
 }
 
-func TestMatch(t *testing.T) {
+func TestMatchPath(t *testing.T) {
 	cases := []struct {
 		pattern string
 		path    string
@@ -78,7 +78,7 @@ func TestMatch(t *testing.T) {
 	}
 	for _, c := range cases {
 		// Act
-		got := Match(c.pattern, c.path)
+		got := MatchPath(c.pattern, c.path)
 
 		// Assert
 		assert.Equal(t, c.want, got, "%s against %s", c.path, c.pattern)

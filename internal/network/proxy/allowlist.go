@@ -6,8 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/dylanvgils/agentic-cli/internal/infra/hostname"
-	"github.com/dylanvgils/agentic-cli/internal/infra/pathpattern"
+	"github.com/dylanvgils/agentic-cli/internal/infra/urlmatch"
 )
 
 // maxHostLen is the longest DNS name accepted as an exact host.
@@ -29,7 +28,7 @@ func NewAllowlist(rules []Rule) *Allowlist {
 
 	for _, rule := range rules {
 		trimmed := strings.TrimSpace(rule.Host)
-		entry := hostname.Normalize(trimmed)
+		entry := urlmatch.NormalizeHost(trimmed)
 		if entry == "" {
 			continue
 		}
@@ -62,16 +61,16 @@ func (a *Allowlist) Allows(host, port string) bool {
 
 // AllowsPath reports whether path is allowed on host; always true for a host without path rules.
 func (a *Allowlist) AllowsPath(host, path string) bool {
-	patterns, restricted := a.paths[hostname.Normalize(host)]
+	patterns, restricted := a.paths[urlmatch.NormalizeHost(host)]
 	if !restricted {
 		return true
 	}
-	return slices.ContainsFunc(patterns, func(pattern string) bool { return pathpattern.Match(pattern, path) })
+	return slices.ContainsFunc(patterns, func(pattern string) bool { return urlmatch.MatchPath(pattern, path) })
 }
 
 // matchesHost reports whether host matches an entry, ignoring the port.
 func (a *Allowlist) matchesHost(host string) bool {
-	host = hostname.Normalize(host)
+	host = urlmatch.NormalizeHost(host)
 	if a.exact[host] {
 		return true
 	}
@@ -88,12 +87,12 @@ func (a *Allowlist) matchesHost(host string) bool {
 
 // exactMatch reports whether host matches an exact entry or path rule, which may then resolve to a private address.
 func (a *Allowlist) exactMatch(host string) bool {
-	return a.exact[hostname.Normalize(host)] || a.pathRestricted(host)
+	return a.exact[urlmatch.NormalizeHost(host)] || a.pathRestricted(host)
 }
 
 // pathRestricted reports whether host is allowed only on the paths of its rules.
 func (a *Allowlist) pathRestricted(host string) bool {
-	return len(a.paths[hostname.Normalize(host)]) > 0
+	return len(a.paths[urlmatch.NormalizeHost(host)]) > 0
 }
 
 // validHost reports whether host is an IP or a DNS name of letters, digits and inner hyphens.

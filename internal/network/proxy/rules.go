@@ -8,11 +8,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/dylanvgils/agentic-cli/internal/infra/hostname"
-	"github.com/dylanvgils/agentic-cli/internal/infra/pathpattern"
+	"github.com/dylanvgils/agentic-cli/internal/infra/urlmatch"
 )
 
-// Rule allows Host on every path, or only on Paths (see pathpattern.Match); a host with paths is exact.
+// Rule allows Host on every path, or only on Paths (see urlmatch.MatchPath); a host with paths is exact.
 type Rule struct {
 	Host  string   `json:"host"`
 	Paths []string `json:"paths,omitempty"`
@@ -47,7 +46,7 @@ func DecryptedHosts(creds []Credential, rules []Rule) []string {
 	}
 	pathHosts := pathRuleHosts(rules)
 	all := slices.Concat(hosts, pathHosts)
-	return hostname.NormalizeAll(all)
+	return urlmatch.NormalizeHosts(all)
 }
 
 // ValidateRules requires a rule with paths to have an exact hostname or IP and a non-empty list of valid patterns.
@@ -60,12 +59,12 @@ func ValidateRules(rules []Rule) error {
 			return fmt.Errorf("host %s: paths must not be empty", rule.Host)
 		}
 
-		normalized := hostname.Normalize(rule.Host)
+		normalized := urlmatch.NormalizeHost(rule.Host)
 		if !validHost(normalized) {
 			return fmt.Errorf("invalid host %q: a host with paths must be an exact hostname or IP, without wildcards", rule.Host)
 		}
 		for _, pattern := range rule.Paths {
-			if err := pathpattern.Validate(pattern); err != nil {
+			if err := urlmatch.ValidatePath(pattern); err != nil {
 				return fmt.Errorf("host %s: %w", rule.Host, err)
 			}
 		}

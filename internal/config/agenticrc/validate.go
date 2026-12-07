@@ -8,7 +8,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/dylanvgils/agentic-cli/internal/infra/pathpattern"
+	"github.com/dylanvgils/agentic-cli/internal/infra/urlmatch"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -150,7 +150,7 @@ func validateAllowedPath(rule AllowedPath) error {
 		return fmt.Errorf("host %q: paths must not be empty", host)
 	}
 	for _, pattern := range rule.Paths {
-		if err := pathpattern.Validate(pattern); err != nil {
+		if err := urlmatch.ValidatePath(pattern); err != nil {
 			return fmt.Errorf("host %q: %w", host, err)
 		}
 	}
