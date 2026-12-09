@@ -5,7 +5,7 @@
   "aqua_registry": "4.598.0",
   "java": "25",
   "dotnet": "11",
-  "go": "1.27.4",
+  "go": "1.27.5",
   "docker": "29",
   "busybox": "1.38.0",
   "debian": "13-slim",
