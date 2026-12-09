@@ -6,7 +6,7 @@ namespace = "agenticgo"
 bases = ["go", "docker"]
 apt_packages = ["make", "shellcheck"]
 aqua_packages = [
-  "golangci/golangci-lint@v2.15.0", # linter for make lint
+  "golangci/golangci-lint@v2.16.0", # linter for make lint
   "cli/cli@v2.106.1",               # GitHub official CLI
 ]
 
