@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
-	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
@@ -46,29 +45,20 @@ func claudeMounts() []string {
 	}
 }
 
-func claudeStage(prevStage string, img ImageInfo) df.Stage {
-	return df.NewStage(df.From{Image: prevStage, As: toolStage}).
-		Add(pipefailShell).
-		Add(createContainerUser(toolClaude)...).
-		Add(toolEntrypoint(toolClaude, "claude-marketplaces.sh", img)).
-		Add(df.User{Name: toolClaude}).
-		Add(df.Env{Key: "PATH", Value: "/home/claude/.local/bin:${PATH}"}).
-		Add(df.Arg{Key: "CLAUDE_INSTALL_CHECKSUM", Default: defaultChecksums.ClaudeInstall}).
-		Add(installScriptRun(installScript{
-			Tool:        toolClaude,
-			URL:         "https://claude.ai/install.sh",
-			ChecksumArg: "CLAUDE_INSTALL_CHECKSUM",
-			After: []df.Block{
-				{Lines: []string{`mkdir -p "/home/claude/.claude"`}},
-			},
-		})).
-		Add(versionCheckScript(toolClaude, "claude --version")).
-		Add(df.Env{Key: sandbox.ToolHomeEnv, Value: "/home/" + toolClaude}).
-		Add(df.Env{Key: "DISABLE_AUTOUPDATER", Value: "1"}).
-		Add(df.Workdir{Path: sandbox.WorkspaceContainerPath}).
-		Add(proxyTrustLabel()).
-		Add(df.Entrypoint{Cmd: []string{entrypointPath}}).
-		Build()
+func claudeBuild() BuildConfig {
+	return BuildConfig{
+		Install: Install{
+			URL:      "https://claude.ai/install.sh",
+			Checksum: defaultChecksums.ClaudeInstall,
+			AsUser:   true,
+		},
+		PathDirs:           []string{"/home/claude/.local/bin"},
+		Env:                []Env{{Key: "DISABLE_AUTOUPDATER", Value: "1"}},
+		HomeDirs:           []string{".claude"},
+		VersionCommand:     "claude --version",
+		MarketplacesScript: "claude-marketplaces.sh",
+		LatestVersion:      claudeLatestVersion,
+	}
 }
 
 // claudeLatestVersion fetches the latest Claude Code version available upstream.

@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
 	"github.com/dylanvgils/agentic-cli/internal/image/instructions"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
@@ -21,10 +20,7 @@ var validNamespace = regexp.MustCompile(`^[a-z0-9]+([._-][a-z0-9]+)*$`)
 // Configs maps tool names to their container configuration.
 var Configs = map[string]ToolConfig{
 	toolClaude: {
-		Build: BuildConfig{
-			Stage:         claudeStage,
-			LatestVersion: claudeLatestVersion,
-		},
+		Build: claudeBuild(),
 		Runtime: RuntimeConfig{
 			Setup:                     setupClaude,
 			Mounts:                    claudeMounts,
@@ -38,10 +34,7 @@ var Configs = map[string]ToolConfig{
 		},
 	},
 	toolCopilot: {
-		Build: BuildConfig{
-			Stage:         copilotStage,
-			LatestVersion: copilotLatestVersion,
-		},
+		Build: copilotBuild(),
 		Runtime: RuntimeConfig{
 			Setup:                     setupCopilot,
 			Mounts:                    copilotMounts,
@@ -54,10 +47,7 @@ var Configs = map[string]ToolConfig{
 		},
 	},
 	toolOpencode: {
-		Build: BuildConfig{
-			Stage:         opencodeStage,
-			LatestVersion: opencodeLatestVersion,
-		},
+		Build: opencodeBuild(),
 		Runtime: RuntimeConfig{
 			Setup:                     setupOpencode,
 			Mounts:                    opencodeMounts,
@@ -69,11 +59,7 @@ var Configs = map[string]ToolConfig{
 		},
 	},
 	toolPi: {
-		Build: BuildConfig{
-			Stage:         piStage,
-			LatestVersion: piLatestVersion,
-			Extras:        []string{LayerNode}, // runs on Node.js, installs Pi packages with npm
-		},
+		Build: piBuild(),
 		Runtime: RuntimeConfig{
 			Setup:                     setupPi,
 			Mounts:                    piMounts,
@@ -92,13 +78,46 @@ type ImageInfo struct {
 	Extras []string
 }
 
-// BuildConfig holds the build-time configuration for a tool container.
+// BuildConfig is what a tool's image needs; toolStage renders the stage every tool shares from it.
 type BuildConfig struct {
-	Stage func(prevStage string, img ImageInfo) dockerfile.Stage // returns the tool's Dockerfile stage built FROM prevStage
-	// LatestVersion fetches the latest upstream version.
-	LatestVersion func(client *http.Client) (string, error)
+	// Install runs the tool's vendor install script.
+	Install Install
+	// AptPackages are Debian packages the tool needs.
+	AptPackages []string
 	// Extras are the extra layers the tool needs, built in whatever the user selects.
 	Extras []string
+	// PathDirs are prepended to PATH before the install, for an install into the user's home.
+	PathDirs []string
+	// Env is the tool's environment, set after the install.
+	Env []Env
+	// HomeDirs are created in the tool user's home, relative to it.
+	HomeDirs []string
+	// VersionCommand prints the installed version.
+	VersionCommand string
+	// MarketplacesScript registers the mounted marketplaces in the entrypoint; empty if unsupported.
+	MarketplacesScript string
+	// LatestVersion fetches the latest upstream version.
+	LatestVersion func(client *http.Client) (string, error)
+}
+
+// Install is a tool's vendor install script, checked against Checksum before it runs.
+type Install struct {
+	URL      string
+	Checksum string
+	// Args are passed to the script.
+	Args []string
+	// BuildArgs are set while the image builds only.
+	BuildArgs []Env
+	// AsUser runs the script as the tool user instead of root.
+	AsUser bool
+	// After are shell commands run after the script, e.g. moving the binary onto PATH.
+	After []string
+}
+
+// Env is an environment variable.
+type Env struct {
+	Key   string
+	Value string
 }
 
 // RuntimeConfig holds the runtime configuration for a tool container.

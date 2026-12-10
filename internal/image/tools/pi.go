@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
-	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
@@ -54,33 +53,25 @@ func piMounts() []string {
 	}
 }
 
-// piStage installs Pi as a managed install in piManagedDir.
-func piStage(prevStage string, img ImageInfo) df.Stage {
-	return df.NewStage(df.From{Image: prevStage, As: toolStage}).
-		Add(pipefailShell).
-		Add(createContainerUser(toolPi)...).
-		Add(aptInstallRun(piAptPackages)).
-		Add(toolEntrypoint(toolPi, noMarketplaces, img)).
-		Add(df.Arg{Key: "PI_INSTALL_CHECKSUM", Default: defaultChecksums.PiInstall}).
-		Add(df.Arg{Key: "PI_CODING_AGENT_DIR", Default: piManagedDir}).
-		Add(installScriptRun(installScript{
-			Tool:        toolPi,
-			URL:         "https://pi.dev/install.sh",
-			ChecksumArg: "PI_INSTALL_CHECKSUM",
-			After: []df.Block{
-				{Lines: []string{"ln -sf " + piManagedDir + "/bin/pi /usr/local/bin/pi"}},
-				{Lines: []string{"rm -rf /root/.npm"}},
+// piBuild installs Pi as a managed install in piManagedDir.
+func piBuild() BuildConfig {
+	return BuildConfig{
+		Install: Install{
+			URL:       "https://pi.dev/install.sh",
+			Checksum:  defaultChecksums.PiInstall,
+			BuildArgs: []Env{{Key: "PI_CODING_AGENT_DIR", Value: piManagedDir}},
+			After: []string{
+				"ln -sf " + piManagedDir + "/bin/pi /usr/local/bin/pi",
+				"rm -rf /root/.npm",
 			},
-		})).
-		Add(versionCheckScript(toolPi, "pi --version")).
-		Add(df.User{Name: toolPi}).
-		Add(df.Run{Command: "mkdir -p /home/pi/.pi/agent"}).
-		Add(df.Env{Key: sandbox.ToolHomeEnv, Value: "/home/" + toolPi}).
-		Add(df.Env{Key: "PI_SKIP_VERSION_CHECK", Value: "1"}).
-		Add(df.Workdir{Path: sandbox.WorkspaceContainerPath}).
-		Add(proxyTrustLabel()).
-		Add(df.Entrypoint{Cmd: []string{entrypointPath}}).
-		Build()
+		},
+		AptPackages:    piAptPackages,
+		Extras:         []string{LayerNode}, // runs on Node.js, installs Pi packages with npm
+		Env:            []Env{{Key: "PI_SKIP_VERSION_CHECK", Value: "1"}},
+		HomeDirs:       []string{".pi/agent"},
+		VersionCommand: "pi --version",
+		LatestVersion:  piLatestVersion,
+	}
 }
 
 // piLatestVersion fetches the latest Pi version available upstream.
