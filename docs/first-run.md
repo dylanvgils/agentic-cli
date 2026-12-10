@@ -21,6 +21,7 @@
    | claude   | Follow the login prompt on first start                     |
    | copilot  | Type `/login` in the tool                                  |
    | opencode | `agentic run opencode auth login`                          |
+   | pi       | Type `/login` in the tool                                  |
 
 The login is saved in the tool's home under `$AGENTIC_HOME/tools/<tool>`, so it survives runs and is shared by all your projects. The agent can read it: see [Credential injection](credential-injection.md#limitations).
 

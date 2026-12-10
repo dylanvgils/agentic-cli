@@ -90,7 +90,7 @@ verify-checksums:
 fix-checksums:
 	.github/scripts/update-signed-checksums.sh
 
-# All checksums, including installer scripts (claude/copilot/opencode) that track a
+# All checksums, including the tools' installer scripts that track a
 # stable "latest" URL and can drift upstream at any time - used by the daily
 # scheduled refresh workflow, not per-PR CI.
 verify-checksums-all:

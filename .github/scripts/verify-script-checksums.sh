@@ -86,7 +86,8 @@ aqua_arm64 ${AQUA_RELEASE}/aqua_linux_arm64.tar.gz"
 # They aren't signed, so --fix trusts the current download.
 LIVE_ENTRIES="claude_install https://claude.ai/install.sh
 copilot_install https://gh.io/copilot-install
-opencode_install https://opencode.ai/v2/install"
+opencode_install https://opencode.ai/v2/install
+pi_install https://pi.dev/install.sh"
 
 TMP_DIR=$(mktemp -d)
 # shellcheck disable=SC2064 # must expand now, not when the trap fires

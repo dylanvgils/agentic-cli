@@ -41,7 +41,7 @@ var (
 var rootCmd = &cobra.Command{
 	Use:   "agentic",
 	Short: "Run agentic coding tools in isolated containers",
-	Long: `Agentic runs AI coding tools (Claude Code, Copilot, OpenCode) in
+	Long: `Agentic runs AI coding tools in
 isolated Docker containers with read-only filesystems and dropped capabilities.`,
 	Version:           buildinfo.Version,
 	SilenceUsage:      true,

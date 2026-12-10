@@ -37,6 +37,13 @@ OpenCode writes to five [XDG](https://specifications.freedesktop.org/basedir-spe
 | Bind | `$AGENTIC_HOME/tools/opencode/cache`  | `$CONTAINER_HOME/.cache/opencode`       | XDG cache dir                 |
 | Bind | `$AGENTIC_HOME/tools/opencode/config` | `$CONTAINER_HOME/.config/opencode`      | XDG config dir                |
 
+## Pi
+
+| Type  | Host path                      | Container path                | Purpose                                      |
+| ----- | ------------------------------ | ----------------------------- | -------------------------------------------- |
+| Bind  | `$AGENTIC_HOME/tools/pi/agent` | `$CONTAINER_HOME/.pi/agent`   | Auth, settings, sessions, extensions, skills |
+| Tmpfs | -                              | `$CONTAINER_HOME/.npm` (1 GB) | npm cache for Pi packages                    |
+
 ## Mount safety
 
 agentic checks every bind mount before the run, and again right before anything mounts it. It refuses:

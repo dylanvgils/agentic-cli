@@ -16,7 +16,7 @@ func TestNames(t *testing.T) {
 
 	t.Run("sorted", func(t *testing.T) {
 		// Assert
-		assert.Equal(t, []string{"claude", "copilot", "opencode"}, names)
+		assert.Equal(t, []string{"claude", "copilot", "opencode", "pi"}, names)
 	})
 
 	t.Run("match config keys", func(t *testing.T) {

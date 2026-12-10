@@ -13,6 +13,7 @@ const (
 	toolClaude   = "claude"
 	toolCopilot  = "copilot"
 	toolOpencode = "opencode"
+	toolPi       = "pi"
 
 	// toolStage names each image's final tool stage.
 	toolStage = "tool"

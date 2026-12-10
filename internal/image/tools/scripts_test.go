@@ -88,6 +88,7 @@ func TestToolEntrypoints_shellcheck(t *testing.T) {
 		scripts["claude"+suffix] = toolEntrypoint(toolClaude, "claude-marketplaces.sh", img)
 		scripts["copilot"+suffix] = toolEntrypoint(toolCopilot, "copilot-marketplaces.sh", img)
 		scripts["opencode"+suffix] = toolEntrypoint(toolOpencode, "", img)
+		scripts["pi"+suffix] = toolEntrypoint(toolPi, "", img)
 	}
 
 	for name, script := range scripts {

@@ -65,6 +65,21 @@ var Configs = map[string]ToolConfig{
 			InstructionsContainerPath: opencodeInstructionsContainerPath,
 		},
 	},
+	toolPi: {
+		Build: BuildConfig{
+			Stage:         piStage,
+			LatestVersion: piLatestVersion,
+			Extras:        piExtras,
+		},
+		Runtime: RuntimeConfig{
+			Setup:                     setupPi,
+			Mounts:                    piMounts,
+			EphemeralDirs:             piEphemeralDirs,
+			AllowedHosts:              piAllowedHosts,
+			InstructionsFile:          piInstructionsFile,
+			InstructionsContainerPath: piInstructionsContainerPath,
+		},
+	},
 }
 
 // ImageInfo is the image metadata a tool stage is built with.
@@ -78,6 +93,8 @@ type BuildConfig struct {
 	Stage func(prevStage string, img ImageInfo) dockerfile.Stage // returns the tool's Dockerfile stage built FROM prevStage
 	// LatestVersion fetches the latest upstream version.
 	LatestVersion func(client *http.Client) (string, error)
+	// Extras are the extra layers the tool needs, built in whatever the user selects.
+	Extras []string
 }
 
 // RuntimeConfig holds the runtime configuration for a tool container.

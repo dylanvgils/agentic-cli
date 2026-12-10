@@ -9,7 +9,7 @@ Runs agentic coding tools in isolated, read-only Docker containers, or optionall
 > [!NOTE]
 > agentic is pre-1.0 and under active development, so flags, config keys and behavior may change between minor releases. See [Security model](docs/security-model.md#layers) for how well each isolation layer is tested.
 
-- **Multiple tools** - Claude Code, GitHub Copilot CLI, OpenCode, run the same way
+- **Multiple tools** - Claude Code, GitHub Copilot CLI, OpenCode, Pi, run the same way
 - **Isolated by default** - read-only filesystem, no root, dropped capabilities, isolated network
 - **Per-project config** - `.agenticrc.toml` files merge up the directory tree; namespaces keep separate image sets per project
 - **Language runtimes** - add Node.js, Java, .NET or Go on top of the base image, with version pinning

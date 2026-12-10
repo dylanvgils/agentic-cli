@@ -33,8 +33,9 @@ Each tool allows these hosts by default, and `allowed_hosts` adds to them. `agen
 | `copilot`  | `api.github.com`     | GitHub API used for authentication  |
 | `copilot`  | `docs.github.com`    | Copilot CLI docs                    |
 | `opencode` | `opencode.ai`        | OpenCode auth, update checks, docs  |
+| `pi`       | `pi.dev`             | Pi model catalog and docs           |
 
-OpenCode supports many model providers, so add your provider's hosts, e.g. `allowed_hosts = ["api.openai.com"]`.
+OpenCode and Pi support many model providers, so add your provider's hosts, e.g. `allowed_hosts = ["api.openai.com"]`.
 
 ### Monitor mode
 

@@ -7,6 +7,7 @@ Each run writes a block into the tool's global instructions file that tells the 
 | Claude Code | `~/.claude/CLAUDE.md`                |
 | OpenCode    | `~/.config/opencode/AGENTS.md`       |
 | Copilot CLI | `~/.copilot/copilot-instructions.md` |
+| Pi          | `~/.pi/agent/AGENTS.md`              |
 
 ## What it covers
 
