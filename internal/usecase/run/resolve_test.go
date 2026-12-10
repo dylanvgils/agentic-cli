@@ -287,6 +287,20 @@ func TestService_Resolve(t *testing.T) {
 		assert.Contains(t, stderr.String(), "injecting credentials for api.example.test")
 	})
 
+	t.Run("credentials for another tool don't reach the run", func(t *testing.T) {
+		// Arrange
+		req := newCredentialRequest(t)
+		req.Project.Config.Run.Proxy.Credentials[0].Tools = []string{"opencode"}
+
+		// Act
+		plan, err := newTestService(&dockertest.Fake{InspectImageFn: built}, nil).Resolve(req, &fakePrompter{})
+
+		// Assert
+		require.NoError(t, err)
+		assert.Empty(t, plan.config.Egress.Credentials)
+		assert.Equal(t, sandbox.EgressOff, plan.config.Egress.Mode)
+	})
+
 	t.Run("dry run with approved credentials prints no injection notice", func(t *testing.T) {
 		// Arrange
 		stderr := iostreamstest.StubErr(t)

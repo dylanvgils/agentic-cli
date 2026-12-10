@@ -7,17 +7,17 @@ import (
 
 // presets maps a preset name to the hosts, headers and placeholder env it expands to.
 var presets = map[string]preset{
-	"anthropic": {
+	agenticrc.PresetAnthropic: {
 		hosts:   []string{"api.anthropic.com"},
 		headers: []string{"X-Api-Key"},
 		env:     []string{"ANTHROPIC_API_KEY"},
 	},
-	"openai": {
+	agenticrc.PresetOpenAI: {
 		hosts:   []string{"api.openai.com"},
 		headers: []string{authorizationHeader},
 		env:     []string{"OPENAI_API_KEY"},
 	},
-	"openrouter": {
+	agenticrc.PresetOpenRouter: {
 		hosts:   []string{"openrouter.ai"},
 		headers: []string{authorizationHeader},
 		env:     []string{"OPENROUTER_API_KEY"},

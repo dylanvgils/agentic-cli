@@ -58,6 +58,9 @@ type runtimeChoice struct {
 // Resolve checks and approves the run req asks for, starting nothing.
 func (s *Service) Resolve(req Request, prompter Prompter) (*Plan, error) {
 	home := req.Flags.ToolHome
+	// The run reads only its tool's credentials; approval still covers every entry, as it checks the layers
+	presets := req.Tool.Runtime.CredentialPresets
+	req.Project.Config = req.Project.Config.WithCredentialsFor(req.Target.ToolName, presets)
 
 	// Before any prompt, so a run the runtime can't do doesn't waste the user's approvals
 	choice, r, err := s.preflight(req)

@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -24,6 +25,11 @@ var claudeAllowedHosts = []string{
 	".anthropic.com", // Claude API and telemetry subdomains (e.g. api.anthropic.com, statsig.anthropic.com)
 	".claude.ai",     // installer and asset downloads (e.g. downloads.claude.ai)
 	".claude.com",    // OAuth/login flow and Claude Code docs (code.claude.com)
+}
+
+// claudeCredentialPresets are the model provider presets Claude Code uses.
+var claudeCredentialPresets = []string{
+	agenticrc.PresetAnthropic,
 }
 
 func claudeEphemeralDirs() []sandbox.EphemeralDir {

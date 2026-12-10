@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"path/filepath"
 
+	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
 	"github.com/dylanvgils/agentic-cli/internal/infra/github"
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
@@ -24,6 +25,11 @@ var copilotAllowedHosts = []string{
 	".githubcopilot.com", // Copilot API and subdomains (e.g. api.githubcopilot.com, telemetry.githubcopilot.com)
 	"api.github.com",     // GitHub API used for authentication
 	"docs.github.com",    // Copilot CLI docs
+}
+
+// copilotCredentialPresets are the model provider presets GitHub Copilot CLI uses.
+var copilotCredentialPresets = []string{
+	agenticrc.PresetCopilot,
 }
 
 func copilotEphemeralDirs() []sandbox.EphemeralDir {

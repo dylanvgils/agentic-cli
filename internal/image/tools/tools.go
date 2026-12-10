@@ -30,6 +30,7 @@ var Configs = map[string]ToolConfig{
 			Mounts:                    claudeMounts,
 			EphemeralDirs:             claudeEphemeralDirs,
 			AllowedHosts:              claudeAllowedHosts,
+			CredentialPresets:         claudeCredentialPresets,
 			WebSearchTool:             "WebSearch",
 			MarketplaceMount:          marketplaceMount,
 			InstructionsFile:          claudeInstructionsFile,
@@ -46,6 +47,7 @@ var Configs = map[string]ToolConfig{
 			Mounts:                    copilotMounts,
 			EphemeralDirs:             copilotEphemeralDirs,
 			AllowedHosts:              copilotAllowedHosts,
+			CredentialPresets:         copilotCredentialPresets,
 			MarketplaceMount:          marketplaceMount,
 			InstructionsFile:          copilotInstructionsFile,
 			InstructionsContainerPath: copilotInstructionsContainerPath,
@@ -61,6 +63,7 @@ var Configs = map[string]ToolConfig{
 			Mounts:                    opencodeMounts,
 			EphemeralDirs:             opencodeEphemeralDirs,
 			AllowedHosts:              opencodeAllowedHosts,
+			CredentialPresets:         opencodeCredentialPresets,
 			InstructionsFile:          opencodeInstructionsFile,
 			InstructionsContainerPath: opencodeInstructionsContainerPath,
 		},
@@ -89,6 +92,8 @@ type RuntimeConfig struct {
 	EphemeralDirs func() []sandbox.EphemeralDir
 	// AllowedHosts is the tool's baseline egress allowlist; user-configured hosts are merged on top.
 	AllowedHosts []string
+	// CredentialPresets are the model provider presets the tool uses; entries with other ones skip it.
+	CredentialPresets []string
 	// WebSearchTool names the tool's built-in web search when it runs on the model provider's side, past the allowlist; empty if none.
 	WebSearchTool string
 	// MarketplaceMount returns the mount spec for a synced marketplace clone; nil if unsupported.

@@ -156,21 +156,22 @@ See [Path rules](egress-proxy.md#path-rules) for the pattern syntax and what's r
 | Key      | Type   | Description                                                                                              |
 | -------- | ------ | -------------------------------------------------------------------------------------------------------- |
 | `preset` | string | `anthropic`, `openai`, `openrouter`, `github` or `copilot`. Can't be combined with `hosts` or `header`. |
-| `hosts`  | list   | Exact hostnames or IPs, no wildcards. Required without `preset`. A host may appear in only one entry.    |
+| `hosts`  | list   | Exact hostnames or IPs, no wildcards. Required without `preset`. A host may appear in only one entry per tool.    |
 | `header` | string | Header the tool sends the placeholder in, e.g. `"Authorization"`. Required without `preset`. Hop-by-hop, `Host` and `Content-Length` are refused. |
-| `host`   | string | `ghe.com` tenant, e.g. `"acme.ghe.com"`, only with `preset = "github"` or `"copilot"`, and once per config. |
-| `env`    | list   | Tool env vars set to the placeholder. Required without `preset`; replaces a preset's own list. A name may appear in only one entry. |
+| `host`   | string | `ghe.com` tenant, e.g. `"acme.ghe.com"`, only with `preset = "github"` or `"copilot"`, and once per tool. |
+| `env`    | list   | Tool env vars set to the placeholder. Required without `preset`; replaces a preset's own list. A name may appear in only one entry per tool. |
 | `secret` | string | Required. Host file with the secret: an absolute path, or one starting with `~`/`$HOME`. One line, at most 64 KiB. Or `store:<name>` for a [stored secret](credential-injection.md#stored-secrets). |
+| `tools`  | list   | Tools the entry goes to, replacing the default: the preset's tools below, or every tool without a preset. |
 
-| Preset      | Hosts and header                                                                              | Env                        |
-| ----------- | --------------------------------------------------------------------------------------------- | -------------------------- |
-| `anthropic` | `api.anthropic.com`: `X-Api-Key`                                                              | `ANTHROPIC_API_KEY`        |
-| `openai`    | `api.openai.com`: `Authorization`                                                             | `OPENAI_API_KEY`           |
-| `openrouter` | `openrouter.ai`: `Authorization`                                                             | `OPENROUTER_API_KEY`       |
-| `github`    | `api.github.com`, `github.com`: `Authorization`                                               | `GITHUB_TOKEN`, `GH_TOKEN` |
-| `github` with `host` | `<host>`, `api.<host>`: `Authorization`                                              | `GITHUB_TOKEN`, `GH_TOKEN`, plus `GH_HOST=<host>` |
-| `copilot`   | `github`'s hosts plus `api.githubcopilot.com`, `api.{individual,business,enterprise}.githubcopilot.com`: `Authorization` | `GITHUB_TOKEN`, `GH_TOKEN` |
-| `copilot` with `host` | `github`'s tenant hosts plus `copilot-api.<host>`: `Authorization`                 | `GITHUB_TOKEN`, `GH_TOKEN`, plus `GH_HOST=<host>` |
+| Preset      | Hosts and header                                                                              | Env                        | Tools                         |
+| ----------- | --------------------------------------------------------------------------------------------- | -------------------------- | ----------------------------- |
+| `anthropic` | `api.anthropic.com`: `X-Api-Key`                                                              | `ANTHROPIC_API_KEY`        | `claude`, `opencode`          |
+| `openai`    | `api.openai.com`: `Authorization`                                                             | `OPENAI_API_KEY`           | `opencode`                    |
+| `openrouter` | `openrouter.ai`: `Authorization`                                                             | `OPENROUTER_API_KEY`       | `opencode`                    |
+| `github`    | `api.github.com`, `github.com`: `Authorization`                                               | `GITHUB_TOKEN`, `GH_TOKEN` | every tool                    |
+| `github` with `host` | `<host>`, `api.<host>`: `Authorization`                                              | `GITHUB_TOKEN`, `GH_TOKEN`, plus `GH_HOST=<host>` | every tool |
+| `copilot`   | `github`'s hosts plus `api.githubcopilot.com`, `api.{individual,business,enterprise}.githubcopilot.com`: `Authorization` | `GITHUB_TOKEN`, `GH_TOKEN` | `copilot` |
+| `copilot` with `host` | `github`'s tenant hosts plus `copilot-api.<host>`: `Authorization`                 | `GITHUB_TOKEN`, `GH_TOKEN`, plus `GH_HOST=<host>` | `copilot` |
 
 See [Credential injection](credential-injection.md) for usage.
 
