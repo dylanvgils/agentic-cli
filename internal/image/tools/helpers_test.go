@@ -87,20 +87,19 @@ func stubLatestVersion(t *testing.T, tool string, fn func(*http.Client) (string,
 
 func Test_installScriptRun(t *testing.T) {
 	// installs puts a fake tool in $BIN, which runInstall puts on PATH.
-	const installs = `printf '#!/bin/sh\n' > "$BIN/agentic-unit-test" && chmod +x "$BIN/agentic-unit-test" && echo installed`
+	const installs = `printf '#!/bin/sh\n' > "$BIN/agentic_unit_test" && chmod +x "$BIN/agentic_unit_test" && echo installed`
 
 	// runInstall runs the rendered RUN without comment lines, as Docker does.
-	runInstall := func(t *testing.T, script, checksum, skip string, after ...df.Block) (string, error) {
+	runInstall := func(t *testing.T, script, checksum, skip string, after ...string) (string, error) {
 		t.Helper()
 		src := filepath.Join(t.TempDir(), "install.sh")
 		require.NoError(t, os.WriteFile(src, []byte(script), 0o600))
-		t.Cleanup(func() { _ = os.Remove("/tmp/agentic-unit-test_install.sh") })
-		run := installScriptRun(installScript{
-			Tool:        "agentic-unit-test",
-			URL:         "file://" + src,
-			ChecksumArg: "TEST_INSTALL_CHECKSUM",
-			After:       after,
-		})
+		t.Cleanup(func() { _ = os.Remove("/tmp/agentic_unit_test_install.sh") })
+		install := Install{
+			URL:   "file://" + src,
+			After: after,
+		}
+		run := installScriptRun("agentic_unit_test", install)
 
 		var lines []string
 		for _, line := range strings.Split(strings.TrimPrefix(run.Render(), "RUN "), "\n") {
@@ -114,7 +113,7 @@ func Test_installScriptRun(t *testing.T) {
 			os.Environ(),
 			"BIN="+bin,
 			"PATH="+bin+":"+os.Getenv("PATH"),
-			"TEST_INSTALL_CHECKSUM="+checksum,
+			"AGENTIC_UNIT_TEST_INSTALL_CHECKSUM="+checksum,
 			"SKIP_INSTALL_CHECKSUM="+skip,
 		)
 		out, err := cmd.CombinedOutput()
@@ -169,10 +168,9 @@ func Test_installScriptRun(t *testing.T) {
 	t.Run("runs the after steps before the PATH check", func(t *testing.T) {
 		// Arrange
 		script := "true"
-		after := df.Block{Lines: []string{installs}}
 
-		// Act
-		_, err := runInstall(t, script, sum(script), "false", after)
+		// Act - installs is the after step that puts the tool on PATH
+		_, err := runInstall(t, script, sum(script), "false", installs)
 
 		// Assert
 		require.NoError(t, err)
@@ -184,7 +182,7 @@ func Test_installScriptRun(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		assert.Contains(t, out, "skipping agentic-unit-test install script checksum verification")
+		assert.Contains(t, out, "skipping agentic_unit_test install script checksum verification")
 		assert.Contains(t, out, "installed")
 	})
 }

@@ -65,28 +65,23 @@ func envInstructions(home string, env []Env) []df.Instruction {
 	return instructions
 }
 
-// installInstructions declares the install's checksum and build args, then runs its verified script.
+// installInstructions declares the install's build args, then runs its verified script.
 func installInstructions(tool string, in Install) []df.Instruction {
-	checksumArg := strings.ToUpper(tool) + "_INSTALL_CHECKSUM"
-	instructions := []df.Instruction{
+	args := installArgs(tool, in)
+	run := installScriptRun(tool, in)
+	return append(args, run)
+}
+
+// installArgs declares the install script's checksum and the install's build args.
+func installArgs(tool string, in Install) []df.Instruction {
+	checksumArg := installChecksumArg(tool)
+	args := []df.Instruction{
 		df.Arg{Key: checksumArg, Default: in.Checksum},
 	}
 	for _, arg := range in.BuildArgs {
-		instructions = append(instructions, df.Arg{Key: arg.Key, Default: arg.Value})
+		args = append(args, df.Arg{Key: arg.Key, Default: arg.Value})
 	}
-
-	after := make([]df.Block, len(in.After))
-	for i, line := range in.After {
-		after[i] = df.Block{Lines: []string{line}}
-	}
-	run := installScriptRun(installScript{
-		Tool:        tool,
-		URL:         in.URL,
-		ChecksumArg: checksumArg,
-		Args:        in.Args,
-		After:       after,
-	})
-	return append(instructions, run)
+	return args
 }
 
 // homeDirsInstructions creates dirs in home, as the user it runs as; none without dirs.
