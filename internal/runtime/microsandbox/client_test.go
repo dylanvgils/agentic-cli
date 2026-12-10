@@ -13,12 +13,14 @@ import (
 func TestNew(t *testing.T) {
 	// Arrange
 	log := cmdlog.New()
+	tools := testTools()
 
 	// Act
-	client := New(log)
+	client := New(log, tools)
 
 	// Assert
 	assert.Equal(t, newExecRunner(log), client.runner)
+	assert.Same(t, tools, client.tools)
 }
 
 func TestClient_Capabilities(t *testing.T) {
@@ -63,7 +65,7 @@ func TestClient_Capabilities(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			caps := New(cmdlog.New()).Capabilities(tc.agenticProxy)
+			caps := New(cmdlog.New(), nil).Capabilities(tc.agenticProxy)
 
 			// Assert
 			assert.Equal(t, tc.want, caps)
@@ -77,7 +79,7 @@ func TestClient_Available(t *testing.T) {
 		stubMsb(t, "true")
 
 		// Act
-		err := New(cmdlog.New()).Available()
+		err := New(cmdlog.New(), nil).Available()
 
 		// Assert
 		assert.NoError(t, err)
@@ -88,7 +90,7 @@ func TestClient_Available(t *testing.T) {
 		t.Setenv("PATH", t.TempDir())
 
 		// Act
-		err := New(cmdlog.New()).Available()
+		err := New(cmdlog.New(), nil).Available()
 
 		// Assert
 		assert.ErrorIs(t, err, errNotInstalled)

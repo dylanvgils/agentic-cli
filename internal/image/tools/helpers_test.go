@@ -1,9 +1,6 @@
 package tools
 
 import (
-	"fmt"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -11,7 +8,7 @@ import (
 	"testing"
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
-	"github.com/dylanvgils/agentic-cli/internal/image/marketplace"
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -58,37 +55,18 @@ func renderStage(stage df.Stage) string {
 	return df.File{Stages: []df.Stage{stage}}.Render()
 }
 
-// stubLatestVersion replaces tool's Build.LatestVersion fetcher for the duration of the test.
-func stubLatestVersion(t *testing.T, tool string, fn func(*http.Client) (string, error)) {
-	t.Helper()
-	orig := Configs[tool]
-	cfg := orig
-	cfg.Build.LatestVersion = fn
-	Configs[tool] = cfg
-	t.Cleanup(func() { Configs[tool] = orig })
-}
-
-// serveUpstream starts a server answering every request with status and body, closed on cleanup, and returns its URL.
-func serveUpstream(t *testing.T, status int, body string) string {
-	t.Helper()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(status)
-		fmt.Fprint(w, body)
-	}))
-	t.Cleanup(srv.Close)
-	return srv.URL
-}
-
-func Test_marketplaceMount(t *testing.T) {
-	// Arrange
-	url := "git@example.com:acme/marketplace.git"
-	dirName := marketplace.CloneDirName(url)
-
-	// Act
-	spec := marketplaceMount("acme", url)
-
-	// Assert
-	assert.Equal(t, "$TOOL_HOME/marketplaces/"+dirName+":$CONTAINER_HOME/marketplaces/acme:ro", spec)
+// testTool returns a tool named name with a minimal install and version check.
+func testTool(name string) tool.Tool {
+	return tool.Tool{
+		Name: name,
+		Build: tool.Build{
+			Install: tool.Install{
+				URL:      "https://example.test/install.sh",
+				Checksum: "test-checksum",
+			},
+			VersionCommand: name + " --version",
+		},
+	}
 }
 
 // heredocBody returns the file h writes, without the COPY line and the EOF marker.

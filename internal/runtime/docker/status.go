@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -44,7 +43,7 @@ func (c *Client) ListRunningContainers() ([]*ContainerInfo, error) {
 			return nil, err
 		}
 
-		namespace, tool, _ := tools.ParseImageName(result.Image)
+		namespace, tool, _ := c.tools.ParseImageName(result.Image)
 		containers = append(containers, &ContainerInfo{
 			Name:      result.Names,
 			Image:     result.Image,

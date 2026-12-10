@@ -8,6 +8,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -15,8 +16,9 @@ import (
 
 // Service builds tool images for `agentic build`.
 type Service struct {
-	docker Docker
-	home   string // agentic data dir, for the custom installs store and update check timestamps
+	docker   Docker
+	registry *tool.Registry
+	home     string // agentic data dir, for the custom installs store and update check timestamps
 }
 
 // Request is the tools to build, the build flags and the unapproved project.
@@ -30,7 +32,7 @@ type Request struct {
 
 // Target is one tool image to build.
 type Target struct {
-	Name  string
+	Tool  tool.Tool
 	Image string
 }
 
@@ -40,9 +42,13 @@ type Plan struct {
 	Opts    tools.BuildOptions
 }
 
-// New returns a Service that talks to Docker through d and keeps custom installs under home.
-func New(d Docker, home string) *Service {
-	return &Service{docker: d, home: home}
+// New returns a Service that builds registry's tools through d and keeps custom installs under home.
+func New(d Docker, registry *tool.Registry, home string) *Service {
+	return &Service{
+		docker:   d,
+		registry: registry,
+		home:     home,
+	}
 }
 
 // Resolve returns the plan to build req's tools once approver approved changed build settings.
@@ -56,11 +62,12 @@ func (s *Service) Resolve(req Request, approver agentichome.SettingsApprover) (P
 	namespace := precedence.Namespace(req.NamespaceFlag, rc)
 	targets := make([]Target, len(req.Names))
 	for i, name := range req.Names {
-		image, err := tools.ImageName(name, namespace)
+		image, err := s.registry.ImageName(name, namespace)
 		if err != nil {
 			return Plan{}, err
 		}
-		targets[i] = Target{Name: name, Image: image}
+		t, _ := s.registry.Get(name)
+		targets[i] = Target{Tool: t, Image: image}
 	}
 
 	opts := tools.BuildOptionsFor(req.Flags, rc)
@@ -70,11 +77,11 @@ func (s *Service) Resolve(req Request, approver agentichome.SettingsApprover) (P
 // DryRun prints each target's Dockerfile instead of building it; labels go to stderr so stdout stays buildable.
 func (s *Service) DryRun(plan Plan) error {
 	for _, t := range plan.Targets {
-		content, err := tools.GenerateDockerfile(t.Name, plan.Opts)
+		content, err := tools.GenerateDockerfile(t.Tool, plan.Opts)
 		if err != nil {
 			return err
 		}
-		sandbox.PrintDryRunText(t.Name+" Dockerfile", content)
+		sandbox.PrintDryRunText(t.Tool.Name+" Dockerfile", content)
 	}
 	return nil
 }
@@ -92,16 +99,17 @@ func (s *Service) Apply(plan Plan) error {
 			logging.Detail(line)
 		}
 
-		if err := s.docker.BuildTool(t.Name, t.Image, opts); err != nil {
+		if err := s.docker.BuildTool(t.Tool, t.Image, opts); err != nil {
 			return err
 		}
 
+		name := t.Tool.Name
 		state, err := agentichome.LoadState(s.home)
 		if err == nil {
-			err = state.MarkToolChecked(t.Name, time.Now(), s.home)
+			err = state.MarkToolChecked(name, time.Now(), s.home)
 		}
 		if err != nil {
-			logging.Warnf("could not record update check for %s: %v", t.Name, err)
+			logging.Warnf("could not record update check for %s: %v", name, err)
 		}
 	}
 

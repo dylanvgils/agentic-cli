@@ -1,4 +1,4 @@
-// Package version compares dotted version strings.
+// Package version compares dotted version strings and fetches published ones.
 package version
 
 import (

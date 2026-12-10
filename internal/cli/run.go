@@ -2,7 +2,7 @@ package cli
 
 import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/run"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/sidecar"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/update"
@@ -34,7 +34,7 @@ type parsedArgs struct {
 type invocation struct {
 	parsedArgs
 	project    agenticrc.Project
-	toolConfig tools.ToolConfig
+	toolConfig tool.Tool
 }
 
 // toolUpdates offers a run's due tool update through update.
@@ -49,7 +49,7 @@ func (u toolUpdates) Offer(req run.ToolUpdate, prompter run.Prompter) error {
 		Layers: req.Layers,
 		Config: req.RC,
 	}
-	return update.New(u.docker, u.upstream, req.Home).Offer(req.Tool, req.Image, project, prompter)
+	return update.New(u.docker, u.upstream, toolRegistry, req.Home).Offer(req.Tool, req.Image, project, prompter)
 }
 
 func init() {
@@ -109,6 +109,7 @@ func newRunServiceFor(d dockerAPI) *run.Service {
 	return run.New(
 		d,
 		msbClient,
+		toolRegistry,
 		toolUpdates{docker: d, upstream: upstreamClient},
 		sidecar.New(d),
 		watchdogs.For(d.Context()),
@@ -133,10 +134,11 @@ func parseInvocation(cmd *cobra.Command, args []string) (invocation, error) {
 		return invocation{}, err
 	}
 
+	toolConfig, _ := toolRegistry.Get(parsed.toolName)
 	return invocation{
 		parsedArgs: parsed,
 		project:    project,
-		toolConfig: tools.Configs[parsed.toolName],
+		toolConfig: toolConfig,
 	}, nil
 }
 
@@ -169,7 +171,7 @@ func runRequest(cmd *cobra.Command, inv invocation) (run.Request, error) {
 // parseArgs splits args into the tool and its args; a leading "--" skips the entrypoint.
 func parseArgs(args []string) (parsedArgs, error) {
 	toolName := args[0]
-	if err := tools.CheckTool(toolName); err != nil {
+	if err := toolRegistry.Check(toolName); err != nil {
 		return parsedArgs{}, err
 	}
 

@@ -11,7 +11,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
 	"github.com/dylanvgils/agentic-cli/internal/image/marketplace"
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/infra/git"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
@@ -25,6 +25,7 @@ import (
 type Service struct {
 	docker       Docker
 	microsandbox Microsandbox
+	registry     *tool.Registry
 	// syncMarketplaces clones or updates marketplaces with git; tests swap it so they need no network
 	syncMarketplaces func(entries []marketplace.Entry, dirFor func(marketplace.Entry) string) ([]marketplace.Result, error)
 	toolUpdates      ToolUpdates
@@ -46,7 +47,7 @@ type Target struct {
 // runConfig is a run resolved against its approved config: what building the RunSpec and the instructions read.
 type runConfig struct {
 	Target Target
-	Tool   tools.ToolConfig
+	Tool   tool.Tool
 	RC     *agenticrc.Config
 	Image  *docker.ImageInfo // the tool image, nil when it isn't built
 
@@ -93,10 +94,20 @@ type egressConfig struct {
 }
 
 // New returns a Service over its runtimes, tool updates, sidecar images, watchdog, command log and secret store.
-func New(d Docker, m Microsandbox, u ToolUpdates, si SidecarImages, w Watchdog, l CommandLog, secrets credentials.Store) *Service {
+func New(
+	d Docker,
+	m Microsandbox,
+	registry *tool.Registry,
+	u ToolUpdates,
+	si SidecarImages,
+	w Watchdog,
+	l CommandLog,
+	secrets credentials.Store,
+) *Service {
 	return &Service{
 		docker:           d,
 		microsandbox:     m,
+		registry:         registry,
 		syncMarketplaces: marketplace.NewSyncer(git.New()).Sync,
 		toolUpdates:      u,
 		sidecarImages:    si,
@@ -107,7 +118,7 @@ func New(d Docker, m Microsandbox, u ToolUpdates, si SidecarImages, w Watchdog, 
 }
 
 // ToolNeedsMarketplaceSync reports whether tool supports marketplace mounting and has at least one marketplace configured.
-func (s *Service) ToolNeedsMarketplaceSync(toolConfig tools.ToolConfig, rc *agenticrc.Config, tool string) bool {
+func (s *Service) ToolNeedsMarketplaceSync(toolConfig tool.Tool, rc *agenticrc.Config, tool string) bool {
 	return needsMarketplaceSync(toolConfig, rc, tool)
 }
 
@@ -176,7 +187,7 @@ func (s *Service) syncToolMarketplaces(c runConfig) (mounts, names []string, err
 }
 
 // needsMarketplaceSync backs ToolNeedsMarketplaceSync for callers without a Service.
-func needsMarketplaceSync(toolConfig tools.ToolConfig, rc *agenticrc.Config, tool string) bool {
+func needsMarketplaceSync(toolConfig tool.Tool, rc *agenticrc.Config, tool string) bool {
 	if toolConfig.Runtime.MarketplaceMount == nil {
 		return false
 	}
@@ -268,7 +279,7 @@ func marketplaceEntries(rc *agenticrc.Config, tool string) []marketplace.Entry {
 }
 
 // toolMarketplaceMounts returns the tool's mount spec and name for each synced marketplace, warning about stale clones.
-func toolMarketplaceMounts(toolConfig tools.ToolConfig, results []marketplace.Result) (mounts, names []string) {
+func toolMarketplaceMounts(toolConfig tool.Tool, results []marketplace.Result) (mounts, names []string) {
 	mounts = make([]string, len(results))
 	names = make([]string, len(results))
 	for i, r := range results {

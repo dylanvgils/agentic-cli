@@ -8,16 +8,8 @@ import (
 
 // Shared constants of the package.
 
-// Tool names: Configs keys, container users and binaries.
-const (
-	toolClaude   = "claude"
-	toolCopilot  = "copilot"
-	toolOpencode = "opencode"
-	toolPi       = "pi"
-
-	// toolStage names each image's final tool stage.
-	toolStage = "tool"
-)
+// toolStage names each image's final tool stage.
+const toolStage = "tool"
 
 // noMarketplaces skips marketplace registration in toolEntrypoint.
 const noMarketplaces = ""
@@ -48,14 +40,8 @@ const (
 
 // Tool image layout.
 const (
-	// ToolsDirName is the subdirectory under $TOOL_HOME where each tool's persistent state lives.
-	ToolsDirName = "tools"
-
 	// globalImagePrefix starts each global (not namespaced) helper image's name.
 	globalImagePrefix = "agentic-"
-
-	// toolHomeVar is the host-side mount placeholder for the agentic data directory.
-	toolHomeVar = "$TOOL_HOME"
 
 	// entrypointPath is each tool image's entrypoint script.
 	entrypointPath = "/usr/local/bin/entrypoint.sh"

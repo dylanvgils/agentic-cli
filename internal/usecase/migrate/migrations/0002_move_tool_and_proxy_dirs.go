@@ -5,11 +5,11 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
 )
 
-// relocatedToolDirs is a historical snapshot, not tools.Names() - it must not track future tool changes.
+// relocatedToolDirs is a historical snapshot, not the tool registry - it must not track future tool changes.
 var relocatedToolDirs = []string{"claude", "copilot", "opencode"}
 
 // MoveToolAndProxyDirs relocates TOOL_HOME/<tool> to TOOL_HOME/tools/<tool> and TOOL_HOME/proxy/*.jsonl to TOOL_HOME/logs/proxy_*.jsonl. Safe to retry after a partial failure.
@@ -21,7 +21,7 @@ func MoveToolAndProxyDirs(toolHome string) error {
 }
 
 func moveToolDirs(toolHome string) error {
-	toolsDir := filepath.Join(toolHome, tools.ToolsDirName)
+	toolsDir := filepath.Join(toolHome, tool.ToolsDirName)
 	if err := hostfs.Data.MkdirAll(toolsDir); err != nil {
 		return fmt.Errorf("create %s: %w", toolsDir, err)
 	}

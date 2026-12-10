@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools/builtin"
 	"github.com/dylanvgils/agentic-cli/test/integration/platform"
 	"github.com/stretchr/testify/assert"
 )
@@ -13,7 +14,7 @@ import (
 // TestMicrosandboxToolSmoke checks every tool's image starts the tool through its entrypoint in a microsandbox VM, with
 // the default memory limit, since copilot is OOM-killed under the work dir's.
 func TestMicrosandboxToolSmoke(t *testing.T) {
-	for _, name := range tools.Names() {
+	for _, name := range builtin.Registry().Names() {
 		t.Run(name+" prints its version", func(t *testing.T) {
 			// Each loads its own image into msb
 			t.Parallel()

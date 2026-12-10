@@ -5,6 +5,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -50,7 +51,7 @@ type ToolUpdate struct {
 	RC   *agenticrc.Config
 	// Layers are RC's files, approved before an accepted update builds
 	Layers []agenticrc.Layer
-	Tool   string
+	Tool   tool.Tool
 	Image  string
 }
 
