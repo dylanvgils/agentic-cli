@@ -79,6 +79,7 @@ var Configs = map[string]ToolConfig{
 			Mounts:                    piMounts,
 			EphemeralDirs:             piEphemeralDirs,
 			AllowedHosts:              piAllowedHosts,
+			CredentialPresets:         piCredentialPresets,
 			InstructionsFile:          piInstructionsFile,
 			InstructionsContainerPath: piInstructionsContainerPath,
 		},

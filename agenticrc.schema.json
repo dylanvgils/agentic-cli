@@ -214,7 +214,7 @@
                   },
                   "tools": {
                     "type": "array",
-                    "items": { "type": "string", "enum": ["claude", "copilot", "opencode"] },
+                    "items": { "type": "string", "enum": ["claude", "copilot", "opencode", "pi"] },
                     "description": "Tools the entry goes to, replacing the default: the tools using its preset, or every tool for github and entries without a preset."
                   }
                 },

@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"path/filepath"
 
+	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -24,6 +25,13 @@ const piInstructionsFile = "pi/agent/AGENTS.md"
 // piAllowedHosts is the baseline egress allowlist for Pi; users add their model provider's hosts via allowed_hosts.
 var piAllowedHosts = []string{
 	"pi.dev", // model catalog refresh and docs
+}
+
+// piCredentialPresets are the presets Pi uses.
+var piCredentialPresets = []string{
+	agenticrc.PresetAnthropic,
+	agenticrc.PresetOpenAI,
+	agenticrc.PresetOpenRouter,
 }
 
 // piAptPackages are the search tools Pi's grep and find use; Debian names fd's binary fdfind, which Pi also finds.

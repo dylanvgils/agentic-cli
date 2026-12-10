@@ -29,9 +29,9 @@ A preset sets the hosts, header and env for a known service.
 
 | Preset      | Hosts and header                                                                              | Env                        | Tools                         |
 | ----------- | --------------------------------------------------------------------------------------------- | -------------------------- | ----------------------------- |
-| `anthropic` | `api.anthropic.com`: `X-Api-Key`                                                              | `ANTHROPIC_API_KEY`        | `claude`, `opencode`          |
-| `openai`    | `api.openai.com`: `Authorization`                                                             | `OPENAI_API_KEY`           | `opencode`                    |
-| `openrouter` | `openrouter.ai`: `Authorization`                                                             | `OPENROUTER_API_KEY`       | `opencode`                    |
+| `anthropic` | `api.anthropic.com`: `X-Api-Key`                                                              | `ANTHROPIC_API_KEY`        | `claude`, `opencode`, `pi`    |
+| `openai`    | `api.openai.com`: `Authorization`                                                             | `OPENAI_API_KEY`           | `opencode`, `pi`              |
+| `openrouter` | `openrouter.ai`: `Authorization`                                                             | `OPENROUTER_API_KEY`       | `opencode`, `pi`              |
 | `github`    | `api.github.com`, `github.com`: `Authorization`                                               | `GITHUB_TOKEN`, `GH_TOKEN` | every tool                    |
 | `github` with `host` | `<host>`, `api.<host>`: `Authorization`                                              | `GITHUB_TOKEN`, `GH_TOKEN`, plus `GH_HOST=<host>` | every tool |
 | `copilot`   | `github`'s hosts plus `api.githubcopilot.com`, `api.{individual,business,enterprise}.githubcopilot.com`: `Authorization` | `GITHUB_TOKEN`, `GH_TOKEN` | `copilot` |
