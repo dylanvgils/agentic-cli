@@ -184,14 +184,14 @@
                 "properties": {
                   "preset": {
                     "type": "string",
-                    "enum": ["anthropic", "openai", "github", "copilot"],
+                    "enum": ["anthropic", "openai", "openrouter", "github", "copilot"],
                     "description": "Well-known service preset. Can't be combined with hosts or header."
                   },
                   "hosts": {
                     "type": "array",
                     "items": { "type": "string" },
                     "minItems": 1,
-                    "description": "Exact hostnames or IPs, no wildcards. Required without preset. A host may appear in only one entry."
+                    "description": "Exact hostnames or IPs, no wildcards. Required without preset. A host may appear in only one entry per tool."
                   },
                   "header": {
                     "type": "string",
@@ -211,6 +211,11 @@
                     "type": "string",
                     "minLength": 1,
                     "description": "Host file with the secret: an absolute path, or one starting with ~/$HOME. One line, at most 64 KiB."
+                  },
+                  "tools": {
+                    "type": "array",
+                    "items": { "type": "string", "enum": ["claude", "copilot", "opencode"] },
+                    "description": "Tools the entry goes to, replacing the default: the tools using its preset, or every tool for github and entries without a preset."
                   }
                 },
                 "oneOf": [

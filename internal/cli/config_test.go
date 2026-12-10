@@ -498,13 +498,20 @@ func Test_credentialNames(t *testing.T) {
 		{Preset: "anthropic", Secret: "~/.secrets/a"},
 		{Hosts: []string{"api.example.test", "upload.example.test"}, Header: "Authorization", Secret: "~/.secrets/b"},
 		{Preset: "github", Host: "acme.ghe.com", Secret: "~/.secrets/c"},
+		{Preset: "openrouter", Secret: "~/.secrets/d", Tools: []string{"opencode", "claude"}},
 	}}}}
 
 	// Act
 	result := credentialNames(rc)
 
 	// Assert
-	assert.Equal(t, []string{"anthropic", "api.example.test, upload.example.test", "github (acme.ghe.com)"}, result)
+	want := []string{
+		"anthropic",
+		"api.example.test, upload.example.test",
+		"github (acme.ghe.com)",
+		"openrouter tools: opencode, claude",
+	}
+	assert.Equal(t, want, result)
 }
 
 func Test_marketplaceNames(t *testing.T) {

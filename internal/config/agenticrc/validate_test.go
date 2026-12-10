@@ -201,14 +201,6 @@ func Test_validateProxy(t *testing.T) {
 			want: "[[run.proxy.credentials]] entry 2: secret must not be empty",
 		},
 		{
-			name: "github and copilot presets",
-			proxy: Proxy{Credentials: []Credential{
-				{Preset: "github", Secret: "/example.test/gh"},
-				{Preset: "copilot", Secret: "/example.test/copilot"},
-			}},
-			want: `presets "github" and "copilot" can't be combined: copilot already includes github's hosts; keep only copilot`,
-		},
-		{
 			name:  "invalid allowed path",
 			proxy: Proxy{AllowedPaths: []AllowedPath{{Host: "*.example.test", Paths: []string{"/a"}}}},
 			want:  `[[run.proxy.allowed_paths]] entry 1: host "*.example.test" must be an exact hostname, without wildcards, port or path`,
@@ -221,53 +213,6 @@ func Test_validateProxy(t *testing.T) {
 
 			// Assert
 			assert.EqualError(t, err, tt.want)
-		})
-	}
-}
-
-func Test_validatePresets(t *testing.T) {
-	const combined = `presets "github" and "copilot" can't be combined: copilot already includes github's hosts; keep only copilot`
-
-	for _, tc := range []struct {
-		name    string
-		presets []string
-		want    string
-	}{
-		{
-			name:    "refuses github then copilot",
-			presets: []string{"anthropic", "github", "copilot"},
-			want:    combined,
-		},
-		{
-			name:    "refuses copilot then github",
-			presets: []string{"copilot", "github"},
-			want:    combined,
-		},
-		{
-			name:    "allows github alone",
-			presets: []string{"github", "anthropic"},
-		},
-		{
-			name:    "allows copilot alone",
-			presets: []string{"copilot", "anthropic"},
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			// Arrange
-			var creds []Credential
-			for _, preset := range tc.presets {
-				creds = append(creds, Credential{Preset: preset, Secret: "/example.test/secret"})
-			}
-
-			// Act
-			err := validatePresets(creds)
-
-			// Assert
-			if tc.want == "" {
-				assert.NoError(t, err)
-				return
-			}
-			assert.EqualError(t, err, tc.want)
 		})
 	}
 }

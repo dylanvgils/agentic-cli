@@ -214,6 +214,9 @@ func describeCredential(cred agenticrc.Credential) []string {
 	if len(cred.Env) > 0 {
 		lines = append(lines, nested+"env "+showAll(cred.Env))
 	}
+	if len(cred.Tools) > 0 {
+		lines = append(lines, nested+"tools "+showAll(cred.Tools))
+	}
 	return lines
 }
 

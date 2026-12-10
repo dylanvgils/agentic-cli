@@ -4,6 +4,7 @@ package credentials
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
@@ -48,10 +49,13 @@ type Secret struct {
 
 // Resolve checks entries and reads their secrets.
 func Resolve(entries []agenticrc.Credential, secrets Store) ([]Resolved, error) {
+	if err := Check(entries); err != nil {
+		return nil, err
+	}
+
 	res := resolver{secrets: secrets}
 	var resolved []Resolved
 	var all []proxy.Credential
-	var env, hostEnv []string
 	for i, entry := range entries {
 		r, err := res.resolveEntry(entry)
 		if err != nil {
@@ -59,13 +63,8 @@ func Resolve(entries []agenticrc.Credential, secrets Store) ([]Resolved, error) 
 		}
 		resolved = append(resolved, r)
 		all = append(all, validationCredential(r, i))
-		env = append(env, r.Env...)
-		hostEnv = append(hostEnv, r.HostEnv...)
 	}
 
-	if err := checkEnv(env, hostEnv); err != nil {
-		return nil, fmt.Errorf("credentials: %w", err)
-	}
 	if err := proxy.ValidateCredentials(all); err != nil {
 		return nil, fmt.Errorf("credentials: %w", err)
 	}
@@ -77,9 +76,12 @@ func ResolveSecret(spec string, secrets Store) (Secret, error) {
 	return resolver{secrets: secrets}.readSecret(spec)
 }
 
-// Check validates entries without reading any secret: known presets and env names a tool can send the placeholder in. It
-// runs before any prompt; Resolve repeats it.
+// Check validates entries without reading any secret.
 func Check(entries []agenticrc.Credential) error {
+	if err := checkPresets(entries); err != nil {
+		return fmt.Errorf("credentials: %w", err)
+	}
+
 	var env, hostEnv []string
 	for i, entry := range entries {
 		e, err := checkEntry(entry)
@@ -124,9 +126,9 @@ func checkEntry(entry agenticrc.Credential) (preset, error) {
 	return e, nil
 }
 
-// resolveEntry checks entry and reads its secret.
+// resolveEntry expands a checked entry and reads its secret.
 func (res resolver) resolveEntry(entry agenticrc.Credential) (Resolved, error) {
-	e, err := checkEntry(entry)
+	e, err := expand(entry)
 	if err != nil {
 		return Resolved{}, err
 	}
@@ -194,6 +196,20 @@ func withTenant(p preset, host string) (preset, error) {
 	p.hostEnv = []string{sandbox.EnvEntry(t.env, host)}
 	p.format = t.format
 	return p, nil
+}
+
+// checkPresets refuses github with copilot, which covers it.
+func checkPresets(entries []agenticrc.Credential) error {
+	gitHub := slices.ContainsFunc(entries, hasPreset(agenticrc.PresetGitHub))
+	copilot := slices.ContainsFunc(entries, hasPreset(agenticrc.PresetCopilot))
+	if gitHub && copilot {
+		return fmt.Errorf(
+			"presets %q and %q can't be combined: copilot already includes github's hosts; keep only copilot, or limit github's tools",
+			agenticrc.PresetGitHub,
+			agenticrc.PresetCopilot,
+		)
+	}
+	return nil
 }
 
 // checkEnv refuses a placeholder env name in two entries and a host env name with two values.
@@ -265,4 +281,9 @@ func describe(entry agenticrc.Credential) string {
 		return "preset " + entry.Preset
 	}
 	return strings.Join(entry.Hosts, ", ")
+}
+
+// hasPreset returns a predicate matching entries with preset.
+func hasPreset(preset string) func(agenticrc.Credential) bool {
+	return func(entry agenticrc.Credential) bool { return entry.Preset == preset }
 }

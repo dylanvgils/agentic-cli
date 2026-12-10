@@ -1,6 +1,8 @@
 package agenticrc
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -133,6 +135,19 @@ func Test_GuardedSetting_hash(t *testing.T) {
 
 		// Assert
 		assert.Equal(t, missing, empty)
+	})
+
+	t.Run("a credential without tools hashes as before tools existed", func(t *testing.T) {
+		// Arrange
+		creds := []Credential{{Preset: "github", Secret: "store:github"}}
+		old := `[{"Preset":"github","Hosts":null,"Header":"","Host":"","Env":null,"Secret":"store:github"}]`
+		sum := sha256.Sum256([]byte(old))
+
+		// Act
+		hash := GuardedSetting{Key: CredentialsSetting, Value: creds}.hash()
+
+		// Assert
+		assert.Equal(t, hex.EncodeToString(sum[:]), hash)
 	})
 
 	t.Run("different values hash differently", func(t *testing.T) {
