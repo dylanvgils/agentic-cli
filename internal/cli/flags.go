@@ -66,7 +66,7 @@ func addBuildFlags(cmd *cobra.Command) {
 	cmd.Flags().StringSlice(baseExactFlagName, nil, "extra runtime(s) to layer on top of debian, replacing .agenticrc.toml's bases entirely instead of merging with it; repeatable or comma-separated; pass --base-exact= for debian only")
 	cmd.Flags().StringSlice("apt", nil, "apt packages to install in the base stage; repeatable or comma-separated (e.g. --apt make --apt gcc or --apt make,gcc)")
 	cmd.Flags().StringSlice(aptExactFlagName, nil, "apt packages to install in the base stage, replacing .agenticrc.toml's apt_packages entirely instead of merging with it; repeatable or comma-separated; pass --apt-exact= for none")
-	cmd.Flags().Bool("skip-install-checksum", false, "bypass checksum verification of Claude/Copilot/OpenCode install scripts; only use if a build is broken by a stale pinned checksum")
+	cmd.Flags().Bool("skip-install-checksum", false, "bypass checksum verification of tool install scripts; only use if a build is broken by a stale pinned checksum")
 
 	cmd.MarkFlagsMutuallyExclusive("base", baseExactFlagName)
 	cmd.MarkFlagsMutuallyExclusive("apt", aptExactFlagName)

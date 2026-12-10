@@ -24,7 +24,8 @@
 
 - [Commands](commands.md) - every command and the global flags
 - [Configuration](config.md) - `agentic.json` and `.agenticrc.toml` keys, merge and precedence
-- [Volume mounts](volume-mounts.md) - what's mounted into each tool, and mount safety checks
+- [Tools](tools.md) - each tool's sign in, allowed hosts, instructions file, image and mounts
+- [Volume mounts](volume-mounts.md) - what's mounted into every tool, and mount safety checks
 - [Environment instructions](environment-instructions.md) - what each run tells the model about its sandbox
 
 ## Explanation

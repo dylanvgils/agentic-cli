@@ -13,10 +13,14 @@ const (
 	toolClaude   = "claude"
 	toolCopilot  = "copilot"
 	toolOpencode = "opencode"
+	toolPi       = "pi"
 
 	// toolStage names each image's final tool stage.
 	toolStage = "tool"
 )
+
+// noMarketplaces skips marketplace registration in toolEntrypoint.
+const noMarketplaces = ""
 
 // Runtime layers; an extra layer's name is also its stage name.
 const (

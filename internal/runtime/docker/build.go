@@ -23,16 +23,17 @@ func (c *Client) BuildTool(tool, image string, opts tools.BuildOptions) error {
 		}
 	}
 
-	content, err := tools.GenerateDockerfile(tool, opts)
+	toolOpts := opts.ForTool(tool)
+	content, err := tools.GenerateDockerfile(tool, toolOpts)
 	if err != nil {
 		return err
 	}
 
-	if err := c.buildFromContent(content, image, tool, opts); err != nil {
+	if err := c.buildFromContent(content, image, tool, toolOpts); err != nil {
 		return fmt.Errorf("tool image: %w", err)
 	}
 
-	c.stampImageLabels(image, tool, opts)
+	c.stampImageLabels(image, tool, toolOpts)
 
 	return nil
 }

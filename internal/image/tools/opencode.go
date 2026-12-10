@@ -52,7 +52,7 @@ func opencodeStage(prevStage string, img ImageInfo) df.Stage {
 	return df.NewStage(df.From{Image: prevStage, As: toolStage}).
 		Add(pipefailShell).
 		Add(createContainerUser(toolOpencode)...).
-		Add(toolEntrypoint(toolOpencode, "", img)).
+		Add(toolEntrypoint(toolOpencode, noMarketplaces, img)).
 		Add(df.Arg{Key: "OPENCODE_INSTALL_CHECKSUM", Default: defaultChecksums.OpencodeInstall}).
 		Add(installScriptRun(installScript{
 			Tool:        toolOpencode,

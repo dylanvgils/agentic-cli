@@ -43,6 +43,7 @@ type Checksums struct {
 	ClaudeInstall   string `json:"claude_install"`
 	CopilotInstall  string `json:"copilot_install"`
 	OpencodeInstall string `json:"opencode_install"`
+	PiInstall       string `json:"pi_install"`
 }
 
 // ForLayer returns the default version string for the named runtime layer, or "" for unknown names.

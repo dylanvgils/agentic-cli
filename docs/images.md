@@ -110,4 +110,4 @@ To pull base images through a registry proxy (Harbor, Nexus, Artifactory, an ECR
 
 ## Install script checksums
 
-The Claude, Copilot and OpenCode install scripts are checked against a pinned SHA256 before they run. A daily job updates the pins. If a build fails on a stale checksum before that lands, `--skip-install-checksum` skips the check for that build.
+Each tool's install script is checked against a pinned SHA256 before it runs. A daily job updates the pins. If a build fails on a stale checksum before that lands, `--skip-install-checksum` skips the check for that build.

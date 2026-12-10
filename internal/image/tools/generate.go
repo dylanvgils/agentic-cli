@@ -48,9 +48,21 @@ func (o BuildOptions) Overrides() []string {
 	return lines
 }
 
+// ForTool returns the BuildOptions with the tool's required extra layers added to BaseOverride.
+func (o BuildOptions) ForTool(tool string) BuildOptions {
+	required := Configs[tool].Build.Extras
+	if len(required) == 0 {
+		return o
+	}
+	combined := slices.Concat(o.BaseOverride, required)
+	o.BaseOverride = sortByKnownExtras(combined)
+	return o
+}
+
 // GenerateDockerfile returns the Dockerfile content for the named tool without building it.
 func GenerateDockerfile(tool string, opts BuildOptions) (string, error) {
-	stages, err := composeStages(tool, opts.BaseOverride, opts)
+	toolOpts := opts.ForTool(tool)
+	stages, err := composeStages(tool, toolOpts.BaseOverride, toolOpts)
 	if err != nil {
 		return "", err
 	}

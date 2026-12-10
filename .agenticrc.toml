@@ -49,6 +49,7 @@ allowed_hosts = [
   "docs.microsandbox.dev",  # msb CLI and network policy docs for WebFetch
   "docs.docker.com",        # Docker Engine, CLI and Sandboxes docs for WebFetch
   "docs.rancherdesktop.io", # Rancher Desktop docs for WebFetch
+  ".pi.dev",                # Pi docs for WebFetch
 ]
 
 [[run.proxy.credentials]]

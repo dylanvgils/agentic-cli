@@ -47,6 +47,29 @@ func TestBuildOptions_Overrides(t *testing.T) {
 	}
 }
 
+func TestBuildOptions_ForTool(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		tool string
+		base []string
+		want []string
+	}{
+		{name: "tool without extras keeps the base", tool: "claude", base: []string{"java"}, want: []string{"java"}},
+		{name: "required extra is sorted in", tool: "pi", base: []string{"java", "go"}, want: []string{"go", "java", "node"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			opts := BuildOptions{BaseOverride: tc.base}
+
+			// Act
+			result := opts.ForTool(tc.tool)
+
+			// Assert
+			assert.Equal(t, tc.want, result.BaseOverride)
+		})
+	}
+}
+
 func TestGenerateDockerfile(t *testing.T) {
 	// Act
 	content, err := GenerateDockerfile("claude", BuildOptions{})
@@ -55,6 +78,16 @@ func TestGenerateDockerfile(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, content, "FROM")
 	assert.Contains(t, content, "claude")
+}
+
+func TestGenerateDockerfile_addsToolExtras(t *testing.T) {
+	// Act
+	content, err := GenerateDockerfile("pi", BuildOptions{})
+
+	// Assert
+	require.NoError(t, err)
+	assert.Contains(t, content, "AS node")
+	assert.Contains(t, content, "FROM node AS tool")
 }
 
 func Test_composeStages(t *testing.T) {

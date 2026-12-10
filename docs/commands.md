@@ -4,7 +4,7 @@
 agentic [global flags] <command> [flags] [args...]
 ```
 
-Run `agentic help <command>` for all flags. Tools: `claude` (Claude Code), `copilot` (GitHub Copilot CLI), `opencode` (OpenCode).
+Run `agentic help <command>` for all flags. See [Tools](tools.md) for the tools.
 
 | Command                                     | Description                                                                          |
 | ------------------------------------------- | ------------------------------------------------------------------------------------ |

@@ -1,10 +1,10 @@
 # Overview
 
-Agentic CLI runs agentic coding tools (Claude Code, GitHub Copilot, OpenCode) in isolated Docker containers, or optionally in a [microVM](microsandbox.md). A tool sees only your workspace and its own config directory. It runs without root and leaves nothing behind when it exits, and in a container the filesystem is read-only.
+Agentic CLI runs agentic coding tools (Claude Code, GitHub Copilot, OpenCode, Pi) in isolated Docker containers, or optionally in a [microVM](microsandbox.md). A tool sees only your workspace and its own config directory. It runs without root and leaves nothing behind when it exits, and in a container the filesystem is read-only.
 
 ## Features
 
-- **Multiple tools** - Claude Code, GitHub Copilot CLI, OpenCode, run the same way
+- **Multiple tools** - Claude Code, GitHub Copilot CLI, OpenCode, Pi, run the same way
 - **Isolated by default** - read-only filesystem, no root, dropped capabilities, isolated network
 - **Per-project config** - `.agenticrc.toml` files merge up the directory tree; namespaces keep separate image sets per project
 - **Language runtimes** - add Node.js, Java, .NET or Go on top of the base image, with version pinning

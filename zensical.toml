@@ -31,6 +31,7 @@ nav = [
   { "Reference" = [
     { "Commands" = "commands.md" },
     { "Configuration" = "config.md" },
+    { "Tools" = "tools.md" },
     { "Volume mounts" = "volume-mounts.md" },
     { "Environment instructions" = "environment-instructions.md" },
   ] },

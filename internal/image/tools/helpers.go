@@ -136,7 +136,7 @@ func defaultMarketplacesVars() marketplacesVars {
 }
 
 // toolEntrypoint is a tool image's entrypoint script: it registers the mounted marketplaces through marketplacesScript
-// (empty for none), trusts the proxy CA, sets up integrations and runs tool.
+// (noMarketplaces for none), trusts the proxy CA, sets up integrations and runs tool.
 func toolEntrypoint(tool, marketplacesScript string, img ImageInfo) df.Heredoc {
 	header := []df.Block{entrypointHeader}
 	if marketplacesScript != "" {
