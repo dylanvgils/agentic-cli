@@ -14,13 +14,8 @@ var presets = map[string]preset{
 	},
 	"openai": {
 		hosts:   []string{"api.openai.com"},
-		headers: []string{authorizationHeader},
+		headers: []string{"Authorization"},
 		env:     []string{"OPENAI_API_KEY"},
-	},
-	"openrouter": {
-		hosts:   []string{"openrouter.ai"},
-		headers: []string{authorizationHeader},
-		env:     []string{"OPENROUTER_API_KEY"},
 	},
 	agenticrc.PresetGitHub: githubPreset(nil, nil),
 	// GitHub plus the Copilot API and remote GitHub MCP server, which Copilot sends the GitHub token to directly
@@ -72,7 +67,7 @@ func githubPreset(hosts, tenantHosts []string) preset {
 	}
 	return preset{
 		hosts:   append(allHosts, hosts...),
-		headers: []string{authorizationHeader},
+		headers: []string{"Authorization"},
 		env: []string{
 			"GITHUB_TOKEN",
 			"GH_TOKEN",
