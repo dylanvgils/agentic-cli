@@ -78,8 +78,7 @@ type Credential struct {
 	Env []string `toml:"env,omitempty"`
 	// Secret is where the value is read from, e.g. a file path
 	Secret string `toml:"secret,omitempty"`
-	// Tools limits the entry to these tools; empty means the tools using its preset, or every tool. The json name
-	// matches the other fields', so approvals of entries without it stay valid.
+	// Tools overrides which tools get the entry; json omits it when empty, keeping approval hashes
 	Tools []string `toml:"tools,omitempty" json:",omitempty"`
 }
 
@@ -156,7 +155,7 @@ func (c *Config) MarketplacesFor(tool string) []Marketplace {
 	return result
 }
 
-// WithCredentialsFor returns a copy of c with only the credentials tool gets, a tool using presets.
+// WithCredentialsFor returns a copy of c with only tool's credentials.
 func (c *Config) WithCredentialsFor(tool string, presets []string) *Config {
 	scoped := *c
 	scoped.Run.Proxy.Credentials = nil
@@ -168,8 +167,7 @@ func (c *Config) WithCredentialsFor(tool string, presets []string) *Config {
 	return &scoped
 }
 
-// appliesTo reports whether cred goes to tool, a tool using presets: those in its Tools, else every tool for github and
-// custom entries, else the tools using its preset.
+// appliesTo reports whether cred goes to tool, which uses presets.
 func (cred Credential) appliesTo(tool string, presets []string) bool {
 	if len(cred.Tools) > 0 {
 		return slices.Contains(cred.Tools, tool)

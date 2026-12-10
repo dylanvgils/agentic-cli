@@ -24,7 +24,7 @@ var opencodeAllowedHosts = []string{
 	"opencode.ai", // OpenCode auth, update checks and docs
 }
 
-// opencodeCredentialPresets are the model provider presets OpenCode uses.
+// opencodeCredentialPresets are the presets OpenCode uses.
 var opencodeCredentialPresets = []string{
 	agenticrc.PresetAnthropic,
 	agenticrc.PresetOpenAI,

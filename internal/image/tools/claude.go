@@ -27,7 +27,7 @@ var claudeAllowedHosts = []string{
 	".claude.com",    // OAuth/login flow and Claude Code docs (code.claude.com)
 }
 
-// claudeCredentialPresets are the model provider presets Claude Code uses.
+// claudeCredentialPresets are the presets Claude Code uses.
 var claudeCredentialPresets = []string{
 	agenticrc.PresetAnthropic,
 }

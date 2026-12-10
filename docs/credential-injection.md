@@ -5,22 +5,12 @@ Credential injection keeps API keys out of the tool. The tool gets a random plac
 ## Usage
 
 1. Store the key with [`agentic secret set`](#stored-secrets), or save it in a one-line file outside your projects, e.g. `~/.secrets/anthropic_key`.
-2. Add an entry to `.agenticrc.toml`, with a preset or your own hosts. See [`[[run.proxy.credentials]]`](config.md#runproxycredentials) for the keys and presets.
+2. Add an entry to `.agenticrc.toml`, with a [preset](#presets) or your own hosts. See [`[[run.proxy.credentials]]`](config.md#runproxycredentials) for the keys.
 
    ```toml
    [[run.proxy.credentials]]
    preset = "anthropic"
    secret = "~/.secrets/anthropic_key"
-
-   [[run.proxy.credentials]]
-   preset = "github"
-   secret = "store:github"
-
-   # Copilot on a ghe.com tenant
-   [[run.proxy.credentials]]
-   preset = "copilot"
-   host = "acme.ghe.com"
-   secret = "~/.secrets/ghe_pat"
 
    [[run.proxy.credentials]]
    hosts = ["api.example.com"]
@@ -29,11 +19,25 @@ Credential injection keeps API keys out of the tool. The tool gets a random plac
    secret = "~/.secrets/example_token"
    ```
 
-   An entry goes only to the tools that use it: a preset to the tools in the [preset table](config.md#runproxycredentials), `github` and entries without a preset to every tool. `tools = ["opencode"]` picks the tools yourself.
-
 3. Run the tool and approve the entry when asked. Each run prints `agentic: injecting credentials for <hosts> (<secret path or store:name>)`.
 
 With the [microsandbox runtime](microsandbox.md), msb swaps the key in itself, unless agentic-proxy is the [backend](egress-proxy.md#with-microsandbox).
+
+## Presets
+
+A preset sets the hosts, header and env for a known service.
+
+| Preset      | Hosts and header                                                                              | Env                        | Tools                         |
+| ----------- | --------------------------------------------------------------------------------------------- | -------------------------- | ----------------------------- |
+| `anthropic` | `api.anthropic.com`: `X-Api-Key`                                                              | `ANTHROPIC_API_KEY`        | `claude`, `opencode`          |
+| `openai`    | `api.openai.com`: `Authorization`                                                             | `OPENAI_API_KEY`           | `opencode`                    |
+| `openrouter` | `openrouter.ai`: `Authorization`                                                             | `OPENROUTER_API_KEY`       | `opencode`                    |
+| `github`    | `api.github.com`, `github.com`: `Authorization`                                               | `GITHUB_TOKEN`, `GH_TOKEN` | every tool                    |
+| `github` with `host` | `<host>`, `api.<host>`: `Authorization`                                              | `GITHUB_TOKEN`, `GH_TOKEN`, plus `GH_HOST=<host>` | every tool |
+| `copilot`   | `github`'s hosts plus `api.githubcopilot.com`, `api.{individual,business,enterprise}.githubcopilot.com`: `Authorization` | `GITHUB_TOKEN`, `GH_TOKEN` | `copilot` |
+| `copilot` with `host` | `github`'s tenant hosts plus `copilot-api.<host>`: `Authorization`                 | `GITHUB_TOKEN`, `GH_TOKEN`, plus `GH_HOST=<host>` | `copilot` |
+
+A preset entry goes only to the tools in its Tools column, an entry without a preset to every tool. `tools = ["opencode"]` on an entry picks the tools yourself.
 
 ## Stored secrets
 

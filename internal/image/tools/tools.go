@@ -92,7 +92,7 @@ type RuntimeConfig struct {
 	EphemeralDirs func() []sandbox.EphemeralDir
 	// AllowedHosts is the tool's baseline egress allowlist; user-configured hosts are merged on top.
 	AllowedHosts []string
-	// CredentialPresets are the model provider presets the tool uses; entries with other ones skip it.
+	// CredentialPresets are the presets the tool uses; entries with others skip it.
 	CredentialPresets []string
 	// WebSearchTool names the tool's built-in web search when it runs on the model provider's side, past the allowlist; empty if none.
 	WebSearchTool string

@@ -27,7 +27,7 @@ var copilotAllowedHosts = []string{
 	"docs.github.com",    // Copilot CLI docs
 }
 
-// copilotCredentialPresets are the model provider presets GitHub Copilot CLI uses.
+// copilotCredentialPresets are the presets GitHub Copilot CLI uses.
 var copilotCredentialPresets = []string{
 	agenticrc.PresetCopilot,
 }

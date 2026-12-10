@@ -22,13 +22,11 @@ const (
 	BackendAgentic = "agentic"
 )
 
-// Credential presets; github goes to every tool, the others only to the tools that use them.
+// Credential presets.
 const (
 	PresetAnthropic  = "anthropic"
 	PresetOpenAI     = "openai"
 	PresetOpenRouter = "openrouter"
-	// PresetGitHub is the gh CLI and GitHub API token
-	PresetGitHub = "github"
-	// PresetCopilot covers github's hosts plus the Copilot API
-	PresetCopilot = "copilot"
+	PresetGitHub     = "github"
+	PresetCopilot    = "copilot"
 )
