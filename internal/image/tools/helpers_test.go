@@ -169,7 +169,7 @@ func Test_installScriptRun(t *testing.T) {
 		// Arrange
 		script := "true"
 
-		// Act - installs is the after step that puts the tool on PATH
+		// Act - installs is the After step
 		_, err := runInstall(t, script, sum(script), "false", installs)
 
 		// Assert

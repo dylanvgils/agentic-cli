@@ -8,7 +8,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
-// buildToolStage renders tool's image stage FROM prevStage: its user, entrypoint, verified install and environment.
+// buildToolStage renders tool's stage FROM prevStage.
 func buildToolStage(tool, prevStage string, b BuildConfig, img ImageInfo) df.Stage {
 	home := "/home/" + tool
 	return df.NewStage(df.From{Image: prevStage, As: toolStage}).
@@ -33,7 +33,7 @@ func aptInstructions(pkgs []string) []df.Instruction {
 	return []df.Instruction{aptInstallRun(pkgs)}
 }
 
-// userInstall runs the verified install, as the tool user when AsUser, and leaves the stage as the tool user.
+// userInstall installs as AsUser says, then ends as the tool user.
 func userInstall(tool string, b BuildConfig) []df.Instruction {
 	user := df.User{Name: tool}
 	install := pathInstructions(b.PathDirs)
@@ -65,14 +65,14 @@ func envInstructions(home string, env []Env) []df.Instruction {
 	return instructions
 }
 
-// installInstructions declares the install's build args, then runs its verified script.
+// installInstructions returns the install's ARGs, then its RUN.
 func installInstructions(tool string, in Install) []df.Instruction {
 	args := installArgs(tool, in)
 	run := installScriptRun(tool, in)
 	return append(args, run)
 }
 
-// installArgs declares the install script's checksum and the install's build args.
+// installArgs declares the checksum and build ARGs.
 func installArgs(tool string, in Install) []df.Instruction {
 	checksumArg := installChecksumArg(tool)
 	args := []df.Instruction{
@@ -84,7 +84,7 @@ func installArgs(tool string, in Install) []df.Instruction {
 	return args
 }
 
-// homeDirsInstructions creates dirs in home, as the user it runs as; none without dirs.
+// homeDirsInstructions creates dirs in home; none without dirs.
 func homeDirsInstructions(home string, dirs []string) []df.Instruction {
 	if len(dirs) == 0 {
 		return nil

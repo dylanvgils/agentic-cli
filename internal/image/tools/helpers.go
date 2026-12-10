@@ -47,8 +47,7 @@ func skipInstallChecksumArg() df.Instruction {
 	return df.Arg{Key: "SKIP_INSTALL_CHECKSUM", Default: "false"}
 }
 
-// installScriptRun installs tool with its install script, verified against installChecksumArg; any failed step fails
-// the build.
+// installScriptRun downloads, verifies and runs tool's install script.
 func installScriptRun(tool string, in Install) df.Run {
 	script := "/tmp/" + tool + "_install.sh"
 	checksumArg := installChecksumArg(tool)
@@ -77,7 +76,7 @@ func installScriptRun(tool string, in Install) df.Run {
 	return df.Run{Blocks: blocks}
 }
 
-// installChecksumArg names the build arg holding tool's install script checksum.
+// installChecksumArg names tool's install checksum ARG.
 func installChecksumArg(tool string) string {
 	return strings.ToUpper(tool) + "_INSTALL_CHECKSUM"
 }

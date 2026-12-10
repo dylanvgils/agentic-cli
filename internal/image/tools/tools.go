@@ -78,23 +78,23 @@ type ImageInfo struct {
 	Extras []string
 }
 
-// BuildConfig is what a tool's image needs; toolStage renders the stage every tool shares from it.
+// BuildConfig is what a tool's image needs.
 type BuildConfig struct {
 	// Install runs the tool's vendor install script.
 	Install Install
 	// AptPackages are Debian packages the tool needs.
 	AptPackages []string
-	// Extras are the extra layers the tool needs, built in whatever the user selects.
+	// Extras are the extra layers the tool needs.
 	Extras []string
-	// PathDirs are prepended to PATH before the install, for an install into the user's home.
+	// PathDirs are prepended to PATH before the install.
 	PathDirs []string
 	// Env is the tool's environment, set after the install.
 	Env []Env
-	// HomeDirs are created in the tool user's home, relative to it.
+	// HomeDirs are created in the tool user's home.
 	HomeDirs []string
 	// VersionCommand prints the installed version.
 	VersionCommand string
-	// MarketplacesScript registers the mounted marketplaces in the entrypoint; empty if unsupported.
+	// MarketplacesScript registers mounted marketplaces; empty if unsupported.
 	MarketplacesScript string
 	// LatestVersion fetches the latest upstream version.
 	LatestVersion func(client *http.Client) (string, error)
@@ -110,7 +110,7 @@ type Install struct {
 	BuildArgs []Env
 	// AsUser runs the script as the tool user instead of root.
 	AsUser bool
-	// After are shell commands run after the script, e.g. moving the binary onto PATH.
+	// After are shell commands run after the script.
 	After []string
 }
 
