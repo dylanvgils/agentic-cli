@@ -22,20 +22,7 @@ With the proxy on, the tool has no direct internet access. agentic sets `HTTP_PR
 
 ## Allowlist
 
-Each tool allows these hosts by default, and `allowed_hosts` adds to them. `agentic config` shows the resolved settings, apart from this baseline.
-
-| Tool       | Baseline host        | Purpose                             |
-| ---------- | -------------------- | ----------------------------------- |
-| `claude`   | `.anthropic.com`     | Claude API and telemetry subdomains |
-| `claude`   | `.claude.ai`         | installer and asset downloads       |
-| `claude`   | `.claude.com`        | OAuth/login flow and docs           |
-| `copilot`  | `.githubcopilot.com` | Copilot API and subdomains          |
-| `copilot`  | `api.github.com`     | GitHub API used for authentication  |
-| `copilot`  | `docs.github.com`    | Copilot CLI docs                    |
-| `opencode` | `opencode.ai`        | OpenCode auth, update checks, docs  |
-| `pi`       | `pi.dev`             | Pi model catalog and docs           |
-
-OpenCode and Pi support many model providers, so add your provider's hosts, e.g. `allowed_hosts = ["api.openai.com"]`.
+Each tool allows its baseline hosts by default (see [Tools](tools.md)), and `allowed_hosts` adds to them. `agentic config` shows the resolved settings, apart from this baseline.
 
 ### Monitor mode
 

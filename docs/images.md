@@ -34,8 +34,6 @@ debian
 | `--base node,java --java 17` | debian + Node.js + Java 17     |
 | `--node 22`                  | debian + Node.js v22           |
 
-The `pi` image always includes `node`.
-
 ## Extra packages and tools
 
 | Need | Use |

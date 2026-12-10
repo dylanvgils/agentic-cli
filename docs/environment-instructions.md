@@ -1,13 +1,6 @@
 # Environment instructions
 
-Each run writes a block into the tool's global instructions file that tells the model about its sandbox, so it doesn't waste turns on things that fail. The project's own `CLAUDE.md`/`AGENTS.md` wins on conflicts. Configure it with [`[run.instructions]`](config.md#runinstructions).
-
-| Tool        | File                                 |
-| ----------- | ------------------------------------ |
-| Claude Code | `~/.claude/CLAUDE.md`                |
-| OpenCode    | `~/.config/opencode/AGENTS.md`       |
-| Copilot CLI | `~/.copilot/copilot-instructions.md` |
-| Pi          | `~/.pi/agent/AGENTS.md`              |
+Each run writes a block into the tool's global instructions file (see [Tools](tools.md)) that tells the model about its sandbox, so it doesn't waste turns on things that fail. The project's own `CLAUDE.md`/`AGENTS.md` wins on conflicts. Configure it with [`[run.instructions]`](config.md#runinstructions).
 
 ## What it covers
 
