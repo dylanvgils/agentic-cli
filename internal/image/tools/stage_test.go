@@ -1,6 +1,11 @@
 package tools
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -197,4 +202,118 @@ func Test_homeDirsInstructions(t *testing.T) {
 			assert.Equal(t, tc.want, result)
 		})
 	}
+}
+
+func Test_installScriptRun(t *testing.T) {
+	// installs puts a fake tool in $BIN, which runInstall puts on PATH.
+	const installs = `printf '#!/bin/sh\n' > "$BIN/agentic_unit_test" && chmod +x "$BIN/agentic_unit_test" && echo installed`
+
+	// runInstall runs the rendered RUN without comment lines, as Docker does.
+	runInstall := func(t *testing.T, script, checksum, skip string, after ...string) (string, error) {
+		t.Helper()
+		src := filepath.Join(t.TempDir(), "install.sh")
+		require.NoError(t, os.WriteFile(src, []byte(script), 0o600))
+		t.Cleanup(func() { _ = os.Remove("/tmp/agentic_unit_test_install.sh") })
+		install := Install{
+			URL:   "file://" + src,
+			After: after,
+		}
+		run := installScriptRun("agentic_unit_test", install)
+
+		var lines []string
+		for _, line := range strings.Split(strings.TrimPrefix(run.Render(), "RUN "), "\n") {
+			if !strings.HasPrefix(strings.TrimSpace(line), "#") {
+				lines = append(lines, line)
+			}
+		}
+		bin := t.TempDir()
+		cmd := exec.Command("bash", "-o", "pipefail", "-c", strings.Join(lines, "\n"))
+		cmd.Env = append(
+			os.Environ(),
+			"BIN="+bin,
+			"PATH="+bin+":"+os.Getenv("PATH"),
+			"AGENTIC_UNIT_TEST_INSTALL_CHECKSUM="+checksum,
+			"SKIP_INSTALL_CHECKSUM="+skip,
+		)
+		out, err := cmd.CombinedOutput()
+		return string(out), err
+	}
+	sum := func(script string) string {
+		digest := sha256.Sum256([]byte(script))
+		return hex.EncodeToString(digest[:])
+	}
+
+	t.Run("runs a script that matches the checksum", func(t *testing.T) {
+		// Act
+		out, err := runInstall(t, installs, sum(installs), "false")
+
+		// Assert
+		require.NoError(t, err)
+		assert.Contains(t, out, "checksum verified OK")
+		assert.Contains(t, out, "installed")
+	})
+
+	t.Run("fails without running a script that does not match the checksum", func(t *testing.T) {
+		// Act
+		out, err := runInstall(t, installs, sum("other"), "false")
+
+		// Assert
+		require.Error(t, err)
+		assert.NotContains(t, out, "installed")
+	})
+
+	for _, tc := range []struct {
+		name   string
+		script string
+	}{
+		{
+			name:   "fails when the install script fails",
+			script: "exit 3",
+		},
+		{
+			name:   "fails when the install leaves no tool on PATH",
+			script: "echo installed",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			_, err := runInstall(t, tc.script, sum(tc.script), "false")
+
+			// Assert
+			require.Error(t, err)
+		})
+	}
+
+	t.Run("runs the after steps before the PATH check", func(t *testing.T) {
+		// Arrange
+		script := "true"
+
+		// Act - installs is the After step
+		_, err := runInstall(t, script, sum(script), "false", installs)
+
+		// Assert
+		require.NoError(t, err)
+	})
+
+	t.Run("runs the script unverified when the checksum is skipped", func(t *testing.T) {
+		// Act
+		out, err := runInstall(t, installs, sum("other"), "true")
+
+		// Assert
+		require.NoError(t, err)
+		assert.Contains(t, out, "skipping agentic_unit_test install script checksum verification")
+		assert.Contains(t, out, "installed")
+	})
+}
+
+func Test_lineBlocks(t *testing.T) {
+	// Act
+	result := lineBlocks([]string{"mv a b", "rm -rf c"})
+
+	// Assert
+	want := []df.Block{
+		{Lines: []string{"mv a b"}},
+		{Lines: []string{"rm -rf c"}},
+	}
+	assert.Equal(t, want, result)
 }

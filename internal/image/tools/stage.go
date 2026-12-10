@@ -84,6 +84,49 @@ func installArgs(tool string, in Install) []df.Instruction {
 	return args
 }
 
+// installScriptRun downloads, verifies and runs tool's install script.
+func installScriptRun(tool string, in Install) df.Run {
+	script := "/tmp/" + tool + "_install.sh"
+	checksumArg := installChecksumArg(tool)
+	runArgs := append([]string{"bash", script}, in.Args...)
+	run := strings.Join(runArgs, " ")
+
+	blocks := []df.Block{
+		{Comment: "Download install script", Lines: []string{
+			"curl -fsSL " + in.URL + " -o " + script,
+		}},
+		{Comment: "Verify its checksum", Lines: []string{
+			`if [ "${SKIP_INSTALL_CHECKSUM}" = "true" ]; then`,
+			`echo "warning: skipping ` + tool + ` install script checksum verification (--skip-install-checksum)" >&2;`,
+			`else`,
+			`echo "${` + checksumArg + `}  ` + script + `" | sha256sum -c --quiet - && echo "` + tool + ` install script checksum verified OK";`,
+			`fi`,
+		}},
+		{Comment: "Run it", Chain: true, Lines: []string{
+			run,
+			"rm " + script,
+		}},
+	}
+	blocks = append(blocks, lineBlocks(in.After)...)
+	blocks = append(blocks, df.Block{Comment: "Check " + tool + " is installed", Lines: []string{"command -v " + tool}})
+
+	return df.Run{Blocks: blocks}
+}
+
+// installChecksumArg names tool's install checksum ARG.
+func installChecksumArg(tool string) string {
+	return strings.ToUpper(tool) + "_INSTALL_CHECKSUM"
+}
+
+// lineBlocks puts each line in its own block.
+func lineBlocks(lines []string) []df.Block {
+	blocks := make([]df.Block, len(lines))
+	for i, line := range lines {
+		blocks[i] = df.Block{Lines: []string{line}}
+	}
+	return blocks
+}
+
 // homeDirsInstructions creates dirs in home; none without dirs.
 func homeDirsInstructions(home string, dirs []string) []df.Instruction {
 	if len(dirs) == 0 {
