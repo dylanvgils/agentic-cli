@@ -52,7 +52,7 @@ func piStage(prevStage string, img ImageInfo) df.Stage {
 		Add(pipefailShell).
 		Add(createContainerUser(toolPi)...).
 		Add(aptInstallRun(piAptPackages)).
-		Add(toolEntrypoint(toolPi, "", img)).
+		Add(toolEntrypoint(toolPi, noMarketplaces, img)).
 		Add(df.Arg{Key: "PI_INSTALL_CHECKSUM", Default: defaultChecksums.PiInstall}).
 		Add(df.Arg{Key: "PI_CODING_AGENT_DIR", Default: piManagedDir}).
 		Add(installScriptRun(installScript{

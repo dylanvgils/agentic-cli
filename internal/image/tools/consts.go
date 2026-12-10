@@ -19,6 +19,9 @@ const (
 	toolStage = "tool"
 )
 
+// noMarketplaces skips marketplace registration in toolEntrypoint.
+const noMarketplaces = ""
+
 // Runtime layers; an extra layer's name is also its stage name.
 const (
 	// BaseLayer is the name of the foundational runtime layer.
