@@ -198,6 +198,18 @@ func serveUpstream(t *testing.T, status int, body string) string {
 	return srv.URL
 }
 
+func Test_lineBlocks(t *testing.T) {
+	// Act
+	result := lineBlocks([]string{"mv a b", "rm -rf c"})
+
+	// Assert
+	want := []df.Block{
+		{Lines: []string{"mv a b"}},
+		{Lines: []string{"rm -rf c"}},
+	}
+	assert.Equal(t, want, result)
+}
+
 func Test_marketplaceMount(t *testing.T) {
 	// Arrange
 	url := "git@example.com:acme/marketplace.git"
