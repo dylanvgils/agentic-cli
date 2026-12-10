@@ -1,9 +1,7 @@
 package tools
 
 import (
-	"fmt"
 	"path"
-	"slices"
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
 	"github.com/dylanvgils/agentic-cli/internal/image/marketplace"
@@ -13,16 +11,8 @@ import (
 // pipefailShell makes RUN fail when any command in a pipeline fails.
 var pipefailShell = df.Shell{Cmd: []string{"/bin/bash", "-o", "pipefail", "-c"}}
 
-// entrypointHeader starts each tool's entrypoint script.
-var entrypointHeader = df.Block{Lines: []string{"#!/usr/bin/env bash", "set -euo pipefail"}}
-
 // tmpEphemeralDir is the /tmp every tool writes to.
 var tmpEphemeralDir = sandbox.EphemeralDir{Path: "/tmp", Size: "1g"}
-
-// marketplacesVars are the values claude- and copilot-marketplaces.sh reference.
-type marketplacesVars struct {
-	Dir string
-}
 
 // aptInstallRun builds a standard apt update → install --no-install-recommends → cleanup Run block.
 func aptInstallRun(pkgs []string) df.Run {
@@ -46,29 +36,6 @@ func skipInstallChecksumArg() df.Instruction {
 	return df.Arg{Key: "SKIP_INSTALL_CHECKSUM", Default: "false"}
 }
 
-// createContainerUser returns instructions to declare HOST_UID/HOST_GID, remove any user occupying HOST_UID, and create a fresh container user.
-func createContainerUser(name string) []df.Instruction {
-	return []df.Instruction{
-		df.Arg{Key: "HOST_UID", Default: "1000"},
-		df.Arg{Key: "HOST_GID", Default: "1000"},
-		df.Run{Blocks: []df.Block{
-			{
-				Comment: "Remove conflicting user at HOST_UID",
-				Lines: []string{
-					`existing=$(getent passwd ${HOST_UID} | cut -d: -f1);`,
-					fmt.Sprintf(`if [ -n "$existing" ] && [ "$existing" != %q ]; then`, name),
-					`userdel -r "$existing" 2>/dev/null || true;`,
-					`fi`,
-				},
-			},
-			{Comment: "Create container user", Chain: true, Lines: []string{
-				fmt.Sprintf(`groupadd -g ${HOST_GID} --non-unique %s`, name),
-				fmt.Sprintf(`useradd -l -u ${HOST_UID} -g ${HOST_GID} -m -s /bin/bash --non-unique %s`, name),
-			}},
-		}},
-	}
-}
-
 // versionCheckScript writes the version-check helper script for tool that runs command.
 func versionCheckScript(tool, command string) df.Heredoc {
 	return df.Heredoc{
@@ -90,30 +57,4 @@ func marketplaceMount(name, url string) string {
 	hostPath := path.Join(toolHomeVar, marketplace.MarketplacesDirName, cloneDir)
 	containerPath := path.Join("$CONTAINER_HOME", marketplace.MarketplacesDirName, name)
 	return sandbox.VolumeMount(hostPath, containerPath, sandbox.VolumeOptions{ReadOnly: true})
-}
-
-// defaultMarketplacesVars returns the marketplacesVars the images bake in.
-func defaultMarketplacesVars() marketplacesVars {
-	return marketplacesVars{Dir: marketplace.MarketplacesDirName}
-}
-
-// toolEntrypoint is a tool image's entrypoint script: it registers the mounted marketplaces through marketplacesScript
-// (noMarketplaces for none), trusts the proxy CA, sets up integrations and runs tool.
-func toolEntrypoint(tool, marketplacesScript string, img ImageInfo) df.Heredoc {
-	header := []df.Block{entrypointHeader}
-	if marketplacesScript != "" {
-		vars := defaultMarketplacesVars()
-		header = append(header, scriptBlock(marketplacesScript, vars))
-	}
-	return df.Heredoc{
-		Dest: entrypointPath,
-		Blocks: slices.Concat(
-			header,
-			trustBlocks(img),
-			integrationBlocks(img),
-			[]df.Block{
-				{Lines: []string{"exec " + tool + ` "$@"`}},
-			},
-		),
-	}
 }

@@ -1,12 +1,23 @@
 package tools
 
 import (
+	"fmt"
 	"path"
+	"slices"
 	"strings"
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
+	"github.com/dylanvgils/agentic-cli/internal/image/marketplace"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
+
+// marketplacesVars are the values claude- and copilot-marketplaces.sh reference.
+type marketplacesVars struct {
+	Dir string
+}
+
+// entrypointHeader starts each tool's entrypoint script.
+var entrypointHeader = df.Block{Lines: []string{"#!/usr/bin/env bash", "set -euo pipefail"}}
 
 // buildToolStage renders tool's stage FROM prevStage.
 func buildToolStage(tool, prevStage string, b BuildConfig, img ImageInfo) df.Stage {
@@ -138,4 +149,53 @@ func homeDirsInstructions(home string, dirs []string) []df.Instruction {
 	}
 	mkdir := df.Run{Command: "mkdir -p " + strings.Join(paths, " ")}
 	return []df.Instruction{mkdir}
+}
+
+// createContainerUser returns instructions to declare HOST_UID/HOST_GID, remove any user occupying HOST_UID, and create a fresh container user.
+func createContainerUser(name string) []df.Instruction {
+	return []df.Instruction{
+		df.Arg{Key: "HOST_UID", Default: "1000"},
+		df.Arg{Key: "HOST_GID", Default: "1000"},
+		df.Run{Blocks: []df.Block{
+			{
+				Comment: "Remove conflicting user at HOST_UID",
+				Lines: []string{
+					`existing=$(getent passwd ${HOST_UID} | cut -d: -f1);`,
+					fmt.Sprintf(`if [ -n "$existing" ] && [ "$existing" != %q ]; then`, name),
+					`userdel -r "$existing" 2>/dev/null || true;`,
+					`fi`,
+				},
+			},
+			{Comment: "Create container user", Chain: true, Lines: []string{
+				fmt.Sprintf(`groupadd -g ${HOST_GID} --non-unique %s`, name),
+				fmt.Sprintf(`useradd -l -u ${HOST_UID} -g ${HOST_GID} -m -s /bin/bash --non-unique %s`, name),
+			}},
+		}},
+	}
+}
+
+// toolEntrypoint is a tool image's entrypoint script: it registers the mounted marketplaces through marketplacesScript
+// (noMarketplaces for none), trusts the proxy CA, sets up integrations and runs tool.
+func toolEntrypoint(tool, marketplacesScript string, img ImageInfo) df.Heredoc {
+	header := []df.Block{entrypointHeader}
+	if marketplacesScript != "" {
+		vars := defaultMarketplacesVars()
+		header = append(header, scriptBlock(marketplacesScript, vars))
+	}
+	return df.Heredoc{
+		Dest: entrypointPath,
+		Blocks: slices.Concat(
+			header,
+			trustBlocks(img),
+			integrationBlocks(img),
+			[]df.Block{
+				{Lines: []string{"exec " + tool + ` "$@"`}},
+			},
+		),
+	}
+}
+
+// defaultMarketplacesVars returns the marketplacesVars the images bake in.
+func defaultMarketplacesVars() marketplacesVars {
+	return marketplacesVars{Dir: marketplace.MarketplacesDirName}
 }
