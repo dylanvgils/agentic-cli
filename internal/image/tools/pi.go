@@ -12,6 +12,9 @@ import (
 // piLatestVersionURL is the release metadata pi.dev/install.sh resolves for its managed install.
 const piLatestVersionURL = "https://pi.dev/api/installer/releases/latest"
 
+// piManagedDir holds Pi's managed install, outside the ~/.pi/agent mount.
+const piManagedDir = "/opt/pi"
+
 // piInstructionsContainerPath is the container-side mount target for a per-run instructions snapshot.
 const piInstructionsContainerPath = "$CONTAINER_HOME/.pi/agent/AGENTS.md"
 
@@ -43,8 +46,7 @@ func piMounts() []string {
 	}
 }
 
-// piStage installs Pi as a global npm package: PI_LEGACY_INSTALL keeps the installer's managed install out of
-// ~/.pi/agent, which is mounted over at run time.
+// piStage installs Pi as a managed install in piManagedDir.
 func piStage(prevStage string, img ImageInfo) df.Stage {
 	return df.NewStage(df.From{Image: prevStage, As: toolStage}).
 		Add(pipefailShell).
@@ -52,13 +54,13 @@ func piStage(prevStage string, img ImageInfo) df.Stage {
 		Add(aptInstallRun(piAptPackages)).
 		Add(toolEntrypoint(toolPi, "", img)).
 		Add(df.Arg{Key: "PI_INSTALL_CHECKSUM", Default: defaultChecksums.PiInstall}).
-		Add(df.Arg{Key: "PI_LEGACY_INSTALL", Default: "1"}).
+		Add(df.Arg{Key: "PI_CODING_AGENT_DIR", Default: piManagedDir}).
 		Add(installScriptRun(installScript{
 			Tool:        toolPi,
 			URL:         "https://pi.dev/install.sh",
 			ChecksumArg: "PI_INSTALL_CHECKSUM",
 			After: []df.Block{
-				{Lines: []string{`ln -sf "$(npm prefix -g)/bin/pi" /usr/local/bin/pi`}},
+				{Lines: []string{"ln -sf " + piManagedDir + "/bin/pi /usr/local/bin/pi"}},
 				{Lines: []string{"rm -rf /root/.npm"}},
 			},
 		})).

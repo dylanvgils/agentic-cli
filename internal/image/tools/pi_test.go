@@ -35,11 +35,11 @@ func TestPiStage(t *testing.T) {
 	// Act
 	result := renderStage(piStage("node", ImageInfo{}))
 
-	// Assert - verifies the install script checksum before running it, as a global npm install
+	// Assert - checksum-verified managed install in /opt/pi
 	assert.Contains(t, result, "PI_INSTALL_CHECKSUM="+defaultChecksums.PiInstall)
-	assert.Contains(t, result, "PI_LEGACY_INSTALL=1")
+	assert.Contains(t, result, "PI_CODING_AGENT_DIR=/opt/pi")
 	assert.Contains(t, result, "curl -fsSL https://pi.dev/install.sh -o /tmp/pi_install.sh")
-	assert.Contains(t, result, `ln -sf "$(npm prefix -g)/bin/pi" /usr/local/bin/pi`)
+	assert.Contains(t, result, "ln -sf /opt/pi/bin/pi /usr/local/bin/pi")
 	assert.Contains(t, result, "PI_SKIP_VERSION_CHECK=1")
 	assert.Contains(t, result, "ripgrep")
 	assert.Contains(t, result, "fd-find")
