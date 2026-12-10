@@ -49,14 +49,15 @@ check_one() {
   echo "$name: updated $expected -> $actual"
 }
 
-# Prints section header $1, then runs check_one over a newline-separated "<name> <url>" list, tracking failures in $status.
+# Prints section header $1, then runs check_one over the "<name> <url>" entries after it, tracking failures in $status.
 run_checks() {
-  local entries="$2"
+  local name url entry
   echo "== $1"
-  while read -r name url; do
-    [[ -n "$name" ]] || continue
+  shift
+  for entry in "$@"; do
+    read -r name url <<< "$entry"
     check_one "$name" "$url" || status=1
-  done <<< "$entries"
+  done
 }
 
 # --- Main ---
@@ -78,23 +79,27 @@ AQUA_RELEASE="https://github.com/aquaproj/aqua/releases/download/v${AQUA_VERSION
 
 # Pinned "<checksums.json key> <url>" lines: version-scoped URLs that only change with versions.json.
 # update-signed-checksums.sh pins them, so --fix skips them.
-PINNED_ENTRIES="nvm https://raw.githubusercontent.com/nvm-sh/nvm/v${NVM_VERSION}/install.sh
-aqua_amd64 ${AQUA_RELEASE}/aqua_linux_amd64.tar.gz
-aqua_arm64 ${AQUA_RELEASE}/aqua_linux_arm64.tar.gz"
+PINNED_ENTRIES=(
+  "nvm https://raw.githubusercontent.com/nvm-sh/nvm/v${NVM_VERSION}/install.sh"
+  "aqua_amd64 ${AQUA_RELEASE}/aqua_linux_amd64.tar.gz"
+  "aqua_arm64 ${AQUA_RELEASE}/aqua_linux_arm64.tar.gz"
+)
 
 # Live "<checksums.json key> <url>" lines: unversioned installer URLs that can change upstream any time.
 # They aren't signed, so --fix trusts the current download.
-LIVE_ENTRIES="claude_install https://claude.ai/install.sh
-copilot_install https://gh.io/copilot-install
-opencode_install https://opencode.ai/v2/install
-pi_install https://pi.dev/install.sh"
+LIVE_ENTRIES=(
+  "claude_install https://claude.ai/install.sh"
+  "copilot_install https://gh.io/copilot-install"
+  "opencode_install https://opencode.ai/v2/install"
+  "pi_install https://pi.dev/install.sh"
+)
 
 TMP_DIR=$(mktemp -d)
 # shellcheck disable=SC2064 # must expand now, not when the trap fires
 trap "rm -rf '${TMP_DIR}'" EXIT
 
-[[ "$FIX" = true ]] || run_checks pinned "$PINNED_ENTRIES"
+[[ "$FIX" = true ]] || run_checks pinned "${PINNED_ENTRIES[@]}"
 [[ "$FIX" = true || "$PINNED_ONLY" = true ]] || echo
-[[ "$PINNED_ONLY" = true ]] || run_checks live "$LIVE_ENTRIES"
+[[ "$PINNED_ONLY" = true ]] || run_checks live "${LIVE_ENTRIES[@]}"
 
 exit "$status"
