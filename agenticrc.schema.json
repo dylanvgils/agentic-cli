@@ -184,7 +184,7 @@
                 "properties": {
                   "preset": {
                     "type": "string",
-                    "enum": ["anthropic", "openai", "github", "copilot"],
+                    "enum": ["anthropic", "openai", "openrouter", "github", "copilot"],
                     "description": "Well-known service preset. Can't be combined with hosts or header."
                   },
                   "hosts": {
