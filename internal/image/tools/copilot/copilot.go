@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	// name is Copilot CLI's command, image suffix and container user.
+	// name is Copilot CLI's command.
 	name = "copilot"
 
 	// releaseRepo is the GitHub repo the install script (gh.io/copilot-install) pulls releases from.
@@ -26,7 +26,7 @@ const (
 	instructionsFile = "copilot/copilot-instructions.md"
 )
 
-// New returns GitHub Copilot CLI, whose install script is checked against installChecksum.
+// New returns GitHub Copilot CLI; installChecksum pins its install script.
 func New(installChecksum string) tool.Tool {
 	return tool.Tool{
 		Name:  name,

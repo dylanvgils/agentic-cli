@@ -6,7 +6,7 @@ import (
 	"fmt"
 )
 
-// installChecksumsSuffix ends the checksums.json key of each tool's install script, e.g. claude_install.
+// installChecksumsSuffix ends a tool's checksums.json key, e.g. claude_install.
 const installChecksumsSuffix = "_install"
 
 //go:embed versions.json
@@ -65,7 +65,7 @@ func (v Versions) ForLayer(name string) string {
 	}
 }
 
-// InstallChecksum returns the pinned checksum of tool's install script, from checksums.json's <tool>_install key.
+// InstallChecksum returns tool's pinned install script checksum.
 func InstallChecksum(tool string) string {
 	all := mustDecode[map[string]string](checksumsJSON, "checksums.json")
 	return all[tool+installChecksumsSuffix]

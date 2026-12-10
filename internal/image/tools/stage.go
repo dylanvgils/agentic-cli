@@ -20,7 +20,7 @@ type marketplacesVars struct {
 // entrypointHeader starts each tool's entrypoint script.
 var entrypointHeader = df.Block{Lines: []string{"#!/usr/bin/env bash", "set -euo pipefail"}}
 
-// buildToolStage renders t's image stage FROM prevStage: its user, entrypoint, verified install and environment.
+// buildToolStage renders t's stage FROM prevStage.
 func buildToolStage(t tool.Tool, prevStage string, img ImageInfo) df.Stage {
 	name := t.Name
 	b := t.Build
@@ -47,7 +47,7 @@ func aptInstructions(pkgs []string) []df.Instruction {
 	return []df.Instruction{aptInstallRun(pkgs)}
 }
 
-// userInstall runs the verified install, as the tool user when AsUser, and leaves the stage as the tool user.
+// userInstall installs as AsUser says, then ends as the tool user.
 func userInstall(name string, b tool.Build) []df.Instruction {
 	user := df.User{Name: name}
 	install := pathInstructions(b.PathDirs)
@@ -79,14 +79,14 @@ func envInstructions(home string, env []tool.Env) []df.Instruction {
 	return instructions
 }
 
-// installInstructions declares the install's build args, then runs its verified script.
+// installInstructions returns the install's ARGs, then its RUN.
 func installInstructions(name string, in tool.Install) []df.Instruction {
 	args := installArgs(name, in)
 	run := installScriptRun(name, in)
 	return append(args, run)
 }
 
-// installArgs declares the install script's checksum and the install's build args.
+// installArgs declares the checksum and build ARGs.
 func installArgs(name string, in tool.Install) []df.Instruction {
 	checksumArg := installChecksumArg(name)
 	args := []df.Instruction{
@@ -98,8 +98,7 @@ func installArgs(name string, in tool.Install) []df.Instruction {
 	return args
 }
 
-// installScriptRun installs name with its install script, verified against installChecksumArg; any failed step fails
-// the build.
+// installScriptRun downloads, verifies and runs name's install script.
 func installScriptRun(name string, in tool.Install) df.Run {
 	script := "/tmp/" + name + "_install.sh"
 	checksumArg := installChecksumArg(name)
@@ -128,7 +127,7 @@ func installScriptRun(name string, in tool.Install) df.Run {
 	return df.Run{Blocks: blocks}
 }
 
-// installChecksumArg names the build arg holding name's install script checksum.
+// installChecksumArg names name's install checksum ARG.
 func installChecksumArg(name string) string {
 	return strings.ToUpper(name) + "_INSTALL_CHECKSUM"
 }

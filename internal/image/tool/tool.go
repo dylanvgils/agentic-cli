@@ -1,4 +1,4 @@
-// Package tool defines a coding tool agentic builds an image for and runs: plain data the image and run code read.
+// Package tool defines a coding tool's spec.
 package tool
 
 import (
@@ -9,30 +9,30 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
-// Tool is a coding tool: its name is its command, image suffix and container user.
+// Tool is a coding tool; Name is its command, image suffix and user.
 type Tool struct {
 	Name    string
 	Build   Build
 	Runtime Runtime
 }
 
-// Build is what a tool's image needs; the image package renders the stage every tool shares from it.
+// Build is what a tool's image needs.
 type Build struct {
 	// Install runs the tool's vendor install script.
 	Install Install
 	// AptPackages are Debian packages the tool needs.
 	AptPackages []string
-	// Extras are the extra layers the tool needs, e.g. "node", built in whatever the user selects.
+	// Extras are the extra layers the tool needs.
 	Extras []string
-	// PathDirs are prepended to PATH before the install, for an install into the user's home.
+	// PathDirs are prepended to PATH before the install.
 	PathDirs []string
 	// Env is the tool's environment, set after the install.
 	Env []Env
-	// HomeDirs are created in the tool user's home, relative to it.
+	// HomeDirs are created in the tool user's home.
 	HomeDirs []string
 	// VersionCommand prints the installed version.
 	VersionCommand string
-	// MarketplacesScript registers the mounted marketplaces in the entrypoint; empty if unsupported.
+	// MarketplacesScript registers mounted marketplaces; empty if unsupported.
 	MarketplacesScript string
 	// LatestVersion fetches the latest upstream version.
 	LatestVersion func(client *http.Client) (string, error)
@@ -48,7 +48,7 @@ type Install struct {
 	BuildArgs []Env
 	// AsUser runs the script as the tool user instead of root.
 	AsUser bool
-	// After are shell commands run after the script, e.g. moving the binary onto PATH.
+	// After are shell commands run after the script.
 	After []string
 }
 

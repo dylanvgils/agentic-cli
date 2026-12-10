@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	// name is Claude Code's command, image suffix and container user.
+	// name is Claude Code's command.
 	name = "claude"
 
 	// latestVersionURL is the URL claude.ai/install.sh resolves before picking a binary, matching what the install fetches.
@@ -27,7 +27,7 @@ const (
 	instructionsFile = "claude/data/CLAUDE.md"
 )
 
-// New returns Claude Code, whose install script is checked against installChecksum.
+// New returns Claude Code; installChecksum pins its install script.
 func New(installChecksum string) tool.Tool {
 	return tool.Tool{
 		Name:  name,

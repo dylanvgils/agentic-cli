@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	// name is Pi's command, image suffix and container user.
+	// name is Pi's command.
 	name = "pi"
 
 	// managedDir holds Pi's managed install, outside the ~/.pi/agent mount.
@@ -29,7 +29,7 @@ const (
 	instructionsFile = "pi/agent/AGENTS.md"
 )
 
-// New returns Pi, whose install script is checked against installChecksum.
+// New returns Pi; installChecksum pins its install script.
 func New(installChecksum string) tool.Tool {
 	return tool.Tool{
 		Name:  name,
@@ -67,7 +67,7 @@ func build(installChecksum string) tool.Build {
 	}
 }
 
-// allowedHosts is the baseline egress allowlist; users add their model provider's hosts via allowed_hosts.
+// allowedHosts is the baseline egress allowlist; users add more via allowed_hosts.
 func allowedHosts() []string {
 	return []string{
 		"pi.dev", // model catalog refresh and docs

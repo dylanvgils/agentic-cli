@@ -10,7 +10,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/image/tools/pi"
 )
 
-// Registry returns the built-in tools, each with its pinned install script checksum.
+// Registry returns the built-in tools.
 func Registry() *tool.Registry {
 	claudeChecksum := tools.InstallChecksum("claude")
 	copilotChecksum := tools.InstallChecksum("copilot")

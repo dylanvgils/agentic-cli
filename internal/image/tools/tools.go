@@ -1,4 +1,4 @@
-// Package tools builds the images agentic runs tools in: the base, runtime layers, each tool's stage and the sidecars.
+// Package tools builds the tool and sidecar images.
 package tools
 
 import (

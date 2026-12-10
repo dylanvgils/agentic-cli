@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	// name is OpenCode's command, image suffix and container user.
+	// name is OpenCode's command.
 	name = "opencode"
 
 	// latestVersionURL is the endpoint opencode.ai/v2/install resolves the latest version from.
@@ -26,7 +26,7 @@ const (
 	instructionsFile = "opencode/config/AGENTS.md"
 )
 
-// New returns OpenCode, whose install script is checked against installChecksum.
+// New returns OpenCode; installChecksum pins its install script.
 func New(installChecksum string) tool.Tool {
 	return tool.Tool{
 		Name:  name,
@@ -76,7 +76,7 @@ func credentialPresets() []string {
 	}
 }
 
-// stateDirs are the XDG dirs OpenCode writes to, each mounted from its own dir under the tool's state.
+// stateDirs are OpenCode's XDG dirs, each mounted from the tool's state.
 func stateDirs() []string {
 	return []string{
 		"data",
