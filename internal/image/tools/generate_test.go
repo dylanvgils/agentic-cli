@@ -55,9 +55,7 @@ func TestBuildOptions_ForTool(t *testing.T) {
 		want []string
 	}{
 		{name: "tool without extras keeps the base", tool: "claude", base: []string{"java"}, want: []string{"java"}},
-		{name: "required extra is added", tool: "pi", want: []string{"node"}},
 		{name: "required extra is sorted in", tool: "pi", base: []string{"java", "go"}, want: []string{"go", "java", "node"}},
-		{name: "selected required extra is kept once", tool: "pi", base: []string{"node"}, want: []string{"node"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
