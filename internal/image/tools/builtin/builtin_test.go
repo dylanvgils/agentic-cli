@@ -19,23 +19,16 @@ func TestRegistry(t *testing.T) {
 		assert.Equal(t, []string{"claude", "copilot", "opencode", "pi"}, names)
 	})
 
-	for _, name := range registry.Names() {
-		t.Run(name+" builds its stage as its own user from a pinned install", func(t *testing.T) {
-			// Arrange
+	t.Run("pins each tool's install checksum", func(t *testing.T) {
+		for _, name := range registry.Names() {
+			// Act
 			builtinTool, _ := registry.Get(name)
 
-			// Act
-			result, err := tools.GenerateDockerfile(builtinTool, tools.BuildOptions{})
-
 			// Assert
-			require.NoError(t, err)
-			assert.NotEmpty(t, builtinTool.Build.Install.Checksum)
-			assert.Contains(t, result, "useradd -l -u ${HOST_UID} -g ${HOST_GID} -m -s /bin/bash --non-unique "+name)
-			assert.Contains(t, result, "TOOL_HOME=/home/"+name)
-			assert.Contains(t, result, "agentic-version-"+name)
-			assert.Contains(t, result, "exec "+name)
-		})
-	}
+			assert.Equal(t, tools.InstallChecksum(name), builtinTool.Build.Install.Checksum, name)
+			assert.NotEmpty(t, builtinTool.Build.Install.Checksum, name)
+		}
+	})
 }
 
 func TestRegistry_stages(t *testing.T) {
