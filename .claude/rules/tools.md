@@ -6,7 +6,7 @@ paths:
 # Tools and Dockerfile DSL rules
 
 - New tool:
-  - A package `internal/image/tools/<name>` with `New(installChecksum string) tool.Tool`, with `claude` as the template; it imports only `image/tool`, `infra` and `runtime/sandbox`, and `buildToolStage` renders its stage.
+  - A package `internal/image/tools/<name>` with `New(installChecksum string) tool.Tool`, with `claude` as the template; it imports only `image/tool`, `infra`, `runtime/sandbox` and `config/agenticrc` (preset names), and `buildToolStage` renders its stage.
   - Registered in `builtin.Registry()`, the only list of tools; `internal/cli/deps.go` builds it once and injects it.
   - A `<name>_install` checksum entry (`checksums.json`, `verify-script-checksums.sh`); mounts with `tool.StateMount` or `sandbox.VolumeMount`.
 - New runtime layer:
