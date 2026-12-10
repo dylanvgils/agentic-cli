@@ -50,7 +50,6 @@ allowed_hosts = [
   "docs.docker.com",        # Docker Engine, CLI and Sandboxes docs for WebFetch
   "docs.rancherdesktop.io", # Rancher Desktop docs for WebFetch
   ".pi.dev",                # Pi docs for WebFetch
-  "omp.sh",                 # Oh-my-pi docs for WebFetch
 ]
 
 [[run.proxy.credentials]]
