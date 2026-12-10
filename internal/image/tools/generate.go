@@ -48,7 +48,7 @@ func (o BuildOptions) Overrides() []string {
 	return lines
 }
 
-// ForTool returns o with the extra layers tool needs added to BaseOverride.
+// ForTool returns o with the tool's required extra layers added to BaseOverride.
 func (o BuildOptions) ForTool(tool string) BuildOptions {
 	required := Configs[tool].Build.Extras
 	if len(required) == 0 {

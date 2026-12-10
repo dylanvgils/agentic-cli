@@ -34,7 +34,7 @@ debian
 | `--base node,java --java 17` | debian + Node.js + Java 17     |
 | `--node 22`                  | debian + Node.js v22           |
 
-The `pi` image always includes `node`, since Pi runs on Node.js (22.19 or newer), plus `ripgrep` and `fd` for its search tools.
+The `pi` image always includes `node`.
 
 ## Extra packages and tools
 
@@ -112,4 +112,4 @@ To pull base images through a registry proxy (Harbor, Nexus, Artifactory, an ECR
 
 ## Install script checksums
 
-Each tool's install script is checked against a pinned SHA256 before they run. A daily job updates the pins. If a build fails on a stale checksum before that lands, `--skip-install-checksum` skips the check for that build.
+Each tool's install script is checked against a pinned SHA256 before it runs. A daily job updates the pins. If a build fails on a stale checksum before that lands, `--skip-install-checksum` skips the check for that build.
