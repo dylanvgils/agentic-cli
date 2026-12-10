@@ -69,7 +69,7 @@ var Configs = map[string]ToolConfig{
 		Build: BuildConfig{
 			Stage:         piStage,
 			LatestVersion: piLatestVersion,
-			Extras:        piExtras,
+			Extras:        []string{LayerNode}, // runs on Node.js, installs Pi packages with npm
 		},
 		Runtime: RuntimeConfig{
 			Setup:                     setupPi,

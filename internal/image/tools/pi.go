@@ -23,9 +23,6 @@ var piAllowedHosts = []string{
 	"pi.dev", // model catalog refresh and docs
 }
 
-// piExtras are the layers Pi needs: it runs on Node.js and installs Pi packages with npm.
-var piExtras = []string{LayerNode}
-
 // piAptPackages are the search tools Pi's grep and find use; Debian names fd's binary fdfind, which Pi also finds.
 var piAptPackages = []string{
 	"ripgrep",
