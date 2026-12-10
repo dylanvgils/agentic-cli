@@ -49,11 +49,17 @@ allowed_hosts = [
   "docs.microsandbox.dev",  # msb CLI and network policy docs for WebFetch
   "docs.docker.com",        # Docker Engine, CLI and Sandboxes docs for WebFetch
   "docs.rancherdesktop.io", # Rancher Desktop docs for WebFetch
+  ".pi.dev",                # Pi docs for WebFetch
+  "omp.sh",                 # Oh-my-pi docs for WebFetch
 ]
 
 [[run.proxy.credentials]]
-preset = "github" # read-only gh CLI and GitHub API through a placeholder token
+preset = "github"              # read-only gh CLI and GitHub API through a placeholder token
 secret = "store:github-public"
+
+[[run.proxy.credentials]]
+preset = "openrouter"       # OpenRouter models for pi and opencode through a placeholder key
+secret = "store:openrouter"
 
 [[run.proxy.allowed_paths]]
 host = "sonarcloud.io"

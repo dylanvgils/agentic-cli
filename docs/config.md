@@ -155,7 +155,7 @@ See [Path rules](egress-proxy.md#path-rules) for the pattern syntax and what's r
 
 | Key      | Type   | Description                                                                                              |
 | -------- | ------ | -------------------------------------------------------------------------------------------------------- |
-| `preset` | string | `anthropic`, `openai`, `github` or `copilot`. Can't be combined with `hosts` or `header`.               |
+| `preset` | string | `anthropic`, `openai`, `openrouter`, `github` or `copilot`. Can't be combined with `hosts` or `header`. |
 | `hosts`  | list   | Exact hostnames or IPs, no wildcards. Required without `preset`. A host may appear in only one entry.    |
 | `header` | string | Header the tool sends the placeholder in, e.g. `"Authorization"`. Required without `preset`. Hop-by-hop, `Host` and `Content-Length` are refused. |
 | `host`   | string | `ghe.com` tenant, e.g. `"acme.ghe.com"`, only with `preset = "github"` or `"copilot"`, and once per config. |
@@ -166,6 +166,7 @@ See [Path rules](egress-proxy.md#path-rules) for the pattern syntax and what's r
 | ----------- | --------------------------------------------------------------------------------------------- | -------------------------- |
 | `anthropic` | `api.anthropic.com`: `X-Api-Key`                                                              | `ANTHROPIC_API_KEY`        |
 | `openai`    | `api.openai.com`: `Authorization`                                                             | `OPENAI_API_KEY`           |
+| `openrouter` | `openrouter.ai`: `Authorization`                                                             | `OPENROUTER_API_KEY`       |
 | `github`    | `api.github.com`, `github.com`: `Authorization`                                               | `GITHUB_TOKEN`, `GH_TOKEN` |
 | `github` with `host` | `<host>`, `api.<host>`: `Authorization`                                              | `GITHUB_TOKEN`, `GH_TOKEN`, plus `GH_HOST=<host>` |
 | `copilot`   | `github`'s hosts plus `api.githubcopilot.com`, `api.{individual,business,enterprise}.githubcopilot.com`: `Authorization` | `GITHUB_TOKEN`, `GH_TOKEN` |
