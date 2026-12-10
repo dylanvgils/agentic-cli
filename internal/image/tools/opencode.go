@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"path/filepath"
 
+	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -21,6 +22,13 @@ const opencodeInstructionsFile = "opencode/config/AGENTS.md"
 // opencodeAllowedHosts is the baseline allowlist; OpenCode is multi-provider, so users add their model-provider hosts via allowed_hosts.
 var opencodeAllowedHosts = []string{
 	"opencode.ai", // OpenCode auth, update checks and docs
+}
+
+// opencodeCredentialPresets are the presets OpenCode uses.
+var opencodeCredentialPresets = []string{
+	agenticrc.PresetAnthropic,
+	agenticrc.PresetOpenAI,
+	agenticrc.PresetOpenRouter,
 }
 
 func opencodeEphemeralDirs() []sandbox.EphemeralDir {

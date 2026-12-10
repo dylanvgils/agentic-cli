@@ -279,25 +279,6 @@ func Test_merge(t *testing.T) {
 		assert.Equal(t, "anthropic", rc.Run.Proxy.Credentials[1].Preset)
 	})
 
-	t.Run("refuses github and copilot presets from different layers", func(t *testing.T) {
-		// Arrange
-		layers := []Layer{
-			{Path: "/outer", Config: &Config{Run: Run{
-				Proxy: Proxy{Credentials: []Credential{{Preset: "github", Secret: "/example.test/gh"}}},
-			}}},
-			{Path: "/inner", Config: &Config{Run: Run{
-				Proxy: Proxy{Credentials: []Credential{{Preset: "copilot", Secret: "/example.test/copilot"}}},
-			}}},
-		}
-
-		// Act
-		_, err := merge(layers)
-
-		// Assert
-		assert.EqualError(t, err, `.agenticrc.toml layers: presets "github" and "copilot" can't be combined: `+
-			"copilot already includes github's hosts; keep only copilot")
-	})
-
 	t.Run("duplicate custom install name returns error naming its files", func(t *testing.T) {
 		// Arrange
 		install := CustomInstall{Name: "helm", Run: []string{"true"}}

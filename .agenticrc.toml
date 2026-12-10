@@ -55,6 +55,10 @@ allowed_hosts = [
 preset = "github" # read-only gh CLI and GitHub API through a placeholder token
 secret = "store:github-public"
 
+[[run.proxy.credentials]]
+preset = "openrouter" # OpenRouter models through a placeholder key
+secret = "store:openrouter"
+
 [[run.proxy.allowed_paths]]
 host = "sonarcloud.io"
 paths = [

@@ -78,6 +78,8 @@ type Credential struct {
 	Env []string `toml:"env,omitempty"`
 	// Secret is where the value is read from, e.g. a file path
 	Secret string `toml:"secret,omitempty"`
+	// Tools overrides which tools get the entry; json omits it when empty, keeping approval hashes
+	Tools []string `toml:"tools,omitempty" json:",omitempty"`
 }
 
 // Dind holds Docker-in-Docker sidecar settings from a .agenticrc.toml file.
@@ -151,6 +153,27 @@ func (c *Config) MarketplacesFor(tool string) []Marketplace {
 		}
 	}
 	return result
+}
+
+// WithCredentialsFor returns a copy of c with only tool's credentials.
+func (c *Config) WithCredentialsFor(tool string, presets []string) *Config {
+	scoped := *c
+	scoped.Run.Proxy.Credentials = nil
+	for _, cred := range c.Run.Proxy.Credentials {
+		if cred.appliesTo(tool, presets) {
+			scoped.Run.Proxy.Credentials = append(scoped.Run.Proxy.Credentials, cred)
+		}
+	}
+	return &scoped
+}
+
+// appliesTo reports whether cred goes to tool, which uses presets.
+func (cred Credential) appliesTo(tool string, presets []string) bool {
+	if len(cred.Tools) > 0 {
+		return slices.Contains(cred.Tools, tool)
+	}
+	everyTool := cred.Preset == "" || cred.Preset == PresetGitHub
+	return everyTool || slices.Contains(presets, cred.Preset)
 }
 
 // Load walks up from workDir merging .agenticrc.toml layers (stopping at root=true): scalar keys take the innermost

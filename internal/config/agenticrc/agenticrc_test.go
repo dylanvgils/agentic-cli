@@ -34,6 +34,59 @@ func TestConfig_MarketplacesFor(t *testing.T) {
 	})
 }
 
+func TestConfig_WithCredentialsFor(t *testing.T) {
+	presets := []string{"anthropic"}
+
+	for _, tc := range []struct {
+		name string
+		cred Credential
+		want bool
+	}{
+		{
+			name: "keeps a preset the tool uses",
+			cred: Credential{Preset: "anthropic"},
+			want: true,
+		},
+		{
+			name: "drops a preset the tool doesn't use",
+			cred: Credential{Preset: "openrouter"},
+		},
+		{
+			name: "keeps github for every tool",
+			cred: Credential{Preset: "github"},
+			want: true,
+		},
+		{
+			name: "keeps an entry without a preset for every tool",
+			cred: Credential{Hosts: []string{"api.example.test"}},
+			want: true,
+		},
+		{
+			name: "keeps an entry listing the tool, whatever its preset",
+			cred: Credential{Preset: "openrouter", Tools: []string{"opencode", "claude"}},
+			want: true,
+		},
+		{
+			name: "drops an entry not listing the tool, even with a preset it uses",
+			cred: Credential{Preset: "anthropic", Tools: []string{"opencode"}},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			rc := &Config{Namespace: "example"}
+			rc.Run.Proxy.Credentials = []Credential{tc.cred}
+
+			// Act
+			scoped := rc.WithCredentialsFor("claude", presets)
+
+			// Assert
+			assert.Equal(t, "example", scoped.Namespace)
+			assert.Equal(t, tc.want, len(scoped.Run.Proxy.Credentials) == 1)
+			assert.Len(t, rc.Run.Proxy.Credentials, 1)
+		})
+	}
+}
+
 func TestCollectPaths(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
