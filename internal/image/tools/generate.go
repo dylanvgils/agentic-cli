@@ -54,8 +54,8 @@ func (o BuildOptions) ForTool(tool string) BuildOptions {
 	if len(required) == 0 {
 		return o
 	}
-	merged := MergePackages(o.BaseOverride, required)
-	o.BaseOverride = sortByKnownExtras(merged)
+	combined := slices.Concat(o.BaseOverride, required)
+	o.BaseOverride = sortByKnownExtras(combined)
 	return o
 }
 
