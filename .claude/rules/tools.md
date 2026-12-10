@@ -6,8 +6,8 @@ paths:
 
 - New tool:
   - A `Configs` entry in `internal/image/tools/tools.go`.
-  - `internal/image/tools/<name>.go`, with `claude` as the template.
-  - Reuse `createContainerUser`, `aptInstallRun`, `sandbox.VolumeMount`.
+  - `internal/image/tools/<name>.go` returning its `BuildConfig` data, with `claude` as the template; `buildToolStage` renders the stage.
+  - A `<name>_install` checksum entry; mounts with `sandbox.VolumeMount`.
 - New runtime layer:
   - A case in `extraStage()` and names in `knownExtras`/`LayerFlagDesc` (`bases.go`).
   - A `Versions` field with defaults in `ForLayer`/`versions.json`.

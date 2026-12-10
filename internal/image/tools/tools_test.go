@@ -180,7 +180,7 @@ func TestConfigs_stage(t *testing.T) {
 	for _, name := range Names() {
 		t.Run(name+" builds the tool stage as its own user", func(t *testing.T) {
 			// Act
-			stage := Configs[name].Build.Stage("prev", ImageInfo{})
+			stage := buildToolStage(name, "prev", Configs[name].Build, ImageInfo{})
 
 			// Assert
 			assert.Equal(t, "prev", stage.From.Image)

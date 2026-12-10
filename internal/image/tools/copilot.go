@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
-	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
 	"github.com/dylanvgils/agentic-cli/internal/infra/github"
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -46,26 +45,18 @@ func copilotMounts() []string {
 	}
 }
 
-func copilotStage(prevStage string, img ImageInfo) df.Stage {
-	return df.NewStage(df.From{Image: prevStage, As: toolStage}).
-		Add(pipefailShell).
-		Add(createContainerUser(toolCopilot)...).
-		Add(df.Arg{Key: "COPILOT_INSTALL_CHECKSUM", Default: defaultChecksums.CopilotInstall}).
-		Add(installScriptRun(installScript{
-			Tool:        toolCopilot,
-			URL:         "https://gh.io/copilot-install",
-			ChecksumArg: "COPILOT_INSTALL_CHECKSUM",
-		})).
-		Add(versionCheckScript(toolCopilot, "copilot --version")).
-		Add(toolEntrypoint(toolCopilot, "copilot-marketplaces.sh", img)).
-		Add(df.Run{Command: "mkdir -p /home/copilot/.copilot"}).
-		Add(df.User{Name: toolCopilot}).
-		Add(df.Env{Key: sandbox.ToolHomeEnv, Value: "/home/" + toolCopilot}).
-		Add(df.Env{Key: "COPILOT_AUTO_UPDATE", Value: "false"}).
-		Add(df.Workdir{Path: sandbox.WorkspaceContainerPath}).
-		Add(proxyTrustLabel()).
-		Add(df.Entrypoint{Cmd: []string{entrypointPath}}).
-		Build()
+func copilotBuild() BuildConfig {
+	return BuildConfig{
+		Install: Install{
+			URL:      "https://gh.io/copilot-install",
+			Checksum: defaultChecksums.CopilotInstall,
+		},
+		Env:                []Env{{Key: "COPILOT_AUTO_UPDATE", Value: "false"}},
+		HomeDirs:           []string{".copilot"},
+		VersionCommand:     "copilot --version",
+		MarketplacesScript: "copilot-marketplaces.sh",
+		LatestVersion:      copilotLatestVersion,
+	}
 }
 
 // copilotLatestVersion fetches the latest GitHub Copilot CLI version available upstream.

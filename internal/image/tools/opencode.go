@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
-	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
@@ -48,30 +47,21 @@ func opencodeMounts() []string {
 	}
 }
 
-func opencodeStage(prevStage string, img ImageInfo) df.Stage {
-	return df.NewStage(df.From{Image: prevStage, As: toolStage}).
-		Add(pipefailShell).
-		Add(createContainerUser(toolOpencode)...).
-		Add(toolEntrypoint(toolOpencode, noMarketplaces, img)).
-		Add(df.Arg{Key: "OPENCODE_INSTALL_CHECKSUM", Default: defaultChecksums.OpencodeInstall}).
-		Add(installScriptRun(installScript{
-			Tool:        toolOpencode,
-			URL:         "https://opencode.ai/v2/install",
-			ChecksumArg: "OPENCODE_INSTALL_CHECKSUM",
-			Args:        []string{"--no-modify-path"},
-			After: []df.Block{
-				{Lines: []string{"mv /root/.opencode/bin/opencode /usr/local/bin/opencode"}},
-				{Lines: []string{"rm -rf /root/.opencode"}},
+func opencodeBuild() BuildConfig {
+	return BuildConfig{
+		Install: Install{
+			URL:      "https://opencode.ai/v2/install",
+			Checksum: defaultChecksums.OpencodeInstall,
+			Args:     []string{"--no-modify-path"},
+			After: []string{
+				"mv /root/.opencode/bin/opencode /usr/local/bin/opencode",
+				"rm -rf /root/.opencode",
 			},
-		})).
-		Add(versionCheckScript(toolOpencode, "opencode --version")).
-		Add(df.User{Name: toolOpencode}).
-		Add(df.Env{Key: sandbox.ToolHomeEnv, Value: "/home/" + toolOpencode}).
-		Add(df.Env{Key: "OPENCODE_DISABLE_AUTOUPDATE", Value: "true"}).
-		Add(df.Workdir{Path: sandbox.WorkspaceContainerPath}).
-		Add(proxyTrustLabel()).
-		Add(df.Entrypoint{Cmd: []string{entrypointPath}}).
-		Build()
+		},
+		Env:            []Env{{Key: "OPENCODE_DISABLE_AUTOUPDATE", Value: "true"}},
+		VersionCommand: "opencode --version",
+		LatestVersion:  opencodeLatestVersion,
+	}
 }
 
 // opencodeLatestVersion fetches the latest OpenCode version available upstream.

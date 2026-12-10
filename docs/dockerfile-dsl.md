@@ -156,14 +156,14 @@ RUN apt-get update -yq \
 
 ## Multi-stage composition
 
-Each tool and extra stage is a function that returns a `df.Stage` built FROM the previous one:
+Each extra stage is a function that returns a `df.Stage` built FROM the previous one:
 
 ```go
-func claudeStage(prevStage string, img ImageInfo) df.Stage {
-    return df.NewStage(df.From{Image: prevStage, As: "tool"}).
+func nodeStage(prevStage, ver string) df.Stage {
+    return df.NewStage(df.From{Image: prevStage, As: "node"}).
         // ...
         Build()
 }
 ```
 
-`internal/image/tools/generate.go` chains them (base, extras, tool) and renders the `File`. A tool plugs in through the `Stage` field of its `BuildConfig` (`internal/image/tools/tools.go`).
+A tool doesn't build its own stage: its `BuildConfig` (`internal/image/tools/tools.go`) lists its install script, packages, env and home dirs, and `buildToolStage` (`stage.go`) renders the stage every tool shares from it. `internal/image/tools/generate.go` chains the stages (base, extras, tool) and renders the `File`.

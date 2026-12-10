@@ -129,7 +129,7 @@ func resolveToolStage(tool, prevStage string, img ImageInfo) (dockerfile.Stage, 
 		return dockerfile.Stage{}, fmt.Errorf("unknown tool %q", tool)
 	}
 
-	stage := cfg.Build.Stage(prevStage, img)
+	stage := buildToolStage(tool, prevStage, cfg.Build, img)
 	prepend := cacheBustInstructions()
 	skipChecksum := skipInstallChecksumArg()
 	prepend = append(prepend, skipChecksum)
