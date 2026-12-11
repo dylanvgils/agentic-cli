@@ -6,6 +6,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
+	"github.com/dylanvgils/agentic-cli/internal/infra/version"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -76,7 +77,7 @@ func piBuild() BuildConfig {
 
 // piLatestVersion fetches the latest Pi version available upstream.
 func piLatestVersion(client *http.Client) (string, error) {
-	return fetchJSONVersion(client, piLatestVersionURL)
+	return version.FetchJSON(client, piLatestVersionURL)
 }
 
 func setupPi(toolHome string) error {

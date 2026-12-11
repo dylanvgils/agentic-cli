@@ -6,6 +6,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
+	"github.com/dylanvgils/agentic-cli/internal/infra/version"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -66,7 +67,7 @@ func opencodeBuild() BuildConfig {
 
 // opencodeLatestVersion fetches the latest OpenCode version available upstream.
 func opencodeLatestVersion(client *http.Client) (string, error) {
-	return fetchJSONVersion(client, opencodeLatestVersionURL)
+	return version.FetchJSON(client, opencodeLatestVersionURL)
 }
 
 func setupOpencode(toolHome string) error {
