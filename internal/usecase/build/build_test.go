@@ -7,7 +7,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome/agentichometest"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/stretchr/testify/assert"
@@ -18,7 +18,7 @@ func TestService_Resolve(t *testing.T) {
 	t.Run("names each tool's image in the approved config's namespace, with options from its flags and config", func(t *testing.T) {
 		// Arrange
 		rc := &agenticrc.Config{Namespace: "example"}
-		flags := tools.BuildFlags{NoCache: true}
+		flags := toolimage.BuildFlags{NoCache: true}
 		req := Request{
 			Names:   []string{"claude", "copilot"},
 			Flags:   flags,
@@ -35,7 +35,7 @@ func TestService_Resolve(t *testing.T) {
 				{Name: "claude", Image: "example-claude"},
 				{Name: "copilot", Image: "example-copilot"},
 			},
-			Opts: tools.BuildOptionsFor(flags, rc),
+			Opts: toolimage.BuildOptionsFor(flags, rc),
 		}, plan)
 	})
 
@@ -93,7 +93,7 @@ func TestService_DryRun(t *testing.T) {
 		out := iostreamstest.StubOut(t)
 
 		// Act
-		err := New(d, builtinRegistry(), t.TempDir()).DryRun(newPlan(tools.BuildOptions{}, "claude"))
+		err := New(d, builtinRegistry(), t.TempDir()).DryRun(newPlan(toolimage.BuildOptions{}, "claude"))
 
 		// Assert
 		require.NoError(t, err)
@@ -105,7 +105,7 @@ func TestService_DryRun(t *testing.T) {
 
 	t.Run("unknown tool returns error", func(t *testing.T) {
 		// Act
-		err := New(&dockertest.Fake{}, builtinRegistry(), t.TempDir()).DryRun(newPlan(tools.BuildOptions{}, "nonexistent"))
+		err := New(&dockertest.Fake{}, builtinRegistry(), t.TempDir()).DryRun(newPlan(toolimage.BuildOptions{}, "nonexistent"))
 
 		// Assert
 		assert.ErrorContains(t, err, "unknown tool")
@@ -123,7 +123,7 @@ func TestService_Apply(t *testing.T) {
 		// Act
 		var err error
 		out := iostreamstest.CaptureErr(t, func() {
-			err = New(d, builtinRegistry(), home).Apply(newPlan(tools.BuildOptions{}, "claude", "copilot", "opencode"))
+			err = New(d, builtinRegistry(), home).Apply(newPlan(toolimage.BuildOptions{}, "claude", "copilot", "opencode"))
 		})
 
 		// Assert
@@ -144,7 +144,7 @@ func TestService_Apply(t *testing.T) {
 		installs := []agenticrc.CustomInstall{{Name: "helm", Run: []string{"echo helm"}}}
 
 		// Act
-		err := New(&dockertest.Fake{}, builtinRegistry(), home).Apply(newPlan(tools.BuildOptions{CustomInstalls: installs}, "claude"))
+		err := New(&dockertest.Fake{}, builtinRegistry(), home).Apply(newPlan(toolimage.BuildOptions{CustomInstalls: installs}, "claude"))
 
 		// Assert
 		require.NoError(t, err)
@@ -155,14 +155,14 @@ func TestService_Apply(t *testing.T) {
 
 	for _, tc := range []struct {
 		name string
-		opts tools.BuildOptions
+		opts toolimage.BuildOptions
 		want string
 	}{
 		{name: "nothing but the image without overrides", want: "=> agentic-claude\n"},
 		{
 			name: "base and apt overrides",
-			opts: tools.BuildOptions{
-				BaseOverride: []string{tools.LayerJava, tools.LayerDotnet},
+			opts: toolimage.BuildOptions{
+				BaseOverride: []string{toolimage.LayerJava, toolimage.LayerDotnet},
 				AptPackages:  []string{"curl", "jq"},
 			},
 			want: "=> agentic-claude\n   base: java, dotnet\n   apt: curl, jq\n",
@@ -192,7 +192,7 @@ func TestService_Apply(t *testing.T) {
 		built := stubBuilds(d, errors.New("build failed"))
 
 		// Act
-		err := New(d, builtinRegistry(), home).Apply(newPlan(tools.BuildOptions{}, "claude", "copilot", "opencode"))
+		err := New(d, builtinRegistry(), home).Apply(newPlan(toolimage.BuildOptions{}, "claude", "copilot", "opencode"))
 
 		// Assert
 		require.ErrorContains(t, err, "build failed")
@@ -209,7 +209,7 @@ func TestService_Apply(t *testing.T) {
 		d := &dockertest.Fake{PruneImagesFn: func() (string, error) { return "", errors.New("prune failed") }}
 
 		// Act
-		err := New(d, builtinRegistry(), t.TempDir()).Apply(newPlan(tools.BuildOptions{}, "claude"))
+		err := New(d, builtinRegistry(), t.TempDir()).Apply(newPlan(toolimage.BuildOptions{}, "claude"))
 
 		// Assert
 		require.NoError(t, err)

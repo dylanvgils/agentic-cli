@@ -10,6 +10,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
 	"github.com/dylanvgils/agentic-cli/internal/image/instructions"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/network/proxy"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
@@ -138,7 +139,7 @@ func writePrecedenceSection(b *strings.Builder) {
 
 func writeCapabilitiesSection(b *strings.Builder, info *docker.ImageInfo) {
 	b.WriteString("## Installed toolchains\n\n")
-	writeSubList(b, "Base toolchain (always installed)", tools.BasePackages())
+	writeSubList(b, "Base toolchain (always installed)", toolimage.BasePackages())
 
 	if info == nil {
 		b.WriteString("(image not built yet - remaining capability details unavailable)\n")

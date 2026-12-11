@@ -2,7 +2,7 @@
 package aqua
 
 import (
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
 )
 
@@ -28,7 +28,7 @@ func New(d Docker, token TokenSource) *Service {
 
 // startAqua builds the aqua image on registry's base and returns a session with the GitHub token.
 func (s *Service) startAqua(registry string) (aquaSession, error) {
-	if err := s.docker.BuildAquaImage(tools.BuildOptions{Registry: registry}); err != nil {
+	if err := s.docker.BuildAquaImage(toolimage.BuildOptions{Registry: registry}); err != nil {
 		return aquaSession{}, err
 	}
 	token := s.token.Value()

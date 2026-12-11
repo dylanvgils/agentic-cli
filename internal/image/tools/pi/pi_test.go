@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tool"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -43,7 +43,7 @@ func TestNew(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		assert.DirExists(t, filepath.Join(dir, tool.ToolsDirName, "pi", "agent"))
+		assert.DirExists(t, filepath.Join(dir, tools.ToolsDirName, "pi", "agent"))
 	})
 
 	t.Run("reads the latest version as JSON", func(t *testing.T) {
@@ -51,8 +51,8 @@ func TestNew(t *testing.T) {
 		pi := New("test-checksum")
 
 		// Assert
-		assert.Equal(t, tool.LatestVersion{
-			Format: tool.VersionJSON,
+		assert.Equal(t, tools.LatestVersion{
+			Format: tools.VersionJSON,
 			Source: "https://pi.dev/api/installer/releases/latest",
 		}, pi.Build.LatestVersion)
 	})

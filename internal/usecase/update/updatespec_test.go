@@ -8,7 +8,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome/agentichometest"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
@@ -23,7 +23,7 @@ func TestService_DryRun(t *testing.T) {
 		built := stubBuilds(d, nil)
 		errOut := iostreamstest.StubErr(t)
 		plan := Plan{Targets: []Target{
-			{Name: "claude", Image: "agentic-claude", Opts: tools.BuildOptions{BaseOverride: []string{tools.LayerJava}}},
+			{Name: "claude", Image: "agentic-claude", Opts: toolimage.BuildOptions{BaseOverride: []string{toolimage.LayerJava}}},
 		}}
 
 		// Act
@@ -139,7 +139,7 @@ func Test_resolveTool(t *testing.T) {
 		svc := newTestService(t, &dockertest.Fake{}, &fakeUpstream{})
 
 		// Act
-		target, err := svc.resolveTool("claude", "agentic", tools.BuildOptions{}, true)
+		target, err := svc.resolveTool("claude", "agentic", toolimage.BuildOptions{}, true)
 
 		// Assert
 		require.NoError(t, err)
@@ -152,7 +152,7 @@ func Test_resolveTool(t *testing.T) {
 		d := &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(&docker.ImageInfo{Apt: "make", Pulled: fresh}, nil)}
 
 		// Act
-		target, err := newTestService(t, d, &fakeUpstream{}).resolveTool("claude", "agentic", tools.BuildOptions{
+		target, err := newTestService(t, d, &fakeUpstream{}).resolveTool("claude", "agentic", toolimage.BuildOptions{
 			Pull: true,
 		}, false)
 
@@ -167,7 +167,7 @@ func Test_resolveTool(t *testing.T) {
 		d := &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(nil, errors.New("daemon not running"))}
 
 		// Act
-		_, err := newTestService(t, d, &fakeUpstream{}).resolveTool("claude", "agentic", tools.BuildOptions{}, true)
+		_, err := newTestService(t, d, &fakeUpstream{}).resolveTool("claude", "agentic", toolimage.BuildOptions{}, true)
 
 		// Assert
 		assert.ErrorContains(t, err, "daemon not running")
@@ -178,7 +178,7 @@ func Test_resolveTool(t *testing.T) {
 		svc := newTestService(t, &dockertest.Fake{}, &fakeUpstream{})
 
 		// Act
-		_, err := svc.resolveTool("nonexistent", "agentic", tools.BuildOptions{}, true)
+		_, err := svc.resolveTool("nonexistent", "agentic", toolimage.BuildOptions{}, true)
 
 		// Assert
 		assert.ErrorContains(t, err, "unknown tool")
@@ -197,7 +197,7 @@ func Test_resolveAll(t *testing.T) {
 		}}
 
 		// Act
-		targets, err := newTestService(t, d, &fakeUpstream{}).resolveAll("", tools.BuildOptions{}, true)
+		targets, err := newTestService(t, d, &fakeUpstream{}).resolveAll("", toolimage.BuildOptions{}, true)
 
 		// Assert
 		require.NoError(t, err)
@@ -222,7 +222,7 @@ func Test_resolveAll(t *testing.T) {
 				},
 			}, nil
 		}}
-		opts := tools.BuildOptions{
+		opts := toolimage.BuildOptions{
 			CustomInstalls: []agenticrc.CustomInstall{{Name: "golangci-lint", Run: []string{"echo lint"}}},
 		}
 
@@ -245,7 +245,7 @@ func Test_resolveAll(t *testing.T) {
 		}}
 
 		// Act
-		_, err := newTestService(t, d, &fakeUpstream{}).resolveAll("", tools.BuildOptions{}, true)
+		_, err := newTestService(t, d, &fakeUpstream{}).resolveAll("", toolimage.BuildOptions{}, true)
 
 		// Assert
 		assert.ErrorContains(t, err, "docker daemon not running")
@@ -308,7 +308,7 @@ func Test_Service_apply(t *testing.T) {
 		name     string
 		info     *docker.ImageInfo
 		upstream fakeUpstream
-		opts     tools.BuildOptions
+		opts     toolimage.BuildOptions
 		want     string
 	}{
 		{
@@ -334,7 +334,7 @@ func Test_Service_apply(t *testing.T) {
 		},
 		{
 			name: "base and apt overrides",
-			opts: tools.BuildOptions{BaseOverride: []string{tools.LayerJava}, AptPackages: []string{"curl", "jq"}},
+			opts: toolimage.BuildOptions{BaseOverride: []string{toolimage.LayerJava}, AptPackages: []string{"curl", "jq"}},
 			want: "=> agentic-claude\n   base: java\n   apt: curl, jq\n",
 		},
 	} {
@@ -393,7 +393,7 @@ func Test_Service_apply(t *testing.T) {
 			// Act
 			var err error
 			iostreamstest.CaptureErr(t, func() {
-				err = newTestService(t, d, &tc.upstream).apply("claude", "agentic-claude", tools.BuildOptions{})
+				err = newTestService(t, d, &tc.upstream).apply("claude", "agentic-claude", toolimage.BuildOptions{})
 			})
 
 			// Assert
@@ -412,7 +412,7 @@ func Test_Service_apply(t *testing.T) {
 		// Act
 		var err error
 		iostreamstest.CaptureErr(t, func() {
-			err = newTestService(t, d, &fakeUpstream{}).apply("claude", "agentic-claude", tools.BuildOptions{})
+			err = newTestService(t, d, &fakeUpstream{}).apply("claude", "agentic-claude", toolimage.BuildOptions{})
 		})
 
 		// Assert
@@ -509,7 +509,7 @@ func Test_rebuild(t *testing.T) {
 		home := t.TempDir()
 		installs := []agenticrc.CustomInstall{{Name: "helm", Run: []string{"echo helm"}}}
 		svc := New(&dockertest.Fake{}, &fakeUpstream{}, builtinRegistry(), home)
-		opts := tools.BuildOptions{CustomInstalls: installs}
+		opts := toolimage.BuildOptions{CustomInstalls: installs}
 
 		// Act
 		err := svc.rebuild("claude", "agentic-claude", nil, false, opts)
@@ -532,13 +532,13 @@ func Test_rebuild(t *testing.T) {
 		}
 
 		// Act
-		err := newTestService(t, d, &fakeUpstream{}).rebuild("claude", "agentic-claude", info, false, tools.BuildOptions{})
+		err := newTestService(t, d, &fakeUpstream{}).rebuild("claude", "agentic-claude", info, false, toolimage.BuildOptions{})
 
 		// Assert
 		require.NoError(t, err)
 		require.Len(t, built.opts, 1)
-		assert.Contains(t, built.opts[0].BaseOverride, tools.LayerJava)
-		assert.Equal(t, "17", built.opts[0].Versions[tools.LayerJava])
+		assert.Contains(t, built.opts[0].BaseOverride, toolimage.LayerJava)
+		assert.Equal(t, "17", built.opts[0].Versions[toolimage.LayerJava])
 		assert.Equal(t, []string{"make"}, built.opts[0].AptPackages)
 	})
 
@@ -568,7 +568,7 @@ func Test_rebuild(t *testing.T) {
 			built := stubBuilds(d, nil)
 
 			// Act
-			err := newTestService(t, d, &fakeUpstream{}).rebuild("claude", "agentic-claude", tc.info, false, tools.BuildOptions{
+			err := newTestService(t, d, &fakeUpstream{}).rebuild("claude", "agentic-claude", tc.info, false, toolimage.BuildOptions{
 				AptPackages: tc.userApt,
 			})
 
@@ -587,7 +587,7 @@ func Test_rebuild(t *testing.T) {
 		info := &docker.ImageInfo{Version: "1.2.3", Apt: "make,gcc"}
 
 		// Act
-		err := newTestService(t, d, &fakeUpstream{}).rebuild("claude", "agentic-claude", info, true, tools.BuildOptions{})
+		err := newTestService(t, d, &fakeUpstream{}).rebuild("claude", "agentic-claude", info, true, toolimage.BuildOptions{})
 
 		// Assert
 		require.NoError(t, err)
@@ -600,7 +600,7 @@ func Test_rebuild(t *testing.T) {
 		name      string
 		info      *docker.ImageInfo
 		upToDate  bool
-		opts      tools.BuildOptions
+		opts      toolimage.BuildOptions
 		wantBust  string
 		freshBust bool
 	}{
@@ -612,14 +612,14 @@ func Test_rebuild(t *testing.T) {
 			name:      "no-cache rebuilds an up-to-date image with a fresh cache bust",
 			info:      &docker.ImageInfo{Version: "1.2.3"},
 			upToDate:  true,
-			opts:      tools.BuildOptions{NoCache: true},
+			opts:      toolimage.BuildOptions{NoCache: true},
 			freshBust: true,
 		},
 		{
 			name:     "pull rebuilds an up-to-date image with its recorded cache bust",
 			info:     &docker.ImageInfo{Version: "1.2.3", CacheBust: "2026-08-21T07:18:37Z"},
 			upToDate: true,
-			opts:     tools.BuildOptions{Pull: true},
+			opts:     toolimage.BuildOptions{Pull: true},
 			wantBust: "2026-08-21T07:18:37Z",
 		},
 	} {
@@ -656,10 +656,10 @@ func Test_recoverOpts(t *testing.T) {
 	}
 
 	// Act
-	result := recoverOpts(home, info, tools.BuildOptions{AptPackages: []string{"cmake"}})
+	result := recoverOpts(home, info, toolimage.BuildOptions{AptPackages: []string{"cmake"}})
 
 	// Assert
-	assert.Contains(t, result.BaseOverride, tools.LayerJava)
+	assert.Contains(t, result.BaseOverride, toolimage.LayerJava)
 	assert.Equal(t, []string{"make", "cmake"}, result.AptPackages)
 	assert.Equal(t, []string{"example/tool@v1.0.0", "example/other@v2.0.0"}, result.AquaPackages)
 	assert.Equal(t, []agenticrc.CustomInstall{{Name: "helm", Run: []string{"echo helm"}}}, result.CustomInstalls)
@@ -739,7 +739,7 @@ func Test_applyPullThrottle(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			result := applyPullThrottle(tools.BuildOptions{Pull: true}, tc.info, tc.explicit)
+			result := applyPullThrottle(toolimage.BuildOptions{Pull: true}, tc.info, tc.explicit)
 
 			// Assert
 			assert.Equal(t, tc.wantPull, result.Pull)
@@ -778,20 +778,20 @@ func Test_mergeVersions(t *testing.T) {
 	}{
 		{
 			name:      "overrides win over recovered",
-			recovered: map[string]string{tools.LayerNode: "24", tools.LayerJava: "17"},
-			overrides: map[string]string{tools.LayerJava: "21"},
-			want:      map[string]string{tools.LayerNode: "24", tools.LayerJava: "21"},
+			recovered: map[string]string{toolimage.LayerNode: "24", toolimage.LayerJava: "17"},
+			overrides: map[string]string{toolimage.LayerJava: "21"},
+			want:      map[string]string{toolimage.LayerNode: "24", toolimage.LayerJava: "21"},
 		},
 		{
 			name:      "empty override values are ignored",
-			recovered: map[string]string{tools.LayerNode: "24"},
-			overrides: map[string]string{tools.LayerNode: "", tools.LayerJava: "17"},
-			want:      map[string]string{tools.LayerNode: "24", tools.LayerJava: "17"},
+			recovered: map[string]string{toolimage.LayerNode: "24"},
+			overrides: map[string]string{toolimage.LayerNode: "", toolimage.LayerJava: "17"},
+			want:      map[string]string{toolimage.LayerNode: "24", toolimage.LayerJava: "17"},
 		},
 		{
 			name:      "no recovered values returns overrides",
-			overrides: map[string]string{tools.LayerJava: "17"},
-			want:      map[string]string{tools.LayerJava: "17"},
+			overrides: map[string]string{toolimage.LayerJava: "17"},
+			want:      map[string]string{toolimage.LayerJava: "17"},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

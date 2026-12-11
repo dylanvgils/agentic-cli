@@ -3,7 +3,7 @@ package cli
 import (
 	"strings"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/aqua"
@@ -130,7 +130,7 @@ func confirmAquaUpdate(cmd *cobra.Command) bool {
 }
 
 // printAquaNames prints the match count, then one package name per line.
-func printAquaNames(packages []tools.AquaPackage) {
+func printAquaNames(packages []toolimage.AquaPackage) {
 	logging.Infof("%d matches - narrow the search to see versions", len(packages))
 	logging.Blank()
 	for _, pkg := range packages {
@@ -139,7 +139,7 @@ func printAquaNames(packages []tools.AquaPackage) {
 }
 
 // aquaSearchRows returns a table row per package, pinned as <owner>/<name>@<version> when the version is known.
-func aquaSearchRows(packages []tools.AquaPackage) []aquaSearchRow {
+func aquaSearchRows(packages []toolimage.AquaPackage) []aquaSearchRow {
 	rows := make([]aquaSearchRow, 0, len(packages))
 	for _, pkg := range packages {
 		entry := pkg.Name

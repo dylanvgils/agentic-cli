@@ -7,6 +7,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 )
 
@@ -66,7 +67,7 @@ func (s *Service) applyRecovered(tool, image string, project agenticrc.Project, 
 		return err
 	}
 
-	opts := tools.BuildOptions{CustomInstalls: approved.Config().Build.CustomInstalls}
+	opts := toolimage.BuildOptions{CustomInstalls: approved.Config().Build.CustomInstalls}
 	if info, err := s.docker.InspectImage(image); err == nil && info != nil {
 		opts = recoverOpts(s.home, info, opts)
 	}

@@ -2,7 +2,7 @@ package update
 
 import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 )
 
@@ -10,7 +10,7 @@ import (
 type Docker interface {
 	ListAllImages(filters ...docker.ImageFilter) ([]*docker.ImageInfo, error)
 	InspectImage(name string) (*docker.ImageInfo, error)
-	BuildTool(tool, image string, opts tools.BuildOptions) error
+	BuildTool(tool, image string, opts toolimage.BuildOptions) error
 	RestampImage(image string, info docker.ImageInfo)
 	PruneImages() (string, error)
 }

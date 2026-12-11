@@ -11,7 +11,6 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
 	"github.com/dylanvgils/agentic-cli/internal/image/marketplace"
-	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/git"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams"
@@ -26,7 +25,7 @@ import (
 type Service struct {
 	docker       Docker
 	microsandbox Microsandbox
-	tools        *tool.Registry
+	tools        *tools.Registry
 	// syncMarketplaces clones or updates marketplaces with git; tests swap it so they need no network
 	syncMarketplaces func(entries []marketplace.Entry, dirFor func(marketplace.Entry) string) ([]marketplace.Result, error)
 	toolUpdates      ToolUpdates
@@ -48,7 +47,7 @@ type Target struct {
 // runConfig is a run resolved against its approved config: what building the RunSpec and the instructions read.
 type runConfig struct {
 	Target Target
-	Tool   tools.ToolConfig
+	Tool   tools.Tool
 	RC     *agenticrc.Config
 	Image  *docker.ImageInfo // the tool image, nil when it isn't built
 
@@ -110,7 +109,7 @@ func New(deps Deps) *Service {
 }
 
 // ToolNeedsMarketplaceSync reports whether tool supports marketplace mounting and has at least one marketplace configured.
-func (s *Service) ToolNeedsMarketplaceSync(toolConfig tools.ToolConfig, rc *agenticrc.Config, tool string) bool {
+func (s *Service) ToolNeedsMarketplaceSync(toolConfig tools.Tool, rc *agenticrc.Config, tool string) bool {
 	return needsMarketplaceSync(toolConfig, rc, tool)
 }
 
@@ -179,7 +178,7 @@ func (s *Service) syncToolMarketplaces(c runConfig) (mounts, names []string, err
 }
 
 // needsMarketplaceSync backs ToolNeedsMarketplaceSync for callers without a Service.
-func needsMarketplaceSync(toolConfig tools.ToolConfig, rc *agenticrc.Config, tool string) bool {
+func needsMarketplaceSync(toolConfig tools.Tool, rc *agenticrc.Config, tool string) bool {
 	if !toolConfig.SupportsMarketplaces() {
 		return false
 	}
@@ -278,7 +277,7 @@ func toolMarketplaceMounts(results []marketplace.Result) (mounts, names []string
 		if r.Stale {
 			logging.Warnf("marketplace %q: %v; using existing clone", r.Entry.Name, r.Warning)
 		}
-		mounts[i] = tool.MarketplaceMount(r.Entry.Name, r.Entry.URL)
+		mounts[i] = tools.MarketplaceMount(r.Entry.Name, r.Entry.URL)
 		names[i] = r.Entry.Name
 	}
 	return mounts, names

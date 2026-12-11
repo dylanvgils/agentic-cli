@@ -19,7 +19,7 @@ func Test_proxyRules(t *testing.T) {
 		{Hosts: []string{"cred.example.test"}, Header: "Authorization", Secret: "/example/token"},
 	}
 	c := runConfig{
-		Tool: tools.ToolConfig{Runtime: tools.RuntimeConfig{AllowedHosts: []string{"api.example.test"}}},
+		Tool: tools.Tool{Runtime: tools.Runtime{AllowedHosts: []string{"api.example.test"}}},
 		RC:   rc,
 	}
 

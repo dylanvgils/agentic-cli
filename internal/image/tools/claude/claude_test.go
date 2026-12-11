@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/image/script/scripttest"
-	"github.com/dylanvgils/agentic-cli/internal/image/tool"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -45,8 +45,8 @@ func TestNew(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		assert.DirExists(t, filepath.Join(dir, tool.ToolsDirName, "claude", "data"))
-		got, err := os.ReadFile(filepath.Join(dir, tool.ToolsDirName, "claude", ".claude.json"))
+		assert.DirExists(t, filepath.Join(dir, tools.ToolsDirName, "claude", "data"))
+		got, err := os.ReadFile(filepath.Join(dir, tools.ToolsDirName, "claude", ".claude.json"))
 		require.NoError(t, err)
 		assert.Equal(t, "{}", string(got))
 	})
@@ -56,8 +56,8 @@ func TestNew(t *testing.T) {
 		claude := New("test-checksum")
 
 		// Assert
-		assert.Equal(t, tool.LatestVersion{
-			Format: tool.VersionText,
+		assert.Equal(t, tools.LatestVersion{
+			Format: tools.VersionText,
 			Source: "https://downloads.claude.ai/claude-code-releases/latest",
 		}, claude.Build.LatestVersion)
 	})
@@ -85,7 +85,7 @@ func TestMarketplacesScript(t *testing.T) {
 	// Act
 	scripttest.Run(t, scripttest.Script{
 		Text: marketplacesScript,
-		Vars: tool.MarketplacesVars(),
+		Vars: tools.MarketplacesVars(),
 		Env: []string{
 			path,
 			"HOME=" + home,

@@ -1,7 +1,7 @@
 package docker
 
 import (
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -11,5 +11,5 @@ func (h proxyHandle) trustArgs() []string {
 		return nil
 	}
 
-	return []string{sandbox.EnvArg(tools.ProxyCAEnvName, string(h.ca.CertPEM))}
+	return []string{sandbox.EnvArg(toolimage.ProxyCAEnvName, string(h.ca.CertPEM))}
 }

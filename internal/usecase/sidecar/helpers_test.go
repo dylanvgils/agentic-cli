@@ -3,7 +3,7 @@ package sidecar
 import (
 	"time"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 )
 
@@ -11,11 +11,11 @@ import (
 func recordBuilds() (*dockertest.Fake, func() []string) {
 	var built []string
 	fake := &dockertest.Fake{
-		BuildProxyImageFn: func(image, _, _ string, _ tools.BuildOptions) error {
+		BuildProxyImageFn: func(image, _, _ string, _ toolimage.BuildOptions) error {
 			built = append(built, image)
 			return nil
 		},
-		BuildDindImageFn: func(image string, _ tools.BuildOptions) error {
+		BuildDindImageFn: func(image string, _ toolimage.BuildOptions) error {
 			built = append(built, image)
 			return nil
 		},

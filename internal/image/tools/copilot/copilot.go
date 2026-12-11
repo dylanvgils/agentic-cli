@@ -5,7 +5,7 @@ import (
 	_ "embed" // for marketplacesScript
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
-	"github.com/dylanvgils/agentic-cli/internal/image/tool"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -29,11 +29,11 @@ const (
 var marketplacesScript string
 
 // New returns GitHub Copilot CLI; installChecksum pins its install script.
-func New(installChecksum string) tool.Tool {
-	return tool.Tool{
+func New(installChecksum string) tools.Tool {
+	return tools.Tool{
 		Name:  name,
 		Build: build(installChecksum),
-		Runtime: tool.Runtime{
+		Runtime: tools.Runtime{
 			Mounts:                    mounts(),
 			EphemeralDirs:             ephemeralDirs(),
 			AllowedHosts:              allowedHosts(),
@@ -44,18 +44,18 @@ func New(installChecksum string) tool.Tool {
 	}
 }
 
-func build(installChecksum string) tool.Build {
-	return tool.Build{
-		Install: tool.Install{
+func build(installChecksum string) tools.Build {
+	return tools.Build{
+		Install: tools.Install{
 			URL:      "https://gh.io/copilot-install",
 			Checksum: installChecksum,
 		},
-		Env:                []tool.Env{{Key: "COPILOT_AUTO_UPDATE", Value: "false"}},
+		Env:                []tools.Env{{Key: "COPILOT_AUTO_UPDATE", Value: "false"}},
 		HomeDirs:           []string{".copilot"},
 		VersionCommand:     "copilot --version",
 		MarketplacesScript: marketplacesScript,
-		LatestVersion: tool.LatestVersion{
-			Format: tool.VersionGitHub,
+		LatestVersion: tools.LatestVersion{
+			Format: tools.VersionGitHub,
 			Source: releaseRepo,
 		},
 	}
@@ -79,7 +79,7 @@ func credentialPresets() []string {
 
 func ephemeralDirs() []sandbox.EphemeralDir {
 	return []sandbox.EphemeralDir{
-		tool.TmpDir(),
+		tools.TmpDir(),
 		{Path: "$CONTAINER_HOME/.cache", Size: "1g"},
 	}
 }
@@ -87,6 +87,6 @@ func ephemeralDirs() []sandbox.EphemeralDir {
 func mounts() []string {
 	return []string{
 		sandbox.VolumeMount("$PWD", sandbox.WorkspaceContainerPath),
-		tool.StateMount(name, "", "$CONTAINER_HOME/.copilot"),
+		tools.StateMount(name, "", "$CONTAINER_HOME/.copilot"),
 	}
 }

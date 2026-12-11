@@ -396,7 +396,7 @@ func Test_Service_resolveRun(t *testing.T) {
 	t.Run("copies the flags and resolves proxy, dind and limits against the config", func(t *testing.T) {
 		// Arrange
 		rc := &agenticrc.Config{}
-		tool := tools.ToolConfig{Runtime: tools.RuntimeConfig{
+		tool := tools.Tool{Runtime: tools.Runtime{
 			WebSearchTool: "WebSearch",
 			Mounts:        []string{"$TOOL_HOME/data:$CONTAINER_HOME/.data"},
 		}}
@@ -427,7 +427,7 @@ func Test_Service_resolveRun(t *testing.T) {
 		limits := sandbox.ResourceLimits{CPUs: "2"}.Or(sandbox.DefaultLimits)
 		assert.Equal(t, runConfig{
 			Target: target,
-			Tool:   tools.ToolConfig{Runtime: tools.RuntimeConfig{WebSearchTool: "WebSearch"}},
+			Tool:   tools.Tool{Runtime: tools.Runtime{WebSearchTool: "WebSearch"}},
 			RC:     rc,
 			Image:  image,
 			Runtime: runtimeConfig{

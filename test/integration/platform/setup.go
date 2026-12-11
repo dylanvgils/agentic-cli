@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools/builtin"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox"
 )
@@ -355,7 +355,7 @@ func toolImageStep(namespace, tool string) step {
 	image := namespace + "-" + tool
 	args := []string{"build", "--namespace", namespace}
 	if namespace == LayersNamespace {
-		args = append(args, "--base", strings.Join(tools.KnownExtras(), ","))
+		args = append(args, "--base", strings.Join(toolimage.KnownExtras(), ","))
 	}
 	args = append(args, buildCacheArgs(image)...)
 	return step{image, func() error { return runAgentic(append(args, tool)...) }}
@@ -482,7 +482,7 @@ func runAgentic(args ...string) error {
 
 // warmUpProxy starts the proxy once before the tests, as the first hardened start can stall on a fresh daemon.
 func warmUpProxy() error {
-	_, _ = dockerRun("run", "--rm", "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges:true", tools.ProxyImage)
+	_, _ = dockerRun("run", "--rm", "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges:true", toolimage.ProxyImage)
 	return nil
 }
 

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 )
 
@@ -22,7 +22,7 @@ func (c *Client) verifyAptPackages(packages []string, registry string) error {
 
 	logging.Detail("verifying apt packages...")
 
-	debianImage := tools.DebianImageFor(registry)
+	debianImage := toolimage.DebianImageFor(registry)
 	if err := c.runProgress("pull", debianImage); err != nil {
 		return fmt.Errorf("failed to pull verification image: %w", err)
 	}

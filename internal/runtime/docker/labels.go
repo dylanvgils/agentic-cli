@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/buildinfo"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
@@ -52,7 +52,7 @@ func RecoverList(listLabel string) []string {
 }
 
 // RecoveredBaseOverride returns opts.BaseOverride, recovering it from info's agentic.base label unless opts.BaseExact or an override is already set.
-func RecoveredBaseOverride(info *ImageInfo, opts tools.BuildOptions) []string {
+func RecoveredBaseOverride(info *ImageInfo, opts toolimage.BuildOptions) []string {
 	if !opts.BaseExact && len(opts.BaseOverride) == 0 && info.Base != "" {
 		return recoverExtras(info.Base)
 	}
@@ -60,12 +60,12 @@ func RecoveredBaseOverride(info *ImageInfo, opts tools.BuildOptions) []string {
 }
 
 // RecoveredAptPackages merges opts.AptPackages with packages recovered from info's agentic.apt label, unless opts.AptExact; recovered is nil when recovery was skipped.
-func RecoveredAptPackages(info *ImageInfo, opts tools.BuildOptions) (merged, recovered []string) {
+func RecoveredAptPackages(info *ImageInfo, opts toolimage.BuildOptions) (merged, recovered []string) {
 	if opts.AptExact || info.Apt == "" {
 		return opts.AptPackages, nil
 	}
 	recovered = RecoverList(info.Apt)
-	return tools.MergePackages(recovered, opts.AptPackages), recovered
+	return toolimage.MergePackages(recovered, opts.AptPackages), recovered
 }
 
 // PullIsFresh reports whether pulledLabel shows a pull within interval; empty or unparseable is treated as not fresh.
@@ -105,7 +105,7 @@ func buildVersionArgsLabel(layers []string, overrides map[string]string) string 
 	for _, layer := range layers {
 		ver := overrides[layer]
 		if ver == "" {
-			ver = tools.DefaultVersions.ForLayer(layer)
+			ver = toolimage.DefaultLayerVersion(layer)
 		}
 		if ver != "" {
 			parts = append(parts, layer+"@"+ver)
@@ -177,8 +177,8 @@ func (c *Client) stampLabels(image string, info ImageInfo) {
 }
 
 // stampImageLabels detects base and tool versions from the built image and stamps them via stampLabels.
-func (c *Client) stampImageLabels(image, tool string, opts tools.BuildOptions) {
-	layers := append([]string{tools.BaseLayer}, opts.BaseOverride...)
+func (c *Client) stampImageLabels(image, tool string, opts toolimage.BuildOptions) {
+	layers := append([]string{toolimage.BaseLayer}, opts.BaseOverride...)
 
 	customInstallNames := make([]string, len(opts.CustomInstalls))
 	for i, install := range opts.CustomInstalls {
@@ -198,7 +198,7 @@ func (c *Client) stampImageLabels(image, tool string, opts tools.BuildOptions) {
 		CLIVersion:         buildinfo.Version,
 		CacheBust:          opts.CacheBust,
 	}
-	info.Version = c.runVersionScript(image, tools.VersionScript(tool))
+	info.Version = c.runVersionScript(image, toolimage.VersionScript(tool))
 
 	c.stampLabels(image, info)
 }

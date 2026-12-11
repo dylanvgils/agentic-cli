@@ -139,31 +139,46 @@ linters:
               desc: image sits below usecase
             - pkg: github.com/dylanvgils/agentic-cli/internal/cli
               desc: image sits below cli
-        # ---- Tools ----
-        # Scripts render below the tool spec and the builder, which both embed them
-        image-script:
+        # ---- Image ----
+        # Scripts and versions sit below the tool spec and the builder
+        image-script-versions:
           files:
             - "**/internal/image/script/**"
+            - "**/internal/image/versions/**"
           deny:
-            - pkg: github.com/dylanvgils/agentic-cli/internal/image/tool
-              desc: script sits below image/tool and image/tools
-        # A tool imports image/tool, never the base or another tool
+            - pkg: github.com/dylanvgils/agentic-cli/internal/image/tools
+              desc: script and versions sit below image/tools
+            - pkg: github.com/dylanvgils/agentic-cli/internal/image/toolimage
+              desc: script and versions sit below image/toolimage
+        # The tool spec never imports a tool or the builder
+        image-tools-spec:
+          files:
+            - "**/internal/image/tools/*.go"
+            - "!$test"
+          deny:
+            - pkg: github.com/dylanvgils/agentic-cli/internal/image/tools/
+              desc: the spec never imports a tool
+            - pkg: github.com/dylanvgils/agentic-cli/internal/image/toolimage
+              desc: the spec sits below the builder
+        # A tool fills in the spec; it never imports the builder or another tool
         image-tool-packages:
           files:
             - "**/internal/image/tools/*/*.go"
             - "!**/internal/image/tools/builtin/**"
             - "!$test"
           deny:
-            - pkg: github.com/dylanvgils/agentic-cli/internal/image/tools
-              desc: a tool only fills in the image/tool spec
-        # The base never imports a tool; builtin lists them
-        image-tools-base:
+            - pkg: github.com/dylanvgils/agentic-cli/internal/image/tools/
+              desc: a tool never imports another tool
+            - pkg: github.com/dylanvgils/agentic-cli/internal/image/toolimage
+              desc: a tool only fills in the image/tools spec
+        # The builder never imports a tool; builtin lists them
+        image-toolimage:
           files:
-            - "**/internal/image/tools/*.go"
+            - "**/internal/image/toolimage/**"
             - "!$test"
           deny:
             - pkg: github.com/dylanvgils/agentic-cli/internal/image/tools/
-              desc: the base never imports a tool
+              desc: the builder never imports a tool
         # network and image never import each other
         layer-network:
           files:

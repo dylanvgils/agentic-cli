@@ -6,7 +6,7 @@ import (
 	"io"
 	"slices"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -22,11 +22,11 @@ type Fake struct {
 
 	CurrentContextFn        func() (string, error)
 	CheckDaemonFn           func() error
-	BuildToolFn             func(string, string, tools.BuildOptions) error
+	BuildToolFn             func(string, string, toolimage.BuildOptions) error
 	RestampImageFn          func(string, docker.ImageInfo)
-	BuildProxyImageFn       func(string, string, string, tools.BuildOptions) error
-	BuildDindImageFn        func(string, tools.BuildOptions) error
-	BuildAquaImageFn        func(tools.BuildOptions) error
+	BuildProxyImageFn       func(string, string, string, toolimage.BuildOptions) error
+	BuildDindImageFn        func(string, toolimage.BuildOptions) error
+	BuildAquaImageFn        func(toolimage.BuildOptions) error
 	BuildDockerdImageFn     func(string, *docker.ImageInfo) error
 	InspectImageFn          func(string) (*docker.ImageInfo, error)
 	ListAllImagesFn         func(...docker.ImageFilter) ([]*docker.ImageInfo, error)
@@ -87,7 +87,7 @@ func (f *Fake) CheckDaemon() error {
 	return f.CheckDaemonFn()
 }
 
-func (f *Fake) BuildTool(tool, image string, opts tools.BuildOptions) error {
+func (f *Fake) BuildTool(tool, image string, opts toolimage.BuildOptions) error {
 	if f.BuildToolFn == nil {
 		return nil
 	}
@@ -101,21 +101,21 @@ func (f *Fake) RestampImage(image string, info docker.ImageInfo) {
 	f.RestampImageFn(image, info)
 }
 
-func (f *Fake) BuildProxyImage(image, version, sourceDir string, opts tools.BuildOptions) error {
+func (f *Fake) BuildProxyImage(image, version, sourceDir string, opts toolimage.BuildOptions) error {
 	if f.BuildProxyImageFn == nil {
 		return nil
 	}
 	return f.BuildProxyImageFn(image, version, sourceDir, opts)
 }
 
-func (f *Fake) BuildDindImage(image string, opts tools.BuildOptions) error {
+func (f *Fake) BuildDindImage(image string, opts toolimage.BuildOptions) error {
 	if f.BuildDindImageFn == nil {
 		return nil
 	}
 	return f.BuildDindImageFn(image, opts)
 }
 
-func (f *Fake) BuildAquaImage(opts tools.BuildOptions) error {
+func (f *Fake) BuildAquaImage(opts toolimage.BuildOptions) error {
 	if f.BuildAquaImageFn == nil {
 		return nil
 	}
@@ -325,11 +325,11 @@ func (f *Fake) Capabilities() sandbox.Capabilities {
 func (f *Fake) RunAqua(token redact.String, config string, command ...string) (string, error) {
 	f.AquaTokens = append(f.AquaTokens, token)
 	switch {
-	case slices.Equal(command, []string{tools.AquaUpdate}):
+	case slices.Equal(command, []string{toolimage.AquaUpdate}):
 		return callOrZero(f.AquaUpdateFn, config)
-	case slices.Equal(command, []string{tools.AquaRun, "list"}):
+	case slices.Equal(command, []string{toolimage.AquaRun, "list"}):
 		return callOrZero(f.AquaListFn, config)
-	case len(command) > 3 && slices.Equal(command[:3], []string{tools.AquaRun, "generate", "--detail"}):
+	case len(command) > 3 && slices.Equal(command[:3], []string{toolimage.AquaRun, "generate", "--detail"}):
 		if f.AquaDescribeFn == nil {
 			return "", nil
 		}

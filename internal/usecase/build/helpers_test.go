@@ -1,7 +1,7 @@
 package build
 
 import (
-	"github.com/dylanvgils/agentic-cli/internal/image/tool"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools/builtin"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
@@ -10,7 +10,7 @@ import (
 // stubBuilds makes d's BuildTool record each built tool and return err.
 func stubBuilds(d *dockertest.Fake, err error) *[]string {
 	built := &[]string{}
-	d.BuildToolFn = func(tool, _ string, _ tools.BuildOptions) error {
+	d.BuildToolFn = func(tool, _ string, _ toolimage.BuildOptions) error {
 		*built = append(*built, tool)
 		return err
 	}
@@ -18,7 +18,7 @@ func stubBuilds(d *dockertest.Fake, err error) *[]string {
 }
 
 // newPlan returns a Plan building names in the agentic namespace with opts.
-func newPlan(opts tools.BuildOptions, names ...string) Plan {
+func newPlan(opts toolimage.BuildOptions, names ...string) Plan {
 	targets := make([]Target, len(names))
 	for i, name := range names {
 		targets[i] = Target{Name: name, Image: "agentic-" + name}
@@ -27,7 +27,7 @@ func newPlan(opts tools.BuildOptions, names ...string) Plan {
 }
 
 // builtinRegistry returns a registry of the built-in tools.
-func builtinRegistry() *tool.Registry {
+func builtinRegistry() *tools.Registry {
 	builtinTools := builtin.Tools()
-	return tool.NewRegistry(builtinTools...)
+	return tools.NewRegistry(builtinTools...)
 }

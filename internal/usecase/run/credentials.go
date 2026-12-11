@@ -8,7 +8,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/network/credentials"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
@@ -44,7 +44,7 @@ func (s *Service) resolveCredentials(approved agentichome.Approved, toolHome str
 // trust label.
 func checkProxyTrust(target Target, info *docker.ImageInfo) error {
 	if target.SkipEntrypoint {
-		if info != nil && info.HasLayer(tools.LayerJava) {
+		if info != nil && info.HasLayer(toolimage.LayerJava) {
 			logging.Warn("skipping the entrypoint: Java won't trust the proxy CA")
 		}
 		return nil
@@ -171,7 +171,8 @@ func envKey(entry string) string {
 
 // isProxyTrustEnvName reports whether name carries the proxy CA or is pointed at its bundle by agentic.
 func isProxyTrustEnvName(name string) bool {
-	return name == tools.ProxyCAEnvName || slices.Contains(tools.ProxyTrustEnvNames, name)
+	trustNames := toolimage.ProxyTrustEnvNames()
+	return name == toolimage.ProxyCAEnvName || slices.Contains(trustNames, name)
 }
 
 // describeInjection lists each credential's hosts and secret source for the per-run notice; never the secret itself.

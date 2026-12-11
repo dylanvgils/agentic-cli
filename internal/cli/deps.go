@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools/builtin"
 	"github.com/dylanvgils/agentic-cli/internal/infra/cmdlog"
@@ -111,7 +110,7 @@ func (currentSecretStore) Get(name string) ([]byte, secretstore.Entry, error) {
 }
 
 // newToolRegistry returns the registry of the built-in tools.
-func newToolRegistry() *tool.Registry {
+func newToolRegistry() *tools.Registry {
 	builtinTools := builtin.Tools()
-	return tool.NewRegistry(builtinTools...)
+	return tools.NewRegistry(builtinTools...)
 }

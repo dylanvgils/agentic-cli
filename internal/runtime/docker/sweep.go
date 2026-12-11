@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
@@ -177,7 +177,7 @@ func containerNames(resources []ownedResource) map[string]bool {
 
 // isSidecarName reports whether name is a proxy or dind sidecar's.
 func isSidecarName(name string) bool {
-	return strings.HasPrefix(name, tools.ProxyHostAlias+"-") || strings.HasPrefix(name, dindHostAlias+"-")
+	return strings.HasPrefix(name, toolimage.ProxyHostAlias+"-") || strings.HasPrefix(name, dindHostAlias+"-")
 }
 
 // liveRunIDs returns the runs resources belong to, by label or an older version's dind sidecar name.

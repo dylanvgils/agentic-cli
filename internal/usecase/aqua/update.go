@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
 )
 
@@ -83,16 +83,16 @@ func (s *Service) latestVersions(files []FileBumps, registry string) (map[string
 
 // update returns each of packages' latest version and aqua's warnings.
 func (a aquaSession) update(packages []string) (map[string]string, []string, error) {
-	config := tools.AquaConfig(packages)
-	out, err := a.docker.RunAqua(a.token, config, tools.AquaUpdate)
+	config := toolimage.AquaConfig(packages)
+	out, err := a.docker.RunAqua(a.token, config, toolimage.AquaUpdate)
 	if err != nil {
 		return nil, nil, err
 	}
-	updated, log, err := tools.ParseAquaUpdate(out)
+	updated, log, err := toolimage.ParseAquaUpdate(out)
 	if err != nil {
 		return nil, nil, err
 	}
-	return tools.ParseAquaConfig(updated), parseWarnings(log), nil
+	return toolimage.ParseAquaConfig(updated), parseWarnings(log), nil
 }
 
 // collect returns each layer's aqua packages, limited to filter; an unknown filter name is an error.

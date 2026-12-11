@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/buildinfo"
 	"github.com/dylanvgils/agentic-cli/internal/infra/cleanup"
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
@@ -16,7 +16,7 @@ import (
 )
 
 // BuildTool generates a multi-stage Dockerfile for the named tool, builds it, and stamps labels with the detected tool version.
-func (c *Client) BuildTool(tool, image string, opts tools.BuildOptions) error {
+func (c *Client) BuildTool(tool, image string, opts toolimage.BuildOptions) error {
 	if opts.VerifyApt {
 		if err := c.verifyAptPackages(opts.AptPackages, opts.Registry); err != nil {
 			return err
@@ -29,7 +29,7 @@ func (c *Client) BuildTool(tool, image string, opts tools.BuildOptions) error {
 	}
 
 	toolOpts := opts.ForTool(t)
-	content, err := tools.GenerateDockerfile(t, toolOpts)
+	content, err := toolimage.GenerateDockerfile(t, toolOpts)
 	if err != nil {
 		return err
 	}
@@ -45,8 +45,8 @@ func (c *Client) BuildTool(tool, image string, opts tools.BuildOptions) error {
 
 // BuildProxyImage generates the egress proxy Dockerfile and builds it: a released version
 // installs the published module, a dev version compiles sourceDir (the agentic module root).
-func (c *Client) BuildProxyImage(image, version, sourceDir string, opts tools.BuildOptions) (retErr error) {
-	content := tools.GenerateProxyDockerfile(version, opts.Registry)
+func (c *Client) BuildProxyImage(image, version, sourceDir string, opts toolimage.BuildOptions) (retErr error) {
+	content := toolimage.GenerateProxyDockerfile(version, opts.Registry)
 
 	tmpDir, err := writeTempDockerfile(content)
 	if err != nil {
@@ -66,7 +66,7 @@ func (c *Client) BuildProxyImage(image, version, sourceDir string, opts tools.Bu
 	}
 
 	dockerfilePath := filepath.Join(tmpDir, "Dockerfile")
-	args := globalImageBuildArgs(dockerfilePath, image, tools.ProxyImageSuffix, context, opts)
+	args := globalImageBuildArgs(dockerfilePath, image, toolimage.ProxyImageSuffix, context, opts)
 	if err := c.runProgress(args...); err != nil {
 		return fmt.Errorf("proxy image: %w", err)
 	}
@@ -75,8 +75,8 @@ func (c *Client) BuildProxyImage(image, version, sourceDir string, opts tools.Bu
 }
 
 // BuildDindImage builds the Docker sidecar image, always pulling the upstream base for security patches.
-func (c *Client) BuildDindImage(image string, opts tools.BuildOptions) (retErr error) {
-	content := tools.GenerateDindDockerfile(opts.Registry)
+func (c *Client) BuildDindImage(image string, opts toolimage.BuildOptions) (retErr error) {
+	content := toolimage.GenerateDindDockerfile(opts.Registry)
 	tmpDir, err := writeTempDockerfile(content)
 	if err != nil {
 		return err
@@ -86,7 +86,7 @@ func (c *Client) BuildDindImage(image string, opts tools.BuildOptions) (retErr e
 
 	opts.Pull = true
 	dockerfilePath := filepath.Join(tmpDir, "Dockerfile")
-	args := globalImageBuildArgs(dockerfilePath, image, tools.DindImageSuffix, tmpDir, opts)
+	args := globalImageBuildArgs(dockerfilePath, image, toolimage.DindImageSuffix, tmpDir, opts)
 	if err := c.runProgress(args...); err != nil {
 		return fmt.Errorf("docker sidecar image: %w", err)
 	}
@@ -97,7 +97,7 @@ func (c *Client) BuildDindImage(image string, opts tools.BuildOptions) (retErr e
 // BuildDockerdImage builds image, which adds dockerd to the local tool image parent; it never pulls, since the parent only
 // exists locally.
 func (c *Client) BuildDockerdImage(image string, parent *ImageInfo) (retErr error) {
-	content := tools.GenerateDockerdDockerfile(parent.Image, parent.User)
+	content := toolimage.GenerateDockerdDockerfile(parent.Image, parent.User)
 	tmpDir, err := writeTempDockerfile(content)
 	if err != nil {
 		return err
@@ -119,7 +119,7 @@ func dockerdImageBuildArgs(tmpDir, image string, parent *ImageInfo) []string {
 		label(sandbox.LabelProject, sandbox.LabelProjectVal),
 		label(labelBuilt, buildBuiltLabel()),
 		label(labelCLIVersion, buildinfo.Version),
-		label(labelTool, tools.DockerdImageSuffix),
+		label(labelTool, toolimage.DockerdImageSuffix),
 		label(labelDockerdParent, parent.FullID),
 		arg("tag", image),
 		arg("file", filepath.Join(tmpDir, "Dockerfile")),
@@ -128,7 +128,7 @@ func dockerdImageBuildArgs(tmpDir, image string, parent *ImageInfo) []string {
 }
 
 // globalImageBuildArgs returns the build args for a global (non-namespaced) image.
-func globalImageBuildArgs(dockerfilePath, image, toolLabel, context string, opts tools.BuildOptions) []string {
+func globalImageBuildArgs(dockerfilePath, image, toolLabel, context string, opts toolimage.BuildOptions) []string {
 	args := []string{
 		"build",
 		label(sandbox.LabelProject, sandbox.LabelProjectVal),
@@ -154,7 +154,7 @@ func globalImageBuildArgs(dockerfilePath, image, toolLabel, context string, opts
 }
 
 // buildFromContent writes content to a temp Dockerfile and builds the image.
-func (c *Client) buildFromContent(content, image, tool string, opts tools.BuildOptions) (retErr error) {
+func (c *Client) buildFromContent(content, image, tool string, opts toolimage.BuildOptions) (retErr error) {
 	tmpDir, err := writeTempDockerfile(content)
 	if err != nil {
 		return err
@@ -192,12 +192,12 @@ func removeTempDir(tmpDir string) func() error {
 }
 
 // buildImage runs docker build for the tool image.
-func (c *Client) buildImage(tmpDir, image, tool string, opts tools.BuildOptions) error {
+func (c *Client) buildImage(tmpDir, image, tool string, opts toolimage.BuildOptions) error {
 	return c.runProgress(buildImageArgs(tmpDir, image, tool, opts)...)
 }
 
 // buildImageArgs computes the docker build args for the tool image.
-func buildImageArgs(tmpDir, image, tool string, opts tools.BuildOptions) []string {
+func buildImageArgs(tmpDir, image, tool string, opts toolimage.BuildOptions) []string {
 	dockerfilePath := filepath.Join(tmpDir, "Dockerfile")
 	namespace := strings.TrimSuffix(image, "-"+tool)
 
@@ -234,7 +234,7 @@ func buildImageArgs(tmpDir, image, tool string, opts tools.BuildOptions) []strin
 		buildArg("HOST_GID", strconv.Itoa(host.GID)),
 	)
 
-	for _, name := range tools.BuildLayers(opts.BaseOverride) {
+	for _, name := range toolimage.BuildLayers(opts.BaseOverride) {
 		if ver := opts.Versions[name]; ver != "" {
 			key := strings.ToUpper(name) + "_VERSION"
 			args = append(args, buildArg(key, ver))

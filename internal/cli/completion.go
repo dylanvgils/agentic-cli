@@ -4,11 +4,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/spf13/cobra"
-
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
+	"github.com/spf13/cobra"
 )
 
 var builtToolNamesFunc = func(cmd *cobra.Command, args []string, _ string) ([]string, cobra.ShellCompDirective) {
@@ -79,7 +78,7 @@ var baseLayersFunc = func(_ *cobra.Command, _ []string, toComplete string) ([]st
 	}
 
 	var names []string
-	for _, name := range tools.KnownExtras() {
+	for _, name := range toolimage.KnownExtras() {
 		if !listed[name] {
 			names = append(names, prefix+name)
 		}

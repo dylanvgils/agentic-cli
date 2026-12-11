@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox"
@@ -53,7 +53,7 @@ func (r microsandboxRunner) Check(req Request) error {
 func (r microsandboxRunner) Run(rs sandbox.RunSpec, registry, logDir string) error {
 	image := rs.Image
 	if rs.Dind.Enabled {
-		image = tools.DockerdImage(rs.Image)
+		image = toolimage.DockerdImage(rs.Image)
 		if err := r.ensureDockerdImage(rs.Image, image); err != nil {
 			return err
 		}
@@ -80,7 +80,7 @@ func (r microsandboxRunner) Run(rs sandbox.RunSpec, registry, logDir string) err
 func (r microsandboxRunner) DryRun(rs sandbox.RunSpec, logDir string) error {
 	image := rs.Image
 	if rs.Dind.Enabled {
-		image = tools.DockerdImage(rs.Image)
+		image = toolimage.DockerdImage(rs.Image)
 	}
 
 	ref, found, err := r.microsandbox.Ref(dockerImages{docker: r.docker}, image)

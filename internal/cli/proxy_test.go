@@ -3,7 +3,7 @@ package cli
 import (
 	"testing"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/spf13/cobra"
@@ -32,8 +32,8 @@ func Test_runProxyBuildOrUpdate(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			logBuf := iostreamstest.StubErr(t)
-			var capturedOpts tools.BuildOptions
-			stubDocker(t, &dockertest.Fake{BuildProxyImageFn: func(_, _, _ string, opts tools.BuildOptions) error {
+			var capturedOpts toolimage.BuildOptions
+			stubDocker(t, &dockertest.Fake{BuildProxyImageFn: func(_, _, _ string, opts toolimage.BuildOptions) error {
 				capturedOpts = opts
 				return nil
 			}})
@@ -54,7 +54,7 @@ func Test_runProxyBuildOrUpdate(t *testing.T) {
 	t.Run("dry run prints dockerfile and skips build", func(t *testing.T) {
 		// Arrange
 		var built bool
-		stubDocker(t, &dockertest.Fake{BuildProxyImageFn: func(_, _, _ string, _ tools.BuildOptions) error {
+		stubDocker(t, &dockertest.Fake{BuildProxyImageFn: func(_, _, _ string, _ toolimage.BuildOptions) error {
 			built = true
 			return nil
 		}})
@@ -86,6 +86,6 @@ func Test_runProxyClean(t *testing.T) {
 
 	// Assert
 	require.NoError(t, err)
-	assert.Equal(t, tools.ProxyImage, cleaned)
+	assert.Equal(t, toolimage.ProxyImage, cleaned)
 	assert.Contains(t, logBuf.String(), "agentic: removing agentic-proxy")
 }

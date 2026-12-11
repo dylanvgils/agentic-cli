@@ -4,19 +4,18 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/stretchr/testify/assert"
 )
 
 func TestUpstream_LatestToolVersion(t *testing.T) {
-	text := tool.LatestVersion{
-		Format: tool.VersionText,
+	text := LatestVersion{
+		Format: VersionText,
 		Source: "https://example.test/latest",
 	}
 
 	for _, tc := range []struct {
 		name       string
-		src        tool.LatestVersion
+		src        LatestVersion
 		body       string
 		err        error
 		installed  string
@@ -29,7 +28,7 @@ func TestUpstream_LatestToolVersion(t *testing.T) {
 		{name: "no source returns not ok", installed: "1.2.3"},
 		{
 			name:      "unknown format returns not ok",
-			src:       tool.LatestVersion{Format: "test-unknown", Source: "https://example.test/latest"},
+			src:       LatestVersion{Format: "test-unknown", Source: "https://example.test/latest"},
 			installed: "1.2.3",
 		},
 		{
@@ -60,7 +59,7 @@ func TestUpstream_LatestToolVersion(t *testing.T) {
 		},
 		{
 			name:       "json source reads the version field",
-			src:        tool.LatestVersion{Format: tool.VersionJSON, Source: "https://example.test/latest.json"},
+			src:        LatestVersion{Format: VersionJSON, Source: "https://example.test/latest.json"},
 			body:       `{"version": "9.9.9"}`,
 			installed:  "1.2.3",
 			wantLatest: "9.9.9",
@@ -70,7 +69,7 @@ func TestUpstream_LatestToolVersion(t *testing.T) {
 		},
 		{
 			name:       "github source reads the latest release tag",
-			src:        tool.LatestVersion{Format: tool.VersionGitHub, Source: "example/test-repo"},
+			src:        LatestVersion{Format: VersionGitHub, Source: "example/test-repo"},
 			body:       `{"tag_name": "v9.9.9"}`,
 			installed:  "1.2.3",
 			wantLatest: "9.9.9",

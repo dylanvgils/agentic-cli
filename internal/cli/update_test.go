@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
@@ -26,20 +26,20 @@ func Test_runUpdate(t *testing.T) {
 		name  string
 		info  *docker.ImageInfo
 		flags map[string]string
-		want  func(tools.BuildOptions) bool
+		want  func(toolimage.BuildOptions) bool
 	}{
-		{name: "pull flag defaults true", info: built, want: func(o tools.BuildOptions) bool { return o.Pull }},
+		{name: "pull flag defaults true", info: built, want: func(o toolimage.BuildOptions) bool { return o.Pull }},
 		{
 			name:  "pull flag can be disabled",
 			info:  built,
 			flags: map[string]string{"pull": "false"},
-			want:  func(o tools.BuildOptions) bool { return !o.Pull },
+			want:  func(o toolimage.BuildOptions) bool { return !o.Pull },
 		},
 		{
 			name:  "explicit pull is kept after a recent pull",
 			info:  recentlyPulled,
 			flags: map[string]string{"pull": "true"},
-			want:  func(o tools.BuildOptions) bool { return o.Pull },
+			want:  func(o toolimage.BuildOptions) bool { return o.Pull },
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -62,7 +62,7 @@ func Test_runUpdate(t *testing.T) {
 		// Arrange
 		var updateCalled bool
 		stubDocker(t, &dockertest.Fake{
-			BuildToolFn: func(_, _ string, _ tools.BuildOptions) error {
+			BuildToolFn: func(_, _ string, _ toolimage.BuildOptions) error {
 				updateCalled = true
 				return nil
 			},
@@ -100,7 +100,7 @@ func Test_runUpdate(t *testing.T) {
 		logBuf := iostreamstest.StubErr(t)
 		var updated []string
 		stubDocker(t, &dockertest.Fake{
-			BuildToolFn: func(tool, _ string, _ tools.BuildOptions) error {
+			BuildToolFn: func(tool, _ string, _ toolimage.BuildOptions) error {
 				updated = append(updated, tool)
 				return nil
 			},
@@ -130,21 +130,21 @@ func Test_runUpdate(t *testing.T) {
 		rc   string
 		info *docker.ImageInfo
 		flag string
-		want func(tools.BuildOptions) bool
+		want func(toolimage.BuildOptions) bool
 	}{
 		{
 			name: "base-exact overrides rc bases and per-image label recovery",
 			rc:   "[build]\nbases = [\"java\"]\n",
 			info: &docker.ImageInfo{Version: "1.0.0", Base: "go@1.23"},
 			flag: "base-exact",
-			want: func(o tools.BuildOptions) bool { return len(o.BaseOverride) == 0 && o.BaseExact },
+			want: func(o toolimage.BuildOptions) bool { return len(o.BaseOverride) == 0 && o.BaseExact },
 		},
 		{
 			name: "apt-exact overrides rc apt and per-image label recovery",
 			rc:   "[build]\napt_packages = [\"make\"]\n",
 			info: &docker.ImageInfo{Version: "1.0.0", Apt: "cmake"},
 			flag: "apt-exact",
-			want: func(o tools.BuildOptions) bool { return len(o.AptPackages) == 0 && o.AptExact },
+			want: func(o toolimage.BuildOptions) bool { return len(o.AptPackages) == 0 && o.AptExact },
 		},
 	} {
 		t.Run(tc.name+", even when empty", func(t *testing.T) {

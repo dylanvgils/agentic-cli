@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/run"
@@ -43,10 +43,10 @@ func Test_addBuildFlags(t *testing.T) {
 		addBuildFlags(cmd)
 
 		// Assert
-		for _, name := range tools.KnownLayers() {
+		for _, name := range toolimage.KnownLayers() {
 			f := cmd.Flags().Lookup(name)
 			require.NotNil(t, f, "flag --%s not registered", name)
-			assert.Contains(t, f.Usage, tools.DefaultVersions.ForLayer(name), "flag --%s usage should mention its default version", name)
+			assert.Contains(t, f.Usage, toolimage.DefaultLayerVersion(name), "flag --%s usage should mention its default version", name)
 		}
 	})
 }
@@ -188,12 +188,12 @@ func Test_argOrAllExclusive(t *testing.T) {
 func Test_warnSkipInstallChecksum(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
-		flags   tools.BuildFlags
+		flags   toolimage.BuildFlags
 		wantLog string
 	}{
 		{
 			name:    "warns when the checksum is skipped",
-			flags:   tools.BuildFlags{SkipInstallChecksum: true},
+			flags:   toolimage.BuildFlags{SkipInstallChecksum: true},
 			wantLog: "agentic: warning: --skip-install-checksum disables install script integrity verification\n",
 		},
 		{

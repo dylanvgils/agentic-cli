@@ -6,7 +6,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
-	"github.com/dylanvgils/agentic-cli/internal/image/tool"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools/builtin"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
@@ -36,7 +36,7 @@ func storeCustomInstalls(t *testing.T, home string, installs ...agenticrc.Custom
 // builds records the BuildTool calls a dockertest.Fake gets.
 type builds struct {
 	images []string
-	opts   []tools.BuildOptions
+	opts   []toolimage.BuildOptions
 }
 
 // newTestService returns a Service over d and u with a temp data dir.
@@ -48,7 +48,7 @@ func newTestService(t *testing.T, d Docker, u Upstream) *Service {
 // stubBuilds makes d's BuildTool record each build and return err.
 func stubBuilds(d *dockertest.Fake, err error) *builds {
 	b := &builds{}
-	d.BuildToolFn = func(_, image string, opts tools.BuildOptions) error {
+	d.BuildToolFn = func(_, image string, opts toolimage.BuildOptions) error {
 		b.images = append(b.images, image)
 		b.opts = append(b.opts, opts)
 		return err
@@ -75,7 +75,7 @@ func emptyProject() agenticrc.Project {
 }
 
 // builtinRegistry returns a registry of the built-in tools.
-func builtinRegistry() *tool.Registry {
+func builtinRegistry() *tools.Registry {
 	builtinTools := builtin.Tools()
-	return tool.NewRegistry(builtinTools...)
+	return tools.NewRegistry(builtinTools...)
 }
