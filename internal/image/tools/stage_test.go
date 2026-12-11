@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -18,7 +19,7 @@ import (
 
 func Test_buildToolStage(t *testing.T) {
 	// Arrange
-	b := BuildConfig{
+	build := BuildConfig{
 		Install: Install{
 			URL:      "https://example.test/install.sh",
 			Checksum: "test-checksum",
@@ -30,7 +31,7 @@ func Test_buildToolStage(t *testing.T) {
 	}
 
 	// Act
-	result := renderStage(buildToolStage("example", "base", b, ImageInfo{}))
+	result := renderStage(buildToolStage(tool.Tool{Name: "example", Build: build}, "base", ImageInfo{}))
 
 	// Assert - every step, in order
 	rest := result
@@ -104,15 +105,15 @@ func Test_userInstall(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
-			b := BuildConfig{
+			build := BuildConfig{
 				Install:        in,
 				PathDirs:       []string{"/home/example/bin"},
 				VersionCommand: "example --version",
 			}
-			b.Install.AsUser = tc.asUser
+			build.Install.AsUser = tc.asUser
 
 			// Act
-			result := userInstall("example", b)
+			result := userInstall("example", build)
 
 			// Assert
 			assert.Equal(t, tc.want, result)

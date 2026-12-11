@@ -34,7 +34,7 @@ func TestCopilotMounts(t *testing.T) {
 }
 
 func TestCopilotStage(t *testing.T) {
-	result := renderStage(buildToolStage(toolCopilot, "base", copilotBuild(), ImageInfo{}))
+	result := renderStage(buildToolStage(builtinTool(t, toolCopilot), "base", ImageInfo{}))
 
 	t.Run("registers only the marketplaces named in AGENTIC_MARKETPLACES before exec", func(t *testing.T) {
 		// Assert

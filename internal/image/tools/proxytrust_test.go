@@ -109,7 +109,7 @@ func TestToolEntrypoints_trustProxyCA(t *testing.T) {
 		} {
 			t.Run(name+" "+tc.name, func(t *testing.T) {
 				// Act
-				result := renderStage(buildToolStage(name, "base", cfg.Build, ImageInfo{Extras: tc.extras}))
+				result := renderStage(buildToolStage(cfg, "base", ImageInfo{Extras: tc.extras}))
 
 				// Assert
 				java := strings.Index(result, "export JDK_JAVA_OPTIONS=")

@@ -76,7 +76,12 @@ func (s *Service) Resolve(req Request, approver agentichome.SettingsApprover) (P
 // DryRun prints each target's Dockerfile instead of building it; labels go to stderr so stdout stays buildable.
 func (s *Service) DryRun(plan Plan) error {
 	for _, t := range plan.Targets {
-		content, err := tools.GenerateDockerfile(t.Name, plan.Opts)
+		toolConfig, ok := s.tools.Get(t.Name)
+		if !ok {
+			return fmt.Errorf("unknown tool %q", t.Name)
+		}
+
+		content, err := tools.GenerateDockerfile(toolConfig, plan.Opts)
 		if err != nil {
 			return err
 		}
