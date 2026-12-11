@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
@@ -52,8 +53,8 @@ func Test_runBuild(t *testing.T) {
 	t.Run("all flag builds every tool", func(t *testing.T) {
 		// Arrange
 		var built []string
-		stubDocker(t, &dockertest.Fake{BuildToolFn: func(tool, _ string, _ tools.BuildOptions) error {
-			built = append(built, tool)
+		stubDocker(t, &dockertest.Fake{BuildToolFn: func(t tool.Tool, _ string, _ tools.BuildOptions) error {
+			built = append(built, t.Name)
 			return nil
 		}})
 
@@ -70,7 +71,7 @@ func Test_runBuild(t *testing.T) {
 	t.Run("dry run flag prints dockerfile and skips build", func(t *testing.T) {
 		// Arrange
 		var buildCalled bool
-		stubDocker(t, &dockertest.Fake{BuildToolFn: func(_, _ string, _ tools.BuildOptions) error {
+		stubDocker(t, &dockertest.Fake{BuildToolFn: func(_ tool.Tool, _ string, _ tools.BuildOptions) error {
 			buildCalled = true
 			return nil
 		}})

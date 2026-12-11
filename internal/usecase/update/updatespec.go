@@ -11,6 +11,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
@@ -24,12 +25,13 @@ const autoPullInterval = 24 * time.Hour
 type Service struct {
 	docker   Docker
 	upstream Upstream
+	registry *tool.Registry
 	home     string // agentic data dir, for the custom installs store
 }
 
 // Target is one tool image to rebuild, with its resolved build options.
 type Target struct {
-	Name  string
+	Tool  tool.Tool
 	Image string
 	Opts  tools.BuildOptions
 }
@@ -60,10 +62,15 @@ type Request struct {
 	Project      agenticrc.Project
 }
 
-// New returns a Service that talks to Docker through d, looks up the latest tool versions through u and keeps custom
-// installs under home.
-func New(d Docker, u Upstream, home string) *Service {
-	return &Service{docker: d, upstream: u, home: home}
+// New returns a Service that talks to Docker through d, looks up the latest versions of registry's tools through u and
+// keeps custom installs under home.
+func New(d Docker, u Upstream, registry *tool.Registry, home string) *Service {
+	return &Service{
+		docker:   d,
+		upstream: u,
+		registry: registry,
+		home:     home,
+	}
 }
 
 // Resolve returns the plan for req's scope once approver approved changed build settings.
@@ -86,11 +93,11 @@ func (s *Service) Resolve(req Request, approver agentichome.SettingsApprover) (P
 // DryRun prints each target's Dockerfile, with its recovered options, instead of building it.
 func (s *Service) DryRun(plan Plan) error {
 	for _, t := range plan.Targets {
-		content, err := tools.GenerateDockerfile(t.Name, t.Opts)
+		content, err := tools.GenerateDockerfile(t.Tool, t.Opts)
 		if err != nil {
 			return err
 		}
-		sandbox.PrintDryRunText(t.Name+" Dockerfile", content)
+		sandbox.PrintDryRunText(t.Tool.Name+" Dockerfile", content)
 	}
 	return nil
 }
@@ -101,16 +108,17 @@ func (s *Service) Apply(plan Plan) error {
 	cacheBust := docker.NewCacheBust()
 	for _, t := range plan.Targets {
 		t.Opts.CacheBust = cacheBust
-		if err := s.apply(t.Name, t.Image, t.Opts); err != nil {
+		if err := s.apply(t.Tool, t.Image, t.Opts); err != nil {
 			return err
 		}
 
+		name := t.Tool.Name
 		state, err := agentichome.LoadState(s.home)
 		if err == nil {
-			err = state.MarkToolChecked(t.Name, time.Now(), s.home)
+			err = state.MarkToolChecked(name, time.Now(), s.home)
 		}
 		if err != nil {
-			logging.Warnf("could not record update check for %s: %v", t.Name, err)
+			logging.Warnf("could not record update check for %s: %v", name, err)
 		}
 	}
 
@@ -132,8 +140,8 @@ func (s *Service) resolveTargets(req Request, namespace string, opts tools.Build
 	return []Target{target}, nil
 }
 
-// apply rebuilds image for tool, reporting base/apt/version before the build starts.
-func (s *Service) apply(name, image string, opts tools.BuildOptions) error {
+// apply rebuilds image for t, reporting base/apt/version before the build starts.
+func (s *Service) apply(t tool.Tool, image string, opts tools.BuildOptions) error {
 	logging.Step(image)
 	for _, line := range opts.Overrides() {
 		logging.Detail(line)
@@ -146,12 +154,12 @@ func (s *Service) apply(name, image string, opts tools.BuildOptions) error {
 
 	upToDate := false
 	if info != nil {
-		latest, newer, ok := s.upstream.LatestToolVersion(name, info.Version)
+		latest, newer, ok := s.upstream.LatestToolVersion(t, info.Version)
 		reportBeforeUpdate(info.Version, latest, newer, ok)
 		upToDate = ok && !newer
 	}
 
-	return s.rebuild(name, image, info, upToDate, opts)
+	return s.rebuild(t, image, info, upToDate, opts)
 }
 
 func (s *Service) resolveAll(filterTool string, opts tools.BuildOptions, pullExplicit bool) ([]Target, error) {
@@ -167,22 +175,28 @@ func (s *Service) resolveAll(filterTool string, opts tools.BuildOptions, pullExp
 
 	var targets []Target
 	for _, info := range images {
-		if _, ok := tools.Configs[info.Tool]; !ok {
+		t, ok := s.registry.Get(info.Tool)
+		if !ok {
 			continue
 		}
 		recovered := recoverOpts(s.home, info, opts)
 		toolOpts := applyPullThrottle(recovered, info, pullExplicit)
-		targets = append(targets, Target{Name: info.Tool, Image: info.Image, Opts: toolOpts})
+		targets = append(targets, Target{
+			Tool:  t,
+			Image: info.Image,
+			Opts:  toolOpts,
+		})
 	}
 	return targets, nil
 }
 
 // resolveTool returns name's target in namespace, recovering its build options when the image is built.
 func (s *Service) resolveTool(name, namespace string, opts tools.BuildOptions, pullExplicit bool) (Target, error) {
-	image, err := tools.ImageName(name, namespace)
+	image, err := s.registry.ImageName(name, namespace)
 	if err != nil {
 		return Target{}, err
 	}
+	t, _ := s.registry.Get(name)
 
 	info, err := s.docker.InspectImage(image)
 	if err != nil {
@@ -195,11 +209,15 @@ func (s *Service) resolveTool(name, namespace string, opts tools.BuildOptions, p
 	}
 	toolOpts = applyPullThrottle(toolOpts, info, pullExplicit)
 
-	return Target{Name: name, Image: image, Opts: toolOpts}, nil
+	return Target{
+		Tool:  t,
+		Image: image,
+		Opts:  toolOpts,
+	}, nil
 }
 
 // rebuild restamps an up-to-date image, or rebuilds it with base/version/apt recovered from info's labels.
-func (s *Service) rebuild(tool, image string, info *docker.ImageInfo, upToDate bool, opts tools.BuildOptions) error {
+func (s *Service) rebuild(t tool.Tool, image string, info *docker.ImageInfo, upToDate bool, opts tools.BuildOptions) error {
 	opts.VerifyApt = len(opts.AptPackages) > 0
 
 	if info != nil {
@@ -215,7 +233,7 @@ func (s *Service) rebuild(tool, image string, info *docker.ImageInfo, upToDate b
 		return fmt.Errorf("saving custom installs: %w", err)
 	}
 
-	return s.docker.BuildTool(tool, image, opts)
+	return s.docker.BuildTool(t, image, opts)
 }
 
 // recoverRebuildOpts fills opts with the base, versions and apt packages info was built with; it verifies apt only when

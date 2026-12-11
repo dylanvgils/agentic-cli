@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"regexp"
 	"time"
+
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 )
 
 const upstreamFetchTimeout = 5 * time.Second
@@ -16,15 +18,15 @@ type Upstream struct {
 	Transport http.RoundTripper
 }
 
-// LatestToolVersion fetches tool's latest upstream version and compares it against installedLabel; ok is false when the
+// LatestToolVersion fetches t's latest upstream version and compares it against installedLabel; ok is false when the
 // result is inconclusive, not a confirmation of being up to date.
-func (u Upstream) LatestToolVersion(tool, installedLabel string) (latest string, newer bool, ok bool) {
+func (u Upstream) LatestToolVersion(t tool.Tool, installedLabel string) (latest string, newer bool, ok bool) {
 	current := ParseVersion(installedLabel)
 	if current == "" {
 		return "", false, false
 	}
 
-	fetch := Configs[tool].Build.LatestVersion
+	fetch := t.Build.LatestVersion
 	if fetch == nil {
 		return "", false, false
 	}

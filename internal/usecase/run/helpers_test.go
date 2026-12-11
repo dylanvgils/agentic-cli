@@ -13,6 +13,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome/agentichometest"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/marketplace"
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox/microsandboxtest"
@@ -85,7 +86,7 @@ func (f *fakeSidecarImages) Ensure(proxy, dind bool, registry string) error {
 
 // newTestService returns a Service over d and m whose tool updates and sidecar images succeed without doing anything.
 func newTestService(d Docker, m Microsandbox) *Service {
-	return New(d, m, &fakeToolUpdates{}, &fakeSidecarImages{}, &fakeWatchdog{}, &fakeCommandLog{}, nil)
+	return New(d, m, tools.Registry(), &fakeToolUpdates{}, &fakeSidecarImages{}, &fakeWatchdog{}, &fakeCommandLog{}, nil)
 }
 
 // newPlan returns a Plan running c on its runtime's runner from svc, as Resolve would, with the tool's host files set
@@ -104,7 +105,7 @@ func newPlan(t *testing.T, svc *Service, c runConfig) *Plan {
 
 // newUpdatingService returns a Docker-only Service offering tool updates through u.
 func newUpdatingService(d Docker, u ToolUpdates) *Service {
-	return New(d, nil, u, &fakeSidecarImages{}, &fakeWatchdog{}, &fakeCommandLog{}, nil)
+	return New(d, nil, tools.Registry(), u, &fakeSidecarImages{}, &fakeWatchdog{}, &fakeCommandLog{}, nil)
 }
 
 // newTestDockerRunner returns a dockerRunner over d whose sidecar images succeed without doing anything.
@@ -225,7 +226,7 @@ func newResolveRequest(t *testing.T) Request {
 	t.Helper()
 	return Request{
 		Target:  Target{ToolName: "claude", ImageName: "agentic-claude"},
-		Tool:    tools.Configs["claude"],
+		Tool:    builtinTool("claude"),
 		Project: agenticrc.Project{WorkDir: t.TempDir(), Config: &agenticrc.Config{}},
 		Flags:   Flags{ToolHome: t.TempDir()},
 	}
@@ -330,7 +331,7 @@ func newTestRunConfig(t *testing.T) runConfig {
 			ToolName:  "claude",
 			ImageName: "agentic-claude",
 		},
-		Tool: tools.Configs["claude"],
+		Tool: builtinTool("claude"),
 		RC:   &agenticrc.Config{},
 		Homes: homes{
 			Tool:      t.TempDir(),
@@ -344,7 +345,7 @@ func resolvedConfig(t *testing.T, svc *Service, target Target, flags Flags, rc *
 	t.Helper()
 	req := Request{
 		Target: target,
-		Tool:   tools.Configs["claude"],
+		Tool:   builtinTool("claude"),
 		Flags:  flags,
 	}
 	c, err := resolveWith(t, svc, req, rc)
@@ -396,8 +397,14 @@ func parseMounts(t *testing.T, toolHome string, specs ...string) []sandbox.Mount
 func marketplaceRun(toolHome string, rc *agenticrc.Config) runConfig {
 	return runConfig{
 		Target: Target{ToolName: "claude"},
-		Tool:   tools.Configs["claude"],
+		Tool:   builtinTool("claude"),
 		RC:     rc,
 		Homes:  homes{Tool: toolHome},
 	}
+}
+
+// builtinTool returns the built-in tool named name.
+func builtinTool(name string) tool.Tool {
+	t, _ := tools.Registry().Get(name)
+	return t
 }

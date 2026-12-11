@@ -1,7 +1,6 @@
 package tools
 
 import (
-	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -10,6 +9,7 @@ import (
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
 	"github.com/dylanvgils/agentic-cli/internal/image/marketplace"
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -54,16 +54,6 @@ func Test_aptInstallRun_rendersUpdateInstallCleanup(t *testing.T) {
 
 func renderStage(stage df.Stage) string {
 	return df.File{Stages: []df.Stage{stage}}.Render()
-}
-
-// stubLatestVersion replaces tool's Build.LatestVersion fetcher for the duration of the test.
-func stubLatestVersion(t *testing.T, tool string, fn func(*http.Client) (string, error)) {
-	t.Helper()
-	orig := Configs[tool]
-	cfg := orig
-	cfg.Build.LatestVersion = fn
-	Configs[tool] = cfg
-	t.Cleanup(func() { Configs[tool] = orig })
 }
 
 func Test_marketplaceMount(t *testing.T) {
@@ -136,5 +126,19 @@ func resetFiles(t *testing.T, paths ...string) {
 	t.Helper()
 	for _, path := range paths {
 		require.NoError(t, os.RemoveAll(path))
+	}
+}
+
+// testTool returns a tool named name with a minimal install and version check.
+func testTool(name string) tool.Tool {
+	return tool.Tool{
+		Name: name,
+		Build: tool.Build{
+			Install: tool.Install{
+				URL:      "https://example.test/install.sh",
+				Checksum: "test-checksum",
+			},
+			VersionCommand: name + " --version",
+		},
 	}
 }

@@ -6,7 +6,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/network/proxy"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
@@ -19,7 +19,7 @@ func Test_proxyRules(t *testing.T) {
 		{Hosts: []string{"cred.example.test"}, Header: "Authorization", Secret: "/example/token"},
 	}
 	c := runConfig{
-		Tool: tools.ToolConfig{Runtime: tools.RuntimeConfig{AllowedHosts: []string{"api.example.test"}}},
+		Tool: tool.Tool{Runtime: tool.Runtime{AllowedHosts: []string{"api.example.test"}}},
 		RC:   rc,
 	}
 

@@ -10,6 +10,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore"
@@ -132,7 +133,7 @@ type fakeUpstream struct {
 	ok     bool
 }
 
-func (f fakeUpstream) LatestToolVersion(string, string) (string, bool, bool) {
+func (f fakeUpstream) LatestToolVersion(tool.Tool, string) (string, bool, bool) {
 	return f.latest, f.newer, f.ok
 }
 
@@ -198,7 +199,7 @@ func stubBuildTool(t *testing.T, info *docker.ImageInfo) *tools.BuildOptions {
 	t.Helper()
 	var opts tools.BuildOptions
 	stubDocker(t, &dockertest.Fake{
-		BuildToolFn: func(_, _ string, o tools.BuildOptions) error {
+		BuildToolFn: func(_ tool.Tool, _ string, o tools.BuildOptions) error {
 			opts = o
 			return nil
 		},

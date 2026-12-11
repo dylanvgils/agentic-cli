@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
@@ -62,7 +63,7 @@ func Test_runUpdate(t *testing.T) {
 		// Arrange
 		var updateCalled bool
 		stubDocker(t, &dockertest.Fake{
-			BuildToolFn: func(_, _ string, _ tools.BuildOptions) error {
+			BuildToolFn: func(_ tool.Tool, _ string, _ tools.BuildOptions) error {
 				updateCalled = true
 				return nil
 			},
@@ -100,8 +101,8 @@ func Test_runUpdate(t *testing.T) {
 		logBuf := iostreamstest.StubErr(t)
 		var updated []string
 		stubDocker(t, &dockertest.Fake{
-			BuildToolFn: func(tool, _ string, _ tools.BuildOptions) error {
-				updated = append(updated, tool)
+			BuildToolFn: func(t tool.Tool, _ string, _ tools.BuildOptions) error {
+				updated = append(updated, t.Name)
 				return nil
 			},
 			InspectImageFn: dockertest.InspectReturns(&docker.ImageInfo{Version: "1.0.0"}, nil),

@@ -7,7 +7,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/network/credentials"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
@@ -17,7 +17,7 @@ import (
 // Request is an `agentic run` call: what to run, in which project, with which flags.
 type Request struct {
 	Target Target
-	Tool   tools.ToolConfig
+	Tool   tool.Tool
 	// Project is loaded once so the credentials the user approves are the ones the run uses
 	Project agenticrc.Project
 	Flags   Flags
@@ -80,7 +80,7 @@ func (s *Service) Resolve(req Request, prompter Prompter) (*Plan, error) {
 		return nil, err
 	}
 	rc := approved.Config()
-	if req.Target.ImageName, err = imageName(req, rc); err != nil {
+	if req.Target.ImageName, err = s.imageName(req, rc); err != nil {
 		return nil, err
 	}
 	if err := requireSameRuntime(choice, req.Flags, rc); err != nil {
@@ -118,7 +118,7 @@ func (s *Service) preflight(req Request) (runtimeChoice, runner, error) {
 	}
 
 	// Existence check only, so a missing image errors before any prompt
-	image, err := imageName(req, rc)
+	image, err := s.imageName(req, rc)
 	if err != nil {
 		return runtimeChoice{}, nil, err
 	}
@@ -150,16 +150,16 @@ func (s *Service) offerToolUpdate(req Request, approved agentichome.Approved, pr
 		Home:   req.Flags.ToolHome,
 		RC:     approved.Config(),
 		Layers: approved.Layers(),
-		Tool:   req.Target.ToolName,
+		Tool:   req.Tool,
 		Image:  req.Target.ImageName,
 	}
 	return s.toolUpdates.Offer(u, prompter)
 }
 
 // imageName returns req's tool image in the namespace from --namespace or rc.
-func imageName(req Request, rc *agenticrc.Config) (string, error) {
+func (s *Service) imageName(req Request, rc *agenticrc.Config) (string, error) {
 	namespace := precedence.Namespace(req.Flags.Namespace, rc)
-	return tools.ImageName(req.Target.ToolName, namespace)
+	return s.registry.ImageName(req.Target.ToolName, namespace)
 }
 
 // CheckProjectDir refuses a working dir Docker can't bind-mount; run it before reading the dir's config.

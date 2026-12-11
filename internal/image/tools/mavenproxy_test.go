@@ -89,10 +89,10 @@ func Test_mavenSettingsBlock(t *testing.T) {
 }
 
 func TestToolEntrypoints_mavenSettings(t *testing.T) {
-	for _, name := range Names() {
+	for _, name := range []string{"example"} {
 		t.Run(name+" renders the Maven settings before exec on the java extra", func(t *testing.T) {
 			// Act
-			result := renderStage(buildToolStage(name, "base", Configs[name].Build, ImageInfo{Extras: []string{"java"}}))
+			result := renderStage(buildToolStage(testTool(name), "base", ImageInfo{Extras: []string{"java"}}))
 
 			// Assert
 			settings := strings.Index(result, "export MAVEN_ARGS=")
@@ -103,7 +103,7 @@ func TestToolEntrypoints_mavenSettings(t *testing.T) {
 
 		t.Run(name+" leaves Maven out without the java extra", func(t *testing.T) {
 			// Act
-			result := renderStage(buildToolStage(name, "base", Configs[name].Build, ImageInfo{}))
+			result := renderStage(buildToolStage(testTool(name), "base", ImageInfo{}))
 
 			// Assert
 			assert.NotContains(t, result, "MAVEN_ARGS")

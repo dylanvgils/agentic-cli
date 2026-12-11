@@ -6,6 +6,7 @@ import (
 	"io"
 	"slices"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
@@ -22,7 +23,7 @@ type Fake struct {
 
 	CurrentContextFn        func() (string, error)
 	CheckDaemonFn           func() error
-	BuildToolFn             func(string, string, tools.BuildOptions) error
+	BuildToolFn             func(tool.Tool, string, tools.BuildOptions) error
 	RestampImageFn          func(string, docker.ImageInfo)
 	BuildProxyImageFn       func(string, string, string, tools.BuildOptions) error
 	BuildDindImageFn        func(string, tools.BuildOptions) error
@@ -82,11 +83,11 @@ func (f *Fake) CheckDaemon() error {
 	return f.CheckDaemonFn()
 }
 
-func (f *Fake) BuildTool(tool, image string, opts tools.BuildOptions) error {
+func (f *Fake) BuildTool(t tool.Tool, image string, opts tools.BuildOptions) error {
 	if f.BuildToolFn == nil {
 		return nil
 	}
-	return f.BuildToolFn(tool, image, opts)
+	return f.BuildToolFn(t, image, opts)
 }
 
 func (f *Fake) RestampImage(image string, info docker.ImageInfo) {

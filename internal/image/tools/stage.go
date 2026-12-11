@@ -8,6 +8,7 @@ import (
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
 	"github.com/dylanvgils/agentic-cli/internal/image/marketplace"
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -19,15 +20,17 @@ type marketplacesVars struct {
 // entrypointHeader starts each tool's entrypoint script.
 var entrypointHeader = df.Block{Lines: []string{"#!/usr/bin/env bash", "set -euo pipefail"}}
 
-// buildToolStage renders tool's stage FROM prevStage.
-func buildToolStage(tool, prevStage string, b BuildConfig, img ImageInfo) df.Stage {
-	home := "/home/" + tool
+// buildToolStage renders t's stage FROM prevStage.
+func buildToolStage(t tool.Tool, prevStage string, img ImageInfo) df.Stage {
+	name := t.Name
+	b := t.Build
+	home := "/home/" + name
 	return df.NewStage(df.From{Image: prevStage, As: toolStage}).
 		Add(pipefailShell).
-		Add(createContainerUser(tool)...).
+		Add(createContainerUser(name)...).
 		Add(aptInstructions(b.AptPackages)...).
-		Add(toolEntrypoint(tool, b.MarketplacesScript, img)).
-		Add(userInstall(tool, b)...).
+		Add(toolEntrypoint(name, b.MarketplacesScript, img)).
+		Add(userInstall(name, b)...).
 		Add(homeDirsInstructions(home, b.HomeDirs)...).
 		Add(envInstructions(home, b.Env)...).
 		Add(df.Workdir{Path: sandbox.WorkspaceContainerPath}).
@@ -45,11 +48,11 @@ func aptInstructions(pkgs []string) []df.Instruction {
 }
 
 // userInstall installs as AsUser says, then ends as the tool user.
-func userInstall(tool string, b BuildConfig) []df.Instruction {
-	user := df.User{Name: tool}
+func userInstall(name string, b tool.Build) []df.Instruction {
+	user := df.User{Name: name}
 	install := pathInstructions(b.PathDirs)
-	install = append(install, installInstructions(tool, b.Install)...)
-	install = append(install, versionCheckScript(tool, b.VersionCommand))
+	install = append(install, installInstructions(name, b.Install)...)
+	install = append(install, versionCheckScript(name, b.VersionCommand))
 	if b.Install.AsUser {
 		return append([]df.Instruction{user}, install...)
 	}
@@ -66,7 +69,7 @@ func pathInstructions(dirs []string) []df.Instruction {
 }
 
 // envInstructions sets the tool's home, then its own environment.
-func envInstructions(home string, env []Env) []df.Instruction {
+func envInstructions(home string, env []tool.Env) []df.Instruction {
 	instructions := []df.Instruction{
 		df.Env{Key: sandbox.ToolHomeEnv, Value: home},
 	}
@@ -77,15 +80,15 @@ func envInstructions(home string, env []Env) []df.Instruction {
 }
 
 // installInstructions returns the install's ARGs, then its RUN.
-func installInstructions(tool string, in Install) []df.Instruction {
-	args := installArgs(tool, in)
-	run := installScriptRun(tool, in)
+func installInstructions(name string, in tool.Install) []df.Instruction {
+	args := installArgs(name, in)
+	run := installScriptRun(name, in)
 	return append(args, run)
 }
 
 // installArgs declares the checksum and build ARGs.
-func installArgs(tool string, in Install) []df.Instruction {
-	checksumArg := installChecksumArg(tool)
+func installArgs(name string, in tool.Install) []df.Instruction {
+	checksumArg := installChecksumArg(name)
 	args := []df.Instruction{
 		df.Arg{Key: checksumArg, Default: in.Checksum},
 	}
@@ -95,10 +98,10 @@ func installArgs(tool string, in Install) []df.Instruction {
 	return args
 }
 
-// installScriptRun downloads, verifies and runs tool's install script.
-func installScriptRun(tool string, in Install) df.Run {
-	script := "/tmp/" + tool + "_install.sh"
-	checksumArg := installChecksumArg(tool)
+// installScriptRun downloads, verifies and runs name's install script.
+func installScriptRun(name string, in tool.Install) df.Run {
+	script := "/tmp/" + name + "_install.sh"
+	checksumArg := installChecksumArg(name)
 	runArgs := append([]string{"bash", script}, in.Args...)
 	run := strings.Join(runArgs, " ")
 
@@ -108,9 +111,9 @@ func installScriptRun(tool string, in Install) df.Run {
 		}},
 		{Comment: "Verify its checksum", Lines: []string{
 			`if [ "${SKIP_INSTALL_CHECKSUM}" = "true" ]; then`,
-			`echo "warning: skipping ` + tool + ` install script checksum verification (--skip-install-checksum)" >&2;`,
+			`echo "warning: skipping ` + name + ` install script checksum verification (--skip-install-checksum)" >&2;`,
 			`else`,
-			`echo "${` + checksumArg + `}  ` + script + `" | sha256sum -c --quiet - && echo "` + tool + ` install script checksum verified OK";`,
+			`echo "${` + checksumArg + `}  ` + script + `" | sha256sum -c --quiet - && echo "` + name + ` install script checksum verified OK";`,
 			`fi`,
 		}},
 		{Comment: "Run it", Chain: true, Lines: []string{
@@ -119,14 +122,14 @@ func installScriptRun(tool string, in Install) df.Run {
 		}},
 	}
 	blocks = append(blocks, lineBlocks(in.After)...)
-	blocks = append(blocks, df.Block{Comment: "Check " + tool + " is installed", Lines: []string{"command -v " + tool}})
+	blocks = append(blocks, df.Block{Comment: "Check " + name + " is installed", Lines: []string{"command -v " + name}})
 
 	return df.Run{Blocks: blocks}
 }
 
-// installChecksumArg names tool's install checksum ARG.
-func installChecksumArg(tool string) string {
-	return strings.ToUpper(tool) + "_INSTALL_CHECKSUM"
+// installChecksumArg names name's install checksum ARG.
+func installChecksumArg(name string) string {
+	return strings.ToUpper(name) + "_INSTALL_CHECKSUM"
 }
 
 // lineBlocks puts each line in its own block.

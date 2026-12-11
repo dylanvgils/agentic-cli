@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -42,10 +43,10 @@ func TestUpstream_LatestToolVersion(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
-			stubLatestVersion(t, "claude", tc.fetch)
+			example := tool.Tool{Build: tool.Build{LatestVersion: tc.fetch}}
 
 			// Act
-			got, newer, ok := Upstream{}.LatestToolVersion("claude", tc.installed)
+			got, newer, ok := Upstream{}.LatestToolVersion(example, tc.installed)
 
 			// Assert
 			assert.Equal(t, tc.wantLatest, got)
@@ -66,14 +67,15 @@ func TestParseVersion(t *testing.T) {
 		// Arrange
 		transport := http.DefaultTransport
 		var got http.RoundTripper
-		stubLatestVersion(t, "claude", func(client *http.Client) (string, error) {
+		fetch := func(client *http.Client) (string, error) {
 			got = client.Transport
 			return "1.2.3", nil
-		})
+		}
+		example := tool.Tool{Build: tool.Build{LatestVersion: fetch}}
 		upstream := Upstream{Transport: transport}
 
 		// Act
-		_, _, ok := upstream.LatestToolVersion("claude", "1.2.3")
+		_, _, ok := upstream.LatestToolVersion(example, "1.2.3")
 
 		// Assert
 		assert.True(t, ok)

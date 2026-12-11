@@ -49,7 +49,7 @@ func (u toolUpdates) Offer(req run.ToolUpdate, prompter run.Prompter) error {
 		Layers: req.Layers,
 		Config: req.RC,
 	}
-	return update.New(u.docker, u.upstream, req.Home).Offer(req.Tool, req.Image, project, prompter)
+	return update.New(u.docker, u.upstream, toolRegistry, req.Home).Offer(req.Tool, req.Image, project, prompter)
 }
 
 func init() {
@@ -109,6 +109,7 @@ func newRunServiceFor(d dockerAPI) *run.Service {
 	return run.New(
 		d,
 		msbClient,
+		toolRegistry,
 		toolUpdates{docker: d, upstream: upstreamClient},
 		sidecar.New(d),
 		watchdogs.For(d.Context()),

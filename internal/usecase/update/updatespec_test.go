@@ -8,6 +8,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome/agentichometest"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
@@ -23,7 +24,7 @@ func TestService_DryRun(t *testing.T) {
 		built := stubBuilds(d, nil)
 		errOut := iostreamstest.StubErr(t)
 		plan := Plan{Targets: []Target{
-			{Name: "claude", Image: "agentic-claude", Opts: tools.BuildOptions{BaseOverride: []string{tools.LayerJava}}},
+			{Tool: tool.Tool{Name: "claude"}, Image: "agentic-claude", Opts: tools.BuildOptions{BaseOverride: []string{tools.LayerJava}}},
 		}}
 
 		// Act
@@ -35,17 +36,6 @@ func TestService_DryRun(t *testing.T) {
 		assert.Contains(t, out, "temurin")
 		assert.Equal(t, "agentic: claude Dockerfile:\n\n", errOut.String())
 		assert.Empty(t, built.images)
-	})
-
-	t.Run("unknown tool returns an error", func(t *testing.T) {
-		// Arrange
-		plan := Plan{Targets: []Target{{Name: "nonexistent", Image: "agentic-nonexistent"}}}
-
-		// Act
-		err := newTestService(t, &dockertest.Fake{}, &fakeUpstream{}).DryRun(plan)
-
-		// Assert
-		assert.ErrorContains(t, err, "unknown tool")
 	})
 }
 
@@ -88,7 +78,7 @@ func TestService_Resolve(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		require.Len(t, plan.Targets, 1)
-		assert.Equal(t, "claude", plan.Targets[0].Name)
+		assert.Equal(t, "claude", plan.Targets[0].Tool.Name)
 		assert.Equal(t, "example-claude", plan.Targets[0].Image)
 	})
 
@@ -143,7 +133,7 @@ func Test_resolveTool(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		assert.Equal(t, Target{Name: "claude", Image: "agentic-claude"}, target)
+		assert.Equal(t, Target{Tool: tool.Tool{Name: "claude"}, Image: "agentic-claude"}, target)
 	})
 
 	t.Run("built tool recovers its build options and throttles a recent pull", func(t *testing.T) {
@@ -227,7 +217,7 @@ func Test_resolveAll(t *testing.T) {
 		}
 
 		// Act
-		targets, err := New(d, &fakeUpstream{}, home).resolveAll("", opts, true)
+		targets, err := New(d, &fakeUpstream{}, testRegistry(), home).resolveAll("", opts, true)
 
 		// Assert - the cwd config's golangci-lint isn't added to either image
 		require.NoError(t, err)
@@ -254,8 +244,8 @@ func Test_resolveAll(t *testing.T) {
 
 func TestService_Apply(t *testing.T) {
 	plan := Plan{Targets: []Target{
-		{Name: "claude", Image: "agentic-claude"},
-		{Name: "claude", Image: "work-claude"},
+		{Tool: tool.Tool{Name: "claude"}, Image: "agentic-claude"},
+		{Tool: tool.Tool{Name: "claude"}, Image: "work-claude"},
 	}}
 
 	t.Run("every target builds with one cache bust, then prunes and records the check", func(t *testing.T) {
@@ -267,7 +257,7 @@ func TestService_Apply(t *testing.T) {
 
 		// Act
 		var err error
-		iostreamstest.CaptureErr(t, func() { err = New(d, &fakeUpstream{}, home).Apply(plan) })
+		iostreamstest.CaptureErr(t, func() { err = New(d, &fakeUpstream{}, testRegistry(), home).Apply(plan) })
 
 		// Assert - one value lets Docker reuse the tool stage for the second namespace
 		require.NoError(t, err)
@@ -289,7 +279,7 @@ func TestService_Apply(t *testing.T) {
 
 		// Act
 		var err error
-		iostreamstest.CaptureErr(t, func() { err = New(d, &fakeUpstream{}, home).Apply(plan) })
+		iostreamstest.CaptureErr(t, func() { err = New(d, &fakeUpstream{}, testRegistry(), home).Apply(plan) })
 
 		// Assert
 		require.ErrorContains(t, err, "build failed")
@@ -345,7 +335,7 @@ func Test_Service_apply(t *testing.T) {
 
 			// Act
 			var err error
-			out := iostreamstest.CaptureErr(t, func() { err = svc.apply("claude", "agentic-claude", tc.opts) })
+			out := iostreamstest.CaptureErr(t, func() { err = svc.apply(tool.Tool{Name: "claude"}, "agentic-claude", tc.opts) })
 
 			// Assert
 			require.NoError(t, err)
@@ -393,7 +383,7 @@ func Test_Service_apply(t *testing.T) {
 			// Act
 			var err error
 			iostreamstest.CaptureErr(t, func() {
-				err = newTestService(t, d, &tc.upstream).apply("claude", "agentic-claude", tools.BuildOptions{})
+				err = newTestService(t, d, &tc.upstream).apply(tool.Tool{Name: "claude"}, "agentic-claude", tools.BuildOptions{})
 			})
 
 			// Assert
@@ -412,7 +402,7 @@ func Test_Service_apply(t *testing.T) {
 		// Act
 		var err error
 		iostreamstest.CaptureErr(t, func() {
-			err = newTestService(t, d, &fakeUpstream{}).apply("claude", "agentic-claude", tools.BuildOptions{})
+			err = newTestService(t, d, &fakeUpstream{}).apply(tool.Tool{Name: "claude"}, "agentic-claude", tools.BuildOptions{})
 		})
 
 		// Assert
@@ -441,7 +431,7 @@ func Test_Service_applyRecovered(t *testing.T) {
 		// Act
 		var err error
 		iostreamstest.CaptureErr(t, func() {
-			err = New(d, &fakeUpstream{}, home).applyRecovered("claude", "agentic-claude", project, &agentichometest.Approver{})
+			err = New(d, &fakeUpstream{}, testRegistry(), home).applyRecovered(tool.Tool{Name: "claude"}, "agentic-claude", project, &agentichometest.Approver{})
 		})
 
 		// Assert
@@ -461,7 +451,7 @@ func Test_Service_applyRecovered(t *testing.T) {
 		// Act
 		var err error
 		iostreamstest.CaptureErr(t, func() {
-			err = svc.applyRecovered("claude", "agentic-claude", project, &agentichometest.Approver{})
+			err = svc.applyRecovered(tool.Tool{Name: "claude"}, "agentic-claude", project, &agentichometest.Approver{})
 		})
 
 		// Assert
@@ -479,7 +469,7 @@ func Test_Service_applyRecovered(t *testing.T) {
 		// Act
 		var err error
 		iostreamstest.CaptureErr(t, func() {
-			err = svc.applyRecovered("claude", "agentic-claude", project, &agentichometest.Approver{})
+			err = svc.applyRecovered(tool.Tool{Name: "claude"}, "agentic-claude", project, &agentichometest.Approver{})
 		})
 
 		// Assert
@@ -495,7 +485,7 @@ func Test_Service_applyRecovered(t *testing.T) {
 		svc := newTestService(t, d, &fakeUpstream{})
 
 		// Act
-		err := svc.applyRecovered("claude", "agentic-claude", refused, agentichometest.Refusing())
+		err := svc.applyRecovered(tool.Tool{Name: "claude"}, "agentic-claude", refused, agentichometest.Refusing())
 
 		// Assert
 		require.EqualError(t, err, "settings not approved")
@@ -508,11 +498,11 @@ func Test_rebuild(t *testing.T) {
 		// Arrange
 		home := t.TempDir()
 		installs := []agenticrc.CustomInstall{{Name: "helm", Run: []string{"echo helm"}}}
-		svc := New(&dockertest.Fake{}, &fakeUpstream{}, home)
+		svc := New(&dockertest.Fake{}, &fakeUpstream{}, testRegistry(), home)
 		opts := tools.BuildOptions{CustomInstalls: installs}
 
 		// Act
-		err := svc.rebuild("claude", "agentic-claude", nil, false, opts)
+		err := svc.rebuild(tool.Tool{Name: "claude"}, "agentic-claude", nil, false, opts)
 
 		// Assert
 		require.NoError(t, err)
@@ -532,7 +522,7 @@ func Test_rebuild(t *testing.T) {
 		}
 
 		// Act
-		err := newTestService(t, d, &fakeUpstream{}).rebuild("claude", "agentic-claude", info, false, tools.BuildOptions{})
+		err := newTestService(t, d, &fakeUpstream{}).rebuild(tool.Tool{Name: "claude"}, "agentic-claude", info, false, tools.BuildOptions{})
 
 		// Assert
 		require.NoError(t, err)
@@ -568,7 +558,7 @@ func Test_rebuild(t *testing.T) {
 			built := stubBuilds(d, nil)
 
 			// Act
-			err := newTestService(t, d, &fakeUpstream{}).rebuild("claude", "agentic-claude", tc.info, false, tools.BuildOptions{
+			err := newTestService(t, d, &fakeUpstream{}).rebuild(tool.Tool{Name: "claude"}, "agentic-claude", tc.info, false, tools.BuildOptions{
 				AptPackages: tc.userApt,
 			})
 
@@ -587,7 +577,7 @@ func Test_rebuild(t *testing.T) {
 		info := &docker.ImageInfo{Version: "1.2.3", Apt: "make,gcc"}
 
 		// Act
-		err := newTestService(t, d, &fakeUpstream{}).rebuild("claude", "agentic-claude", info, true, tools.BuildOptions{})
+		err := newTestService(t, d, &fakeUpstream{}).rebuild(tool.Tool{Name: "claude"}, "agentic-claude", info, true, tools.BuildOptions{})
 
 		// Assert
 		require.NoError(t, err)
@@ -629,7 +619,7 @@ func Test_rebuild(t *testing.T) {
 			built := stubBuilds(d, nil)
 
 			// Act
-			err := newTestService(t, d, &fakeUpstream{}).rebuild("claude", "agentic-claude", tc.info, tc.upToDate, tc.opts)
+			err := newTestService(t, d, &fakeUpstream{}).rebuild(tool.Tool{Name: "claude"}, "agentic-claude", tc.info, tc.upToDate, tc.opts)
 
 			// Assert
 			require.NoError(t, err)

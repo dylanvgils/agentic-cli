@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
@@ -143,14 +144,14 @@ func Test_toolUpdates_Offer(t *testing.T) {
 		InspectImageFn: func(name string) (*docker.ImageInfo, error) {
 			return &docker.ImageInfo{Image: name, Version: "1.0.0"}, nil
 		},
-		BuildToolFn: func(tool, image string, _ tools.BuildOptions) error {
-			built = []string{tool, image}
+		BuildToolFn: func(t tool.Tool, image string, _ tools.BuildOptions) error {
+			built = []string{t.Name, image}
 			return nil
 		},
 	})
 	stubUpstream(t, "2.0.0", true, true)
 	u := toolUpdates{docker: dockerClient, upstream: upstreamClient}
-	req := run.ToolUpdate{Home: t.TempDir(), RC: &agenticrc.Config{}, Tool: "claude", Image: "agentic-claude"}
+	req := run.ToolUpdate{Home: t.TempDir(), RC: &agenticrc.Config{}, Tool: tool.Tool{Name: "claude"}, Image: "agentic-claude"}
 
 	// Act
 	err := u.Offer(req, acceptingPrompter{})

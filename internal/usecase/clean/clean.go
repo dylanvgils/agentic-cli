@@ -3,6 +3,7 @@ package clean
 
 import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
@@ -11,6 +12,7 @@ import (
 // Service removes agentic-owned images from every runtime and shared Docker resources.
 type Service struct {
 	docker   Docker
+	registry *tool.Registry
 	runtimes []ImageCleaner // other runtimes holding copies of the tool images, cleaned best-effort
 	home     string         // agentic data dir, for the custom installs store and sidecar state
 }
@@ -36,8 +38,13 @@ type Scope struct {
 }
 
 // New returns a Service that cleans agentic state under home, and tool images from Docker and the other runtimes.
-func New(home string, d Docker, runtimes ...ImageCleaner) *Service {
-	return &Service{docker: d, runtimes: runtimes, home: home}
+func New(home string, d Docker, registry *tool.Registry, runtimes ...ImageCleaner) *Service {
+	return &Service{
+		docker:   d,
+		registry: registry,
+		runtimes: runtimes,
+		home:     home,
+	}
 }
 
 // Resolve returns the plan for scope; a bare All also removes the shared resources.
@@ -47,7 +54,7 @@ func (s *Service) Resolve(scope Scope) (Plan, error) {
 		return Plan{Targets: targets, SharedResources: scope.Tool == ""}, err
 	}
 
-	image, err := tools.ImageName(scope.Tool, scope.Namespace)
+	image, err := s.registry.ImageName(scope.Tool, scope.Namespace)
 	if err != nil {
 		return Plan{}, err
 	}
@@ -184,7 +191,7 @@ func (s *Service) resolveAll(filterTool string) ([]Target, error) {
 
 	var targets []Target
 	for _, info := range images {
-		if _, ok := tools.Configs[info.Tool]; !ok {
+		if _, ok := s.registry.Get(info.Tool); !ok {
 			continue
 		}
 		targets = append(targets, Target{Label: info.Namespace + "/" + info.Tool, Image: info.Image})
