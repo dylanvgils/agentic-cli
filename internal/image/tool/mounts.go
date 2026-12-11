@@ -7,14 +7,13 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
-// StateMount mounts tool's state entry sub under $TOOL_HOME/tools/<tool> at containerPath; an empty sub mounts the
-// whole tool dir.
+// StateMount mounts sub of tool's state dir at containerPath; an empty sub mounts the whole dir.
 func StateMount(tool, sub, containerPath string) string {
 	hostPath := path.Join(toolHomeVar, ToolsDirName, tool, sub)
 	return sandbox.VolumeMount(hostPath, containerPath)
 }
 
-// MarketplaceMount mounts a synced marketplace clone read-only under $CONTAINER_HOME/marketplaces, outside any tool's own state tree.
+// MarketplaceMount mounts a synced marketplace clone read-only under $CONTAINER_HOME/marketplaces.
 func MarketplaceMount(name, url string) string {
 	cloneDir := marketplace.CloneDirName(url)
 	hostPath := path.Join(toolHomeVar, marketplace.MarketplacesDirName, cloneDir)

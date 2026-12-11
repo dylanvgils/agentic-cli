@@ -16,13 +16,13 @@ const (
 	// name is Copilot CLI's command.
 	name = "copilot"
 
-	// releaseRepo is the GitHub repo the install script (gh.io/copilot-install) pulls releases from.
+	// releaseRepo is the repo gh.io/copilot-install pulls releases from.
 	releaseRepo = "github/copilot-cli"
 
-	// instructionsContainerPath is the container-side mount target for a per-run instructions snapshot.
+	// instructionsContainerPath is where a run mounts its instructions.
 	instructionsContainerPath = "$CONTAINER_HOME/.copilot/copilot-instructions.md"
 
-	// instructionsFile is Copilot CLI's global instructions file (~/.copilot/copilot-instructions.md), relative to the tools dir.
+	// instructionsFile is ~/.copilot/copilot-instructions.md, relative to the tools dir.
 	instructionsFile = "copilot/copilot-instructions.md"
 )
 
@@ -88,7 +88,7 @@ func mounts() []string {
 	}
 }
 
-// latestVersion fetches the latest GitHub Copilot CLI version available upstream.
+// latestVersion fetches Copilot CLI's latest version.
 func latestVersion(client *http.Client) (string, error) {
 	return github.LatestTag(client, releaseRepo)
 }

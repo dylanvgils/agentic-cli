@@ -17,13 +17,13 @@ const (
 	// name is Claude Code's command.
 	name = "claude"
 
-	// latestVersionURL is the URL claude.ai/install.sh resolves before picking a binary, matching what the install fetches.
+	// latestVersionURL is the release claude.ai/install.sh installs.
 	latestVersionURL = "https://downloads.claude.ai/claude-code-releases/latest"
 
-	// instructionsContainerPath is the container-side mount target for a per-run instructions snapshot.
+	// instructionsContainerPath is where a run mounts its instructions.
 	instructionsContainerPath = "$CONTAINER_HOME/.claude/CLAUDE.md"
 
-	// instructionsFile is Claude Code's global CLAUDE.md (~/.claude/CLAUDE.md), relative to the tools dir.
+	// instructionsFile is ~/.claude/CLAUDE.md, relative to the tools dir.
 	instructionsFile = "claude/data/CLAUDE.md"
 )
 
@@ -92,7 +92,7 @@ func mounts() []string {
 	}
 }
 
-// latestVersion fetches the latest Claude Code version available upstream.
+// latestVersion fetches Claude Code's latest version.
 func latestVersion(client *http.Client) (string, error) {
 	return version.FetchText(client, latestVersionURL)
 }

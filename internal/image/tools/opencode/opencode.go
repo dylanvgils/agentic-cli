@@ -16,13 +16,13 @@ const (
 	// name is OpenCode's command.
 	name = "opencode"
 
-	// latestVersionURL is the endpoint opencode.ai/v2/install resolves the latest version from.
+	// latestVersionURL is where opencode.ai/v2/install finds the latest version.
 	latestVersionURL = "https://opencode.ai/update/api/latest/cli/npm"
 
-	// instructionsContainerPath is the container-side mount target for a per-run instructions snapshot.
+	// instructionsContainerPath is where a run mounts its instructions.
 	instructionsContainerPath = "$CONTAINER_HOME/.config/opencode/AGENTS.md"
 
-	// instructionsFile is OpenCode's global AGENTS.md (~/.config/opencode/AGENTS.md), relative to the tools dir.
+	// instructionsFile is ~/.config/opencode/AGENTS.md, relative to the tools dir.
 	instructionsFile = "opencode/config/AGENTS.md"
 )
 
@@ -60,7 +60,7 @@ func build(installChecksum string) tool.Build {
 	}
 }
 
-// allowedHosts is the baseline allowlist; OpenCode is multi-provider, so users add their model-provider hosts via allowed_hosts.
+// allowedHosts is the baseline allowlist; users add their model providers via allowed_hosts.
 func allowedHosts() []string {
 	return []string{
 		"opencode.ai", // OpenCode auth, update checks and docs
@@ -104,7 +104,7 @@ func mounts() []string {
 	}
 }
 
-// latestVersion fetches the latest OpenCode version available upstream.
+// latestVersion fetches OpenCode's latest version.
 func latestVersion(client *http.Client) (string, error) {
 	return version.FetchJSON(client, latestVersionURL)
 }

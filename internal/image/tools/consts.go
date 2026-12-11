@@ -41,7 +41,7 @@ const (
 
 // Tool image layout.
 const (
-	// ToolsDirName is the subdirectory under $TOOL_HOME where each tool's persistent state lives.
+	// ToolsDirName is the dir under $TOOL_HOME holding each tool's state.
 	ToolsDirName = tool.ToolsDirName
 
 	// globalImagePrefix starts each global (not namespaced) helper image's name.

@@ -1,9 +1,9 @@
 package tool
 
 const (
-	// ToolsDirName is the subdirectory under $TOOL_HOME where each tool's persistent state lives.
+	// ToolsDirName is the dir under $TOOL_HOME holding each tool's state.
 	ToolsDirName = "tools"
 
-	// toolHomeVar is the host-side mount placeholder for the agentic data directory.
+	// toolHomeVar is the host-side placeholder for the agentic data dir.
 	toolHomeVar = "$TOOL_HOME"
 )

@@ -19,13 +19,13 @@ const (
 	// managedDir holds Pi's managed install, outside the ~/.pi/agent mount.
 	managedDir = "/opt/pi"
 
-	// latestVersionURL is the release metadata pi.dev/install.sh resolves for its managed install.
+	// latestVersionURL is the release metadata pi.dev/install.sh reads.
 	latestVersionURL = "https://pi.dev/api/installer/releases/latest"
 
-	// instructionsContainerPath is the container-side mount target for a per-run instructions snapshot.
+	// instructionsContainerPath is where a run mounts its instructions.
 	instructionsContainerPath = "$CONTAINER_HOME/.pi/agent/AGENTS.md"
 
-	// instructionsFile is Pi's global AGENTS.md (~/.pi/agent/AGENTS.md), relative to the tools dir.
+	// instructionsFile is ~/.pi/agent/AGENTS.md, relative to the tools dir.
 	instructionsFile = "pi/agent/AGENTS.md"
 )
 
@@ -83,7 +83,7 @@ func credentialPresets() []string {
 	}
 }
 
-// aptPackages are the search tools Pi's grep and find use; Debian names fd's binary fdfind, which Pi also finds.
+// aptPackages are the search tools Pi uses; Pi also finds Debian's fdfind.
 func aptPackages() []string {
 	return []string{
 		"ripgrep",
@@ -105,7 +105,7 @@ func mounts() []string {
 	}
 }
 
-// latestVersion fetches the latest Pi version available upstream.
+// latestVersion fetches Pi's latest version.
 func latestVersion(client *http.Client) (string, error) {
 	return version.FetchJSON(client, latestVersionURL)
 }
