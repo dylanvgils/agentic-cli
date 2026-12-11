@@ -104,6 +104,10 @@ func (s *Service) Resolve(req Request, prompter Prompter) (*Plan, error) {
 // preflight checks what req's runtime, ports, credentials and image allow, before any prompt; it returns the checked
 // runtime choice and its runner.
 func (s *Service) preflight(req Request) (runtimeChoice, runner, error) {
+	if err := checkAllowedTool(req); err != nil {
+		return runtimeChoice{}, nil, err
+	}
+
 	rc := req.Project.Config
 	choice := chooseRuntime(req.Flags, rc)
 	r, err := s.checkRuntime(req, choice)
@@ -126,6 +130,15 @@ func (s *Service) preflight(req Request) (runtimeChoice, runner, error) {
 		return runtimeChoice{}, nil, err
 	}
 	return choice, r, nil
+}
+
+// checkAllowedTool refuses a tool agentic.json or the project disallows.
+func checkAllowedTool(req Request) error {
+	tool := req.Target.ToolName
+	if err := agentichome.CheckTool(req.Flags.ToolHome, tool); err != nil {
+		return err
+	}
+	return req.Project.CheckTool(tool)
 }
 
 // checkTool offers a due tool update, unless it's a dry run, and creates the tool's host files.

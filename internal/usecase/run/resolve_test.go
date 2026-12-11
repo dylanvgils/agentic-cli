@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome/agentichometest"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
@@ -95,6 +96,27 @@ func TestService_Resolve(t *testing.T) {
 			},
 			docker:  &dockertest.Fake{InspectImageFn: built},
 			wantErr: "needs env, as the tool must send the placeholder",
+		},
+		{
+			name: "a tool off agentic.json's allowed_tools stops before any prompt",
+			request: func(t *testing.T) Request {
+				req := newResolveRequest(t)
+				path := agentichome.ConfigFile(req.Flags.ToolHome)
+				require.NoError(t, os.WriteFile(path, []byte(`{"allowed_tools": ["copilot"]}`), 0o600))
+				return req
+			},
+			docker:  &dockertest.Fake{InspectImageFn: built},
+			wantErr: "claude is not allowed on this machine",
+		},
+		{
+			name: "a tool off run.allowed_tools stops before any prompt",
+			request: func(t *testing.T) Request {
+				req := newResolveRequest(t)
+				req.Project.Config.Run.AllowedTools = []string{"codex"}
+				return req
+			},
+			docker:  &dockertest.Fake{InspectImageFn: built},
+			wantErr: "claude is not allowed here",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

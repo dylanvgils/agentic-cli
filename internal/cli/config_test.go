@@ -37,15 +37,21 @@ func Test_printGlobalConfig(t *testing.T) {
 			want: "Global (" + configFile + ")\n" +
 				"  registry: (not set)\n" +
 				"  docker_context: (not set)\n" +
+				"  allowed_tools: all tools\n" +
 				"  trusted_dirs: (none)  [" + stateFile + "]\n",
 		},
 		{
-			name:  "every setting set",
-			cfg:   &agentichome.Config{Registry: "myregistry.example.com", DockerContext: "prod"},
+			name: "every setting set",
+			cfg: &agentichome.Config{
+				Registry:      "myregistry.example.com",
+				DockerContext: "prod",
+				AllowedTools:  []string{"claude", "copilot"},
+			},
 			state: &agentichome.State{TrustedDirs: []string{"/home/user/projects", "/home/user/work"}},
 			want: "Global (" + configFile + ")\n" +
 				"  registry: myregistry.example.com\n" +
 				"  docker_context: prod\n" +
+				"  allowed_tools: claude, copilot\n" +
 				"  trusted_dirs:  [" + stateFile + "]\n" +
 				"    - /home/user/projects\n" +
 				"    - /home/user/work\n",
@@ -109,6 +115,7 @@ func Test_printProjectConfig(t *testing.T) {
     env: (none)
     ports: (none)
     args: (none)
+    allowed_tools: all tools  (default)
     runtime: docker  (default)
     check_updates: true  (default)
 
@@ -351,6 +358,35 @@ func Test_listField(t *testing.T) {
 		{value: "a:/a", source: "/home/.agenticrc.toml"},
 		{value: "b:/b", source: "/project/.agenticrc.toml"},
 	}}, f)
+}
+
+func Test_allowedTools(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		tools []string
+		want  string
+	}{
+		{
+			name: "unset allows all tools",
+			want: "all tools",
+		},
+		{
+			name: "joins the tools",
+			tools: []string{
+				"claude",
+				"codex",
+			},
+			want: "claude, codex",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			got := allowedTools(tc.tools)
+
+			// Assert
+			assert.Equal(t, tc.want, got)
+		})
+	}
 }
 
 func Test_writeSection(t *testing.T) {

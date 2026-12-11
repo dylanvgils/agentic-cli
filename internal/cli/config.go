@@ -107,6 +107,7 @@ func printGlobalConfig(home string, cfg *agentichome.Config, state *agentichome.
 	fmt.Fprintf(&b, "Global (%s)\n", agentichome.ConfigFile(home))
 	fmt.Fprintf(&b, "  registry: %s\n", cmp.Or(cfg.Registry, "(not set)"))
 	fmt.Fprintf(&b, "  docker_context: %s\n", cmp.Or(cfg.DockerContext, "(not set)"))
+	fmt.Fprintf(&b, "  allowed_tools: %s\n", allowedTools(cfg.AllowedTools))
 
 	stateFile := agentichome.StateFile(home)
 	if len(state.TrustedDirs) == 0 {
@@ -190,6 +191,7 @@ func runSection(layers []agenticrc.Layer, rc *agenticrc.Config, limits sandbox.R
 		listField(layers, "env", envKeys),
 		listField(layers, "ports", rcPorts),
 		listField(layers, "args", toolArgs),
+		scalarField(layers, "allowed_tools", rcAllowedTools, allowedTools(rc.Run.AllowedTools)),
 		scalarField(layers, "runtime", rcRuntime, string(runtime)),
 		boolField(layers, "check_updates", rcCheckUpdates, checkUpdates),
 	)
@@ -388,6 +390,12 @@ func marketplaceNames(rc *agenticrc.Config) []string {
 	return names
 }
 
+// allowedTools returns tools as one line, or "all tools" when unset.
+func allowedTools(tools []string) string {
+	joined := strings.Join(tools, ", ")
+	return cmp.Or(joined, "all tools")
+}
+
 // customInstructions summarizes rc's custom instructions by line count, since the text can be long.
 func customInstructions(rc *agenticrc.Config) []string {
 	custom := strings.TrimSpace(rc.Run.Instructions.Custom)
@@ -422,6 +430,9 @@ func rcMounts(rc *agenticrc.Config) []string { return rc.Run.Mounts }
 
 // rcPorts returns rc's [run] ports.
 func rcPorts(rc *agenticrc.Config) []string { return rc.Run.Ports }
+
+// rcAllowedTools returns rc's [run] allowed_tools as one line.
+func rcAllowedTools(rc *agenticrc.Config) string { return strings.Join(rc.Run.AllowedTools, ", ") }
 
 // rcRuntime returns rc's [run] runtime.
 func rcRuntime(rc *agenticrc.Config) string { return rc.Run.Runtime }

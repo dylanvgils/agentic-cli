@@ -225,6 +225,8 @@ func Test_mergeConfigs_everyKey(t *testing.T) {
 		// Arrange
 		outer := agenticrctest.Filled[Config]("outer")
 		inner := agenticrctest.Filled[Config]("inner")
+		// Intersects, so share a value
+		inner.Run.AllowedTools = outer.Run.AllowedTools
 
 		// Act
 		result := mergeConfigs([]*Config{&inner, &outer})
@@ -233,6 +235,8 @@ func Test_mergeConfigs_everyKey(t *testing.T) {
 		for key, v := range agenticrctest.Leaves(result) {
 			switch key {
 			case notMerged:
+			case "run.allowed_tools":
+				assert.Equal(t, ToolList{"outer"}, v.Interface(), "%s keeps the tools both layers allow", key)
 			case "run.instructions.custom":
 				assert.Equal(t, "outer\n\ninner", v.String(), "%s joins both layers' text", key)
 			default:
@@ -240,6 +244,71 @@ func Test_mergeConfigs_everyKey(t *testing.T) {
 			}
 		}
 	})
+}
+
+func Test_merge_allowedTools(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		outer   ToolList
+		middle  ToolList
+		inner   ToolList
+		want    ToolList
+		wantErr string
+	}{
+		{
+			name: "unset allows every tool",
+		},
+		{
+			name:  "outer list applies to the subtree",
+			outer: []string{"claude", "codex"},
+			want:  []string{"claude", "codex"},
+		},
+		{
+			name:  "inner list narrows the outer one",
+			outer: []string{"claude", "codex"},
+			inner: []string{"codex"},
+			want:  []string{"codex"},
+		},
+		{
+			name:  "inner list can't widen the outer one",
+			outer: []string{"codex"},
+			inner: []string{"claude", "codex"},
+			want:  []string{"codex"},
+		},
+		{
+			name:    "no tool in common returns an error naming the files",
+			outer:   []string{"claude"},
+			inner:   []string{"codex"},
+			wantErr: "run.allowed_tools in /outer and /inner: the files allow no tool in common",
+		},
+		{
+			name:    "a later layer can't refill a list that ran empty",
+			outer:   []string{"claude"},
+			middle:  []string{"codex"},
+			inner:   []string{"codex"},
+			wantErr: "run.allowed_tools in /outer and /middle and /inner: the files allow no tool in common",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			layers := []Layer{
+				{Path: "/outer", Config: &Config{Run: Run{AllowedTools: tc.outer}}},
+				{Path: "/middle", Config: &Config{Run: Run{AllowedTools: tc.middle}}},
+				{Path: "/inner", Config: &Config{Run: Run{AllowedTools: tc.inner}}},
+			}
+
+			// Act
+			rc, err := merge(layers)
+
+			// Assert
+			if tc.wantErr != "" {
+				require.EqualError(t, err, tc.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, rc.Run.AllowedTools)
+		})
+	}
 }
 
 func Test_mergeLimits(t *testing.T) {
