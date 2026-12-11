@@ -1,18 +1,11 @@
 package tools
 
 import (
-	"path"
-
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
-	"github.com/dylanvgils/agentic-cli/internal/image/marketplace"
-	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
 // pipefailShell makes RUN fail when any command in a pipeline fails.
 var pipefailShell = df.Shell{Cmd: []string{"/bin/bash", "-o", "pipefail", "-c"}}
-
-// tmpEphemeralDir is the /tmp every tool writes to.
-var tmpEphemeralDir = sandbox.EphemeralDir{Path: "/tmp", Size: "1g"}
 
 // aptInstallRun builds a standard apt update → install --no-install-recommends → cleanup Run block.
 func aptInstallRun(pkgs []string) df.Run {
@@ -42,19 +35,4 @@ func versionCheckScript(tool, command string) df.Heredoc {
 		Dest:  "/usr/local/bin/" + VersionScript(tool),
 		Lines: []string{"#!/bin/sh", command},
 	}
-}
-
-// toolStateMount mounts tool's state entry sub under $TOOL_HOME/tools/<tool> at containerPath; an empty sub mounts the
-// whole tool dir.
-func toolStateMount(tool, sub, containerPath string) string {
-	hostPath := path.Join(toolHomeVar, ToolsDirName, tool, sub)
-	return sandbox.VolumeMount(hostPath, containerPath)
-}
-
-// marketplaceMount mounts a synced marketplace clone read-only under $CONTAINER_HOME/marketplaces, outside any tool's own state tree.
-func marketplaceMount(name, url string) string {
-	cloneDir := marketplace.CloneDirName(url)
-	hostPath := path.Join(toolHomeVar, marketplace.MarketplacesDirName, cloneDir)
-	containerPath := path.Join("$CONTAINER_HOME", marketplace.MarketplacesDirName, name)
-	return sandbox.VolumeMount(hostPath, containerPath, sandbox.VolumeOptions{ReadOnly: true})
 }

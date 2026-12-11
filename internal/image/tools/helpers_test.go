@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
-	"github.com/dylanvgils/agentic-cli/internal/image/marketplace"
 	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -56,16 +55,18 @@ func renderStage(stage df.Stage) string {
 	return df.File{Stages: []df.Stage{stage}}.Render()
 }
 
-func Test_marketplaceMount(t *testing.T) {
-	// Arrange
-	url := "git@example.com:acme/marketplace.git"
-	dirName := marketplace.CloneDirName(url)
-
-	// Act
-	spec := marketplaceMount("acme", url)
-
-	// Assert
-	assert.Equal(t, "$TOOL_HOME/marketplaces/"+dirName+":$CONTAINER_HOME/marketplaces/acme:ro", spec)
+// testTool returns a tool named name with a minimal install and version check.
+func testTool(name string) tool.Tool {
+	return tool.Tool{
+		Name: name,
+		Build: tool.Build{
+			Install: tool.Install{
+				URL:      "https://example.test/install.sh",
+				Checksum: "test-checksum",
+			},
+			VersionCommand: name + " --version",
+		},
+	}
 }
 
 // heredocBody returns the file h writes, without the COPY line and the EOF marker.
@@ -126,19 +127,5 @@ func resetFiles(t *testing.T, paths ...string) {
 	t.Helper()
 	for _, path := range paths {
 		require.NoError(t, os.RemoveAll(path))
-	}
-}
-
-// testTool returns a tool named name with a minimal install and version check.
-func testTool(name string) tool.Tool {
-	return tool.Tool{
-		Name: name,
-		Build: tool.Build{
-			Install: tool.Install{
-				URL:      "https://example.test/install.sh",
-				Checksum: "test-checksum",
-			},
-			VersionCommand: name + " --version",
-		},
 	}
 }

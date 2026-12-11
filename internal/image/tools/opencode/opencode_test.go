@@ -1,25 +1,26 @@
-package tools
+package opencode
 
 import (
 	"path/filepath"
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-func TestOpencodeEphemeralDirs_returnsExpected(t *testing.T) {
+func Test_ephemeralDirs(t *testing.T) {
 	// Act
-	dirs := opencodeEphemeralDirs()
+	dirs := ephemeralDirs()
 
 	// Assert
 	assert.Equal(t, []sandbox.EphemeralDir{{Path: "/tmp", Size: "1g"}}, dirs)
 }
 
-func TestOpencodeMounts_returnsExpected(t *testing.T) {
+func Test_mounts(t *testing.T) {
 	// Act
-	mounts := opencodeMounts()
+	mounts := mounts()
 
 	// Assert
 	assert.Equal(t, []string{
@@ -32,26 +33,16 @@ func TestOpencodeMounts_returnsExpected(t *testing.T) {
 	}, mounts)
 }
 
-func TestOpencodeStage(t *testing.T) {
-	// Act
-	result := renderStage(buildToolStage(Configs[toolOpencode], "base", ImageInfo{}))
-
-	// Assert - verifies the install script checksum before running it
-	assert.Contains(t, result, "OPENCODE_INSTALL_CHECKSUM="+defaultChecksums.OpencodeInstall)
-	assert.Contains(t, result, "curl -fsSL https://opencode.ai/v2/install -o /tmp/opencode_install.sh")
-	assert.Contains(t, result, "bash /tmp/opencode_install.sh --no-modify-path")
-}
-
-func TestSetupOpencode_createsSubDirs(t *testing.T) {
+func Test_setup(t *testing.T) {
 	// Arrange
 	dir := t.TempDir()
 
 	// Act
-	err := setupOpencode(dir)
+	err := setup(dir)
 
 	// Assert
 	require.NoError(t, err)
 	for _, sub := range []string{"data", "share", "state", "cache", "config"} {
-		assert.DirExists(t, filepath.Join(dir, ToolsDirName, "opencode", sub))
+		assert.DirExists(t, filepath.Join(dir, tool.ToolsDirName, "opencode", sub))
 	}
 }

@@ -11,7 +11,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
 	"github.com/dylanvgils/agentic-cli/internal/image/tool"
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools/builtin"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
@@ -39,7 +39,7 @@ func TestService_Resolve(t *testing.T) {
 		w := &fakeWatchdog{}
 		svc := New(&dockertest.Fake{
 			InspectImageFn: built,
-		}, nil, tools.Registry(), &fakeToolUpdates{}, &fakeSidecarImages{}, w, &fakeCommandLog{}, nil)
+		}, nil, builtin.Registry(), &fakeToolUpdates{}, &fakeSidecarImages{}, w, &fakeCommandLog{}, nil)
 
 		// Act
 		_, err := svc.Resolve(req, &fakePrompter{})

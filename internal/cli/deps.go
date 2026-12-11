@@ -2,6 +2,7 @@ package cli
 
 import (
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools/builtin"
 	"github.com/dylanvgils/agentic-cli/internal/infra/cmdlog"
 	"github.com/dylanvgils/agentic-cli/internal/infra/github"
 	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore"
@@ -25,7 +26,7 @@ var (
 	commandLog = cmdlog.New()
 
 	// toolRegistry is the tools agentic builds and runs.
-	toolRegistry = tools.Registry()
+	toolRegistry = builtin.Registry()
 
 	// dockerClient is the Docker client every command uses; persistentPreRunE rebuilds it for the resolved context.
 	dockerClient dockerAPI = docker.New("", commandLog, toolRegistry)

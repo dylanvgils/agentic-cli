@@ -14,7 +14,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/marketplace"
 	"github.com/dylanvgils/agentic-cli/internal/image/tool"
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools/builtin"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox/microsandboxtest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -86,7 +86,7 @@ func (f *fakeSidecarImages) Ensure(proxy, dind bool, registry string) error {
 
 // newTestService returns a Service over d and m whose tool updates and sidecar images succeed without doing anything.
 func newTestService(d Docker, m Microsandbox) *Service {
-	return New(d, m, tools.Registry(), &fakeToolUpdates{}, &fakeSidecarImages{}, &fakeWatchdog{}, &fakeCommandLog{}, nil)
+	return New(d, m, builtin.Registry(), &fakeToolUpdates{}, &fakeSidecarImages{}, &fakeWatchdog{}, &fakeCommandLog{}, nil)
 }
 
 // newPlan returns a Plan running c on its runtime's runner from svc, as Resolve would, with the tool's host files set
@@ -105,7 +105,7 @@ func newPlan(t *testing.T, svc *Service, c runConfig) *Plan {
 
 // newUpdatingService returns a Docker-only Service offering tool updates through u.
 func newUpdatingService(d Docker, u ToolUpdates) *Service {
-	return New(d, nil, tools.Registry(), u, &fakeSidecarImages{}, &fakeWatchdog{}, &fakeCommandLog{}, nil)
+	return New(d, nil, builtin.Registry(), u, &fakeSidecarImages{}, &fakeWatchdog{}, &fakeCommandLog{}, nil)
 }
 
 // newTestDockerRunner returns a dockerRunner over d whose sidecar images succeed without doing anything.
@@ -405,6 +405,6 @@ func marketplaceRun(toolHome string, rc *agenticrc.Config) runConfig {
 
 // builtinTool returns the built-in tool named name.
 func builtinTool(name string) tool.Tool {
-	t, _ := tools.Registry().Get(name)
+	t, _ := builtin.Registry().Get(name)
 	return t
 }
