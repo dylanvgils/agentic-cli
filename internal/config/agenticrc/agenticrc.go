@@ -84,7 +84,7 @@ type Credential struct {
 	// Secret is where the value is read from, e.g. a file path
 	Secret string `toml:"secret,omitempty"`
 	// Tools overrides which tools get the entry; json omits it when empty, keeping approval hashes
-	Tools []string `toml:"tools,omitempty" json:",omitempty"`
+	Tools ToolList `toml:"tools,omitempty" json:",omitempty"`
 }
 
 // Dind holds Docker-in-Docker sidecar settings from a .agenticrc.toml file.
@@ -107,7 +107,7 @@ type Marketplace struct {
 	Name string `toml:"name,omitempty" json:"name"`
 	URL  string `toml:"url,omitempty" json:"url"`
 	// Tools restricts which tools this marketplace is mounted into; empty means every tool.
-	Tools []string `toml:"tools,omitempty" json:"tools,omitempty"`
+	Tools ToolList `toml:"tools,omitempty" json:"tools,omitempty"`
 }
 
 // CustomInstall declares one non-apt tool to install via arbitrary shell commands, applied unconditionally at build time (no --<name> gate).
@@ -158,7 +158,7 @@ func InnermostLayer(layers []Layer, set func(*Config) bool) (string, bool) {
 func (c *Config) MarketplacesFor(tool string) []Marketplace {
 	var result []Marketplace
 	for _, marketplace := range c.Marketplaces {
-		if len(marketplace.Tools) == 0 || slices.Contains(marketplace.Tools, tool) {
+		if marketplace.Tools.Allows(tool) {
 			result = append(result, marketplace)
 		}
 	}
@@ -194,7 +194,7 @@ func (p Project) CheckTool(tool string) error {
 // appliesTo reports whether cred goes to tool, which uses presets.
 func (cred Credential) appliesTo(tool string, presets []string) bool {
 	if len(cred.Tools) > 0 {
-		return slices.Contains(cred.Tools, tool)
+		return cred.Tools.Allows(tool)
 	}
 	everyTool := cred.Preset == "" || cred.Preset == PresetGitHub
 	return everyTool || slices.Contains(presets, cred.Preset)
