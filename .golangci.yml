@@ -140,6 +140,13 @@ linters:
             - pkg: github.com/dylanvgils/agentic-cli/internal/cli
               desc: image sits below cli
         # ---- Tools ----
+        # Scripts render below the tool spec and the builder, which both embed them
+        image-script:
+          files:
+            - "**/internal/image/script/**"
+          deny:
+            - pkg: github.com/dylanvgils/agentic-cli/internal/image/tool
+              desc: script sits below image/tool and image/tools
         # A tool imports image/tool, never the base or another tool
         image-tool-packages:
           files:

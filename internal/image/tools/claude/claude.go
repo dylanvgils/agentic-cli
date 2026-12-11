@@ -2,14 +2,10 @@
 package claude
 
 import (
-	"net/http"
-	"os"
-	"path/filepath"
+	_ "embed" // for marketplacesScript
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/tool"
-	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
-	"github.com/dylanvgils/agentic-cli/internal/infra/version"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -27,19 +23,24 @@ const (
 	instructionsFile = "claude/data/CLAUDE.md"
 )
 
+// marketplacesScript registers mounted marketplaces.
+//
+//go:embed marketplaces.sh
+var marketplacesScript string
+
 // New returns Claude Code; installChecksum pins its install script.
 func New(installChecksum string) tool.Tool {
 	return tool.Tool{
 		Name:  name,
 		Build: build(installChecksum),
 		Runtime: tool.Runtime{
-			Setup:                     setup,
-			Mounts:                    mounts,
-			EphemeralDirs:             ephemeralDirs,
+			StateDirs:                 []string{"data"},
+			StateFiles:                []tool.StateFile{{Path: ".claude.json", Content: "{}"}},
+			Mounts:                    mounts(),
+			EphemeralDirs:             ephemeralDirs(),
 			AllowedHosts:              allowedHosts(),
 			CredentialPresets:         credentialPresets(),
 			WebSearchTool:             "WebSearch",
-			MarketplaceMount:          tool.MarketplaceMount,
 			InstructionsFile:          instructionsFile,
 			InstructionsContainerPath: instructionsContainerPath,
 		},
@@ -57,8 +58,11 @@ func build(installChecksum string) tool.Build {
 		Env:                []tool.Env{{Key: "DISABLE_AUTOUPDATER", Value: "1"}},
 		HomeDirs:           []string{".claude"},
 		VersionCommand:     "claude --version",
-		MarketplacesScript: "claude-marketplaces.sh",
-		LatestVersion:      latestVersion,
+		MarketplacesScript: marketplacesScript,
+		LatestVersion: tool.LatestVersion{
+			Format: tool.VersionText,
+			Source: latestVersionURL,
+		},
 	}
 }
 
@@ -90,23 +94,4 @@ func mounts() []string {
 		tool.StateMount(name, "data", "$CONTAINER_HOME/.claude"),
 		tool.StateMount(name, ".claude.json", "$CONTAINER_HOME/.claude.json"),
 	}
-}
-
-// latestVersion fetches Claude Code's latest version.
-func latestVersion(client *http.Client) (string, error) {
-	return version.FetchText(client, latestVersionURL)
-}
-
-func setup(toolHome string) error {
-	dataDir := filepath.Join(toolHome, tool.ToolsDirName, name, "data")
-	if err := hostfs.Data.MkdirAll(dataDir); err != nil {
-		return err
-	}
-
-	jsonPath := filepath.Join(toolHome, tool.ToolsDirName, name, ".claude.json")
-	if _, err := os.Stat(jsonPath); os.IsNotExist(err) {
-		return hostfs.Data.WriteFile(jsonPath, []byte("{}"))
-	}
-
-	return nil
 }

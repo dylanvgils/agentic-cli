@@ -7,6 +7,17 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
+// MarketplacesScriptVars are a MarketplacesScript's template values.
+type MarketplacesScriptVars struct {
+	// Dir is the marketplaces dir under the container home.
+	Dir string
+}
+
+// MarketplacesVars returns the values images bake in.
+func MarketplacesVars() MarketplacesScriptVars {
+	return MarketplacesScriptVars{Dir: marketplace.MarketplacesDirName}
+}
+
 // StateMount mounts sub (empty: all) of tool's state dir at containerPath.
 func StateMount(tool, sub, containerPath string) string {
 	hostPath := path.Join(toolHomeVar, ToolsDirName, tool, sub)

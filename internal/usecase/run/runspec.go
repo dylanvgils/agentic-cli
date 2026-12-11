@@ -173,14 +173,14 @@ func (s *Service) syncToolMarketplaces(c runConfig) (mounts, names []string, err
 		return nil, nil, fmt.Errorf("sync marketplaces for %s: %w", tool, err)
 	}
 
-	mounts, names = toolMarketplaceMounts(c.Tool, results)
+	mounts, names = toolMarketplaceMounts(results)
 	recordMarketplaceUsage(baseDir, results)
 	return mounts, names, nil
 }
 
 // needsMarketplaceSync backs ToolNeedsMarketplaceSync for callers without a Service.
 func needsMarketplaceSync(toolConfig tools.ToolConfig, rc *agenticrc.Config, tool string) bool {
-	if toolConfig.Runtime.MarketplaceMount == nil {
+	if !toolConfig.SupportsMarketplaces() {
 		return false
 	}
 	return len(rc.MarketplacesFor(tool)) > 0
@@ -247,7 +247,7 @@ func newRunSpec(c runConfig, mounts mountSet, env []string) sandbox.RunSpec {
 		Ports:          c.Ports,
 		SkipEntrypoint: c.Target.SkipEntrypoint,
 		ToolArgs:       precedence.ToolArgs(c.Target.ToolName, c.Target.ToolArgs, c.Target.SkipEntrypoint, c.RC),
-		EphemeralDirs:  c.Tool.Runtime.EphemeralDirs(),
+		EphemeralDirs:  slices.Clone(c.Tool.Runtime.EphemeralDirs),
 		Limits:         c.Limits,
 		Credentials:    sandboxCredentials(c.Egress.Credentials),
 		Egress: sandbox.EgressPolicy{
@@ -270,15 +270,15 @@ func marketplaceEntries(rc *agenticrc.Config, tool string) []marketplace.Entry {
 	return entries
 }
 
-// toolMarketplaceMounts returns the tool's mount spec and name for each synced marketplace, warning about stale clones.
-func toolMarketplaceMounts(toolConfig tools.ToolConfig, results []marketplace.Result) (mounts, names []string) {
+// toolMarketplaceMounts returns the mount spec and name for each synced marketplace, warning about stale clones.
+func toolMarketplaceMounts(results []marketplace.Result) (mounts, names []string) {
 	mounts = make([]string, len(results))
 	names = make([]string, len(results))
 	for i, r := range results {
 		if r.Stale {
 			logging.Warnf("marketplace %q: %v; using existing clone", r.Entry.Name, r.Warning)
 		}
-		mounts[i] = toolConfig.Runtime.MarketplaceMount(r.Entry.Name, r.Entry.URL)
+		mounts[i] = tool.MarketplaceMount(r.Entry.Name, r.Entry.URL)
 		names[i] = r.Entry.Name
 	}
 	return mounts, names

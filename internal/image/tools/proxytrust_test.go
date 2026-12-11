@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/script/scripttest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -16,7 +17,7 @@ func Test_javaTrustBlock(t *testing.T) {
 	vars.TrustStore = filepath.Join(dir, "store")
 	vars.MsbCA = filepath.Join(dir, "msb-ca.pem")
 	jdk := filepath.Join(dir, "jdk")
-	path := stubCommand(t, filepath.Join(jdk, "bin"), "keytool")
+	path := scripttest.StubCommand(t, filepath.Join(jdk, "bin"), "keytool")
 	require.NoError(t, os.MkdirAll(filepath.Join(jdk, "lib", "security"), 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(jdk, "lib", "security", "cacerts"), []byte("test-jdk-roots"), 0o444))
 	log := filepath.Join(dir, "keytool.log")
@@ -27,11 +28,11 @@ func Test_javaTrustBlock(t *testing.T) {
 
 	t.Run("imports the proxy CA from stdin and keeps the user's options", func(t *testing.T) {
 		// Act
-		out, _ := runScript(t, scriptRun{
-			name:  "javatrust.sh",
-			vars:  vars,
-			probe: probe,
-			env:   append(env, ProxyCAEnvName+"=test-proxy-ca", "JDK_JAVA_OPTIONS=-Dtest=1"),
+		out, _ := scripttest.Run(t, scripttest.Script{
+			Text:  scriptText("javatrust.sh"),
+			Vars:  vars,
+			Probe: probe,
+			Env:   append(env, ProxyCAEnvName+"=test-proxy-ca", "JDK_JAVA_OPTIONS=-Dtest=1"),
 		})
 
 		// Assert
@@ -46,11 +47,11 @@ func Test_javaTrustBlock(t *testing.T) {
 		t.Cleanup(func() { _ = os.Remove(vars.MsbCA) })
 
 		// Act
-		out, _ := runScript(t, scriptRun{
-			name:  "javatrust.sh",
-			vars:  vars,
-			probe: probe,
-			env:   env,
+		out, _ := scripttest.Run(t, scripttest.Script{
+			Text:  scriptText("javatrust.sh"),
+			Vars:  vars,
+			Probe: probe,
+			Env:   env,
 		})
 
 		// Assert
@@ -63,11 +64,11 @@ func Test_javaTrustBlock(t *testing.T) {
 		resetFiles(t, vars.TrustStore, log)
 
 		// Act
-		out, _ := runScript(t, scriptRun{
-			name:  "javatrust.sh",
-			vars:  vars,
-			probe: probe,
-			env:   env,
+		out, _ := scripttest.Run(t, scripttest.Script{
+			Text:  scriptText("javatrust.sh"),
+			Vars:  vars,
+			Probe: probe,
+			Env:   env,
 		})
 
 		// Assert
@@ -77,11 +78,11 @@ func Test_javaTrustBlock(t *testing.T) {
 
 	t.Run("warns and starts anyway when keytool fails", func(t *testing.T) {
 		// Act
-		out, stderr := runScript(t, scriptRun{
-			name:  "javatrust.sh",
-			vars:  vars,
-			probe: probe,
-			env:   append(env, ProxyCAEnvName+"=test-proxy-ca", "TEST_KEYTOOL_FAIL=1"),
+		out, stderr := scripttest.Run(t, scripttest.Script{
+			Text:  scriptText("javatrust.sh"),
+			Vars:  vars,
+			Probe: probe,
+			Env:   append(env, ProxyCAEnvName+"=test-proxy-ca", "TEST_KEYTOOL_FAIL=1"),
 		})
 
 		// Assert

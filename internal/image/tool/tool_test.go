@@ -34,3 +34,25 @@ func TestRuntime_WriteInstructions(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, string(got), "\n# Environment\n")
 }
+
+func TestTool_SupportsMarketplaces(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		script string
+		want   bool
+	}{
+		{name: "a tool with a marketplaces script supports them", script: "echo test", want: true},
+		{name: "a tool without one doesn't"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			spec := Tool{Build: Build{MarketplacesScript: tc.script}}
+
+			// Act
+			got := spec.SupportsMarketplaces()
+
+			// Assert
+			assert.Equal(t, tc.want, got)
+		})
+	}
+}

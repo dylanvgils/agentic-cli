@@ -158,13 +158,7 @@ func TestService_Resolve(t *testing.T) {
 		// Arrange
 		req := newResolveRequest(t)
 		iostreamstest.StubOut(t)
-		tool := toolConfig("claude")
-		setUp := false
-		tool.Runtime.Setup = func(string) error {
-			setUp = true
-			return nil
-		}
-		req.Tool = tool
+		stateDir := filepath.Join(req.Flags.ToolHome, tools.ToolsDirName, "claude")
 		p := &fakePrompter{Approver: agentichometest.Approver{TrustErr: errors.New("directory not trusted")}}
 
 		// Act
@@ -173,7 +167,7 @@ func TestService_Resolve(t *testing.T) {
 		// Assert
 		require.EqualError(t, err, "directory not trusted")
 		assert.Empty(t, p.updatesOffered)
-		assert.False(t, setUp)
+		assert.NoDirExists(t, stateDir)
 	})
 
 	t.Run("offers the tool update through the prompter", func(t *testing.T) {
@@ -234,15 +228,14 @@ func TestService_Resolve(t *testing.T) {
 	t.Run("tool setup error is wrapped with the tool name", func(t *testing.T) {
 		// Arrange
 		req := newResolveRequest(t)
-		tool := toolConfig("claude")
-		tool.Runtime.Setup = func(string) error { return errors.New("disk full") }
-		req.Tool = tool
+		toolsDir := filepath.Join(req.Flags.ToolHome, tools.ToolsDirName)
+		require.NoError(t, os.WriteFile(toolsDir, nil, 0o600))
 
 		// Act
 		_, err := newTestService(&dockertest.Fake{InspectImageFn: built}, nil).Resolve(req, &fakePrompter{})
 
 		// Assert
-		require.EqualError(t, err, "setup claude: disk full")
+		require.ErrorContains(t, err, "setup claude: ")
 	})
 
 	t.Run("refused settings stop before the tool update", func(t *testing.T) {
@@ -405,7 +398,7 @@ func Test_Service_resolveRun(t *testing.T) {
 		rc := &agenticrc.Config{}
 		tool := tools.ToolConfig{Runtime: tools.RuntimeConfig{
 			WebSearchTool: "WebSearch",
-			Mounts:        func() []string { return []string{"$TOOL_HOME/data:$CONTAINER_HOME/.data"} },
+			Mounts:        []string{"$TOOL_HOME/data:$CONTAINER_HOME/.data"},
 		}}
 		req := Request{
 			Target: target,

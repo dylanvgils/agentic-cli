@@ -9,6 +9,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
 	"github.com/dylanvgils/agentic-cli/internal/image/marketplace"
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
@@ -261,7 +262,7 @@ func Test_Service_buildWithInstructions(t *testing.T) {
 	// Arrange
 	stubRunTempDir(t)
 	c := newTestRunConfig(t)
-	require.NoError(t, c.Tool.Runtime.Setup(c.Homes.Tool))
+	require.NoError(t, c.Tool.Setup(c.Homes.Tool))
 
 	// Act
 	rs, err := newTestService(&dockertest.Fake{}, nil).buildWithInstructions(testRunID, c)
@@ -334,7 +335,6 @@ func Test_Service_syncToolMarketplaces(t *testing.T) {
 		})
 
 		c := marketplaceRun(home, acme)
-		claude := toolConfig("claude")
 
 		// Act
 		mounts, names, err := svc.syncToolMarketplaces(c)
@@ -345,7 +345,7 @@ func Test_Service_syncToolMarketplaces(t *testing.T) {
 		wantDirName := marketplace.CloneDirName("git@example.com:acme.git")
 		assert.Equal(t, filepath.Join(home, "marketplaces", wantDirName), gotDir)
 		assert.Equal(t, []string{
-			claude.Runtime.MarketplaceMount("acme", "git@example.com:acme.git"),
+			tool.MarketplaceMount("acme", "git@example.com:acme.git"),
 		}, mounts)
 		assert.Equal(t, []string{"acme"}, names)
 	})
@@ -416,7 +416,7 @@ func Test_toolMarketplaceMounts(t *testing.T) {
 		}
 
 		// Act
-		mounts, names := toolMarketplaceMounts(toolConfig("claude"), results)
+		mounts, names := toolMarketplaceMounts(results)
 
 		// Assert
 		assert.Len(t, mounts, 1)

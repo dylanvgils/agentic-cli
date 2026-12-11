@@ -204,7 +204,7 @@ func Test_Service_prepareInstructions(t *testing.T) {
 	t.Run("disabled strips the persistent file's managed block without mounting anything", func(t *testing.T) {
 		// Arrange
 		c := newTestRunConfig(t)
-		require.NoError(t, c.Tool.Runtime.Setup(c.Homes.Tool))
+		require.NoError(t, c.Tool.Setup(c.Homes.Tool))
 		require.NoError(t, c.Tool.Runtime.WriteInstructions(c.Homes.Tool, "stale block"))
 		hostPath := c.Tool.Runtime.InstructionsHostPath(c.Homes.Tool)
 
@@ -223,7 +223,7 @@ func Test_Service_prepareInstructions(t *testing.T) {
 		// Arrange
 		stubRunTempDir(t)
 		c := newTestRunConfig(t)
-		require.NoError(t, c.Tool.Runtime.Setup(c.Homes.Tool))
+		require.NoError(t, c.Tool.Setup(c.Homes.Tool))
 
 		// Act
 		mountSpec, err := newTestService(&dockertest.Fake{}, nil).prepareInstructions(c, testRunID, "generated block")
@@ -246,7 +246,7 @@ func Test_saveSnapshot(t *testing.T) {
 		stubRunTempDir(t)
 		run := sandbox.RunRef{ID: testRunID, Tool: "claude", ToolHome: t.TempDir()}
 		claude := toolConfig("claude")
-		require.NoError(t, claude.Runtime.Setup(run.ToolHome))
+		require.NoError(t, claude.Setup(run.ToolHome))
 		c := newTestRunConfig(t)
 		c.Homes.Tool = run.ToolHome
 		mountSpec, err := newTestService(&dockertest.Fake{}, nil).prepareInstructions(c, run.ID, "generated block")
@@ -299,7 +299,7 @@ func TestPreviewInstructions(t *testing.T) {
 	t.Run("merges the persisted host file's content into the preview", func(t *testing.T) {
 		// Arrange
 		req := newResolveRequest(t)
-		require.NoError(t, req.Tool.Runtime.Setup(req.Flags.ToolHome))
+		require.NoError(t, req.Tool.Setup(req.Flags.ToolHome))
 		hostPath := req.Tool.Runtime.InstructionsHostPath(req.Flags.ToolHome)
 		require.NoError(t, os.WriteFile(hostPath, []byte("my own global notes\n"), 0o640))
 

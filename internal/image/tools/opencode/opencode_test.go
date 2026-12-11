@@ -33,16 +33,30 @@ func Test_mounts(t *testing.T) {
 	}, mounts)
 }
 
-func Test_setup(t *testing.T) {
-	// Arrange
-	dir := t.TempDir()
+func TestNew(t *testing.T) {
+	t.Run("setup creates the XDG state dirs", func(t *testing.T) {
+		// Arrange
+		dir := t.TempDir()
+		opencode := New("test-checksum")
 
-	// Act
-	err := setup(dir)
+		// Act
+		err := opencode.Setup(dir)
 
-	// Assert
-	require.NoError(t, err)
-	for _, sub := range []string{"data", "share", "state", "cache", "config"} {
-		assert.DirExists(t, filepath.Join(dir, tool.ToolsDirName, "opencode", sub))
-	}
+		// Assert
+		require.NoError(t, err)
+		for _, sub := range []string{"data", "share", "state", "cache", "config"} {
+			assert.DirExists(t, filepath.Join(dir, tool.ToolsDirName, "opencode", sub))
+		}
+	})
+
+	t.Run("reads the latest version as JSON", func(t *testing.T) {
+		// Act
+		opencode := New("test-checksum")
+
+		// Assert
+		assert.Equal(t, tool.LatestVersion{
+			Format: tool.VersionJSON,
+			Source: "https://opencode.ai/update/api/latest/cli/npm",
+		}, opencode.Build.LatestVersion)
+	})
 }

@@ -32,14 +32,28 @@ func Test_mounts(t *testing.T) {
 	}, mounts)
 }
 
-func Test_setup(t *testing.T) {
-	// Arrange
-	dir := t.TempDir()
+func TestNew(t *testing.T) {
+	t.Run("setup creates the agent dir", func(t *testing.T) {
+		// Arrange
+		dir := t.TempDir()
+		pi := New("test-checksum")
 
-	// Act
-	err := setup(dir)
+		// Act
+		err := pi.Setup(dir)
 
-	// Assert
-	require.NoError(t, err)
-	assert.DirExists(t, filepath.Join(dir, tool.ToolsDirName, "pi", "agent"))
+		// Assert
+		require.NoError(t, err)
+		assert.DirExists(t, filepath.Join(dir, tool.ToolsDirName, "pi", "agent"))
+	})
+
+	t.Run("reads the latest version as JSON", func(t *testing.T) {
+		// Act
+		pi := New("test-checksum")
+
+		// Assert
+		assert.Equal(t, tool.LatestVersion{
+			Format: tool.VersionJSON,
+			Source: "https://pi.dev/api/installer/releases/latest",
+		}, pi.Build.LatestVersion)
+	})
 }

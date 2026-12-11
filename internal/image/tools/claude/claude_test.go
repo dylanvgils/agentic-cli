@@ -2,9 +2,12 @@ package claude
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/script/scripttest"
 	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
@@ -31,13 +34,14 @@ func Test_mounts(t *testing.T) {
 	}, mounts)
 }
 
-func Test_setup(t *testing.T) {
-	t.Run("creates data dir and default JSON", func(t *testing.T) {
+func TestNew(t *testing.T) {
+	t.Run("setup creates data dir and default JSON", func(t *testing.T) {
 		// Arrange
 		dir := t.TempDir()
+		claude := New("test-checksum")
 
 		// Act
-		err := setup(dir)
+		err := claude.Setup(dir)
 
 		// Assert
 		require.NoError(t, err)
@@ -47,20 +51,57 @@ func Test_setup(t *testing.T) {
 		assert.Equal(t, "{}", string(got))
 	})
 
-	t.Run("does not overwrite existing JSON", func(t *testing.T) {
-		// Arrange
-		dir := t.TempDir()
-		require.NoError(t, os.MkdirAll(filepath.Join(dir, tool.ToolsDirName, "claude"), 0o750))
-		p := filepath.Join(dir, tool.ToolsDirName, "claude", ".claude.json")
-		require.NoError(t, os.WriteFile(p, []byte(`{"existing":true}`), 0o640))
-
+	t.Run("reads the latest version as text", func(t *testing.T) {
 		// Act
-		err := setup(dir)
+		claude := New("test-checksum")
 
 		// Assert
-		require.NoError(t, err)
-		got, err := os.ReadFile(p)
-		require.NoError(t, err)
-		assert.Equal(t, `{"existing":true}`, string(got))
+		assert.Equal(t, tool.LatestVersion{
+			Format: tool.VersionText,
+			Source: "https://downloads.claude.ai/claude-code-releases/latest",
+		}, claude.Build.LatestVersion)
 	})
+}
+
+func TestMarketplacesScript(t *testing.T) {
+	// Arrange
+	jq, err := exec.LookPath("jq")
+	if err != nil {
+		t.Skip("needs jq")
+	}
+	home := t.TempDir()
+	marketplaces := filepath.Join(home, "marketplaces")
+	require.NoError(t, os.MkdirAll(filepath.Join(marketplaces, "test-kept"), 0o755))
+	require.NoError(t, os.MkdirAll(filepath.Join(marketplaces, "test-new"), 0o755))
+	log := filepath.Join(home, "claude.log")
+	list := `[
+		{"name": "test-kept", "source": "directory", "installLocation": "` + marketplaces + `/test-kept"},
+		{"name": "test-gone", "source": "directory", "installLocation": "` + marketplaces + `/test-gone"},
+		{"name": "test-other", "source": "directory", "installLocation": "/test-elsewhere/test-other"},
+		{"name": "test-git", "source": "github", "installLocation": "` + marketplaces + `/test-git"}
+	]`
+	path := scripttest.StubCommand(t, t.TempDir(), "claude") + ":" + filepath.Dir(jq)
+
+	// Act
+	scripttest.Run(t, scripttest.Script{
+		Text: marketplacesScript,
+		Vars: tool.MarketplacesVars(),
+		Env: []string{
+			path,
+			"HOME=" + home,
+			"TEST_LOG=" + log,
+			"TEST_LIST=" + list,
+			"AGENTIC_MARKETPLACES=test-kept,test-new,test-missing",
+		},
+	})
+
+	// Assert
+	got, err := os.ReadFile(log)
+	require.NoError(t, err)
+	want := strings.Join([]string{
+		"plugin marketplace add " + marketplaces + "/test-kept --scope user",
+		"plugin marketplace add " + marketplaces + "/test-new --scope user",
+		"plugin marketplace remove test-gone --scope user",
+	}, "\n") + "\n"
+	assert.Equal(t, want, string(got))
 }

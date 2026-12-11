@@ -75,7 +75,7 @@ func Test_checkGit(t *testing.T) {
 		{name: "non-run command", cmd: buildCmd, args: []string{"claude"}},
 		{name: "no args", cmd: runCmd},
 		{name: "unknown tool", cmd: runCmd, args: []string{"bogus"}},
-		// opencode has no MarketplaceMount support; toolNeedsMarketplaceSync covers the rest of this predicate's branches directly
+		// opencode has no marketplaces script; toolNeedsMarketplaceSync covers the other branches
 		{name: "tool that doesn't need marketplace sync", cmd: runCmd, args: []string{"opencode"}},
 	} {
 		t.Run(tc.name+" skips check", func(t *testing.T) {

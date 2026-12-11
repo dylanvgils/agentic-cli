@@ -9,20 +9,23 @@ import (
 	"testing"
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools/claude"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools/copilot"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools/opencode"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools/pi"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 func Test_renderScript(t *testing.T) {
 	scripts := map[string]any{
-		"aqua-run.sh":             nil,
-		"aqua-update.sh":          defaultAquaUpdateVars(),
-		"claude-marketplaces.sh":  defaultMarketplacesVars(),
-		"copilot-marketplaces.sh": defaultMarketplacesVars(),
-		"dockerd-entrypoint.sh":   defaultDockerdEntrypointVars(),
-		"dockerd-init.sh":         nil,
-		"javatrust.sh":            defaultJavaTrustVars(),
-		"mavensettings.sh":        defaultMavenSettingsVars(),
+		"aqua-run.sh":           nil,
+		"aqua-update.sh":        defaultAquaUpdateVars(),
+		"dockerd-entrypoint.sh": defaultDockerdEntrypointVars(),
+		"dockerd-init.sh":       nil,
+		"javatrust.sh":          defaultJavaTrustVars(),
+		"mavensettings.sh":      defaultMavenSettingsVars(),
 	}
 
 	t.Run("covers every embedded script", func(t *testing.T) {
@@ -49,26 +52,6 @@ func Test_renderScript(t *testing.T) {
 		})
 	}
 
-	t.Run("fills in the vars without a trailing empty line", func(t *testing.T) {
-		// Arrange
-		vars := defaultMavenSettingsVars()
-		vars.PortEnv = "TEST_PORT"
-		vars.SettingsTemplate = "/test/template.xml"
-
-		// Act
-		lines := renderScript("mavensettings.sh", vars)
-
-		// Assert
-		assert.Contains(t, lines, `maven_port="${TEST_PORT:-}"`)
-		assert.Contains(t, lines, "maven_template=/test/template.xml")
-		assert.Equal(t, "fi", lines[len(lines)-1])
-	})
-
-	t.Run("panics on vars missing a field the script uses", func(t *testing.T) {
-		// Act + Assert
-		assert.Panics(t, func() { renderScript("mavensettings.sh", defaultMarketplacesVars()) })
-	})
-
 	t.Run("panics on an unknown script", func(t *testing.T) {
 		// Act + Assert
 		assert.Panics(t, func() { renderScript("test-missing.sh", nil) })
@@ -83,12 +66,17 @@ func TestToolEntrypoints_shellcheck(t *testing.T) {
 		"dockerd entrypoint": dockerdEntrypointScript(),
 		"dockerd init":       dockerdInitScript(),
 	}
+	specs := []tool.Tool{
+		claude.New("test-checksum"),
+		copilot.New("test-checksum"),
+		opencode.New("test-checksum"),
+		pi.New("test-checksum"),
+	}
 	for _, img := range []ImageInfo{{}, {Extras: []string{"java"}}} {
 		suffix := " " + strings.Join(img.Extras, ",")
-		scripts["claude"+suffix] = toolEntrypoint("claude", "claude-marketplaces.sh", img)
-		scripts["copilot"+suffix] = toolEntrypoint("copilot", "copilot-marketplaces.sh", img)
-		scripts["opencode"+suffix] = toolEntrypoint("opencode", noMarketplaces, img)
-		scripts["pi"+suffix] = toolEntrypoint("pi", noMarketplaces, img)
+		for _, spec := range specs {
+			scripts[spec.Name+suffix] = toolEntrypoint(spec.Name, spec.Build.MarketplacesScript, img)
+		}
 	}
 
 	for name, script := range scripts {

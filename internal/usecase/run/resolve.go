@@ -149,7 +149,7 @@ func (s *Service) checkTool(req Request, approved agentichome.Approved, prompter
 		}
 	}
 
-	if err := req.Tool.Runtime.Setup(req.Flags.ToolHome); err != nil {
+	if err := req.Tool.Setup(req.Flags.ToolHome); err != nil {
 		return fmt.Errorf("setup %s: %w", req.Target.ToolName, err)
 	}
 
@@ -228,7 +228,7 @@ func (s *Service) resolveRun(req Request, rc *agenticrc.Config, choice runtimeCh
 		return runConfig{}, err
 	}
 
-	toolMounts := req.Tool.Runtime.Mounts()
+	toolMounts := req.Tool.Runtime.Mounts
 	mounts, err := precedence.Mounts(toolMounts, flags.Volumes, rc, flags.ToolHome, containerHome)
 	if err != nil {
 		return runConfig{}, err

@@ -7,15 +7,10 @@ import (
 	"strings"
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
-	"github.com/dylanvgils/agentic-cli/internal/image/marketplace"
+	"github.com/dylanvgils/agentic-cli/internal/image/script"
 	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
-
-// marketplacesVars are the values claude- and copilot-marketplaces.sh reference.
-type marketplacesVars struct {
-	Dir string
-}
 
 // entrypointHeader starts each tool's entrypoint script.
 var entrypointHeader = df.Block{Lines: []string{"#!/usr/bin/env bash", "set -euo pipefail"}}
@@ -177,13 +172,13 @@ func createContainerUser(name string) []df.Instruction {
 	}
 }
 
-// toolEntrypoint is a tool image's entrypoint script: it registers the mounted marketplaces through marketplacesScript
-// (noMarketplaces for none), trusts the proxy CA, sets up integrations and runs tool.
-func toolEntrypoint(tool, marketplacesScript string, img ImageInfo) df.Heredoc {
+// toolEntrypoint registers marketplaces with marketplacesScript (if any), trusts the proxy CA, sets up integrations
+// and runs name.
+func toolEntrypoint(name, marketplacesScript string, img ImageInfo) df.Heredoc {
 	header := []df.Block{entrypointHeader}
 	if marketplacesScript != "" {
-		vars := defaultMarketplacesVars()
-		header = append(header, scriptBlock(marketplacesScript, vars))
+		vars := tool.MarketplacesVars()
+		header = append(header, script.Block("marketplaces", marketplacesScript, vars))
 	}
 	return df.Heredoc{
 		Dest: entrypointPath,
@@ -192,13 +187,8 @@ func toolEntrypoint(tool, marketplacesScript string, img ImageInfo) df.Heredoc {
 			trustBlocks(img),
 			integrationBlocks(img),
 			[]df.Block{
-				{Lines: []string{"exec " + tool + ` "$@"`}},
+				{Lines: []string{"exec " + name + ` "$@"`}},
 			},
 		),
 	}
-}
-
-// defaultMarketplacesVars returns the marketplacesVars the images bake in.
-func defaultMarketplacesVars() marketplacesVars {
-	return marketplacesVars{Dir: marketplace.MarketplacesDirName}
 }
