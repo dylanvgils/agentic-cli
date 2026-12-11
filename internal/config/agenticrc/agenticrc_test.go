@@ -34,37 +34,93 @@ func TestConfig_MarketplacesFor(t *testing.T) {
 	})
 }
 
-func TestConfig_ToolAllowed(t *testing.T) {
+func TestToolList_Allows(t *testing.T) {
 	for _, tc := range []struct {
-		name    string
-		allowed []string
-		want    bool
+		name  string
+		tools ToolList
+		want  bool
 	}{
 		{
-			name:    "unset allows every tool",
-			allowed: nil,
-			want:    true,
+			name: "empty allows every tool",
+			want: true,
 		},
 		{
-			name:    "allows a listed tool",
-			allowed: []string{"codex", "claude"},
-			want:    true,
+			name: "allows a listed tool",
+			tools: ToolList{
+				"codex",
+				"claude",
+			},
+			want: true,
 		},
 		{
-			name:    "refuses an unlisted tool",
-			allowed: []string{"codex"},
-			want:    false,
+			name:  "refuses an unlisted tool",
+			tools: ToolList{"codex"},
+			want:  false,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			result := tc.tools.Allows("claude")
+
+			// Assert
+			assert.Equal(t, tc.want, result)
+		})
+	}
+}
+
+func TestProject_CheckTool(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		outer   []string
+		inner   []string
+		merged  []string
+		wantErr string
+	}{
+		{
+			name: "not configured allows every tool",
+		},
+		{
+			name:   "allows a listed tool",
+			outer:  []string{"claude", "codex"},
+			inner:  []string{"claude"},
+			merged: []string{"claude"},
+		},
+		{
+			name:    "names the innermost file that refuses the tool",
+			outer:   []string{"claude", "codex"},
+			inner:   []string{"codex"},
+			merged:  []string{"codex"},
+			wantErr: "claude is not allowed here: run.allowed_tools in /example.test/inner/.toml allows only codex",
+		},
+		{
+			name:    "an outer file refuses the tool for its whole tree",
+			outer:   []string{"codex", "copilot"},
+			merged:  []string{"codex", "copilot"},
+			wantErr: "claude is not allowed here: run.allowed_tools in /example.test/.toml allows only codex, copilot",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
-			rc := &Config{Run: Run{AllowedTools: tc.allowed}}
+			outer := &Config{Run: Run{AllowedTools: tc.outer}}
+			inner := &Config{Run: Run{AllowedTools: tc.inner}}
+			merged := &Config{Run: Run{AllowedTools: tc.merged}}
+			project := Project{
+				Layers: []Layer{
+					{Path: "/example.test/.toml", Config: outer},
+					{Path: "/example.test/inner/.toml", Config: inner},
+				},
+				Config: merged,
+			}
 
 			// Act
-			result := rc.ToolAllowed("claude")
+			err := project.CheckTool("claude")
 
 			// Assert
-			assert.Equal(t, tc.want, result)
+			if tc.wantErr != "" {
+				require.EqualError(t, err, tc.wantErr)
+				return
+			}
+			require.NoError(t, err)
 		})
 	}
 }

@@ -3,7 +3,6 @@ package run
 import (
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
@@ -133,41 +132,13 @@ func (s *Service) preflight(req Request) (runtimeChoice, runner, error) {
 	return choice, r, nil
 }
 
-// checkAllowedTool refuses a tool the global or project config disallows.
+// checkAllowedTool refuses a tool agentic.json or the project disallows.
 func checkAllowedTool(req Request) error {
-	if err := checkGlobalAllowedTool(req.Target.ToolName, req.Flags.ToolHome); err != nil {
+	tool := req.Target.ToolName
+	if err := agentichome.CheckTool(req.Flags.ToolHome, tool); err != nil {
 		return err
 	}
-	return checkProjectAllowedTool(req.Target.ToolName, req.Project)
-}
-
-// checkGlobalAllowedTool refuses a tool agentic.json disallows, or any when it's unreadable.
-func checkGlobalAllowedTool(tool, home string) error {
-	path := agentichome.ConfigFile(home)
-	cfg, err := agentichome.LoadConfig(home)
-	if err != nil {
-		return fmt.Errorf("read %s: %w", path, err)
-	}
-	if cfg.ToolAllowed(tool) {
-		return nil
-	}
-
-	allowed := strings.Join(cfg.AllowedTools, ", ")
-	return fmt.Errorf("%s is not allowed on this machine: allowed_tools in %s allows only %s", tool, path, allowed)
-}
-
-// checkProjectAllowedTool refuses a tool the project disallows, naming the innermost file.
-func checkProjectAllowedTool(tool string, project agenticrc.Project) error {
-	if project.Config.ToolAllowed(tool) {
-		return nil
-	}
-
-	refuses := func(rc *agenticrc.Config) bool {
-		return !rc.ToolAllowed(tool)
-	}
-	path, _ := agenticrc.InnermostLayer(project.Layers, refuses)
-	allowed := strings.Join(project.Config.Run.AllowedTools, ", ")
-	return fmt.Errorf("%s is not allowed here: run.allowed_tools in %s allows only %s", tool, path, allowed)
+	return req.Project.CheckTool(tool)
 }
 
 // checkTool offers a due tool update, unless it's a dry run, and creates the tool's host files.

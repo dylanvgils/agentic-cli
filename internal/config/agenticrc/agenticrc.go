@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/BurntSushi/toml"
 )
@@ -21,19 +22,21 @@ type Build struct {
 	CustomInstalls []CustomInstall   `toml:"custom_installs,omitempty"`
 }
 
+// ToolList names tools; an empty list means every tool.
+type ToolList []string
+
 // Run holds runtime settings from a .agenticrc.toml file.
 type Run struct {
 	Mounts []string `toml:"mounts,omitempty"`
 	Env    []string `toml:"env,omitempty"`
 	Ports  []string `toml:"ports,omitempty"`
 	// Args are extra args per tool name, passed before the args given on the command line
-	Args map[string][]string `toml:"args,omitempty"`
-	// AllowedTools limits the tools that may run; layers intersect, empty allows all
-	AllowedTools []string     `toml:"allowed_tools,omitempty"`
-	Runtime      string       `toml:"runtime,omitempty"`
-	Proxy        Proxy        `toml:"proxy,omitempty"`
-	Dind         Dind         `toml:"dind,omitempty"`
-	Instructions Instructions `toml:"instructions,omitempty"`
+	Args         map[string][]string `toml:"args,omitempty"`
+	AllowedTools ToolList            `toml:"allowed_tools,omitempty"`
+	Runtime      string              `toml:"runtime,omitempty"`
+	Proxy        Proxy               `toml:"proxy,omitempty"`
+	Dind         Dind                `toml:"dind,omitempty"`
+	Instructions Instructions        `toml:"instructions,omitempty"`
 	// Tool limits
 	Limits
 	// CheckUpdates is a pointer so an inner config can explicitly disable a check an outer one enabled; nil or true means it runs.
@@ -136,6 +139,11 @@ type Project struct {
 	Config  *Config
 }
 
+// Allows reports whether l includes tool.
+func (l ToolList) Allows(tool string) bool {
+	return len(l) == 0 || slices.Contains(l, tool)
+}
+
 // InnermostLayer returns the path of the innermost of layers where set holds, and false when none does.
 func InnermostLayer(layers []Layer, set func(*Config) bool) (string, bool) {
 	for i := len(layers) - 1; i >= 0; i-- {
@@ -144,11 +152,6 @@ func InnermostLayer(layers []Layer, set func(*Config) bool) (string, bool) {
 		}
 	}
 	return "", false
-}
-
-// ToolAllowed reports whether tool may run.
-func (c *Config) ToolAllowed(tool string) bool {
-	return len(c.Run.AllowedTools) == 0 || slices.Contains(c.Run.AllowedTools, tool)
 }
 
 // MarketplacesFor returns the marketplace entries applicable to tool.
@@ -172,6 +175,20 @@ func (c *Config) WithCredentialsFor(tool string, presets []string) *Config {
 		}
 	}
 	return &scoped
+}
+
+// CheckTool refuses a tool p disallows, naming the innermost file that does.
+func (p Project) CheckTool(tool string) error {
+	if p.Config.Run.AllowedTools.Allows(tool) {
+		return nil
+	}
+
+	refuses := func(rc *Config) bool {
+		return !rc.Run.AllowedTools.Allows(tool)
+	}
+	path, _ := InnermostLayer(p.Layers, refuses)
+	allowed := strings.Join(p.Config.Run.AllowedTools, ", ")
+	return fmt.Errorf("%s is not allowed here: run.allowed_tools in %s allows only %s", tool, path, allowed)
 }
 
 // appliesTo reports whether cred goes to tool, which uses presets.

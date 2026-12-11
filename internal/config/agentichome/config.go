@@ -4,10 +4,13 @@ package agentichome
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
+	"strings"
 	"time"
+
+	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 )
 
 // defaultLogRetentionDays is how long log dirs are kept when agentic.json sets no retention.
@@ -15,21 +18,15 @@ const defaultLogRetentionDays = 3
 
 // Config holds the machine-wide settings users edit in $AGENTIC_HOME/agentic.json; agentic never writes it.
 type Config struct {
-	Registry         string `json:"registry,omitempty"`
-	DockerContext    string `json:"docker_context,omitempty"`
-	LogRetentionDays int    `json:"log_retention_days,omitempty"`
-	// AllowedTools limits the tools that may run; empty allows all
-	AllowedTools []string `json:"allowed_tools,omitempty"`
+	Registry         string             `json:"registry,omitempty"`
+	DockerContext    string             `json:"docker_context,omitempty"`
+	LogRetentionDays int                `json:"log_retention_days,omitempty"`
+	AllowedTools     agenticrc.ToolList `json:"allowed_tools,omitempty"`
 }
 
 // LoadConfig reads $AGENTIC_HOME/agentic.json, returning an empty Config if the file does not exist.
 func LoadConfig(toolHome string) (*Config, error) {
 	return loadJSON[Config](ConfigFile(toolHome))
-}
-
-// ToolAllowed reports whether tool may run.
-func (c *Config) ToolAllowed(tool string) bool {
-	return len(c.AllowedTools) == 0 || slices.Contains(c.AllowedTools, tool)
 }
 
 // LogRetention returns how long log dirs are kept: log_retention_days, else the default.
@@ -39,6 +36,21 @@ func (c *Config) LogRetention() time.Duration {
 		days = defaultLogRetentionDays
 	}
 	return time.Duration(days) * 24 * time.Hour
+}
+
+// CheckTool refuses a tool agentic.json in toolHome disallows, or any when the file is unreadable.
+func CheckTool(toolHome, tool string) error {
+	path := ConfigFile(toolHome)
+	cfg, err := LoadConfig(toolHome)
+	if err != nil {
+		return fmt.Errorf("read %s: %w", path, err)
+	}
+	if cfg.AllowedTools.Allows(tool) {
+		return nil
+	}
+
+	allowed := strings.Join(cfg.AllowedTools, ", ")
+	return fmt.Errorf("%s is not allowed on this machine: allowed_tools in %s allows only %s", tool, path, allowed)
 }
 
 // ConfigFile returns the path of agentic.json, which must never be mounted into a container.

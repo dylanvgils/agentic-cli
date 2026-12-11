@@ -236,7 +236,7 @@ func Test_mergeConfigs_everyKey(t *testing.T) {
 			switch key {
 			case notMerged:
 			case "run.allowed_tools":
-				assert.Equal(t, []string{"outer"}, v.Interface(), "%s keeps the tools both layers allow", key)
+				assert.Equal(t, ToolList{"outer"}, v.Interface(), "%s keeps the tools both layers allow", key)
 			case "run.instructions.custom":
 				assert.Equal(t, "outer\n\ninner", v.String(), "%s joins both layers' text", key)
 			default:
@@ -249,10 +249,10 @@ func Test_mergeConfigs_everyKey(t *testing.T) {
 func Test_merge_allowedTools(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
-		outer   []string
-		middle  []string
-		inner   []string
-		want    []string
+		outer   ToolList
+		middle  ToolList
+		inner   ToolList
+		want    ToolList
 		wantErr string
 	}{
 		{

@@ -41,7 +41,7 @@ func Test_printGlobalConfig(t *testing.T) {
 				"  trusted_dirs: (none)  [" + stateFile + "]\n",
 		},
 		{
-			name:  "every setting set",
+			name: "every setting set",
 			cfg: &agentichome.Config{
 				Registry:      "myregistry.example.com",
 				DockerContext: "prod",
@@ -360,36 +360,33 @@ func Test_listField(t *testing.T) {
 	}}, f)
 }
 
-func Test_allowedToolsField(t *testing.T) {
-	t.Run("not configured allows all tools", func(t *testing.T) {
-		// Arrange
-		layers := []agenticrc.Layer{{Path: "/project/.agenticrc.toml", Config: &agenticrc.Config{}}}
+func Test_allowedTools(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		tools []string
+		want  string
+	}{
+		{
+			name: "unset allows all tools",
+			want: "all tools",
+		},
+		{
+			name: "joins the tools",
+			tools: []string{
+				"claude",
+				"codex",
+			},
+			want: "claude, codex",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			got := allowedTools(tc.tools)
 
-		// Act
-		f := allowedToolsField(layers, &agenticrc.Config{})
-
-		// Assert
-		assert.Equal(t, field{key: "allowed_tools", entries: []entry{{value: "all tools"}}}, f)
-	})
-
-	t.Run("shows the merged tools with the innermost file setting them", func(t *testing.T) {
-		// Arrange
-		outer := &agenticrc.Config{Run: agenticrc.Run{AllowedTools: []string{"claude", "codex"}}}
-		inner := &agenticrc.Config{Run: agenticrc.Run{AllowedTools: []string{"codex"}}}
-		layers := []agenticrc.Layer{
-			{Path: "/home/.agenticrc.toml", Config: outer},
-			{Path: "/project/.agenticrc.toml", Config: inner},
-			{Path: "/project/sub/.agenticrc.toml", Config: &agenticrc.Config{}},
-		}
-
-		// Act
-		f := allowedToolsField(layers, inner)
-
-		// Assert
-		assert.Equal(t, field{key: "allowed_tools", list: true, entries: []entry{
-			{value: "codex", source: "/project/.agenticrc.toml"},
-		}}, f)
-	})
+			// Assert
+			assert.Equal(t, tc.want, got)
+		})
+	}
 }
 
 func Test_writeSection(t *testing.T) {

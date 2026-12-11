@@ -1,6 +1,7 @@
 package agentichome
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -72,37 +73,51 @@ func TestConfigFile(t *testing.T) {
 	assert.Equal(t, filepath.Join("/example.test/agentic", "agentic.json"), path)
 }
 
-func TestConfig_ToolAllowed(t *testing.T) {
+func TestCheckTool(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
-		allowed []string
-		want    bool
+		config  string
+		wantErr string
 	}{
 		{
-			name:    "not configured allows every tool",
-			allowed: nil,
-			want:    true,
+			name: "no agentic.json allows every tool",
 		},
 		{
-			name:    "allows a listed tool",
-			allowed: []string{"copilot", "claude"},
-			want:    true,
+			name:   "not configured allows every tool",
+			config: `{"registry": "registry.example.test"}`,
+		},
+		{
+			name:   "allows a listed tool",
+			config: `{"allowed_tools": ["claude", "copilot"]}`,
 		},
 		{
 			name:    "refuses an unlisted tool",
-			allowed: []string{"copilot"},
-			want:    false,
+			config:  `{"allowed_tools": ["copilot"]}`,
+			wantErr: "claude is not allowed on this machine: allowed_tools in %s allows only copilot",
+		},
+		{
+			name:    "an unreadable agentic.json runs nothing",
+			config:  `{"allowed_tools": `,
+			wantErr: "read %s: unexpected end of JSON input",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
-			cfg := &Config{AllowedTools: tc.allowed}
+			home := t.TempDir()
+			path := ConfigFile(home)
+			if tc.config != "" {
+				require.NoError(t, os.WriteFile(path, []byte(tc.config), 0o600))
+			}
 
 			// Act
-			result := cfg.ToolAllowed("claude")
+			err := CheckTool(home, "claude")
 
 			// Assert
-			assert.Equal(t, tc.want, result)
+			if tc.wantErr != "" {
+				require.EqualError(t, err, fmt.Sprintf(tc.wantErr, path))
+				return
+			}
+			require.NoError(t, err)
 		})
 	}
 }
