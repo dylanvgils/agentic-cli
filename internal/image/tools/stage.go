@@ -23,16 +23,16 @@ var entrypointHeader = df.Block{Lines: []string{"#!/usr/bin/env bash", "set -euo
 // buildToolStage renders t's stage FROM prevStage.
 func buildToolStage(t tool.Tool, prevStage string, img ImageInfo) df.Stage {
 	name := t.Name
-	b := t.Build
+	build := t.Build
 	home := "/home/" + name
 	return df.NewStage(df.From{Image: prevStage, As: toolStage}).
 		Add(pipefailShell).
 		Add(createContainerUser(name)...).
-		Add(aptInstructions(b.AptPackages)...).
-		Add(toolEntrypoint(name, b.MarketplacesScript, img)).
-		Add(userInstall(name, b)...).
-		Add(homeDirsInstructions(home, b.HomeDirs)...).
-		Add(envInstructions(home, b.Env)...).
+		Add(aptInstructions(build.AptPackages)...).
+		Add(toolEntrypoint(name, build.MarketplacesScript, img)).
+		Add(userInstall(name, build)...).
+		Add(homeDirsInstructions(home, build.HomeDirs)...).
+		Add(envInstructions(home, build.Env)...).
 		Add(df.Workdir{Path: sandbox.WorkspaceContainerPath}).
 		Add(proxyTrustLabel()).
 		Add(df.Entrypoint{Cmd: []string{entrypointPath}}).
@@ -48,12 +48,12 @@ func aptInstructions(pkgs []string) []df.Instruction {
 }
 
 // userInstall installs as AsUser says, then ends as the tool user.
-func userInstall(tool string, b BuildConfig) []df.Instruction {
+func userInstall(tool string, build BuildConfig) []df.Instruction {
 	user := df.User{Name: tool}
-	install := pathInstructions(b.PathDirs)
-	install = append(install, installInstructions(tool, b.Install)...)
-	install = append(install, versionCheckScript(tool, b.VersionCommand))
-	if b.Install.AsUser {
+	install := pathInstructions(build.PathDirs)
+	install = append(install, installInstructions(tool, build.Install)...)
+	install = append(install, versionCheckScript(tool, build.VersionCommand))
+	if build.Install.AsUser {
 		return append([]df.Instruction{user}, install...)
 	}
 	return append(install, user)
