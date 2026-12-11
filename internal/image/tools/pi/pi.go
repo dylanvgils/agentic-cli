@@ -3,7 +3,7 @@ package pi
 
 import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
-	"github.com/dylanvgils/agentic-cli/internal/image/tool"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -25,11 +25,11 @@ const (
 )
 
 // New returns Pi; installChecksum pins its install script.
-func New(installChecksum string) tool.Tool {
-	return tool.Tool{
+func New(installChecksum string) tools.Tool {
+	return tools.Tool{
 		Name:  name,
 		Build: build(installChecksum),
-		Runtime: tool.Runtime{
+		Runtime: tools.Runtime{
 			StateDirs:                 []string{"agent"},
 			Mounts:                    mounts(),
 			EphemeralDirs:             ephemeralDirs(),
@@ -42,12 +42,12 @@ func New(installChecksum string) tool.Tool {
 }
 
 // build installs Pi as a managed install in managedDir.
-func build(installChecksum string) tool.Build {
-	return tool.Build{
-		Install: tool.Install{
+func build(installChecksum string) tools.Build {
+	return tools.Build{
+		Install: tools.Install{
 			URL:       "https://pi.dev/install.sh",
 			Checksum:  installChecksum,
-			BuildArgs: []tool.Env{{Key: "PI_CODING_AGENT_DIR", Value: managedDir}},
+			BuildArgs: []tools.Env{{Key: "PI_CODING_AGENT_DIR", Value: managedDir}},
 			After: []string{
 				"ln -sf " + managedDir + "/bin/pi /usr/local/bin/pi",
 				"rm -rf /root/.npm",
@@ -55,11 +55,11 @@ func build(installChecksum string) tool.Build {
 		},
 		AptPackages:    aptPackages(),
 		Extras:         []string{"node"}, // runs on Node.js, installs Pi packages with npm
-		Env:            []tool.Env{{Key: "PI_SKIP_VERSION_CHECK", Value: "1"}},
+		Env:            []tools.Env{{Key: "PI_SKIP_VERSION_CHECK", Value: "1"}},
 		HomeDirs:       []string{".pi/agent"},
 		VersionCommand: "pi --version",
-		LatestVersion: tool.LatestVersion{
-			Format: tool.VersionJSON,
+		LatestVersion: tools.LatestVersion{
+			Format: tools.VersionJSON,
 			Source: latestVersionURL,
 		},
 	}
@@ -91,7 +91,7 @@ func aptPackages() []string {
 
 func ephemeralDirs() []sandbox.EphemeralDir {
 	return []sandbox.EphemeralDir{
-		tool.TmpDir(),
+		tools.TmpDir(),
 		{Path: "$CONTAINER_HOME/.npm", Size: "1g"}, // npm cache for Pi packages
 	}
 }
@@ -99,6 +99,6 @@ func ephemeralDirs() []sandbox.EphemeralDir {
 func mounts() []string {
 	return []string{
 		sandbox.VolumeMount("$PWD", sandbox.WorkspaceContainerPath),
-		tool.StateMount(name, "agent", "$CONTAINER_HOME/.pi/agent"),
+		tools.StateMount(name, "agent", "$CONTAINER_HOME/.pi/agent"),
 	}
 }

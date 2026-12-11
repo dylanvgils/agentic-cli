@@ -17,7 +17,7 @@ import (
 // Request is an `agentic run` call: what to run, in which project, with which flags.
 type Request struct {
 	Target Target
-	Tool   tools.ToolConfig
+	Tool   tools.Tool
 	// Project is loaded once so the credentials the user approves are the ones the run uses
 	Project agenticrc.Project
 	Flags   Flags

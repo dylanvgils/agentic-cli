@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
@@ -158,7 +158,7 @@ func Test_removeNamespaceImages(t *testing.T) {
 		withDockerd := append(images, &docker.ImageInfo{
 			Image:     "agentic-claude-dockerd",
 			Namespace: "agentic",
-			Tool:      tools.DockerdImageSuffix,
+			Tool:      toolimage.DockerdImageSuffix,
 		})
 
 		// Act

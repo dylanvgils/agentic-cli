@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/stretchr/testify/assert"
@@ -35,7 +35,7 @@ func TestService_Resolve(t *testing.T) {
 			}},
 			Warnings: []string{"WARN could not look up"},
 		}, plan)
-		assert.Equal(t, []string{tools.AquaConfig([]string{"example/one@v1.0.0"})}, configs)
+		assert.Equal(t, []string{toolimage.AquaConfig([]string{"example/one@v1.0.0"})}, configs)
 		assert.Equal(t, []redact.String{"test-secret"}, d.AquaTokens)
 	})
 
@@ -56,7 +56,7 @@ func TestService_Resolve(t *testing.T) {
 	t.Run("no aqua packages skips aqua", func(t *testing.T) {
 		// Arrange
 		built := false
-		d := &dockertest.Fake{BuildAquaImageFn: func(tools.BuildOptions) error {
+		d := &dockertest.Fake{BuildAquaImageFn: func(toolimage.BuildOptions) error {
 			built = true
 			return nil
 		}}

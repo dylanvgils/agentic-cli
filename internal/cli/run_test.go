@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
@@ -143,7 +143,7 @@ func Test_toolUpdates_Offer(t *testing.T) {
 		InspectImageFn: func(name string) (*docker.ImageInfo, error) {
 			return &docker.ImageInfo{Image: name, Version: "1.0.0"}, nil
 		},
-		BuildToolFn: func(tool, image string, _ tools.BuildOptions) error {
+		BuildToolFn: func(tool, image string, _ toolimage.BuildOptions) error {
 			built = []string{tool, image}
 			return nil
 		},

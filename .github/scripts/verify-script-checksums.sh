@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verifies (or fixes) download checksums in internal/image/tools/checksums.json.
+# Verifies (or fixes) download checksums in internal/image/versions/checksums.json.
 # --pinned-only skips the live entries; --fix only fixes them.
 #
 # Usage: verify-script-checksums.sh [--fix] [--pinned-only] [path-to-versions.json] [path-to-checksums.json]
@@ -70,8 +70,8 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-VERSIONS_FILE="${1:-internal/image/tools/versions.json}"
-CHECKSUMS_FILE="${2:-internal/image/tools/checksums.json}"
+VERSIONS_FILE="${1:-internal/image/versions/versions.json}"
+CHECKSUMS_FILE="${2:-internal/image/versions/checksums.json}"
 
 NVM_VERSION=$(jq -r '.nvm' "$VERSIONS_FILE")
 AQUA_VERSION=$(jq -r '.aqua' "$VERSIONS_FILE")

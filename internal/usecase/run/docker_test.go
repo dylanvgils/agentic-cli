@@ -8,7 +8,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/network/proxy"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
@@ -337,7 +337,7 @@ func Test_dockerRunner_prepareDockerHost(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		assert.Equal(t, maven, gotMounts)
-		assert.Equal(t, tools.BusyboxImageFor("registry.example.test"), gotChownImage)
+		assert.Equal(t, toolimage.BusyboxImageFor("registry.example.test"), gotChownImage)
 	})
 
 	t.Run("ensures the sidecar images for the run", func(t *testing.T) {

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
 	"github.com/dylanvgils/agentic-cli/internal/network/proxy"
@@ -108,7 +108,7 @@ func TestClient_createProxy(t *testing.T) {
 		assert.Contains(t, createArgs, "--label=agentic.owner=agentic-claude-abc")
 		assert.Contains(t, createArgs, "--label=agentic.run="+string(testRunID))
 		assert.True(t, hasArgWithPrefix(createArgs, "--label=agentic.started="))
-		assert.Equal(t, tools.ProxyImage, createArgs[len(createArgs)-1])
+		assert.Equal(t, toolimage.ProxyImage, createArgs[len(createArgs)-1])
 	})
 
 	t.Run("restricts clients to the run network's subnets", func(t *testing.T) {
@@ -610,7 +610,7 @@ func Test_dryRunProxy(t *testing.T) {
 	})
 
 	// Assert
-	assert.Contains(t, toolArgs, "--env="+tools.ProxyCAEnvName+"="+dryRunCAPlaceholder)
+	assert.Contains(t, toolArgs, "--env="+toolimage.ProxyCAEnvName+"="+dryRunCAPlaceholder)
 	assert.Regexp(t, `--env=EXAMPLE_API_KEY=agentic-[0-9a-f]{24}`, strings.Join(toolArgs, " "))
 	assert.Contains(t, out, "--volume="+proxyRunMountDir)
 	assert.Contains(t, out, proxy.EnvClientNets+"="+dryRunClientNetsPlaceholder)

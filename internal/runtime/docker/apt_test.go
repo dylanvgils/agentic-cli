@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/versions"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -33,11 +33,11 @@ func Test_verifyAptPackages(t *testing.T) {
 		registry  string
 		wantImage string
 	}{
-		{name: "pulls the debian image before checking packages", wantImage: "debian:" + tools.DefaultVersions.Debian},
+		{name: "pulls the debian image before checking packages", wantImage: "debian:" + versions.Defaults().Debian},
 		{
 			name:      "pulls the registry-prefixed image when a registry is set",
 			registry:  "myregistry.example.com",
-			wantImage: "myregistry.example.com/debian:" + tools.DefaultVersions.Debian,
+			wantImage: "myregistry.example.com/debian:" + versions.Defaults().Debian,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

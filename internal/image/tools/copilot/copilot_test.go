@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/image/script/scripttest"
-	"github.com/dylanvgils/agentic-cli/internal/image/tool"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -46,7 +46,7 @@ func TestNew(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		assert.DirExists(t, filepath.Join(dir, tool.ToolsDirName, "copilot"))
+		assert.DirExists(t, filepath.Join(dir, tools.ToolsDirName, "copilot"))
 	})
 
 	t.Run("reads the latest version from GitHub releases", func(t *testing.T) {
@@ -54,8 +54,8 @@ func TestNew(t *testing.T) {
 		copilot := New("test-checksum")
 
 		// Assert
-		assert.Equal(t, tool.LatestVersion{
-			Format: tool.VersionGitHub,
+		assert.Equal(t, tools.LatestVersion{
+			Format: tools.VersionGitHub,
 			Source: "github/copilot-cli",
 		}, copilot.Build.LatestVersion)
 	})
@@ -78,7 +78,7 @@ func TestMarketplacesScript(t *testing.T) {
 	// Act
 	scripttest.Run(t, scripttest.Script{
 		Text: marketplacesScript,
-		Vars: tool.MarketplacesVars(),
+		Vars: tools.MarketplacesVars(),
 		Env: []string{
 			scripttest.StubCommand(t, t.TempDir(), "copilot"),
 			"HOME=" + home,

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/dind"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -126,7 +126,7 @@ func Test_dindHandle_runArgs(t *testing.T) {
 		assert.Contains(t, args, "--volume="+filepath.Join(handle.runDir, "etc", "subuid")+":/etc/subuid:ro")
 		assert.False(t, hasArgWithPrefix(args, "--env=HTTP_PROXY="), "no proxy env without proxy mode")
 		dockerdArgs := []string{
-			tools.DindImage,
+			toolimage.DindImage,
 			"--data-root=/home/rootless/.local/share/docker/data",
 			"--default-address-pool=base=10.200.0.0/16,size=24",
 		}

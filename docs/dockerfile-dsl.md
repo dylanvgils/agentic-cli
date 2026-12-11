@@ -142,10 +142,10 @@ ARG DEBIAN_VERSION=bookworm-slim
 
 FROM debian:${DEBIAN_VERSION} AS base
 
-# internal/image/tools/bases.go:23
+# internal/image/toolimage/bases.go:23
 ENV DEBIAN_FRONTEND=noninteractive
 
-# internal/image/tools/bases.go:28
+# internal/image/toolimage/bases.go:28
 RUN apt-get update -yq \
   && apt-get install -yq --no-install-recommends \
   curl \
@@ -166,4 +166,4 @@ func nodeStage(prevStage, ver string) df.Stage {
 }
 ```
 
-A tool doesn't build its own stage: its `tool.Build` (set in `internal/image/tools/<name>`) lists its install script, packages, env and home dirs, and `buildToolStage` (`internal/image/tools/stage.go`) renders the shared stage from it. `internal/image/tools/generate.go` chains the stages (base, extras, tool) and renders the `File`.
+A tool doesn't build its own stage: its `tools.Build` (set in `internal/image/tools/<name>`) lists its install script, packages, env and home dirs, and `buildToolStage` (`internal/image/toolimage/stage.go`) renders the shared stage from it. `internal/image/toolimage/generate.go` chains the stages (base, extras, tool) and renders the `File`.

@@ -34,7 +34,7 @@ type parsedArgs struct {
 type invocation struct {
 	parsedArgs
 	project    agenticrc.Project
-	toolConfig tools.ToolConfig
+	toolConfig tools.Tool
 }
 
 // toolUpdates offers a run's due tool update through update.

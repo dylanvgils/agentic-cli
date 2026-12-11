@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tool"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/require"
 )
@@ -54,10 +54,10 @@ func newTestClient(f *fakeRunner) *Client {
 }
 
 // testTools returns a registry of tools with only names.
-func testTools() *tool.Registry {
-	return tool.NewRegistry(
-		tool.Tool{Name: "claude"},
-		tool.Tool{Name: "copilot"},
+func testTools() *tools.Registry {
+	return tools.NewRegistry(
+		tools.Tool{Name: "claude"},
+		tools.Tool{Name: "copilot"},
 	)
 }
 

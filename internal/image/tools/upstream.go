@@ -6,7 +6,6 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/infra/github"
 	"github.com/dylanvgils/agentic-cli/internal/infra/version"
 )
@@ -19,7 +18,7 @@ var versionRe = regexp.MustCompile(`[0-9]+(\.[0-9]+)*`)
 // Upstream looks up the latest versions of Tools through Transport.
 type Upstream struct {
 	Transport http.RoundTripper
-	Tools     *tool.Registry
+	Tools     *Registry
 }
 
 // LatestToolVersion fetches tool name's latest upstream version and compares it against installedLabel; ok is false when the
@@ -32,7 +31,7 @@ func (u Upstream) LatestToolVersion(name, installedLabel string) (latest string,
 
 	cfg, _ := u.Tools.Get(name)
 	src := cfg.Build.LatestVersion
-	if src == (tool.LatestVersion{}) {
+	if src == (LatestVersion{}) {
 		return "", false, false
 	}
 
@@ -50,13 +49,13 @@ func (u Upstream) LatestToolVersion(name, installedLabel string) (latest string,
 }
 
 // fetchLatest reads src's latest version.
-func fetchLatest(client *http.Client, src tool.LatestVersion) (string, error) {
+func fetchLatest(client *http.Client, src LatestVersion) (string, error) {
 	switch src.Format {
-	case tool.VersionText:
+	case VersionText:
 		return version.FetchText(client, src.Source)
-	case tool.VersionJSON:
+	case VersionJSON:
 		return version.FetchJSON(client, src.Source)
-	case tool.VersionGitHub:
+	case VersionGitHub:
 		return github.LatestTag(client, src.Source)
 	default:
 		return "", fmt.Errorf("unknown version format %q", src.Format)

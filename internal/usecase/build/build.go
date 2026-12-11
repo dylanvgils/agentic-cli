@@ -8,7 +8,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
-	"github.com/dylanvgils/agentic-cli/internal/image/tool"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -17,7 +17,7 @@ import (
 // Service builds tool images for `agentic build`.
 type Service struct {
 	docker Docker
-	tools  *tool.Registry
+	tools  *tools.Registry
 	home   string // agentic data dir, for the custom installs store and update check timestamps
 }
 
@@ -26,7 +26,7 @@ type Request struct {
 	Names []string
 	// NamespaceFlag is --namespace; empty defers to the config
 	NamespaceFlag string
-	Flags         tools.BuildFlags
+	Flags         toolimage.BuildFlags
 	Project       agenticrc.Project
 }
 
@@ -39,11 +39,11 @@ type Target struct {
 // Plan is what Apply builds, with options shared by every target.
 type Plan struct {
 	Targets []Target
-	Opts    tools.BuildOptions
+	Opts    toolimage.BuildOptions
 }
 
 // New returns a Service building registry's tools, keeping custom installs under home.
-func New(d Docker, registry *tool.Registry, home string) *Service {
+func New(d Docker, registry *tools.Registry, home string) *Service {
 	return &Service{
 		docker: d,
 		tools:  registry,
@@ -69,7 +69,7 @@ func (s *Service) Resolve(req Request, approver agentichome.SettingsApprover) (P
 		targets[i] = Target{Name: name, Image: image}
 	}
 
-	opts := tools.BuildOptionsFor(req.Flags, rc)
+	opts := toolimage.BuildOptionsFor(req.Flags, rc)
 	return Plan{Targets: targets, Opts: opts}, nil
 }
 
@@ -81,7 +81,7 @@ func (s *Service) DryRun(plan Plan) error {
 			return fmt.Errorf("unknown tool %q", t.Name)
 		}
 
-		content, err := tools.GenerateDockerfile(toolConfig, plan.Opts)
+		content, err := toolimage.GenerateDockerfile(toolConfig, plan.Opts)
 		if err != nil {
 			return err
 		}

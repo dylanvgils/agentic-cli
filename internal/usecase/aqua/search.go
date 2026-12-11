@@ -3,7 +3,7 @@ package aqua
 import (
 	"strings"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 )
 
 // detailLimit caps the matches Search describes, since each costs a GitHub API call.
@@ -11,7 +11,7 @@ const detailLimit = 10
 
 // SearchResult is the registry packages matching a search; Detailed when they carry their latest version and description.
 type SearchResult struct {
-	Packages []tools.AquaPackage
+	Packages []toolimage.AquaPackage
 	Detailed bool
 }
 
@@ -22,7 +22,7 @@ func (s *Service) Search(term, registry string) (SearchResult, error) {
 		return SearchResult{}, err
 	}
 
-	config := tools.AquaConfig(nil)
+	config := toolimage.AquaConfig(nil)
 	names, err := session.matchingNames(config, term)
 	if err != nil {
 		return SearchResult{}, err
@@ -44,23 +44,23 @@ func (s *Service) Search(term, registry string) (SearchResult, error) {
 
 // matchingNames returns the names in config's registries that contain term, ignoring case.
 func (a aquaSession) matchingNames(config, term string) ([]string, error) {
-	out, err := a.docker.RunAqua(a.token, config, tools.AquaRun, "list")
+	out, err := a.docker.RunAqua(a.token, config, toolimage.AquaRun, "list")
 	if err != nil {
 		return nil, err
 	}
-	names := tools.ParseAquaList(out)
+	names := toolimage.ParseAquaList(out)
 	return matching(names, term), nil
 }
 
 // describe returns names with their latest version and description.
-func (a aquaSession) describe(config string, names []string) ([]tools.AquaPackage, error) {
-	command := []string{tools.AquaRun, "generate", "--detail"}
+func (a aquaSession) describe(config string, names []string) ([]toolimage.AquaPackage, error) {
+	command := []string{toolimage.AquaRun, "generate", "--detail"}
 	command = append(command, names...)
 	out, err := a.docker.RunAqua(a.token, config, command...)
 	if err != nil {
 		return nil, err
 	}
-	return tools.ParseAquaGenerate(out)
+	return toolimage.ParseAquaGenerate(out)
 }
 
 // matching returns the names containing term, ignoring case.
@@ -77,10 +77,10 @@ func matching(names []string, term string) []string {
 }
 
 // namesOnly returns a package per name, without details.
-func namesOnly(names []string) []tools.AquaPackage {
-	packages := make([]tools.AquaPackage, 0, len(names))
+func namesOnly(names []string) []toolimage.AquaPackage {
+	packages := make([]toolimage.AquaPackage, 0, len(names))
 	for _, name := range names {
-		packages = append(packages, tools.AquaPackage{Name: name})
+		packages = append(packages, toolimage.AquaPackage{Name: name})
 	}
 	return packages
 }

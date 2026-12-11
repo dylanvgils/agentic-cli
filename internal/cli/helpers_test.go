@@ -10,7 +10,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore"
 	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore/secretstoretest"
@@ -194,11 +194,11 @@ func newTestPruneCmd(force, logs bool) *cobra.Command {
 }
 
 // stubBuildTool stubs Docker with info as the built image and returns the options BuildTool last got.
-func stubBuildTool(t *testing.T, info *docker.ImageInfo) *tools.BuildOptions {
+func stubBuildTool(t *testing.T, info *docker.ImageInfo) *toolimage.BuildOptions {
 	t.Helper()
-	var opts tools.BuildOptions
+	var opts toolimage.BuildOptions
 	stubDocker(t, &dockertest.Fake{
-		BuildToolFn: func(_, _ string, o tools.BuildOptions) error {
+		BuildToolFn: func(_, _ string, o toolimage.BuildOptions) error {
 			opts = o
 			return nil
 		},

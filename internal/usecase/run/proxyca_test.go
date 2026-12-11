@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/network/credentials"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
@@ -71,7 +71,7 @@ func Test_Service_prepareProxyTrust(t *testing.T) {
 			d := &dockertest.Fake{ReadImageFileFn: func(image, path string) ([]byte, error) {
 				assert.False(t, tc.dryRun, "a dry run starts no container")
 				assert.Equal(t, "agentic-claude", image)
-				assert.Equal(t, tools.SystemCABundlePath, path)
+				assert.Equal(t, toolimage.SystemCABundlePath, path)
 				return []byte("test-roots"), tc.readErr
 			}}
 
@@ -91,7 +91,7 @@ func Test_Service_prepareProxyTrust(t *testing.T) {
 			}
 			parsed, err := sandbox.ParseMount(mount, c.Homes.Tool, c.Homes.Container)
 			require.NoError(t, err)
-			assert.Equal(t, tools.SystemCABundlePath, parsed.Target)
+			assert.Equal(t, toolimage.SystemCABundlePath, parsed.Target)
 			assert.True(t, parsed.ReadOnly)
 			bundle, err := os.ReadFile(parsed.Source)
 			require.NoError(t, err)
@@ -216,11 +216,11 @@ func Test_proxyTrustEnv(t *testing.T) {
 
 	// Assert
 	assert.Equal(t, []string{
-		"SSL_CERT_FILE=" + tools.SystemCABundlePath,
-		"CURL_CA_BUNDLE=" + tools.SystemCABundlePath,
-		"GIT_SSL_CAINFO=" + tools.SystemCABundlePath,
-		"REQUESTS_CA_BUNDLE=" + tools.SystemCABundlePath,
-		"NODE_EXTRA_CA_CERTS=" + tools.SystemCABundlePath,
+		"SSL_CERT_FILE=" + toolimage.SystemCABundlePath,
+		"CURL_CA_BUNDLE=" + toolimage.SystemCABundlePath,
+		"GIT_SSL_CAINFO=" + toolimage.SystemCABundlePath,
+		"REQUESTS_CA_BUNDLE=" + toolimage.SystemCABundlePath,
+		"NODE_EXTRA_CA_CERTS=" + toolimage.SystemCABundlePath,
 	}, env)
 }
 

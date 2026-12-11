@@ -3,7 +3,7 @@ package run
 import (
 	"fmt"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/network/certs"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
@@ -48,7 +48,7 @@ func (s *Service) writeCABundle(c runConfig, id sandbox.RunID, caPEM []byte) (st
 	if err != nil {
 		return "", fmt.Errorf("write CA bundle: %w", err)
 	}
-	return sandbox.VolumeMount(path, tools.SystemCABundlePath, sandbox.VolumeOptions{ReadOnly: true}), nil
+	return sandbox.VolumeMount(path, toolimage.SystemCABundlePath, sandbox.VolumeOptions{ReadOnly: true}), nil
 }
 
 // systemRoots returns the image's system CA bundle; none in a dry run, which starts no container.
@@ -56,7 +56,7 @@ func (s *Service) systemRoots(c runConfig) ([]byte, error) {
 	if c.DryRun {
 		return nil, nil
 	}
-	return s.docker.ReadImageFile(c.Target.ImageName, tools.SystemCABundlePath)
+	return s.docker.ReadImageFile(c.Target.ImageName, toolimage.SystemCABundlePath)
 }
 
 // proxyDecrypts reports whether c's proxy terminates TLS, for credentials or path rules.
@@ -106,9 +106,10 @@ func checkProxyTrustEnv(env []string) error {
 
 // proxyTrustEnv points the clients that ignore the system bundle at it.
 func proxyTrustEnv() []string {
-	env := make([]string, 0, len(tools.ProxyTrustEnvNames))
-	for _, name := range tools.ProxyTrustEnvNames {
-		env = append(env, sandbox.EnvEntry(name, tools.SystemCABundlePath))
+	names := toolimage.ProxyTrustEnvNames()
+	env := make([]string, 0, len(names))
+	for _, name := range names {
+		env = append(env, sandbox.EnvEntry(name, toolimage.SystemCABundlePath))
 	}
 	return env
 }

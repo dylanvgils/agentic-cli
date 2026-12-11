@@ -8,7 +8,7 @@ import (
 	"os/exec"
 	"regexp"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tool"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/cmdlog"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -36,7 +36,7 @@ type runner interface {
 type Client struct {
 	runner runner
 	// tools are the known tools, matched against image names.
-	tools *tool.Registry
+	tools *tools.Registry
 }
 
 // execRunner runs the msb binary found on PATH.
@@ -45,10 +45,10 @@ type execRunner struct {
 }
 
 // New returns a Client that runs the msb binary found on PATH, recording its commands to log.
-func New(log *cmdlog.Log, tools *tool.Registry) *Client {
+func New(log *cmdlog.Log, registry *tools.Registry) *Client {
 	return &Client{
 		runner: newExecRunner(log),
-		tools:  tools,
+		tools:  registry,
 	}
 }
 

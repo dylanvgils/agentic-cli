@@ -5,7 +5,7 @@ import (
 	_ "embed" // for marketplacesScript
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
-	"github.com/dylanvgils/agentic-cli/internal/image/tool"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -29,13 +29,13 @@ const (
 var marketplacesScript string
 
 // New returns Claude Code; installChecksum pins its install script.
-func New(installChecksum string) tool.Tool {
-	return tool.Tool{
+func New(installChecksum string) tools.Tool {
+	return tools.Tool{
 		Name:  name,
 		Build: build(installChecksum),
-		Runtime: tool.Runtime{
+		Runtime: tools.Runtime{
 			StateDirs:                 []string{"data"},
-			StateFiles:                []tool.StateFile{{Path: ".claude.json", Content: "{}"}},
+			StateFiles:                []tools.StateFile{{Path: ".claude.json", Content: "{}"}},
 			Mounts:                    mounts(),
 			EphemeralDirs:             ephemeralDirs(),
 			AllowedHosts:              allowedHosts(),
@@ -47,20 +47,20 @@ func New(installChecksum string) tool.Tool {
 	}
 }
 
-func build(installChecksum string) tool.Build {
-	return tool.Build{
-		Install: tool.Install{
+func build(installChecksum string) tools.Build {
+	return tools.Build{
+		Install: tools.Install{
 			URL:      "https://claude.ai/install.sh",
 			Checksum: installChecksum,
 			AsUser:   true,
 		},
 		PathDirs:           []string{"/home/claude/.local/bin"},
-		Env:                []tool.Env{{Key: "DISABLE_AUTOUPDATER", Value: "1"}},
+		Env:                []tools.Env{{Key: "DISABLE_AUTOUPDATER", Value: "1"}},
 		HomeDirs:           []string{".claude"},
 		VersionCommand:     "claude --version",
 		MarketplacesScript: marketplacesScript,
-		LatestVersion: tool.LatestVersion{
-			Format: tool.VersionText,
+		LatestVersion: tools.LatestVersion{
+			Format: tools.VersionText,
 			Source: latestVersionURL,
 		},
 	}
@@ -84,14 +84,14 @@ func credentialPresets() []string {
 
 func ephemeralDirs() []sandbox.EphemeralDir {
 	return []sandbox.EphemeralDir{
-		tool.TmpDir(),
+		tools.TmpDir(),
 	}
 }
 
 func mounts() []string {
 	return []string{
 		sandbox.VolumeMount("$PWD", sandbox.WorkspaceContainerPath),
-		tool.StateMount(name, "data", "$CONTAINER_HOME/.claude"),
-		tool.StateMount(name, ".claude.json", "$CONTAINER_HOME/.claude.json"),
+		tools.StateMount(name, "data", "$CONTAINER_HOME/.claude"),
+		tools.StateMount(name, ".claude.json", "$CONTAINER_HOME/.claude.json"),
 	}
 }

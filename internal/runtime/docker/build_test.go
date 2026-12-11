@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/buildinfo"
 	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -53,7 +53,7 @@ func TestClient_BuildTool(t *testing.T) {
 	client := newTestClient()
 
 	// Act
-	err := client.BuildTool("nonexistent", "agentic-nonexistent", tools.BuildOptions{})
+	err := client.BuildTool("nonexistent", "agentic-nonexistent", toolimage.BuildOptions{})
 
 	// Assert
 	require.EqualError(t, err, `unknown tool "nonexistent"`, "no docker call runs")
@@ -66,7 +66,7 @@ func TestBuildImage(t *testing.T) {
 
 	t.Run("default options build the context with the tag, host user and labels", func(t *testing.T) {
 		// Act
-		err := client.buildImage("/tmp/x", "ns-claude", "claude", tools.BuildOptions{})
+		err := client.buildImage("/tmp/x", "ns-claude", "claude", toolimage.BuildOptions{})
 
 		// Assert
 		require.NoError(t, err)
@@ -102,31 +102,31 @@ func TestBuildImage(t *testing.T) {
 
 	for _, tc := range []struct {
 		name   string
-		opts   tools.BuildOptions
+		opts   toolimage.BuildOptions
 		want   []string
 		absent []string
 	}{
 		{
 			name:   "no-cache pulls and skips the cache bust",
-			opts:   tools.BuildOptions{NoCache: true, CacheBust: "shared-value"},
+			opts:   toolimage.BuildOptions{NoCache: true, CacheBust: "shared-value"},
 			want:   []string{"--no-cache", "--pull"},
 			absent: []string{"--build-arg=CACHEBUST"},
 		},
 		{
 			name:   "pull pulls with the cache",
-			opts:   tools.BuildOptions{Pull: true},
+			opts:   toolimage.BuildOptions{Pull: true},
 			want:   []string{"--pull"},
 			absent: []string{"--no-cache"},
 		},
 		{
 			name:   "cache bust adds its build arg",
-			opts:   tools.BuildOptions{CacheBust: "shared-value"},
+			opts:   toolimage.BuildOptions{CacheBust: "shared-value"},
 			want:   []string{"--build-arg=CACHEBUST=shared-value"},
 			absent: []string{"--no-cache"},
 		},
 		{
 			name: "external caches add a flag each",
-			opts: tools.BuildOptions{
+			opts: toolimage.BuildOptions{
 				CacheFrom: []string{"type=local,src=/a", "type=local,src=/b"},
 				CacheTo:   []string{"type=local,dest=/a,mode=max"},
 			},
@@ -138,17 +138,17 @@ func TestBuildImage(t *testing.T) {
 		},
 		{
 			name: "skip install checksum adds its build arg",
-			opts: tools.BuildOptions{SkipInstallChecksum: true},
+			opts: toolimage.BuildOptions{SkipInstallChecksum: true},
 			want: []string{"--build-arg=SKIP_INSTALL_CHECKSUM=true"},
 		},
 		{
 			name: "debian version adds its build arg",
-			opts: tools.BuildOptions{Versions: map[string]string{"debian": "trixie-slim"}},
+			opts: toolimage.BuildOptions{Versions: map[string]string{"debian": "trixie-slim"}},
 			want: []string{"--build-arg=DEBIAN_VERSION=trixie-slim"},
 		},
 		{
 			name: "extra versions add uppercased build args",
-			opts: tools.BuildOptions{
+			opts: toolimage.BuildOptions{
 				BaseOverride: []string{"node", "dotnet", "java"},
 				Versions:     map[string]string{"node": "20.11.0", "java": "21", "dotnet": "8"},
 			},
@@ -156,7 +156,7 @@ func TestBuildImage(t *testing.T) {
 		},
 		{
 			name:   "extras without a version add no build arg",
-			opts:   tools.BuildOptions{BaseOverride: []string{"node", "java"}, Versions: map[string]string{"java": ""}},
+			opts:   toolimage.BuildOptions{BaseOverride: []string{"node", "java"}, Versions: map[string]string{"java": ""}},
 			absent: []string{"--build-arg=NODE_VERSION", "--build-arg=JAVA_VERSION"},
 		},
 	} {
@@ -184,7 +184,7 @@ func TestBuildFromContent_wiresDockerfileAndImageBuild(t *testing.T) {
 	get := stubRunInteractive(t, client)
 
 	// Act
-	err := client.buildFromContent("FROM scratch\n", "agentic-test", "claude", tools.BuildOptions{})
+	err := client.buildFromContent("FROM scratch\n", "agentic-test", "claude", toolimage.BuildOptions{})
 
 	// Assert
 	require.NoError(t, err)
@@ -201,7 +201,7 @@ func TestBuildProxyImage(t *testing.T) {
 		get := stubRunInteractiveCapture(t, client)
 
 		// Act
-		err := client.BuildProxyImage("default-proxy", "v1.2.3", "", tools.BuildOptions{})
+		err := client.BuildProxyImage("default-proxy", "v1.2.3", "", toolimage.BuildOptions{})
 
 		// Assert
 		require.NoError(t, err)
@@ -217,7 +217,7 @@ func TestBuildProxyImage(t *testing.T) {
 		src := t.TempDir()
 
 		// Act
-		err := client.BuildProxyImage("default-proxy", "dev", src, tools.BuildOptions{})
+		err := client.BuildProxyImage("default-proxy", "dev", src, toolimage.BuildOptions{})
 
 		// Assert
 		require.NoError(t, err)
@@ -230,7 +230,7 @@ func TestBuildProxyImage(t *testing.T) {
 		stubRunInteractiveCapture(t, client)
 
 		// Act
-		err := client.BuildProxyImage("default-proxy", "dev", "", tools.BuildOptions{})
+		err := client.BuildProxyImage("default-proxy", "dev", "", toolimage.BuildOptions{})
 
 		// Assert
 		require.Error(t, err)
@@ -242,7 +242,7 @@ func TestBuildProxyImage(t *testing.T) {
 		get := stubRunInteractiveCapture(t, client)
 
 		// Act
-		err := client.BuildProxyImage("myproject-proxy", "v1.2.3", "", tools.BuildOptions{})
+		err := client.BuildProxyImage("myproject-proxy", "v1.2.3", "", toolimage.BuildOptions{})
 
 		// Assert
 		require.NoError(t, err)
@@ -253,11 +253,11 @@ func TestBuildProxyImage(t *testing.T) {
 
 	for _, tc := range []struct {
 		name     string
-		opts     tools.BuildOptions
+		opts     toolimage.BuildOptions
 		wantPull bool
 	}{
-		{name: "no-cache pulls", opts: tools.BuildOptions{NoCache: true}, wantPull: true},
-		{name: "pull pulls", opts: tools.BuildOptions{Pull: true}, wantPull: true},
+		{name: "no-cache pulls", opts: toolimage.BuildOptions{NoCache: true}, wantPull: true},
+		{name: "pull pulls", opts: toolimage.BuildOptions{Pull: true}, wantPull: true},
 		{name: "default does not pull"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -283,7 +283,7 @@ func TestBuildDindImage(t *testing.T) {
 		get := stubRunInteractiveCapture(t, client)
 
 		// Act
-		err := client.BuildDindImage("agentic-dind", tools.BuildOptions{})
+		err := client.BuildDindImage("agentic-dind", toolimage.BuildOptions{})
 
 		// Assert
 		require.NoError(t, err)
@@ -299,7 +299,7 @@ func TestBuildDindImage(t *testing.T) {
 		stubRunInteractiveError(t, client, errors.New("boom"))
 
 		// Act
-		err := client.BuildDindImage("agentic-dind", tools.BuildOptions{})
+		err := client.BuildDindImage("agentic-dind", toolimage.BuildOptions{})
 
 		// Assert
 		require.ErrorContains(t, err, "docker sidecar image: boom")

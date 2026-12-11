@@ -5,7 +5,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
-	"github.com/dylanvgils/agentic-cli/internal/image/tool"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/network/credentials"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox"
@@ -87,7 +87,7 @@ type Prompter interface {
 type Deps struct {
 	Docker        Docker
 	Microsandbox  Microsandbox
-	Tools         *tool.Registry
+	Tools         *tools.Registry
 	ToolUpdates   ToolUpdates
 	SidecarImages SidecarImages
 	Watchdog      Watchdog

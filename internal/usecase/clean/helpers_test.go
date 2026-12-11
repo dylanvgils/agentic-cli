@@ -1,7 +1,7 @@
 package clean
 
 import (
-	"github.com/dylanvgils/agentic-cli/internal/image/tool"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools/builtin"
 )
 
@@ -26,7 +26,7 @@ func recordCleans(cleaned *[]string, prefix string) func(string) error {
 }
 
 // builtinRegistry returns a registry of the built-in tools.
-func builtinRegistry() *tool.Registry {
+func builtinRegistry() *tools.Registry {
 	builtinTools := builtin.Tools()
-	return tool.NewRegistry(builtinTools...)
+	return tools.NewRegistry(builtinTools...)
 }

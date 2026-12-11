@@ -3,7 +3,7 @@ package cli
 import (
 	"testing"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox/microsandboxtest"
@@ -166,7 +166,7 @@ func Test_baseLayersFunc(t *testing.T) {
 		names, directive := baseLayersFunc(nil, nil, "")
 
 		// Assert
-		assert.Equal(t, tools.KnownExtras(), names)
+		assert.Equal(t, toolimage.KnownExtras(), names)
 		assert.Equal(t, cobra.ShellCompDirectiveNoFileComp|cobra.ShellCompDirectiveNoSpace, directive)
 	})
 

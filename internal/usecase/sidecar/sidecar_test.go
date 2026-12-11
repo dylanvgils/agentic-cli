@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/buildinfo"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
@@ -21,9 +21,9 @@ func TestEnsure(t *testing.T) {
 		dind  bool
 		want  []string
 	}{
-		{name: "proxy only builds the proxy image", proxy: true, want: []string{tools.ProxyImage}},
-		{name: "dind only builds the dind image", dind: true, want: []string{tools.DindImage}},
-		{name: "both enabled builds both images", proxy: true, dind: true, want: []string{tools.ProxyImage, tools.DindImage}},
+		{name: "proxy only builds the proxy image", proxy: true, want: []string{toolimage.ProxyImage}},
+		{name: "dind only builds the dind image", dind: true, want: []string{toolimage.DindImage}},
+		{name: "both enabled builds both images", proxy: true, dind: true, want: []string{toolimage.ProxyImage, toolimage.DindImage}},
 		{name: "neither enabled builds nothing"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -44,7 +44,7 @@ func TestEnsure(t *testing.T) {
 		// Arrange
 		iostreamstest.StubErr(t)
 		fake, built := recordBuilds()
-		fake.BuildProxyImageFn = func(string, string, string, tools.BuildOptions) error { return fmt.Errorf("proxy build failed") }
+		fake.BuildProxyImageFn = func(string, string, string, toolimage.BuildOptions) error { return fmt.Errorf("proxy build failed") }
 
 		// Act
 		err := New(fake).Ensure(true, true, "")
@@ -60,10 +60,10 @@ func TestBuildProxy(t *testing.T) {
 	t.Run("builds the proxy image for this CLI version, then prunes", func(t *testing.T) {
 		// Arrange
 		var image, version string
-		var opts tools.BuildOptions
+		var opts toolimage.BuildOptions
 		pruned := false
 		svc := New(&dockertest.Fake{
-			BuildProxyImageFn: func(i, v, _ string, o tools.BuildOptions) error {
+			BuildProxyImageFn: func(i, v, _ string, o toolimage.BuildOptions) error {
 				image, version, opts = i, v, o
 				return nil
 			},
@@ -71,11 +71,11 @@ func TestBuildProxy(t *testing.T) {
 		})
 
 		// Act
-		err := svc.BuildProxy(tools.BuildOptions{NoCache: true})
+		err := svc.BuildProxy(toolimage.BuildOptions{NoCache: true})
 
 		// Assert
 		require.NoError(t, err)
-		assert.Equal(t, tools.ProxyImage, image)
+		assert.Equal(t, toolimage.ProxyImage, image)
 		assert.Equal(t, buildinfo.Version, version)
 		assert.True(t, opts.NoCache)
 		assert.True(t, pruned)
@@ -85,12 +85,12 @@ func TestBuildProxy(t *testing.T) {
 		// Arrange
 		pruned := false
 		svc := New(&dockertest.Fake{
-			BuildProxyImageFn: func(string, string, string, tools.BuildOptions) error { return fmt.Errorf("build failed") },
+			BuildProxyImageFn: func(string, string, string, toolimage.BuildOptions) error { return fmt.Errorf("build failed") },
 			PruneImagesFn:     func() (string, error) { pruned = true; return "", nil },
 		})
 
 		// Act
-		err := svc.BuildProxy(tools.BuildOptions{})
+		err := svc.BuildProxy(toolimage.BuildOptions{})
 
 		// Assert
 		require.ErrorContains(t, err, "build failed")
@@ -106,7 +106,7 @@ func Test_ensureProxy(t *testing.T) {
 		var registry string
 		pruned := false
 		svc := New(&dockertest.Fake{
-			BuildProxyImageFn: func(image, _, _ string, opts tools.BuildOptions) error {
+			BuildProxyImageFn: func(image, _, _ string, opts toolimage.BuildOptions) error {
 				built = image
 				registry = opts.Registry
 				return nil
@@ -119,7 +119,7 @@ func Test_ensureProxy(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		assert.Equal(t, tools.ProxyImage, built)
+		assert.Equal(t, toolimage.ProxyImage, built)
 		assert.Equal(t, "registry.example.test", registry)
 		assert.False(t, pruned)
 	})
@@ -129,10 +129,10 @@ func Test_ensureProxy(t *testing.T) {
 		built := false
 		svc := New(&dockertest.Fake{
 			InspectImageFn: dockertest.InspectReturns(&docker.ImageInfo{
-				Image:      tools.ProxyImage,
+				Image:      toolimage.ProxyImage,
 				CLIVersion: buildinfo.Version,
 			}, nil),
-			BuildProxyImageFn: func(string, string, string, tools.BuildOptions) error {
+			BuildProxyImageFn: func(string, string, string, toolimage.BuildOptions) error {
 				built = true
 				return nil
 			},
@@ -162,16 +162,16 @@ func Test_ensureDind(t *testing.T) {
 		},
 		{
 			name:    "missing image is built",
-			want:    []string{tools.DindImage},
+			want:    []string{toolimage.DindImage},
 			wantLog: "building agentic-dind (image missing)",
 		},
 		{
 			name: "stale image is rebuilt to pick up base patches",
 			info: &docker.ImageInfo{
 				CLIVersion: buildinfo.Version,
-				Built:      formatTestLabelTime(time.Now().Add(-tools.DindImageMaxAge - time.Hour)),
+				Built:      formatTestLabelTime(time.Now().Add(-toolimage.DindImageMaxAge - time.Hour)),
 			},
-			want:    []string{tools.DindImage},
+			want:    []string{toolimage.DindImage},
 			wantLog: "building agentic-dind (older than",
 		},
 	} {
@@ -196,7 +196,7 @@ func Test_ensureDind(t *testing.T) {
 		logBuf := iostreamstest.StubErr(t)
 		svc := New(&dockertest.Fake{
 			InspectImageFn:   dockertest.InspectReturns(&docker.ImageInfo{CLIVersion: "older", Built: fresh}, nil),
-			BuildDindImageFn: func(string, tools.BuildOptions) error { return fmt.Errorf("offline") },
+			BuildDindImageFn: func(string, toolimage.BuildOptions) error { return fmt.Errorf("offline") },
 		})
 
 		// Act
@@ -211,7 +211,7 @@ func Test_ensureDind(t *testing.T) {
 		// Arrange
 		iostreamstest.StubErr(t)
 		svc := New(&dockertest.Fake{
-			BuildDindImageFn: func(string, tools.BuildOptions) error { return fmt.Errorf("offline") },
+			BuildDindImageFn: func(string, toolimage.BuildOptions) error { return fmt.Errorf("offline") },
 		})
 
 		// Act

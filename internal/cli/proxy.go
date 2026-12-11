@@ -1,7 +1,7 @@
 package cli
 
 import (
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/buildinfo"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -59,24 +59,24 @@ func runProxyUpdate(cmd *cobra.Command, _ []string) error {
 
 // runProxyBuildOrUpdate builds the proxy image; `update` always forces noCache so a stale cached layer can't mask a proxy source or base-image change.
 func runProxyBuildOrUpdate(cmd *cobra.Command, noCache bool) error {
-	opts := tools.BuildOptions{NoCache: noCache, Registry: collectRegistry(cmd)}
+	opts := toolimage.BuildOptions{NoCache: noCache, Registry: collectRegistry(cmd)}
 
 	if dryRun, _ := cmd.Flags().GetBool(dryRunFlagName); dryRun {
 		printProxyDockerfile(opts.Registry)
 		return nil
 	}
 
-	logging.Infof("building %s", tools.ProxyImage)
+	logging.Infof("building %s", toolimage.ProxyImage)
 	return sidecar.New(dockerClient).BuildProxy(opts)
 }
 
 func runProxyClean(_ *cobra.Command, _ []string) error {
-	logging.Infof("removing %s", tools.ProxyImage)
-	return dockerClient.CleanImage(tools.ProxyImage)
+	logging.Infof("removing %s", toolimage.ProxyImage)
+	return dockerClient.CleanImage(toolimage.ProxyImage)
 }
 
 // printProxyDockerfile prints the proxy image's generated Dockerfile for --dry-run.
 func printProxyDockerfile(registry string) {
-	content := tools.GenerateProxyDockerfile(buildinfo.Version, registry)
-	sandbox.PrintDryRunText(tools.ProxyImage+" Dockerfile", content)
+	content := toolimage.GenerateProxyDockerfile(buildinfo.Version, registry)
+	sandbox.PrintDryRunText(toolimage.ProxyImage+" Dockerfile", content)
 }

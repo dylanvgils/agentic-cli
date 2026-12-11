@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
@@ -240,7 +240,7 @@ func (h proxyHandle) createArgs(rs toolRun, tokenFile string) []string {
 	args = append(args, h.settingsArgs()...)
 	args = append(args, h.clientAuthArgs(tokenFile)...)
 	args = append(args, h.credentialArgs()...)
-	return append(args, tools.ProxyImage)
+	return append(args, toolimage.ProxyImage)
 }
 
 // networkArgs joins a published proxy to the egress network on a loopback port, else the run network under its alias.
@@ -248,13 +248,13 @@ func (h proxyHandle) networkArgs(rs toolRun) []string {
 	if h.published() {
 		return []string{
 			arg("network", networkName),
-			arg("publish", sandbox.PortLoopback+"::"+tools.ProxyPort),
+			arg("publish", sandbox.PortLoopback+"::"+toolimage.ProxyPort),
 		}
 	}
 	return []string{
 		arg("network", rs.network),
 		// Aliases are per network, so concurrent runs can share it
-		arg("network-alias", tools.ProxyHostAlias),
+		arg("network-alias", toolimage.ProxyHostAlias),
 	}
 }
 
@@ -280,7 +280,7 @@ func (h proxyHandle) settingsArgs() []string {
 	rulesJSON, _ := json.Marshal(h.rules)
 
 	return []string{
-		sandbox.EnvArg(proxy.EnvAddr, ":"+tools.ProxyPort),
+		sandbox.EnvArg(proxy.EnvAddr, ":"+toolimage.ProxyPort),
 		sandbox.EnvArg(proxy.EnvRules, string(rulesJSON)),
 		sandbox.EnvArg(proxy.EnvLog, containerLog),
 		sandbox.EnvArg(proxy.EnvTZOffset, strconv.Itoa(tzOffset)),
@@ -410,12 +410,12 @@ func proxyRules(rules []sandbox.AllowRule) ([]proxy.Rule, error) {
 // sidecarEndpoint returns the run-network sidecar's endpoint, which takes no auth; a published proxy drops the env naming it.
 func sidecarEndpoint() sandbox.ProxyEndpoint {
 	return sandbox.ProxyEndpoint{
-		Host: tools.ProxyHostAlias,
-		Port: tools.ProxyPort,
+		Host: toolimage.ProxyHostAlias,
+		Port: toolimage.ProxyPort,
 	}
 }
 
 // proxyContainerName returns run id's proxy sidecar name.
 func proxyContainerName(id sandbox.RunID) string {
-	return tools.ProxyHostAlias + "-" + id.String()
+	return toolimage.ProxyHostAlias + "-" + id.String()
 }

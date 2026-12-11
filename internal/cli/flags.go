@@ -7,7 +7,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/run"
@@ -37,8 +37,8 @@ func addAllFlag(cmd *cobra.Command, usage string) {
 
 // addVersionFlags registers a --<layer> version flag for every known layer on the given command.
 func addVersionFlags(cmd *cobra.Command) {
-	for _, name := range tools.KnownLayers() {
-		cmd.Flags().String(name, "", tools.LayerFlagDesc[name]+" version (default: "+tools.DefaultVersions.ForLayer(name)+")")
+	for _, name := range toolimage.KnownLayers() {
+		cmd.Flags().String(name, "", toolimage.LayerFlagDesc[name]+" version (default: "+toolimage.DefaultLayerVersion(name)+")")
 	}
 }
 
@@ -174,7 +174,7 @@ func runtimeFlags(cmd *cobra.Command) (run.Flags, error) {
 }
 
 // buildInput reads the build flags.
-func buildInput(cmd *cobra.Command) tools.BuildFlags {
+func buildInput(cmd *cobra.Command) toolimage.BuildFlags {
 	flagBases, _ := cmd.Flags().GetStringSlice("base")
 	flagApt, _ := cmd.Flags().GetStringSlice("apt")
 	noCache, _ := cmd.Flags().GetBool(noCacheFlagName)
@@ -183,7 +183,7 @@ func buildInput(cmd *cobra.Command) tools.BuildFlags {
 	cacheTo, _ := cmd.Flags().GetStringArray("cache-to")
 	skipInstallChecksum, _ := cmd.Flags().GetBool("skip-install-checksum")
 
-	return tools.BuildFlags{
+	return toolimage.BuildFlags{
 		Bases:               flagBases,
 		BasesExact:          exactFlagValue(cmd, baseExactFlagName),
 		VersionOverrides:    collectVersionOverrides(cmd),
@@ -200,8 +200,8 @@ func buildInput(cmd *cobra.Command) tools.BuildFlags {
 
 // collectVersionOverrides reads every registered --<layer> flag into a map, omitting unset ones.
 func collectVersionOverrides(cmd *cobra.Command) map[string]string {
-	overrides := make(map[string]string, len(tools.KnownLayers()))
-	for _, name := range tools.KnownLayers() {
+	overrides := make(map[string]string, len(toolimage.KnownLayers()))
+	for _, name := range toolimage.KnownLayers() {
 		if v, _ := cmd.Flags().GetString(name); v != "" {
 			overrides[name] = v
 		}
@@ -210,7 +210,7 @@ func collectVersionOverrides(cmd *cobra.Command) map[string]string {
 }
 
 // warnSkipInstallChecksum warns that flags turn off install script verification.
-func warnSkipInstallChecksum(flags tools.BuildFlags) {
+func warnSkipInstallChecksum(flags toolimage.BuildFlags) {
 	if flags.SkipInstallChecksum {
 		logging.Warn("--skip-install-checksum disables install script integrity verification")
 	}

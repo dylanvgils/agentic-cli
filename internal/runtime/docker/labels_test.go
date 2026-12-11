@@ -8,7 +8,8 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
+	"github.com/dylanvgils/agentic-cli/internal/image/versions"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -71,12 +72,12 @@ func TestBuildVersionArgsLabel(t *testing.T) {
 		},
 		{
 			name: "falls back to embedded defaults",
-			want: "node@" + tools.DefaultVersions.Node + ",java@" + tools.DefaultVersions.Java,
+			want: "node@" + versions.Defaults().Node + ",java@" + versions.Defaults().Java,
 		},
 		{
 			name:      "mixes overrides and defaults",
 			overrides: map[string]string{"java": "17"},
-			want:      "node@" + tools.DefaultVersions.Node + ",java@17",
+			want:      "node@" + versions.Defaults().Node + ",java@17",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -161,20 +162,20 @@ func TestRecoveredBaseOverride(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		base string
-		opts tools.BuildOptions
+		opts toolimage.BuildOptions
 		want []string
 	}{
 		{name: "recovers from label when override is empty", base: "node@24,java@21", want: []string{"node", "java"}},
 		{
 			name: "explicit override wins over label",
 			base: "node@24",
-			opts: tools.BuildOptions{BaseOverride: []string{"go"}},
+			opts: toolimage.BuildOptions{BaseOverride: []string{"go"}},
 			want: []string{"go"},
 		},
 		{
 			name: "exact mode skips recovery even when empty",
 			base: "node@24",
-			opts: tools.BuildOptions{BaseOverride: []string{}, BaseExact: true},
+			opts: toolimage.BuildOptions{BaseOverride: []string{}, BaseExact: true},
 			want: []string{},
 		},
 	} {
@@ -209,7 +210,7 @@ func TestRecoveredAptPackages(t *testing.T) {
 			// Act
 			merged, recovered := RecoveredAptPackages(&ImageInfo{
 				Apt: tc.apt,
-			}, tools.BuildOptions{
+			}, toolimage.BuildOptions{
 				AptPackages: []string{"cmake"},
 				AptExact:    tc.exact,
 			})
@@ -328,7 +329,7 @@ func TestStampImageLabels(t *testing.T) {
 			{Name: "helm", Run: []string{"echo helm"}},
 			{Name: "golangci-lint", Run: []string{"echo lint"}},
 		}
-		opts := tools.BuildOptions{
+		opts := toolimage.BuildOptions{
 			BaseOverride:   []string{"java"},
 			Versions:       map[string]string{"java": "17"},
 			AptPackages:    []string{"make", "gcc"},
@@ -344,7 +345,7 @@ func TestStampImageLabels(t *testing.T) {
 		assert.Contains(t, capturedArgs, "--label="+labelTool+"=claude")
 		assert.Contains(t, capturedArgs, "--label="+labelToolVersion+"=21.0.1")
 		assert.Contains(t, capturedArgs, "--label="+labelBase+"=java@21.0.1")
-		assert.Contains(t, capturedArgs, "--label="+labelVersionArgs+"="+tools.BaseLayer+"@"+tools.DefaultVersions.Debian+",java@17")
+		assert.Contains(t, capturedArgs, "--label="+labelVersionArgs+"="+toolimage.BaseLayer+"@"+versions.Defaults().Debian+",java@17")
 		assert.Contains(t, capturedArgs, "--label="+labelApt+"=make,gcc")
 		assert.Contains(t, capturedArgs, "--label="+labelCustomInstalls+"=helm,golangci-lint")
 		assert.Contains(t, capturedArgs, "--label="+labelCustomInstallsHash+"="+agentichome.CustomInstallsHash(installs))
@@ -358,7 +359,7 @@ func TestStampImageLabels(t *testing.T) {
 		stubDockerRunFixed(t, client, "", fmt.Errorf("version script not found"))
 
 		// Act
-		client.stampImageLabels("agentic-claude", "claude", tools.BuildOptions{})
+		client.stampImageLabels("agentic-claude", "claude", toolimage.BuildOptions{})
 
 		// Assert
 		for _, key := range []string{labelToolVersion, labelApt, labelCustomInstalls, labelCacheBust} {

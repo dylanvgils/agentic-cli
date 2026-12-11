@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 )
 
 // Sandbox holds metadata about a running agentic VM.
@@ -58,7 +58,7 @@ func (c *Client) ListRunning() ([]*Sandbox, error) {
 	for i, result := range results {
 		// A --dind run boots the tool image's dockerd image
 		repo, _ := SplitRef(result.Image)
-		image := strings.TrimSuffix(repo, "-"+tools.DockerdImageSuffix)
+		image := strings.TrimSuffix(repo, "-"+toolimage.DockerdImageSuffix)
 		namespace, tool := c.tools.ParseImageName(image)
 		sandboxes[i] = &Sandbox{
 			Name:      result.Name,

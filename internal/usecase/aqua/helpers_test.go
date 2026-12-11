@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
 	"github.com/stretchr/testify/require"
 )
@@ -40,7 +40,7 @@ func readFile(t *testing.T, path string) string {
 func aquaReturns(configs *[]string, updated []string, log string) func(string) (string, error) {
 	return func(config string) (string, error) {
 		*configs = append(*configs, config)
-		return tools.AquaConfig(updated) + tools.AquaLogMarker + "\n" + log, nil
+		return toolimage.AquaConfig(updated) + toolimage.AquaLogMarker + "\n" + log, nil
 	}
 }
 

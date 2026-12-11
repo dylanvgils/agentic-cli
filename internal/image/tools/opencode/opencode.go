@@ -3,7 +3,7 @@ package opencode
 
 import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
-	"github.com/dylanvgils/agentic-cli/internal/image/tool"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -22,11 +22,11 @@ const (
 )
 
 // New returns OpenCode; installChecksum pins its install script.
-func New(installChecksum string) tool.Tool {
-	return tool.Tool{
+func New(installChecksum string) tools.Tool {
+	return tools.Tool{
 		Name:  name,
 		Build: build(installChecksum),
-		Runtime: tool.Runtime{
+		Runtime: tools.Runtime{
 			StateDirs:                 stateDirs(),
 			Mounts:                    mounts(),
 			EphemeralDirs:             ephemeralDirs(),
@@ -38,9 +38,9 @@ func New(installChecksum string) tool.Tool {
 	}
 }
 
-func build(installChecksum string) tool.Build {
-	return tool.Build{
-		Install: tool.Install{
+func build(installChecksum string) tools.Build {
+	return tools.Build{
+		Install: tools.Install{
 			URL:      "https://opencode.ai/v2/install",
 			Checksum: installChecksum,
 			Args:     []string{"--no-modify-path"},
@@ -49,10 +49,10 @@ func build(installChecksum string) tool.Build {
 				"rm -rf /root/.opencode",
 			},
 		},
-		Env:            []tool.Env{{Key: "OPENCODE_DISABLE_AUTOUPDATE", Value: "true"}},
+		Env:            []tools.Env{{Key: "OPENCODE_DISABLE_AUTOUPDATE", Value: "true"}},
 		VersionCommand: "opencode --version",
-		LatestVersion: tool.LatestVersion{
-			Format: tool.VersionJSON,
+		LatestVersion: tools.LatestVersion{
+			Format: tools.VersionJSON,
 			Source: latestVersionURL,
 		},
 	}
@@ -87,17 +87,17 @@ func stateDirs() []string {
 
 func ephemeralDirs() []sandbox.EphemeralDir {
 	return []sandbox.EphemeralDir{
-		tool.TmpDir(),
+		tools.TmpDir(),
 	}
 }
 
 func mounts() []string {
 	return []string{
 		sandbox.VolumeMount("$PWD", sandbox.WorkspaceContainerPath),
-		tool.StateMount(name, "data", "$CONTAINER_HOME/.opencode"),
-		tool.StateMount(name, "share", "$CONTAINER_HOME/.local/share/opencode"),
-		tool.StateMount(name, "state", "$CONTAINER_HOME/.local/state/opencode"),
-		tool.StateMount(name, "cache", "$CONTAINER_HOME/.cache/opencode"),
-		tool.StateMount(name, "config", "$CONTAINER_HOME/.config/opencode"),
+		tools.StateMount(name, "data", "$CONTAINER_HOME/.opencode"),
+		tools.StateMount(name, "share", "$CONTAINER_HOME/.local/share/opencode"),
+		tools.StateMount(name, "state", "$CONTAINER_HOME/.local/state/opencode"),
+		tools.StateMount(name, "cache", "$CONTAINER_HOME/.cache/opencode"),
+		tools.StateMount(name, "config", "$CONTAINER_HOME/.config/opencode"),
 	}
 }

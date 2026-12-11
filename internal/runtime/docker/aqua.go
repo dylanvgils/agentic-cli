@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/cleanup"
 	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
 	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
@@ -14,8 +14,8 @@ import (
 )
 
 // BuildAquaImage builds the aqua helper image, with its log only in the error.
-func (c *Client) BuildAquaImage(opts tools.BuildOptions) (retErr error) {
-	content := tools.GenerateAquaDockerfile(opts.Registry)
+func (c *Client) BuildAquaImage(opts toolimage.BuildOptions) (retErr error) {
+	content := toolimage.GenerateAquaDockerfile(opts.Registry)
 	tmpDir, err := writeTempDockerfile(content)
 	if err != nil {
 		return err
@@ -24,7 +24,7 @@ func (c *Client) BuildAquaImage(opts tools.BuildOptions) (retErr error) {
 	defer cleanup.Capture(&retErr, removeTempDir(tmpDir))
 
 	dockerfilePath := filepath.Join(tmpDir, "Dockerfile")
-	args := globalImageBuildArgs(dockerfilePath, tools.AquaImage, tools.AquaImageSuffix, tmpDir, opts)
+	args := globalImageBuildArgs(dockerfilePath, toolimage.AquaImage, toolimage.AquaImageSuffix, tmpDir, opts)
 	if _, err := c.run(args...); err != nil {
 		return fmt.Errorf("aqua image (downloads aqua from GitHub; check that it is reachable): %w", err)
 	}
@@ -39,7 +39,7 @@ func (c *Client) RunAqua(token redact.String, config string, command ...string) 
 		return "", errors.New("aqua: the GitHub token must be a single line")
 	}
 
-	stdin := fmt.Sprintf(tools.AquaStdinFormat, plain, config)
+	stdin := fmt.Sprintf(toolimage.AquaStdinFormat, plain, config)
 	runArgs := aquaRunArgs(platform.HostUser(), command...)
 	out, err := c.runWithStdin(strings.NewReader(stdin), runArgs...)
 	if err != nil {
@@ -50,12 +50,12 @@ func (c *Client) RunAqua(token redact.String, config string, command ...string) 
 
 // aquaRunArgs returns the hardened `docker run` args for command.
 func aquaRunArgs(user platform.User, command ...string) []string {
-	tmpfs := sandbox.TmpfsMount(tools.AquaWorkDir, sandbox.TmpfsOptions{Mode: "1777"})
+	tmpfs := sandbox.TmpfsMount(toolimage.AquaWorkDir, sandbox.TmpfsOptions{Mode: "1777"})
 	runArgs := hardenedRunArgs(user)
 	runArgs = append(runArgs,
 		"--interactive",
 		arg("tmpfs", tmpfs),
-		tools.AquaImage,
+		toolimage.AquaImage,
 	)
 	return append(runArgs, command...)
 }

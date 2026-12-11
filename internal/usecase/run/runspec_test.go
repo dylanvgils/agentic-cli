@@ -9,7 +9,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
 	"github.com/dylanvgils/agentic-cli/internal/image/marketplace"
-	"github.com/dylanvgils/agentic-cli/internal/image/tool"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
@@ -144,7 +144,7 @@ func Test_Service_build(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			assert.Contains(t, rs.Env, "SSL_CERT_FILE="+tools.SystemCABundlePath)
+			assert.Contains(t, rs.Env, "SSL_CERT_FILE="+toolimage.SystemCABundlePath)
 		})
 	}
 
@@ -345,7 +345,7 @@ func Test_Service_syncToolMarketplaces(t *testing.T) {
 		wantDirName := marketplace.CloneDirName("git@example.com:acme.git")
 		assert.Equal(t, filepath.Join(home, "marketplaces", wantDirName), gotDir)
 		assert.Equal(t, []string{
-			tool.MarketplaceMount("acme", "git@example.com:acme.git"),
+			tools.MarketplaceMount("acme", "git@example.com:acme.git"),
 		}, mounts)
 		assert.Equal(t, []string{"acme"}, names)
 	})

@@ -3,7 +3,7 @@ package clean
 
 import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
-	"github.com/dylanvgils/agentic-cli/internal/image/tool"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
@@ -12,7 +12,7 @@ import (
 // Service removes agentic-owned images from every runtime and shared Docker resources.
 type Service struct {
 	docker   Docker
-	tools    *tool.Registry
+	tools    *tools.Registry
 	runtimes []ImageCleaner // other runtimes holding copies of the tool images, cleaned best-effort
 	home     string         // agentic data dir, for the custom installs store and sidecar state
 }
@@ -38,7 +38,7 @@ type Scope struct {
 }
 
 // New returns a Service cleaning agentic state under home and registry's tool images from every runtime.
-func New(home string, d Docker, registry *tool.Registry, runtimes ...ImageCleaner) *Service {
+func New(home string, d Docker, registry *tools.Registry, runtimes ...ImageCleaner) *Service {
 	return &Service{
 		docker:   d,
 		tools:    registry,
@@ -113,7 +113,7 @@ func (s *Service) removeTargets(targets []Target) error {
 			continue
 		}
 		// The dockerd image is built FROM the tool image, so it goes first
-		for _, image := range []string{tools.DockerdImage(t.Image), t.Image} {
+		for _, image := range []string{toolimage.DockerdImage(t.Image), t.Image} {
 			if err := s.removeImage(image); err != nil {
 				return err
 			}
@@ -167,7 +167,7 @@ func (s *Service) cleanGlobalImages() error {
 		return err
 	}
 
-	for _, image := range []string{tools.ProxyImage, tools.DindImage, tools.AquaImage} {
+	for _, image := range []string{toolimage.ProxyImage, toolimage.DindImage, toolimage.AquaImage} {
 		if stepImage(image, inUse[image]) {
 			continue
 		}

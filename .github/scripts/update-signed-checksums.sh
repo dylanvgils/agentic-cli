@@ -6,8 +6,8 @@ set -euo pipefail
 
 # --- Variables ---
 
-VERSIONS_FILE="${1:-internal/image/tools/versions.json}"
-CHECKSUMS_FILE="${2:-internal/image/tools/checksums.json}"
+VERSIONS_FILE="${1:-internal/image/versions/versions.json}"
+CHECKSUMS_FILE="${2:-internal/image/versions/checksums.json}"
 
 # --- Functions ---
 

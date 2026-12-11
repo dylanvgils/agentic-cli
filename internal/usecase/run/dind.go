@@ -3,7 +3,7 @@ package run
 import (
 	"fmt"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 )
 
 // requireDockerLayer errors if req's image exists but lacks the docker layer its Docker daemon needs.
@@ -14,7 +14,7 @@ func (r dockerRunner) requireDockerLayer(req Request) error {
 		return err
 	}
 	// A missing image is reported by requireImage, which runs next
-	if info == nil || info.HasLayer(tools.LayerDocker) {
+	if info == nil || info.HasLayer(toolimage.LayerDocker) {
 		return nil
 	}
 

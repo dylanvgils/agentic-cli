@@ -4,12 +4,11 @@ import (
 	"cmp"
 	"slices"
 
-	"github.com/spf13/cobra"
-
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
+	"github.com/spf13/cobra"
 )
 
 var namespaceCmd = &cobra.Command{
@@ -122,7 +121,7 @@ func removeNamespaceImages(namespace string, images []*docker.ImageInfo) error {
 
 // dockerdFirst ranks a dockerd image above the tool images.
 func dockerdFirst(image *docker.ImageInfo) int {
-	if image.Tool == tools.DockerdImageSuffix {
+	if image.Tool == toolimage.DockerdImageSuffix {
 		return 1
 	}
 	return 0

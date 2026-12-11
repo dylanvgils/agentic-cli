@@ -24,7 +24,7 @@ All enforced by `depguard` in `.golangci.yml`, except `network/certs`; a new lay
 - `runtime/dind` never imports `runtime/docker` (the sidecar's container lifecycle is in `runtime/docker/dind.go`); `runtime/docker` and `runtime/microsandbox` never import each other.
 - Config: `config/agenticrc` < `config/agentichome` < `config/precedence`.
 - Usecases import no other usecase (injected through `deps.go`); only `migrate` imports `migrate/migrations`.
-- Tools: `image/tool` < `image/tools/<name>` and `image/tools` (never imports a tool) < `image/tools/builtin`.
+- Image: `image/script`, `image/versions` < `image/tools` (the tool spec) < `image/tools/<name>` (never `toolimage` or another tool) < `image/tools/builtin` < `image/toolimage` (builds images; never imports a tool).
 - `network/certs` imports only the stdlib.
 - The proxy (`internal/network/proxy`, `cmd/proxy`) is a standalone service:
   - Non-test code imports only the stdlib, `golang.org/x/sys/unix`, `infra` (not `logging`/`selfupdate`) and `network/certs`; `cmd/proxy` only `infra/iostreams` and `network/proxy`. `cmd/proxy/main_test.go` checks this transitively.
@@ -47,11 +47,11 @@ All enforced by `depguard` in `.golangci.yml`, except `network/certs`; a new lay
 ## Architecture
 
 - `internal/cli` is presentation only: parse flags, call domain packages, print.
-- Flag-over-config precedence: `internal/config/precedence` (run) and `tools.BuildOptionsFor` (build); pure functions, no clients.
+- Flag-over-config precedence: `internal/config/precedence` (run) and `toolimage.BuildOptionsFor` (build); pure functions, no clients.
 - Logic goes in `internal/usecase/<what-it-does>` only when it's independent of `*cobra.Command` and glues several domain packages. No package per command.
 - User approval goes through an interface or func the cli implements; usecases never read stdin.
 - A usecase needing another declares an interface in its `deps.go` and takes it in `New`; the cli builds the real one. Never build another usecase's `Service` or embed its `Docker` interface.
-- `sandbox.RunSpec` says what a run gets (`Egress`, `Credentials`, `Dind`), never how; each runtime turns it into its own args and keeps per-run state (sidecar names, aliases, env wiring, host log paths) private. Only what images bake in (Maven settings template and paths) and the proxy sidecar's alias and port live in `internal/image/tools`; shared run env such as the integration env lives in `runtime/sandbox`.
+- `sandbox.RunSpec` says what a run gets (`Egress`, `Credentials`, `Dind`), never how; each runtime turns it into its own args and keeps per-run state (sidecar names, aliases, env wiring, host log paths) private. Only what images bake in (Maven settings template and paths) and the proxy sidecar's alias and port live in `internal/image/toolimage`; shared run env such as the integration env lives in `runtime/sandbox`.
 - All Docker calls go through `*docker.Client`, no package-level Docker funcs; its methods are operations, the caller decides what results mean.
 - The only package-level state: the clients in `internal/cli/deps.go`, passed to usecases through `New`, and the `iostreams`/`logging` defaults.
 - Test seams: no new package-level func vars. Call the func directly when its real effect is cheap to test (files, temp dirs), else inject it (`Service` field, interface, param). Remove an existing seam when you touch its code.

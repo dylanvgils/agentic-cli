@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tool"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -45,7 +45,7 @@ func TestNew(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		for _, sub := range []string{"data", "share", "state", "cache", "config"} {
-			assert.DirExists(t, filepath.Join(dir, tool.ToolsDirName, "opencode", sub))
+			assert.DirExists(t, filepath.Join(dir, tools.ToolsDirName, "opencode", sub))
 		}
 	})
 
@@ -54,8 +54,8 @@ func TestNew(t *testing.T) {
 		opencode := New("test-checksum")
 
 		// Assert
-		assert.Equal(t, tool.LatestVersion{
-			Format: tool.VersionJSON,
+		assert.Equal(t, tools.LatestVersion{
+			Format: tools.VersionJSON,
 			Source: "https://opencode.ai/update/api/latest/cli/npm",
 		}, opencode.Build.LatestVersion)
 	})

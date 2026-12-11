@@ -11,7 +11,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
-	"github.com/dylanvgils/agentic-cli/internal/image/tool"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
@@ -25,7 +25,7 @@ const autoPullInterval = 24 * time.Hour
 type Service struct {
 	docker   Docker
 	upstream Upstream
-	tools    *tool.Registry
+	tools    *tools.Registry
 	home     string // agentic data dir, for the custom installs store
 }
 
@@ -33,7 +33,7 @@ type Service struct {
 type Target struct {
 	Name  string
 	Image string
-	Opts  tools.BuildOptions
+	Opts  toolimage.BuildOptions
 }
 
 // Plan is what Apply rebuilds.
@@ -53,7 +53,7 @@ type Scope struct {
 // Request is the images to update, the build flags and the unapproved project.
 type Request struct {
 	Scope Scope
-	Flags tools.BuildFlags
+	Flags toolimage.BuildFlags
 	// BaseSet and AptSet: a --base(-exact) or --apt(-exact) flag was given
 	BaseSet bool
 	AptSet  bool
@@ -63,7 +63,7 @@ type Request struct {
 }
 
 // New returns a Service updating registry's tools, keeping custom installs under home.
-func New(d Docker, u Upstream, registry *tool.Registry, home string) *Service {
+func New(d Docker, u Upstream, registry *tools.Registry, home string) *Service {
 	return &Service{
 		docker:   d,
 		upstream: u,
@@ -81,7 +81,7 @@ func (s *Service) Resolve(req Request, approver agentichome.SettingsApprover) (P
 
 	rc := approved.Config()
 	namespace := precedence.Namespace(req.Scope.NamespaceFlag, rc)
-	opts := tools.UpdateOptionsFor(req.Flags, req.BaseSet, req.AptSet, rc)
+	opts := toolimage.UpdateOptionsFor(req.Flags, req.BaseSet, req.AptSet, rc)
 	targets, err := s.resolveTargets(req, namespace, opts)
 	if err != nil {
 		return Plan{}, err
@@ -97,7 +97,7 @@ func (s *Service) DryRun(plan Plan) error {
 			return fmt.Errorf("unknown tool %q", t.Name)
 		}
 
-		content, err := tools.GenerateDockerfile(toolConfig, t.Opts)
+		content, err := toolimage.GenerateDockerfile(toolConfig, t.Opts)
 		if err != nil {
 			return err
 		}
@@ -131,7 +131,7 @@ func (s *Service) Apply(plan Plan) error {
 }
 
 // resolveTargets returns every image (All) or the tool's image in namespace.
-func (s *Service) resolveTargets(req Request, namespace string, opts tools.BuildOptions) ([]Target, error) {
+func (s *Service) resolveTargets(req Request, namespace string, opts toolimage.BuildOptions) ([]Target, error) {
 	if req.Scope.All {
 		return s.resolveAll(req.Scope.Tool, opts, req.PullExplicit)
 	}
@@ -144,7 +144,7 @@ func (s *Service) resolveTargets(req Request, namespace string, opts tools.Build
 }
 
 // apply rebuilds image for tool, reporting base/apt/version before the build starts.
-func (s *Service) apply(name, image string, opts tools.BuildOptions) error {
+func (s *Service) apply(name, image string, opts toolimage.BuildOptions) error {
 	logging.Step(image)
 	for _, line := range opts.Overrides() {
 		logging.Detail(line)
@@ -165,7 +165,7 @@ func (s *Service) apply(name, image string, opts tools.BuildOptions) error {
 	return s.rebuild(name, image, info, upToDate, opts)
 }
 
-func (s *Service) resolveAll(filterTool string, opts tools.BuildOptions, pullExplicit bool) ([]Target, error) {
+func (s *Service) resolveAll(filterTool string, opts toolimage.BuildOptions, pullExplicit bool) ([]Target, error) {
 	var filters []docker.ImageFilter
 	if filterTool != "" {
 		filters = append(filters, docker.ToolFilter(filterTool))
@@ -189,7 +189,7 @@ func (s *Service) resolveAll(filterTool string, opts tools.BuildOptions, pullExp
 }
 
 // resolveTool returns name's target in namespace, recovering its build options when the image is built.
-func (s *Service) resolveTool(name, namespace string, opts tools.BuildOptions, pullExplicit bool) (Target, error) {
+func (s *Service) resolveTool(name, namespace string, opts toolimage.BuildOptions, pullExplicit bool) (Target, error) {
 	image, err := s.tools.ImageName(namespace, name)
 	if err != nil {
 		return Target{}, err
@@ -210,7 +210,7 @@ func (s *Service) resolveTool(name, namespace string, opts tools.BuildOptions, p
 }
 
 // rebuild restamps an up-to-date image, or rebuilds it with base/version/apt recovered from info's labels.
-func (s *Service) rebuild(tool, image string, info *docker.ImageInfo, upToDate bool, opts tools.BuildOptions) error {
+func (s *Service) rebuild(tool, image string, info *docker.ImageInfo, upToDate bool, opts toolimage.BuildOptions) error {
 	opts.VerifyApt = len(opts.AptPackages) > 0
 
 	if info != nil {
@@ -231,7 +231,7 @@ func (s *Service) rebuild(tool, image string, info *docker.ImageInfo, upToDate b
 
 // recoverRebuildOpts fills opts with the base, versions and apt packages info was built with; it verifies apt only when
 // the user's packages add to the recovered ones.
-func recoverRebuildOpts(info *docker.ImageInfo, opts tools.BuildOptions) tools.BuildOptions {
+func recoverRebuildOpts(info *docker.ImageInfo, opts toolimage.BuildOptions) toolimage.BuildOptions {
 	userPkgs := opts.AptPackages
 	opts.BaseOverride = docker.RecoveredBaseOverride(info, opts)
 
@@ -250,7 +250,7 @@ func recoverRebuildOpts(info *docker.ImageInfo, opts tools.BuildOptions) tools.B
 
 // rebuildCacheBust returns the cache bust of a rebuild: info's when the image is up to date and the cache is kept, so
 // Docker's cache doesn't fall back to a stale unrelated build, else opts' or a new one.
-func rebuildCacheBust(opts tools.BuildOptions, info *docker.ImageInfo, upToDate bool) string {
+func rebuildCacheBust(opts toolimage.BuildOptions, info *docker.ImageInfo, upToDate bool) string {
 	if !opts.NoCache && upToDate {
 		if info != nil {
 			return info.CacheBust
@@ -264,7 +264,7 @@ func rebuildCacheBust(opts tools.BuildOptions, info *docker.ImageInfo, upToDate 
 }
 
 // applyPullThrottle leaves opts.Pull untouched if --pull was explicit or there's no image to check; otherwise it disables auto-pull if agentic.pulled shows a pull within autoPullInterval.
-func applyPullThrottle(opts tools.BuildOptions, info *docker.ImageInfo, pullExplicit bool) tools.BuildOptions {
+func applyPullThrottle(opts toolimage.BuildOptions, info *docker.ImageInfo, pullExplicit bool) toolimage.BuildOptions {
 	if pullExplicit || info == nil {
 		return opts
 	}
@@ -277,7 +277,7 @@ func applyPullThrottle(opts tools.BuildOptions, info *docker.ImageInfo, pullExpl
 }
 
 // recoverOpts fills opts from what info was built with; opts.CustomInstalls (the project config's) is only a fallback, see recoverCustomInstalls.
-func recoverOpts(home string, info *docker.ImageInfo, opts tools.BuildOptions) tools.BuildOptions {
+func recoverOpts(home string, info *docker.ImageInfo, opts toolimage.BuildOptions) toolimage.BuildOptions {
 	opts.BaseOverride = docker.RecoveredBaseOverride(info, opts)
 	opts.AptPackages, _ = docker.RecoveredAptPackages(info, opts)
 	opts.AquaPackages = docker.RecoverList(info.Aqua)

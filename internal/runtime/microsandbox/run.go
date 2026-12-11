@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
 	"github.com/dylanvgils/agentic-cli/internal/infra/urlmatch"
@@ -101,7 +101,7 @@ func (r *ProxyRoute) hiddenEnv(integrations []string) []string {
 	}
 
 	endpoint := sandbox.ProxyEndpoint{
-		Host:     tools.MicrosandboxHostAlias,
+		Host:     toolimage.MicrosandboxHostAlias,
 		Port:     r.Port,
 		User:     proxy.AuthUser,
 		Password: r.Token,
@@ -109,7 +109,7 @@ func (r *ProxyRoute) hiddenEnv(integrations []string) []string {
 	proxyURL := endpoint.URL()
 	env := sandbox.ProxyEnv(proxyURL, routeNoProxy)
 	if len(r.CAPEM) > 0 {
-		env = append(env, sandbox.EnvEntry(tools.ProxyCAEnvName, string(r.CAPEM)))
+		env = append(env, sandbox.EnvEntry(toolimage.ProxyCAEnvName, string(r.CAPEM)))
 	}
 	return append(env, sandbox.IntegrationEnv(integrations, endpoint)...)
 }
@@ -363,7 +363,7 @@ func buildDockerArgs(rs sandbox.RunSpec) []string {
 	}
 	return []string{
 		arg("mount-owned", "/var/lib/docker:kind=disk,size="+DockerDisk),
-		arg("init", tools.DockerdInit),
+		arg("init", toolimage.DockerdInit),
 	}
 }
 

@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tool"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -15,7 +15,7 @@ import (
 type Service struct {
 	docker Docker
 	msb    Microsandbox
-	tools  *tool.Registry
+	tools  *tools.Registry
 }
 
 // Run is a running tool, in a container or a VM.
@@ -31,7 +31,7 @@ type Run struct {
 }
 
 // New returns a Service listing registry's tools on Docker and microsandbox.
-func New(d Docker, msb Microsandbox, registry *tool.Registry) *Service {
+func New(d Docker, msb Microsandbox, registry *tools.Registry) *Service {
 	return &Service{
 		docker: d,
 		msb:    msb,
