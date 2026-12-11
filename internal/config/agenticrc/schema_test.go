@@ -24,7 +24,7 @@ func TestSchema_matchesConfig(t *testing.T) {
 	// Act
 	var keys []string
 	for _, key := range schemaKeys(schema, schema, "") {
-		// Its properties are layer names, checked against knownExtras in image/tools
+		// Its properties are layer names, checked against image/layers/builtin
 		if !strings.HasPrefix(key, "build.versions.") {
 			keys = append(keys, key)
 		}

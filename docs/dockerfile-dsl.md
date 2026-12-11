@@ -142,10 +142,10 @@ ARG DEBIAN_VERSION=bookworm-slim
 
 FROM debian:${DEBIAN_VERSION} AS base
 
-# internal/image/toolimage/bases.go:23
+# internal/image/layers/base.go:52
 ENV DEBIAN_FRONTEND=noninteractive
 
-# internal/image/toolimage/bases.go:28
+# internal/image/layers/base.go:53
 RUN apt-get update -yq \
   && apt-get install -yq --no-install-recommends \
   curl \
@@ -156,14 +156,14 @@ RUN apt-get update -yq \
 
 ## Multi-stage composition
 
-Each extra stage is a function that returns a `df.Stage` built FROM the previous one:
+Each extra layer (`internal/image/layers/<name>.go`) has a `Stage` func that returns a `df.Stage` built FROM the previous one:
 
 ```go
 func nodeStage(prevStage, ver string) df.Stage {
-    return df.NewStage(df.From{Image: prevStage, As: "node"}).
+    return df.NewStage(df.From{Image: prevStage, As: NodeName}).
         // ...
         Build()
 }
 ```
 
-A tool doesn't build its own stage: its `tools.Build` (set in `internal/image/tools/<name>`) lists its install script, packages, env and home dirs, and `buildToolStage` (`internal/image/toolimage/stage.go`) renders the shared stage from it. `internal/image/toolimage/generate.go` chains the stages (base, extras, tool) and renders the `File`.
+A tool doesn't build its own stage: its `tools.Build` (set in `internal/image/tools/<name>`) lists its install script, packages, env and home dirs, and `buildToolStage` (`internal/image/toolimage/stage.go`) renders the shared stage from it. `internal/image/toolimage/generate.go` chains the stages (base, extras from `layers.Builtin()`, tool) and renders the `File`.

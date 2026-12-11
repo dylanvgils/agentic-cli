@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
-	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
+	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/spf13/cobra"
 )
@@ -77,8 +77,9 @@ var baseLayersFunc = func(_ *cobra.Command, _ []string, toComplete string) ([]st
 		}
 	}
 
+	set := layers.Builtin()
 	var names []string
-	for _, name := range toolimage.KnownExtras() {
+	for _, name := range set.Extras() {
 		if !listed[name] {
 			names = append(names, prefix+name)
 		}

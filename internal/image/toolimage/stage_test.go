@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
+	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
@@ -31,7 +32,7 @@ func Test_buildToolStage(t *testing.T) {
 	}
 
 	// Act
-	result := renderStage(buildToolStage(tools.Tool{Name: "example", Build: build}, "base", ImageInfo{}))
+	result := renderStage(buildToolStage(tools.Tool{Name: "example", Build: build}, "base", nil))
 
 	// Assert - every step, in order
 	rest := result
@@ -46,7 +47,7 @@ func Test_buildToolStage(t *testing.T) {
 		"RUN mkdir -p /home/example/.example",
 		"ENV EXAMPLE_NO_UPDATE=1",
 		"WORKDIR",
-		"LABEL",
+		"LABEL " + ProxyTrustLabel + "=true",
 		"ENTRYPOINT",
 	} {
 		i := strings.Index(rest, step)
@@ -65,7 +66,7 @@ func Test_aptInstructions(t *testing.T) {
 		{
 			name: "installs the packages",
 			pkgs: []string{"ripgrep"},
-			want: []df.Instruction{aptInstallRun([]string{"ripgrep"})},
+			want: []df.Instruction{layers.AptInstallRun([]string{"ripgrep"})},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -85,7 +86,7 @@ func Test_userInstall(t *testing.T) {
 	}
 	path := df.Env{Key: "PATH", Value: "/home/example/bin:${PATH}"}
 	install := installInstructions("example", in)
-	version := versionCheckScript("example", "example --version")
+	version := layers.VersionCheckScript("example", "example --version")
 	user := df.User{Name: "example"}
 
 	for _, tc := range []struct {
@@ -332,4 +333,24 @@ func Test_createContainerUser(t *testing.T) {
 	assert.Contains(t, result, "useradd -l -u ${HOST_UID} -g ${HOST_GID} -m -s /bin/bash --non-unique myuser")
 	assert.Contains(t, result, "getent passwd ${HOST_UID}")
 	assert.Contains(t, result, `"myuser"`)
+}
+
+func Test_toolEntrypoint(t *testing.T) {
+	// Arrange
+	extras := []layers.Layer{
+		{Name: "test-a", Entrypoint: []df.Block{{Lines: []string{"echo test-a"}}}},
+		{Name: "test-b"},
+		{Name: "test-c", Entrypoint: []df.Block{{Lines: []string{"echo test-c"}}}},
+	}
+
+	// Act
+	entrypoint := toolEntrypoint("example", "", extras)
+
+	// Assert - the extras' blocks in order, before exec
+	assert.Equal(t, []df.Block{
+		entrypointHeader(),
+		{Lines: []string{"echo test-a"}},
+		{Lines: []string{"echo test-c"}},
+		{Lines: []string{`exec example "$@"`}},
+	}, entrypoint.Blocks)
 }

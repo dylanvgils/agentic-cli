@@ -2,6 +2,7 @@ package toolimage
 
 import (
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
+	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/versions"
 )
 
@@ -45,5 +46,5 @@ func dindStage(registry string) df.Stage {
 
 // dindBaseImageFor returns the upstream rootless dind image, optionally prefixed with registry.
 func dindBaseImageFor(registry string) string {
-	return prefixImage(registry, "docker", versions.Defaults().Docker+"-dind-rootless")
+	return layers.PrefixImage(registry, "docker", versions.Defaults().Docker+"-dind-rootless")
 }

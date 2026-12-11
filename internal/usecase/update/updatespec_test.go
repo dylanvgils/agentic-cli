@@ -23,7 +23,7 @@ func TestService_DryRun(t *testing.T) {
 		built := stubBuilds(d, nil)
 		errOut := iostreamstest.StubErr(t)
 		plan := Plan{Targets: []Target{
-			{Name: "claude", Image: "agentic-claude", Opts: toolimage.BuildOptions{BaseOverride: []string{toolimage.LayerJava}}},
+			{Name: "claude", Image: "agentic-claude", Opts: toolimage.BuildOptions{BaseOverride: []string{"java"}}},
 		}}
 
 		// Act
@@ -334,7 +334,7 @@ func Test_Service_apply(t *testing.T) {
 		},
 		{
 			name: "base and apt overrides",
-			opts: toolimage.BuildOptions{BaseOverride: []string{toolimage.LayerJava}, AptPackages: []string{"curl", "jq"}},
+			opts: toolimage.BuildOptions{BaseOverride: []string{"java"}, AptPackages: []string{"curl", "jq"}},
 			want: "=> agentic-claude\n   base: java\n   apt: curl, jq\n",
 		},
 	} {
@@ -537,8 +537,8 @@ func Test_rebuild(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		require.Len(t, built.opts, 1)
-		assert.Contains(t, built.opts[0].BaseOverride, toolimage.LayerJava)
-		assert.Equal(t, "17", built.opts[0].Versions[toolimage.LayerJava])
+		assert.Contains(t, built.opts[0].BaseOverride, "java")
+		assert.Equal(t, "17", built.opts[0].Versions["java"])
 		assert.Equal(t, []string{"make"}, built.opts[0].AptPackages)
 	})
 
@@ -659,7 +659,7 @@ func Test_recoverOpts(t *testing.T) {
 	result := recoverOpts(home, info, toolimage.BuildOptions{AptPackages: []string{"cmake"}})
 
 	// Assert
-	assert.Contains(t, result.BaseOverride, toolimage.LayerJava)
+	assert.Contains(t, result.BaseOverride, "java")
 	assert.Equal(t, []string{"make", "cmake"}, result.AptPackages)
 	assert.Equal(t, []string{"example/tool@v1.0.0", "example/other@v2.0.0"}, result.AquaPackages)
 	assert.Equal(t, []agenticrc.CustomInstall{{Name: "helm", Run: []string{"echo helm"}}}, result.CustomInstalls)
@@ -778,20 +778,20 @@ func Test_mergeVersions(t *testing.T) {
 	}{
 		{
 			name:      "overrides win over recovered",
-			recovered: map[string]string{toolimage.LayerNode: "24", toolimage.LayerJava: "17"},
-			overrides: map[string]string{toolimage.LayerJava: "21"},
-			want:      map[string]string{toolimage.LayerNode: "24", toolimage.LayerJava: "21"},
+			recovered: map[string]string{"node": "24", "java": "17"},
+			overrides: map[string]string{"java": "21"},
+			want:      map[string]string{"node": "24", "java": "21"},
 		},
 		{
 			name:      "empty override values are ignored",
-			recovered: map[string]string{toolimage.LayerNode: "24"},
-			overrides: map[string]string{toolimage.LayerNode: "", toolimage.LayerJava: "17"},
-			want:      map[string]string{toolimage.LayerNode: "24", toolimage.LayerJava: "17"},
+			recovered: map[string]string{"node": "24"},
+			overrides: map[string]string{"node": "", "java": "17"},
+			want:      map[string]string{"node": "24", "java": "17"},
 		},
 		{
 			name:      "no recovered values returns overrides",
-			overrides: map[string]string{toolimage.LayerJava: "17"},
-			want:      map[string]string{toolimage.LayerJava: "17"},
+			overrides: map[string]string{"java": "17"},
+			want:      map[string]string{"java": "17"},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

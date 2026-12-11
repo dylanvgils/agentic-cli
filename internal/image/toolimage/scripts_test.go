@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
+	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools/claude"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools/copilot"
@@ -24,8 +25,6 @@ func Test_renderScript(t *testing.T) {
 		"aqua-update.sh":        defaultAquaUpdateVars(),
 		"dockerd-entrypoint.sh": defaultDockerdEntrypointVars(),
 		"dockerd-init.sh":       nil,
-		"javatrust.sh":          defaultJavaTrustVars(),
-		"mavensettings.sh":      defaultMavenSettingsVars(),
 	}
 
 	t.Run("covers every embedded script", func(t *testing.T) {
@@ -72,11 +71,12 @@ func TestToolEntrypoints_shellcheck(t *testing.T) {
 		opencode.New("test-checksum"),
 		pi.New("test-checksum"),
 	}
-	for _, img := range []ImageInfo{{}, {Extras: []string{"java"}}} {
-		suffix := " " + strings.Join(img.Extras, ",")
-		for _, spec := range specs {
-			scripts[spec.Name+suffix] = toolEntrypoint(spec.Name, spec.Build.MarketplacesScript, img)
-		}
+	set := layers.Builtin()
+	allExtras, err := lookupExtras(set, set.Extras())
+	require.NoError(t, err)
+	for _, spec := range specs {
+		scripts[spec.Name] = toolEntrypoint(spec.Name, spec.Build.MarketplacesScript, nil)
+		scripts[spec.Name+" all extras"] = toolEntrypoint(spec.Name, spec.Build.MarketplacesScript, allExtras)
 	}
 
 	for name, script := range scripts {

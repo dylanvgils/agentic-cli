@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/buildinfo"
 	"github.com/dylanvgils/agentic-cli/internal/infra/cleanup"
@@ -234,7 +235,7 @@ func buildImageArgs(tmpDir, image, tool string, opts toolimage.BuildOptions) []s
 		buildArg("HOST_GID", strconv.Itoa(host.GID)),
 	)
 
-	for _, name := range toolimage.BuildLayers(opts.BaseOverride) {
+	for _, name := range layers.BuildLayers(opts.BaseOverride) {
 		if ver := opts.Versions[name]; ver != "" {
 			key := strings.ToUpper(name) + "_VERSION"
 			args = append(args, buildArg(key, ver))

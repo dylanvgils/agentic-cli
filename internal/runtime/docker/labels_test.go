@@ -8,6 +8,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/image/versions"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -72,12 +73,12 @@ func TestBuildVersionArgsLabel(t *testing.T) {
 		},
 		{
 			name: "falls back to embedded defaults",
-			want: "node@" + versions.Defaults().Node + ",java@" + versions.Defaults().Java,
+			want: "node@" + versions.Layer("node") + ",java@" + versions.Layer("java"),
 		},
 		{
 			name:      "mixes overrides and defaults",
 			overrides: map[string]string{"java": "17"},
-			want:      "node@" + versions.Defaults().Node + ",java@17",
+			want:      "node@" + versions.Layer("node") + ",java@17",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -345,7 +346,7 @@ func TestStampImageLabels(t *testing.T) {
 		assert.Contains(t, capturedArgs, "--label="+labelTool+"=claude")
 		assert.Contains(t, capturedArgs, "--label="+labelToolVersion+"=21.0.1")
 		assert.Contains(t, capturedArgs, "--label="+labelBase+"=java@21.0.1")
-		assert.Contains(t, capturedArgs, "--label="+labelVersionArgs+"="+toolimage.BaseLayer+"@"+versions.Defaults().Debian+",java@17")
+		assert.Contains(t, capturedArgs, "--label="+labelVersionArgs+"="+layers.BaseName+"@"+versions.Defaults().Debian+",java@17")
 		assert.Contains(t, capturedArgs, "--label="+labelApt+"=make,gcc")
 		assert.Contains(t, capturedArgs, "--label="+labelCustomInstalls+"=helm,golangci-lint")
 		assert.Contains(t, capturedArgs, "--label="+labelCustomInstallsHash+"="+agentichome.CustomInstallsHash(installs))

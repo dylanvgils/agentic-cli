@@ -5,7 +5,7 @@ package microsandbox
 import (
 	"testing"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
+	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools/builtin"
 	"github.com/dylanvgils/agentic-cli/test/integration/platform"
 	"github.com/stretchr/testify/assert"
@@ -36,7 +36,8 @@ func TestMicrosandboxToolSmoke(t *testing.T) {
 // TestMicrosandboxLayerSmoke checks every extra base layer's runtime starts in a microsandbox VM, through the version
 // script the layer installs; parallel, as MicrosandboxMain already loaded the image.
 func TestMicrosandboxLayerSmoke(t *testing.T) {
-	for _, name := range toolimage.KnownExtras() {
+	set := layers.Builtin()
+	for _, name := range set.Extras() {
 		t.Run(name+" prints its version", func(t *testing.T) {
 			t.Parallel()
 

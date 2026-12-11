@@ -2,6 +2,7 @@ package toolimage
 
 import (
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
+	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/versions"
 	"github.com/dylanvgils/agentic-cli/internal/infra/buildinfo"
 )
@@ -34,7 +35,7 @@ func GenerateProxyDockerfile(version, registry string) string {
 
 // proxyStages builds the proxy image: a Go builder stage that produces the binary, then a distroless stage that runs it.
 func proxyStages(version, registry string) []df.Stage {
-	finalImage := prefixImage(registry, proxyFinalImagePrefix+versions.Defaults().DistrolessDebian, proxyFinalTag)
+	finalImage := layers.PrefixImage(registry, proxyFinalImagePrefix+versions.Defaults().DistrolessDebian, proxyFinalTag)
 	final := df.NewStage(df.From{Image: finalImage, As: "proxy"}).
 		Add(df.Copy{
 			From: "proxy-builder",
@@ -58,7 +59,7 @@ func proxyBuilderStage(version, registry string) df.Stage {
 
 // proxyBuilderBase returns the shared Go builder setup common to both the dev and release proxy builder stages.
 func proxyBuilderBase(registry string) *df.StageBuilder {
-	image := prefixImage(registry, "golang", versions.Defaults().Go)
+	image := layers.PrefixImage(registry, "golang", versions.Defaults().Go)
 	return df.NewStage(df.From{Image: image, As: "proxy-builder"}).
 		Add(df.Env{Key: "CGO_ENABLED", Value: "0"})
 }

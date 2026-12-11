@@ -5,7 +5,7 @@ package images
 import (
 	"testing"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
+	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/test/integration/platform"
 	"github.com/stretchr/testify/assert"
 )
@@ -15,7 +15,8 @@ import (
 func TestLayerSmoke(t *testing.T) {
 	t.Parallel()
 
-	for _, name := range toolimage.KnownExtras() {
+	set := layers.Builtin()
+	for _, name := range set.Extras() {
 		t.Run(name+" prints its version", func(t *testing.T) {
 			t.Parallel()
 

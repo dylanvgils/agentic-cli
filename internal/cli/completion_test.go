@@ -3,7 +3,7 @@ package cli
 import (
 	"testing"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
+	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox/microsandboxtest"
@@ -162,11 +162,14 @@ func Test_dockerContextsFunc(t *testing.T) {
 
 func Test_baseLayersFunc(t *testing.T) {
 	t.Run("suggests every extra layer", func(t *testing.T) {
+		// Arrange
+		set := layers.Builtin()
+
 		// Act
 		names, directive := baseLayersFunc(nil, nil, "")
 
 		// Assert
-		assert.Equal(t, toolimage.KnownExtras(), names)
+		assert.Equal(t, set.Extras(), names)
 		assert.Equal(t, cobra.ShellCompDirectiveNoFileComp|cobra.ShellCompDirectiveNoSpace, directive)
 	})
 

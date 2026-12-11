@@ -1,15 +1,30 @@
-package toolimage
+package layers
 
 import (
+	_ "embed" // for mavenSettingsScript
 	"encoding/xml"
 	"strings"
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
+	"github.com/dylanvgils/agentic-cli/internal/image/script"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
-// mavenPortPlaceholder is the port in the settings template, as Maven can't read it from env.
-const mavenPortPlaceholder = "@AGENTIC_MAVEN_PROXY_PORT@"
+const (
+	// mavenPortPlaceholder is the port in the settings template, as Maven can't read it from env.
+	mavenPortPlaceholder = "@AGENTIC_MAVEN_PROXY_PORT@"
+
+	// mavenSettingsTemplatePath is the Maven proxy settings template in java images.
+	mavenSettingsTemplatePath = "/etc/agentic/maven/settings.xml"
+
+	// mavenSettingsPath is where the entrypoint renders the template.
+	mavenSettingsPath = "/tmp/agentic-maven-settings.xml"
+)
+
+// mavenSettingsScript renders the Maven settings in the entrypoint.
+//
+//go:embed mavensettings.sh
+var mavenSettingsScript string
 
 // mavenSettingsVars are the values mavensettings.sh references.
 type mavenSettingsVars struct {
@@ -62,17 +77,10 @@ func mavenSettingsFile() df.Heredoc {
 	}
 }
 
-// integrationBlocks are the entrypoint blocks for the proxy integrations, adding Maven's settings only on the java extra.
-func integrationBlocks(img ImageInfo) []df.Block {
-	if img.HasExtra(LayerJava) {
-		return []df.Block{mavenSettingsBlock()}
-	}
-	return nil
-}
-
 // mavenSettingsBlock renders the Maven settings with the proxy port and points Maven at them.
 func mavenSettingsBlock() df.Block {
-	return scriptBlock("mavensettings.sh", defaultMavenSettingsVars())
+	vars := defaultMavenSettingsVars()
+	return script.Block("mavensettings.sh", mavenSettingsScript, vars)
 }
 
 // mavenEnvRef returns Maven's reference to env var name.

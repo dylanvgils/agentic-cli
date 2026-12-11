@@ -1,4 +1,4 @@
-package toolimage
+package layers
 
 import (
 	"encoding/xml"
@@ -57,7 +57,7 @@ func Test_mavenSettingsBlock(t *testing.T) {
 	t.Run("renders the port and puts the settings before the user's args", func(t *testing.T) {
 		// Act
 		out, _ := scripttest.Run(t, scripttest.Script{
-			Text:  scriptText("mavensettings.sh"),
+			Text:  mavenSettingsScript,
 			Vars:  vars,
 			Probe: probe,
 			Env: []string{
@@ -77,7 +77,7 @@ func Test_mavenSettingsBlock(t *testing.T) {
 
 		// Act
 		out, _ := scripttest.Run(t, scripttest.Script{
-			Text:  scriptText("mavensettings.sh"),
+			Text:  mavenSettingsScript,
 			Vars:  vars,
 			Probe: probe,
 		})
@@ -85,28 +85,5 @@ func Test_mavenSettingsBlock(t *testing.T) {
 		// Assert
 		assert.Equal(t, "MAVEN_ARGS=\n", out)
 		assert.NoFileExists(t, vars.Settings)
-	})
-}
-
-func TestToolEntrypoints_mavenSettings(t *testing.T) {
-	example := testTool()
-
-	t.Run("renders the Maven settings before exec on the java extra", func(t *testing.T) {
-		// Act
-		result := renderStage(buildToolStage(example, "base", ImageInfo{Extras: []string{"java"}}))
-
-		// Assert
-		settings := strings.Index(result, "export MAVEN_ARGS=")
-		execAt := strings.Index(result, "exec example")
-		require.NotEqual(t, -1, settings)
-		assert.Less(t, settings, execAt)
-	})
-
-	t.Run("leaves Maven out without the java extra", func(t *testing.T) {
-		// Act
-		result := renderStage(buildToolStage(example, "base", ImageInfo{}))
-
-		// Assert
-		assert.NotContains(t, result, "MAVEN_ARGS")
 	})
 }

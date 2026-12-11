@@ -24,7 +24,7 @@ All enforced by `depguard` in `.golangci.yml`, except `network/certs`; a new lay
 - `runtime/dind` never imports `runtime/docker` (the sidecar's container lifecycle is in `runtime/docker/dind.go`); `runtime/docker` and `runtime/microsandbox` never import each other.
 - Config: `config/agenticrc` < `config/agentichome` < `config/precedence`.
 - Usecases import no other usecase (injected through `deps.go`); only `migrate` imports `migrate/migrations`.
-- Image: `image/script`, `image/versions` < `image/tools` (the tool spec) < `image/tools/<name>` (never `toolimage` or another tool) < `image/tools/builtin` < `image/toolimage` (builds images; never imports a tool).
+- Image: `image/script`, `image/versions` < `image/layers` (every layer, one file each), `image/tools` (the tool spec) < `image/tools/<name>` (never `toolimage` or another tool) < `image/tools/builtin` < `image/toolimage` (builds images; never imports a tool).
 - `network/certs` imports only the stdlib.
 - The proxy (`internal/network/proxy`, `cmd/proxy`) is a standalone service:
   - Non-test code imports only the stdlib, `golang.org/x/sys/unix`, `infra` (not `logging`/`selfupdate`) and `network/certs`; `cmd/proxy` only `infra/iostreams` and `network/proxy`. `cmd/proxy/main_test.go` checks this transitively.
