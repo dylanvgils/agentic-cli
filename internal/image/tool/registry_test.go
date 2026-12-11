@@ -66,14 +66,8 @@ func TestRegistry_ImageName(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			// Arrange
-			ref := ImageRef{
-				Namespace: tc.namespace,
-				Tool:      "claude",
-			}
-
 			// Act
-			image, err := registry.ImageName(ref)
+			image, err := registry.ImageName(tc.namespace, "claude")
 
 			// Assert
 			require.NoError(t, err)
@@ -90,14 +84,8 @@ func TestRegistry_ImageName(t *testing.T) {
 		"",
 	} {
 		t.Run(fmt.Sprintf("refuses %q", namespace), func(t *testing.T) {
-			// Arrange
-			ref := ImageRef{
-				Namespace: namespace,
-				Tool:      "claude",
-			}
-
 			// Act
-			_, err := registry.ImageName(ref)
+			_, err := registry.ImageName(namespace, "claude")
 
 			// Assert
 			require.EqualError(t, err, fmt.Sprintf("invalid namespace %q: use lowercase letters and digits, separated by '.', '_' or '-'", namespace))
@@ -105,14 +93,8 @@ func TestRegistry_ImageName(t *testing.T) {
 	}
 
 	t.Run("unknown tool returns error", func(t *testing.T) {
-		// Arrange
-		ref := ImageRef{
-			Namespace: "agentic",
-			Tool:      "bogus",
-		}
-
 		// Act
-		_, err := registry.ImageName(ref)
+		_, err := registry.ImageName("agentic", "bogus")
 
 		// Assert
 		require.Error(t, err)
@@ -124,33 +106,28 @@ func TestRegistry_ParseImageName(t *testing.T) {
 	registry := testRegistry()
 
 	for _, tc := range []struct {
-		name  string
-		image string
-		want  ImageRef
+		name          string
+		image         string
+		wantNamespace string
+		wantTool      string
 	}{
 		{
-			name:  "default namespace and known tool",
-			image: "agentic-claude",
-			want: ImageRef{
-				Namespace: "agentic",
-				Tool:      "claude",
-			},
+			name:          "default namespace and known tool",
+			image:         "agentic-claude",
+			wantNamespace: "agentic",
+			wantTool:      "claude",
 		},
 		{
-			name:  "custom namespace and known tool",
-			image: "myproject-copilot",
-			want: ImageRef{
-				Namespace: "myproject",
-				Tool:      "copilot",
-			},
+			name:          "custom namespace and known tool",
+			image:         "myproject-copilot",
+			wantNamespace: "myproject",
+			wantTool:      "copilot",
 		},
 		{
-			name:  "multi-segment namespace",
-			image: "my-long-project-opencode",
-			want: ImageRef{
-				Namespace: "my-long-project",
-				Tool:      "opencode",
-			},
+			name:          "multi-segment namespace",
+			image:         "my-long-project-opencode",
+			wantNamespace: "my-long-project",
+			wantTool:      "opencode",
 		},
 		{
 			name:  "unknown tool returns empty",
@@ -163,10 +140,11 @@ func TestRegistry_ParseImageName(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			got := registry.ParseImageName(tc.image)
+			namespace, tool := registry.ParseImageName(tc.image)
 
 			// Assert
-			assert.Equal(t, tc.want, got)
+			assert.Equal(t, tc.wantNamespace, namespace)
+			assert.Equal(t, tc.wantTool, tool)
 		})
 	}
 }

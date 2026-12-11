@@ -54,11 +54,7 @@ func (s *Service) Resolve(scope Scope) (Plan, error) {
 		return Plan{Targets: targets, SharedResources: scope.Tool == ""}, err
 	}
 
-	ref := tool.ImageRef{
-		Namespace: scope.Namespace,
-		Tool:      scope.Tool,
-	}
-	image, err := s.tools.ImageName(ref)
+	image, err := s.tools.ImageName(scope.Namespace, scope.Tool)
 	if err != nil {
 		return Plan{}, err
 	}

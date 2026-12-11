@@ -59,12 +59,12 @@ func (c *Client) ListRunning() ([]*Sandbox, error) {
 		// A --dind run boots the tool image's dockerd image
 		repo, _ := SplitRef(result.Image)
 		image := strings.TrimSuffix(repo, "-"+tools.DockerdImageSuffix)
-		ref := c.tools.ParseImageName(image)
+		namespace, tool := c.tools.ParseImageName(image)
 		sandboxes[i] = &Sandbox{
 			Name:      result.Name,
 			Image:     image,
-			Namespace: ref.Namespace,
-			Tool:      ref.Tool,
+			Namespace: namespace,
+			Tool:      tool,
 			Status:    result.Status,
 		}
 	}

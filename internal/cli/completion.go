@@ -7,7 +7,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
-	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
@@ -23,11 +22,7 @@ var builtToolNamesFunc = func(cmd *cobra.Command, args []string, _ string) ([]st
 
 	var names []string
 	for _, name := range toolRegistry.Names() {
-		ref := tool.ImageRef{
-			Namespace: namespace,
-			Tool:      name,
-		}
-		imageName, _ := toolRegistry.ImageName(ref)
+		imageName, _ := toolRegistry.ImageName(namespace, name)
 		if info, err := dockerClient.InspectImage(imageName); err == nil && info != nil {
 			names = append(names, name)
 		}

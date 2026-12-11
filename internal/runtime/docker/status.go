@@ -43,12 +43,12 @@ func (c *Client) ListRunningContainers() ([]*ContainerInfo, error) {
 			return nil, err
 		}
 
-		ref := c.tools.ParseImageName(result.Image)
+		namespace, tool := c.tools.ParseImageName(result.Image)
 		containers = append(containers, &ContainerInfo{
 			Name:      result.Names,
 			Image:     result.Image,
-			Namespace: ref.Namespace,
-			Tool:      ref.Tool,
+			Namespace: namespace,
+			Tool:      tool,
 			Status:    result.Status,
 			Ports:     result.Ports,
 		})
