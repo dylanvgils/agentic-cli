@@ -6,6 +6,9 @@ import (
 	"fmt"
 )
 
+// installChecksumsSuffix ends a tool's checksums.json key, e.g. claude_install.
+const installChecksumsSuffix = "_install"
+
 //go:embed versions.json
 var versionsJSON []byte
 
@@ -37,13 +40,9 @@ type Versions struct {
 
 // Checksums holds integrity hashes for pinned artifacts that need verification.
 type Checksums struct {
-	Nvm             string `json:"nvm"`
-	AquaAmd64       string `json:"aqua_amd64"`
-	AquaArm64       string `json:"aqua_arm64"`
-	ClaudeInstall   string `json:"claude_install"`
-	CopilotInstall  string `json:"copilot_install"`
-	OpencodeInstall string `json:"opencode_install"`
-	PiInstall       string `json:"pi_install"`
+	Nvm       string `json:"nvm"`
+	AquaAmd64 string `json:"aqua_amd64"`
+	AquaArm64 string `json:"aqua_arm64"`
 }
 
 // ForLayer returns the default version string for the named runtime layer, or "" for unknown names.
@@ -64,6 +63,12 @@ func (v Versions) ForLayer(name string) string {
 	default:
 		return ""
 	}
+}
+
+// InstallChecksum returns tool's pinned install script checksum.
+func InstallChecksum(tool string) string {
+	all := mustDecode[map[string]string](checksumsJSON, "checksums.json")
+	return all[tool+installChecksumsSuffix]
 }
 
 // mustDecode decodes embedded JSON into a T, panicking on malformed data since that's a build mistake.

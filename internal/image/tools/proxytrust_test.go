@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -91,7 +92,7 @@ func Test_javaTrustBlock(t *testing.T) {
 }
 
 func TestToolEntrypoints_trustProxyCA(t *testing.T) {
-	for _, cfg := range configs {
+	for _, cfg := range []tool.Tool{testTool("example")} {
 		name := cfg.Name
 		for _, tc := range []struct {
 			name     string

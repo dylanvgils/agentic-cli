@@ -9,6 +9,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -89,7 +90,7 @@ func Test_mavenSettingsBlock(t *testing.T) {
 }
 
 func TestToolEntrypoints_mavenSettings(t *testing.T) {
-	for _, cfg := range configs {
+	for _, cfg := range []tool.Tool{testTool("example")} {
 		name := cfg.Name
 		t.Run(name+" renders the Maven settings before exec on the java extra", func(t *testing.T) {
 			// Act

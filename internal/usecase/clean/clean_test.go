@@ -10,6 +10,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools/builtin"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
@@ -35,7 +36,7 @@ func TestService_Resolve(t *testing.T) {
 		}
 
 		// Act
-		plan, err := New(t.TempDir(), d, tools.Registry()).Resolve(Scope{All: true, Tool: "claude"})
+		plan, err := New(t.TempDir(), d, builtin.Registry()).Resolve(Scope{All: true, Tool: "claude"})
 
 		// Assert
 		require.NoError(t, err)
@@ -46,7 +47,7 @@ func TestService_Resolve(t *testing.T) {
 
 	t.Run("bare all scope also removes the shared resources", func(t *testing.T) {
 		// Act
-		plan, err := New(t.TempDir(), &dockertest.Fake{}, tools.Registry()).Resolve(Scope{All: true})
+		plan, err := New(t.TempDir(), &dockertest.Fake{}, builtin.Registry()).Resolve(Scope{All: true})
 
 		// Assert
 		require.NoError(t, err)
@@ -55,7 +56,7 @@ func TestService_Resolve(t *testing.T) {
 
 	t.Run("single tool resolves to its image in the namespace", func(t *testing.T) {
 		// Act
-		plan, err := New(t.TempDir(), &dockertest.Fake{}, tools.Registry()).Resolve(Scope{Tool: "claude", Namespace: "agentic"})
+		plan, err := New(t.TempDir(), &dockertest.Fake{}, builtin.Registry()).Resolve(Scope{Tool: "claude", Namespace: "agentic"})
 
 		// Assert
 		require.NoError(t, err)
@@ -64,7 +65,7 @@ func TestService_Resolve(t *testing.T) {
 
 	t.Run("unknown tool returns error", func(t *testing.T) {
 		// Act
-		_, err := New(t.TempDir(), &dockertest.Fake{}, tools.Registry()).Resolve(Scope{Tool: "nonexistent", Namespace: "agentic"})
+		_, err := New(t.TempDir(), &dockertest.Fake{}, builtin.Registry()).Resolve(Scope{Tool: "nonexistent", Namespace: "agentic"})
 
 		// Assert
 		require.Error(t, err)
@@ -85,7 +86,7 @@ func Test_resolveAll(t *testing.T) {
 		}
 
 		// Act
-		targets, err := New(t.TempDir(), d, tools.Registry()).resolveAll("")
+		targets, err := New(t.TempDir(), d, builtin.Registry()).resolveAll("")
 
 		// Assert
 		require.NoError(t, err)
@@ -101,7 +102,7 @@ func Test_resolveAll(t *testing.T) {
 		}
 
 		// Act
-		_, err := New(t.TempDir(), d, tools.Registry()).resolveAll("")
+		_, err := New(t.TempDir(), d, builtin.Registry()).resolveAll("")
 
 		// Assert
 		assert.ErrorContains(t, err, "docker error")
@@ -133,7 +134,7 @@ func TestService_Apply(t *testing.T) {
 
 			// Act
 			var err error
-			iostreamstest.CaptureErr(t, func() { err = New(t.TempDir(), d, tools.Registry()).Apply(withShared) })
+			iostreamstest.CaptureErr(t, func() { err = New(t.TempDir(), d, builtin.Registry()).Apply(withShared) })
 
 			// Assert
 			require.NoError(t, err)
@@ -148,7 +149,7 @@ func TestService_Apply(t *testing.T) {
 
 		// Act
 		var err error
-		out := iostreamstest.CaptureErr(t, func() { err = New(t.TempDir(), d, tools.Registry()).Apply(plan) })
+		out := iostreamstest.CaptureErr(t, func() { err = New(t.TempDir(), d, builtin.Registry()).Apply(plan) })
 
 		// Assert
 		require.NoError(t, err)
@@ -173,7 +174,7 @@ func TestService_Apply(t *testing.T) {
 		}
 
 		// Act
-		err := New(t.TempDir(), d, tools.Registry(), m).Apply(plan)
+		err := New(t.TempDir(), d, builtin.Registry(), m).Apply(plan)
 
 		// Assert
 		require.NoError(t, err)
@@ -214,7 +215,7 @@ func TestService_Apply(t *testing.T) {
 
 		// Act
 		iostreamstest.CaptureErr(t, func() {
-			err := New(home, d, tools.Registry()).Apply(plan)
+			err := New(home, d, builtin.Registry()).Apply(plan)
 			require.NoError(t, err)
 		})
 
@@ -238,7 +239,7 @@ func TestService_Apply(t *testing.T) {
 
 		// Act
 		iostreamstest.CaptureErr(t, func() {
-			err := New(home, d, tools.Registry()).Apply(plan)
+			err := New(home, d, builtin.Registry()).Apply(plan)
 			require.NoError(t, err)
 		})
 
@@ -260,7 +261,7 @@ func TestService_Apply(t *testing.T) {
 
 		// Act
 		iostreamstest.CaptureErr(t, func() {
-			err := New(t.TempDir(), d, tools.Registry(), m).Apply(plan)
+			err := New(t.TempDir(), d, builtin.Registry(), m).Apply(plan)
 			require.NoError(t, err)
 		})
 
@@ -280,7 +281,7 @@ func TestService_Apply(t *testing.T) {
 		}
 
 		// Act
-		err := New(t.TempDir(), d, tools.Registry()).Apply(plan)
+		err := New(t.TempDir(), d, builtin.Registry()).Apply(plan)
 
 		// Assert
 		assert.ErrorContains(t, err, "docker error")
@@ -297,7 +298,7 @@ func TestService_Apply(t *testing.T) {
 		}
 
 		// Act
-		err := New(t.TempDir(), d, tools.Registry()).Apply(plan)
+		err := New(t.TempDir(), d, builtin.Registry()).Apply(plan)
 
 		// Assert
 		require.Error(t, err)
@@ -339,7 +340,7 @@ func Test_Service_removeSharedResources(t *testing.T) {
 		}
 
 		// Act
-		err := New("/agentic-home", d, tools.Registry()).removeSharedResources()
+		err := New("/agentic-home", d, builtin.Registry()).removeSharedResources()
 
 		// Assert
 		require.NoError(t, err)
@@ -373,7 +374,7 @@ func Test_Service_removeSharedResources(t *testing.T) {
 		t.Run(tc.name+" error propagates", func(t *testing.T) {
 			// Act
 			var err error
-			iostreamstest.CaptureErr(t, func() { err = New("/agentic-home", tc.d, tools.Registry()).removeSharedResources() })
+			iostreamstest.CaptureErr(t, func() { err = New("/agentic-home", tc.d, builtin.Registry()).removeSharedResources() })
 
 			// Assert
 			assert.ErrorIs(t, err, errFake)
@@ -407,7 +408,7 @@ func TestService_Prune(t *testing.T) {
 
 		// Act
 		out := iostreamstest.CaptureErr(t, func() {
-			err := New("/agentic-home", d, tools.Registry()).Prune(false, func() bool { return true })
+			err := New("/agentic-home", d, builtin.Registry()).Prune(false, func() bool { return true })
 			require.NoError(t, err)
 		})
 
@@ -428,7 +429,7 @@ func TestService_Prune(t *testing.T) {
 
 		// Act
 		out := iostreamstest.CaptureErr(t, func() {
-			err := New("/agentic-home", d, tools.Registry()).Prune(false, func() bool { return false })
+			err := New("/agentic-home", d, builtin.Registry()).Prune(false, func() bool { return false })
 			require.NoError(t, err)
 		})
 
@@ -445,7 +446,7 @@ func TestService_Prune(t *testing.T) {
 
 		// Act
 		out := iostreamstest.CaptureErr(t, func() {
-			err := New(home, &dockertest.Fake{}, tools.Registry()).Prune(true, func() bool { return false })
+			err := New(home, &dockertest.Fake{}, builtin.Registry()).Prune(true, func() bool { return false })
 			require.NoError(t, err)
 		})
 
@@ -468,7 +469,7 @@ func TestService_Prune(t *testing.T) {
 		// Act
 		var err error
 		iostreamstest.CaptureErr(t, func() {
-			err = New("/agentic-home", d, tools.Registry()).Prune(false, func() bool { return true })
+			err = New("/agentic-home", d, builtin.Registry()).Prune(false, func() bool { return true })
 		})
 
 		// Assert
@@ -490,7 +491,7 @@ func Test_cleanGlobalImages(t *testing.T) {
 
 		// Act
 		var err error
-		iostreamstest.CaptureErr(t, func() { err = New("/agentic-home", d, tools.Registry()).cleanGlobalImages() })
+		iostreamstest.CaptureErr(t, func() { err = New("/agentic-home", d, builtin.Registry()).cleanGlobalImages() })
 
 		// Assert
 		require.NoError(t, err)
@@ -504,7 +505,7 @@ func Test_cleanGlobalImages(t *testing.T) {
 		}
 
 		// Act
-		err := New("/agentic-home", d, tools.Registry()).cleanGlobalImages()
+		err := New("/agentic-home", d, builtin.Registry()).cleanGlobalImages()
 
 		// Assert
 		assert.ErrorContains(t, err, "docker error")

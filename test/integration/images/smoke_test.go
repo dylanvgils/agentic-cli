@@ -5,7 +5,7 @@ package images
 import (
 	"testing"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools/builtin"
 	"github.com/dylanvgils/agentic-cli/test/integration/platform"
 	"github.com/stretchr/testify/assert"
 )
@@ -15,7 +15,7 @@ import (
 func TestToolSmoke(t *testing.T) {
 	t.Parallel()
 
-	registry := tools.Registry()
+	registry := builtin.Registry()
 	for _, name := range registry.Names() {
 		t.Run(name+" prints its version", func(t *testing.T) {
 			t.Parallel()
