@@ -11,6 +11,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
 	"github.com/dylanvgils/agentic-cli/internal/image/marketplace"
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/git"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams"
@@ -25,6 +26,7 @@ import (
 type Service struct {
 	docker       Docker
 	microsandbox Microsandbox
+	tools        *tool.Registry
 	// syncMarketplaces clones or updates marketplaces with git; tests swap it so they need no network
 	syncMarketplaces func(entries []marketplace.Entry, dirFor func(marketplace.Entry) string) ([]marketplace.Result, error)
 	toolUpdates      ToolUpdates
@@ -92,11 +94,21 @@ type egressConfig struct {
 	CA           *sandbox.ProxyCA // set when the proxy decrypts
 }
 
-// New returns a Service over its runtimes, tool updates, sidecar images, watchdog, command log and secret store.
-func New(d Docker, m Microsandbox, u ToolUpdates, si SidecarImages, w Watchdog, l CommandLog, secrets credentials.Store) *Service {
+// New returns a Service running registry's tools.
+func New(
+	d Docker,
+	m Microsandbox,
+	registry *tool.Registry,
+	u ToolUpdates,
+	si SidecarImages,
+	w Watchdog,
+	l CommandLog,
+	secrets credentials.Store,
+) *Service {
 	return &Service{
 		docker:           d,
 		microsandbox:     m,
+		tools:            registry,
 		syncMarketplaces: marketplace.NewSyncer(git.New()).Sync,
 		toolUpdates:      u,
 		sidecarImages:    si,

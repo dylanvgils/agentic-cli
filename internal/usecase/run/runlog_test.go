@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
@@ -25,7 +26,7 @@ func Test_Service_openRunLog(t *testing.T) {
 		require.NoError(t, os.MkdirAll(oldDir, 0o750))
 		logDir := logging.Dir(home, "0123456789ab", time.Now())
 		l := &fakeCommandLog{}
-		svc := New(&dockertest.Fake{}, nil, &fakeToolUpdates{}, &fakeSidecarImages{}, &fakeWatchdog{}, l, nil)
+		svc := New(&dockertest.Fake{}, nil, tools.Registry(), &fakeToolUpdates{}, &fakeSidecarImages{}, &fakeWatchdog{}, l, nil)
 
 		// Act
 		err := svc.openRunLog(logDir, home)
@@ -42,7 +43,7 @@ func Test_Service_openRunLog(t *testing.T) {
 		errOut := iostreamstest.StubErr(t)
 		home := t.TempDir()
 		l := &fakeCommandLog{openErr: errors.New("stub: open failed")}
-		svc := New(&dockertest.Fake{}, nil, &fakeToolUpdates{}, &fakeSidecarImages{}, &fakeWatchdog{}, l, nil)
+		svc := New(&dockertest.Fake{}, nil, tools.Registry(), &fakeToolUpdates{}, &fakeSidecarImages{}, &fakeWatchdog{}, l, nil)
 
 		// Act
 		err := svc.openRunLog(logging.Dir(home, "0123456789ab", time.Now()), home)
@@ -58,7 +59,7 @@ func Test_Service_openRunLog(t *testing.T) {
 		blocker := filepath.Join(home, "file")
 		require.NoError(t, os.WriteFile(blocker, nil, 0o600))
 		l := &fakeCommandLog{}
-		svc := New(&dockertest.Fake{}, nil, &fakeToolUpdates{}, &fakeSidecarImages{}, &fakeWatchdog{}, l, nil)
+		svc := New(&dockertest.Fake{}, nil, tools.Registry(), &fakeToolUpdates{}, &fakeSidecarImages{}, &fakeWatchdog{}, l, nil)
 
 		// Act
 		err := svc.openRunLog(filepath.Join(blocker, "logs"), home)

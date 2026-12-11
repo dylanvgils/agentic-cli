@@ -99,24 +99,6 @@ func Registry() *tool.Registry {
 	return tool.NewRegistry(all...)
 }
 
-// CheckTool returns an error if name isn't a known tool.
-func CheckTool(name string) error {
-	registry := Registry()
-	return registry.Check(name)
-}
-
-// ImageName returns the Docker image name for tool in namespace, or an error if the tool or namespace is invalid.
-func ImageName(name, namespace string) (string, error) {
-	registry := Registry()
-	return registry.ImageName(name, namespace)
-}
-
-// Names returns the sorted list of known tool names.
-func Names() []string {
-	registry := Registry()
-	return registry.Names()
-}
-
 // VersionScript returns the filename for a language's version-check helper script.
 func VersionScript(lang string) string {
 	return "agentic-version-" + lang

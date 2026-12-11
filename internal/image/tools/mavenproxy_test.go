@@ -89,7 +89,8 @@ func Test_mavenSettingsBlock(t *testing.T) {
 }
 
 func TestToolEntrypoints_mavenSettings(t *testing.T) {
-	for _, name := range Names() {
+	registry := Registry()
+	for _, name := range registry.Names() {
 		t.Run(name+" renders the Maven settings before exec on the java extra", func(t *testing.T) {
 			// Act
 			result := renderStage(buildToolStage(name, "base", Configs[name].Build, ImageInfo{Extras: []string{"java"}}))

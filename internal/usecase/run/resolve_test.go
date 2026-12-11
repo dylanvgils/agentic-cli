@@ -38,7 +38,7 @@ func TestService_Resolve(t *testing.T) {
 		w := &fakeWatchdog{}
 		svc := New(&dockertest.Fake{
 			InspectImageFn: built,
-		}, nil, &fakeToolUpdates{}, &fakeSidecarImages{}, w, &fakeCommandLog{}, nil)
+		}, nil, tools.Registry(), &fakeToolUpdates{}, &fakeSidecarImages{}, w, &fakeCommandLog{}, nil)
 
 		// Act
 		_, err := svc.Resolve(req, &fakePrompter{})

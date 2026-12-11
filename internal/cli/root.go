@@ -9,7 +9,6 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/buildinfo"
 	"github.com/dylanvgils/agentic-cli/internal/infra/git"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams"
@@ -139,7 +138,7 @@ func checkGit(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
-	toolConfig, ok := tools.Configs[args[0]]
+	toolConfig, ok := toolRegistry.Get(args[0])
 	if !ok {
 		return nil
 	}

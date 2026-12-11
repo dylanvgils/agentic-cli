@@ -85,7 +85,7 @@ func (f *fakeSidecarImages) Ensure(proxy, dind bool, registry string) error {
 
 // newTestService returns a Service over d and m whose tool updates and sidecar images succeed without doing anything.
 func newTestService(d Docker, m Microsandbox) *Service {
-	return New(d, m, &fakeToolUpdates{}, &fakeSidecarImages{}, &fakeWatchdog{}, &fakeCommandLog{}, nil)
+	return New(d, m, tools.Registry(), &fakeToolUpdates{}, &fakeSidecarImages{}, &fakeWatchdog{}, &fakeCommandLog{}, nil)
 }
 
 // newPlan returns a Plan running c on its runtime's runner from svc, as Resolve would, with the tool's host files set
@@ -104,7 +104,7 @@ func newPlan(t *testing.T, svc *Service, c runConfig) *Plan {
 
 // newUpdatingService returns a Docker-only Service offering tool updates through u.
 func newUpdatingService(d Docker, u ToolUpdates) *Service {
-	return New(d, nil, u, &fakeSidecarImages{}, &fakeWatchdog{}, &fakeCommandLog{}, nil)
+	return New(d, nil, tools.Registry(), u, &fakeSidecarImages{}, &fakeWatchdog{}, &fakeCommandLog{}, nil)
 }
 
 // newTestDockerRunner returns a dockerRunner over d whose sidecar images succeed without doing anything.

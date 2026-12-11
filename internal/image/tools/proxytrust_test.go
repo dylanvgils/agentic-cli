@@ -91,7 +91,8 @@ func Test_javaTrustBlock(t *testing.T) {
 }
 
 func TestToolEntrypoints_trustProxyCA(t *testing.T) {
-	for _, name := range Names() {
+	registry := Registry()
+	for _, name := range registry.Names() {
 		for _, tc := range []struct {
 			name     string
 			extras   []string

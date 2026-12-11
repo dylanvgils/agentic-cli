@@ -49,7 +49,8 @@ func (u toolUpdates) Offer(req run.ToolUpdate, prompter run.Prompter) error {
 		Layers: req.Layers,
 		Config: req.RC,
 	}
-	return update.New(u.docker, u.upstream, req.Home).Offer(req.Tool, req.Image, project, prompter)
+	svc := update.New(u.docker, u.upstream, toolRegistry, req.Home)
+	return svc.Offer(req.Tool, req.Image, project, prompter)
 }
 
 func init() {
@@ -104,6 +105,7 @@ func newRunService() *run.Service {
 	return run.New(
 		dockerClient,
 		msbClient,
+		toolRegistry,
 		toolUpdates{docker: dockerClient, upstream: upstreamClient},
 		sidecar.New(dockerClient),
 		watchdogs.For(dockerClient.Context()),
@@ -128,10 +130,12 @@ func parseInvocation(cmd *cobra.Command, args []string) (invocation, error) {
 		return invocation{}, err
 	}
 
+	// parseArgs checked the tool
+	toolConfig, _ := toolRegistry.Get(parsed.toolName)
 	return invocation{
 		parsedArgs: parsed,
 		project:    project,
-		toolConfig: tools.Configs[parsed.toolName],
+		toolConfig: toolConfig,
 	}, nil
 }
 
@@ -164,7 +168,7 @@ func runRequest(cmd *cobra.Command, inv invocation) (run.Request, error) {
 // parseArgs splits args into the tool and its args; a leading "--" skips the entrypoint.
 func parseArgs(args []string) (parsedArgs, error) {
 	toolName := args[0]
-	if err := tools.CheckTool(toolName); err != nil {
+	if err := toolRegistry.Check(toolName); err != nil {
 		return parsedArgs{}, err
 	}
 

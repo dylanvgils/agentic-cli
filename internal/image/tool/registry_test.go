@@ -110,44 +110,39 @@ func TestRegistry_ParseImageName(t *testing.T) {
 		image         string
 		wantNamespace string
 		wantTool      string
-		wantOK        bool
 	}{
 		{
 			name:          "default namespace and known tool",
 			image:         "agentic-claude",
 			wantNamespace: "agentic",
 			wantTool:      "claude",
-			wantOK:        true,
 		},
 		{
 			name:          "custom namespace and known tool",
 			image:         "myproject-copilot",
 			wantNamespace: "myproject",
 			wantTool:      "copilot",
-			wantOK:        true,
 		},
 		{
 			name:          "multi-segment namespace",
 			image:         "my-long-project-opencode",
 			wantNamespace: "my-long-project",
 			wantTool:      "opencode",
-			wantOK:        true,
 		},
 		{
-			name:  "unknown tool returns false",
+			name:  "unknown tool returns empty",
 			image: "agentic-bogus",
 		},
 		{
-			name:  "no dash returns false",
+			name:  "no dash returns empty",
 			image: "claude",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			namespace, tool, ok := registry.ParseImageName(tc.image)
+			namespace, tool := registry.ParseImageName(tc.image)
 
 			// Assert
-			assert.Equal(t, tc.wantOK, ok)
 			assert.Equal(t, tc.wantNamespace, namespace)
 			assert.Equal(t, tc.wantTool, tool)
 		})

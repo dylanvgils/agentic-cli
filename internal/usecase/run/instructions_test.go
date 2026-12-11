@@ -254,8 +254,10 @@ func Test_saveSnapshot(t *testing.T) {
 		snapshot := parseMounts(t, "", mountSpec)[0].Source
 		require.NoError(t, appendFile(snapshot, "\nuser note\n"))
 
+		svc := newTestService(&dockertest.Fake{}, nil)
+
 		// Act
-		err = saveSnapshot(run)
+		err = svc.saveSnapshot(run)
 
 		// Assert
 		require.NoError(t, err)
@@ -282,9 +284,10 @@ func Test_saveSnapshot(t *testing.T) {
 			// Arrange
 			stubRunTempDir(t)
 			run := sandbox.RunRef{ID: testRunID, Tool: tc.tool, ToolHome: t.TempDir()}
+			svc := newTestService(&dockertest.Fake{}, nil)
 
 			// Act
-			err := saveSnapshot(run)
+			err := svc.saveSnapshot(run)
 
 			// Assert
 			require.NoError(t, err)

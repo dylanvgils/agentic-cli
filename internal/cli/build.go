@@ -3,7 +3,6 @@ package cli
 import (
 	"strings"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/build"
 	"github.com/spf13/cobra"
@@ -23,7 +22,7 @@ var buildCmd = &cobra.Command{
   agentic build claude --apt-exact make,gcc
   agentic build claude --cache-from type=registry,ref=registry.example.com/cache`,
 	Args:      cobra.MatchAll(cobra.MaximumNArgs(1), cobra.OnlyValidArgs, requireArgOrAll("tool"), argOrAllExclusive),
-	ValidArgs: tools.Names(),
+	ValidArgs: toolRegistry.Names(),
 	RunE:      runBuild,
 }
 
@@ -51,12 +50,12 @@ func runBuild(cmd *cobra.Command, args []string) error {
 	dryRun, _ := cmd.Flags().GetBool(dryRunFlagName)
 	names := args
 	if all, _ := cmd.Flags().GetBool(allFlagName); all {
-		names = tools.Names()
+		names = toolRegistry.Names()
 	}
 
 	warnSkipInstallChecksum(flags)
 
-	svc := build.New(dockerClient, toolHome)
+	svc := build.New(dockerClient, toolRegistry, toolHome)
 	req := build.Request{
 		Names:         names,
 		NamespaceFlag: namespaceFlag(cmd),

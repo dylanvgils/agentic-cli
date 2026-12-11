@@ -19,33 +19,20 @@ func TestRegistry(t *testing.T) {
 	}
 }
 
-func TestNames(t *testing.T) {
+func TestRegistry_names(t *testing.T) {
+	// Arrange
+	registry := Registry()
+
 	// Act
-	names := Names()
+	names := registry.Names()
 
 	// Assert
 	assert.Equal(t, []string{"claude", "copilot", "opencode", "pi"}, names)
 }
 
-func TestCheckTool(t *testing.T) {
-	// Act
-	err := CheckTool("bogus")
-
-	// Assert
-	require.EqualError(t, err, `unknown tool "bogus", available: claude, copilot, opencode, pi`)
-}
-
-func TestImageName(t *testing.T) {
-	// Act
-	image, err := ImageName("claude", "agentic")
-
-	// Assert
-	require.NoError(t, err)
-	assert.Equal(t, "agentic-claude", image)
-}
-
 func TestConfigs_stage(t *testing.T) {
-	for _, name := range Names() {
+	registry := Registry()
+	for _, name := range registry.Names() {
 		t.Run(name+" builds the tool stage as its own user", func(t *testing.T) {
 			// Act
 			stage := buildToolStage(name, "prev", Configs[name].Build, ImageInfo{})
