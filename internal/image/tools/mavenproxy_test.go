@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/script/scripttest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 
 	"github.com/stretchr/testify/assert"
@@ -56,11 +57,11 @@ func Test_mavenSettingsBlock(t *testing.T) {
 
 	t.Run("renders the port and puts the settings before the user's args", func(t *testing.T) {
 		// Act
-		out, _ := runScript(t, scriptRun{
-			name:  "mavensettings.sh",
-			vars:  vars,
-			probe: probe,
-			env: []string{
+		out, _ := scripttest.Run(t, scripttest.Script{
+			Text:  scriptText("mavensettings.sh"),
+			Vars:  vars,
+			Probe: probe,
+			Env: []string{
 				sandbox.MavenProxyPortEnv + "=3128",
 				"MAVEN_ARGS=-Dtest=1",
 			},
@@ -76,10 +77,10 @@ func Test_mavenSettingsBlock(t *testing.T) {
 		resetFiles(t, vars.Settings)
 
 		// Act
-		out, _ := runScript(t, scriptRun{
-			name:  "mavensettings.sh",
-			vars:  vars,
-			probe: probe,
+		out, _ := scripttest.Run(t, scripttest.Script{
+			Text:  scriptText("mavensettings.sh"),
+			Vars:  vars,
+			Probe: probe,
 		})
 
 		// Assert

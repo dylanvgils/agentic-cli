@@ -90,7 +90,7 @@ func (s *Service) instructionsFacts(c runConfig) instructionsFacts {
 		image:         c.Image,
 		containerHome: c.Homes.Container,
 		mounts:        c.Mounts.Base,
-		ephemeralDirs: c.Tool.Runtime.EphemeralDirs(),
+		ephemeralDirs: c.Tool.Runtime.EphemeralDirs,
 		limits:        c.Limits,
 		dindLimits:    c.Dind.Limits,
 		proxyMode:     c.Egress.Mode,

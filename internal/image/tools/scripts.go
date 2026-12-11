@@ -2,13 +2,12 @@ package tools
 
 import (
 	"embed"
-	"strings"
-	"text/template"
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
+	"github.com/dylanvgils/agentic-cli/internal/image/script"
 )
 
-// scriptFS holds the entrypoint shell snippets, each rendered with its own vars struct.
+// scriptFS holds the builder's scripts.
 //
 //go:embed scripts/*.sh
 var scriptFS embed.FS
@@ -18,17 +17,17 @@ func scriptBlock(name string, vars any) df.Block {
 	return df.Block{Lines: renderScript(name, vars)}
 }
 
-// renderScript renders script name from scriptFS as lines. It panics on error, as the scripts are embedded and a test
-// renders each one.
+// renderScript renders script name with vars as lines.
 func renderScript(name string, vars any) []string {
-	tmpl := template.Must(template.New(name).
-		Funcs(template.FuncMap{"join": strings.Join}).
-		ParseFS(scriptFS, "scripts/"+name))
-	var sb strings.Builder
-	if err := tmpl.Execute(&sb, vars); err != nil {
+	text := scriptText(name)
+	return script.Render(name, text, vars)
+}
+
+// scriptText returns script name; it panics on an unknown name.
+func scriptText(name string) string {
+	data, err := scriptFS.ReadFile("scripts/" + name)
+	if err != nil {
 		panic(err)
 	}
-
-	script := strings.TrimSuffix(sb.String(), "\n")
-	return strings.Split(script, "\n")
+	return string(data)
 }

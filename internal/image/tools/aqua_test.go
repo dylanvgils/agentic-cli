@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
+	"github.com/dylanvgils/agentic-cli/internal/image/script/scripttest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -161,7 +162,7 @@ func TestParseAquaGenerate(t *testing.T) {
 
 func Test_aquaScripts(t *testing.T) {
 	config := "packages:\n  - name: cli/cli\n"
-	path := stubCommand(t, t.TempDir(), "aqua")
+	path := scripttest.StubCommand(t, t.TempDir(), "aqua")
 
 	for _, tc := range []struct {
 		name   string
@@ -199,12 +200,12 @@ func Test_aquaScripts(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			out, _ := runScript(t, scriptRun{
-				name:  tc.script,
-				vars:  tc.vars,
-				stdin: tc.stdin,
-				probe: "cat aqua.yaml",
-				env:   []string{path},
+			out, _ := scripttest.Run(t, scripttest.Script{
+				Text:  scriptText(tc.script),
+				Vars:  tc.vars,
+				Stdin: tc.stdin,
+				Probe: "cat aqua.yaml",
+				Env:   []string{path},
 			})
 
 			// Assert

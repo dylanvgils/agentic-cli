@@ -110,7 +110,7 @@ func newTestService(d Docker, m Microsandbox) *Service {
 func newPlan(t *testing.T, svc *Service, c runConfig) *Plan {
 	t.Helper()
 	t.Setenv("TMPDIR", t.TempDir())
-	require.NoError(t, c.Tool.Runtime.Setup(c.Homes.Tool))
+	require.NoError(t, c.Tool.Setup(c.Homes.Tool))
 	r, err := svc.runner(c.Runtime.Name, "")
 	require.NoError(t, err)
 	return &Plan{

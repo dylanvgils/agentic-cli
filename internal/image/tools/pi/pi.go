@@ -2,13 +2,8 @@
 package pi
 
 import (
-	"net/http"
-	"path/filepath"
-
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/tool"
-	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
-	"github.com/dylanvgils/agentic-cli/internal/infra/version"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -35,9 +30,9 @@ func New(installChecksum string) tool.Tool {
 		Name:  name,
 		Build: build(installChecksum),
 		Runtime: tool.Runtime{
-			Setup:                     setup,
-			Mounts:                    mounts,
-			EphemeralDirs:             ephemeralDirs,
+			StateDirs:                 []string{"agent"},
+			Mounts:                    mounts(),
+			EphemeralDirs:             ephemeralDirs(),
 			AllowedHosts:              allowedHosts(),
 			CredentialPresets:         credentialPresets(),
 			InstructionsFile:          instructionsFile,
@@ -63,7 +58,10 @@ func build(installChecksum string) tool.Build {
 		Env:            []tool.Env{{Key: "PI_SKIP_VERSION_CHECK", Value: "1"}},
 		HomeDirs:       []string{".pi/agent"},
 		VersionCommand: "pi --version",
-		LatestVersion:  latestVersion,
+		LatestVersion: tool.LatestVersion{
+			Format: tool.VersionJSON,
+			Source: latestVersionURL,
+		},
 	}
 }
 
@@ -103,14 +101,4 @@ func mounts() []string {
 		sandbox.VolumeMount("$PWD", sandbox.WorkspaceContainerPath),
 		tool.StateMount(name, "agent", "$CONTAINER_HOME/.pi/agent"),
 	}
-}
-
-// latestVersion fetches Pi's latest version.
-func latestVersion(client *http.Client) (string, error) {
-	return version.FetchJSON(client, latestVersionURL)
-}
-
-func setup(toolHome string) error {
-	dir := filepath.Join(toolHome, tool.ToolsDirName, name, "agent")
-	return hostfs.Data.MkdirAll(dir)
 }

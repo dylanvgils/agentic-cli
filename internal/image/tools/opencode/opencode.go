@@ -2,13 +2,8 @@
 package opencode
 
 import (
-	"net/http"
-	"path/filepath"
-
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/tool"
-	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
-	"github.com/dylanvgils/agentic-cli/internal/infra/version"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -32,9 +27,9 @@ func New(installChecksum string) tool.Tool {
 		Name:  name,
 		Build: build(installChecksum),
 		Runtime: tool.Runtime{
-			Setup:                     setup,
-			Mounts:                    mounts,
-			EphemeralDirs:             ephemeralDirs,
+			StateDirs:                 stateDirs(),
+			Mounts:                    mounts(),
+			EphemeralDirs:             ephemeralDirs(),
 			AllowedHosts:              allowedHosts(),
 			CredentialPresets:         credentialPresets(),
 			InstructionsFile:          instructionsFile,
@@ -56,7 +51,10 @@ func build(installChecksum string) tool.Build {
 		},
 		Env:            []tool.Env{{Key: "OPENCODE_DISABLE_AUTOUPDATE", Value: "true"}},
 		VersionCommand: "opencode --version",
-		LatestVersion:  latestVersion,
+		LatestVersion: tool.LatestVersion{
+			Format: tool.VersionJSON,
+			Source: latestVersionURL,
+		},
 	}
 }
 
@@ -102,19 +100,4 @@ func mounts() []string {
 		tool.StateMount(name, "cache", "$CONTAINER_HOME/.cache/opencode"),
 		tool.StateMount(name, "config", "$CONTAINER_HOME/.config/opencode"),
 	}
-}
-
-// latestVersion fetches OpenCode's latest version.
-func latestVersion(client *http.Client) (string, error) {
-	return version.FetchJSON(client, latestVersionURL)
-}
-
-func setup(toolHome string) error {
-	for _, sub := range stateDirs() {
-		dir := filepath.Join(toolHome, tool.ToolsDirName, name, sub)
-		if err := hostfs.Data.MkdirAll(dir); err != nil {
-			return err
-		}
-	}
-	return nil
 }

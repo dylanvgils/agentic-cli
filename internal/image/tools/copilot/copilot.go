@@ -2,13 +2,10 @@
 package copilot
 
 import (
-	"net/http"
-	"path/filepath"
+	_ "embed" // for marketplacesScript
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/tool"
-	"github.com/dylanvgils/agentic-cli/internal/infra/github"
-	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -26,18 +23,21 @@ const (
 	instructionsFile = "copilot/copilot-instructions.md"
 )
 
+// marketplacesScript registers mounted marketplaces.
+//
+//go:embed marketplaces.sh
+var marketplacesScript string
+
 // New returns GitHub Copilot CLI; installChecksum pins its install script.
 func New(installChecksum string) tool.Tool {
 	return tool.Tool{
 		Name:  name,
 		Build: build(installChecksum),
 		Runtime: tool.Runtime{
-			Setup:                     setup,
-			Mounts:                    mounts,
-			EphemeralDirs:             ephemeralDirs,
+			Mounts:                    mounts(),
+			EphemeralDirs:             ephemeralDirs(),
 			AllowedHosts:              allowedHosts(),
 			CredentialPresets:         credentialPresets(),
-			MarketplaceMount:          tool.MarketplaceMount,
 			InstructionsFile:          instructionsFile,
 			InstructionsContainerPath: instructionsContainerPath,
 		},
@@ -53,8 +53,11 @@ func build(installChecksum string) tool.Build {
 		Env:                []tool.Env{{Key: "COPILOT_AUTO_UPDATE", Value: "false"}},
 		HomeDirs:           []string{".copilot"},
 		VersionCommand:     "copilot --version",
-		MarketplacesScript: "copilot-marketplaces.sh",
-		LatestVersion:      latestVersion,
+		MarketplacesScript: marketplacesScript,
+		LatestVersion: tool.LatestVersion{
+			Format: tool.VersionGitHub,
+			Source: releaseRepo,
+		},
 	}
 }
 
@@ -86,14 +89,4 @@ func mounts() []string {
 		sandbox.VolumeMount("$PWD", sandbox.WorkspaceContainerPath),
 		tool.StateMount(name, "", "$CONTAINER_HOME/.copilot"),
 	}
-}
-
-// latestVersion fetches Copilot CLI's latest version.
-func latestVersion(client *http.Client) (string, error) {
-	return github.LatestTag(client, releaseRepo)
-}
-
-func setup(toolHome string) error {
-	dir := filepath.Join(toolHome, tool.ToolsDirName, name)
-	return hostfs.Data.MkdirAll(dir)
 }

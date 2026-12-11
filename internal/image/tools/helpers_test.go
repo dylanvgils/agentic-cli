@@ -1,10 +1,9 @@
 package tools
 
 import (
+	"io"
 	"net/http"
 	"os"
-	"os/exec"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -13,15 +12,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
-
-// scriptRun is one runScript call: the embedded script, its vars, then probe, with only env set and stdin piped in.
-type scriptRun struct {
-	name  string
-	vars  any
-	stdin string
-	probe string
-	env   []string
-}
 
 func Test_cacheBustInstructions(t *testing.T) {
 	// Act
@@ -56,11 +46,31 @@ func renderStage(stage df.Stage) string {
 	return df.File{Stages: []df.Stage{stage}}.Render()
 }
 
-// fetchingRegistry returns a registry of claude, fetching its latest version with fetch.
-func fetchingRegistry(fetch func(*http.Client) (string, error)) *tool.Registry {
+// fetchingRegistry returns a registry of claude with src as LatestVersion.
+func fetchingRegistry(src tool.LatestVersion) *tool.Registry {
 	claude := testTool("claude")
-	claude.Build.LatestVersion = fetch
+	claude.Build.LatestVersion = src
 	return tool.NewRegistry(claude)
+}
+
+// recordingTransport answers with body or err and records the URLs.
+type recordingTransport struct {
+	body string
+	err  error
+	urls []string
+}
+
+func (r *recordingTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	r.urls = append(r.urls, req.URL.String())
+	if r.err != nil {
+		return nil, r.err
+	}
+	body := io.NopCloser(strings.NewReader(r.body))
+	return &http.Response{
+		StatusCode: http.StatusOK,
+		Body:       body,
+		Request:    req,
+	}, nil
 }
 
 // testTool returns a tool named name with a minimal install and version check.
@@ -85,40 +95,9 @@ func heredocBody(h df.Heredoc) string {
 	return strings.TrimSuffix(body, "EOF")
 }
 
-// runScript runs run's script, rendered with its vars, in bash in a temp dir with only its env and stdin, then its probe;
-// it returns stdout and stderr.
-func runScript(t *testing.T, run scriptRun) (string, string) {
-	t.Helper()
-	if _, err := exec.LookPath("bash"); err != nil {
-		t.Skip("bash not available")
-	}
-	script := strings.Join(renderScript(run.name, run.vars), "\n") + "\n" + run.probe
-	cmd := exec.Command("bash", "-euo", "pipefail", "-c", script)
-	cmd.Dir = t.TempDir()
-	cmd.Env = run.env
-	cmd.Stdin = strings.NewReader(run.stdin)
-	var stdout, stderr strings.Builder
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-	require.NoError(t, cmd.Run(), stderr.String())
-
-	return stdout.String(), stderr.String()
-}
-
 // printVars is a runScript probe that prints NAME=value for each var.
 func printVars(names ...string) string {
 	return `for name in ` + strings.Join(names, " ") + `; do echo "$name=${!name:-}"; done`
-}
-
-// stubCommand installs testdata/fake-<name>.sh as name in dir and returns a PATH env entry with dir first.
-func stubCommand(t *testing.T, dir, name string) string {
-	t.Helper()
-	fake, err := os.ReadFile(filepath.Join("testdata", "fake-"+name+".sh"))
-	require.NoError(t, err)
-	require.NoError(t, os.MkdirAll(dir, 0o755))
-	require.NoError(t, os.WriteFile(filepath.Join(dir, name), fake, 0o755))
-
-	return "PATH=" + dir + ":/usr/bin:/bin"
 }
 
 // readFile returns path's content.
