@@ -10,7 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/buildinfo"
 	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -66,7 +65,7 @@ func (c *Client) InspectImage(name string) (*ImageInfo, error) {
 	}
 
 	labels := result.Config.Labels
-	namespace, tool := resolveToolName(name, labels[labelTool], labels[labelNamespace])
+	namespace, tool := c.resolveToolName(name, labels[labelTool], labels[labelNamespace])
 	shortID := extractShortID(result.ID)
 	home := containerHome(result.Config.Env)
 	size := c.imageSize(name)
@@ -180,8 +179,8 @@ func readImageFileArgs(image, path string) []string {
 }
 
 // resolveToolName determines the tool name and namespace for an image, preferring labels over parsing the image name.
-func resolveToolName(image, toolLabel, namespaceLabel string) (namespace, tool string) {
-	parsedNamespace, parsedTool, _ := tools.ParseImageName(image)
+func (c *Client) resolveToolName(image, toolLabel, namespaceLabel string) (namespace, tool string) {
+	parsedNamespace, parsedTool, _ := c.tools.ParseImageName(image)
 	return cmp.Or(namespaceLabel, parsedNamespace), cmp.Or(toolLabel, parsedTool)
 }
 

@@ -34,7 +34,7 @@ func runWatch(cmd *cobra.Command, _ []string) error {
 		return err
 	}
 
-	client := docker.New(target.DockerContext, commandLog)
+	client := docker.New(target.DockerContext, commandLog, toolRegistry)
 	runs := newRunServiceFor(client)
 	svc := watch.New(runs)
 	return svc.Watch(target)

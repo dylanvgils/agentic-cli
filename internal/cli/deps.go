@@ -24,11 +24,14 @@ var (
 	// commandLog records the docker and msb commands of an `agentic run`, which opens it in the run's log dir.
 	commandLog = cmdlog.New()
 
+	// toolRegistry is the tools agentic builds and runs.
+	toolRegistry = tools.Registry()
+
 	// dockerClient is the Docker client every command uses; persistentPreRunE rebuilds it for the resolved context.
-	dockerClient dockerAPI = docker.New("", commandLog)
+	dockerClient dockerAPI = docker.New("", commandLog, toolRegistry)
 
 	// msbClient runs tools for `agentic run --runtime microsandbox` and manages their images and volumes.
-	msbClient msbAPI = microsandbox.New(commandLog)
+	msbClient msbAPI = microsandbox.New(commandLog, toolRegistry)
 
 	// secretStore keeps named secrets in the OS keychain; persistentPreRunE rebuilds it for the resolved home.
 	secretStore = secretstore.New(defaultToolHome())

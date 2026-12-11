@@ -3,6 +3,7 @@ package tools
 import (
 	"time"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -49,7 +50,7 @@ const (
 // Tool image layout.
 const (
 	// ToolsDirName is the subdirectory under $TOOL_HOME where each tool's persistent state lives.
-	ToolsDirName = "tools"
+	ToolsDirName = tool.ToolsDirName
 
 	// globalImagePrefix starts each global (not namespaced) helper image's name.
 	globalImagePrefix = "agentic-"
