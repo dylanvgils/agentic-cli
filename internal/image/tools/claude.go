@@ -7,6 +7,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
+	"github.com/dylanvgils/agentic-cli/internal/infra/version"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -63,7 +64,7 @@ func claudeBuild() BuildConfig {
 
 // claudeLatestVersion fetches the latest Claude Code version available upstream.
 func claudeLatestVersion(client *http.Client) (string, error) {
-	return fetchTextVersion(client, claudeLatestVersionURL)
+	return version.FetchText(client, claudeLatestVersionURL)
 }
 
 func setupClaude(toolHome string) error {

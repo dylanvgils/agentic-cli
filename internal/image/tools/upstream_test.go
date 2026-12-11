@@ -6,70 +6,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
-
-func Test_fetchTextVersion(t *testing.T) {
-	// Arrange
-	url := serveUpstream(t, http.StatusOK, "2.1.185\n")
-
-	// Act
-	version, err := fetchTextVersion(http.DefaultClient, url)
-
-	// Assert
-	require.NoError(t, err)
-	assert.Equal(t, "2.1.185", version)
-}
-
-func Test_fetchJSONVersion(t *testing.T) {
-	t.Run("returns the version field", func(t *testing.T) {
-		// Arrange
-		url := serveUpstream(t, http.StatusOK, `{"channel":"latest","version":"2.0.31"}`)
-
-		// Act
-		version, err := fetchJSONVersion(http.DefaultClient, url)
-
-		// Assert
-		require.NoError(t, err)
-		assert.Equal(t, "2.0.31", version)
-	})
-
-	t.Run("returns error when version is missing", func(t *testing.T) {
-		// Arrange
-		url := serveUpstream(t, http.StatusOK, `{"channel":"latest"}`)
-
-		// Act
-		_, err := fetchJSONVersion(http.DefaultClient, url)
-
-		// Assert
-		assert.Error(t, err)
-	})
-}
-
-func Test_fetchBody(t *testing.T) {
-	t.Run("returns body of a 200 response", func(t *testing.T) {
-		// Arrange
-		url := serveUpstream(t, http.StatusOK, "body")
-
-		// Act
-		body, err := fetchBody(http.DefaultClient, url)
-
-		// Assert
-		require.NoError(t, err)
-		assert.Equal(t, "body", string(body))
-	})
-
-	t.Run("returns error on non-200 response", func(t *testing.T) {
-		// Arrange
-		url := serveUpstream(t, http.StatusNotFound, "")
-
-		// Act
-		_, err := fetchBody(http.DefaultClient, url)
-
-		// Assert
-		assert.Error(t, err)
-	})
-}
 
 func TestUpstream_LatestToolVersion(t *testing.T) {
 	latest := func(version string, err error) func(*http.Client) (string, error) {

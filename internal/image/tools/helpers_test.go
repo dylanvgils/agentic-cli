@@ -1,9 +1,7 @@
 package tools
 
 import (
-	"fmt"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -66,17 +64,6 @@ func stubLatestVersion(t *testing.T, tool string, fn func(*http.Client) (string,
 	cfg.Build.LatestVersion = fn
 	Configs[tool] = cfg
 	t.Cleanup(func() { Configs[tool] = orig })
-}
-
-// serveUpstream starts a server answering every request with status and body, closed on cleanup, and returns its URL.
-func serveUpstream(t *testing.T, status int, body string) string {
-	t.Helper()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(status)
-		fmt.Fprint(w, body)
-	}))
-	t.Cleanup(srv.Close)
-	return srv.URL
 }
 
 func Test_marketplaceMount(t *testing.T) {
