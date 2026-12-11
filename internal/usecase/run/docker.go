@@ -4,7 +4,7 @@ import (
 	"fmt"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
-	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
+	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
@@ -107,7 +107,7 @@ func (r dockerRunner) Teardown(toolHome string, id sandbox.RunID) error {
 
 // prepareDockerHost creates rs's named volumes and builds missing sidecar images.
 func (r dockerRunner) prepareDockerHost(rs sandbox.RunSpec, registry string) error {
-	busybox := toolimage.BusyboxImageFor(registry)
+	busybox := layers.BusyboxImageFor(registry)
 	if err := r.docker.EnsureNamedVolumes(rs, busybox); err != nil {
 		return err
 	}

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
+	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/buildinfo"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -99,16 +100,18 @@ func buildBaseLabel(extras []string, extraVersions map[string]string) string {
 
 // buildVersionArgsLabel constructs the agentic.version-args label from each layer's resolved
 // version (override or embedded default), so `agentic update` can replay it via RecoverVersionArgs.
-func buildVersionArgsLabel(layers []string, overrides map[string]string) string {
+func buildVersionArgsLabel(names []string, overrides map[string]string) string {
 	var parts []string
+	set := layers.Builtin()
 
-	for _, layer := range layers {
-		ver := overrides[layer]
+	for _, name := range names {
+		ver := overrides[name]
 		if ver == "" {
-			ver = toolimage.DefaultLayerVersion(layer)
+			layer, _ := set.Get(name)
+			ver = layer.Version
 		}
 		if ver != "" {
-			parts = append(parts, layer+"@"+ver)
+			parts = append(parts, name+"@"+ver)
 		}
 	}
 
@@ -178,7 +181,7 @@ func (c *Client) stampLabels(image string, info ImageInfo) {
 
 // stampImageLabels detects base and tool versions from the built image and stamps them via stampLabels.
 func (c *Client) stampImageLabels(image, tool string, opts toolimage.BuildOptions) {
-	layers := append([]string{toolimage.BaseLayer}, opts.BaseOverride...)
+	buildLayers := layers.BuildLayers(opts.BaseOverride)
 
 	customInstallNames := make([]string, len(opts.CustomInstalls))
 	for i, install := range opts.CustomInstalls {
@@ -189,7 +192,7 @@ func (c *Client) stampImageLabels(image, tool string, opts toolimage.BuildOption
 		Namespace:          strings.TrimSuffix(image, "-"+tool),
 		Tool:               tool,
 		Base:               c.collectBaseLabel(image, opts.BaseOverride),
-		VersionArgs:        buildVersionArgsLabel(layers, opts.Versions),
+		VersionArgs:        buildVersionArgsLabel(buildLayers, opts.Versions),
 		Apt:                strings.Join(opts.AptPackages, ","),
 		Aqua:               strings.Join(opts.AquaPackages, ","),
 		CustomInstalls:     strings.Join(customInstallNames, ","),
@@ -198,7 +201,7 @@ func (c *Client) stampImageLabels(image, tool string, opts toolimage.BuildOption
 		CLIVersion:         buildinfo.Version,
 		CacheBust:          opts.CacheBust,
 	}
-	info.Version = c.runVersionScript(image, toolimage.VersionScript(tool))
+	info.Version = c.runVersionScript(image, layers.VersionScript(tool))
 
 	c.stampLabels(image, info)
 }

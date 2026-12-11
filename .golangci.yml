@@ -140,12 +140,14 @@ linters:
             - pkg: github.com/dylanvgils/agentic-cli/internal/cli
               desc: image sits below cli
         # ---- Image ----
-        # Scripts and versions sit below the tool spec and the builder
+        # Scripts and versions sit below the layers, the tool spec and the builder
         image-script-versions:
           files:
             - "**/internal/image/script/**"
             - "**/internal/image/versions/**"
           deny:
+            - pkg: github.com/dylanvgils/agentic-cli/internal/image/layers
+              desc: script and versions sit below image/layers
             - pkg: github.com/dylanvgils/agentic-cli/internal/image/tools
               desc: script and versions sit below image/tools
             - pkg: github.com/dylanvgils/agentic-cli/internal/image/toolimage
@@ -179,6 +181,16 @@ linters:
           deny:
             - pkg: github.com/dylanvgils/agentic-cli/internal/image/tools/
               desc: the builder never imports a tool
+        # The layers sit below the tools and the builder
+        image-layers:
+          files:
+            - "**/internal/image/layers/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/dylanvgils/agentic-cli/internal/image/tools
+              desc: layers sit below the tools
+            - pkg: github.com/dylanvgils/agentic-cli/internal/image/toolimage
+              desc: layers sit below the builder
         # network and image never import each other
         layer-network:
           files:

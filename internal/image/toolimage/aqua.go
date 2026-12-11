@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
+	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/versions"
 	"gopkg.in/yaml.v3"
 )
@@ -38,7 +39,8 @@ type AquaPackage struct {
 
 // GenerateAquaDockerfile returns AquaImage's Dockerfile: debian with a pinned, verified aqua.
 func GenerateAquaDockerfile(registry string) string {
-	base := debianStage("", registry, []string{"ca-certificates", "curl"})
+	defaults := versions.Defaults()
+	base := layers.BaseStage(defaults.Debian, registry, []string{"ca-certificates", "curl"})
 	runScript := renderScript("aqua-run.sh", nil)
 	updateScript := renderScript("aqua-update.sh", defaultAquaUpdateVars())
 	helper := df.NewStage(df.From{Image: base.From.As, As: AquaImageSuffix}).
@@ -174,7 +176,7 @@ func aquaInstall() []df.Instruction {
 		df.Arg{Key: "AQUA_CHECKSUM_AMD64", Default: versions.DefaultChecksums().AquaAmd64},
 		df.Arg{Key: "AQUA_CHECKSUM_ARM64", Default: versions.DefaultChecksums().AquaArm64},
 		df.Arg{Key: "TARGETARCH"},
-		pipefailShell,
+		layers.PipefailShell(),
 		df.Run{Blocks: []df.Block{
 			{
 				Comment: "Pick the pinned checksum for this arch",

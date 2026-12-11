@@ -7,21 +7,22 @@ import (
 	"strings"
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
+	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/script"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
 // buildToolStage renders t's stage FROM prevStage.
-func buildToolStage(t tools.Tool, prevStage string, img ImageInfo) df.Stage {
+func buildToolStage(t tools.Tool, prevStage string, extras []layers.Layer) df.Stage {
 	name := t.Name
 	build := t.Build
 	home := "/home/" + name
 	return df.NewStage(df.From{Image: prevStage, As: toolStage}).
-		Add(pipefailShell).
+		Add(layers.PipefailShell()).
 		Add(createContainerUser(name)...).
 		Add(aptInstructions(build.AptPackages)...).
-		Add(toolEntrypoint(name, build.MarketplacesScript, img)).
+		Add(toolEntrypoint(name, build.MarketplacesScript, extras)).
 		Add(userInstall(name, build)...).
 		Add(homeDirsInstructions(home, build.HomeDirs)...).
 		Add(envInstructions(home, build.Env)...).
@@ -36,7 +37,7 @@ func aptInstructions(pkgs []string) []df.Instruction {
 	if len(pkgs) == 0 {
 		return nil
 	}
-	return []df.Instruction{aptInstallRun(pkgs)}
+	return []df.Instruction{layers.AptInstallRun(pkgs)}
 }
 
 // userInstall installs as AsUser says, then ends as the tool user.
@@ -44,7 +45,7 @@ func userInstall(tool string, build tools.Build) []df.Instruction {
 	user := df.User{Name: tool}
 	install := pathInstructions(build.PathDirs)
 	install = append(install, installInstructions(tool, build.Install)...)
-	install = append(install, versionCheckScript(tool, build.VersionCommand))
+	install = append(install, layers.VersionCheckScript(tool, build.VersionCommand))
 	if build.Install.AsUser {
 		return append([]df.Instruction{user}, install...)
 	}
@@ -169,20 +170,23 @@ func createContainerUser(name string) []df.Instruction {
 	}
 }
 
-// toolEntrypoint registers marketplaces with marketplacesScript (if any), trusts the proxy CA, sets up integrations
-// and runs name.
-func toolEntrypoint(name, marketplacesScript string, img ImageInfo) df.Heredoc {
+// toolEntrypoint registers marketplaces with marketplacesScript (if any), runs the extras' entrypoint blocks and
+// runs name.
+func toolEntrypoint(name, marketplacesScript string, extras []layers.Layer) df.Heredoc {
 	header := []df.Block{entrypointHeader()}
 	if marketplacesScript != "" {
 		vars := tools.MarketplacesVars()
 		header = append(header, script.Block("marketplaces", marketplacesScript, vars))
 	}
+	var layerBlocks []df.Block
+	for _, extra := range extras {
+		layerBlocks = append(layerBlocks, extra.Entrypoint...)
+	}
 	return df.Heredoc{
 		Dest: entrypointPath,
 		Blocks: slices.Concat(
 			header,
-			trustBlocks(img),
-			integrationBlocks(img),
+			layerBlocks,
 			[]df.Block{
 				{Lines: []string{"exec " + name + ` "$@"`}},
 			},

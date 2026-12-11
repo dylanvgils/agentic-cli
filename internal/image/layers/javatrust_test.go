@@ -1,17 +1,17 @@
-package toolimage
+package layers
 
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/image/script/scripttest"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-func Test_javaTrustBlock(t *testing.T) {
+func Test_trustBlock(t *testing.T) {
 	dir := t.TempDir()
 	vars := defaultJavaTrustVars()
 	vars.TrustStore = filepath.Join(dir, "store")
@@ -29,10 +29,10 @@ func Test_javaTrustBlock(t *testing.T) {
 	t.Run("imports the proxy CA from stdin and keeps the user's options", func(t *testing.T) {
 		// Act
 		out, _ := scripttest.Run(t, scripttest.Script{
-			Text:  scriptText("javatrust.sh"),
+			Text:  javaTrustScript,
 			Vars:  vars,
 			Probe: probe,
-			Env:   append(env, ProxyCAEnvName+"=test-proxy-ca", "JDK_JAVA_OPTIONS=-Dtest=1"),
+			Env:   append(env, sandbox.ProxyCAEnvName+"=test-proxy-ca", "JDK_JAVA_OPTIONS=-Dtest=1"),
 		})
 
 		// Assert
@@ -48,7 +48,7 @@ func Test_javaTrustBlock(t *testing.T) {
 
 		// Act
 		out, _ := scripttest.Run(t, scripttest.Script{
-			Text:  scriptText("javatrust.sh"),
+			Text:  javaTrustScript,
 			Vars:  vars,
 			Probe: probe,
 			Env:   env,
@@ -65,7 +65,7 @@ func Test_javaTrustBlock(t *testing.T) {
 
 		// Act
 		out, _ := scripttest.Run(t, scripttest.Script{
-			Text:  scriptText("javatrust.sh"),
+			Text:  javaTrustScript,
 			Vars:  vars,
 			Probe: probe,
 			Env:   env,
@@ -79,46 +79,14 @@ func Test_javaTrustBlock(t *testing.T) {
 	t.Run("warns and starts anyway when keytool fails", func(t *testing.T) {
 		// Act
 		out, stderr := scripttest.Run(t, scripttest.Script{
-			Text:  scriptText("javatrust.sh"),
+			Text:  javaTrustScript,
 			Vars:  vars,
 			Probe: probe,
-			Env:   append(env, ProxyCAEnvName+"=test-proxy-ca", "TEST_KEYTOOL_FAIL=1"),
+			Env:   append(env, sandbox.ProxyCAEnvName+"=test-proxy-ca", "TEST_KEYTOOL_FAIL=1"),
 		})
 
 		// Assert
 		assert.Equal(t, "JDK_JAVA_OPTIONS=\n", out)
 		assert.Equal(t, "warning: Java won't trust the proxy CA\n", stderr)
 	})
-}
-
-func TestToolEntrypoints_trustProxyCA(t *testing.T) {
-	example := testTool()
-
-	for _, tc := range []struct {
-		name     string
-		extras   []string
-		wantJava bool
-	}{
-		{
-			name:     "builds the Java store before exec on the java extra",
-			extras:   []string{"java"},
-			wantJava: true,
-		},
-		{
-			name: "leaves Java out without the java extra",
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			// Act
-			result := renderStage(buildToolStage(example, "base", ImageInfo{Extras: tc.extras}))
-
-			// Assert
-			java := strings.Index(result, "export JDK_JAVA_OPTIONS=")
-			assert.Equal(t, tc.wantJava, java != -1)
-			if tc.wantJava {
-				assert.Less(t, java, strings.Index(result, "exec example"))
-			}
-			assert.Contains(t, result, "LABEL "+ProxyTrustLabel+"=true", "run checks the label before passing the CA")
-		})
-	}
 }

@@ -8,6 +8,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/network/credentials"
@@ -44,7 +45,7 @@ func (s *Service) resolveCredentials(approved agentichome.Approved, toolHome str
 // trust label.
 func checkProxyTrust(target Target, info *docker.ImageInfo) error {
 	if target.SkipEntrypoint {
-		if info != nil && info.HasLayer(toolimage.LayerJava) {
+		if info != nil && info.HasLayer(layers.JavaName) {
 			logging.Warn("skipping the entrypoint: Java won't trust the proxy CA")
 		}
 		return nil

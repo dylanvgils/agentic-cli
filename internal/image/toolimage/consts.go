@@ -11,30 +11,6 @@ import (
 // toolStage names each image's final tool stage.
 const toolStage = "tool"
 
-// Runtime layers; an extra layer's name is also its stage name.
-const (
-	// BaseLayer is the name of the foundational runtime layer.
-	BaseLayer = "debian"
-
-	// baseStageName names the base stage and its layerPackages entry.
-	baseStageName = "base"
-
-	// LayerDocker is the Docker CLI layer.
-	LayerDocker = "docker"
-
-	// LayerDotnet is the .NET SDK layer.
-	LayerDotnet = "dotnet"
-
-	// LayerGo is the Go toolchain layer.
-	LayerGo = "go"
-
-	// LayerJava is the Java (Temurin JDK) layer.
-	LayerJava = "java"
-
-	// LayerNode is the Node.js layer.
-	LayerNode = "node"
-)
-
 // Tool image layout.
 const (
 	// globalImagePrefix starts each global (not namespaced) helper image's name.
@@ -42,18 +18,6 @@ const (
 
 	// entrypointPath is each tool image's entrypoint script.
 	entrypointPath = "/usr/local/bin/entrypoint.sh"
-
-	// mavenSettingsTemplatePath is the Maven proxy settings template in java images.
-	mavenSettingsTemplatePath = "/etc/agentic/maven/settings.xml"
-
-	// mavenSettingsPath is where the entrypoint renders the template.
-	mavenSettingsPath = "/tmp/agentic-maven-settings.xml"
-)
-
-// apt steps around each install.
-const (
-	aptUpdate  = "apt-get update -yq"
-	aptCleanup = "rm -rf /var/lib/apt/lists/*"
 )
 
 // Proxy sidecar.

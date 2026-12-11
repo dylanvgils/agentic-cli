@@ -2,11 +2,13 @@ package toolimage
 
 import (
 	"cmp"
+	"fmt"
 	"slices"
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
+	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 )
 
@@ -55,7 +57,8 @@ func (o BuildOptions) ForTool(t tools.Tool) BuildOptions {
 		return o
 	}
 	combined := slices.Concat(o.BaseOverride, required)
-	o.BaseOverride = sortByKnownExtras(combined)
+	set := layers.Builtin()
+	o.BaseOverride = set.SortExtras(combined)
 	return o
 }
 
@@ -69,15 +72,20 @@ func GenerateDockerfile(t tools.Tool, opts BuildOptions) (string, error) {
 	return dockerfile.File{Stages: stages}.Render(), nil
 }
 
-// composeStages assembles the full list of Dockerfile stages: node base + requested extras + tool.
+// composeStages assembles the full list of Dockerfile stages: the base + requested extras + tool.
 func composeStages(t tools.Tool, extras []string, opts BuildOptions) ([]dockerfile.Stage, error) {
-	pkgs := collectPackages(extras, opts.AptPackages)
-	base := debianStage(opts.Versions[BaseLayer], opts.Registry, pkgs)
-
-	extraList, prev, err := buildExtraStages(extras, opts.Versions)
+	set := layers.Builtin()
+	extraLayers, err := lookupExtras(set, extras)
 	if err != nil {
 		return nil, err
 	}
+
+	pkgs := collectPackages(set, extras, opts.AptPackages)
+	baseLayer, _ := set.Get(layers.BaseName)
+	baseVersion := cmp.Or(opts.Versions[layers.BaseName], baseLayer.Version)
+	base := layers.BaseStage(baseVersion, opts.Registry, pkgs)
+
+	extraList, prev := buildExtraStages(extraLayers, opts.Versions)
 
 	stages := []dockerfile.Stage{base}
 	stages = append(stages, extraList...)
@@ -95,53 +103,48 @@ func composeStages(t tools.Tool, extras []string, opts BuildOptions) ([]dockerfi
 		prev = customStage.From.As
 	}
 
-	toolStage := resolveToolStage(t, prev, ImageInfo{Extras: extras})
+	toolStage := resolveToolStage(t, prev, extraLayers)
 	stages = append(stages, toolStage)
 	return stages, nil
 }
 
-// buildExtraStages chains extra stages (e.g. java, dotnet, go) on base, each building FROM the previous, returning the stages and the final stage name.
-func buildExtraStages(extras []string, versions map[string]string) ([]dockerfile.Stage, string, error) {
-	var stages []dockerfile.Stage
-	prev := baseStageName
-
-	for _, extra := range extras {
-		ver := versions[extra]
-		stage, err := extraStage(extra, prev, ver)
-		if err != nil {
-			return nil, "", err
+// lookupExtras returns the extra layers named extras, erroring on an unknown name.
+func lookupExtras(set *layers.Set, extras []string) ([]layers.Layer, error) {
+	found := make([]layers.Layer, len(extras))
+	for i, name := range extras {
+		layer, ok := set.Get(name)
+		if !ok || layer.Stage == nil {
+			valid := strings.Join(set.Extras(), ", ")
+			return nil, fmt.Errorf("unknown base %q (valid: %s)", name, valid)
 		}
-		stages = append(stages, stage)
-		prev = extra
+		found[i] = layer
 	}
-
-	return stages, prev, nil
+	return found, nil
 }
 
-// resolveToolStage returns t's Dockerfile stage on prevStage for img with cache-busting instructions prepended right after FROM.
-func resolveToolStage(t tools.Tool, prevStage string, img ImageInfo) dockerfile.Stage {
-	stage := buildToolStage(t, prevStage, img)
+// buildExtraStages chains extra stages (e.g. java, dotnet, go) on base, each building FROM the previous at its
+// version in versions or its default, returning the stages and the final stage name.
+func buildExtraStages(extras []layers.Layer, versions map[string]string) ([]dockerfile.Stage, string) {
+	var stages []dockerfile.Stage
+	prev := layers.BaseStageName
+
+	for _, extra := range extras {
+		ver := cmp.Or(versions[extra.Name], extra.Version)
+		stage := extra.Stage(prev, ver)
+		stages = append(stages, stage)
+		prev = extra.Name
+	}
+
+	return stages, prev
+}
+
+// resolveToolStage returns t's Dockerfile stage on prevStage with extras' entrypoints and cache-busting instructions
+// prepended right after FROM.
+func resolveToolStage(t tools.Tool, prevStage string, extras []layers.Layer) dockerfile.Stage {
+	stage := buildToolStage(t, prevStage, extras)
 	prepend := cacheBustInstructions()
 	skipChecksum := skipInstallChecksumArg()
 	prepend = append(prepend, skipChecksum)
 	stage.Instructions = append(prepend, stage.Instructions...)
 	return stage
-}
-
-// sortByKnownExtras returns a deduplicated copy of extras sorted by their position in knownExtras.
-func sortByKnownExtras(extras []string) []string {
-	seen := make(map[string]bool, len(extras))
-	deduped := make([]string, 0, len(extras))
-	for _, e := range extras {
-		if !seen[e] {
-			seen[e] = true
-			deduped = append(deduped, e)
-		}
-	}
-
-	slices.SortFunc(deduped, func(a, b string) int {
-		return cmp.Compare(slices.Index(knownExtras, a), slices.Index(knownExtras, b))
-	})
-
-	return deduped
 }

@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
+	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -43,10 +44,11 @@ func Test_addBuildFlags(t *testing.T) {
 		addBuildFlags(cmd)
 
 		// Assert
-		for _, name := range toolimage.KnownLayers() {
-			f := cmd.Flags().Lookup(name)
-			require.NotNil(t, f, "flag --%s not registered", name)
-			assert.Contains(t, f.Usage, toolimage.DefaultLayerVersion(name), "flag --%s usage should mention its default version", name)
+		set := layers.Builtin()
+		for _, layer := range set.All() {
+			f := cmd.Flags().Lookup(layer.Name)
+			require.NotNil(t, f, "flag --%s not registered", layer.Name)
+			assert.Contains(t, f.Usage, layer.Version, "flag --%s usage should mention its default version", layer.Name)
 		}
 	})
 }

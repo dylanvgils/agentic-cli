@@ -16,14 +16,11 @@ var versionsJSON []byte
 //go:embed checksums.json
 var checksumsJSON []byte
 
-// Versions holds the default version strings for each runtime layer plus pinned tags for utility base images.
+// Versions holds the pins read outside the layers; a layer reads its own with Layer.
 type Versions struct {
-	Node             string `json:"node"`
 	Nvm              string `json:"nvm"`
 	Aqua             string `json:"aqua"`
 	AquaRegistry     string `json:"aqua_registry"`
-	Java             string `json:"java"`
-	Dotnet           string `json:"dotnet"`
 	Go               string `json:"go"`
 	Docker           string `json:"docker"`
 	Busybox          string `json:"busybox"`
@@ -41,6 +38,12 @@ type Checksums struct {
 // Defaults returns the versions from the embedded versions.json.
 func Defaults() Versions {
 	return mustDecode[Versions](versionsJSON, "versions.json")
+}
+
+// Layer returns runtime layer name's default version; "" if it has none.
+func Layer(name string) string {
+	all := mustDecode[map[string]string](versionsJSON, "versions.json")
+	return all[name]
 }
 
 // DefaultChecksums returns the hashes from the embedded checksums.json.

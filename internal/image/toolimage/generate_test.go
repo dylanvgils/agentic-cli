@@ -5,6 +5,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
+	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -167,44 +168,64 @@ func Test_composeStages(t *testing.T) {
 	})
 }
 
-func TestBuildExtraStages(t *testing.T) {
-	t.Run("empty", func(t *testing.T) {
+func TestLookupExtras(t *testing.T) {
+	set := layers.Builtin()
+
+	t.Run("returns the named extras in order", func(t *testing.T) {
 		// Act
-		stages, prev, err := buildExtraStages([]string{}, nil)
+		found, err := lookupExtras(set, []string{"java", "dotnet"})
 
 		// Assert
 		require.NoError(t, err)
+		assert.Equal(t, "java", found[0].Name)
+		assert.Equal(t, "dotnet", found[1].Name)
+	})
+
+	for _, name := range []string{"ruby", layers.BaseName} {
+		t.Run(name+" is not an extra", func(t *testing.T) {
+			// Act
+			_, err := lookupExtras(set, []string{name})
+
+			// Assert
+			require.EqualError(t, err, `unknown base "`+name+`" (valid: docker, dotnet, go, java, node)`)
+		})
+	}
+}
+
+func TestBuildExtraStages(t *testing.T) {
+	stage := func(prevStage, version string) dockerfile.Stage {
+		return dockerfile.NewStage(dockerfile.From{Image: prevStage + "@" + version}).Build()
+	}
+	extras := []layers.Layer{
+		{Name: "test-a", Version: "test-default-a", Stage: stage},
+		{Name: "test-b", Version: "test-default-b", Stage: stage},
+	}
+
+	t.Run("empty", func(t *testing.T) {
+		// Act
+		stages, prev := buildExtraStages(nil, nil)
+
+		// Assert
 		assert.Empty(t, stages)
 		assert.Equal(t, "base", prev)
 	})
 
-	t.Run("multiple", func(t *testing.T) {
+	t.Run("chains each FROM the previous at its override or default version", func(t *testing.T) {
 		// Act
-		stages, prev, err := buildExtraStages([]string{"java", "dotnet"}, nil)
+		stages, prev := buildExtraStages(extras, map[string]string{"test-b": "test-override"})
 
 		// Assert
-		require.NoError(t, err)
-		assert.Len(t, stages, 2)
-		assert.Equal(t, "java", stages[0].From.As)
-		assert.Equal(t, "dotnet", stages[1].From.As)
-		assert.Equal(t, "java", stages[1].From.Image)
-		assert.Equal(t, "dotnet", prev)
-	})
-
-	t.Run("unknown extra returns error", func(t *testing.T) {
-		// Act
-		stages, _, err := buildExtraStages([]string{"unknown"}, nil)
-
-		// Assert
-		require.Error(t, err)
-		assert.Nil(t, stages)
+		require.Len(t, stages, 2)
+		assert.Equal(t, "base@test-default-a", stages[0].From.Image)
+		assert.Equal(t, "test-a@test-override", stages[1].From.Image)
+		assert.Equal(t, "test-b", prev)
 	})
 }
 
 func TestResolveToolStage(t *testing.T) {
 	t.Run("known tool builds from prev with cache-bust and skip-checksum args first", func(t *testing.T) {
 		// Act
-		stage := resolveToolStage(testTool(), "base", ImageInfo{})
+		stage := resolveToolStage(testTool(), "base", nil)
 
 		// Assert
 		assert.Equal(t, dockerfile.From{Image: "base", As: "tool"}, stage.From)
@@ -214,37 +235,5 @@ func TestResolveToolStage(t *testing.T) {
 			dockerfile.Run{Command: `: "${CACHEBUST}"`},
 			dockerfile.Arg{Key: "SKIP_INSTALL_CHECKSUM", Default: "false"},
 		}, stage.Instructions[:3])
-	})
-}
-
-func TestSortByKnownExtras(t *testing.T) {
-	t.Run("sorts into known extras order", func(t *testing.T) {
-		// Arrange
-		input := []string{"java", "go", "dotnet"}
-
-		// Act
-		result := sortByKnownExtras(input)
-
-		// Assert
-		assert.Equal(t, []string{"dotnet", "go", "java"}, result)
-	})
-
-	t.Run("deduplicates", func(t *testing.T) {
-		// Act
-		result := sortByKnownExtras([]string{"java", "dotnet", "java"})
-
-		// Assert
-		assert.Equal(t, []string{"dotnet", "java"}, result)
-	})
-
-	t.Run("does not mutate input", func(t *testing.T) {
-		// Arrange
-		input := []string{"java", "dotnet"}
-
-		// Act
-		_ = sortByKnownExtras(input)
-
-		// Assert
-		assert.Equal(t, []string{"java", "dotnet"}, input)
 	})
 }

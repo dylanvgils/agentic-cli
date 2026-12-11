@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools/builtin"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox"
@@ -355,7 +356,9 @@ func toolImageStep(namespace, tool string) step {
 	image := namespace + "-" + tool
 	args := []string{"build", "--namespace", namespace}
 	if namespace == LayersNamespace {
-		args = append(args, "--base", strings.Join(toolimage.KnownExtras(), ","))
+		set := layers.Builtin()
+		extras := strings.Join(set.Extras(), ",")
+		args = append(args, "--base", extras)
 	}
 	args = append(args, buildCacheArgs(image)...)
 	return step{image, func() error { return runAgentic(append(args, tool)...) }}

@@ -4,6 +4,7 @@ import (
 	"maps"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 )
 
 // BuildFlags carries the flag-derived values BuildOptionsFor needs.
@@ -74,12 +75,14 @@ func UpdateOptionsFor(in BuildFlags, baseSet, aptSet bool, rc *agenticrc.Config)
 // bases merges extra base layers from the project config with flagBases.
 func bases(flagBases []string, rc *agenticrc.Config) []string {
 	merged := MergePackages(rc.Build.Bases, flagBases)
-	return sortByKnownExtras(merged)
+	set := layers.Builtin()
+	return set.SortExtras(merged)
 }
 
 // basesExact returns flagBases sorted by canonical order, ignoring rc.Build.Bases entirely.
 func basesExact(flagBases []string) []string {
-	return sortByKnownExtras(flagBases)
+	set := layers.Builtin()
+	return set.SortExtras(flagBases)
 }
 
 // layerVersions builds the per-layer version map with RC values as defaults, overridden by flagOverrides.
