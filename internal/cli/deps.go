@@ -1,7 +1,9 @@
 package cli
 
 import (
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools/builtin"
 	"github.com/dylanvgils/agentic-cli/internal/infra/cmdlog"
 	"github.com/dylanvgils/agentic-cli/internal/infra/github"
 	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore"
@@ -24,11 +26,14 @@ var (
 	// commandLog records the docker and msb commands of an `agentic run`, which opens it in the run's log dir.
 	commandLog = cmdlog.New()
 
-	// dockerClient is the Docker client every command uses; persistentPreRunE rebuilds it for the resolved context.
-	dockerClient dockerAPI = docker.New("", commandLog)
+	// toolRegistry is the tools agentic builds and runs.
+	toolRegistry = newToolRegistry()
+
+	// dockerClient is the Docker client every command uses; persistentPreRunE points it at the resolved context.
+	dockerClient dockerAPI = docker.New("", commandLog, toolRegistry)
 
 	// msbClient runs tools for `agentic run --runtime microsandbox` and manages their images and volumes.
-	msbClient msbAPI = microsandbox.New(commandLog)
+	msbClient msbAPI = microsandbox.New(commandLog, toolRegistry)
 
 	// secretStore keeps named secrets in the OS keychain; persistentPreRunE rebuilds it for the resolved home.
 	secretStore = secretstore.New(defaultToolHome())
@@ -40,7 +45,10 @@ var (
 	githubTransport = githubToken.Transport()
 
 	// upstreamClient looks up the tools' latest released versions for `agentic update`.
-	upstreamClient update.Upstream = tools.Upstream{Transport: githubTransport}
+	upstreamClient update.Upstream = tools.Upstream{
+		Transport: githubTransport,
+		Tools:     toolRegistry,
+	}
 
 	// releasesClient fetches and installs agentic's own releases for `agentic upgrade` and the upgrade check.
 	releasesClient upgradecheck.Releases = selfupdate.Releases{Transport: githubTransport}
@@ -64,6 +72,7 @@ type dockerAPI interface {
 	volumes.Docker
 
 	Context() string
+	UseContext(context string)
 	CurrentContext() (string, error)
 	CheckDaemon() error
 	CreateVolume(name string) error
@@ -99,4 +108,10 @@ func (spawnedWatchdogs) For(dockerContext string) run.Watchdog {
 // Get reads name from secretStore.
 func (currentSecretStore) Get(name string) ([]byte, secretstore.Entry, error) {
 	return secretStore.Get(name)
+}
+
+// newToolRegistry returns the registry of the built-in tools.
+func newToolRegistry() *tool.Registry {
+	builtinTools := builtin.Tools()
+	return tool.NewRegistry(builtinTools...)
 }

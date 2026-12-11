@@ -1,7 +1,9 @@
 package build
 
 import (
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools/builtin"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 )
 
@@ -22,4 +24,10 @@ func newPlan(opts tools.BuildOptions, names ...string) Plan {
 		targets[i] = Target{Name: name, Image: "agentic-" + name}
 	}
 	return Plan{Targets: targets, Opts: opts}
+}
+
+// builtinRegistry returns a registry of the built-in tools.
+func builtinRegistry() *tool.Registry {
+	builtinTools := builtin.Tools()
+	return tool.NewRegistry(builtinTools...)
 }

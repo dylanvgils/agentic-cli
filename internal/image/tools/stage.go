@@ -8,6 +8,7 @@ import (
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
 	"github.com/dylanvgils/agentic-cli/internal/image/marketplace"
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -19,17 +20,19 @@ type marketplacesVars struct {
 // entrypointHeader starts each tool's entrypoint script.
 var entrypointHeader = df.Block{Lines: []string{"#!/usr/bin/env bash", "set -euo pipefail"}}
 
-// buildToolStage renders tool's stage FROM prevStage.
-func buildToolStage(tool, prevStage string, b BuildConfig, img ImageInfo) df.Stage {
-	home := "/home/" + tool
+// buildToolStage renders t's stage FROM prevStage.
+func buildToolStage(t tool.Tool, prevStage string, img ImageInfo) df.Stage {
+	name := t.Name
+	build := t.Build
+	home := "/home/" + name
 	return df.NewStage(df.From{Image: prevStage, As: toolStage}).
 		Add(pipefailShell).
-		Add(createContainerUser(tool)...).
-		Add(aptInstructions(b.AptPackages)...).
-		Add(toolEntrypoint(tool, b.MarketplacesScript, img)).
-		Add(userInstall(tool, b)...).
-		Add(homeDirsInstructions(home, b.HomeDirs)...).
-		Add(envInstructions(home, b.Env)...).
+		Add(createContainerUser(name)...).
+		Add(aptInstructions(build.AptPackages)...).
+		Add(toolEntrypoint(name, build.MarketplacesScript, img)).
+		Add(userInstall(name, build)...).
+		Add(homeDirsInstructions(home, build.HomeDirs)...).
+		Add(envInstructions(home, build.Env)...).
 		Add(df.Workdir{Path: sandbox.WorkspaceContainerPath}).
 		Add(proxyTrustLabel()).
 		Add(df.Entrypoint{Cmd: []string{entrypointPath}}).
@@ -45,12 +48,12 @@ func aptInstructions(pkgs []string) []df.Instruction {
 }
 
 // userInstall installs as AsUser says, then ends as the tool user.
-func userInstall(tool string, b BuildConfig) []df.Instruction {
+func userInstall(tool string, build BuildConfig) []df.Instruction {
 	user := df.User{Name: tool}
-	install := pathInstructions(b.PathDirs)
-	install = append(install, installInstructions(tool, b.Install)...)
-	install = append(install, versionCheckScript(tool, b.VersionCommand))
-	if b.Install.AsUser {
+	install := pathInstructions(build.PathDirs)
+	install = append(install, installInstructions(tool, build.Install)...)
+	install = append(install, versionCheckScript(tool, build.VersionCommand))
+	if build.Install.AsUser {
 		return append([]df.Instruction{user}, install...)
 	}
 	return append(install, user)

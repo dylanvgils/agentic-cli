@@ -80,7 +80,7 @@ func (s *Service) Resolve(req Request, prompter Prompter) (*Plan, error) {
 		return nil, err
 	}
 	rc := approved.Config()
-	if req.Target.ImageName, err = imageName(req, rc); err != nil {
+	if req.Target.ImageName, err = s.imageName(req, rc); err != nil {
 		return nil, err
 	}
 	if err := requireSameRuntime(choice, req.Flags, rc); err != nil {
@@ -104,6 +104,10 @@ func (s *Service) Resolve(req Request, prompter Prompter) (*Plan, error) {
 // preflight checks what req's runtime, ports, credentials and image allow, before any prompt; it returns the checked
 // runtime choice and its runner.
 func (s *Service) preflight(req Request) (runtimeChoice, runner, error) {
+	if err := checkAllowedTool(req); err != nil {
+		return runtimeChoice{}, nil, err
+	}
+
 	rc := req.Project.Config
 	choice := chooseRuntime(req.Flags, rc)
 	r, err := s.checkRuntime(req, choice)
@@ -118,7 +122,7 @@ func (s *Service) preflight(req Request) (runtimeChoice, runner, error) {
 	}
 
 	// Existence check only, so a missing image errors before any prompt
-	image, err := imageName(req, rc)
+	image, err := s.imageName(req, rc)
 	if err != nil {
 		return runtimeChoice{}, nil, err
 	}
@@ -126,6 +130,15 @@ func (s *Service) preflight(req Request) (runtimeChoice, runner, error) {
 		return runtimeChoice{}, nil, err
 	}
 	return choice, r, nil
+}
+
+// checkAllowedTool refuses a tool agentic.json or the project disallows.
+func checkAllowedTool(req Request) error {
+	tool := req.Target.ToolName
+	if err := agentichome.CheckTool(req.Flags.ToolHome, tool); err != nil {
+		return err
+	}
+	return req.Project.CheckTool(tool)
 }
 
 // checkTool offers a due tool update, unless it's a dry run, and creates the tool's host files.
@@ -157,9 +170,9 @@ func (s *Service) offerToolUpdate(req Request, approved agentichome.Approved, pr
 }
 
 // imageName returns req's tool image in the namespace from --namespace or rc.
-func imageName(req Request, rc *agenticrc.Config) (string, error) {
+func (s *Service) imageName(req Request, rc *agenticrc.Config) (string, error) {
 	namespace := precedence.Namespace(req.Flags.Namespace, rc)
-	return tools.ImageName(req.Target.ToolName, namespace)
+	return s.tools.ImageName(namespace, req.Target.ToolName)
 }
 
 // CheckProjectDir refuses a working dir Docker can't bind-mount; run it before reading the dir's config.

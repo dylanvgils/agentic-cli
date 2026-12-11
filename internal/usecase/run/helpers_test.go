@@ -13,7 +13,9 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome/agentichometest"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/marketplace"
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools/builtin"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox/microsandboxtest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -83,9 +85,24 @@ func (f *fakeSidecarImages) Ensure(proxy, dind bool, registry string) error {
 	return f.ensure(proxy, dind, registry)
 }
 
+// toolConfig returns tool name's config, empty for an unknown tool.
+func toolConfig(name string) tools.ToolConfig {
+	registry := builtinRegistry()
+	cfg, _ := registry.Get(name)
+	return cfg
+}
+
 // newTestService returns a Service over d and m whose tool updates and sidecar images succeed without doing anything.
 func newTestService(d Docker, m Microsandbox) *Service {
-	return New(d, m, &fakeToolUpdates{}, &fakeSidecarImages{}, &fakeWatchdog{}, &fakeCommandLog{}, nil)
+	return New(Deps{
+		Docker:        d,
+		Microsandbox:  m,
+		Tools:         builtinRegistry(),
+		ToolUpdates:   &fakeToolUpdates{},
+		SidecarImages: &fakeSidecarImages{},
+		Watchdog:      &fakeWatchdog{},
+		CommandLog:    &fakeCommandLog{},
+	})
 }
 
 // newPlan returns a Plan running c on its runtime's runner from svc, as Resolve would, with the tool's host files set
@@ -104,7 +121,9 @@ func newPlan(t *testing.T, svc *Service, c runConfig) *Plan {
 
 // newUpdatingService returns a Docker-only Service offering tool updates through u.
 func newUpdatingService(d Docker, u ToolUpdates) *Service {
-	return New(d, nil, u, &fakeSidecarImages{}, &fakeWatchdog{}, &fakeCommandLog{}, nil)
+	svc := newTestService(d, nil)
+	svc.toolUpdates = u
+	return svc
 }
 
 // newTestDockerRunner returns a dockerRunner over d whose sidecar images succeed without doing anything.
@@ -225,7 +244,7 @@ func newResolveRequest(t *testing.T) Request {
 	t.Helper()
 	return Request{
 		Target:  Target{ToolName: "claude", ImageName: "agentic-claude"},
-		Tool:    tools.Configs["claude"],
+		Tool:    toolConfig("claude"),
 		Project: agenticrc.Project{WorkDir: t.TempDir(), Config: &agenticrc.Config{}},
 		Flags:   Flags{ToolHome: t.TempDir()},
 	}
@@ -330,7 +349,7 @@ func newTestRunConfig(t *testing.T) runConfig {
 			ToolName:  "claude",
 			ImageName: "agentic-claude",
 		},
-		Tool: tools.Configs["claude"],
+		Tool: toolConfig("claude"),
 		RC:   &agenticrc.Config{},
 		Homes: homes{
 			Tool:      t.TempDir(),
@@ -344,7 +363,7 @@ func resolvedConfig(t *testing.T, svc *Service, target Target, flags Flags, rc *
 	t.Helper()
 	req := Request{
 		Target: target,
-		Tool:   tools.Configs["claude"],
+		Tool:   toolConfig("claude"),
 		Flags:  flags,
 	}
 	c, err := resolveWith(t, svc, req, rc)
@@ -396,8 +415,14 @@ func parseMounts(t *testing.T, toolHome string, specs ...string) []sandbox.Mount
 func marketplaceRun(toolHome string, rc *agenticrc.Config) runConfig {
 	return runConfig{
 		Target: Target{ToolName: "claude"},
-		Tool:   tools.Configs["claude"],
+		Tool:   toolConfig("claude"),
 		RC:     rc,
 		Homes:  homes{Tool: toolHome},
 	}
+}
+
+// builtinRegistry returns a registry of the built-in tools.
+func builtinRegistry() *tool.Registry {
+	builtinTools := builtin.Tools()
+	return tool.NewRegistry(builtinTools...)
 }

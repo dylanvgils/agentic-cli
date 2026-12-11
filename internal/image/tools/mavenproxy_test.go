@@ -89,24 +89,24 @@ func Test_mavenSettingsBlock(t *testing.T) {
 }
 
 func TestToolEntrypoints_mavenSettings(t *testing.T) {
-	for _, name := range Names() {
-		t.Run(name+" renders the Maven settings before exec on the java extra", func(t *testing.T) {
-			// Act
-			result := renderStage(buildToolStage(name, "base", Configs[name].Build, ImageInfo{Extras: []string{"java"}}))
+	example := testTool("example")
 
-			// Assert
-			settings := strings.Index(result, "export MAVEN_ARGS=")
-			execAt := strings.Index(result, "exec "+name)
-			require.NotEqual(t, -1, settings)
-			assert.Less(t, settings, execAt)
-		})
+	t.Run("renders the Maven settings before exec on the java extra", func(t *testing.T) {
+		// Act
+		result := renderStage(buildToolStage(example, "base", ImageInfo{Extras: []string{"java"}}))
 
-		t.Run(name+" leaves Maven out without the java extra", func(t *testing.T) {
-			// Act
-			result := renderStage(buildToolStage(name, "base", Configs[name].Build, ImageInfo{}))
+		// Assert
+		settings := strings.Index(result, "export MAVEN_ARGS=")
+		execAt := strings.Index(result, "exec example")
+		require.NotEqual(t, -1, settings)
+		assert.Less(t, settings, execAt)
+	})
 
-			// Assert
-			assert.NotContains(t, result, "MAVEN_ARGS")
-		})
-	}
+	t.Run("leaves Maven out without the java extra", func(t *testing.T) {
+		// Act
+		result := renderStage(buildToolStage(example, "base", ImageInfo{}))
+
+		// Assert
+		assert.NotContains(t, result, "MAVEN_ARGS")
+	})
 }

@@ -111,7 +111,7 @@ func Test_resolveContext(t *testing.T) {
 		dir := t.TempDir()
 		writeRC(t, dir, `docker_context = "other"`)
 		t.Chdir(dir)
-		restoreDockerClient(t)
+		restoreDockerContext(t)
 		stubToolHome(t, t.TempDir())
 		cmd := &cobra.Command{}
 		cmd.Flags().String("docker-context", "", "")
@@ -130,7 +130,7 @@ func Test_resolveContext(t *testing.T) {
 		dir := t.TempDir()
 		writeRC(t, dir, `docker_context = "prod"`)
 		t.Chdir(dir)
-		restoreDockerClient(t)
+		restoreDockerContext(t)
 		stubToolHome(t, t.TempDir())
 		cmd := &cobra.Command{}
 		cmd.Flags().String("docker-context", "", "")
@@ -150,7 +150,7 @@ func Test_persistentPreRunE(t *testing.T) {
 	// newCmd returns a command named use under a fake root, with the root's --docker-context flag.
 	newCmd := func(t *testing.T, use string) *cobra.Command {
 		t.Helper()
-		restoreDockerClient(t)
+		restoreDockerContext(t)
 		cmd := &cobra.Command{Use: use}
 		cmd.Flags().String("docker-context", "", "")
 		(&cobra.Command{Use: "agentic"}).AddCommand(cmd)

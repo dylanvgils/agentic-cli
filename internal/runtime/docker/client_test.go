@@ -14,19 +14,36 @@ import (
 func TestNew(t *testing.T) {
 	// Arrange
 	log := cmdlog.New()
+	tools := testTools()
 
 	// Act
-	client := New("prod", log)
+	client := New("prod", log, tools)
 
 	// Assert
 	assert.Equal(t, "prod", client.Context())
 	assert.Equal(t, newExecRunner(log), client.runner)
 	assert.Equal(t, defaultTiming(), client.timing)
+	assert.Same(t, tools, client.tools)
+}
+
+func TestClient_UseContext(t *testing.T) {
+	// Arrange
+	client := newTestClient()
+	client.context = "dev"
+
+	// Act
+	client.UseContext("prod")
+
+	// Assert
+	assert.Equal(t, "prod", client.Context())
 }
 
 func TestClient_Capabilities(t *testing.T) {
+	// Arrange
+	client := newTestClient()
+
 	// Act
-	caps := New("", cmdlog.New()).Capabilities()
+	caps := client.Capabilities()
 
 	// Assert
 	assert.Equal(t, sandbox.Capabilities{

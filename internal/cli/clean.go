@@ -47,7 +47,7 @@ func runClean(cmd *cobra.Command, args []string) error {
 		runtimes = append(runtimes, msbClient)
 	}
 
-	svc := clean.New(toolHome, dockerClient, runtimes...)
+	svc := clean.New(toolHome, dockerClient, toolRegistry, runtimes...)
 	plan, err := svc.Resolve(scope)
 	if err != nil {
 		return err

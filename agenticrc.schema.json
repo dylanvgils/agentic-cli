@@ -102,6 +102,14 @@
           },
           "description": "Extra args per tool name, passed before the args given after the tool name on the command line. Skipped with `agentic run <tool> -- <cmd>`."
         },
+        "allowed_tools": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "anyOf": [{ "enum": ["claude", "copilot", "opencode", "pi"] }, { "type": "string" }]
+          },
+          "description": "Tools allowed to run in this directory tree. Layers intersect. Empty allows all."
+        },
         "runtime": {
           "type": "string",
           "enum": ["docker", "microsandbox"],
@@ -214,7 +222,10 @@
                   },
                   "tools": {
                     "type": "array",
-                    "items": { "type": "string", "enum": ["claude", "copilot", "opencode", "pi"] },
+                    "items": {
+                      "type": "string",
+                      "anyOf": [{ "enum": ["claude", "copilot", "opencode", "pi"] }, { "type": "string" }]
+                    },
                     "description": "Tools the entry goes to, replacing the default: the tools using its preset, or every tool for github and entries without a preset."
                   }
                 },
@@ -291,7 +302,10 @@
           },
           "tools": {
             "type": "array",
-            "items": { "type": "string", "enum": ["claude", "copilot"] },
+            "items": {
+              "type": "string",
+              "anyOf": [{ "enum": ["claude", "copilot"] }, { "type": "string" }]
+            },
             "description": "Tool names this marketplace is mounted into (currently claude, copilot - opencode has no marketplace support). Omit to mount into every tool that supports marketplaces."
           }
         }

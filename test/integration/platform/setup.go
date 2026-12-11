@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools/builtin"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox"
 )
 
@@ -289,9 +290,9 @@ func imageSteps(set ImageSet) []step {
 	images := [][2]string{{Namespace, Tool}}
 	if set == AllImages {
 		images = append(images, [2]string{LayersNamespace, Tool})
-		for _, name := range tools.Names() {
-			if name != Tool {
-				images = append(images, [2]string{Namespace, name})
+		for _, builtinTool := range builtin.Tools() {
+			if builtinTool.Name != Tool {
+				images = append(images, [2]string{Namespace, builtinTool.Name})
 			}
 		}
 	}
@@ -501,8 +502,8 @@ func microsandboxAvailable() (bool, error) {
 
 // removeTestImages removes the test namespaces' images and their msb copies.
 func removeTestImages() error {
-	for _, name := range tools.Names() {
-		if err := runAgentic("clean", name, "--namespace", Namespace); err != nil {
+	for _, builtinTool := range builtin.Tools() {
+		if err := runAgentic("clean", builtinTool.Name, "--namespace", Namespace); err != nil {
 			return err
 		}
 	}

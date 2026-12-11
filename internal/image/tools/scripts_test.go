@@ -85,10 +85,10 @@ func TestToolEntrypoints_shellcheck(t *testing.T) {
 	}
 	for _, img := range []ImageInfo{{}, {Extras: []string{"java"}}} {
 		suffix := " " + strings.Join(img.Extras, ",")
-		scripts["claude"+suffix] = toolEntrypoint(toolClaude, "claude-marketplaces.sh", img)
-		scripts["copilot"+suffix] = toolEntrypoint(toolCopilot, "copilot-marketplaces.sh", img)
-		scripts["opencode"+suffix] = toolEntrypoint(toolOpencode, noMarketplaces, img)
-		scripts["pi"+suffix] = toolEntrypoint(toolPi, noMarketplaces, img)
+		scripts["claude"+suffix] = toolEntrypoint("claude", "claude-marketplaces.sh", img)
+		scripts["copilot"+suffix] = toolEntrypoint("copilot", "copilot-marketplaces.sh", img)
+		scripts["opencode"+suffix] = toolEntrypoint("opencode", noMarketplaces, img)
+		scripts["pi"+suffix] = toolEntrypoint("pi", noMarketplaces, img)
 	}
 
 	for name, script := range scripts {

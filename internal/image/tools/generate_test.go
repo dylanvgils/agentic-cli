@@ -49,20 +49,27 @@ func TestBuildOptions_Overrides(t *testing.T) {
 
 func TestBuildOptions_ForTool(t *testing.T) {
 	for _, tc := range []struct {
-		name string
-		tool string
-		base []string
-		want []string
+		name   string
+		extras []string
+		base   []string
+		want   []string
 	}{
-		{name: "tool without extras keeps the base", tool: "claude", base: []string{"java"}, want: []string{"java"}},
-		{name: "required extra is sorted in", tool: "pi", base: []string{"java", "go"}, want: []string{"go", "java", "node"}},
+		{name: "tool without extras keeps the base", base: []string{"java"}, want: []string{"java"}},
+		{
+			name:   "required extra is sorted in",
+			extras: []string{"node"},
+			base:   []string{"java", "go"},
+			want:   []string{"go", "java", "node"},
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			opts := BuildOptions{BaseOverride: tc.base}
+			example := testTool("example")
+			example.Build.Extras = tc.extras
 
 			// Act
-			result := opts.ForTool(tc.tool)
+			result := opts.ForTool(example)
 
 			// Assert
 			assert.Equal(t, tc.want, result.BaseOverride)
@@ -72,17 +79,21 @@ func TestBuildOptions_ForTool(t *testing.T) {
 
 func TestGenerateDockerfile(t *testing.T) {
 	// Act
-	content, err := GenerateDockerfile("claude", BuildOptions{})
+	content, err := GenerateDockerfile(testTool("example"), BuildOptions{})
 
 	// Assert
 	require.NoError(t, err)
 	assert.Contains(t, content, "FROM")
-	assert.Contains(t, content, "claude")
+	assert.Contains(t, content, "example")
 }
 
 func TestGenerateDockerfile_addsToolExtras(t *testing.T) {
+	// Arrange
+	example := testTool("example")
+	example.Build.Extras = []string{"node"}
+
 	// Act
-	content, err := GenerateDockerfile("pi", BuildOptions{})
+	content, err := GenerateDockerfile(example, BuildOptions{})
 
 	// Assert
 	require.NoError(t, err)
@@ -93,7 +104,7 @@ func TestGenerateDockerfile_addsToolExtras(t *testing.T) {
 func Test_composeStages(t *testing.T) {
 	t.Run("no custom installs matches pre-existing stage order", func(t *testing.T) {
 		// Act
-		stages, err := composeStages("claude", []string{"java"}, BuildOptions{})
+		stages, err := composeStages(testTool("example"), []string{"java"}, BuildOptions{})
 
 		// Assert
 		require.NoError(t, err)
@@ -109,7 +120,7 @@ func Test_composeStages(t *testing.T) {
 		opts := BuildOptions{CustomInstalls: []agenticrc.CustomInstall{{Name: "helm", Run: []string{"true"}}}}
 
 		// Act
-		stages, err := composeStages("claude", []string{"java"}, opts)
+		stages, err := composeStages(testTool("example"), []string{"java"}, opts)
 
 		// Assert
 		require.NoError(t, err)
@@ -130,7 +141,7 @@ func Test_composeStages(t *testing.T) {
 		}
 
 		// Act
-		stages, err := composeStages("claude", []string{"java"}, opts)
+		stages, err := composeStages(testTool("example"), []string{"java"}, opts)
 
 		// Assert
 		require.NoError(t, err)
@@ -146,7 +157,7 @@ func Test_composeStages(t *testing.T) {
 		opts := BuildOptions{CustomInstalls: []agenticrc.CustomInstall{{Name: "helm", Run: []string{"true"}}}}
 
 		// Act
-		stages, err := composeStages("claude", nil, opts)
+		stages, err := composeStages(testTool("example"), nil, opts)
 
 		// Assert
 		require.NoError(t, err)
@@ -193,10 +204,9 @@ func TestBuildExtraStages(t *testing.T) {
 func TestResolveToolStage(t *testing.T) {
 	t.Run("known tool builds from prev with cache-bust and skip-checksum args first", func(t *testing.T) {
 		// Act
-		stage, err := resolveToolStage("claude", "base", ImageInfo{})
+		stage := resolveToolStage(testTool("example"), "base", ImageInfo{})
 
 		// Assert
-		require.NoError(t, err)
 		assert.Equal(t, dockerfile.From{Image: "base", As: "tool"}, stage.From)
 		require.GreaterOrEqual(t, len(stage.Instructions), 3)
 		assert.Equal(t, []dockerfile.Instruction{
@@ -204,14 +214,6 @@ func TestResolveToolStage(t *testing.T) {
 			dockerfile.Run{Command: `: "${CACHEBUST}"`},
 			dockerfile.Arg{Key: "SKIP_INSTALL_CHECKSUM", Default: "false"},
 		}, stage.Instructions[:3])
-	})
-
-	t.Run("unknown tool returns error", func(t *testing.T) {
-		// Act
-		_, err := resolveToolStage("unknown", "base", ImageInfo{})
-
-		// Assert
-		assert.ErrorContains(t, err, "unknown")
 	})
 }
 

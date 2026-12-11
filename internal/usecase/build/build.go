@@ -8,6 +8,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -16,6 +17,7 @@ import (
 // Service builds tool images for `agentic build`.
 type Service struct {
 	docker Docker
+	tools  *tool.Registry
 	home   string // agentic data dir, for the custom installs store and update check timestamps
 }
 
@@ -40,9 +42,13 @@ type Plan struct {
 	Opts    tools.BuildOptions
 }
 
-// New returns a Service that talks to Docker through d and keeps custom installs under home.
-func New(d Docker, home string) *Service {
-	return &Service{docker: d, home: home}
+// New returns a Service building registry's tools, keeping custom installs under home.
+func New(d Docker, registry *tool.Registry, home string) *Service {
+	return &Service{
+		docker: d,
+		tools:  registry,
+		home:   home,
+	}
 }
 
 // Resolve returns the plan to build req's tools once approver approved changed build settings.
@@ -56,7 +62,7 @@ func (s *Service) Resolve(req Request, approver agentichome.SettingsApprover) (P
 	namespace := precedence.Namespace(req.NamespaceFlag, rc)
 	targets := make([]Target, len(req.Names))
 	for i, name := range req.Names {
-		image, err := tools.ImageName(name, namespace)
+		image, err := s.tools.ImageName(namespace, name)
 		if err != nil {
 			return Plan{}, err
 		}
@@ -70,7 +76,12 @@ func (s *Service) Resolve(req Request, approver agentichome.SettingsApprover) (P
 // DryRun prints each target's Dockerfile instead of building it; labels go to stderr so stdout stays buildable.
 func (s *Service) DryRun(plan Plan) error {
 	for _, t := range plan.Targets {
-		content, err := tools.GenerateDockerfile(t.Name, plan.Opts)
+		toolConfig, ok := s.tools.Get(t.Name)
+		if !ok {
+			return fmt.Errorf("unknown tool %q", t.Name)
+		}
+
+		content, err := tools.GenerateDockerfile(toolConfig, plan.Opts)
 		if err != nil {
 			return err
 		}

@@ -31,7 +31,7 @@ func (s *Service) Apply(plan *Plan) error {
 	if err != nil {
 		return err
 	}
-	defer func() { warnOnEndRunError(endRun(run)) }()
+	defer func() { warnOnEndRunError(s.endRun(run)) }()
 
 	logDir := runLogDir(run, time.Now())
 	if err := s.openRunLog(logDir, run.ToolHome); err != nil {
@@ -47,7 +47,7 @@ func (s *Service) DryRun(plan *Plan) error {
 	if err != nil {
 		return err
 	}
-	defer func() { warnOnEndRunError(endRun(run)) }()
+	defer func() { warnOnEndRunError(s.endRun(run)) }()
 	logDir := runLogDir(run, time.Now())
 	return plan.runner.DryRun(rs, logDir)
 }
@@ -61,7 +61,7 @@ func (s *Service) Teardown(run sandbox.RunRef) error {
 	}
 
 	runtimeErr := r.Teardown(run.ToolHome, run.ID)
-	endErr := endRun(run)
+	endErr := s.endRun(run)
 	return errors.Join(runtimeErr, endErr)
 }
 
@@ -89,7 +89,7 @@ func (s *Service) start(plan *Plan, watch bool) (sandbox.RunRef, sandbox.RunSpec
 		err = checkSpec(rs, caps.Features)
 	}
 	if err != nil {
-		endErr := endRun(run)
+		endErr := s.endRun(run)
 		warnOnEndRunError(endErr)
 		return sandbox.RunRef{}, sandbox.RunSpec{}, err
 	}
@@ -163,8 +163,8 @@ func (s *Service) checkRuntime(req Request, choice runtimeChoice) (runner, error
 }
 
 // endRun saves run's instructions snapshot back to its tool, then removes its temp dir; idempotent.
-func endRun(run sandbox.RunRef) error {
-	saveErr := saveSnapshot(run)
+func (s *Service) endRun(run sandbox.RunRef) error {
+	saveErr := s.saveSnapshot(run)
 	removeErr := sandbox.RemoveRunTempDir(run.ID)
 	return errors.Join(saveErr, removeErr)
 }

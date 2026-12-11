@@ -91,33 +91,33 @@ func Test_javaTrustBlock(t *testing.T) {
 }
 
 func TestToolEntrypoints_trustProxyCA(t *testing.T) {
-	for _, name := range Names() {
-		for _, tc := range []struct {
-			name     string
-			extras   []string
-			wantJava bool
-		}{
-			{
-				name:     "builds the Java store before exec on the java extra",
-				extras:   []string{"java"},
-				wantJava: true,
-			},
-			{
-				name: "leaves Java out without the java extra",
-			},
-		} {
-			t.Run(name+" "+tc.name, func(t *testing.T) {
-				// Act
-				result := renderStage(buildToolStage(name, "base", Configs[name].Build, ImageInfo{Extras: tc.extras}))
+	example := testTool("example")
 
-				// Assert
-				java := strings.Index(result, "export JDK_JAVA_OPTIONS=")
-				assert.Equal(t, tc.wantJava, java != -1)
-				if tc.wantJava {
-					assert.Less(t, java, strings.Index(result, "exec "+name))
-				}
-				assert.Contains(t, result, "LABEL "+ProxyTrustLabel+"=true", "run checks the label before passing the CA")
-			})
-		}
+	for _, tc := range []struct {
+		name     string
+		extras   []string
+		wantJava bool
+	}{
+		{
+			name:     "builds the Java store before exec on the java extra",
+			extras:   []string{"java"},
+			wantJava: true,
+		},
+		{
+			name: "leaves Java out without the java extra",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			result := renderStage(buildToolStage(example, "base", ImageInfo{Extras: tc.extras}))
+
+			// Assert
+			java := strings.Index(result, "export JDK_JAVA_OPTIONS=")
+			assert.Equal(t, tc.wantJava, java != -1)
+			if tc.wantJava {
+				assert.Less(t, java, strings.Index(result, "exec example"))
+			}
+			assert.Contains(t, result, "LABEL "+ProxyTrustLabel+"=true", "run checks the label before passing the CA")
+		})
 	}
 }

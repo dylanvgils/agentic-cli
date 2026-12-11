@@ -66,3 +66,22 @@ func Test_mustDecode(t *testing.T) {
 		})
 	})
 }
+
+func TestInstallChecksum(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		tool  string
+		empty bool
+	}{
+		{name: "pinned tool returns its checksum", tool: "claude"},
+		{name: "unknown tool returns empty", tool: "test-unknown", empty: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			result := InstallChecksum(tc.tool)
+
+			// Assert
+			assert.Equal(t, tc.empty, result == "")
+		})
+	}
+}

@@ -1,13 +1,14 @@
 ---
 paths:
+  - "internal/image/tool/**"
   - "internal/image/tools/**"
 ---
 # Tools and Dockerfile DSL rules
 
 - New tool:
-  - A `Configs` entry in `internal/image/tools/tools.go`.
-  - `internal/image/tools/<name>.go` returning its `BuildConfig` data, with `claude` as the template; `buildToolStage` renders the stage.
-  - A `<name>_install` checksum entry; mounts with `sandbox.VolumeMount`.
+  - A package `internal/image/tools/<name>` with `New(installChecksum string) tool.Tool` (template: `claude`); it imports `image/tool`, never `image/tools` or another tool.
+  - Listed in `builtin.Tools()`; `internal/cli/deps.go` builds the registry from it.
+  - A `<name>_install` checksum entry (`checksums.json`, `verify-script-checksums.sh`); mounts with `tool.StateMount` or `sandbox.VolumeMount`.
 - New runtime layer:
   - A case in `extraStage()` and names in `knownExtras`/`LayerFlagDesc` (`bases.go`).
   - A `Versions` field with defaults in `ForLayer`/`versions.json`.

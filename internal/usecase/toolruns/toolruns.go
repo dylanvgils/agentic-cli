@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -15,6 +15,7 @@ import (
 type Service struct {
 	docker Docker
 	msb    Microsandbox
+	tools  *tool.Registry
 }
 
 // Run is a running tool, in a container or a VM.
@@ -29,9 +30,13 @@ type Run struct {
 	Ports string
 }
 
-// New returns a Service over Docker and microsandbox.
-func New(d Docker, msb Microsandbox) *Service {
-	return &Service{docker: d, msb: msb}
+// New returns a Service listing registry's tools on Docker and microsandbox.
+func New(d Docker, msb Microsandbox, registry *tool.Registry) *Service {
+	return &Service{
+		docker: d,
+		msb:    msb,
+		tools:  registry,
+	}
 }
 
 // List returns the tools running in namespace, or in every namespace when it is empty, leaving out sidecars; a runtime
@@ -58,7 +63,7 @@ func (s *Service) Images(namespace string) ([]*docker.ImageInfo, error) {
 
 	return slices.DeleteFunc(images, func(info *docker.ImageInfo) bool {
 		// Sidecar images, such as the proxy, hold no known tool
-		_, ok := tools.Configs[info.Tool]
+		_, ok := s.tools.Get(info.Tool)
 		return !ok
 	}), nil
 }

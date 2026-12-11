@@ -1,6 +1,7 @@
 package agentichome
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -32,6 +33,55 @@ func TestConfigFile(t *testing.T) {
 
 	// Assert
 	assert.Equal(t, filepath.Join("/example.test/agentic", "agentic.json"), path)
+}
+
+func TestCheckTool(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		config  string
+		wantErr string
+	}{
+		{
+			name: "no agentic.json allows every tool",
+		},
+		{
+			name:   "not configured allows every tool",
+			config: `{"registry": "registry.example.test"}`,
+		},
+		{
+			name:   "allows a listed tool",
+			config: `{"allowed_tools": ["claude", "copilot"]}`,
+		},
+		{
+			name:    "refuses an unlisted tool",
+			config:  `{"allowed_tools": ["copilot"]}`,
+			wantErr: "claude is not allowed on this machine: allowed_tools in %s allows only copilot",
+		},
+		{
+			name:    "an unreadable agentic.json runs nothing",
+			config:  `{"allowed_tools": `,
+			wantErr: "read %s: unexpected end of JSON input",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			home := t.TempDir()
+			path := ConfigFile(home)
+			if tc.config != "" {
+				require.NoError(t, os.WriteFile(path, []byte(tc.config), 0o600))
+			}
+
+			// Act
+			err := CheckTool(home, "claude")
+
+			// Assert
+			if tc.wantErr != "" {
+				require.EqualError(t, err, fmt.Sprintf(tc.wantErr, path))
+				return
+			}
+			require.NoError(t, err)
+		})
+	}
 }
 
 func TestCliConfig_LogRetention(t *testing.T) {
