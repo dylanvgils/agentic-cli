@@ -2,7 +2,6 @@
 package migrate
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -103,29 +102,11 @@ func oldestSupportedVersion(pending []Migration) int {
 // loadState reads TOOL_HOME/.migrations.json, returning state{Version: 0} if the file does not exist.
 func loadState(toolHome string) (state, error) {
 	path := filepath.Join(toolHome, stateFileName)
-	data, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return state{}, nil
-	}
-	if err != nil {
-		return state{}, err
-	}
-
-	var s state
-	if err := json.Unmarshal(data, &s); err != nil {
-		return state{}, err
-	}
-
-	return s, nil
+	return hostfs.LoadJSON[state](path)
 }
 
 // saveState atomically writes s to TOOL_HOME/.migrations.json.
 func saveState(toolHome string, s state) error {
-	data, err := json.MarshalIndent(s, "", "  ")
-	if err != nil {
-		return err
-	}
-
 	path := filepath.Join(toolHome, stateFileName)
-	return hostfs.Data.ReplaceFile(path, data)
+	return hostfs.Data.SaveJSON(path, s)
 }

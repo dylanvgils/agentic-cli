@@ -1,7 +1,6 @@
 package agentichome
 
 import (
-	"encoding/json"
 	"path/filepath"
 	"strings"
 	"time"
@@ -21,18 +20,18 @@ type State struct {
 
 // LoadState reads $AGENTIC_HOME/state.json, returning an empty State if the file does not exist.
 func LoadState(toolHome string) (*State, error) {
-	return loadJSON[State](StateFile(toolHome))
+	path := StateFile(toolHome)
+	state, err := hostfs.LoadJSON[State](path)
+	if err != nil {
+		return nil, err
+	}
+	return &state, nil
 }
 
 // Save replaces $AGENTIC_HOME/state.json with the state, so a parallel run never loads a partial file.
 func (state *State) Save(toolHome string) error {
-	data, err := json.MarshalIndent(state, "", "  ")
-	if err != nil {
-		return err
-	}
-
 	path := StateFile(toolHome)
-	return hostfs.Data.ReplaceFile(path, data)
+	return hostfs.Data.SaveJSON(path, state)
 }
 
 // IsTrusted reports whether dir, once symlinks are resolved, is a trusted entry or below one; entries compare as stored, since a link inside one could otherwise widen trust.

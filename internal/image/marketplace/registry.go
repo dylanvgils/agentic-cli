@@ -1,8 +1,6 @@
 package marketplace
 
 import (
-	"encoding/json"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -11,7 +9,7 @@ import (
 )
 
 // registryFileName holds the usage registry inside a marketplace baseDir.
-const registryFileName = ".usage.json"
+const registryFileName = "index.json"
 
 // RegistryEntry records what's known about one synced marketplace clone.
 type RegistryEntry struct {
@@ -26,20 +24,12 @@ type Registry struct {
 	Marketplaces map[string][]RegistryEntry `json:"marketplaces"`
 }
 
-// LoadRegistry reads the usage registry from baseDir. A missing or undecodable file returns an empty Registry, not an error.
+// LoadRegistry reads the usage registry from baseDir; a missing file returns an empty Registry.
 func LoadRegistry(baseDir string) (*Registry, error) {
 	path := filepath.Join(baseDir, registryFileName)
-	data, err := os.ReadFile(path)
-	if os.IsNotExist(err) {
-		return &Registry{Marketplaces: map[string][]RegistryEntry{}}, nil
-	}
+	reg, err := hostfs.LoadJSON[Registry](path)
 	if err != nil {
 		return nil, err
-	}
-
-	var reg Registry
-	if err := json.Unmarshal(data, &reg); err != nil {
-		return &Registry{Marketplaces: map[string][]RegistryEntry{}}, nil
 	}
 	if reg.Marketplaces == nil {
 		reg.Marketplaces = map[string][]RegistryEntry{}
@@ -48,19 +38,10 @@ func LoadRegistry(baseDir string) (*Registry, error) {
 	return &reg, nil
 }
 
-// SaveRegistry writes reg to baseDir, creating baseDir if needed.
+// SaveRegistry writes reg to baseDir atomically, creating baseDir if needed.
 func SaveRegistry(baseDir string, reg *Registry) error {
-	if err := hostfs.Data.MkdirAll(baseDir); err != nil {
-		return err
-	}
-
-	data, err := json.MarshalIndent(reg, "", "  ")
-	if err != nil {
-		return err
-	}
-
 	path := filepath.Join(baseDir, registryFileName)
-	return hostfs.Data.WriteFile(path, data)
+	return hostfs.Data.SaveJSON(path, reg)
 }
 
 // RecordUsage loads baseDir's registry, records projectDir against each result, and saves it back.

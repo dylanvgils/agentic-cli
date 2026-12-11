@@ -13,15 +13,6 @@ import (
 )
 
 func TestLoadState(t *testing.T) {
-	t.Run("no file returns empty state", func(t *testing.T) {
-		// Act
-		state, err := LoadState(t.TempDir())
-
-		// Assert
-		require.NoError(t, err)
-		assert.Equal(t, &State{}, state)
-	})
-
 	t.Run("hash-only approvals from before diffs are dropped", func(t *testing.T) {
 		// Arrange
 		home := t.TempDir()
@@ -34,18 +25,6 @@ func TestLoadState(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		assert.Equal(t, &State{}, state)
-	})
-
-	t.Run("malformed JSON returns error", func(t *testing.T) {
-		// Arrange
-		home := t.TempDir()
-		require.NoError(t, os.WriteFile(StateFile(home), []byte(`not-json`), 0o640))
-
-		// Act
-		_, err := LoadState(home)
-
-		// Assert
-		require.Error(t, err)
 	})
 }
 

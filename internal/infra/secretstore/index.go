@@ -55,15 +55,8 @@ func (idx index) service() (string, error) {
 
 // save writes the index to dir atomically.
 func (idx index) save(dir string) error {
-	data, err := json.MarshalIndent(idx, "", "  ")
-	if err != nil {
-		return fmt.Errorf("encode secret index: %w", err)
-	}
-	if err := hostfs.Private.MkdirAll(dir); err != nil {
-		return fmt.Errorf("create secret store: %w", err)
-	}
 	path := indexPath(dir)
-	if err := hostfs.Private.ReplaceFile(path, data); err != nil {
+	if err := hostfs.Private.SaveJSON(path, idx); err != nil {
 		return fmt.Errorf("write secret index: %w", err)
 	}
 	return nil
