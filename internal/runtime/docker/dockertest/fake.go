@@ -67,6 +67,11 @@ func (f *Fake) Context() string {
 	return f.ContextName
 }
 
+// UseContext sets ContextName.
+func (f *Fake) UseContext(name string) {
+	f.ContextName = name
+}
+
 // CurrentContext returns ContextName unless stubbed.
 func (f *Fake) CurrentContext() (string, error) {
 	if f.CurrentContextFn == nil {

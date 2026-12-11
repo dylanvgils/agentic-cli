@@ -54,11 +54,11 @@ func overlay(f, o *dockertest.Fake) {
 	}
 }
 
-// restoreDockerClient puts dockerClient back when the test ends, for code under test that rebuilds it.
-func restoreDockerClient(t *testing.T) {
+// restoreDockerContext puts dockerClient's context back when the test ends, for code under test that changes it.
+func restoreDockerContext(t *testing.T) {
 	t.Helper()
-	orig := dockerClient
-	t.Cleanup(func() { dockerClient = orig })
+	orig := dockerClient.Context()
+	t.Cleanup(func() { dockerClient.UseContext(orig) })
 }
 
 // captureToolRun stubs StartSidecars and InspectImage, returning a getter for the captured RunSpec.
