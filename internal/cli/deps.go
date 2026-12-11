@@ -43,7 +43,10 @@ var (
 	githubTransport = githubToken.Transport()
 
 	// upstreamClient looks up the tools' latest released versions for `agentic update`.
-	upstreamClient update.Upstream = tools.Upstream{Transport: githubTransport}
+	upstreamClient update.Upstream = tools.Upstream{
+		Transport: githubTransport,
+		Tools:     toolRegistry,
+	}
 
 	// releasesClient fetches and installs agentic's own releases for `agentic upgrade` and the upgrade check.
 	releasesClient upgradecheck.Releases = selfupdate.Releases{Transport: githubTransport}

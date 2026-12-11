@@ -9,7 +9,7 @@ import (
 
 // Shared constants of the package.
 
-// Tool names: Configs keys, container users and binaries.
+// Tool names: container users and binaries.
 const (
 	toolClaude   = "claude"
 	toolCopilot  = "copilot"

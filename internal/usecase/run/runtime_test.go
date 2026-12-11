@@ -394,7 +394,8 @@ func Test_Service_Teardown(t *testing.T) {
 		// Arrange
 		stubRunTempDir(t)
 		toolHome := t.TempDir()
-		require.NoError(t, tools.Configs["claude"].Runtime.Setup(toolHome))
+		claude := toolConfig("claude")
+		require.NoError(t, claude.Runtime.Setup(toolHome))
 		c := newTestRunConfig(t)
 		c.Homes.Tool = toolHome
 		mountSpec, err := newTestService(&dockertest.Fake{}, nil).prepareInstructions(c, testRunID, "generated block")

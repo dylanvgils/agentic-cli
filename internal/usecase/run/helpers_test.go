@@ -83,6 +83,13 @@ func (f *fakeSidecarImages) Ensure(proxy, dind bool, registry string) error {
 	return f.ensure(proxy, dind, registry)
 }
 
+// toolConfig returns tool name's config, empty for an unknown tool.
+func toolConfig(name string) tools.ToolConfig {
+	registry := tools.Registry()
+	cfg, _ := registry.Get(name)
+	return cfg
+}
+
 // newTestService returns a Service over d and m whose tool updates and sidecar images succeed without doing anything.
 func newTestService(d Docker, m Microsandbox) *Service {
 	return New(d, m, tools.Registry(), &fakeToolUpdates{}, &fakeSidecarImages{}, &fakeWatchdog{}, &fakeCommandLog{}, nil)
@@ -225,7 +232,7 @@ func newResolveRequest(t *testing.T) Request {
 	t.Helper()
 	return Request{
 		Target:  Target{ToolName: "claude", ImageName: "agentic-claude"},
-		Tool:    tools.Configs["claude"],
+		Tool:    toolConfig("claude"),
 		Project: agenticrc.Project{WorkDir: t.TempDir(), Config: &agenticrc.Config{}},
 		Flags:   Flags{ToolHome: t.TempDir()},
 	}
@@ -330,7 +337,7 @@ func newTestRunConfig(t *testing.T) runConfig {
 			ToolName:  "claude",
 			ImageName: "agentic-claude",
 		},
-		Tool: tools.Configs["claude"],
+		Tool: toolConfig("claude"),
 		RC:   &agenticrc.Config{},
 		Homes: homes{
 			Tool:      t.TempDir(),
@@ -344,7 +351,7 @@ func resolvedConfig(t *testing.T, svc *Service, target Target, flags Flags, rc *
 	t.Helper()
 	req := Request{
 		Target: target,
-		Tool:   tools.Configs["claude"],
+		Tool:   toolConfig("claude"),
 		Flags:  flags,
 	}
 	c, err := resolveWith(t, svc, req, rc)
@@ -396,7 +403,7 @@ func parseMounts(t *testing.T, toolHome string, specs ...string) []sandbox.Mount
 func marketplaceRun(toolHome string, rc *agenticrc.Config) runConfig {
 	return runConfig{
 		Target: Target{ToolName: "claude"},
-		Tool:   tools.Configs["claude"],
+		Tool:   toolConfig("claude"),
 		RC:     rc,
 		Homes:  homes{Tool: toolHome},
 	}

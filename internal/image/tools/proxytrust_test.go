@@ -91,8 +91,8 @@ func Test_javaTrustBlock(t *testing.T) {
 }
 
 func TestToolEntrypoints_trustProxyCA(t *testing.T) {
-	registry := Registry()
-	for _, name := range registry.Names() {
+	for _, cfg := range configs {
+		name := cfg.Name
 		for _, tc := range []struct {
 			name     string
 			extras   []string
@@ -109,7 +109,7 @@ func TestToolEntrypoints_trustProxyCA(t *testing.T) {
 		} {
 			t.Run(name+" "+tc.name, func(t *testing.T) {
 				// Act
-				result := renderStage(buildToolStage(name, "base", Configs[name].Build, ImageInfo{Extras: tc.extras}))
+				result := renderStage(buildToolStage(name, "base", cfg.Build, ImageInfo{Extras: tc.extras}))
 
 				// Assert
 				java := strings.Index(result, "export JDK_JAVA_OPTIONS=")
