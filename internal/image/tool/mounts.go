@@ -7,7 +7,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
-// StateMount mounts sub of tool's state dir at containerPath; an empty sub mounts the whole dir.
+// StateMount mounts sub (empty: all) of tool's state dir at containerPath.
 func StateMount(tool, sub, containerPath string) string {
 	hostPath := path.Join(toolHomeVar, ToolsDirName, tool, sub)
 	return sandbox.VolumeMount(hostPath, containerPath)

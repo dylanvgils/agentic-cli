@@ -41,7 +41,7 @@ const (
 
 // Tool image layout.
 const (
-	// ToolsDirName is the dir under $TOOL_HOME holding each tool's state.
+	// ToolsDirName re-exports tool.ToolsDirName.
 	ToolsDirName = tool.ToolsDirName
 
 	// globalImagePrefix starts each global (not namespaced) helper image's name.

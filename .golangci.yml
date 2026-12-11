@@ -156,7 +156,7 @@ linters:
             - "!$test"
           deny:
             - pkg: github.com/dylanvgils/agentic-cli/internal/image/tools/
-              desc: the base gets tools passed in, it never imports one
+              desc: the base never imports a tool
         # network and image never import each other
         layer-network:
           files:

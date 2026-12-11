@@ -110,7 +110,7 @@ func (currentSecretStore) Get(name string) ([]byte, secretstore.Entry, error) {
 	return secretStore.Get(name)
 }
 
-// newToolRegistry returns the registry of every tool agentic knows: the built-in ones.
+// newToolRegistry returns the registry of the built-in tools.
 func newToolRegistry() *tool.Registry {
 	builtinTools := builtin.Tools()
 	return tool.NewRegistry(builtinTools...)
