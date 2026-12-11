@@ -152,6 +152,8 @@ linters:
               desc: script and versions sit below image/tools
             - pkg: github.com/dylanvgils/agentic-cli/internal/image/toolimage
               desc: script and versions sit below image/toolimage
+            - pkg: github.com/dylanvgils/agentic-cli/internal/image/sidecars
+              desc: script and versions sit below image/sidecars
         # The tool spec never imports a tool or the builder
         image-tools-spec:
           files:
@@ -181,6 +183,8 @@ linters:
           deny:
             - pkg: github.com/dylanvgils/agentic-cli/internal/image/tools/
               desc: the builder never imports a tool
+            - pkg: github.com/dylanvgils/agentic-cli/internal/image/sidecars
+              desc: tool images and sidecar images never import each other
         # The layers sit below the tools and the builder
         image-layers:
           files:
@@ -191,6 +195,18 @@ linters:
               desc: layers sit below the tools
             - pkg: github.com/dylanvgils/agentic-cli/internal/image/toolimage
               desc: layers sit below the builder
+            - pkg: github.com/dylanvgils/agentic-cli/internal/image/sidecars
+              desc: layers sit below the sidecar images
+        # The sidecar images need no tool and never import the tool image builder
+        image-sidecars:
+          files:
+            - "**/internal/image/sidecars/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/dylanvgils/agentic-cli/internal/image/tools
+              desc: sidecar images need no tool
+            - pkg: github.com/dylanvgils/agentic-cli/internal/image/toolimage
+              desc: tool images and sidecar images never import each other
         # network and image never import each other
         layer-network:
           files:

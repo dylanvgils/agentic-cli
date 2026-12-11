@@ -3,8 +3,8 @@ package docker
 import (
 	"testing"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/network/proxy"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -27,7 +27,7 @@ func Test_proxyHandle_trustArgs(t *testing.T) {
 				credentials: creds,
 				ca:          testProxyCA,
 			},
-			want: []string{"--env=" + toolimage.ProxyCAEnvName + "=test-ca-cert"},
+			want: []string{"--env=" + sandbox.ProxyCAEnvName + "=test-ca-cert"},
 		},
 		{
 			name: "path rules pass the CA cert to the tool",
@@ -35,7 +35,7 @@ func Test_proxyHandle_trustArgs(t *testing.T) {
 				rules: []proxy.Rule{{Host: "raw.example.test", Paths: []string{"/a"}}},
 				ca:    testProxyCA,
 			},
-			want: []string{"--env=" + toolimage.ProxyCAEnvName + "=test-ca-cert"},
+			want: []string{"--env=" + sandbox.ProxyCAEnvName + "=test-ca-cert"},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

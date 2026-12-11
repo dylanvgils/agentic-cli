@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
+	"github.com/dylanvgils/agentic-cli/internal/image/versions"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -21,6 +22,24 @@ func TestAptInstallRun(t *testing.T) {
 	assert.Contains(t, result, "curl")
 	assert.Contains(t, result, "wget")
 	assert.Contains(t, result, "rm -rf /var/lib/apt/lists/*")
+}
+
+func TestAquaInstall(t *testing.T) {
+	// Act
+	stage := df.NewStage(df.From{Image: "base", As: "aqua"}).Add(AquaInstall()...).Build()
+
+	// Assert
+	rendered := renderStage(stage)
+	for _, want := range []string{
+		"ARG AQUA_VERSION=" + versions.Defaults().Aqua,
+		"ARG AQUA_CHECKSUM_AMD64=" + versions.DefaultChecksums().AquaAmd64,
+		"ARG AQUA_CHECKSUM_ARM64=" + versions.DefaultChecksums().AquaArm64,
+		`SHELL ["/bin/bash", "-o", "pipefail", "-c"]`,
+		`sha256sum -c --quiet -`,
+		"tar -C /usr/local/bin -xzf /tmp/aqua.tar.gz aqua",
+	} {
+		assert.Contains(t, rendered, want)
+	}
 }
 
 func TestPrefixImage(t *testing.T) {

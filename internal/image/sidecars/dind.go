@@ -1,4 +1,4 @@
-package toolimage
+package sidecars
 
 import (
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"

@@ -17,7 +17,7 @@ import (
 	"time"
 
 	"github.com/dylanvgils/agentic-cli/internal/image/layers"
-	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
+	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools/builtin"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox"
 )
@@ -485,7 +485,7 @@ func runAgentic(args ...string) error {
 
 // warmUpProxy starts the proxy once before the tests, as the first hardened start can stall on a fresh daemon.
 func warmUpProxy() error {
-	_, _ = dockerRun("run", "--rm", "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges:true", toolimage.ProxyImage)
+	_, _ = dockerRun("run", "--rm", "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges:true", sidecars.ProxyImage)
 	return nil
 }
 

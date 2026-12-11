@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
+	"github.com/dylanvgils/agentic-cli/internal/image/versions"
 )
 
 // apt steps around each install.
@@ -46,4 +47,34 @@ func PrefixImage(registry, image, tag string) string {
 		return ref
 	}
 	return strings.TrimRight(registry, "/") + "/" + ref
+}
+
+// AquaInstall installs the pinned aqua release after checking its checksum.
+func AquaInstall() []df.Instruction {
+	return []df.Instruction{
+		df.Arg{Key: "AQUA_VERSION", Default: versions.Defaults().Aqua},
+		df.Arg{Key: "AQUA_CHECKSUM_AMD64", Default: versions.DefaultChecksums().AquaAmd64},
+		df.Arg{Key: "AQUA_CHECKSUM_ARM64", Default: versions.DefaultChecksums().AquaArm64},
+		df.Arg{Key: "TARGETARCH"},
+		PipefailShell(),
+		df.Run{Blocks: []df.Block{
+			{
+				Comment: "Pick the pinned checksum for this arch",
+				Lines: []string{
+					`case "${TARGETARCH}" in`,
+					`amd64)  AQUA_SHA="${AQUA_CHECKSUM_AMD64}" ;;`,
+					`arm64)  AQUA_SHA="${AQUA_CHECKSUM_ARM64}" ;;`,
+					`*)      echo "Unsupported arch: ${TARGETARCH}" && exit 1 ;;`,
+					`esac`,
+				},
+			},
+			{Comment: "Download, verify and install aqua", Chain: true, Lines: []string{
+				`curl -fsSL "https://github.com/aquaproj/aqua/releases/download/v${AQUA_VERSION}/aqua_linux_${TARGETARCH}.tar.gz" -o /tmp/aqua.tar.gz`,
+				`echo "${AQUA_SHA}  /tmp/aqua.tar.gz" | sha256sum -c --quiet -`,
+				`echo "aqua archive checksum verified OK"`,
+				`tar -C /usr/local/bin -xzf /tmp/aqua.tar.gz aqua`,
+				`rm /tmp/aqua.tar.gz`,
+			}},
+		}},
+	}
 }

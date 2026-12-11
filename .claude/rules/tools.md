@@ -2,6 +2,7 @@
 paths:
   - "internal/image/tools/**"
   - "internal/image/toolimage/**"
+  - "internal/image/sidecars/**"
   - "internal/image/versions/**"
   - "internal/image/layers/**"
   - "internal/image/script/**"
@@ -23,5 +24,5 @@ paths:
   - One `df.Block` per logical phase; independent commands get their own block.
   - A multi-line command is several `Lines` in one block; `Chain: true` for `&&`-chained lines.
   - Pipelines need `layers.PipefailShell()` first.
-  - Multi-line entrypoint or heredoc shell goes in a `.sh` file of its owner (`image/toolimage/scripts/` for the builder, `image/layers` for a layer, the tool's package for a tool), rendered by `image/script` with its own `<script>Vars` struct; its owner's tests render it (`Test_renderScript` in `image/toolimage`), running it with `script/scripttest`. One-liners stay Go strings.
+  - Multi-line entrypoint or heredoc shell goes in a `.sh` file of its owner (`image/toolimage/scripts/` for the builder, `image/sidecars` for a sidecar image, `image/layers` for a layer, the tool's package for a tool), rendered by `image/script` with its own `<script>Vars` struct; its owner's tests render it (`Test_renderScript` in `image/toolimage`), running it with `script/scripttest`. One-liners stay Go strings.
   - Sections `# --- Variables ---`/`# --- Functions ---`/`# --- Main ---`; `# Variables` etc. in entrypoint fragments. Template values only as lowercase vars under Variables.

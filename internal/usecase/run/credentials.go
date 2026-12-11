@@ -173,7 +173,7 @@ func envKey(entry string) string {
 // isProxyTrustEnvName reports whether name carries the proxy CA or is pointed at its bundle by agentic.
 func isProxyTrustEnvName(name string) bool {
 	trustNames := toolimage.ProxyTrustEnvNames()
-	return name == toolimage.ProxyCAEnvName || slices.Contains(trustNames, name)
+	return name == sandbox.ProxyCAEnvName || slices.Contains(trustNames, name)
 }
 
 // describeInjection lists each credential's hosts and secret source for the per-run notice; never the secret itself.

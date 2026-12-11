@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/buildinfo"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
@@ -21,9 +22,9 @@ func TestEnsure(t *testing.T) {
 		dind  bool
 		want  []string
 	}{
-		{name: "proxy only builds the proxy image", proxy: true, want: []string{toolimage.ProxyImage}},
-		{name: "dind only builds the dind image", dind: true, want: []string{toolimage.DindImage}},
-		{name: "both enabled builds both images", proxy: true, dind: true, want: []string{toolimage.ProxyImage, toolimage.DindImage}},
+		{name: "proxy only builds the proxy image", proxy: true, want: []string{sidecars.ProxyImage}},
+		{name: "dind only builds the dind image", dind: true, want: []string{sidecars.DindImage}},
+		{name: "both enabled builds both images", proxy: true, dind: true, want: []string{sidecars.ProxyImage, sidecars.DindImage}},
 		{name: "neither enabled builds nothing"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -75,7 +76,7 @@ func TestBuildProxy(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		assert.Equal(t, toolimage.ProxyImage, image)
+		assert.Equal(t, sidecars.ProxyImage, image)
 		assert.Equal(t, buildinfo.Version, version)
 		assert.True(t, opts.NoCache)
 		assert.True(t, pruned)
@@ -119,7 +120,7 @@ func Test_ensureProxy(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		assert.Equal(t, toolimage.ProxyImage, built)
+		assert.Equal(t, sidecars.ProxyImage, built)
 		assert.Equal(t, "registry.example.test", registry)
 		assert.False(t, pruned)
 	})
@@ -129,7 +130,7 @@ func Test_ensureProxy(t *testing.T) {
 		built := false
 		svc := New(&dockertest.Fake{
 			InspectImageFn: dockertest.InspectReturns(&docker.ImageInfo{
-				Image:      toolimage.ProxyImage,
+				Image:      sidecars.ProxyImage,
 				CLIVersion: buildinfo.Version,
 			}, nil),
 			BuildProxyImageFn: func(string, string, string, toolimage.BuildOptions) error {
@@ -162,16 +163,16 @@ func Test_ensureDind(t *testing.T) {
 		},
 		{
 			name:    "missing image is built",
-			want:    []string{toolimage.DindImage},
+			want:    []string{sidecars.DindImage},
 			wantLog: "building agentic-dind (image missing)",
 		},
 		{
 			name: "stale image is rebuilt to pick up base patches",
 			info: &docker.ImageInfo{
 				CLIVersion: buildinfo.Version,
-				Built:      formatTestLabelTime(time.Now().Add(-toolimage.DindImageMaxAge - time.Hour)),
+				Built:      formatTestLabelTime(time.Now().Add(-sidecars.DindImageMaxAge - time.Hour)),
 			},
-			want:    []string{toolimage.DindImage},
+			want:    []string{sidecars.DindImage},
 			wantLog: "building agentic-dind (older than",
 		},
 	} {

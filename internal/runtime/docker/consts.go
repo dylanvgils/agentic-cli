@@ -1,6 +1,7 @@
 package docker
 
 import (
+	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
@@ -43,7 +44,7 @@ const (
 // Proxy sidecar.
 const (
 	// proxyURL is the proxy's address for the tool's proxy settings.
-	proxyURL = "http://" + toolimage.ProxyHostAlias + ":" + toolimage.ProxyPort // NOSONAR - proxy on the internal network; HTTPS stays TLS via CONNECT
+	proxyURL = "http://" + sidecars.ProxyHostAlias + ":" + sidecars.ProxyPort // NOSONAR - proxy on the internal network; HTTPS stays TLS via CONNECT
 
 	// proxyRunMountDir is the proxy's anonymous volume holding the CA and credentials, copied in before it starts.
 	proxyRunMountDir = "/run/agentic-proxy"

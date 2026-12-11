@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
@@ -53,7 +54,7 @@ func Test_runAquaUpdate(t *testing.T) {
 			path := filepath.Join(dir, ".agenticrc.toml")
 			require.NoError(t, os.WriteFile(path, []byte(original), 0o600))
 			stubDocker(t, &dockertest.Fake{AquaUpdateFn: func(string) (string, error) {
-				return toolimage.AquaConfig([]string{"example/tool@" + tc.latest}) + toolimage.AquaLogMarker + "\n", nil
+				return toolimage.AquaConfig([]string{"example/tool@" + tc.latest}) + sidecars.AquaLogMarker + "\n", nil
 			}})
 
 			// Act

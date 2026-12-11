@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/buildinfo"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
@@ -66,17 +67,17 @@ func runProxyBuildOrUpdate(cmd *cobra.Command, noCache bool) error {
 		return nil
 	}
 
-	logging.Infof("building %s", toolimage.ProxyImage)
+	logging.Infof("building %s", sidecars.ProxyImage)
 	return sidecar.New(dockerClient).BuildProxy(opts)
 }
 
 func runProxyClean(_ *cobra.Command, _ []string) error {
-	logging.Infof("removing %s", toolimage.ProxyImage)
-	return dockerClient.CleanImage(toolimage.ProxyImage)
+	logging.Infof("removing %s", sidecars.ProxyImage)
+	return dockerClient.CleanImage(sidecars.ProxyImage)
 }
 
 // printProxyDockerfile prints the proxy image's generated Dockerfile for --dry-run.
 func printProxyDockerfile(registry string) {
-	content := toolimage.GenerateProxyDockerfile(buildinfo.Version, registry)
-	sandbox.PrintDryRunText(toolimage.ProxyImage+" Dockerfile", content)
+	content := sidecars.GenerateProxyDockerfile(buildinfo.Version, registry)
+	sandbox.PrintDryRunText(sidecars.ProxyImage+" Dockerfile", content)
 }

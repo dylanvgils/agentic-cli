@@ -3,6 +3,7 @@ package aqua
 import (
 	"strings"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 )
 
@@ -11,7 +12,7 @@ const detailLimit = 10
 
 // SearchResult is the registry packages matching a search; Detailed when they carry their latest version and description.
 type SearchResult struct {
-	Packages []toolimage.AquaPackage
+	Packages []sidecars.AquaPackage
 	Detailed bool
 }
 
@@ -44,23 +45,23 @@ func (s *Service) Search(term, registry string) (SearchResult, error) {
 
 // matchingNames returns the names in config's registries that contain term, ignoring case.
 func (a aquaSession) matchingNames(config, term string) ([]string, error) {
-	out, err := a.docker.RunAqua(a.token, config, toolimage.AquaRun, "list")
+	out, err := a.docker.RunAqua(a.token, config, sidecars.AquaRun, "list")
 	if err != nil {
 		return nil, err
 	}
-	names := toolimage.ParseAquaList(out)
+	names := sidecars.ParseAquaList(out)
 	return matching(names, term), nil
 }
 
 // describe returns names with their latest version and description.
-func (a aquaSession) describe(config string, names []string) ([]toolimage.AquaPackage, error) {
-	command := []string{toolimage.AquaRun, "generate", "--detail"}
+func (a aquaSession) describe(config string, names []string) ([]sidecars.AquaPackage, error) {
+	command := []string{sidecars.AquaRun, "generate", "--detail"}
 	command = append(command, names...)
 	out, err := a.docker.RunAqua(a.token, config, command...)
 	if err != nil {
 		return nil, err
 	}
-	return toolimage.ParseAquaGenerate(out)
+	return sidecars.ParseAquaGenerate(out)
 }
 
 // matching returns the names containing term, ignoring case.
@@ -77,10 +78,10 @@ func matching(names []string, term string) []string {
 }
 
 // namesOnly returns a package per name, without details.
-func namesOnly(names []string) []toolimage.AquaPackage {
-	packages := make([]toolimage.AquaPackage, 0, len(names))
+func namesOnly(names []string) []sidecars.AquaPackage {
+	packages := make([]sidecars.AquaPackage, 0, len(names))
 	for _, name := range names {
-		packages = append(packages, toolimage.AquaPackage{Name: name})
+		packages = append(packages, sidecars.AquaPackage{Name: name})
 	}
 	return packages
 }

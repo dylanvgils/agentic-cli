@@ -109,7 +109,7 @@ func (r *ProxyRoute) hiddenEnv(integrations []string) []string {
 	proxyURL := endpoint.URL()
 	env := sandbox.ProxyEnv(proxyURL, routeNoProxy)
 	if len(r.CAPEM) > 0 {
-		env = append(env, sandbox.EnvEntry(toolimage.ProxyCAEnvName, string(r.CAPEM)))
+		env = append(env, sandbox.EnvEntry(sandbox.ProxyCAEnvName, string(r.CAPEM)))
 	}
 	return append(env, sandbox.IntegrationEnv(integrations, endpoint)...)
 }

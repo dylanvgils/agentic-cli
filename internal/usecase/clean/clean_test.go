@@ -9,7 +9,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
-	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
+	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
@@ -345,13 +345,13 @@ func Test_Service_removeSharedResources(t *testing.T) {
 		require.NoError(t, err)
 		out := logBuf.String()
 		assert.True(t, basesCleaned)
-		assert.Contains(t, cleaned, toolimage.ProxyImage)
-		assert.Contains(t, cleaned, toolimage.DindImage)
+		assert.Contains(t, cleaned, sidecars.ProxyImage)
+		assert.Contains(t, cleaned, sidecars.DindImage)
 		assert.Equal(t, []string{"runs", "in use"}, swept, "interrupted runs must go before the in-use check")
 		assert.Equal(t, "/agentic-home", sweptHome)
 		assert.True(t, networkRemoved)
 		assert.Contains(t, out, "=> base")
-		assert.Contains(t, out, "=> "+toolimage.ProxyImage)
+		assert.Contains(t, out, "=> "+sidecars.ProxyImage)
 		assert.Contains(t, out, "=> network")
 		assert.Contains(t, out, "agentic: removing shared resources")
 	})
@@ -483,7 +483,7 @@ func Test_cleanGlobalImages(t *testing.T) {
 		var cleaned []string
 		d := &dockertest.Fake{
 			ListRunningContainersFn: func() ([]*docker.ContainerInfo, error) {
-				return []*docker.ContainerInfo{{Name: "agentic-proxy-abc", Image: toolimage.ProxyImage}}, nil
+				return []*docker.ContainerInfo{{Name: "agentic-proxy-abc", Image: sidecars.ProxyImage}}, nil
 			},
 			CleanImageFn: recordCleans(&cleaned, ""),
 		}
@@ -494,7 +494,7 @@ func Test_cleanGlobalImages(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		assert.Equal(t, []string{toolimage.DindImage, toolimage.AquaImage}, cleaned)
+		assert.Equal(t, []string{sidecars.DindImage, sidecars.AquaImage}, cleaned)
 	})
 
 	t.Run("running containers list error propagates", func(t *testing.T) {

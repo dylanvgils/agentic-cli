@@ -3,6 +3,7 @@ package cli
 import (
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
@@ -86,6 +87,6 @@ func Test_runProxyClean(t *testing.T) {
 
 	// Assert
 	require.NoError(t, err)
-	assert.Equal(t, toolimage.ProxyImage, cleaned)
+	assert.Equal(t, sidecars.ProxyImage, cleaned)
 	assert.Contains(t, logBuf.String(), "agentic: removing agentic-proxy")
 }

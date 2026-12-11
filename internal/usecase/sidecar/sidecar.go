@@ -2,6 +2,7 @@
 package sidecar
 
 import (
+	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/buildinfo"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
@@ -46,7 +47,7 @@ func (s *Service) BuildProxy(opts toolimage.BuildOptions) error {
 
 // ensureProxy builds the proxy image if missing or stamped with a different CLI version, so `--proxy` picks up proxy changes shipped with a CLI update.
 func (s *Service) ensureProxy(registry string) error {
-	info, err := s.docker.InspectImage(toolimage.ProxyImage)
+	info, err := s.docker.InspectImage(sidecars.ProxyImage)
 	if err != nil {
 		return err
 	}
@@ -56,26 +57,26 @@ func (s *Service) ensureProxy(registry string) error {
 		return nil
 	}
 
-	logging.Infof("building %s (%s)...", toolimage.ProxyImage, reason)
+	logging.Infof("building %s (%s)...", sidecars.ProxyImage, reason)
 	return s.buildProxy(toolimage.BuildOptions{Registry: registry})
 }
 
 // ensureDind builds the DinD image if missing, outdated or stale; a failed refresh only warns so offline runs work.
 func (s *Service) ensureDind(registry string) error {
-	info, err := s.docker.InspectImage(toolimage.DindImage)
+	info, err := s.docker.InspectImage(sidecars.DindImage)
 	if err != nil {
 		return err
 	}
 
-	reason := docker.ImageRefreshReason(info, toolimage.DindImageMaxAge)
+	reason := docker.ImageRefreshReason(info, sidecars.DindImageMaxAge)
 	if reason == "" {
 		return nil
 	}
 
-	logging.Infof("building %s (%s)...", toolimage.DindImage, reason)
-	err = s.docker.BuildDindImage(toolimage.DindImage, toolimage.BuildOptions{Registry: registry})
+	logging.Infof("building %s (%s)...", sidecars.DindImage, reason)
+	err = s.docker.BuildDindImage(sidecars.DindImage, toolimage.BuildOptions{Registry: registry})
 	if err != nil && info != nil {
-		logging.Warnf("could not refresh %s, using the existing image: %v", toolimage.DindImage, err)
+		logging.Warnf("could not refresh %s, using the existing image: %v", sidecars.DindImage, err)
 		return nil
 	}
 	return err
@@ -83,6 +84,6 @@ func (s *Service) ensureDind(registry string) error {
 
 // buildProxy builds the proxy image; ensureProxy uses it directly so `agentic run` never prunes.
 func (s *Service) buildProxy(opts toolimage.BuildOptions) error {
-	sourceDir := buildinfo.DevSourceDir(toolimage.ProxyModulePath)
-	return s.docker.BuildProxyImage(toolimage.ProxyImage, buildinfo.Version, sourceDir, opts)
+	sourceDir := buildinfo.DevSourceDir(sidecars.ProxyModulePath)
+	return s.docker.BuildProxyImage(sidecars.ProxyImage, buildinfo.Version, sourceDir, opts)
 }
