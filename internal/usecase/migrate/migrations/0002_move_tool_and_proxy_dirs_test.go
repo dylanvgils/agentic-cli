@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tool"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -29,10 +29,10 @@ func TestMoveToolAndProxyDirs(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		assertFileContent(t, filepath.Join(home, tool.ToolsDirName, "claude", "data", "x"), "claude-data")
-		assertFileContent(t, filepath.Join(home, tool.ToolsDirName, "claude", ".claude.json"), "{}")
-		assertFileContent(t, filepath.Join(home, tool.ToolsDirName, "copilot", "y"), "copilot-data")
-		assertFileContent(t, filepath.Join(home, tool.ToolsDirName, "opencode", "data", "z"), "opencode-data")
+		assertFileContent(t, filepath.Join(home, tools.ToolsDirName, "claude", "data", "x"), "claude-data")
+		assertFileContent(t, filepath.Join(home, tools.ToolsDirName, "claude", ".claude.json"), "{}")
+		assertFileContent(t, filepath.Join(home, tools.ToolsDirName, "copilot", "y"), "copilot-data")
+		assertFileContent(t, filepath.Join(home, tools.ToolsDirName, "opencode", "data", "z"), "opencode-data")
 		assert.NoDirExists(t, filepath.Join(home, "claude"))
 		assert.NoDirExists(t, filepath.Join(home, "copilot"))
 		assert.NoDirExists(t, filepath.Join(home, "opencode"))
@@ -63,14 +63,14 @@ func TestMoveToolAndProxyDirs(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		assert.DirExists(t, filepath.Join(home, tool.ToolsDirName))
+		assert.DirExists(t, filepath.Join(home, tools.ToolsDirName))
 		assert.DirExists(t, filepath.Join(home, "logs"))
 	})
 
 	t.Run("idempotent on retry after partial failure", func(t *testing.T) {
 		// Arrange
 		home := t.TempDir()
-		writeFile(t, filepath.Join(home, tool.ToolsDirName, "claude", "data", "x"), "claude-data")
+		writeFile(t, filepath.Join(home, tools.ToolsDirName, "claude", "data", "x"), "claude-data")
 		writeFile(t, filepath.Join(home, "copilot", "y"), "copilot-data")
 		writeFile(t, filepath.Join(home, "proxy", "aaa111.jsonl"), "log-1")
 
@@ -79,8 +79,8 @@ func TestMoveToolAndProxyDirs(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		assertFileContent(t, filepath.Join(home, tool.ToolsDirName, "claude", "data", "x"), "claude-data")
-		assertFileContent(t, filepath.Join(home, tool.ToolsDirName, "copilot", "y"), "copilot-data")
+		assertFileContent(t, filepath.Join(home, tools.ToolsDirName, "claude", "data", "x"), "claude-data")
+		assertFileContent(t, filepath.Join(home, tools.ToolsDirName, "copilot", "y"), "copilot-data")
 		assert.NoDirExists(t, filepath.Join(home, "copilot"))
 		assertFileContent(t, filepath.Join(home, "logs", "proxy_aaa111.jsonl"), "log-1")
 		assert.NoDirExists(t, filepath.Join(home, "proxy"))
@@ -90,8 +90,8 @@ func TestMoveToolAndProxyDirs(t *testing.T) {
 
 		// Assert again
 		require.NoError(t, err)
-		assertFileContent(t, filepath.Join(home, tool.ToolsDirName, "claude", "data", "x"), "claude-data")
-		assertFileContent(t, filepath.Join(home, tool.ToolsDirName, "copilot", "y"), "copilot-data")
+		assertFileContent(t, filepath.Join(home, tools.ToolsDirName, "claude", "data", "x"), "claude-data")
+		assertFileContent(t, filepath.Join(home, tools.ToolsDirName, "copilot", "y"), "copilot-data")
 		assertFileContent(t, filepath.Join(home, "logs", "proxy_aaa111.jsonl"), "log-1")
 	})
 

@@ -2,12 +2,12 @@ package tools
 
 import (
 	"cmp"
+	"fmt"
 	"slices"
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
-	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 )
 
 // BuildOptions controls how a tool image is built.
@@ -48,9 +48,10 @@ func (o BuildOptions) Overrides() []string {
 	return lines
 }
 
-// ForTool returns the BuildOptions with t's required extra layers added to BaseOverride.
-func (o BuildOptions) ForTool(t tool.Tool) BuildOptions {
-	required := t.Build.Extras
+// ForTool returns the BuildOptions with the tool's required extra layers added to BaseOverride.
+func (o BuildOptions) ForTool(tool string) BuildOptions {
+	cfg, _ := registry.Get(tool)
+	required := cfg.Build.Extras
 	if len(required) == 0 {
 		return o
 	}
@@ -59,10 +60,10 @@ func (o BuildOptions) ForTool(t tool.Tool) BuildOptions {
 	return o
 }
 
-// GenerateDockerfile returns t's Dockerfile content without building it.
-func GenerateDockerfile(t tool.Tool, opts BuildOptions) (string, error) {
-	toolOpts := opts.ForTool(t)
-	stages, err := composeStages(t, toolOpts.BaseOverride, toolOpts)
+// GenerateDockerfile returns the Dockerfile content for the named tool without building it.
+func GenerateDockerfile(tool string, opts BuildOptions) (string, error) {
+	toolOpts := opts.ForTool(tool)
+	stages, err := composeStages(tool, toolOpts.BaseOverride, toolOpts)
 	if err != nil {
 		return "", err
 	}
@@ -70,7 +71,7 @@ func GenerateDockerfile(t tool.Tool, opts BuildOptions) (string, error) {
 }
 
 // composeStages assembles the full list of Dockerfile stages: node base + requested extras + tool.
-func composeStages(t tool.Tool, extras []string, opts BuildOptions) ([]dockerfile.Stage, error) {
+func composeStages(tool string, extras []string, opts BuildOptions) ([]dockerfile.Stage, error) {
 	pkgs := collectPackages(extras, opts.AptPackages)
 	base := debianStage(opts.Versions[BaseLayer], opts.Registry, pkgs)
 
@@ -95,7 +96,11 @@ func composeStages(t tool.Tool, extras []string, opts BuildOptions) ([]dockerfil
 		prev = customStage.From.As
 	}
 
-	toolStage := resolveToolStage(t, prev, ImageInfo{Extras: extras})
+	toolStage, err := resolveToolStage(tool, prev, ImageInfo{Extras: extras})
+	if err != nil {
+		return nil, err
+	}
+
 	stages = append(stages, toolStage)
 	return stages, nil
 }
@@ -118,14 +123,19 @@ func buildExtraStages(extras []string, versions map[string]string) ([]dockerfile
 	return stages, prev, nil
 }
 
-// resolveToolStage returns t's Dockerfile stage on prevStage for img with cache-busting instructions prepended right after FROM.
-func resolveToolStage(t tool.Tool, prevStage string, img ImageInfo) dockerfile.Stage {
-	stage := buildToolStage(t, prevStage, img)
+// resolveToolStage returns tool's Dockerfile stage on prevStage for img with cache-busting instructions prepended right after FROM.
+func resolveToolStage(tool, prevStage string, img ImageInfo) (dockerfile.Stage, error) {
+	cfg, ok := registry.Get(tool)
+	if !ok {
+		return dockerfile.Stage{}, fmt.Errorf("unknown tool %q", tool)
+	}
+
+	stage := buildToolStage(tool, prevStage, cfg.Build, img)
 	prepend := cacheBustInstructions()
 	skipChecksum := skipInstallChecksumArg()
 	prepend = append(prepend, skipChecksum)
 	stage.Instructions = append(prepend, stage.Instructions...)
-	return stage
+	return stage, nil
 }
 
 // sortByKnownExtras returns a deduplicated copy of extras sorted by their position in knownExtras.

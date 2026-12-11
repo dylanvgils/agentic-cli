@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/buildinfo"
 	"github.com/dylanvgils/agentic-cli/internal/infra/cleanup"
@@ -16,25 +15,25 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
-// BuildTool generates a multi-stage Dockerfile for t, builds it, and stamps labels with the detected tool version.
-func (c *Client) BuildTool(t tool.Tool, image string, opts tools.BuildOptions) error {
+// BuildTool generates a multi-stage Dockerfile for the named tool, builds it, and stamps labels with the detected tool version.
+func (c *Client) BuildTool(tool, image string, opts tools.BuildOptions) error {
 	if opts.VerifyApt {
 		if err := c.verifyAptPackages(opts.AptPackages, opts.Registry); err != nil {
 			return err
 		}
 	}
 
-	toolOpts := opts.ForTool(t)
-	content, err := tools.GenerateDockerfile(t, toolOpts)
+	toolOpts := opts.ForTool(tool)
+	content, err := tools.GenerateDockerfile(tool, toolOpts)
 	if err != nil {
 		return err
 	}
 
-	if err := c.buildFromContent(content, image, t.Name, toolOpts); err != nil {
+	if err := c.buildFromContent(content, image, tool, toolOpts); err != nil {
 		return fmt.Errorf("tool image: %w", err)
 	}
 
-	c.stampImageLabels(image, t.Name, toolOpts)
+	c.stampImageLabels(image, tool, toolOpts)
 
 	return nil
 }

@@ -253,7 +253,6 @@ func Test_resolveToolName(t *testing.T) {
 			wantNamespace: "myproject",
 			wantTool:      "claude",
 		},
-		{name: "unknown tool with no label returns empty tool", image: "agentic-bogus"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange

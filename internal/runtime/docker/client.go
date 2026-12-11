@@ -74,6 +74,11 @@ func (c *Client) Context() string {
 	return c.context
 }
 
+// UseContext points the client at another Docker context (empty = the docker CLI's active context).
+func (c *Client) UseContext(context string) {
+	c.context = context
+}
+
 // Capabilities reports what Docker runs offer and how they isolate the tool.
 func (c *Client) Capabilities() sandbox.Capabilities {
 	return sandbox.Capabilities{

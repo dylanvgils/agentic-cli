@@ -10,16 +10,22 @@ import (
 )
 
 func TestRegistry_Names(t *testing.T) {
+	// Arrange
+	registry := testRegistry()
+
 	// Act
-	names := testRegistry().Names()
+	names := registry.Names()
 
 	// Assert
 	assert.Equal(t, []string{"claude", "copilot", "opencode"}, names)
 }
 
 func TestRegistry_Get(t *testing.T) {
+	// Arrange
+	registry := testRegistry()
+
 	// Act
-	got, ok := testRegistry().Get("copilot")
+	got, ok := registry.Get("copilot")
 
 	// Assert
 	assert.True(t, ok)
@@ -67,7 +73,7 @@ func TestRegistry_ImageName(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			image, err := registry.ImageName("claude", tc.namespace)
+			image, err := registry.ImageName(tc.namespace, "claude")
 
 			// Assert
 			require.NoError(t, err)
@@ -85,7 +91,7 @@ func TestRegistry_ImageName(t *testing.T) {
 	} {
 		t.Run(fmt.Sprintf("refuses %q", namespace), func(t *testing.T) {
 			// Act
-			_, err := registry.ImageName("claude", namespace)
+			_, err := registry.ImageName(namespace, "claude")
 
 			// Assert
 			require.EqualError(t, err, fmt.Sprintf("invalid namespace %q: use lowercase letters and digits, separated by '.', '_' or '-'", namespace))
@@ -94,11 +100,10 @@ func TestRegistry_ImageName(t *testing.T) {
 
 	t.Run("unknown tool returns error", func(t *testing.T) {
 		// Act
-		_, err := registry.ImageName("bogus", "agentic")
+		_, err := registry.ImageName("agentic", "bogus")
 
 		// Assert
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "bogus")
+		require.EqualError(t, err, "unknown tool \"bogus\", available: claude, copilot, opencode")
 	})
 }
 
@@ -110,44 +115,39 @@ func TestRegistry_ParseImageName(t *testing.T) {
 		image         string
 		wantNamespace string
 		wantTool      string
-		wantOK        bool
 	}{
 		{
 			name:          "default namespace and known tool",
 			image:         "agentic-claude",
 			wantNamespace: "agentic",
 			wantTool:      "claude",
-			wantOK:        true,
 		},
 		{
 			name:          "custom namespace and known tool",
 			image:         "myproject-copilot",
 			wantNamespace: "myproject",
 			wantTool:      "copilot",
-			wantOK:        true,
 		},
 		{
 			name:          "multi-segment namespace",
 			image:         "my-long-project-opencode",
 			wantNamespace: "my-long-project",
 			wantTool:      "opencode",
-			wantOK:        true,
 		},
 		{
-			name:  "unknown tool returns false",
+			name:  "unknown tool returns empty",
 			image: "agentic-bogus",
 		},
 		{
-			name:  "no dash returns false",
+			name:  "no dash returns empty",
 			image: "claude",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			namespace, tool, ok := registry.ParseImageName(tc.image)
+			namespace, tool := registry.ParseImageName(tc.image)
 
 			// Assert
-			assert.Equal(t, tc.wantOK, ok)
 			assert.Equal(t, tc.wantNamespace, namespace)
 			assert.Equal(t, tc.wantTool, tool)
 		})

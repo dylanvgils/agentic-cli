@@ -148,6 +148,12 @@ func (c *Config) GuardedSettings() []GuardedSetting { //nolint:funlen // one fla
 			Effect: "extra args passed to the tool",
 		},
 		{
+			Key:    "run.allowed_tools",
+			Value:  c.Run.AllowedTools,
+			Phase:  PhaseRun,
+			Effect: "which tools may run in this directory tree",
+		},
+		{
 			Key:    "run.runtime",
 			Value:  c.Run.Runtime,
 			Phase:  PhaseRun,

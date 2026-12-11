@@ -1,12 +1,11 @@
 package update
 
 import (
+	"github.com/dylanvgils/agentic-cli/internal/config/agentichome/agentichometest"
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
-	"github.com/dylanvgils/agentic-cli/internal/config/agentichome/agentichometest"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
-	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/stretchr/testify/require"
@@ -20,7 +19,7 @@ type fakeUpstream struct {
 	calls  int
 }
 
-func (f *fakeUpstream) LatestToolVersion(tool.Tool, string) (string, bool, bool) {
+func (f *fakeUpstream) LatestToolVersion(string, string) (string, bool, bool) {
 	f.calls++
 	return f.latest, f.newer, f.ok
 }
@@ -41,13 +40,13 @@ type builds struct {
 // newTestService returns a Service over d and u with a temp data dir.
 func newTestService(t *testing.T, d Docker, u Upstream) *Service {
 	t.Helper()
-	return New(d, u, testRegistry(), t.TempDir())
+	return New(d, u, tools.Registry(), t.TempDir())
 }
 
 // stubBuilds makes d's BuildTool record each build and return err.
 func stubBuilds(d *dockertest.Fake, err error) *builds {
 	b := &builds{}
-	d.BuildToolFn = func(_ tool.Tool, image string, opts tools.BuildOptions) error {
+	d.BuildToolFn = func(_, image string, opts tools.BuildOptions) error {
 		b.images = append(b.images, image)
 		b.opts = append(b.opts, opts)
 		return err
@@ -71,13 +70,4 @@ func (f *fakePrompter) OfferToolUpdate(tool, installed, latest string) bool {
 // emptyProject returns a project with an empty config.
 func emptyProject() agenticrc.Project {
 	return agenticrc.Project{Config: &agenticrc.Config{}}
-}
-
-// testRegistry returns a registry of tools with only names.
-func testRegistry() *tool.Registry {
-	return tool.NewRegistry(
-		tool.Tool{Name: "claude"},
-		tool.Tool{Name: "copilot"},
-		tool.Tool{Name: "opencode"},
-	)
 }

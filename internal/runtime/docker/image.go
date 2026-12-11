@@ -180,7 +180,7 @@ func readImageFileArgs(image, path string) []string {
 
 // resolveToolName determines the tool name and namespace for an image, preferring labels over parsing the image name.
 func (c *Client) resolveToolName(image, toolLabel, namespaceLabel string) (namespace, tool string) {
-	parsedNamespace, parsedTool, _ := c.tools.ParseImageName(image)
+	parsedNamespace, parsedTool := c.tools.ParseImageName(image)
 	return cmp.Or(namespaceLabel, parsedNamespace), cmp.Or(toolLabel, parsedTool)
 }
 

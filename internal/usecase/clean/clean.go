@@ -12,7 +12,7 @@ import (
 // Service removes agentic-owned images from every runtime and shared Docker resources.
 type Service struct {
 	docker   Docker
-	registry *tool.Registry
+	tools    *tool.Registry
 	runtimes []ImageCleaner // other runtimes holding copies of the tool images, cleaned best-effort
 	home     string         // agentic data dir, for the custom installs store and sidecar state
 }
@@ -37,11 +37,11 @@ type Scope struct {
 	All       bool
 }
 
-// New returns a Service that cleans agentic state under home, and tool images from Docker and the other runtimes.
+// New returns a Service cleaning agentic state under home and registry's tool images from every runtime.
 func New(home string, d Docker, registry *tool.Registry, runtimes ...ImageCleaner) *Service {
 	return &Service{
 		docker:   d,
-		registry: registry,
+		tools:    registry,
 		runtimes: runtimes,
 		home:     home,
 	}
@@ -54,7 +54,7 @@ func (s *Service) Resolve(scope Scope) (Plan, error) {
 		return Plan{Targets: targets, SharedResources: scope.Tool == ""}, err
 	}
 
-	image, err := s.registry.ImageName(scope.Tool, scope.Namespace)
+	image, err := s.tools.ImageName(scope.Namespace, scope.Tool)
 	if err != nil {
 		return Plan{}, err
 	}
@@ -191,7 +191,7 @@ func (s *Service) resolveAll(filterTool string) ([]Target, error) {
 
 	var targets []Target
 	for _, info := range images {
-		if _, ok := s.registry.Get(info.Tool); !ok {
+		if _, ok := s.tools.Get(info.Tool); !ok {
 			continue
 		}
 		targets = append(targets, Target{Label: info.Namespace + "/" + info.Tool, Image: info.Image})

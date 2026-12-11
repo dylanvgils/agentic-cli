@@ -2,15 +2,14 @@
 package tools
 
 import (
-	"maps"
 	"slices"
 
 	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 )
 
-// Configs maps tool names to their container configuration.
-var Configs = map[string]ToolConfig{
-	toolClaude: {
+// configs are the tools agentic builds and runs.
+var configs = []ToolConfig{
+	{
 		Name:  toolClaude,
 		Build: claudeBuild(),
 		Runtime: RuntimeConfig{
@@ -25,7 +24,7 @@ var Configs = map[string]ToolConfig{
 			InstructionsContainerPath: claudeInstructionsContainerPath,
 		},
 	},
-	toolCopilot: {
+	{
 		Name:  toolCopilot,
 		Build: copilotBuild(),
 		Runtime: RuntimeConfig{
@@ -39,7 +38,7 @@ var Configs = map[string]ToolConfig{
 			InstructionsContainerPath: copilotInstructionsContainerPath,
 		},
 	},
-	toolOpencode: {
+	{
 		Name:  toolOpencode,
 		Build: opencodeBuild(),
 		Runtime: RuntimeConfig{
@@ -52,7 +51,7 @@ var Configs = map[string]ToolConfig{
 			InstructionsContainerPath: opencodeInstructionsContainerPath,
 		},
 	},
-	toolPi: {
+	{
 		Name:  toolPi,
 		Build: piBuild(),
 		Runtime: RuntimeConfig{
@@ -66,6 +65,9 @@ var Configs = map[string]ToolConfig{
 		},
 	},
 }
+
+// registry is configs by name.
+var registry = tool.NewRegistry(configs...)
 
 // ImageInfo is the image metadata a tool stage is built with.
 type ImageInfo struct {
@@ -95,26 +97,7 @@ func (c ImageInfo) HasExtra(name string) bool {
 
 // Registry returns the known tools.
 func Registry() *tool.Registry {
-	all := slices.Collect(maps.Values(Configs))
-	return tool.NewRegistry(all...)
-}
-
-// CheckTool returns an error if name isn't a known tool.
-func CheckTool(name string) error {
-	registry := Registry()
-	return registry.Check(name)
-}
-
-// ImageName returns the Docker image name for tool in namespace, or an error if the tool or namespace is invalid.
-func ImageName(name, namespace string) (string, error) {
-	registry := Registry()
-	return registry.ImageName(name, namespace)
-}
-
-// Names returns the sorted list of known tool names.
-func Names() []string {
-	registry := Registry()
-	return registry.Names()
+	return registry
 }
 
 // VersionScript returns the filename for a language's version-check helper script.

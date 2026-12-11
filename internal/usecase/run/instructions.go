@@ -10,7 +10,6 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
 	"github.com/dylanvgils/agentic-cli/internal/image/instructions"
-	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/network/proxy"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
@@ -42,7 +41,7 @@ func (s *Service) prepareInstructions(c runConfig, id sandbox.RunID, content str
 		return "", c.Tool.Runtime.WriteInstructions(c.Homes.Tool, "")
 	}
 
-	toolsDir := filepath.Join(c.Homes.Tool, tool.ToolsDirName)
+	toolsDir := filepath.Join(c.Homes.Tool, tools.ToolsDirName)
 	hostPath := c.Tool.Runtime.InstructionsHostPath(c.Homes.Tool)
 	path := snapshotPath(id, hostPath)
 	if err := instructions.PrepareSnapshot(toolsDir, hostPath, content, path); err != nil {
@@ -79,7 +78,7 @@ func (s *Service) PreviewInstructions(req Request) (string, error) {
 		return "", nil
 	}
 
-	toolsDir := filepath.Join(c.Homes.Tool, tool.ToolsDirName)
+	toolsDir := filepath.Join(c.Homes.Tool, tools.ToolsDirName)
 	hostPath := c.Tool.Runtime.InstructionsHostPath(c.Homes.Tool)
 	return instructions.Merged(toolsDir, hostPath, content)
 }
@@ -385,18 +384,18 @@ func writeCustomSection(b *strings.Builder, custom string) {
 // saveSnapshot saves run's instructions snapshot back to its tool's instructions file; without one, or for an unknown
 // tool, there is nothing to do.
 func (s *Service) saveSnapshot(run sandbox.RunRef) error {
-	t, ok := s.registry.Get(run.Tool)
+	toolConfig, ok := s.tools.Get(run.Tool)
 	if !ok {
 		return nil
 	}
 
-	hostPath := t.Runtime.InstructionsHostPath(run.ToolHome)
+	hostPath := toolConfig.Runtime.InstructionsHostPath(run.ToolHome)
 	path := snapshotPath(run.ID, hostPath)
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
 
-	toolsDir := filepath.Join(run.ToolHome, tool.ToolsDirName)
+	toolsDir := filepath.Join(run.ToolHome, tools.ToolsDirName)
 	if err := instructions.FinalizeSnapshot(toolsDir, hostPath, path); err != nil {
 		return fmt.Errorf("save instructions: %w", err)
 	}

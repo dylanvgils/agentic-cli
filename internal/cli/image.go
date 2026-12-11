@@ -80,7 +80,8 @@ func runImagePrune(_ *cobra.Command, _ []string) error {
 
 // runImageTable prints the image table for namespace, or for every namespace when it is empty.
 func runImageTable(namespace string) error {
-	images, err := toolruns.New(dockerClient, msbClient, toolRegistry).Images(namespace)
+	svc := toolruns.New(dockerClient, msbClient, toolRegistry)
+	images, err := svc.Images(namespace)
 	if err != nil {
 		return err
 	}

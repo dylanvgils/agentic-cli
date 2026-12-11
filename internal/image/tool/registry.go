@@ -45,8 +45,8 @@ func (r *Registry) Check(name string) error {
 	return nil
 }
 
-// ImageName returns the Docker image name for tool in namespace, or an error if the tool or namespace is invalid.
-func (r *Registry) ImageName(name, namespace string) (string, error) {
+// ImageName returns the image name for tool name in namespace.
+func (r *Registry) ImageName(namespace, name string) (string, error) {
 	if err := r.Check(name); err != nil {
 		return "", err
 	}
@@ -56,14 +56,13 @@ func (r *Registry) ImageName(name, namespace string) (string, error) {
 	return namespace + "-" + name, nil
 }
 
-// ParseImageName splits an image name into namespace and tool by matching its suffix against
-// the known tool names, e.g. "myproject-claude" -> ("myproject", "claude", true).
-func (r *Registry) ParseImageName(image string) (namespace, tool string, ok bool) {
-	for _, name := range r.Names() {
-		suffix := "-" + name
+// ParseImageName splits "myproject-claude" into ("myproject", "claude"); both empty for an unknown tool.
+func (r *Registry) ParseImageName(image string) (namespace, name string) {
+	for _, known := range r.Names() {
+		suffix := "-" + known
 		if before, found := strings.CutSuffix(image, suffix); found {
-			return before, name, true
+			return before, known
 		}
 	}
-	return "", "", false
+	return "", ""
 }

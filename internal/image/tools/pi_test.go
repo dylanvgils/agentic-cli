@@ -33,7 +33,7 @@ func TestPiMounts_returnsExpected(t *testing.T) {
 
 func TestPiStage(t *testing.T) {
 	// Act
-	result := renderStage(buildToolStage(Configs[toolPi], "node", ImageInfo{}))
+	result := renderStage(buildToolStage(toolPi, "node", piBuild(), ImageInfo{}))
 
 	// Assert - checksum-verified managed install in /opt/pi
 	assert.Contains(t, result, "PI_INSTALL_CHECKSUM="+defaultChecksums.PiInstall)

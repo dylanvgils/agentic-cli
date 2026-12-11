@@ -20,7 +20,24 @@ func merge(layers []Layer) (*Config, error) {
 		return nil, fmt.Errorf("custom install %q in %s: name must be unique across .agenticrc.toml layers", name, declared)
 	}
 
+	restricting := allowedToolsPaths(layers)
+	if len(restricting) > 0 && len(merged.Run.AllowedTools) == 0 {
+		declared := strings.Join(restricting, " and ")
+		return nil, fmt.Errorf("run.allowed_tools in %s: the files allow no tool in common", declared)
+	}
+
 	return merged, nil
+}
+
+// allowedToolsPaths returns the paths of the layers setting allowed_tools.
+func allowedToolsPaths(layers []Layer) []string {
+	var paths []string
+	for _, layer := range layers {
+		if len(layer.Config.Run.AllowedTools) > 0 {
+			paths = append(paths, layer.Path)
+		}
+	}
+	return paths
 }
 
 // installPaths returns the paths of the layers that declare the custom install name, outermost first.
@@ -46,6 +63,7 @@ func mergeConfigs(configs []*Config) *Config {
 
 	for i := len(configs) - 1; i >= 0; i-- {
 		appendLists(result, configs[i])
+		result.Run.AllowedTools = intersectTools(result.Run.AllowedTools, configs[i].Run.AllowedTools)
 	}
 
 	return result
@@ -99,6 +117,25 @@ func appendLists(result, rc *Config) {
 	resBuild.Bases = append(resBuild.Bases, build.Bases...)
 	resBuild.CustomInstalls = append(resBuild.CustomInstalls, build.CustomInstalls...)
 	result.Marketplaces = append(result.Marketplaces, rc.Marketplaces...)
+}
+
+// intersectTools keeps the tools of allowed that next lists; nil allowed means unset.
+func intersectTools(allowed, next []string) []string {
+	if len(next) == 0 {
+		return allowed
+	}
+	if allowed == nil {
+		return slices.Clone(next)
+	}
+
+	// Non-nil, so an empty result stays set
+	kept := make([]string, 0, len(allowed))
+	for _, tool := range allowed {
+		if slices.Contains(next, tool) {
+			kept = append(kept, tool)
+		}
+	}
+	return kept
 }
 
 // appendInstructions joins two layers' custom-instructions text, skipping an empty side.

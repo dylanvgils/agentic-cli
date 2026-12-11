@@ -65,7 +65,7 @@ func TestSetupClaude(t *testing.T) {
 }
 
 func TestClaudeStage(t *testing.T) {
-	stage := buildToolStage(Configs[toolClaude], "base", ImageInfo{})
+	stage := buildToolStage(toolClaude, "base", claudeBuild(), ImageInfo{})
 	result := renderStage(stage)
 
 	t.Run("contains entrypoint", func(t *testing.T) {

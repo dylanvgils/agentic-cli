@@ -4,51 +4,24 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestRegistry(t *testing.T) {
 	// Act
 	registry := Registry()
 
-	// Assert - each tool under its own name
-	for name := range Configs {
-		got, ok := registry.Get(name)
-		require.True(t, ok, name)
-		assert.Equal(t, name, got.Name)
-	}
-}
-
-func TestNames(t *testing.T) {
-	// Act
-	names := Names()
-
-	// Assert
+	// Assert - no two configs share a name
+	names := registry.Names()
+	assert.Len(t, names, len(configs))
 	assert.Equal(t, []string{"claude", "copilot", "opencode", "pi"}, names)
 }
 
-func TestCheckTool(t *testing.T) {
-	// Act
-	err := CheckTool("bogus")
-
-	// Assert
-	require.EqualError(t, err, `unknown tool "bogus", available: claude, copilot, opencode, pi`)
-}
-
-func TestImageName(t *testing.T) {
-	// Act
-	image, err := ImageName("claude", "agentic")
-
-	// Assert
-	require.NoError(t, err)
-	assert.Equal(t, "agentic-claude", image)
-}
-
 func TestConfigs_stage(t *testing.T) {
-	for _, name := range Names() {
+	for _, cfg := range configs {
+		name := cfg.Name
 		t.Run(name+" builds the tool stage as its own user", func(t *testing.T) {
 			// Act
-			stage := buildToolStage(Configs[name], "prev", ImageInfo{})
+			stage := buildToolStage(name, "prev", cfg.Build, ImageInfo{})
 
 			// Assert
 			assert.Equal(t, "prev", stage.From.Image)

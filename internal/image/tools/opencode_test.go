@@ -34,7 +34,7 @@ func TestOpencodeMounts_returnsExpected(t *testing.T) {
 
 func TestOpencodeStage(t *testing.T) {
 	// Act
-	result := renderStage(buildToolStage(Configs[toolOpencode], "base", ImageInfo{}))
+	result := renderStage(buildToolStage(toolOpencode, "base", opencodeBuild(), ImageInfo{}))
 
 	// Assert - verifies the install script checksum before running it
 	assert.Contains(t, result, "OPENCODE_INSTALL_CHECKSUM="+defaultChecksums.OpencodeInstall)

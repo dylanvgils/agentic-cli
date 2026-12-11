@@ -7,10 +7,10 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome/agentichometest"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
-	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
@@ -28,7 +28,7 @@ func TestService_Resolve(t *testing.T) {
 
 	// dueUpdate offers an update from 1.0.0 to 2.0.0 through the prompter, as a due update check does
 	dueUpdate := &fakeToolUpdates{offer: func(u ToolUpdate, prompter Prompter) error {
-		prompter.OfferToolUpdate(u.Tool.Name, "1.0.0", "2.0.0")
+		prompter.OfferToolUpdate(u.Tool, "1.0.0", "2.0.0")
 		return nil
 	}}
 
@@ -37,9 +37,9 @@ func TestService_Resolve(t *testing.T) {
 		t.Setenv("TMPDIR", t.TempDir())
 		req := newResolveRequest(t)
 		w := &fakeWatchdog{}
-		svc := New(&dockertest.Fake{
-			InspectImageFn: built,
-		}, nil, tools.Registry(), &fakeToolUpdates{}, &fakeSidecarImages{}, w, &fakeCommandLog{}, nil)
+		d := &dockertest.Fake{InspectImageFn: built}
+		svc := newTestService(d, nil)
+		svc.watchdog = w
 
 		// Act
 		_, err := svc.Resolve(req, &fakePrompter{})
@@ -97,6 +97,27 @@ func TestService_Resolve(t *testing.T) {
 			docker:  &dockertest.Fake{InspectImageFn: built},
 			wantErr: "needs env, as the tool must send the placeholder",
 		},
+		{
+			name: "a tool off agentic.json's allowed_tools stops before any prompt",
+			request: func(t *testing.T) Request {
+				req := newResolveRequest(t)
+				path := agentichome.ConfigFile(req.Flags.ToolHome)
+				require.NoError(t, os.WriteFile(path, []byte(`{"allowed_tools": ["copilot"]}`), 0o600))
+				return req
+			},
+			docker:  &dockertest.Fake{InspectImageFn: built},
+			wantErr: "claude is not allowed on this machine",
+		},
+		{
+			name: "a tool off run.allowed_tools stops before any prompt",
+			request: func(t *testing.T) Request {
+				req := newResolveRequest(t)
+				req.Project.Config.Run.AllowedTools = []string{"codex"}
+				return req
+			},
+			docker:  &dockertest.Fake{InspectImageFn: built},
+			wantErr: "claude is not allowed here",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
@@ -137,7 +158,7 @@ func TestService_Resolve(t *testing.T) {
 		// Arrange
 		req := newResolveRequest(t)
 		iostreamstest.StubOut(t)
-		tool := builtinTool("claude")
+		tool := toolConfig("claude")
 		setUp := false
 		tool.Runtime.Setup = func(string) error {
 			setUp = true
@@ -162,7 +183,7 @@ func TestService_Resolve(t *testing.T) {
 		var got ToolUpdate
 		u := &fakeToolUpdates{offer: func(update ToolUpdate, prompter Prompter) error {
 			got = update
-			prompter.OfferToolUpdate(update.Tool.Name, "1.0.0", "2.0.0")
+			prompter.OfferToolUpdate(update.Tool, "1.0.0", "2.0.0")
 			return nil
 		}}
 		p := &fakePrompter{}
@@ -172,12 +193,11 @@ func TestService_Resolve(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		assert.Equal(t, "claude", got.Tool.Name)
-		got.Tool = tool.Tool{} // its funcs never compare equal
 		assert.Equal(t, ToolUpdate{
 			Home:   req.Flags.ToolHome,
 			RC:     req.Project.Config,
 			Layers: req.Project.Layers,
+			Tool:   "claude",
 			Image:  "agentic-claude",
 		}, got)
 		assert.Equal(t, []string{"claude"}, p.updatesOffered)
@@ -214,7 +234,7 @@ func TestService_Resolve(t *testing.T) {
 	t.Run("tool setup error is wrapped with the tool name", func(t *testing.T) {
 		// Arrange
 		req := newResolveRequest(t)
-		tool := builtinTool("claude")
+		tool := toolConfig("claude")
 		tool.Runtime.Setup = func(string) error { return errors.New("disk full") }
 		req.Tool = tool
 
@@ -383,13 +403,13 @@ func Test_Service_resolveRun(t *testing.T) {
 	t.Run("copies the flags and resolves proxy, dind and limits against the config", func(t *testing.T) {
 		// Arrange
 		rc := &agenticrc.Config{}
-		example := tool.Tool{Runtime: tool.Runtime{
+		tool := tools.ToolConfig{Runtime: tools.RuntimeConfig{
 			WebSearchTool: "WebSearch",
 			Mounts:        func() []string { return []string{"$TOOL_HOME/data:$CONTAINER_HOME/.data"} },
 		}}
 		req := Request{
 			Target: target,
-			Tool:   example,
+			Tool:   tool,
 			Flags: Flags{
 				ToolHome:   "/example.test/home",
 				DryRun:     true,
@@ -414,7 +434,7 @@ func Test_Service_resolveRun(t *testing.T) {
 		limits := sandbox.ResourceLimits{CPUs: "2"}.Or(sandbox.DefaultLimits)
 		assert.Equal(t, runConfig{
 			Target: target,
-			Tool:   tool.Tool{Runtime: tool.Runtime{WebSearchTool: "WebSearch"}},
+			Tool:   tools.ToolConfig{Runtime: tools.RuntimeConfig{WebSearchTool: "WebSearch"}},
 			RC:     rc,
 			Image:  image,
 			Runtime: runtimeConfig{
@@ -450,7 +470,7 @@ func Test_Service_resolveRun(t *testing.T) {
 		}
 		req := Request{
 			Target: target,
-			Tool:   builtinTool("claude"),
+			Tool:   toolConfig("claude"),
 			Flags:  Flags{Proxy: precedence.ProxyInput{NoProxy: true}},
 		}
 
@@ -465,7 +485,7 @@ func Test_Service_resolveRun(t *testing.T) {
 		// Arrange
 		req := Request{
 			Target: target,
-			Tool:   builtinTool("claude"),
+			Tool:   toolConfig("claude"),
 			Flags:  Flags{Ports: []string{"http"}},
 		}
 
@@ -483,7 +503,7 @@ func Test_Service_resolveRun(t *testing.T) {
 		}, nil)
 
 		// Act
-		_, err := resolveWith(t, svc, Request{Target: target, Tool: builtinTool("claude")}, &agenticrc.Config{})
+		_, err := resolveWith(t, svc, Request{Target: target, Tool: toolConfig("claude")}, &agenticrc.Config{})
 
 		// Assert
 		require.EqualError(t, err, "inspect agentic-claude: docker daemon unreachable")
@@ -493,7 +513,7 @@ func Test_Service_resolveRun(t *testing.T) {
 		// Arrange
 		req := Request{
 			Target: target,
-			Tool:   builtinTool("claude"),
+			Tool:   toolConfig("claude"),
 			Flags:  Flags{Proxy: precedence.ProxyInput{Integrations: []string{"bogus"}}},
 		}
 
@@ -508,7 +528,7 @@ func Test_Service_resolveRun(t *testing.T) {
 		// Arrange
 		req := Request{
 			Target: target,
-			Tool:   builtinTool("claude"),
+			Tool:   toolConfig("claude"),
 			Flags:  Flags{Dind: precedence.DindInput{DindFlag: true}},
 		}
 
@@ -528,7 +548,7 @@ func Test_Service_resolveRun(t *testing.T) {
 		}
 
 		// Act
-		c, err := resolveWith(t, newSvc(noDaemonCaps), Request{Target: target, Tool: builtinTool("claude")}, rc)
+		c, err := resolveWith(t, newSvc(noDaemonCaps), Request{Target: target, Tool: toolConfig("claude")}, rc)
 
 		// Assert
 		require.NoError(t, err)

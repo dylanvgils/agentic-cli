@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"runtime"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/spf13/cobra"
@@ -44,7 +43,7 @@ func runAliases(_ *cobra.Command, _ []string) error {
 }
 
 func printAliases(shell string, built map[string]bool) {
-	for _, name := range tools.Names() {
+	for _, name := range toolRegistry.Names() {
 		if built[name] {
 			iostreams.Println(aliasLineFor(shell, name))
 		}

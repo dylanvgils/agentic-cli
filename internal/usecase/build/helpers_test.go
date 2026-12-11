@@ -1,7 +1,6 @@
 package build
 
 import (
-	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 )
@@ -9,8 +8,8 @@ import (
 // stubBuilds makes d's BuildTool record each built tool and return err.
 func stubBuilds(d *dockertest.Fake, err error) *[]string {
 	built := &[]string{}
-	d.BuildToolFn = func(t tool.Tool, _ string, _ tools.BuildOptions) error {
-		*built = append(*built, t.Name)
+	d.BuildToolFn = func(tool, _ string, _ tools.BuildOptions) error {
+		*built = append(*built, tool)
 		return err
 	}
 	return built
@@ -20,19 +19,7 @@ func stubBuilds(d *dockertest.Fake, err error) *[]string {
 func newPlan(opts tools.BuildOptions, names ...string) Plan {
 	targets := make([]Target, len(names))
 	for i, name := range names {
-		targets[i] = Target{
-			Tool:  tool.Tool{Name: name},
-			Image: "agentic-" + name,
-		}
+		targets[i] = Target{Name: name, Image: "agentic-" + name}
 	}
 	return Plan{Targets: targets, Opts: opts}
-}
-
-// testRegistry returns a registry of tools with only names.
-func testRegistry() *tool.Registry {
-	return tool.NewRegistry(
-		tool.Tool{Name: "claude"},
-		tool.Tool{Name: "copilot"},
-		tool.Tool{Name: "opencode"},
-	)
 }

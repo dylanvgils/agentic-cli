@@ -9,7 +9,6 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/buildinfo"
 	"github.com/dylanvgils/agentic-cli/internal/infra/git"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams"
@@ -17,7 +16,6 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
 	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore"
 	"github.com/dylanvgils/agentic-cli/internal/infra/selfupdate"
-	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/migrate"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/upgradecheck"
 	"github.com/spf13/cobra"
@@ -102,7 +100,7 @@ func persistentPreRunE(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-// resolveContext resolves the active Docker context from --docker-context, .agenticrc.toml, or agentic.json and builds dockerClient for it; if none are set, the docker CLI's own context resolution applies.
+// resolveContext resolves the active Docker context from --docker-context, .agenticrc.toml, or agentic.json and points dockerClient at it; if none are set, the docker CLI's own context resolution applies.
 func resolveContext(cmd *cobra.Command) error {
 	// A broken config (nil Config) doesn't stop commands that don't need it; the ones that do report it
 	project, _ := currentProject(cmd)
@@ -116,7 +114,7 @@ func resolveContext(cmd *cobra.Command) error {
 		dockerContext = precedence.DockerContext(approved.Config(), toolHome)
 	}
 
-	dockerClient = docker.New(dockerContext, commandLog, toolRegistry)
+	dockerClient.UseContext(dockerContext)
 	return nil
 }
 
@@ -140,7 +138,7 @@ func checkGit(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
-	toolConfig, ok := tools.Configs[args[0]]
+	toolConfig, ok := toolRegistry.Get(args[0])
 	if !ok {
 		return nil
 	}
