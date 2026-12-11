@@ -92,7 +92,15 @@ func toolConfig(name string) tools.ToolConfig {
 
 // newTestService returns a Service over d and m whose tool updates and sidecar images succeed without doing anything.
 func newTestService(d Docker, m Microsandbox) *Service {
-	return New(d, m, tools.Registry(), &fakeToolUpdates{}, &fakeSidecarImages{}, &fakeWatchdog{}, &fakeCommandLog{}, nil)
+	return New(Deps{
+		Docker:        d,
+		Microsandbox:  m,
+		Tools:         tools.Registry(),
+		ToolUpdates:   &fakeToolUpdates{},
+		SidecarImages: &fakeSidecarImages{},
+		Watchdog:      &fakeWatchdog{},
+		CommandLog:    &fakeCommandLog{},
+	})
 }
 
 // newPlan returns a Plan running c on its runtime's runner from svc, as Resolve would, with the tool's host files set
@@ -111,7 +119,9 @@ func newPlan(t *testing.T, svc *Service, c runConfig) *Plan {
 
 // newUpdatingService returns a Docker-only Service offering tool updates through u.
 func newUpdatingService(d Docker, u ToolUpdates) *Service {
-	return New(d, nil, tools.Registry(), u, &fakeSidecarImages{}, &fakeWatchdog{}, &fakeCommandLog{}, nil)
+	svc := newTestService(d, nil)
+	svc.toolUpdates = u
+	return svc
 }
 
 // newTestDockerRunner returns a dockerRunner over d whose sidecar images succeed without doing anything.

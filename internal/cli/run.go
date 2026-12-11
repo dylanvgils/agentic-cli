@@ -102,16 +102,24 @@ func runTool(cmd *cobra.Command, args []string) error {
 
 // newRunService returns the run usecase wired to the cli's clients; call it at command time, after dockerClient is set up.
 func newRunService() *run.Service {
-	return run.New(
-		dockerClient,
-		msbClient,
-		toolRegistry,
-		toolUpdates{docker: dockerClient, upstream: upstreamClient},
-		sidecar.New(dockerClient),
-		watchdogs.For(dockerClient.Context()),
-		commandLog,
-		secretStore,
-	)
+	updates := toolUpdates{
+		docker:   dockerClient,
+		upstream: upstreamClient,
+	}
+	sidecars := sidecar.New(dockerClient)
+	dockerContext := dockerClient.Context()
+	watchdog := watchdogs.For(dockerContext)
+	deps := run.Deps{
+		Docker:        dockerClient,
+		Microsandbox:  msbClient,
+		Tools:         toolRegistry,
+		ToolUpdates:   updates,
+		SidecarImages: sidecars,
+		Watchdog:      watchdog,
+		CommandLog:    commandLog,
+		Secrets:       secretStore,
+	}
+	return run.New(deps)
 }
 
 // parseInvocation checks the working dir's project and parses the tool, image and tool args from args.

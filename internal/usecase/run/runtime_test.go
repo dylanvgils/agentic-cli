@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
@@ -31,7 +30,8 @@ func TestService_Apply(t *testing.T) {
 			return docker.Sidecars{}, nil
 		}}
 		w := &fakeWatchdog{}
-		svc := New(d, nil, tools.Registry(), &fakeToolUpdates{}, &fakeSidecarImages{}, w, &fakeCommandLog{}, nil)
+		svc := newTestService(d, nil)
+		svc.watchdog = w
 		plan := newPlan(t, svc, newTestRunConfig(t))
 
 		// Act
@@ -54,7 +54,8 @@ func TestService_Apply(t *testing.T) {
 			closedDuringRun = l.closed
 			return docker.Sidecars{}, nil
 		}}
-		svc := New(d, nil, tools.Registry(), &fakeToolUpdates{}, &fakeSidecarImages{}, &fakeWatchdog{}, l, nil)
+		svc := newTestService(d, nil)
+		svc.commandLog = l
 		plan := newPlan(t, svc, newTestRunConfig(t))
 
 		// Act
@@ -72,7 +73,8 @@ func TestService_Apply(t *testing.T) {
 	t.Run("a failed build ends the run", func(t *testing.T) {
 		// Arrange
 		w := &fakeWatchdog{}
-		svc := New(&dockertest.Fake{}, nil, tools.Registry(), &fakeToolUpdates{}, &fakeSidecarImages{}, w, &fakeCommandLog{}, nil)
+		svc := newTestService(&dockertest.Fake{}, nil)
+		svc.watchdog = w
 		c := newTestRunConfig(t)
 		c.Env = []string{"TOOL_HOME=nope"}
 		plan := newPlan(t, svc, c)
@@ -91,9 +93,9 @@ func TestService_Apply(t *testing.T) {
 		m := &microsandboxtest.Fake{}
 		ran := stubRunImage(m)
 		w := &fakeWatchdog{}
-		svc := New(&dockertest.Fake{
-			InspectImageFn: inspectImageID(),
-		}, m, tools.Registry(), &fakeToolUpdates{}, &fakeSidecarImages{}, w, &fakeCommandLog{}, nil)
+		d := &dockertest.Fake{InspectImageFn: inspectImageID()}
+		svc := newTestService(d, m)
+		svc.watchdog = w
 		c := newTestRunConfig(t)
 		c.Runtime.Name = sandbox.RuntimeMicrosandbox
 		c.Egress.Mode = sandbox.EgressMonitor
@@ -120,7 +122,9 @@ func TestService_DryRun(t *testing.T) {
 		}}
 		w := &fakeWatchdog{}
 		l := &fakeCommandLog{}
-		svc := New(d, nil, tools.Registry(), &fakeToolUpdates{}, &fakeSidecarImages{}, w, l, nil)
+		svc := newTestService(d, nil)
+		svc.watchdog = w
+		svc.commandLog = l
 		c := newTestRunConfig(t)
 		plan := newPlan(t, svc, c)
 
@@ -435,7 +439,8 @@ func Test_Service_startRun(t *testing.T) {
 			_, err := os.Stat(sandbox.RunTempDir(run.ID))
 			dirAtSpawn = err == nil
 		}}
-		svc := New(&dockertest.Fake{}, nil, tools.Registry(), &fakeToolUpdates{}, &fakeSidecarImages{}, w, &fakeCommandLog{}, nil)
+		svc := newTestService(&dockertest.Fake{}, nil)
+		svc.watchdog = w
 
 		// Act
 		run, err := svc.startRun(c, true)
@@ -457,7 +462,8 @@ func Test_Service_startRun(t *testing.T) {
 		// Arrange
 		t.Setenv("TMPDIR", t.TempDir())
 		w := &fakeWatchdog{}
-		svc := New(&dockertest.Fake{}, nil, tools.Registry(), &fakeToolUpdates{}, &fakeSidecarImages{}, w, &fakeCommandLog{}, nil)
+		svc := newTestService(&dockertest.Fake{}, nil)
+		svc.watchdog = w
 
 		// Act
 		run, err := svc.startRun(newTestRunConfig(t), false)
@@ -473,7 +479,8 @@ func Test_Service_startRun(t *testing.T) {
 		errOut := iostreamstest.StubErr(t)
 		t.Setenv("TMPDIR", t.TempDir())
 		w := &fakeWatchdog{err: errors.New("stub: spawn failed")}
-		svc := New(&dockertest.Fake{}, nil, tools.Registry(), &fakeToolUpdates{}, &fakeSidecarImages{}, w, &fakeCommandLog{}, nil)
+		svc := newTestService(&dockertest.Fake{}, nil)
+		svc.watchdog = w
 
 		// Act
 		run, err := svc.startRun(newTestRunConfig(t), true)

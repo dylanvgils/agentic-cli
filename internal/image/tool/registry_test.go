@@ -10,16 +10,22 @@ import (
 )
 
 func TestRegistry_Names(t *testing.T) {
+	// Arrange
+	registry := testRegistry()
+
 	// Act
-	names := testRegistry().Names()
+	names := registry.Names()
 
 	// Assert
 	assert.Equal(t, []string{"claude", "copilot", "opencode"}, names)
 }
 
 func TestRegistry_Get(t *testing.T) {
+	// Arrange
+	registry := testRegistry()
+
 	// Act
-	got, ok := testRegistry().Get("copilot")
+	got, ok := registry.Get("copilot")
 
 	// Assert
 	assert.True(t, ok)
@@ -97,8 +103,7 @@ func TestRegistry_ImageName(t *testing.T) {
 		_, err := registry.ImageName("agentic", "bogus")
 
 		// Assert
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "bogus")
+		require.EqualError(t, err, "unknown tool \"bogus\", available: claude, copilot, opencode")
 	})
 }
 

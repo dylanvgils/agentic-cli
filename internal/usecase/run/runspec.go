@@ -94,27 +94,18 @@ type egressConfig struct {
 	CA           *sandbox.ProxyCA // set when the proxy decrypts
 }
 
-// New returns a Service running registry's tools.
-func New(
-	d Docker,
-	m Microsandbox,
-	registry *tool.Registry,
-	u ToolUpdates,
-	si SidecarImages,
-	w Watchdog,
-	l CommandLog,
-	secrets credentials.Store,
-) *Service {
+// New returns a Service running with deps.
+func New(deps Deps) *Service {
 	return &Service{
-		docker:           d,
-		microsandbox:     m,
-		tools:            registry,
+		docker:           deps.Docker,
+		microsandbox:     deps.Microsandbox,
+		tools:            deps.Tools,
 		syncMarketplaces: marketplace.NewSyncer(git.New()).Sync,
-		toolUpdates:      u,
-		sidecarImages:    si,
-		watchdog:         w,
-		commandLog:       l,
-		secrets:          secrets,
+		toolUpdates:      deps.ToolUpdates,
+		sidecarImages:    deps.SidecarImages,
+		watchdog:         deps.Watchdog,
+		commandLog:       deps.CommandLog,
+		secrets:          deps.Secrets,
 	}
 }
 

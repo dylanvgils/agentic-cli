@@ -26,9 +26,24 @@ func TestNew(t *testing.T) {
 	assert.Same(t, tools, client.tools)
 }
 
-func TestClient_Capabilities(t *testing.T) {
+func TestClient_UseContext(t *testing.T) {
+	// Arrange
+	client := newTestClient()
+	client.context = "dev"
+
 	// Act
-	caps := New("", cmdlog.New(), nil).Capabilities()
+	client.UseContext("prod")
+
+	// Assert
+	assert.Equal(t, "prod", client.Context())
+}
+
+func TestClient_Capabilities(t *testing.T) {
+	// Arrange
+	client := newTestClient()
+
+	// Act
+	caps := client.Capabilities()
 
 	// Assert
 	assert.Equal(t, sandbox.Capabilities{

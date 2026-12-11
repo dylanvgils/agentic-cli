@@ -36,9 +36,9 @@ func TestService_Resolve(t *testing.T) {
 		t.Setenv("TMPDIR", t.TempDir())
 		req := newResolveRequest(t)
 		w := &fakeWatchdog{}
-		svc := New(&dockertest.Fake{
-			InspectImageFn: built,
-		}, nil, tools.Registry(), &fakeToolUpdates{}, &fakeSidecarImages{}, w, &fakeCommandLog{}, nil)
+		d := &dockertest.Fake{InspectImageFn: built}
+		svc := newTestService(d, nil)
+		svc.watchdog = w
 
 		// Act
 		_, err := svc.Resolve(req, &fakePrompter{})
