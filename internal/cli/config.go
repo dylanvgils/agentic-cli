@@ -371,9 +371,7 @@ func credentialNames(rc *agenticrc.Config) []string {
 		default:
 			names[i] = cred.Preset
 		}
-		if len(cred.Tools) > 0 {
-			names[i] += " tools: " + strings.Join(cred.Tools, ", ")
-		}
+		names[i] = withTools(names[i], cred.Tools)
 	}
 	return names
 }
@@ -382,10 +380,8 @@ func credentialNames(rc *agenticrc.Config) []string {
 func marketplaceNames(rc *agenticrc.Config) []string {
 	names := make([]string, len(rc.Marketplaces))
 	for i, m := range rc.Marketplaces {
-		names[i] = fmt.Sprintf("%s (%s)", m.Name, m.URL)
-		if len(m.Tools) > 0 {
-			names[i] += " tools: " + strings.Join(m.Tools, ", ")
-		}
+		name := fmt.Sprintf("%s (%s)", m.Name, m.URL)
+		names[i] = withTools(name, m.Tools)
 	}
 	return names
 }
@@ -394,6 +390,14 @@ func marketplaceNames(rc *agenticrc.Config) []string {
 func allowedTools(tools []string) string {
 	joined := strings.Join(tools, ", ")
 	return cmp.Or(joined, "all tools")
+}
+
+// withTools appends the tools an entry is limited to, if any, to name.
+func withTools(name string, tools agenticrc.ToolList) string {
+	if len(tools) == 0 {
+		return name
+	}
+	return name + " tools: " + strings.Join(tools, ", ")
 }
 
 // customInstructions summarizes rc's custom instructions by line count, since the text can be long.

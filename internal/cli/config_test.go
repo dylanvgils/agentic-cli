@@ -567,6 +567,35 @@ func Test_marketplaceNames(t *testing.T) {
 	}, result)
 }
 
+func Test_withTools(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		tools agenticrc.ToolList
+		want  string
+	}{
+		{
+			name: "no tools keeps the name",
+			want: "acme",
+		},
+		{
+			name: "appends the tools",
+			tools: agenticrc.ToolList{
+				"claude",
+				"copilot",
+			},
+			want: "acme tools: claude, copilot",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			result := withTools("acme", tc.tools)
+
+			// Assert
+			assert.Equal(t, tc.want, result)
+		})
+	}
+}
+
 func Test_customInstructions(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
