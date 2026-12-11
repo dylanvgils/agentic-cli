@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
@@ -55,22 +56,25 @@ func runInspect(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	tool := args[0]
+	ref := tool.ImageRef{
+		Namespace: namespace,
+		Tool:      args[0],
+	}
 
-	if _, err := toolRegistry.ImageName(tool, namespace); err != nil {
+	if _, err := toolRegistry.ImageName(ref); err != nil {
 		return err
 	}
 
 	if all, _ := cmd.Flags().GetBool(allFlagName); all {
-		return printAllNamespaceDetail(tool)
+		return printAllNamespaceDetail(ref.Tool)
 	}
 
-	return printImageDetail(tool, namespace)
+	return printImageDetail(ref)
 }
 
-// printAllNamespaceDetail prints the detail of tool's image in every namespace.
-func printAllNamespaceDetail(tool string) error {
-	filter := docker.ToolFilter(tool)
+// printAllNamespaceDetail prints the detail of tool name's image in every namespace.
+func printAllNamespaceDetail(name string) error {
+	filter := docker.ToolFilter(name)
 	images, err := dockerClient.ListAllImages(filter)
 	if err != nil {
 		return err
@@ -86,15 +90,15 @@ func printAllNamespaceDetail(tool string) error {
 	}
 
 	if !found {
-		logging.Infof("no images found for tool %q", tool)
+		logging.Infof("no images found for tool %q", name)
 	}
 
 	return nil
 }
 
-// printImageDetail prints the detail of tool's image in namespace, under a namespace/tool header.
-func printImageDetail(tool, namespace string) error {
-	image, err := toolRegistry.ImageName(tool, namespace)
+// printImageDetail prints the detail of ref's image, under a namespace/tool header.
+func printImageDetail(ref tool.ImageRef) error {
+	image, err := toolRegistry.ImageName(ref)
 	if err != nil {
 		return err
 	}
@@ -104,11 +108,11 @@ func printImageDetail(tool, namespace string) error {
 	}
 
 	if info == nil {
-		logging.Infof("no %s image found in namespace %q", tool, namespace)
+		logging.Infof("no %s image found in namespace %q", ref.Tool, ref.Namespace)
 		return nil
 	}
 
-	iostreams.Println("=> " + namespace + "/" + tool)
+	iostreams.Println("=> " + ref.Namespace + "/" + ref.Tool)
 	return printInfoDetail(info)
 }
 

@@ -185,7 +185,11 @@ func (s *Service) resolveAll(filterTool string, opts tools.BuildOptions, pullExp
 
 // resolveTool returns name's target in namespace, recovering its build options when the image is built.
 func (s *Service) resolveTool(name, namespace string, opts tools.BuildOptions, pullExplicit bool) (Target, error) {
-	image, err := s.tools.ImageName(name, namespace)
+	ref := tool.ImageRef{
+		Namespace: namespace,
+		Tool:      name,
+	}
+	image, err := s.tools.ImageName(ref)
 	if err != nil {
 		return Target{}, err
 	}

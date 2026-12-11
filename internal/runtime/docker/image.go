@@ -180,8 +180,8 @@ func readImageFileArgs(image, path string) []string {
 
 // resolveToolName determines the tool name and namespace for an image, preferring labels over parsing the image name.
 func (c *Client) resolveToolName(image, toolLabel, namespaceLabel string) (namespace, tool string) {
-	parsedNamespace, parsedTool := c.tools.ParseImageName(image)
-	return cmp.Or(namespaceLabel, parsedNamespace), cmp.Or(toolLabel, parsedTool)
+	parsed := c.tools.ParseImageName(image)
+	return cmp.Or(namespaceLabel, parsed.Namespace), cmp.Or(toolLabel, parsed.Tool)
 }
 
 // extractShortID returns the 12-character short ID from a full Docker image ID (e.g. "sha256:a1b2c3d4e5f6...").

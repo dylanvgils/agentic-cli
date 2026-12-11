@@ -7,6 +7,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/network/credentials"
@@ -159,7 +160,11 @@ func (s *Service) offerToolUpdate(req Request, approved agentichome.Approved, pr
 // imageName returns req's tool image in the namespace from --namespace or rc.
 func (s *Service) imageName(req Request, rc *agenticrc.Config) (string, error) {
 	namespace := precedence.Namespace(req.Flags.Namespace, rc)
-	return s.tools.ImageName(req.Target.ToolName, namespace)
+	ref := tool.ImageRef{
+		Namespace: namespace,
+		Tool:      req.Target.ToolName,
+	}
+	return s.tools.ImageName(ref)
 }
 
 // CheckProjectDir refuses a working dir Docker can't bind-mount; run it before reading the dir's config.

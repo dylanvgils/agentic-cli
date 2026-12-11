@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
@@ -60,13 +61,18 @@ func Test_runInspect(t *testing.T) {
 }
 
 func Test_printImageDetail(t *testing.T) {
+	claudeRef := tool.ImageRef{
+		Namespace: "agentic",
+		Tool:      "claude",
+	}
+
 	t.Run("shows the namespace and tool, then the image detail", func(t *testing.T) {
 		// Arrange
 		stubDocker(t, &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(builtInfo, nil)})
 
 		// Act
 		var err error
-		out := iostreamstest.CaptureOut(t, func() { err = printImageDetail("claude", "agentic") })
+		out := iostreamstest.CaptureOut(t, func() { err = printImageDetail(claudeRef) })
 
 		// Assert
 		require.NoError(t, err)
@@ -81,7 +87,7 @@ func Test_printImageDetail(t *testing.T) {
 
 		// Act
 		var err error
-		out := iostreamstest.CaptureOut(t, func() { err = printImageDetail("claude", "agentic") })
+		out := iostreamstest.CaptureOut(t, func() { err = printImageDetail(claudeRef) })
 
 		// Assert
 		require.NoError(t, err)
@@ -96,7 +102,7 @@ func Test_printImageDetail(t *testing.T) {
 		})
 
 		// Act
-		err := printImageDetail("claude", "agentic")
+		err := printImageDetail(claudeRef)
 
 		// Assert
 		assert.ErrorContains(t, err, "docker daemon not running")

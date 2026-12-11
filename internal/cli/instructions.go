@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/run"
 	"github.com/spf13/cobra"
@@ -54,7 +55,11 @@ func instructionsRequest(cmd *cobra.Command, toolName string) (run.Request, stri
 
 	// Only prints, so the unapproved config is fine
 	namespace := resolveNamespace(cmd, project.Config)
-	imageName, err := toolRegistry.ImageName(toolName, namespace)
+	ref := tool.ImageRef{
+		Namespace: namespace,
+		Tool:      toolName,
+	}
+	imageName, err := toolRegistry.ImageName(ref)
 	if err != nil {
 		return run.Request{}, "", err
 	}

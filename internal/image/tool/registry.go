@@ -11,6 +11,12 @@ import (
 // validNamespace is a Docker repository name component, so an image name never points at another registry or account.
 var validNamespace = regexp.MustCompile(`^[a-z0-9]+([._-][a-z0-9]+)*$`)
 
+// ImageRef is a tool image's namespace and tool name.
+type ImageRef struct {
+	Namespace string
+	Tool      string
+}
+
 // Registry is the set of tools agentic knows, by name.
 type Registry struct {
 	tools map[string]Tool
@@ -45,24 +51,27 @@ func (r *Registry) Check(name string) error {
 	return nil
 }
 
-// ImageName returns the image name for tool name in namespace.
-func (r *Registry) ImageName(name, namespace string) (string, error) {
-	if err := r.Check(name); err != nil {
+// ImageName returns ref's image name.
+func (r *Registry) ImageName(ref ImageRef) (string, error) {
+	if err := r.Check(ref.Tool); err != nil {
 		return "", err
 	}
-	if !validNamespace.MatchString(namespace) {
-		return "", fmt.Errorf("invalid namespace %q: use lowercase letters and digits, separated by '.', '_' or '-'", namespace)
+	if !validNamespace.MatchString(ref.Namespace) {
+		return "", fmt.Errorf("invalid namespace %q: use lowercase letters and digits, separated by '.', '_' or '-'", ref.Namespace)
 	}
-	return namespace + "-" + name, nil
+	return ref.Namespace + "-" + ref.Tool, nil
 }
 
-// ParseImageName splits "myproject-claude" into ("myproject", "claude"); both empty for an unknown tool.
-func (r *Registry) ParseImageName(image string) (namespace, name string) {
-	for _, known := range r.Names() {
-		suffix := "-" + known
-		if before, found := strings.CutSuffix(image, suffix); found {
-			return before, known
+// ParseImageName splits "myproject-claude" into its ImageRef; empty for an unknown tool.
+func (r *Registry) ParseImageName(image string) ImageRef {
+	for _, name := range r.Names() {
+		suffix := "-" + name
+		if namespace, found := strings.CutSuffix(image, suffix); found {
+			return ImageRef{
+				Namespace: namespace,
+				Tool:      name,
+			}
 		}
 	}
-	return "", ""
+	return ImageRef{}
 }

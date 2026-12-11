@@ -62,7 +62,11 @@ func (s *Service) Resolve(req Request, approver agentichome.SettingsApprover) (P
 	namespace := precedence.Namespace(req.NamespaceFlag, rc)
 	targets := make([]Target, len(req.Names))
 	for i, name := range req.Names {
-		image, err := s.tools.ImageName(name, namespace)
+		ref := tool.ImageRef{
+			Namespace: namespace,
+			Tool:      name,
+		}
+		image, err := s.tools.ImageName(ref)
 		if err != nil {
 			return Plan{}, err
 		}
