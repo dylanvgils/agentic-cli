@@ -3,6 +3,7 @@ package clean
 
 import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
+	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
@@ -167,7 +168,7 @@ func (s *Service) cleanGlobalImages() error {
 		return err
 	}
 
-	for _, image := range []string{toolimage.ProxyImage, toolimage.DindImage, toolimage.AquaImage} {
+	for _, image := range []string{sidecars.ProxyImage, sidecars.DindImage, sidecars.AquaImage} {
 		if stepImage(image, inUse[image]) {
 			continue
 		}

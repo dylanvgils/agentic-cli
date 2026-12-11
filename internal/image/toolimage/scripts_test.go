@@ -21,8 +21,6 @@ import (
 
 func Test_renderScript(t *testing.T) {
 	scripts := map[string]any{
-		"aqua-run.sh":           nil,
-		"aqua-update.sh":        defaultAquaUpdateVars(),
 		"dockerd-entrypoint.sh": defaultDockerdEntrypointVars(),
 		"dockerd-init.sh":       nil,
 	}

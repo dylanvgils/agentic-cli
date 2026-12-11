@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
+	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/dind"
@@ -136,7 +136,7 @@ func (h dindHandle) runArgs(rs toolRun) []string {
 
 	// Trailing flags are passed through to dockerd
 	return append(args,
-		toolimage.DindImage,
+		sidecars.DindImage,
 		arg("data-root", dindDataRoot),
 		arg("default-address-pool", h.addressPool),
 	)

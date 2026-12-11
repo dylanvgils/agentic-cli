@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/image/layers"
+	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/buildinfo"
 	"github.com/dylanvgils/agentic-cli/internal/infra/cleanup"
@@ -47,7 +48,7 @@ func (c *Client) BuildTool(tool, image string, opts toolimage.BuildOptions) erro
 // BuildProxyImage generates the egress proxy Dockerfile and builds it: a released version
 // installs the published module, a dev version compiles sourceDir (the agentic module root).
 func (c *Client) BuildProxyImage(image, version, sourceDir string, opts toolimage.BuildOptions) (retErr error) {
-	content := toolimage.GenerateProxyDockerfile(version, opts.Registry)
+	content := sidecars.GenerateProxyDockerfile(version, opts.Registry)
 
 	tmpDir, err := writeTempDockerfile(content)
 	if err != nil {
@@ -67,7 +68,7 @@ func (c *Client) BuildProxyImage(image, version, sourceDir string, opts toolimag
 	}
 
 	dockerfilePath := filepath.Join(tmpDir, "Dockerfile")
-	args := globalImageBuildArgs(dockerfilePath, image, toolimage.ProxyImageSuffix, context, opts)
+	args := globalImageBuildArgs(dockerfilePath, image, sidecars.ProxyImageSuffix, context, opts)
 	if err := c.runProgress(args...); err != nil {
 		return fmt.Errorf("proxy image: %w", err)
 	}
@@ -77,7 +78,7 @@ func (c *Client) BuildProxyImage(image, version, sourceDir string, opts toolimag
 
 // BuildDindImage builds the Docker sidecar image, always pulling the upstream base for security patches.
 func (c *Client) BuildDindImage(image string, opts toolimage.BuildOptions) (retErr error) {
-	content := toolimage.GenerateDindDockerfile(opts.Registry)
+	content := sidecars.GenerateDindDockerfile(opts.Registry)
 	tmpDir, err := writeTempDockerfile(content)
 	if err != nil {
 		return err
@@ -87,7 +88,7 @@ func (c *Client) BuildDindImage(image string, opts toolimage.BuildOptions) (retE
 
 	opts.Pull = true
 	dockerfilePath := filepath.Join(tmpDir, "Dockerfile")
-	args := globalImageBuildArgs(dockerfilePath, image, toolimage.DindImageSuffix, tmpDir, opts)
+	args := globalImageBuildArgs(dockerfilePath, image, sidecars.DindImageSuffix, tmpDir, opts)
 	if err := c.runProgress(args...); err != nil {
 		return fmt.Errorf("docker sidecar image: %w", err)
 	}

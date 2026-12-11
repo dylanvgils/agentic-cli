@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
+	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
 	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/stretchr/testify/assert"
@@ -31,7 +31,7 @@ func TestService_Search(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		assert.Equal(t, SearchResult{
-			Packages: []toolimage.AquaPackage{
+			Packages: []sidecars.AquaPackage{
 				{Name: "helm/helm", Version: "v3.19.0", Description: "Kubernetes package manager"},
 				{Name: "helmfile/helmfile", Version: "v1.1.0"},
 			},
@@ -45,14 +45,14 @@ func TestService_Search(t *testing.T) {
 		name string
 		list string
 		term string
-		want []toolimage.AquaPackage
+		want []sidecars.AquaPackage
 	}{
-		{name: "no match returns nothing", list: list, term: "terraform", want: []toolimage.AquaPackage{}},
+		{name: "no match returns nothing", list: list, term: "terraform", want: []sidecars.AquaPackage{}},
 		{
 			name: "more matches than the detail limit return names only",
 			list: manyPackages(detailLimit + 1),
 			term: "example",
-			want: namesOnly(toolimage.ParseAquaList(manyPackages(detailLimit + 1))),
+			want: namesOnly(sidecars.ParseAquaList(manyPackages(detailLimit + 1))),
 		},
 	} {
 		t.Run(tc.name+" without describing", func(t *testing.T) {

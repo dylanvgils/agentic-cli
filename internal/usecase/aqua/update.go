@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
 )
@@ -84,11 +85,11 @@ func (s *Service) latestVersions(files []FileBumps, registry string) (map[string
 // update returns each of packages' latest version and aqua's warnings.
 func (a aquaSession) update(packages []string) (map[string]string, []string, error) {
 	config := toolimage.AquaConfig(packages)
-	out, err := a.docker.RunAqua(a.token, config, toolimage.AquaUpdate)
+	out, err := a.docker.RunAqua(a.token, config, sidecars.AquaUpdate)
 	if err != nil {
 		return nil, nil, err
 	}
-	updated, log, err := toolimage.ParseAquaUpdate(out)
+	updated, log, err := sidecars.ParseAquaUpdate(out)
 	if err != nil {
 		return nil, nil, err
 	}

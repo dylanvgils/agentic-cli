@@ -1,4 +1,4 @@
-package toolimage
+package sidecars
 
 import (
 	"testing"

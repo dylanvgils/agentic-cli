@@ -6,6 +6,7 @@ import (
 	"io"
 	"slices"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
@@ -325,11 +326,11 @@ func (f *Fake) Capabilities() sandbox.Capabilities {
 func (f *Fake) RunAqua(token redact.String, config string, command ...string) (string, error) {
 	f.AquaTokens = append(f.AquaTokens, token)
 	switch {
-	case slices.Equal(command, []string{toolimage.AquaUpdate}):
+	case slices.Equal(command, []string{sidecars.AquaUpdate}):
 		return callOrZero(f.AquaUpdateFn, config)
-	case slices.Equal(command, []string{toolimage.AquaRun, "list"}):
+	case slices.Equal(command, []string{sidecars.AquaRun, "list"}):
 		return callOrZero(f.AquaListFn, config)
-	case len(command) > 3 && slices.Equal(command[:3], []string{toolimage.AquaRun, "generate", "--detail"}):
+	case len(command) > 3 && slices.Equal(command[:3], []string{sidecars.AquaRun, "generate", "--detail"}):
 		if f.AquaDescribeFn == nil {
 			return "", nil
 		}

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
 	"github.com/stretchr/testify/assert"
@@ -27,7 +28,7 @@ func TestBuildAquaImage(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		assert.Contains(t, args, "--tag="+toolimage.AquaImage)
+		assert.Contains(t, args, "--tag="+sidecars.AquaImage)
 		assert.Contains(t, args, "--label="+labelTool+"=aqua")
 	})
 
@@ -73,11 +74,11 @@ func TestClient_RunAqua(t *testing.T) {
 			calls := stubDockerRunWithStdinCapture(t, client, tc.runErr)
 
 			// Act
-			_, err := client.RunAqua(tc.token, "config", toolimage.AquaRun, "generate", "--detail", "cli/cli")
+			_, err := client.RunAqua(tc.token, "config", sidecars.AquaRun, "generate", "--detail", "cli/cli")
 
 			// Assert
 			call := calls()[0]
-			assert.Equal(t, []string{toolimage.AquaRun, "generate", "--detail", "cli/cli"}, call.args[len(call.args)-4:])
+			assert.Equal(t, []string{sidecars.AquaRun, "generate", "--detail", "cli/cli"}, call.args[len(call.args)-4:])
 			assert.Equal(t, tc.wantInput, string(call.input))
 			assert.NotContains(t, strings.Join(call.args, " "), "test-secret")
 			assert.NotContains(t, strings.Join(call.args, " "), "--env")
@@ -95,7 +96,7 @@ func TestClient_RunAqua(t *testing.T) {
 		calls := stubDockerRunWithStdinCapture(t, client, nil)
 
 		// Act
-		_, err := client.RunAqua("test-secret\nextra", "config", toolimage.AquaRun, "list")
+		_, err := client.RunAqua("test-secret\nextra", "config", sidecars.AquaRun, "list")
 
 		// Assert
 		require.EqualError(t, err, "aqua: the GitHub token must be a single line")
@@ -105,12 +106,12 @@ func TestClient_RunAqua(t *testing.T) {
 
 func Test_aquaRunArgs(t *testing.T) {
 	// Act
-	args := aquaRunArgs(testUser, toolimage.AquaRun, "list")
+	args := aquaRunArgs(testUser, sidecars.AquaRun, "list")
 
 	// Assert
 	hardened := hardenedRunArgs(testUser)
 	assert.Equal(t, hardened, args[:len(hardened)])
 	assert.Contains(t, args, "--interactive")
-	assert.Contains(t, args, "--tmpfs="+toolimage.AquaWorkDir+":mode=1777")
-	assert.Equal(t, []string{toolimage.AquaImage, toolimage.AquaRun, "list"}, args[len(args)-3:])
+	assert.Contains(t, args, "--tmpfs="+sidecars.AquaWorkDir+":mode=1777")
+	assert.Equal(t, []string{sidecars.AquaImage, sidecars.AquaRun, "list"}, args[len(args)-3:])
 }

@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
+	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
 	"github.com/dylanvgils/agentic-cli/internal/network/certs"
 	"github.com/dylanvgils/agentic-cli/internal/network/proxy"
 	"github.com/dylanvgils/agentic-cli/test/integration/platform"
@@ -97,7 +97,7 @@ func (e *serviceEnv) curl(url string, args ...string) string {
 		"--noproxy",
 		"",
 		"-x",
-		"http://" + proxyAlias + ":" + toolimage.ProxyPort,
+		"http://" + proxyAlias + ":" + sidecars.ProxyPort,
 		"-w",
 		"\nstatus=%{http_code}",
 	}
@@ -108,7 +108,7 @@ func (e *serviceEnv) curl(url string, args ...string) string {
 // connect prints the proxy's CONNECT status for host:443 as connect=<code>.
 func (e *serviceEnv) connect(host string) string {
 	e.t.Helper()
-	return e.shell("curl -s -o /dev/null -m 10 --noproxy '' -x http://" + proxyAlias + ":" + toolimage.ProxyPort +
+	return e.shell("curl -s -o /dev/null -m 10 --noproxy '' -x http://" + proxyAlias + ":" + sidecars.ProxyPort +
 		" -w 'connect=%{http_connect}' https://" + host + "/; true")
 }
 
@@ -201,7 +201,7 @@ func (r *proxyRun) start() *proxyRun {
 	r.create()
 	require.Eventually(r.t, func() bool {
 		return platform.DockerOK("run", "--rm", "--network", r.env.network, "--entrypoint", "", platform.ToolImage,
-			"nc", "-z", proxyAlias, toolimage.ProxyPort)
+			"nc", "-z", proxyAlias, sidecars.ProxyPort)
 	}, 30*time.Second, 500*time.Millisecond, "proxy never started listening")
 	return r
 }
@@ -217,7 +217,7 @@ func (r *proxyRun) create() *proxyRun {
 	require.NoError(r.t, err)
 
 	c := platform.FakeContainer(r.t).
-		FromImage(toolimage.ProxyImage).
+		FromImage(sidecars.ProxyImage).
 		OnNetwork(r.env.network).
 		WithAlias(proxyAlias).
 		Hardened().
@@ -229,7 +229,7 @@ func (r *proxyRun) create() *proxyRun {
 		WithMount(r.logPath, logFile).
 		WithMount(r.env.upstreamCA, upstreamCA+":ro")
 	if !r.noAddr {
-		c.WithEnv(proxy.EnvAddr, ":"+toolimage.ProxyPort)
+		c.WithEnv(proxy.EnvAddr, ":"+sidecars.ProxyPort)
 	}
 	if r.token != "" {
 		c.WithEnv(proxy.EnvAuthToken, r.token)
@@ -301,7 +301,7 @@ func (r *proxyRun) credentialFileExists(name string) bool {
 
 // serverNameScript opens a TLS tunnel to host:443 whose ClientHello names serverName.
 func serverNameScript(host, serverName string) string {
-	return "echo | timeout 5 openssl s_client -proxy " + proxyAlias + ":" + toolimage.ProxyPort +
+	return "echo | timeout 5 openssl s_client -proxy " + proxyAlias + ":" + sidecars.ProxyPort +
 		" -connect " + host + ":443 -servername " + serverName + " 2>&1; echo exit=$?"
 }
 

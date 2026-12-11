@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
+	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
 	"github.com/dylanvgils/agentic-cli/internal/network/proxy"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
@@ -129,7 +129,7 @@ func (h proxyHandle) publishedProxy(port string) PublishedProxy {
 
 // publishedPort returns the host port Docker published the started proxy on.
 func (h proxyHandle) publishedPort() (string, error) {
-	out, err := h.client.run("port", h.container, toolimage.ProxyPort+"/tcp")
+	out, err := h.client.run("port", h.container, sidecars.ProxyPort+"/tcp")
 	if err != nil {
 		return "", fmt.Errorf("read the proxy's published port: %w", err)
 	}
