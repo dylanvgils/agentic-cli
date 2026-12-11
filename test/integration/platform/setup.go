@@ -289,7 +289,7 @@ func imageSteps(set ImageSet) []step {
 	images := [][2]string{{Namespace, Tool}}
 	if set == AllImages {
 		images = append(images, [2]string{LayersNamespace, Tool})
-		for _, name := range tools.Names() {
+		for _, name := range tools.Registry().Names() {
 			if name != Tool {
 				images = append(images, [2]string{Namespace, name})
 			}
@@ -501,7 +501,7 @@ func microsandboxAvailable() (bool, error) {
 
 // removeTestImages removes the test namespaces' images and their msb copies.
 func removeTestImages() error {
-	for _, name := range tools.Names() {
+	for _, name := range tools.Registry().Names() {
 		if err := runAgentic("clean", name, "--namespace", Namespace); err != nil {
 			return err
 		}
