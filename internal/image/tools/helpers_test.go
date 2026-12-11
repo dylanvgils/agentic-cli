@@ -10,6 +10,7 @@ import (
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
 	"github.com/dylanvgils/agentic-cli/internal/image/marketplace"
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -56,14 +57,11 @@ func renderStage(stage df.Stage) string {
 	return df.File{Stages: []df.Stage{stage}}.Render()
 }
 
-// stubLatestVersion replaces tool's Build.LatestVersion fetcher for the duration of the test.
-func stubLatestVersion(t *testing.T, tool string, fn func(*http.Client) (string, error)) {
-	t.Helper()
-	orig := Configs[tool]
-	cfg := orig
-	cfg.Build.LatestVersion = fn
-	Configs[tool] = cfg
-	t.Cleanup(func() { Configs[tool] = orig })
+// fetchingRegistry returns a registry of claude, fetching its latest version with fetch.
+func fetchingRegistry(fetch func(*http.Client) (string, error)) *tool.Registry {
+	cfg, _ := registry.Get(toolClaude)
+	cfg.Build.LatestVersion = fetch
+	return tool.NewRegistry(cfg)
 }
 
 func Test_marketplaceMount(t *testing.T) {

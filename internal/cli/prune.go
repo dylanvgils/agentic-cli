@@ -31,5 +31,6 @@ func runPrune(cmd *cobra.Command, _ []string) error {
 	}
 
 	logging.Info("pruning unused resources")
-	return clean.New(toolHome, dockerClient).Prune(logs, confirmCache)
+	svc := clean.New(toolHome, dockerClient, toolRegistry)
+	return svc.Prune(logs, confirmCache)
 }

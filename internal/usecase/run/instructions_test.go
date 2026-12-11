@@ -7,7 +7,6 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox/microsandboxtest"
@@ -183,7 +182,7 @@ func Test_Service_buildInstructions(t *testing.T) {
 			svc := newTestService(tc.docker, m)
 			req := Request{
 				Target: target,
-				Tool:   tools.Configs[tc.tool],
+				Tool:   toolConfig(tc.tool),
 				Flags:  tc.flags,
 			}
 			c, err := resolveWith(t, svc, req, &agenticrc.Config{Run: tc.rc})
@@ -246,7 +245,8 @@ func Test_saveSnapshot(t *testing.T) {
 		// Arrange
 		stubRunTempDir(t)
 		run := sandbox.RunRef{ID: testRunID, Tool: "claude", ToolHome: t.TempDir()}
-		require.NoError(t, tools.Configs["claude"].Runtime.Setup(run.ToolHome))
+		claude := toolConfig("claude")
+		require.NoError(t, claude.Runtime.Setup(run.ToolHome))
 		c := newTestRunConfig(t)
 		c.Homes.Tool = run.ToolHome
 		mountSpec, err := newTestService(&dockertest.Fake{}, nil).prepareInstructions(c, run.ID, "generated block")
@@ -254,13 +254,15 @@ func Test_saveSnapshot(t *testing.T) {
 		snapshot := parseMounts(t, "", mountSpec)[0].Source
 		require.NoError(t, appendFile(snapshot, "\nuser note\n"))
 
+		svc := newTestService(&dockertest.Fake{}, nil)
+
 		// Act
-		err = saveSnapshot(run)
+		err = svc.saveSnapshot(run)
 
 		// Assert
 		require.NoError(t, err)
 		assert.NoFileExists(t, snapshot)
-		got, err := os.ReadFile(tools.Configs["claude"].Runtime.InstructionsHostPath(run.ToolHome))
+		got, err := os.ReadFile(claude.Runtime.InstructionsHostPath(run.ToolHome))
 		require.NoError(t, err)
 		assert.Equal(t, "user note\n", string(got))
 	})
@@ -282,9 +284,10 @@ func Test_saveSnapshot(t *testing.T) {
 			// Arrange
 			stubRunTempDir(t)
 			run := sandbox.RunRef{ID: testRunID, Tool: tc.tool, ToolHome: t.TempDir()}
+			svc := newTestService(&dockertest.Fake{}, nil)
 
 			// Act
-			err := saveSnapshot(run)
+			err := svc.saveSnapshot(run)
 
 			// Assert
 			require.NoError(t, err)

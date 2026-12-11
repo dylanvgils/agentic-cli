@@ -11,6 +11,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
@@ -24,6 +25,7 @@ const autoPullInterval = 24 * time.Hour
 type Service struct {
 	docker   Docker
 	upstream Upstream
+	tools    *tool.Registry
 	home     string // agentic data dir, for the custom installs store
 }
 
@@ -60,10 +62,14 @@ type Request struct {
 	Project      agenticrc.Project
 }
 
-// New returns a Service that talks to Docker through d, looks up the latest tool versions through u and keeps custom
-// installs under home.
-func New(d Docker, u Upstream, home string) *Service {
-	return &Service{docker: d, upstream: u, home: home}
+// New returns a Service updating registry's tools, keeping custom installs under home.
+func New(d Docker, u Upstream, registry *tool.Registry, home string) *Service {
+	return &Service{
+		docker:   d,
+		upstream: u,
+		tools:    registry,
+		home:     home,
+	}
 }
 
 // Resolve returns the plan for req's scope once approver approved changed build settings.
@@ -167,7 +173,7 @@ func (s *Service) resolveAll(filterTool string, opts tools.BuildOptions, pullExp
 
 	var targets []Target
 	for _, info := range images {
-		if _, ok := tools.Configs[info.Tool]; !ok {
+		if _, ok := s.tools.Get(info.Tool); !ok {
 			continue
 		}
 		recovered := recoverOpts(s.home, info, opts)
@@ -179,7 +185,7 @@ func (s *Service) resolveAll(filterTool string, opts tools.BuildOptions, pullExp
 
 // resolveTool returns name's target in namespace, recovering its build options when the image is built.
 func (s *Service) resolveTool(name, namespace string, opts tools.BuildOptions, pullExplicit bool) (Target, error) {
-	image, err := tools.ImageName(name, namespace)
+	image, err := s.tools.ImageName(namespace, name)
 	if err != nil {
 		return Target{}, err
 	}

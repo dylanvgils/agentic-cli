@@ -40,7 +40,7 @@ type builds struct {
 // newTestService returns a Service over d and u with a temp data dir.
 func newTestService(t *testing.T, d Docker, u Upstream) *Service {
 	t.Helper()
-	return New(d, u, t.TempDir())
+	return New(d, u, tools.Registry(), t.TempDir())
 }
 
 // stubBuilds makes d's BuildTool record each build and return err.

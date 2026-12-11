@@ -64,7 +64,7 @@ func Test_runBuild(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		assert.Equal(t, tools.Names(), built)
+		assert.Equal(t, toolRegistry.Names(), built)
 	})
 
 	t.Run("dry run flag prints dockerfile and skips build", func(t *testing.T) {

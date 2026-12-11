@@ -3,12 +3,13 @@ package tools
 import (
 	"time"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
 // Shared constants of the package.
 
-// Tool names: Configs keys, container users and binaries.
+// Tool names: container users and binaries.
 const (
 	toolClaude   = "claude"
 	toolCopilot  = "copilot"
@@ -49,7 +50,7 @@ const (
 // Tool image layout.
 const (
 	// ToolsDirName is the subdirectory under $TOOL_HOME where each tool's persistent state lives.
-	ToolsDirName = "tools"
+	ToolsDirName = tool.ToolsDirName
 
 	// globalImagePrefix starts each global (not namespaced) helper image's name.
 	globalImagePrefix = "agentic-"

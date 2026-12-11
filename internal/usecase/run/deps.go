@@ -5,6 +5,8 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
+	"github.com/dylanvgils/agentic-cli/internal/network/credentials"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -79,4 +81,16 @@ type Watchdog interface {
 type Prompter interface {
 	agentichome.Approver
 	OfferToolUpdate(tool, installed, latest string) bool
+}
+
+// Deps are what a Service runs with.
+type Deps struct {
+	Docker        Docker
+	Microsandbox  Microsandbox
+	Tools         *tool.Registry
+	ToolUpdates   ToolUpdates
+	SidecarImages SidecarImages
+	Watchdog      Watchdog
+	CommandLog    CommandLog
+	Secrets       credentials.Store
 }

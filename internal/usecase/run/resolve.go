@@ -80,7 +80,7 @@ func (s *Service) Resolve(req Request, prompter Prompter) (*Plan, error) {
 		return nil, err
 	}
 	rc := approved.Config()
-	if req.Target.ImageName, err = imageName(req, rc); err != nil {
+	if req.Target.ImageName, err = s.imageName(req, rc); err != nil {
 		return nil, err
 	}
 	if err := requireSameRuntime(choice, req.Flags, rc); err != nil {
@@ -118,7 +118,7 @@ func (s *Service) preflight(req Request) (runtimeChoice, runner, error) {
 	}
 
 	// Existence check only, so a missing image errors before any prompt
-	image, err := imageName(req, rc)
+	image, err := s.imageName(req, rc)
 	if err != nil {
 		return runtimeChoice{}, nil, err
 	}
@@ -157,9 +157,9 @@ func (s *Service) offerToolUpdate(req Request, approved agentichome.Approved, pr
 }
 
 // imageName returns req's tool image in the namespace from --namespace or rc.
-func imageName(req Request, rc *agenticrc.Config) (string, error) {
+func (s *Service) imageName(req Request, rc *agenticrc.Config) (string, error) {
 	namespace := precedence.Namespace(req.Flags.Namespace, rc)
-	return tools.ImageName(req.Target.ToolName, namespace)
+	return s.tools.ImageName(namespace, req.Target.ToolName)
 }
 
 // CheckProjectDir refuses a working dir Docker can't bind-mount; run it before reading the dir's config.

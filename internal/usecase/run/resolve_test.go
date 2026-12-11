@@ -36,9 +36,9 @@ func TestService_Resolve(t *testing.T) {
 		t.Setenv("TMPDIR", t.TempDir())
 		req := newResolveRequest(t)
 		w := &fakeWatchdog{}
-		svc := New(&dockertest.Fake{
-			InspectImageFn: built,
-		}, nil, &fakeToolUpdates{}, &fakeSidecarImages{}, w, &fakeCommandLog{}, nil)
+		d := &dockertest.Fake{InspectImageFn: built}
+		svc := newTestService(d, nil)
+		svc.watchdog = w
 
 		// Act
 		_, err := svc.Resolve(req, &fakePrompter{})
@@ -136,7 +136,7 @@ func TestService_Resolve(t *testing.T) {
 		// Arrange
 		req := newResolveRequest(t)
 		iostreamstest.StubOut(t)
-		tool := tools.Configs["claude"]
+		tool := toolConfig("claude")
 		setUp := false
 		tool.Runtime.Setup = func(string) error {
 			setUp = true
@@ -212,7 +212,7 @@ func TestService_Resolve(t *testing.T) {
 	t.Run("tool setup error is wrapped with the tool name", func(t *testing.T) {
 		// Arrange
 		req := newResolveRequest(t)
-		tool := tools.Configs["claude"]
+		tool := toolConfig("claude")
 		tool.Runtime.Setup = func(string) error { return errors.New("disk full") }
 		req.Tool = tool
 
@@ -448,7 +448,7 @@ func Test_Service_resolveRun(t *testing.T) {
 		}
 		req := Request{
 			Target: target,
-			Tool:   tools.Configs["claude"],
+			Tool:   toolConfig("claude"),
 			Flags:  Flags{Proxy: precedence.ProxyInput{NoProxy: true}},
 		}
 
@@ -463,7 +463,7 @@ func Test_Service_resolveRun(t *testing.T) {
 		// Arrange
 		req := Request{
 			Target: target,
-			Tool:   tools.Configs["claude"],
+			Tool:   toolConfig("claude"),
 			Flags:  Flags{Ports: []string{"http"}},
 		}
 
@@ -481,7 +481,7 @@ func Test_Service_resolveRun(t *testing.T) {
 		}, nil)
 
 		// Act
-		_, err := resolveWith(t, svc, Request{Target: target, Tool: tools.Configs["claude"]}, &agenticrc.Config{})
+		_, err := resolveWith(t, svc, Request{Target: target, Tool: toolConfig("claude")}, &agenticrc.Config{})
 
 		// Assert
 		require.EqualError(t, err, "inspect agentic-claude: docker daemon unreachable")
@@ -491,7 +491,7 @@ func Test_Service_resolveRun(t *testing.T) {
 		// Arrange
 		req := Request{
 			Target: target,
-			Tool:   tools.Configs["claude"],
+			Tool:   toolConfig("claude"),
 			Flags:  Flags{Proxy: precedence.ProxyInput{Integrations: []string{"bogus"}}},
 		}
 
@@ -506,7 +506,7 @@ func Test_Service_resolveRun(t *testing.T) {
 		// Arrange
 		req := Request{
 			Target: target,
-			Tool:   tools.Configs["claude"],
+			Tool:   toolConfig("claude"),
 			Flags:  Flags{Dind: precedence.DindInput{DindFlag: true}},
 		}
 
@@ -526,7 +526,7 @@ func Test_Service_resolveRun(t *testing.T) {
 		}
 
 		// Act
-		c, err := resolveWith(t, newSvc(noDaemonCaps), Request{Target: target, Tool: tools.Configs["claude"]}, rc)
+		c, err := resolveWith(t, newSvc(noDaemonCaps), Request{Target: target, Tool: toolConfig("claude")}, rc)
 
 		// Assert
 		require.NoError(t, err)

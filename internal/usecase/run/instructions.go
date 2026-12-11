@@ -383,8 +383,8 @@ func writeCustomSection(b *strings.Builder, custom string) {
 
 // saveSnapshot saves run's instructions snapshot back to its tool's instructions file; without one, or for an unknown
 // tool, there is nothing to do.
-func saveSnapshot(run sandbox.RunRef) error {
-	toolConfig, ok := tools.Configs[run.Tool]
+func (s *Service) saveSnapshot(run sandbox.RunRef) error {
+	toolConfig, ok := s.tools.Get(run.Tool)
 	if !ok {
 		return nil
 	}

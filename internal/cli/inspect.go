@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"fmt"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
@@ -58,7 +57,7 @@ func runInspect(cmd *cobra.Command, args []string) error {
 	}
 	tool := args[0]
 
-	if _, err := tools.ImageName(tool, namespace); err != nil {
+	if _, err := toolRegistry.ImageName(namespace, tool); err != nil {
 		return err
 	}
 
@@ -95,7 +94,7 @@ func printAllNamespaceDetail(tool string) error {
 
 // printImageDetail prints the detail of tool's image in namespace, under a namespace/tool header.
 func printImageDetail(tool, namespace string) error {
-	image, err := tools.ImageName(tool, namespace)
+	image, err := toolRegistry.ImageName(namespace, tool)
 	if err != nil {
 		return err
 	}

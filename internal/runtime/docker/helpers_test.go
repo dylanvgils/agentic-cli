@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/require"
@@ -97,7 +98,11 @@ func (f *fakeRunner) interactive(args []string) error {
 
 // newTestClient returns a Client backed by a fakeRunner, for the stub helpers below.
 func newTestClient() *Client {
-	return &Client{runner: &fakeRunner{}, timing: defaultTiming()}
+	return &Client{
+		runner: &fakeRunner{},
+		timing: defaultTiming(),
+		tools:  testTools(),
+	}
 }
 
 // fakeOf returns the fakeRunner behind a newTestClient.
@@ -563,3 +568,12 @@ func stubRunTempDir(t *testing.T) {
 
 // otherRunID is a second run's ID.
 const otherRunID sandbox.RunID = "ba9876543210"
+
+// testTools returns a registry of tools with only names.
+func testTools() *tool.Registry {
+	return tool.NewRegistry(
+		tool.Tool{Name: "claude"},
+		tool.Tool{Name: "copilot"},
+		tool.Tool{Name: "opencode"},
+	)
+}

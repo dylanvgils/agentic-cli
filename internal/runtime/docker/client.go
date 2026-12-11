@@ -6,6 +6,7 @@ import (
 	"io"
 	"time"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/infra/cmdlog"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -34,6 +35,8 @@ type Client struct {
 	context string
 	runner  runner
 	timing  timing
+	// tools are the known tools, matched against image names.
+	tools *tool.Registry
 }
 
 // timing holds the Client's waits and grace periods, so tests can shorten them.
@@ -57,17 +60,23 @@ type execRunner struct {
 
 // New returns a Client for the given Docker context (empty = the docker CLI's active context), recording its commands
 // to log.
-func New(context string, log *cmdlog.Log) *Client {
+func New(context string, log *cmdlog.Log, tools *tool.Registry) *Client {
 	return &Client{
 		context: context,
 		runner:  newExecRunner(log),
 		timing:  defaultTiming(),
+		tools:   tools,
 	}
 }
 
 // Context returns the Docker context the client runs against.
 func (c *Client) Context() string {
 	return c.context
+}
+
+// UseContext points the client at another Docker context (empty = the docker CLI's active context).
+func (c *Client) UseContext(context string) {
+	c.context = context
 }
 
 // Capabilities reports what Docker runs offer and how they isolate the tool.

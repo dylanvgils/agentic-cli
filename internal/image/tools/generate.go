@@ -50,7 +50,8 @@ func (o BuildOptions) Overrides() []string {
 
 // ForTool returns the BuildOptions with the tool's required extra layers added to BaseOverride.
 func (o BuildOptions) ForTool(tool string) BuildOptions {
-	required := Configs[tool].Build.Extras
+	cfg, _ := registry.Get(tool)
+	required := cfg.Build.Extras
 	if len(required) == 0 {
 		return o
 	}
@@ -124,7 +125,7 @@ func buildExtraStages(extras []string, versions map[string]string) ([]dockerfile
 
 // resolveToolStage returns tool's Dockerfile stage on prevStage for img with cache-busting instructions prepended right after FROM.
 func resolveToolStage(tool, prevStage string, img ImageInfo) (dockerfile.Stage, error) {
-	cfg, ok := Configs[tool]
+	cfg, ok := registry.Get(tool)
 	if !ok {
 		return dockerfile.Stage{}, fmt.Errorf("unknown tool %q", tool)
 	}
