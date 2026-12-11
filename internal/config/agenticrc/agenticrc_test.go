@@ -34,6 +34,41 @@ func TestConfig_MarketplacesFor(t *testing.T) {
 	})
 }
 
+func TestConfig_ToolAllowed(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		allowed []string
+		want    bool
+	}{
+		{
+			name:    "unset allows every tool",
+			allowed: nil,
+			want:    true,
+		},
+		{
+			name:    "allows a listed tool",
+			allowed: []string{"codex", "claude"},
+			want:    true,
+		},
+		{
+			name:    "refuses an unlisted tool",
+			allowed: []string{"codex"},
+			want:    false,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			rc := &Config{Run: Run{AllowedTools: tc.allowed}}
+
+			// Act
+			result := rc.ToolAllowed("claude")
+
+			// Assert
+			assert.Equal(t, tc.want, result)
+		})
+	}
+}
+
 func TestConfig_WithCredentialsFor(t *testing.T) {
 	presets := []string{"anthropic"}
 

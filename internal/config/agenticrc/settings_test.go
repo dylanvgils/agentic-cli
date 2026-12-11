@@ -19,6 +19,7 @@ func TestConfig_GuardedSettings(t *testing.T) {
 		rc.Run.Mounts = []string{"~/.example:/x:rw"}
 		rc.Run.Runtime = "microsandbox"
 		rc.Run.Args = map[string][]string{"copilot": {"--example"}}
+		rc.Run.AllowedTools = []string{"claude"}
 		rc.Run.Proxy.Enabled = &disabled
 		rc.Run.Proxy.Backend = BackendAgentic
 		rc.Run.Proxy.Credentials = []Credential{{Preset: "example", Secret: "/example.test/key"}}
@@ -31,6 +32,7 @@ func TestConfig_GuardedSettings(t *testing.T) {
 		assert.Contains(t, compared, GuardedSetting{Key: "run.mounts", Value: []string{"~/.example:/x:rw"}, Phase: PhaseRun})
 		assert.Contains(t, compared, GuardedSetting{Key: "run.runtime", Value: "microsandbox", Phase: PhaseRun})
 		assert.Contains(t, compared, GuardedSetting{Key: "run.args", Value: rc.Run.Args, Phase: PhaseRun})
+		assert.Contains(t, compared, GuardedSetting{Key: "run.allowed_tools", Value: []string{"claude"}, Phase: PhaseRun})
 		assert.Contains(t, compared, GuardedSetting{Key: "run.proxy.enabled", Value: &disabled, Phase: PhaseRun})
 		assert.Contains(t, compared, GuardedSetting{Key: "run.proxy.backend", Value: BackendAgentic, Phase: PhaseRun})
 		assert.Contains(t, compared, GuardedSetting{

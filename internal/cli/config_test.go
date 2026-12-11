@@ -37,15 +37,21 @@ func Test_printGlobalConfig(t *testing.T) {
 			want: "Global (" + configFile + ")\n" +
 				"  registry: (not set)\n" +
 				"  docker_context: (not set)\n" +
+				"  allowed_tools: all tools\n" +
 				"  trusted_dirs: (none)  [" + stateFile + "]\n",
 		},
 		{
 			name:  "every setting set",
-			cfg:   &agentichome.Config{Registry: "myregistry.example.com", DockerContext: "prod"},
+			cfg: &agentichome.Config{
+				Registry:      "myregistry.example.com",
+				DockerContext: "prod",
+				AllowedTools:  []string{"claude", "copilot"},
+			},
 			state: &agentichome.State{TrustedDirs: []string{"/home/user/projects", "/home/user/work"}},
 			want: "Global (" + configFile + ")\n" +
 				"  registry: myregistry.example.com\n" +
 				"  docker_context: prod\n" +
+				"  allowed_tools: claude, copilot\n" +
 				"  trusted_dirs:  [" + stateFile + "]\n" +
 				"    - /home/user/projects\n" +
 				"    - /home/user/work\n",
@@ -109,6 +115,7 @@ func Test_printProjectConfig(t *testing.T) {
     env: (none)
     ports: (none)
     args: (none)
+    allowed_tools: all tools  (default)
     runtime: docker  (default)
     check_updates: true  (default)
 
@@ -351,6 +358,38 @@ func Test_listField(t *testing.T) {
 		{value: "a:/a", source: "/home/.agenticrc.toml"},
 		{value: "b:/b", source: "/project/.agenticrc.toml"},
 	}}, f)
+}
+
+func Test_allowedToolsField(t *testing.T) {
+	t.Run("not configured allows all tools", func(t *testing.T) {
+		// Arrange
+		layers := []agenticrc.Layer{{Path: "/project/.agenticrc.toml", Config: &agenticrc.Config{}}}
+
+		// Act
+		f := allowedToolsField(layers, &agenticrc.Config{})
+
+		// Assert
+		assert.Equal(t, field{key: "allowed_tools", entries: []entry{{value: "all tools"}}}, f)
+	})
+
+	t.Run("shows the merged tools with the innermost file setting them", func(t *testing.T) {
+		// Arrange
+		outer := &agenticrc.Config{Run: agenticrc.Run{AllowedTools: []string{"claude", "codex"}}}
+		inner := &agenticrc.Config{Run: agenticrc.Run{AllowedTools: []string{"codex"}}}
+		layers := []agenticrc.Layer{
+			{Path: "/home/.agenticrc.toml", Config: outer},
+			{Path: "/project/.agenticrc.toml", Config: inner},
+			{Path: "/project/sub/.agenticrc.toml", Config: &agenticrc.Config{}},
+		}
+
+		// Act
+		f := allowedToolsField(layers, inner)
+
+		// Assert
+		assert.Equal(t, field{key: "allowed_tools", list: true, entries: []entry{
+			{value: "codex", source: "/project/.agenticrc.toml"},
+		}}, f)
+	})
 }
 
 func Test_writeSection(t *testing.T) {

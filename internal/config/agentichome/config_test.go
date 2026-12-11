@@ -72,6 +72,41 @@ func TestConfigFile(t *testing.T) {
 	assert.Equal(t, filepath.Join("/example.test/agentic", "agentic.json"), path)
 }
 
+func TestConfig_ToolAllowed(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		allowed []string
+		want    bool
+	}{
+		{
+			name:    "not configured allows every tool",
+			allowed: nil,
+			want:    true,
+		},
+		{
+			name:    "allows a listed tool",
+			allowed: []string{"copilot", "claude"},
+			want:    true,
+		},
+		{
+			name:    "refuses an unlisted tool",
+			allowed: []string{"copilot"},
+			want:    false,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			cfg := &Config{AllowedTools: tc.allowed}
+
+			// Act
+			result := cfg.ToolAllowed("claude")
+
+			// Assert
+			assert.Equal(t, tc.want, result)
+		})
+	}
+}
+
 func TestCliConfig_LogRetention(t *testing.T) {
 	for _, tc := range []struct {
 		name string

@@ -2,11 +2,13 @@ package run
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome/agentichometest"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
@@ -95,6 +97,27 @@ func TestService_Resolve(t *testing.T) {
 			},
 			docker:  &dockertest.Fake{InspectImageFn: built},
 			wantErr: "needs env, as the tool must send the placeholder",
+		},
+		{
+			name: "a tool off agentic.json's allowed_tools stops before any prompt",
+			request: func(t *testing.T) Request {
+				req := newResolveRequest(t)
+				path := agentichome.ConfigFile(req.Flags.ToolHome)
+				require.NoError(t, os.WriteFile(path, []byte(`{"allowed_tools": ["copilot"]}`), 0o600))
+				return req
+			},
+			docker:  &dockertest.Fake{InspectImageFn: built},
+			wantErr: "claude is not allowed on this machine",
+		},
+		{
+			name: "a tool off run.allowed_tools stops before any prompt",
+			request: func(t *testing.T) Request {
+				req := newResolveRequest(t)
+				req.Project.Config.Run.AllowedTools = []string{"codex"}
+				return req
+			},
+			docker:  &dockertest.Fake{InspectImageFn: built},
+			wantErr: "claude is not allowed here",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -333,6 +356,112 @@ func Test_Service_offerToolUpdate(t *testing.T) {
 	// Assert
 	require.NoError(t, err)
 	assert.Same(t, approved.Config(), got.RC)
+}
+
+func Test_checkGlobalAllowedTool(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		config  string
+		wantErr string
+	}{
+		{
+			name: "no agentic.json allows every tool",
+		},
+		{
+			name:   "not configured allows every tool",
+			config: `{"registry": "registry.example.test"}`,
+		},
+		{
+			name:   "allows a listed tool",
+			config: `{"allowed_tools": ["claude", "copilot"]}`,
+		},
+		{
+			name:    "refuses an unlisted tool",
+			config:  `{"allowed_tools": ["copilot"]}`,
+			wantErr: "claude is not allowed on this machine: allowed_tools in %s allows only copilot",
+		},
+		{
+			name:    "an unreadable agentic.json runs nothing",
+			config:  `{"allowed_tools": `,
+			wantErr: "read %s: unexpected end of JSON input",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			home := t.TempDir()
+			path := agentichome.ConfigFile(home)
+			if tc.config != "" {
+				require.NoError(t, os.WriteFile(path, []byte(tc.config), 0o600))
+			}
+
+			// Act
+			err := checkGlobalAllowedTool("claude", home)
+
+			// Assert
+			if tc.wantErr != "" {
+				require.EqualError(t, err, fmt.Sprintf(tc.wantErr, path))
+				return
+			}
+			require.NoError(t, err)
+		})
+	}
+}
+
+func Test_checkProjectAllowedTool(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		outer   []string
+		inner   []string
+		merged  []string
+		wantErr string
+	}{
+		{
+			name: "not configured allows every tool",
+		},
+		{
+			name:   "allows a listed tool",
+			outer:  []string{"claude", "codex"},
+			inner:  []string{"claude"},
+			merged: []string{"claude"},
+		},
+		{
+			name:    "names the innermost file that refuses the tool",
+			outer:   []string{"claude", "codex"},
+			inner:   []string{"codex"},
+			merged:  []string{"codex"},
+			wantErr: "claude is not allowed here: run.allowed_tools in /example.test/inner/.agenticrc.toml allows only codex",
+		},
+		{
+			name:    "an outer file refuses the tool for its whole tree",
+			outer:   []string{"codex", "copilot"},
+			merged:  []string{"codex", "copilot"},
+			wantErr: "claude is not allowed here: run.allowed_tools in /example.test/.agenticrc.toml allows only codex, copilot",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			outer := &agenticrc.Config{Run: agenticrc.Run{AllowedTools: tc.outer}}
+			inner := &agenticrc.Config{Run: agenticrc.Run{AllowedTools: tc.inner}}
+			merged := &agenticrc.Config{Run: agenticrc.Run{AllowedTools: tc.merged}}
+			project := agenticrc.Project{
+				Layers: []agenticrc.Layer{
+					{Path: "/example.test/.agenticrc.toml", Config: outer},
+					{Path: "/example.test/inner/.agenticrc.toml", Config: inner},
+				},
+				Config: merged,
+			}
+
+			// Act
+			err := checkProjectAllowedTool("claude", project)
+
+			// Assert
+			if tc.wantErr != "" {
+				require.EqualError(t, err, tc.wantErr)
+				return
+			}
+			require.NoError(t, err)
+		})
+	}
 }
 
 func TestCheckProjectDir(t *testing.T) {

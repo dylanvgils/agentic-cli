@@ -27,11 +27,13 @@ type Run struct {
 	Env    []string `toml:"env,omitempty"`
 	Ports  []string `toml:"ports,omitempty"`
 	// Args are extra args per tool name, passed before the args given on the command line
-	Args         map[string][]string `toml:"args,omitempty"`
-	Runtime      string              `toml:"runtime,omitempty"`
-	Proxy        Proxy               `toml:"proxy,omitempty"`
-	Dind         Dind                `toml:"dind,omitempty"`
-	Instructions Instructions        `toml:"instructions,omitempty"`
+	Args map[string][]string `toml:"args,omitempty"`
+	// AllowedTools limits the tools that may run; layers intersect, empty allows all
+	AllowedTools []string     `toml:"allowed_tools,omitempty"`
+	Runtime      string       `toml:"runtime,omitempty"`
+	Proxy        Proxy        `toml:"proxy,omitempty"`
+	Dind         Dind         `toml:"dind,omitempty"`
+	Instructions Instructions `toml:"instructions,omitempty"`
 	// Tool limits
 	Limits
 	// CheckUpdates is a pointer so an inner config can explicitly disable a check an outer one enabled; nil or true means it runs.
@@ -142,6 +144,11 @@ func InnermostLayer(layers []Layer, set func(*Config) bool) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// ToolAllowed reports whether tool may run.
+func (c *Config) ToolAllowed(tool string) bool {
+	return len(c.Run.AllowedTools) == 0 || slices.Contains(c.Run.AllowedTools, tool)
 }
 
 // MarketplacesFor returns the marketplace entries applicable to tool.

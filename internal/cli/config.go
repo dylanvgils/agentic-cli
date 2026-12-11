@@ -107,6 +107,8 @@ func printGlobalConfig(home string, cfg *agentichome.Config, state *agentichome.
 	fmt.Fprintf(&b, "Global (%s)\n", agentichome.ConfigFile(home))
 	fmt.Fprintf(&b, "  registry: %s\n", cmp.Or(cfg.Registry, "(not set)"))
 	fmt.Fprintf(&b, "  docker_context: %s\n", cmp.Or(cfg.DockerContext, "(not set)"))
+	allowedTools := strings.Join(cfg.AllowedTools, ", ")
+	fmt.Fprintf(&b, "  allowed_tools: %s\n", cmp.Or(allowedTools, "all tools"))
 
 	stateFile := agentichome.StateFile(home)
 	if len(state.TrustedDirs) == 0 {
@@ -190,6 +192,7 @@ func runSection(layers []agenticrc.Layer, rc *agenticrc.Config, limits sandbox.R
 		listField(layers, "env", envKeys),
 		listField(layers, "ports", rcPorts),
 		listField(layers, "args", toolArgs),
+		allowedToolsField(layers, rc),
 		scalarField(layers, "runtime", rcRuntime, string(runtime)),
 		boolField(layers, "check_updates", rcCheckUpdates, checkUpdates),
 	)
@@ -255,6 +258,21 @@ func scalarField(layers []agenticrc.Layer, key string, get func(*agenticrc.Confi
 func boolField(layers []agenticrc.Layer, key string, get func(*agenticrc.Config) *bool, value bool) field {
 	path, _ := agenticrc.InnermostLayer(layers, func(rc *agenticrc.Config) bool { return get(rc) != nil })
 	return field{key: key, entries: []entry{{value: strconv.FormatBool(value), source: path}}}
+}
+
+// allowedToolsField shows the merged tools with the innermost layer setting them.
+func allowedToolsField(layers []agenticrc.Layer, rc *agenticrc.Config) field {
+	sets := func(c *agenticrc.Config) bool { return len(c.Run.AllowedTools) > 0 }
+	path, ok := agenticrc.InnermostLayer(layers, sets)
+	if !ok {
+		return field{key: "allowed_tools", entries: []entry{{value: "all tools"}}}
+	}
+
+	f := field{key: "allowed_tools", list: true}
+	for _, tool := range rc.Run.AllowedTools {
+		f.entries = append(f.entries, entry{value: tool, source: path})
+	}
+	return f
 }
 
 // listField resolves a list key: every layer's values, outermost first.
