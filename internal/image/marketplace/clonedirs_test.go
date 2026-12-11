@@ -24,7 +24,7 @@ func TestCloneDirs(t *testing.T) {
 		baseDir := t.TempDir()
 		require.NoError(t, os.MkdirAll(filepath.Join(baseDir, "zeta-1234"), 0o755))
 		require.NoError(t, os.MkdirAll(filepath.Join(baseDir, "acme-5678"), 0o755))
-		require.NoError(t, os.WriteFile(filepath.Join(baseDir, ".usage.json"), []byte("{}"), 0o644))
+		require.NoError(t, os.WriteFile(filepath.Join(baseDir, registryFileName), []byte("{}"), 0o644))
 
 		// Act
 		names, err := CloneDirs(baseDir)

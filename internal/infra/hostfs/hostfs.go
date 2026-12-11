@@ -2,7 +2,10 @@
 package hostfs
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 )
@@ -83,4 +86,33 @@ func (c Class) ReplaceFile(path string, data []byte) error {
 		return err
 	}
 	return os.Rename(tmp.Name(), path)
+}
+
+// SaveJSON writes v as indented JSON to path through ReplaceFile, creating path's dir if needed.
+func (c Class) SaveJSON(path string, v any) error {
+	data, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		return err
+	}
+	dir := filepath.Dir(path)
+	if err := c.MkdirAll(dir); err != nil {
+		return err
+	}
+	return c.ReplaceFile(path, data)
+}
+
+// LoadJSON reads the JSON file at path into a T, a zero one when the file does not exist.
+func LoadJSON[T any](path string) (T, error) {
+	var v T
+	data, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return v, nil
+	}
+	if err != nil {
+		return v, err
+	}
+	if err := json.Unmarshal(data, &v); err != nil {
+		return v, err
+	}
+	return v, nil
 }

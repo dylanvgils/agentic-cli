@@ -128,6 +128,66 @@ func TestClass_ReplaceFile(t *testing.T) {
 	assert.Len(t, entries, 1)
 }
 
+func TestClass_SaveJSON(t *testing.T) {
+	// Arrange
+	dir := filepath.Join(t.TempDir(), "store")
+	path := filepath.Join(dir, "index.json")
+	value := map[string]string{"name": "example"}
+
+	// Act
+	err := Private.SaveJSON(path, value)
+
+	// Assert
+	require.NoError(t, err)
+	assertMode(t, dir, 0o700)
+	assertMode(t, path, 0o600)
+	content, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"name": "example"}`, string(content))
+}
+
+func TestLoadJSON(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		content string
+		want    map[string]string
+		wantErr bool
+	}{
+		{
+			name: "missing file is zero",
+		},
+		{
+			name:    "valid file is decoded",
+			content: `{"name": "example"}`,
+			want:    map[string]string{"name": "example"},
+		},
+		{
+			name:    "corrupt file fails",
+			content: "{",
+			wantErr: true,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			path := filepath.Join(t.TempDir(), "index.json")
+			if tc.content != "" {
+				require.NoError(t, os.WriteFile(path, []byte(tc.content), 0o600))
+			}
+
+			// Act
+			got, err := LoadJSON[map[string]string](path)
+
+			// Assert
+			if tc.wantErr {
+				require.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, got)
+		})
+	}
+}
+
 // assertMode asserts path's permission bits.
 func assertMode(t *testing.T, path string, want os.FileMode) {
 	t.Helper()

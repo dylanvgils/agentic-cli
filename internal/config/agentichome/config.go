@@ -2,11 +2,10 @@
 package agentichome
 
 import (
-	"encoding/json"
-	"errors"
-	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
 )
 
 // defaultLogRetentionDays is how long log dirs are kept when agentic.json sets no retention.
@@ -21,7 +20,12 @@ type Config struct {
 
 // LoadConfig reads $AGENTIC_HOME/agentic.json, returning an empty Config if the file does not exist.
 func LoadConfig(toolHome string) (*Config, error) {
-	return loadJSON[Config](ConfigFile(toolHome))
+	path := ConfigFile(toolHome)
+	cfg, err := hostfs.LoadJSON[Config](path)
+	if err != nil {
+		return nil, err
+	}
+	return &cfg, nil
 }
 
 // LogRetention returns how long log dirs are kept: log_retention_days, else the default.
@@ -36,21 +40,4 @@ func (c *Config) LogRetention() time.Duration {
 // ConfigFile returns the path of agentic.json, which must never be mounted into a container.
 func ConfigFile(toolHome string) string {
 	return filepath.Join(toolHome, "agentic.json")
-}
-
-// loadJSON reads the JSON file at path into a T, an empty one when the file does not exist.
-func loadJSON[T any](path string) (*T, error) {
-	var v T
-	data, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return &v, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-
-	if err := json.Unmarshal(data, &v); err != nil {
-		return nil, err
-	}
-	return &v, nil
 }

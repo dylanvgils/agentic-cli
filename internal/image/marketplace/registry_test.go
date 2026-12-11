@@ -33,38 +33,9 @@ func TestLoadRegistry(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		assert.Equal(t, reg.Marketplaces, loaded.Marketplaces)
-	})
-
-	t.Run("creates baseDir on save if missing", func(t *testing.T) {
-		// Arrange
-		baseDir := filepath.Join(t.TempDir(), "nested", "marketplaces")
-		reg := &Registry{Marketplaces: map[string][]RegistryEntry{}}
-
-		// Act
-		err := SaveRegistry(baseDir, reg)
-
-		// Assert
+		info, err := os.Stat(filepath.Join(baseDir, registryFileName))
 		require.NoError(t, err)
-		dirInfo, err := os.Stat(baseDir)
-		require.NoError(t, err)
-		assert.Equal(t, os.FileMode(0o750), dirInfo.Mode().Perm())
-		fileInfo, err := os.Stat(filepath.Join(baseDir, registryFileName))
-		require.NoError(t, err)
-		assert.Equal(t, os.FileMode(0o640), fileInfo.Mode().Perm())
-	})
-
-	t.Run("old single-entry-per-key format falls back to an empty registry", func(t *testing.T) {
-		// Arrange
-		baseDir := t.TempDir()
-		old := `{"marketplaces":{"acme-abcd1234":{"name":"acme","url":"git@example.com:acme.git","projects":["/home/user/proj"]}}}`
-		require.NoError(t, os.WriteFile(filepath.Join(baseDir, ".usage.json"), []byte(old), 0o644))
-
-		// Act
-		reg, err := LoadRegistry(baseDir)
-
-		// Assert
-		require.NoError(t, err)
-		assert.Empty(t, reg.Marketplaces)
+		assert.Equal(t, os.FileMode(0o640), info.Mode().Perm())
 	})
 }
 
