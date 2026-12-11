@@ -294,7 +294,7 @@ func TestToolNeedsMarketplaceSync(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			needs := newTestService(&dockertest.Fake{}, nil).ToolNeedsMarketplaceSync(builtinTool(tc.tool), tc.rc, tc.tool)
+			needs := newTestService(&dockertest.Fake{}, nil).ToolNeedsMarketplaceSync(toolConfig(tc.tool), tc.rc, tc.tool)
 
 			// Assert
 			assert.Equal(t, tc.want, needs)
@@ -334,6 +334,7 @@ func Test_Service_syncToolMarketplaces(t *testing.T) {
 		})
 
 		c := marketplaceRun(home, acme)
+		claude := toolConfig("claude")
 
 		// Act
 		mounts, names, err := svc.syncToolMarketplaces(c)
@@ -344,7 +345,7 @@ func Test_Service_syncToolMarketplaces(t *testing.T) {
 		wantDirName := marketplace.CloneDirName("git@example.com:acme.git")
 		assert.Equal(t, filepath.Join(home, "marketplaces", wantDirName), gotDir)
 		assert.Equal(t, []string{
-			builtinTool("claude").Runtime.MarketplaceMount("acme", "git@example.com:acme.git"),
+			claude.Runtime.MarketplaceMount("acme", "git@example.com:acme.git"),
 		}, mounts)
 		assert.Equal(t, []string{"acme"}, names)
 	})
@@ -415,7 +416,7 @@ func Test_toolMarketplaceMounts(t *testing.T) {
 		}
 
 		// Act
-		mounts, names := toolMarketplaceMounts(builtinTool("claude"), results)
+		mounts, names := toolMarketplaceMounts(toolConfig("claude"), results)
 
 		// Assert
 		assert.Len(t, mounts, 1)

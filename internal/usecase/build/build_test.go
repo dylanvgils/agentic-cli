@@ -7,7 +7,6 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome/agentichometest"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
-	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
@@ -27,14 +26,14 @@ func TestService_Resolve(t *testing.T) {
 		}
 
 		// Act
-		plan, err := New(&dockertest.Fake{}, testRegistry(), t.TempDir()).Resolve(req, &agentichometest.Approver{})
+		plan, err := New(&dockertest.Fake{}, tools.Registry(), t.TempDir()).Resolve(req, &agentichometest.Approver{})
 
 		// Assert
 		require.NoError(t, err)
 		assert.Equal(t, Plan{
 			Targets: []Target{
-				{Tool: tool.Tool{Name: "claude"}, Image: "example-claude"},
-				{Tool: tool.Tool{Name: "copilot"}, Image: "example-copilot"},
+				{Name: "claude", Image: "example-claude"},
+				{Name: "copilot", Image: "example-copilot"},
 			},
 			Opts: tools.BuildOptionsFor(flags, rc),
 		}, plan)
@@ -48,7 +47,7 @@ func TestService_Resolve(t *testing.T) {
 		}
 
 		// Act
-		_, err := New(&dockertest.Fake{}, testRegistry(), t.TempDir()).Resolve(req, &agentichometest.Approver{})
+		_, err := New(&dockertest.Fake{}, tools.Registry(), t.TempDir()).Resolve(req, &agentichometest.Approver{})
 
 		// Assert
 		assert.ErrorContains(t, err, "unknown tool")
@@ -63,7 +62,7 @@ func TestService_Resolve(t *testing.T) {
 		}
 
 		// Act
-		_, err := New(&dockertest.Fake{}, testRegistry(), t.TempDir()).Resolve(req, agentichometest.Refusing())
+		_, err := New(&dockertest.Fake{}, tools.Registry(), t.TempDir()).Resolve(req, agentichometest.Refusing())
 
 		// Assert
 		require.EqualError(t, err, "settings not approved")
@@ -78,7 +77,7 @@ func TestService_Resolve(t *testing.T) {
 		}
 
 		// Act
-		_, err := New(&dockertest.Fake{}, testRegistry(), t.TempDir()).Resolve(req, agentichometest.Refusing())
+		_, err := New(&dockertest.Fake{}, tools.Registry(), t.TempDir()).Resolve(req, agentichometest.Refusing())
 
 		// Assert
 		require.EqualError(t, err, "settings not approved", "the unknown tool's image name is never derived")
@@ -86,21 +85,31 @@ func TestService_Resolve(t *testing.T) {
 }
 
 func TestService_DryRun(t *testing.T) {
-	// Arrange
-	d := &dockertest.Fake{}
-	built := stubBuilds(d, nil)
-	errOut := iostreamstest.StubErr(t)
-	out := iostreamstest.StubOut(t)
+	t.Run("prints the labelled dockerfile without building", func(t *testing.T) {
+		// Arrange
+		d := &dockertest.Fake{}
+		built := stubBuilds(d, nil)
+		errOut := iostreamstest.StubErr(t)
+		out := iostreamstest.StubOut(t)
 
-	// Act
-	err := New(d, testRegistry(), t.TempDir()).DryRun(newPlan(tools.BuildOptions{}, "claude"))
+		// Act
+		err := New(d, tools.Registry(), t.TempDir()).DryRun(newPlan(tools.BuildOptions{}, "claude"))
 
-	// Assert
-	require.NoError(t, err)
-	assert.Empty(t, *built)
-	assert.Contains(t, out.String(), "FROM")
-	assert.NotContains(t, out.String(), "AS proxy", "the proxy image builds separately")
-	assert.Equal(t, "agentic: claude Dockerfile:\n\n", errOut.String())
+		// Assert
+		require.NoError(t, err)
+		assert.Empty(t, *built)
+		assert.Contains(t, out.String(), "FROM")
+		assert.NotContains(t, out.String(), "AS proxy", "the proxy image builds separately")
+		assert.Equal(t, "agentic: claude Dockerfile:\n\n", errOut.String())
+	})
+
+	t.Run("unknown tool returns error", func(t *testing.T) {
+		// Act
+		err := New(&dockertest.Fake{}, tools.Registry(), t.TempDir()).DryRun(newPlan(tools.BuildOptions{}, "nonexistent"))
+
+		// Assert
+		assert.ErrorContains(t, err, "unknown tool")
+	})
 }
 
 func TestService_Apply(t *testing.T) {
@@ -114,7 +123,7 @@ func TestService_Apply(t *testing.T) {
 		// Act
 		var err error
 		out := iostreamstest.CaptureErr(t, func() {
-			err = New(d, testRegistry(), home).Apply(newPlan(tools.BuildOptions{}, "claude", "copilot", "opencode"))
+			err = New(d, tools.Registry(), home).Apply(newPlan(tools.BuildOptions{}, "claude", "copilot", "opencode"))
 		})
 
 		// Assert
@@ -135,7 +144,7 @@ func TestService_Apply(t *testing.T) {
 		installs := []agenticrc.CustomInstall{{Name: "helm", Run: []string{"echo helm"}}}
 
 		// Act
-		err := New(&dockertest.Fake{}, testRegistry(), home).Apply(newPlan(tools.BuildOptions{CustomInstalls: installs}, "claude"))
+		err := New(&dockertest.Fake{}, tools.Registry(), home).Apply(newPlan(tools.BuildOptions{CustomInstalls: installs}, "claude"))
 
 		// Assert
 		require.NoError(t, err)
@@ -161,7 +170,7 @@ func TestService_Apply(t *testing.T) {
 	} {
 		t.Run("reports "+tc.name, func(t *testing.T) {
 			// Arrange
-			svc := New(&dockertest.Fake{}, testRegistry(), t.TempDir())
+			svc := New(&dockertest.Fake{}, tools.Registry(), t.TempDir())
 			plan := newPlan(tc.opts, "claude")
 
 			// Act
@@ -183,7 +192,7 @@ func TestService_Apply(t *testing.T) {
 		built := stubBuilds(d, errors.New("build failed"))
 
 		// Act
-		err := New(d, testRegistry(), home).Apply(newPlan(tools.BuildOptions{}, "claude", "copilot", "opencode"))
+		err := New(d, tools.Registry(), home).Apply(newPlan(tools.BuildOptions{}, "claude", "copilot", "opencode"))
 
 		// Assert
 		require.ErrorContains(t, err, "build failed")
@@ -200,7 +209,7 @@ func TestService_Apply(t *testing.T) {
 		d := &dockertest.Fake{PruneImagesFn: func() (string, error) { return "", errors.New("prune failed") }}
 
 		// Act
-		err := New(d, testRegistry(), t.TempDir()).Apply(newPlan(tools.BuildOptions{}, "claude"))
+		err := New(d, tools.Registry(), t.TempDir()).Apply(newPlan(tools.BuildOptions{}, "claude"))
 
 		// Assert
 		require.NoError(t, err)

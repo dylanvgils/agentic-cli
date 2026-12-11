@@ -2,7 +2,6 @@ package cli
 
 import (
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
-	"github.com/dylanvgils/agentic-cli/internal/image/tools/builtin"
 	"github.com/dylanvgils/agentic-cli/internal/infra/cmdlog"
 	"github.com/dylanvgils/agentic-cli/internal/infra/github"
 	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore"
@@ -26,9 +25,9 @@ var (
 	commandLog = cmdlog.New()
 
 	// toolRegistry is the tools agentic builds and runs.
-	toolRegistry = builtin.Registry()
+	toolRegistry = tools.Registry()
 
-	// dockerClient is the Docker client every command uses; persistentPreRunE rebuilds it for the resolved context.
+	// dockerClient is the Docker client every command uses; persistentPreRunE points it at the resolved context.
 	dockerClient dockerAPI = docker.New("", commandLog, toolRegistry)
 
 	// msbClient runs tools for `agentic run --runtime microsandbox` and manages their images and volumes.
@@ -44,7 +43,10 @@ var (
 	githubTransport = githubToken.Transport()
 
 	// upstreamClient looks up the tools' latest released versions for `agentic update`.
-	upstreamClient update.Upstream = tools.Upstream{Transport: githubTransport}
+	upstreamClient update.Upstream = tools.Upstream{
+		Transport: githubTransport,
+		Tools:     toolRegistry,
+	}
 
 	// releasesClient fetches and installs agentic's own releases for `agentic upgrade` and the upgrade check.
 	releasesClient upgradecheck.Releases = selfupdate.Releases{Transport: githubTransport}
@@ -68,6 +70,7 @@ type dockerAPI interface {
 	volumes.Docker
 
 	Context() string
+	UseContext(context string)
 	CurrentContext() (string, error)
 	CheckDaemon() error
 	CreateVolume(name string) error

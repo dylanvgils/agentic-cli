@@ -7,7 +7,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
-	"github.com/dylanvgils/agentic-cli/internal/image/tool"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
@@ -37,7 +37,7 @@ func TestService_Offer(t *testing.T) {
 			// Act
 			err := newTestService(t, &dockertest.Fake{
 				InspectImageFn: built,
-			}, upstream).Offer(tool.Tool{Name: "claude"}, "agentic-claude", project, &fakePrompter{})
+			}, upstream).Offer("claude", "agentic-claude", project, &fakePrompter{})
 
 			// Assert
 			require.NoError(t, err)
@@ -58,7 +58,7 @@ func TestService_Offer(t *testing.T) {
 				latest: "1.3.0",
 				newer:  true,
 				ok:     true,
-			}).Offer(tool.Tool{Name: "claude"}, "agentic-claude", emptyProject(), prompter)
+			}).Offer("claude", "agentic-claude", emptyProject(), prompter)
 		})
 
 		// Assert
@@ -79,7 +79,7 @@ func TestService_Offer(t *testing.T) {
 				latest: "1.3.0",
 				newer:  true,
 				ok:     true,
-			}).Offer(tool.Tool{Name: "claude"}, "agentic-claude", emptyProject(), &fakePrompter{
+			}).Offer("claude", "agentic-claude", emptyProject(), &fakePrompter{
 				accept: true,
 			})
 		})
@@ -98,7 +98,7 @@ func TestService_Offer(t *testing.T) {
 			latest: "1.3.0",
 			newer:  true,
 			ok:     true,
-		}).Offer(tool.Tool{Name: "claude"}, "agentic-claude", emptyProject(), &fakePrompter{})
+		}).Offer("claude", "agentic-claude", emptyProject(), &fakePrompter{})
 
 		// Assert
 		require.NoError(t, err)
@@ -157,7 +157,7 @@ func Test_Service_fetchIfDue(t *testing.T) {
 			before := time.Now()
 
 			// Act
-			_, _, ok := New(&dockertest.Fake{InspectImageFn: tc.inspect}, upstream, testRegistry(), home).fetchIfDue(tool.Tool{Name: "claude"}, "agentic-claude")
+			_, _, ok := New(&dockertest.Fake{InspectImageFn: tc.inspect}, upstream, tools.Registry(), home).fetchIfDue("claude", "agentic-claude")
 
 			// Assert
 			assert.False(t, ok)
@@ -180,7 +180,7 @@ func Test_Service_fetchIfDue(t *testing.T) {
 			latest: "1.3.0",
 			newer:  true,
 			ok:     true,
-		}, testRegistry(), home).fetchIfDue(tool.Tool{Name: "claude"}, "agentic-claude")
+		}, tools.Registry(), home).fetchIfDue("claude", "agentic-claude")
 
 		// Assert
 		require.True(t, ok)

@@ -1,6 +1,7 @@
 package tools
 
 import (
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -8,6 +9,7 @@ import (
 	"testing"
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
+	"github.com/dylanvgils/agentic-cli/internal/image/marketplace"
 	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -51,22 +53,35 @@ func Test_aptInstallRun_rendersUpdateInstallCleanup(t *testing.T) {
 	assert.Contains(t, result, "rm -rf /var/lib/apt/lists/*")
 }
 
+// builtinTool returns the built-in tool named name.
+func builtinTool(t *testing.T, name string) tool.Tool {
+	t.Helper()
+	found, ok := registry.Get(name)
+	require.True(t, ok, "unknown tool %s", name)
+	return found
+}
+
 func renderStage(stage df.Stage) string {
 	return df.File{Stages: []df.Stage{stage}}.Render()
 }
 
-// testTool returns a tool named name with a minimal install and version check.
-func testTool(name string) tool.Tool {
-	return tool.Tool{
-		Name: name,
-		Build: tool.Build{
-			Install: tool.Install{
-				URL:      "https://example.test/install.sh",
-				Checksum: "test-checksum",
-			},
-			VersionCommand: name + " --version",
-		},
-	}
+// fetchingRegistry returns a registry of claude, fetching its latest version with fetch.
+func fetchingRegistry(fetch func(*http.Client) (string, error)) *tool.Registry {
+	cfg, _ := registry.Get(toolClaude)
+	cfg.Build.LatestVersion = fetch
+	return tool.NewRegistry(cfg)
+}
+
+func Test_marketplaceMount(t *testing.T) {
+	// Arrange
+	url := "git@example.com:acme/marketplace.git"
+	dirName := marketplace.CloneDirName(url)
+
+	// Act
+	spec := marketplaceMount("acme", url)
+
+	// Assert
+	assert.Equal(t, "$TOOL_HOME/marketplaces/"+dirName+":$CONTAINER_HOME/marketplaces/acme:ro", spec)
 }
 
 // heredocBody returns the file h writes, without the COPY line and the EOF marker.

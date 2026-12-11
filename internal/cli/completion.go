@@ -22,7 +22,7 @@ var builtToolNamesFunc = func(cmd *cobra.Command, args []string, _ string) ([]st
 
 	var names []string
 	for _, name := range toolRegistry.Names() {
-		imageName, _ := toolRegistry.ImageName(name, namespace)
+		imageName, _ := toolRegistry.ImageName(namespace, name)
 		if info, err := dockerClient.InspectImage(imageName); err == nil && info != nil {
 			names = append(names, name)
 		}

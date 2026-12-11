@@ -182,7 +182,7 @@ func Test_Service_buildInstructions(t *testing.T) {
 			svc := newTestService(tc.docker, m)
 			req := Request{
 				Target: target,
-				Tool:   builtinTool(tc.tool),
+				Tool:   toolConfig(tc.tool),
 				Flags:  tc.flags,
 			}
 			c, err := resolveWith(t, svc, req, &agenticrc.Config{Run: tc.rc})
@@ -245,7 +245,8 @@ func Test_saveSnapshot(t *testing.T) {
 		// Arrange
 		stubRunTempDir(t)
 		run := sandbox.RunRef{ID: testRunID, Tool: "claude", ToolHome: t.TempDir()}
-		require.NoError(t, builtinTool("claude").Runtime.Setup(run.ToolHome))
+		claude := toolConfig("claude")
+		require.NoError(t, claude.Runtime.Setup(run.ToolHome))
 		c := newTestRunConfig(t)
 		c.Homes.Tool = run.ToolHome
 		mountSpec, err := newTestService(&dockertest.Fake{}, nil).prepareInstructions(c, run.ID, "generated block")
@@ -253,13 +254,15 @@ func Test_saveSnapshot(t *testing.T) {
 		snapshot := parseMounts(t, "", mountSpec)[0].Source
 		require.NoError(t, appendFile(snapshot, "\nuser note\n"))
 
+		svc := newTestService(&dockertest.Fake{}, nil)
+
 		// Act
-		err = newTestService(&dockertest.Fake{}, nil).saveSnapshot(run)
+		err = svc.saveSnapshot(run)
 
 		// Assert
 		require.NoError(t, err)
 		assert.NoFileExists(t, snapshot)
-		got, err := os.ReadFile(builtinTool("claude").Runtime.InstructionsHostPath(run.ToolHome))
+		got, err := os.ReadFile(claude.Runtime.InstructionsHostPath(run.ToolHome))
 		require.NoError(t, err)
 		assert.Equal(t, "user note\n", string(got))
 	})
@@ -281,7 +284,6 @@ func Test_saveSnapshot(t *testing.T) {
 			// Arrange
 			stubRunTempDir(t)
 			run := sandbox.RunRef{ID: testRunID, Tool: tc.tool, ToolHome: t.TempDir()}
-
 			svc := newTestService(&dockertest.Fake{}, nil)
 
 			// Act

@@ -166,4 +166,4 @@ func nodeStage(prevStage, ver string) df.Stage {
 }
 ```
 
-A tool doesn't build its own stage: its `tool.Build` spec (`internal/image/tool`, filled in by `internal/image/tools/<name>`) lists its install script, packages, env and home dirs, and `buildToolStage` (`internal/image/tools/stage.go`) renders the stage every tool shares from it. `internal/image/tools/generate.go` chains the stages (base, extras, tool) and renders the `File`.
+A tool doesn't build its own stage: its `BuildConfig` (`internal/image/tools/tools.go`) lists its install script, packages, env and home dirs, and `buildToolStage` (`stage.go`) renders the stage every tool shares from it. `internal/image/tools/generate.go` chains the stages (base, extras, tool) and renders the `File`.

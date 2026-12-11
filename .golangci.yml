@@ -139,24 +139,6 @@ linters:
               desc: image sits below usecase
             - pkg: github.com/dylanvgils/agentic-cli/internal/cli
               desc: image sits below cli
-        # ---- Tools ----
-        # A tool is a spec value: it imports image/tool, never the base or another tool
-        image-tool-packages:
-          files:
-            - "**/internal/image/tools/*/*.go"
-            - "!**/internal/image/tools/builtin/**"
-            - "!$test"
-          deny:
-            - pkg: github.com/dylanvgils/agentic-cli/internal/image/tools
-              desc: a tool only fills in the image/tool spec
-        # The base renders any tool it is given; only builtin lists them
-        image-tools-base:
-          files:
-            - "**/internal/image/tools/*.go"
-            - "!$test"
-          deny:
-            - pkg: github.com/dylanvgils/agentic-cli/internal/image/tools/
-              desc: the base gets tools passed in, it never imports one
         # network and image never import each other
         layer-network:
           files:

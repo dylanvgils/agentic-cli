@@ -2,7 +2,7 @@ package cli
 
 import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
-	"github.com/dylanvgils/agentic-cli/internal/image/tool"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/run"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/sidecar"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/update"
@@ -34,7 +34,7 @@ type parsedArgs struct {
 type invocation struct {
 	parsedArgs
 	project    agenticrc.Project
-	toolConfig tool.Tool
+	toolConfig tools.ToolConfig
 }
 
 // toolUpdates offers a run's due tool update through update.
@@ -49,7 +49,8 @@ func (u toolUpdates) Offer(req run.ToolUpdate, prompter run.Prompter) error {
 		Layers: req.Layers,
 		Config: req.RC,
 	}
-	return update.New(u.docker, u.upstream, toolRegistry, req.Home).Offer(req.Tool, req.Image, project, prompter)
+	svc := update.New(u.docker, u.upstream, toolRegistry, req.Home)
+	return svc.Offer(req.Tool, req.Image, project, prompter)
 }
 
 func init() {
@@ -101,21 +102,24 @@ func runTool(cmd *cobra.Command, args []string) error {
 
 // newRunService returns the run usecase wired to the cli's clients; call it at command time, after dockerClient is set up.
 func newRunService() *run.Service {
-	return newRunServiceFor(dockerClient)
-}
-
-// newRunServiceFor returns the run usecase over d and the cli's other clients.
-func newRunServiceFor(d dockerAPI) *run.Service {
-	return run.New(
-		d,
-		msbClient,
-		toolRegistry,
-		toolUpdates{docker: d, upstream: upstreamClient},
-		sidecar.New(d),
-		watchdogs.For(d.Context()),
-		commandLog,
-		secretStore,
-	)
+	updates := toolUpdates{
+		docker:   dockerClient,
+		upstream: upstreamClient,
+	}
+	sidecars := sidecar.New(dockerClient)
+	dockerContext := dockerClient.Context()
+	watchdog := watchdogs.For(dockerContext)
+	deps := run.Deps{
+		Docker:        dockerClient,
+		Microsandbox:  msbClient,
+		Tools:         toolRegistry,
+		ToolUpdates:   updates,
+		SidecarImages: sidecars,
+		Watchdog:      watchdog,
+		CommandLog:    commandLog,
+		Secrets:       secretStore,
+	}
+	return run.New(deps)
 }
 
 // parseInvocation checks the working dir's project and parses the tool, image and tool args from args.
@@ -134,6 +138,7 @@ func parseInvocation(cmd *cobra.Command, args []string) (invocation, error) {
 		return invocation{}, err
 	}
 
+	// parseArgs checked the tool
 	toolConfig, _ := toolRegistry.Get(parsed.toolName)
 	return invocation{
 		parsedArgs: parsed,

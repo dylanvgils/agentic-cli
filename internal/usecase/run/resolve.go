@@ -7,7 +7,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
-	"github.com/dylanvgils/agentic-cli/internal/image/tool"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/network/credentials"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
@@ -17,7 +17,7 @@ import (
 // Request is an `agentic run` call: what to run, in which project, with which flags.
 type Request struct {
 	Target Target
-	Tool   tool.Tool
+	Tool   tools.ToolConfig
 	// Project is loaded once so the credentials the user approves are the ones the run uses
 	Project agenticrc.Project
 	Flags   Flags
@@ -104,6 +104,10 @@ func (s *Service) Resolve(req Request, prompter Prompter) (*Plan, error) {
 // preflight checks what req's runtime, ports, credentials and image allow, before any prompt; it returns the checked
 // runtime choice and its runner.
 func (s *Service) preflight(req Request) (runtimeChoice, runner, error) {
+	if err := checkAllowedTool(req); err != nil {
+		return runtimeChoice{}, nil, err
+	}
+
 	rc := req.Project.Config
 	choice := chooseRuntime(req.Flags, rc)
 	r, err := s.checkRuntime(req, choice)
@@ -128,6 +132,15 @@ func (s *Service) preflight(req Request) (runtimeChoice, runner, error) {
 	return choice, r, nil
 }
 
+// checkAllowedTool refuses a tool agentic.json or the project disallows.
+func checkAllowedTool(req Request) error {
+	tool := req.Target.ToolName
+	if err := agentichome.CheckTool(req.Flags.ToolHome, tool); err != nil {
+		return err
+	}
+	return req.Project.CheckTool(tool)
+}
+
 // checkTool offers a due tool update, unless it's a dry run, and creates the tool's host files.
 func (s *Service) checkTool(req Request, approved agentichome.Approved, prompter Prompter) error {
 	if !req.Flags.DryRun {
@@ -150,7 +163,7 @@ func (s *Service) offerToolUpdate(req Request, approved agentichome.Approved, pr
 		Home:   req.Flags.ToolHome,
 		RC:     approved.Config(),
 		Layers: approved.Layers(),
-		Tool:   req.Tool,
+		Tool:   req.Target.ToolName,
 		Image:  req.Target.ImageName,
 	}
 	return s.toolUpdates.Offer(u, prompter)
@@ -159,7 +172,7 @@ func (s *Service) offerToolUpdate(req Request, approved agentichome.Approved, pr
 // imageName returns req's tool image in the namespace from --namespace or rc.
 func (s *Service) imageName(req Request, rc *agenticrc.Config) (string, error) {
 	namespace := precedence.Namespace(req.Flags.Namespace, rc)
-	return s.registry.ImageName(req.Target.ToolName, namespace)
+	return s.tools.ImageName(namespace, req.Target.ToolName)
 }
 
 // CheckProjectDir refuses a working dir Docker can't bind-mount; run it before reading the dir's config.

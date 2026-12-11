@@ -64,8 +64,11 @@ func TestClient_Capabilities(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			client := newTestClient(&fakeRunner{})
+
 			// Act
-			caps := New(cmdlog.New(), nil).Capabilities(tc.agenticProxy)
+			caps := client.Capabilities(tc.agenticProxy)
 
 			// Assert
 			assert.Equal(t, tc.want, caps)
@@ -77,9 +80,10 @@ func TestClient_Available(t *testing.T) {
 	t.Run("nil when msb is on PATH", func(t *testing.T) {
 		// Arrange
 		stubMsb(t, "true")
+		client := newTestClient(&fakeRunner{})
 
 		// Act
-		err := New(cmdlog.New(), nil).Available()
+		err := client.Available()
 
 		// Assert
 		assert.NoError(t, err)
@@ -88,9 +92,10 @@ func TestClient_Available(t *testing.T) {
 	t.Run("install hint when msb is missing", func(t *testing.T) {
 		// Arrange
 		t.Setenv("PATH", t.TempDir())
+		client := newTestClient(&fakeRunner{})
 
 		// Act
-		err := New(cmdlog.New(), nil).Available()
+		err := client.Available()
 
 		// Assert
 		assert.ErrorIs(t, err, errNotInstalled)

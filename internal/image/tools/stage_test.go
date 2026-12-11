@@ -19,24 +19,19 @@ import (
 
 func Test_buildToolStage(t *testing.T) {
 	// Arrange
-	b := tool.Build{
-		Install: tool.Install{
+	build := BuildConfig{
+		Install: Install{
 			URL:      "https://example.test/install.sh",
 			Checksum: "test-checksum",
 		},
 		AptPackages:    []string{"ripgrep"},
 		HomeDirs:       []string{".example"},
-		Env:            []tool.Env{{Key: "EXAMPLE_NO_UPDATE", Value: "1"}},
+		Env:            []Env{{Key: "EXAMPLE_NO_UPDATE", Value: "1"}},
 		VersionCommand: "example --version",
 	}
 
-	exampleTool := tool.Tool{
-		Name:  "example",
-		Build: b,
-	}
-
 	// Act
-	result := renderStage(buildToolStage(exampleTool, "base", ImageInfo{}))
+	result := renderStage(buildToolStage(tool.Tool{Name: "example", Build: build}, "base", ImageInfo{}))
 
 	// Assert - every step, in order
 	rest := result
@@ -84,7 +79,7 @@ func Test_aptInstructions(t *testing.T) {
 }
 
 func Test_userInstall(t *testing.T) {
-	in := tool.Install{
+	in := Install{
 		URL:      "https://example.test/install.sh",
 		Checksum: "test-checksum",
 	}
@@ -110,15 +105,15 @@ func Test_userInstall(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
-			b := tool.Build{
+			build := BuildConfig{
 				Install:        in,
 				PathDirs:       []string{"/home/example/bin"},
 				VersionCommand: "example --version",
 			}
-			b.Install.AsUser = tc.asUser
+			build.Install.AsUser = tc.asUser
 
 			// Act
-			result := userInstall("example", b)
+			result := userInstall("example", build)
 
 			// Assert
 			assert.Equal(t, tc.want, result)
@@ -140,7 +135,7 @@ func Test_pathInstructions(t *testing.T) {
 
 func Test_envInstructions(t *testing.T) {
 	// Act
-	result := envInstructions("/home/example", []tool.Env{{Key: "EXAMPLE_NO_UPDATE", Value: "1"}})
+	result := envInstructions("/home/example", []Env{{Key: "EXAMPLE_NO_UPDATE", Value: "1"}})
 
 	// Assert - the tool home first
 	want := []df.Instruction{
@@ -152,7 +147,7 @@ func Test_envInstructions(t *testing.T) {
 
 func Test_installInstructions(t *testing.T) {
 	// Arrange
-	in := tool.Install{
+	in := Install{
 		URL:      "https://example.test/install.sh",
 		Checksum: "test-checksum",
 	}
@@ -169,9 +164,9 @@ func Test_installInstructions(t *testing.T) {
 
 func Test_installArgs(t *testing.T) {
 	// Arrange
-	in := tool.Install{
+	in := Install{
 		Checksum:  "test-checksum",
-		BuildArgs: []tool.Env{{Key: "EXAMPLE_MODE", Value: "1"}},
+		BuildArgs: []Env{{Key: "EXAMPLE_MODE", Value: "1"}},
 	}
 
 	// Act
@@ -220,7 +215,7 @@ func Test_installScriptRun(t *testing.T) {
 		src := filepath.Join(t.TempDir(), "install.sh")
 		require.NoError(t, os.WriteFile(src, []byte(script), 0o600))
 		t.Cleanup(func() { _ = os.Remove("/tmp/agentic_unit_test_install.sh") })
-		install := tool.Install{
+		install := Install{
 			URL:   "file://" + src,
 			After: after,
 		}

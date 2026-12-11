@@ -1,0 +1,96 @@
+package tools
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestClaudeEphemeralDirs_returnsExpected(t *testing.T) {
+	// Act
+	dirs := claudeEphemeralDirs()
+
+	// Assert
+	assert.Equal(t, []sandbox.EphemeralDir{{Path: "/tmp", Size: "1g"}}, dirs)
+}
+
+func TestClaudeMounts_returnsExpected(t *testing.T) {
+	// Act
+	mounts := claudeMounts()
+
+	// Assert
+	assert.Equal(t, []string{
+		"$PWD:/workspace",
+		"$TOOL_HOME/tools/claude/data:$CONTAINER_HOME/.claude",
+		"$TOOL_HOME/tools/claude/.claude.json:$CONTAINER_HOME/.claude.json",
+	}, mounts)
+}
+
+func TestSetupClaude(t *testing.T) {
+	t.Run("creates data dir and default JSON", func(t *testing.T) {
+		// Arrange
+		dir := t.TempDir()
+
+		// Act
+		err := setupClaude(dir)
+
+		// Assert
+		require.NoError(t, err)
+		assert.DirExists(t, filepath.Join(dir, ToolsDirName, "claude", "data"))
+		got, err := os.ReadFile(filepath.Join(dir, ToolsDirName, "claude", ".claude.json"))
+		require.NoError(t, err)
+		assert.Equal(t, "{}", string(got))
+	})
+
+	t.Run("does not overwrite existing JSON", func(t *testing.T) {
+		// Arrange
+		dir := t.TempDir()
+		require.NoError(t, os.MkdirAll(filepath.Join(dir, ToolsDirName, "claude"), 0o750))
+		p := filepath.Join(dir, ToolsDirName, "claude", ".claude.json")
+		require.NoError(t, os.WriteFile(p, []byte(`{"existing":true}`), 0o640))
+
+		// Act
+		err := setupClaude(dir)
+
+		// Assert
+		require.NoError(t, err)
+		got, err := os.ReadFile(p)
+		require.NoError(t, err)
+		assert.Equal(t, `{"existing":true}`, string(got))
+	})
+}
+
+func TestClaudeStage(t *testing.T) {
+	stage := buildToolStage(builtinTool(t, toolClaude), "base", ImageInfo{})
+	result := renderStage(stage)
+
+	t.Run("contains entrypoint", func(t *testing.T) {
+		// Assert
+		assert.Contains(t, result, "entrypoint.sh")
+		assert.Contains(t, result, `exec claude`)
+	})
+
+	t.Run("registers only the marketplaces named in AGENTIC_MARKETPLACES before exec", func(t *testing.T) {
+		// Assert
+		assert.Contains(t, result, `$HOME/marketplaces`)
+		assert.Contains(t, result, `AGENTIC_MARKETPLACES`)
+		assert.Contains(t, result, `claude plugin marketplace add "$dir" --scope user`)
+		assert.NotContains(t, result, `for dir in "$marketplaces_dir"/*/`)
+	})
+
+	t.Run("deregisters marketplaces no longer mounted before exec", func(t *testing.T) {
+		// Assert
+		assert.Contains(t, result, `claude plugin marketplace list --json`)
+		assert.Contains(t, result, `claude plugin marketplace remove "$name" --scope user`)
+	})
+
+	t.Run("verifies install script checksum before running it", func(t *testing.T) {
+		// Assert
+		assert.Contains(t, result, "CLAUDE_INSTALL_CHECKSUM="+defaultChecksums.ClaudeInstall)
+		assert.Contains(t, result, "curl -fsSL https://claude.ai/install.sh -o /tmp/claude_install.sh")
+	})
+}

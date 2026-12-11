@@ -13,20 +13,22 @@ const upstreamFetchTimeout = 5 * time.Second
 // versionRe matches the first semver-like token in a version label.
 var versionRe = regexp.MustCompile(`[0-9]+(\.[0-9]+)*`)
 
-// Upstream looks up the tools' latest versions through Transport.
+// Upstream looks up the latest versions of Tools through Transport.
 type Upstream struct {
 	Transport http.RoundTripper
+	Tools     *tool.Registry
 }
 
-// LatestToolVersion fetches t's latest upstream version and compares it against installedLabel; ok is false when the
+// LatestToolVersion fetches tool name's latest upstream version and compares it against installedLabel; ok is false when the
 // result is inconclusive, not a confirmation of being up to date.
-func (u Upstream) LatestToolVersion(t tool.Tool, installedLabel string) (latest string, newer bool, ok bool) {
+func (u Upstream) LatestToolVersion(name, installedLabel string) (latest string, newer bool, ok bool) {
 	current := ParseVersion(installedLabel)
 	if current == "" {
 		return "", false, false
 	}
 
-	fetch := t.Build.LatestVersion
+	cfg, _ := u.Tools.Get(name)
+	fetch := cfg.Build.LatestVersion
 	if fetch == nil {
 		return "", false, false
 	}

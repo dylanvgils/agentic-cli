@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/watch"
 	"github.com/spf13/cobra"
@@ -34,8 +33,8 @@ func runWatch(cmd *cobra.Command, _ []string) error {
 		return err
 	}
 
-	client := docker.New(target.DockerContext, commandLog, toolRegistry)
-	runs := newRunServiceFor(client)
+	dockerClient.UseContext(target.DockerContext)
+	runs := newRunService()
 	svc := watch.New(runs)
 	return svc.Watch(target)
 }

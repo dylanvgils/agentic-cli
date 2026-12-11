@@ -13,9 +13,9 @@ import (
 
 // Service lists the tools running in Docker containers and microsandbox VMs, and their images.
 type Service struct {
-	docker   Docker
-	msb      Microsandbox
-	registry *tool.Registry
+	docker Docker
+	msb    Microsandbox
+	tools  *tool.Registry
 }
 
 // Run is a running tool, in a container or a VM.
@@ -30,12 +30,12 @@ type Run struct {
 	Ports string
 }
 
-// New returns a Service over Docker and microsandbox that lists registry's tools.
+// New returns a Service listing registry's tools on Docker and microsandbox.
 func New(d Docker, msb Microsandbox, registry *tool.Registry) *Service {
 	return &Service{
-		docker:   d,
-		msb:      msb,
-		registry: registry,
+		docker: d,
+		msb:    msb,
+		tools:  registry,
 	}
 }
 
@@ -63,7 +63,7 @@ func (s *Service) Images(namespace string) ([]*docker.ImageInfo, error) {
 
 	return slices.DeleteFunc(images, func(info *docker.ImageInfo) bool {
 		// Sidecar images, such as the proxy, hold no known tool
-		_, ok := s.registry.Get(info.Tool)
+		_, ok := s.tools.Get(info.Tool)
 		return !ok
 	}), nil
 }
