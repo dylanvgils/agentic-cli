@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -30,7 +31,7 @@ func Test_buildToolStage(t *testing.T) {
 	}
 
 	// Act
-	result := renderStage(buildToolStage("example", "base", b, ImageInfo{}))
+	result := renderStage(buildToolStage(tool.Tool{Name: "example", Build: b}, "base", ImageInfo{}))
 
 	// Assert - every step, in order
 	rest := result

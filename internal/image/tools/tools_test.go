@@ -21,7 +21,7 @@ func TestConfigs_stage(t *testing.T) {
 		name := cfg.Name
 		t.Run(name+" builds the tool stage as its own user", func(t *testing.T) {
 			// Act
-			stage := buildToolStage(name, "prev", cfg.Build, ImageInfo{})
+			stage := buildToolStage(cfg, "prev", ImageInfo{})
 
 			// Assert
 			assert.Equal(t, "prev", stage.From.Image)

@@ -8,6 +8,7 @@ import (
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
 	"github.com/dylanvgils/agentic-cli/internal/image/marketplace"
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -19,15 +20,17 @@ type marketplacesVars struct {
 // entrypointHeader starts each tool's entrypoint script.
 var entrypointHeader = df.Block{Lines: []string{"#!/usr/bin/env bash", "set -euo pipefail"}}
 
-// buildToolStage renders tool's stage FROM prevStage.
-func buildToolStage(tool, prevStage string, b BuildConfig, img ImageInfo) df.Stage {
-	home := "/home/" + tool
+// buildToolStage renders t's stage FROM prevStage.
+func buildToolStage(t tool.Tool, prevStage string, img ImageInfo) df.Stage {
+	name := t.Name
+	b := t.Build
+	home := "/home/" + name
 	return df.NewStage(df.From{Image: prevStage, As: toolStage}).
 		Add(pipefailShell).
-		Add(createContainerUser(tool)...).
+		Add(createContainerUser(name)...).
 		Add(aptInstructions(b.AptPackages)...).
-		Add(toolEntrypoint(tool, b.MarketplacesScript, img)).
-		Add(userInstall(tool, b)...).
+		Add(toolEntrypoint(name, b.MarketplacesScript, img)).
+		Add(userInstall(name, b)...).
 		Add(homeDirsInstructions(home, b.HomeDirs)...).
 		Add(envInstructions(home, b.Env)...).
 		Add(df.Workdir{Path: sandbox.WorkspaceContainerPath}).

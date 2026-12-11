@@ -62,7 +62,7 @@ func TestBuildOptions_ForTool(t *testing.T) {
 			opts := BuildOptions{BaseOverride: tc.base}
 
 			// Act
-			result := opts.ForTool(tc.tool)
+			result := opts.ForTool(builtinTool(t, tc.tool))
 
 			// Assert
 			assert.Equal(t, tc.want, result.BaseOverride)
@@ -72,7 +72,7 @@ func TestBuildOptions_ForTool(t *testing.T) {
 
 func TestGenerateDockerfile(t *testing.T) {
 	// Act
-	content, err := GenerateDockerfile("claude", BuildOptions{})
+	content, err := GenerateDockerfile(builtinTool(t, "claude"), BuildOptions{})
 
 	// Assert
 	require.NoError(t, err)
@@ -82,7 +82,7 @@ func TestGenerateDockerfile(t *testing.T) {
 
 func TestGenerateDockerfile_addsToolExtras(t *testing.T) {
 	// Act
-	content, err := GenerateDockerfile("pi", BuildOptions{})
+	content, err := GenerateDockerfile(builtinTool(t, "pi"), BuildOptions{})
 
 	// Assert
 	require.NoError(t, err)
@@ -93,7 +93,7 @@ func TestGenerateDockerfile_addsToolExtras(t *testing.T) {
 func Test_composeStages(t *testing.T) {
 	t.Run("no custom installs matches pre-existing stage order", func(t *testing.T) {
 		// Act
-		stages, err := composeStages("claude", []string{"java"}, BuildOptions{})
+		stages, err := composeStages(builtinTool(t, "claude"), []string{"java"}, BuildOptions{})
 
 		// Assert
 		require.NoError(t, err)
@@ -109,7 +109,7 @@ func Test_composeStages(t *testing.T) {
 		opts := BuildOptions{CustomInstalls: []agenticrc.CustomInstall{{Name: "helm", Run: []string{"true"}}}}
 
 		// Act
-		stages, err := composeStages("claude", []string{"java"}, opts)
+		stages, err := composeStages(builtinTool(t, "claude"), []string{"java"}, opts)
 
 		// Assert
 		require.NoError(t, err)
@@ -130,7 +130,7 @@ func Test_composeStages(t *testing.T) {
 		}
 
 		// Act
-		stages, err := composeStages("claude", []string{"java"}, opts)
+		stages, err := composeStages(builtinTool(t, "claude"), []string{"java"}, opts)
 
 		// Assert
 		require.NoError(t, err)
@@ -146,7 +146,7 @@ func Test_composeStages(t *testing.T) {
 		opts := BuildOptions{CustomInstalls: []agenticrc.CustomInstall{{Name: "helm", Run: []string{"true"}}}}
 
 		// Act
-		stages, err := composeStages("claude", nil, opts)
+		stages, err := composeStages(builtinTool(t, "claude"), nil, opts)
 
 		// Assert
 		require.NoError(t, err)
@@ -193,10 +193,9 @@ func TestBuildExtraStages(t *testing.T) {
 func TestResolveToolStage(t *testing.T) {
 	t.Run("known tool builds from prev with cache-bust and skip-checksum args first", func(t *testing.T) {
 		// Act
-		stage, err := resolveToolStage("claude", "base", ImageInfo{})
+		stage := resolveToolStage(builtinTool(t, "claude"), "base", ImageInfo{})
 
 		// Assert
-		require.NoError(t, err)
 		assert.Equal(t, dockerfile.From{Image: "base", As: "tool"}, stage.From)
 		require.GreaterOrEqual(t, len(stage.Instructions), 3)
 		assert.Equal(t, []dockerfile.Instruction{
@@ -204,14 +203,6 @@ func TestResolveToolStage(t *testing.T) {
 			dockerfile.Run{Command: `: "${CACHEBUST}"`},
 			dockerfile.Arg{Key: "SKIP_INSTALL_CHECKSUM", Default: "false"},
 		}, stage.Instructions[:3])
-	})
-
-	t.Run("unknown tool returns error", func(t *testing.T) {
-		// Act
-		_, err := resolveToolStage("unknown", "base", ImageInfo{})
-
-		// Assert
-		assert.ErrorContains(t, err, "unknown")
 	})
 }
 

@@ -53,6 +53,14 @@ func Test_aptInstallRun_rendersUpdateInstallCleanup(t *testing.T) {
 	assert.Contains(t, result, "rm -rf /var/lib/apt/lists/*")
 }
 
+// builtinTool returns the built-in tool named name.
+func builtinTool(t *testing.T, name string) tool.Tool {
+	t.Helper()
+	found, ok := registry.Get(name)
+	require.True(t, ok, "unknown tool %s", name)
+	return found
+}
+
 func renderStage(stage df.Stage) string {
 	return df.File{Stages: []df.Stage{stage}}.Render()
 }

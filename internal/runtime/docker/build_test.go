@@ -48,6 +48,17 @@ func Test_removeTempDir(t *testing.T) {
 	assert.NoDirExists(t, tmpDir)
 }
 
+func TestClient_BuildTool(t *testing.T) {
+	// Arrange
+	client := newTestClient()
+
+	// Act
+	err := client.BuildTool("nonexistent", "agentic-nonexistent", tools.BuildOptions{})
+
+	// Assert
+	require.EqualError(t, err, `unknown tool "nonexistent"`, "no docker call runs")
+}
+
 func TestBuildImage(t *testing.T) {
 	client := newTestClient()
 
