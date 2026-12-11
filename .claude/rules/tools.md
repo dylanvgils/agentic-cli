@@ -7,7 +7,7 @@ paths:
 
 - New tool:
   - A package `internal/image/tools/<name>` with `New(installChecksum string) tool.Tool` (template: `claude`), importing only `image/tool`, `infra`, `runtime/sandbox` and `config/agenticrc`.
-  - Registered in `builtin.Registry()`, the only tool list.
+  - Listed in `builtin.Tools()`; `internal/cli/deps.go` builds the registry from it.
   - A `<name>_install` checksum entry (`checksums.json`, `verify-script-checksums.sh`); mounts with `tool.StateMount` or `sandbox.VolumeMount`.
 - New runtime layer:
   - A case in `extraStage()` and names in `knownExtras`/`LayerFlagDesc` (`bases.go`).

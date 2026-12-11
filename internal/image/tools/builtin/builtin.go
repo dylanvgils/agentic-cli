@@ -10,16 +10,17 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/image/tools/pi"
 )
 
-// Registry returns the built-in tools.
-func Registry() *tool.Registry {
+// Tools returns the built-in tools, sorted by name.
+func Tools() []tool.Tool {
 	claudeChecksum := tools.InstallChecksum("claude")
 	copilotChecksum := tools.InstallChecksum("copilot")
 	opencodeChecksum := tools.InstallChecksum("opencode")
 	piChecksum := tools.InstallChecksum("pi")
-	return tool.NewRegistry(
+
+	return []tool.Tool{
 		claude.New(claudeChecksum),
 		copilot.New(copilotChecksum),
 		opencode.New(opencodeChecksum),
 		pi.New(piChecksum),
-	)
+	}
 }

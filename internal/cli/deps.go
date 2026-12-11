@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools/builtin"
 	"github.com/dylanvgils/agentic-cli/internal/infra/cmdlog"
@@ -26,7 +27,7 @@ var (
 	commandLog = cmdlog.New()
 
 	// toolRegistry is the tools agentic builds and runs.
-	toolRegistry = builtin.Registry()
+	toolRegistry = newToolRegistry()
 
 	// dockerClient is the Docker client every command uses; persistentPreRunE points it at the resolved context.
 	dockerClient dockerAPI = docker.New("", commandLog, toolRegistry)
@@ -107,4 +108,10 @@ func (spawnedWatchdogs) For(dockerContext string) run.Watchdog {
 // Get reads name from secretStore.
 func (currentSecretStore) Get(name string) ([]byte, secretstore.Entry, error) {
 	return secretStore.Get(name)
+}
+
+// newToolRegistry returns the registry of every tool agentic knows: the built-in ones.
+func newToolRegistry() *tool.Registry {
+	builtinTools := builtin.Tools()
+	return tool.NewRegistry(builtinTools...)
 }

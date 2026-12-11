@@ -14,8 +14,8 @@ import (
 // TestMicrosandboxToolSmoke checks every tool's image starts the tool through its entrypoint in a microsandbox VM, with
 // the default memory limit, since copilot is OOM-killed under the work dir's.
 func TestMicrosandboxToolSmoke(t *testing.T) {
-	registry := builtin.Registry()
-	for _, name := range registry.Names() {
+	for _, builtinTool := range builtin.Tools() {
+		name := builtinTool.Name
 		t.Run(name+" prints its version", func(t *testing.T) {
 			// Each loads its own image into msb
 			t.Parallel()

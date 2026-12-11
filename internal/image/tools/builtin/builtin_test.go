@@ -3,36 +3,30 @@ package builtin
 import (
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-func TestRegistry(t *testing.T) {
-	registry := Registry()
+func TestTools(t *testing.T) {
+	// Act
+	builtinTools := Tools()
 
-	t.Run("lists the built-in tools", func(t *testing.T) {
-		// Act
-		names := registry.Names()
-
-		// Assert
-		assert.Equal(t, []string{"claude", "copilot", "opencode", "pi"}, names)
-	})
-
-	t.Run("pins each tool's install checksum", func(t *testing.T) {
-		for _, name := range registry.Names() {
-			// Act
-			builtinTool, _ := registry.Get(name)
-
-			// Assert
-			assert.Equal(t, tools.InstallChecksum(name), builtinTool.Build.Install.Checksum, name)
-			assert.NotEmpty(t, builtinTool.Build.Install.Checksum, name)
-		}
-	})
+	// Assert - sorted, each with its pinned install checksum
+	names := make([]string, len(builtinTools))
+	for i, builtinTool := range builtinTools {
+		names[i] = builtinTool.Name
+		checksum := builtinTool.Build.Install.Checksum
+		assert.Equal(t, tools.InstallChecksum(builtinTool.Name), checksum, builtinTool.Name)
+		assert.NotEmpty(t, checksum, builtinTool.Name)
+	}
+	assert.Equal(t, []string{"claude", "copilot", "opencode", "pi"}, names)
 }
 
-func TestRegistry_stages(t *testing.T) {
-	registry := Registry()
+func TestTools_stages(t *testing.T) {
+	builtinTools := Tools()
+	registry := tool.NewRegistry(builtinTools...)
 
 	for _, tc := range []struct {
 		tool string

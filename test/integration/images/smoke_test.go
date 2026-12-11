@@ -15,8 +15,8 @@ import (
 func TestToolSmoke(t *testing.T) {
 	t.Parallel()
 
-	registry := builtin.Registry()
-	for _, name := range registry.Names() {
+	for _, builtinTool := range builtin.Tools() {
+		name := builtinTool.Name
 		t.Run(name+" prints its version", func(t *testing.T) {
 			t.Parallel()
 
