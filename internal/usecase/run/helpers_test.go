@@ -13,7 +13,9 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome/agentichometest"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/marketplace"
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools/builtin"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox/microsandboxtest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -85,7 +87,7 @@ func (f *fakeSidecarImages) Ensure(proxy, dind bool, registry string) error {
 
 // toolConfig returns tool name's config, empty for an unknown tool.
 func toolConfig(name string) tools.ToolConfig {
-	registry := tools.Registry()
+	registry := builtinRegistry()
 	cfg, _ := registry.Get(name)
 	return cfg
 }
@@ -95,7 +97,7 @@ func newTestService(d Docker, m Microsandbox) *Service {
 	return New(Deps{
 		Docker:        d,
 		Microsandbox:  m,
-		Tools:         tools.Registry(),
+		Tools:         builtinRegistry(),
 		ToolUpdates:   &fakeToolUpdates{},
 		SidecarImages: &fakeSidecarImages{},
 		Watchdog:      &fakeWatchdog{},
@@ -417,4 +419,10 @@ func marketplaceRun(toolHome string, rc *agenticrc.Config) runConfig {
 		RC:     rc,
 		Homes:  homes{Tool: toolHome},
 	}
+}
+
+// builtinRegistry returns a registry of the built-in tools.
+func builtinRegistry() *tool.Registry {
+	builtinTools := builtin.Tools()
+	return tool.NewRegistry(builtinTools...)
 }

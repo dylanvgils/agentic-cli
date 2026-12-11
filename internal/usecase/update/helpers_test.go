@@ -6,7 +6,9 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools/builtin"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/stretchr/testify/require"
 )
@@ -40,7 +42,7 @@ type builds struct {
 // newTestService returns a Service over d and u with a temp data dir.
 func newTestService(t *testing.T, d Docker, u Upstream) *Service {
 	t.Helper()
-	return New(d, u, tools.Registry(), t.TempDir())
+	return New(d, u, builtinRegistry(), t.TempDir())
 }
 
 // stubBuilds makes d's BuildTool record each build and return err.
@@ -70,4 +72,10 @@ func (f *fakePrompter) OfferToolUpdate(tool, installed, latest string) bool {
 // emptyProject returns a project with an empty config.
 func emptyProject() agenticrc.Project {
 	return agenticrc.Project{Config: &agenticrc.Config{}}
+}
+
+// builtinRegistry returns a registry of the built-in tools.
+func builtinRegistry() *tool.Registry {
+	builtinTools := builtin.Tools()
+	return tool.NewRegistry(builtinTools...)
 }

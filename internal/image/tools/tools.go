@@ -1,4 +1,4 @@
-// Package tools contains the tool defaults and custom configuration per tool.
+// Package tools builds the tool and sidecar images.
 package tools
 
 import (
@@ -6,68 +6,6 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/image/tool"
 )
-
-// configs are the tools agentic builds and runs.
-var configs = []ToolConfig{
-	{
-		Name:  toolClaude,
-		Build: claudeBuild(),
-		Runtime: RuntimeConfig{
-			Setup:                     setupClaude,
-			Mounts:                    claudeMounts,
-			EphemeralDirs:             claudeEphemeralDirs,
-			AllowedHosts:              claudeAllowedHosts,
-			CredentialPresets:         claudeCredentialPresets,
-			WebSearchTool:             "WebSearch",
-			MarketplaceMount:          marketplaceMount,
-			InstructionsFile:          claudeInstructionsFile,
-			InstructionsContainerPath: claudeInstructionsContainerPath,
-		},
-	},
-	{
-		Name:  toolCopilot,
-		Build: copilotBuild(),
-		Runtime: RuntimeConfig{
-			Setup:                     setupCopilot,
-			Mounts:                    copilotMounts,
-			EphemeralDirs:             copilotEphemeralDirs,
-			AllowedHosts:              copilotAllowedHosts,
-			CredentialPresets:         copilotCredentialPresets,
-			MarketplaceMount:          marketplaceMount,
-			InstructionsFile:          copilotInstructionsFile,
-			InstructionsContainerPath: copilotInstructionsContainerPath,
-		},
-	},
-	{
-		Name:  toolOpencode,
-		Build: opencodeBuild(),
-		Runtime: RuntimeConfig{
-			Setup:                     setupOpencode,
-			Mounts:                    opencodeMounts,
-			EphemeralDirs:             opencodeEphemeralDirs,
-			AllowedHosts:              opencodeAllowedHosts,
-			CredentialPresets:         opencodeCredentialPresets,
-			InstructionsFile:          opencodeInstructionsFile,
-			InstructionsContainerPath: opencodeInstructionsContainerPath,
-		},
-	},
-	{
-		Name:  toolPi,
-		Build: piBuild(),
-		Runtime: RuntimeConfig{
-			Setup:                     setupPi,
-			Mounts:                    piMounts,
-			EphemeralDirs:             piEphemeralDirs,
-			AllowedHosts:              piAllowedHosts,
-			CredentialPresets:         piCredentialPresets,
-			InstructionsFile:          piInstructionsFile,
-			InstructionsContainerPath: piInstructionsContainerPath,
-		},
-	},
-}
-
-// registry is configs by name.
-var registry = tool.NewRegistry(configs...)
 
 // ImageInfo is the image metadata a tool stage is built with.
 type ImageInfo struct {
@@ -93,11 +31,6 @@ type ToolConfig = tool.Tool
 // HasExtra reports whether the image has extra layer name.
 func (c ImageInfo) HasExtra(name string) bool {
 	return slices.Contains(c.Extras, name)
-}
-
-// Registry returns the known tools.
-func Registry() *tool.Registry {
-	return registry
 }
 
 // VersionScript returns the filename for a language's version-check helper script.
