@@ -13,16 +13,14 @@ const (
 	// ProxyImageSuffix names the proxy image's tool label.
 	ProxyImageSuffix = "proxy"
 
-	// ProxyImage is the proxy sidecar's image name. It is global, not namespaced: content only
-	// depends on CLI version and registry, since allowlist/log config is passed via env vars at run time.
+	// ProxyImage is the global proxy image; its run config comes from env.
 	ProxyImage = globalImagePrefix + ProxyImageSuffix
 
 	// ProxyHostAlias and ProxyPort are the proxy sidecar's address on the tool's network.
 	ProxyHostAlias = "agentic-proxy"
 	ProxyPort      = "3128"
 
-	// ProxyModulePath is the module containing the proxy entrypoint (cmd/proxy); must match go.mod's
-	// module line exactly, since buildinfo.DevSourceDir also uses it to locate the dev build context.
+	// ProxyModulePath is the proxy's module; it must match go.mod (buildinfo.DevSourceDir uses it).
 	ProxyModulePath = "github.com/dylanvgils/agentic-cli"
 )
 
@@ -49,18 +47,15 @@ const (
 	// AquaWorkDir holds aqua's data and config; a tmpfs at run time.
 	AquaWorkDir = "/tmp/aqua"
 
-	// AquaRun runs aqua with its args on the aqua.yaml after the token line on stdin and prints the output.
+	// AquaRun runs aqua with its args on the aqua.yaml from stdin.
 	AquaRun = "/usr/local/bin/agentic-aqua-run"
 
-	// AquaUpdate bumps the aqua.yaml after the token line on stdin and prints it, then aqua's log; ParseAquaUpdate splits them.
+	// AquaUpdate prints the bumped aqua.yaml from stdin, then aqua's log.
 	AquaUpdate = "/usr/local/bin/agentic-aqua-update"
 
 	// AquaLogMarker separates the updated aqua.yaml from aqua's log in AquaUpdate's output.
 	AquaLogMarker = "--- agentic: aqua log ---"
 
-	// AquaStdinFormat is AquaRun's and AquaUpdate's stdin: the GitHub token's line, empty without one, then the aqua.yaml.
+	// AquaStdinFormat is the aqua scripts' stdin: a token line (may be empty), then the aqua.yaml.
 	AquaStdinFormat = "%s\n%s"
-
-	// AquaTokenEnv is the env var aqua reads its GitHub token from, on the host too.
-	AquaTokenEnv = "GITHUB_TOKEN"
 )

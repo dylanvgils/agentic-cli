@@ -1,7 +1,5 @@
 package toolimage
 
-// Shared constants of the package.
-
 // toolStage names each image's final tool stage.
 const toolStage = "tool"
 

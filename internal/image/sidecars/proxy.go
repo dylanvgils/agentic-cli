@@ -8,16 +8,16 @@ import (
 )
 
 const (
-	// proxyPackagePath is the minimal entrypoint go install fetches for a released build, excluding the CLI's docker/tools/cobra code.
+	// proxyPackagePath is the proxy's own entrypoint, so a release build skips the CLI's code.
 	proxyPackagePath = ProxyModulePath + "/cmd/proxy"
 
-	// proxyBuilderBinaryName is the compiled binary's name in the builder stage (matches the cmd/proxy dir); renamed to proxyFinalBinaryName in the final stage.
+	// proxyBuilderBinaryName is the binary's name in the builder stage.
 	proxyBuilderBinaryName = "proxy"
 
 	// proxyFinalBinaryName is the binary's name in the final image.
 	proxyFinalBinaryName = "agentic-proxy"
 
-	// proxyFinalImagePrefix is the minimal distroless runtime base for the proxy; the Debian suffix comes from versions.json's distroless_debian field.
+	// proxyFinalImagePrefix is the distroless base; versions.json sets its Debian suffix.
 	proxyFinalImagePrefix = "gcr.io/distroless/static-debian"
 	proxyFinalTag         = "nonroot"
 
@@ -28,12 +28,12 @@ const (
 	proxySourceDir = "/src"
 )
 
-// GenerateProxyDockerfile returns the Dockerfile for the egress proxy image: a released version installs the published module, a dev version compiles the local source tree.
+// GenerateProxyDockerfile returns the proxy image's Dockerfile, from the published module or, for dev, local source.
 func GenerateProxyDockerfile(version, registry string) string {
 	return df.File{Stages: proxyStages(version, registry)}.Render()
 }
 
-// proxyStages builds the proxy image: a Go builder stage that produces the binary, then a distroless stage that runs it.
+// proxyStages builds the binary in a Go stage and runs it in a distroless one.
 func proxyStages(version, registry string) []df.Stage {
 	finalImage := layers.PrefixImage(registry, proxyFinalImagePrefix+versions.Defaults().DistrolessDebian, proxyFinalTag)
 	final := df.NewStage(df.From{Image: finalImage, As: "proxy"}).
@@ -48,7 +48,7 @@ func proxyStages(version, registry string) []df.Stage {
 	return []df.Stage{proxyBuilderStage(version, registry), final}
 }
 
-// proxyBuilderStage returns the Go builder stage: released versions `go install` the published module, dev versions compile the local source.
+// proxyBuilderStage builds the binary: go install for a release, local source for dev.
 func proxyBuilderStage(version, registry string) df.Stage {
 	if buildinfo.IsDev(version) {
 		return proxyDevBuilderStage(registry)
@@ -57,7 +57,7 @@ func proxyBuilderStage(version, registry string) df.Stage {
 	return proxyReleaseBuilderStage(version, registry)
 }
 
-// proxyBuilderBase returns the shared Go builder setup common to both the dev and release proxy builder stages.
+// proxyBuilderBase is the Go builder setup both builder stages share.
 func proxyBuilderBase(registry string) *df.StageBuilder {
 	image := layers.PrefixImage(registry, "golang", versions.Defaults().Go)
 	return df.NewStage(df.From{Image: image, As: "proxy-builder"}).

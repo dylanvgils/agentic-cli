@@ -26,7 +26,7 @@ func dockerStage(prevStage, ver string) df.Stage {
 		Build()
 }
 
-// dockerCLIRun installs the newest docker-ce-cli release matching DOCKER_VERSION with buildx and compose from Docker's apt repo.
+// dockerCLIRun installs the newest docker-ce-cli matching DOCKER_VERSION, with buildx and compose.
 func dockerCLIRun() df.Run {
 	return df.Run{Blocks: []df.Block{
 		{Comment: "Add Docker GPG key", Chain: true, Lines: []string{

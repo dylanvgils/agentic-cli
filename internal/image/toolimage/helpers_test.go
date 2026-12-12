@@ -2,23 +2,10 @@ package toolimage
 
 import (
 	"strings"
-	"testing"
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
-	"github.com/stretchr/testify/assert"
 )
-
-func Test_cacheBustInstructions(t *testing.T) {
-	// Act
-	result := df.File{Stages: []df.Stage{
-		df.NewStage(df.From{Image: "scratch"}).Add(cacheBustInstructions()...).Build(),
-	}}.Render()
-
-	// Assert
-	assert.Contains(t, result, "ARG CACHEBUST")
-	assert.Contains(t, result, `RUN : "${CACHEBUST}"`)
-}
 
 func renderStage(stage df.Stage) string {
 	return df.File{Stages: []df.Stage{stage}}.Render()

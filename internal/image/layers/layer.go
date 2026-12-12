@@ -1,4 +1,4 @@
-// Package layers defines the runtime layers of a tool image: the Debian base and the extras on top.
+// Package layers defines a tool image's runtime layers and the stage helpers the image builders share.
 package layers
 
 import (

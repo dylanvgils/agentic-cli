@@ -3,7 +3,6 @@ package layers
 import (
 	"testing"
 
-	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -15,7 +14,7 @@ func Test_nodeLayer(t *testing.T) {
 	stage := layer.Stage("base", "test-version")
 
 	// Assert
-	result := df.File{Stages: []df.Stage{stage}}.Render()
+	result := renderStage(stage)
 	assert.Contains(t, result, "NVM_VERSION=test-nvm-version")
 	assert.Contains(t, result, "NVM_CHECKSUM=test-nvm-checksum")
 	assert.Contains(t, result, "NVM_DIR=/usr/local/nvm")

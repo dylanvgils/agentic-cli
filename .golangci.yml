@@ -164,6 +164,23 @@ linters:
               desc: the spec never imports a tool
             - pkg: github.com/dylanvgils/agentic-cli/internal/image/toolimage
               desc: the spec sits below the builder
+            - pkg: github.com/dylanvgils/agentic-cli/internal/image/layers
+              desc: the spec never needs a layer
+            - pkg: github.com/dylanvgils/agentic-cli/internal/image/sidecars
+              desc: the spec never needs a sidecar image
+        # The tool spec's helpers sit below the tools and the image builders
+        image-tool-helpers:
+          files:
+            - "**/internal/image/instructions/**"
+            - "**/internal/image/marketplace/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/dylanvgils/agentic-cli/internal/image/tools
+              desc: instructions and marketplace sit below image/tools
+            - pkg: github.com/dylanvgils/agentic-cli/internal/image/toolimage
+              desc: instructions and marketplace sit below image/toolimage
+            - pkg: github.com/dylanvgils/agentic-cli/internal/image/sidecars
+              desc: instructions and marketplace sit below image/sidecars
         # A tool fills in the spec; it never imports the builder or another tool
         image-tool-packages:
           files:

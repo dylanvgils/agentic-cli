@@ -69,7 +69,7 @@ func aquaPackagesStage(prevStage string) df.Stage {
 }
 
 // aquaConfig returns the aqua.yaml lines for packages: the pinned standard registry, with checksum verification on.
-// It doesn't set require_checksum: that needs a checksums lock file, and packages verified by attestations (e.g. golangci-lint) have no checksum.
+// No require_checksum: it needs a lock file, and attested packages have no checksum.
 func aquaConfig(packages []string) []string {
 	lines := []string{
 		"checksum:",

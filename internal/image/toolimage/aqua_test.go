@@ -11,9 +11,9 @@ import (
 func Test_aquaStage(t *testing.T) {
 	// Act
 	stage := aquaStage("base", []string{"example/tool@v1.0.0"})
-	result := renderStage(stage)
 
 	// Assert
+	result := renderStage(stage)
 	assert.Equal(t, df.From{Image: "base", As: "aqua"}, stage.From)
 	for _, want := range []string{
 		"ARG AQUA_VERSION=" + versions.Defaults().Aqua,

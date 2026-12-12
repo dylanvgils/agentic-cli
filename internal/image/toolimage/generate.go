@@ -1,3 +1,4 @@
+// Package toolimage builds the tool images.
 package toolimage
 
 import (
@@ -21,7 +22,7 @@ type BuildOptions struct {
 	CacheFrom           []string                  // external build cache sources, passed to docker build --cache-from
 	CacheTo             []string                  // external build cache destinations, passed to docker build --cache-to
 	CacheBust           string                    // non-empty to bust the tool stage's cache via its CACHEBUST build arg (used by update)
-	Versions            map[string]string         // layer name → version override, e.g. {"node": "22", "java": "21"}
+	Versions            map[string]string         // layer name to version override, e.g. {"node": "22", "java": "21"}
 	AptPackages         []string                  // additional apt packages to install in the base stage
 	AptExact            bool                      // true when set via --apt-exact: AptPackages is authoritative even if empty, skips rc.Build.AptPackages and per-image label recovery
 	AquaPackages        []string                  // pinned aqua registry packages, installed after any --base extras and before CustomInstalls
@@ -122,8 +123,7 @@ func lookupExtras(set *layers.Set, extras []string) ([]layers.Layer, error) {
 	return found, nil
 }
 
-// buildExtraStages chains extra stages (e.g. java, dotnet, go) on base, each building FROM the previous at its
-// version in versions or its default, returning the stages and the final stage name.
+// buildExtraStages chains extras on base, each at its versions entry or default; it returns the stages and the last stage name.
 func buildExtraStages(extras []layers.Layer, versions map[string]string) ([]dockerfile.Stage, string) {
 	var stages []dockerfile.Stage
 	prev := layers.BaseStageName
@@ -138,8 +138,7 @@ func buildExtraStages(extras []layers.Layer, versions map[string]string) ([]dock
 	return stages, prev
 }
 
-// resolveToolStage returns t's Dockerfile stage on prevStage with extras' entrypoints and cache-busting instructions
-// prepended right after FROM.
+// resolveToolStage returns t's stage on prevStage with the extras' entrypoint blocks and cache busting.
 func resolveToolStage(t tools.Tool, prevStage string, extras []layers.Layer) dockerfile.Stage {
 	stage := buildToolStage(t, prevStage, extras)
 	prepend := cacheBustInstructions()
@@ -147,4 +146,17 @@ func resolveToolStage(t tools.Tool, prevStage string, extras []layers.Layer) doc
 	prepend = append(prepend, skipChecksum)
 	stage.Instructions = append(prepend, stage.Instructions...)
 	return stage
+}
+
+// cacheBustInstructions declares CACHEBUST and references it in a no-op RUN, so --build-arg CACHEBUST=<value> busts the rest of the stage's cache.
+func cacheBustInstructions() []dockerfile.Instruction {
+	return []dockerfile.Instruction{
+		dockerfile.Arg{Key: "CACHEBUST", Default: ""},
+		dockerfile.Run{Command: `: "${CACHEBUST}"`},
+	}
+}
+
+// skipInstallChecksumArg declares SKIP_INSTALL_CHECKSUM, so --build-arg SKIP_INSTALL_CHECKSUM=true bypasses installer script checksum verification for tools that check it.
+func skipInstallChecksumArg() dockerfile.Instruction {
+	return dockerfile.Arg{Key: "SKIP_INSTALL_CHECKSUM", Default: "false"}
 }
