@@ -49,7 +49,7 @@ func TestBuiltin(t *testing.T) {
 
 			// Assert
 			assert.Equal(t, df.From{Image: "prev", As: name}, stage.From)
-			rendered := df.File{Stages: []df.Stage{stage}}.Render()
+			rendered := renderStage(stage)
 			assert.Contains(t, rendered, versionArg)
 			assert.Contains(t, rendered, "agentic-version-"+name)
 		})

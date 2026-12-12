@@ -6,7 +6,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 )
 
-// customInstallsStage builds one RUN per declared custom install; applied unconditionally, not gated by a --<name> flag like the extras.
+// customInstallsStage adds one RUN per custom install; unlike extras, always applied.
 func customInstallsStage(prevStage string, installs []agenticrc.CustomInstall) df.Stage {
 	stage := df.NewStage(df.From{Image: prevStage, As: "custom-installs"}).
 		Add(layers.PipefailShell())

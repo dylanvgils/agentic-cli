@@ -168,7 +168,7 @@ func Test_composeStages(t *testing.T) {
 	})
 }
 
-func TestLookupExtras(t *testing.T) {
+func Test_lookupExtras(t *testing.T) {
 	set := layers.Builtin()
 
 	t.Run("returns the named extras in order", func(t *testing.T) {
@@ -192,7 +192,7 @@ func TestLookupExtras(t *testing.T) {
 	}
 }
 
-func TestBuildExtraStages(t *testing.T) {
+func Test_buildExtraStages(t *testing.T) {
 	stage := func(prevStage, version string) dockerfile.Stage {
 		return dockerfile.NewStage(dockerfile.From{Image: prevStage + "@" + version}).Build()
 	}
@@ -222,18 +222,27 @@ func TestBuildExtraStages(t *testing.T) {
 	})
 }
 
-func TestResolveToolStage(t *testing.T) {
-	t.Run("known tool builds from prev with cache-bust and skip-checksum args first", func(t *testing.T) {
-		// Act
-		stage := resolveToolStage(testTool(), "base", nil)
+func Test_resolveToolStage(t *testing.T) {
+	// Act
+	stage := resolveToolStage(testTool(), "base", nil)
 
-		// Assert
-		assert.Equal(t, dockerfile.From{Image: "base", As: "tool"}, stage.From)
-		require.GreaterOrEqual(t, len(stage.Instructions), 3)
-		assert.Equal(t, []dockerfile.Instruction{
-			dockerfile.Arg{Key: "CACHEBUST", Default: ""},
-			dockerfile.Run{Command: `: "${CACHEBUST}"`},
-			dockerfile.Arg{Key: "SKIP_INSTALL_CHECKSUM", Default: "false"},
-		}, stage.Instructions[:3])
-	})
+	// Assert - cache busting and the skip-checksum arg come first
+	assert.Equal(t, dockerfile.From{Image: "base", As: "tool"}, stage.From)
+	require.GreaterOrEqual(t, len(stage.Instructions), 3)
+	assert.Equal(t, []dockerfile.Instruction{
+		dockerfile.Arg{Key: "CACHEBUST", Default: ""},
+		dockerfile.Run{Command: `: "${CACHEBUST}"`},
+		dockerfile.Arg{Key: "SKIP_INSTALL_CHECKSUM", Default: "false"},
+	}, stage.Instructions[:3])
+}
+
+func Test_cacheBustInstructions(t *testing.T) {
+	// Act
+	result := cacheBustInstructions()
+
+	// Assert
+	assert.Equal(t, []dockerfile.Instruction{
+		dockerfile.Arg{Key: "CACHEBUST", Default: ""},
+		dockerfile.Run{Command: `: "${CACHEBUST}"`},
+	}, result)
 }

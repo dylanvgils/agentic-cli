@@ -17,7 +17,7 @@ func Test_javaLayer(t *testing.T) {
 		stage := layer.Stage("base", "test-version")
 
 		// Assert
-		rendered := df.File{Stages: []df.Stage{stage}}.Render()
+		rendered := renderStage(stage)
 		mkdir := strings.Index(rendered, "mkdir -p /etc/agentic/maven")
 		require.NotEqual(t, -1, mkdir)
 		settings := strings.Index(rendered, "COPY --chmod=0644 <<'EOF' /etc/agentic/maven/settings.xml")

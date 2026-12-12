@@ -18,7 +18,7 @@ func PipefailShell() df.Shell {
 	return df.Shell{Cmd: []string{"/bin/bash", "-o", "pipefail", "-c"}}
 }
 
-// AptInstallRun builds a standard apt update → install --no-install-recommends → cleanup Run block.
+// AptInstallRun updates apt, installs pkgs without recommends and cleans up.
 func AptInstallRun(pkgs []string) df.Run {
 	return df.Run{Blocks: []df.Block{
 		{Lines: []string{aptUpdate}},

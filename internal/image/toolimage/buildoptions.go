@@ -54,9 +54,8 @@ func BuildOptionsFor(in BuildFlags, rc *agenticrc.Config) BuildOptions {
 	return opts
 }
 
-// UpdateOptionsFor is BuildOptionsFor for `agentic update`: config bases and apt packages never override what an image was built with,
-// so they only apply when baseSet or aptSet says the matching --base/--base-exact or --apt/--apt-exact flag was given.
-// Config versions never apply, only --<layer> flags; aqua packages and custom installs are recovered from the image by the update usecase.
+// UpdateOptionsFor is BuildOptionsFor for update: config bases, apt packages and versions apply only with their flags;
+// aqua packages and custom installs come from the image.
 func UpdateOptionsFor(in BuildFlags, baseSet, aptSet bool, rc *agenticrc.Config) BuildOptions {
 	opts := BuildOptionsFor(in, rc)
 	opts.Versions = layerVersions(in.VersionOverrides, &agenticrc.Config{})

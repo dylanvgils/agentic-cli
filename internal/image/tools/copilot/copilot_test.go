@@ -36,19 +36,6 @@ func Test_mounts(t *testing.T) {
 }
 
 func TestNew(t *testing.T) {
-	t.Run("setup creates the state dir", func(t *testing.T) {
-		// Arrange
-		dir := t.TempDir()
-		copilot := New("test-checksum")
-
-		// Act
-		err := copilot.Setup(dir)
-
-		// Assert
-		require.NoError(t, err)
-		assert.DirExists(t, filepath.Join(dir, tools.ToolsDirName, "copilot"))
-	})
-
 	t.Run("reads the latest version from GitHub releases", func(t *testing.T) {
 		// Act
 		copilot := New("test-checksum")

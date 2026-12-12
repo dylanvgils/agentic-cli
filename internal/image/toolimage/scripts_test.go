@@ -1,10 +1,7 @@
 package toolimage
 
 import (
-	"io/fs"
-	"maps"
 	"os/exec"
-	"slices"
 	"strings"
 	"testing"
 
@@ -19,43 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func Test_renderScript(t *testing.T) {
-	scripts := map[string]any{
-		"dockerd-entrypoint.sh": defaultDockerdEntrypointVars(),
-		"dockerd-init.sh":       nil,
-	}
-
-	t.Run("covers every embedded script", func(t *testing.T) {
-		// Act
-		paths, err := fs.Glob(scriptFS, "scripts/*.sh")
-
-		// Assert
-		require.NoError(t, err)
-		names := make([]string, 0, len(paths))
-		for _, path := range paths {
-			names = append(names, strings.TrimPrefix(path, "scripts/"))
-		}
-		assert.ElementsMatch(t, slices.Collect(maps.Keys(scripts)), names)
-	})
-
-	for name, vars := range scripts {
-		t.Run("renders "+name, func(t *testing.T) {
-			// Act
-			lines := renderScript(name, vars)
-
-			// Assert
-			assert.NotEmpty(t, lines)
-			assert.NotContains(t, strings.Join(lines, "\n"), "{{")
-		})
-	}
-
-	t.Run("panics on an unknown script", func(t *testing.T) {
-		// Act + Assert
-		assert.Panics(t, func() { renderScript("test-missing.sh", nil) })
-	})
-}
-
-func TestToolEntrypoints_shellcheck(t *testing.T) {
+func TestEntrypointScripts_shellcheck(t *testing.T) {
 	if _, err := exec.LookPath("shellcheck"); err != nil {
 		t.Skip("shellcheck not available")
 	}

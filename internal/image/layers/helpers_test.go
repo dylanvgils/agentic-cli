@@ -16,7 +16,8 @@ func TestAptInstallRun(t *testing.T) {
 	run := AptInstallRun([]string{"curl", "wget"})
 
 	// Assert
-	result := renderStage(df.NewStage(df.From{Image: "scratch"}).Add(run).Build())
+	stage := df.NewStage(df.From{Image: "scratch"}).Add(run).Build()
+	result := renderStage(stage)
 	assert.Contains(t, result, "apt-get update -yq")
 	assert.Contains(t, result, "apt-get install -yq --no-install-recommends")
 	assert.Contains(t, result, "curl")
@@ -26,9 +27,10 @@ func TestAptInstallRun(t *testing.T) {
 
 func TestAquaInstall(t *testing.T) {
 	// Act
-	stage := df.NewStage(df.From{Image: "base", As: "aqua"}).Add(AquaInstall()...).Build()
+	instructions := AquaInstall()
 
 	// Assert
+	stage := df.NewStage(df.From{Image: "base", As: "aqua"}).Add(instructions...).Build()
 	rendered := renderStage(stage)
 	for _, want := range []string{
 		"ARG AQUA_VERSION=" + versions.Defaults().Aqua,

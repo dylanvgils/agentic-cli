@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func Test_trustBlock(t *testing.T) {
+func Test_javaTrustBlock(t *testing.T) {
 	dir := t.TempDir()
 	vars := defaultJavaTrustVars()
 	vars.TrustStore = filepath.Join(dir, "store")

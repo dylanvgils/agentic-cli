@@ -35,20 +35,13 @@ func Test_mounts(t *testing.T) {
 }
 
 func TestNew(t *testing.T) {
-	t.Run("setup creates data dir and default JSON", func(t *testing.T) {
-		// Arrange
-		dir := t.TempDir()
+	t.Run("keeps a data dir and a default JSON", func(t *testing.T) {
+		// Act
 		claude := New("test-checksum")
 
-		// Act
-		err := claude.Setup(dir)
-
 		// Assert
-		require.NoError(t, err)
-		assert.DirExists(t, filepath.Join(dir, tools.ToolsDirName, "claude", "data"))
-		got, err := os.ReadFile(filepath.Join(dir, tools.ToolsDirName, "claude", ".claude.json"))
-		require.NoError(t, err)
-		assert.Equal(t, "{}", string(got))
+		assert.Equal(t, []string{"data"}, claude.Runtime.StateDirs)
+		assert.Equal(t, []tools.StateFile{{Path: ".claude.json", Content: "{}"}}, claude.Runtime.StateFiles)
 	})
 
 	t.Run("reads the latest version as text", func(t *testing.T) {

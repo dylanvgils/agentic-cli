@@ -1,13 +1,11 @@
 package pi
 
 import (
-	"path/filepath"
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func Test_ephemeralDirs(t *testing.T) {
@@ -33,17 +31,12 @@ func Test_mounts(t *testing.T) {
 }
 
 func TestNew(t *testing.T) {
-	t.Run("setup creates the agent dir", func(t *testing.T) {
-		// Arrange
-		dir := t.TempDir()
+	t.Run("keeps an agent dir", func(t *testing.T) {
+		// Act
 		pi := New("test-checksum")
 
-		// Act
-		err := pi.Setup(dir)
-
 		// Assert
-		require.NoError(t, err)
-		assert.DirExists(t, filepath.Join(dir, tools.ToolsDirName, "pi", "agent"))
+		assert.Equal(t, []string{"agent"}, pi.Runtime.StateDirs)
 	})
 
 	t.Run("reads the latest version as JSON", func(t *testing.T) {

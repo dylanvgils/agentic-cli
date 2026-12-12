@@ -147,7 +147,7 @@ func homeDirsInstructions(home string, dirs []string) []df.Instruction {
 	return []df.Instruction{mkdir}
 }
 
-// createContainerUser returns instructions to declare HOST_UID/HOST_GID, remove any user occupying HOST_UID, and create a fresh container user.
+// createContainerUser replaces any user at HOST_UID with a fresh container user.
 func createContainerUser(name string) []df.Instruction {
 	return []df.Instruction{
 		df.Arg{Key: "HOST_UID", Default: "1000"},
@@ -170,8 +170,7 @@ func createContainerUser(name string) []df.Instruction {
 	}
 }
 
-// toolEntrypoint registers marketplaces with marketplacesScript (if any), runs the extras' entrypoint blocks and
-// runs name.
+// toolEntrypoint registers marketplaces (if any), runs the extras' entrypoint blocks, then name.
 func toolEntrypoint(name, marketplacesScript string, extras []layers.Layer) df.Heredoc {
 	header := []df.Block{entrypointHeader()}
 	if marketplacesScript != "" {

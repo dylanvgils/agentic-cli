@@ -1,10 +1,12 @@
 package toolimage
 
 import (
+	_ "embed" // for the dockerd scripts
 	"fmt"
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
 	"github.com/dylanvgils/agentic-cli/internal/image/layers"
+	"github.com/dylanvgils/agentic-cli/internal/image/script"
 )
 
 const (
@@ -14,6 +16,16 @@ const (
 	// dockerdConfigDir is the tool's DOCKER_CONFIG in the VM, kept off any host mount as its proxy URL holds the token.
 	dockerdConfigDir = "/tmp/agentic-docker"
 )
+
+// dockerdEntrypointScriptText is dockerdEntrypoint's script.
+//
+//go:embed dockerd-entrypoint.sh
+var dockerdEntrypointScriptText string
+
+// dockerdInitScriptText is DockerdInit's script.
+//
+//go:embed dockerd-init.sh
+var dockerdInitScriptText string
 
 // dockerdEntrypointVars are the values dockerd-entrypoint.sh references.
 type dockerdEntrypointVars struct {
@@ -61,13 +73,15 @@ func dockerdStage(parent, user string) df.Stage {
 // dockerdEntrypointScript points inner containers and builds at the proxy in HTTPS_PROXY, like the Docker runtime's
 // DinD client config. They resolve names through dockerd, not the guest's /etc/hosts, so they get the alias's IP.
 func dockerdEntrypointScript() df.Heredoc {
-	return df.Heredoc{Dest: dockerdEntrypoint, Lines: renderScript("dockerd-entrypoint.sh", defaultDockerdEntrypointVars())}
+	lines := script.Render("dockerd-entrypoint.sh", dockerdEntrypointScriptText, defaultDockerdEntrypointVars())
+	return df.Heredoc{Dest: dockerdEntrypoint, Lines: lines}
 }
 
 // dockerdInitScript is the VM's PID 1: msb asks it to power off with a signal dockerd may ignore (e.g. SIGRTMIN+4) and
 // then waits for the guest to power off, so it passes any shutdown signal on as SIGTERM and powers off once dockerd exits.
 func dockerdInitScript() df.Heredoc {
-	return df.Heredoc{Dest: DockerdInit, Lines: renderScript("dockerd-init.sh", nil)}
+	lines := script.Render("dockerd-init.sh", dockerdInitScriptText, nil)
+	return df.Heredoc{Dest: DockerdInit, Lines: lines}
 }
 
 // defaultDockerdEntrypointVars returns the dockerdEntrypointVars the dockerd image bakes in.

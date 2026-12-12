@@ -16,7 +16,7 @@ var versionsJSON []byte
 //go:embed checksums.json
 var checksumsJSON []byte
 
-// Versions holds the pins read outside the layers; a layer reads its own with Layer.
+// Versions holds the pins read outside the layers (Go, Docker and Debian also pin the sidecars); a layer reads its own with Layer.
 type Versions struct {
 	Nvm              string `json:"nvm"`
 	Aqua             string `json:"aqua"`
