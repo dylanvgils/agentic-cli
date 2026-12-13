@@ -187,6 +187,34 @@ func Test_argOrAllExclusive(t *testing.T) {
 	}
 }
 
+func Test_knownToolArg(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		args    []string
+		wantErr string
+	}{
+		{name: "no arg passes"},
+		{name: "a known tool passes", args: []string{"claude"}},
+		{
+			name:    "an unknown tool is refused",
+			args:    []string{"test-unknown"},
+			wantErr: `unknown tool "test-unknown", available: claude, copilot, opencode, pi`,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			err := knownToolArg(nil, tc.args)
+
+			// Assert
+			if tc.wantErr != "" {
+				assert.EqualError(t, err, tc.wantErr)
+			} else {
+				require.NoError(t, err)
+			}
+		})
+	}
+}
+
 func Test_warnSkipInstallChecksum(t *testing.T) {
 	for _, tc := range []struct {
 		name    string

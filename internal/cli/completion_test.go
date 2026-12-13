@@ -61,6 +61,26 @@ func Test_builtToolNamesFunc(t *testing.T) {
 	})
 }
 
+func Test_toolNamesFunc(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		args []string
+		want []string
+	}{
+		{name: "suggests every known tool", want: []string{"claude", "copilot", "opencode", "pi"}},
+		{name: "arg already provided suggests nothing", args: []string{"claude"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			names, directive := toolNamesFunc(nil, tc.args, "")
+
+			// Assert
+			assert.Equal(t, tc.want, names)
+			assert.Equal(t, cobra.ShellCompDirectiveNoFileComp, directive)
+		})
+	}
+}
+
 func Test_namespacesFunc(t *testing.T) {
 	t.Run("returns the images' namespaces", func(t *testing.T) {
 		// Arrange

@@ -28,6 +28,14 @@ var builtToolNamesFunc = func(cmd *cobra.Command, args []string, _ string) ([]st
 	return names, cobra.ShellCompDirectiveNoFileComp
 }
 
+// toolNamesFunc completes the first arg with every known tool, built or not.
+var toolNamesFunc = func(_ *cobra.Command, args []string, _ string) ([]string, cobra.ShellCompDirective) {
+	if len(args) > 0 {
+		return nil, cobra.ShellCompDirectiveNoFileComp
+	}
+	return toolRegistry.Names(), cobra.ShellCompDirectiveNoFileComp
+}
+
 var namespacesFunc = func(_ *cobra.Command, _ []string, _ string) ([]string, cobra.ShellCompDirective) {
 	images, err := dockerClient.ListAllImages()
 	if err != nil {

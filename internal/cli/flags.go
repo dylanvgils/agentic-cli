@@ -236,6 +236,14 @@ func argOrAllExclusive(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
+// knownToolArg is an Args validator refusing an unknown tool, before any pre-run step.
+func knownToolArg(_ *cobra.Command, args []string) error {
+	if len(args) == 0 {
+		return nil
+	}
+	return toolRegistry.Check(args[0])
+}
+
 // firstArg returns args[0], or "" when there are no args.
 func firstArg(args []string) string {
 	if len(args) > 0 {
