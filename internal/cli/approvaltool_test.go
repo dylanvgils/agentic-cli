@@ -34,13 +34,17 @@ func Test_describeTool(t *testing.T) {
 				"  build time:",
 				"    script https://example.test/install.sh (as user)",
 				"    sha256 " + testChecksum,
-				"    arg --yes",
-				"    arg two words",
-				"    after example setup",
-				`    after "true\x1b[2K\r"`,
 				"    version example --version",
-				"    base node",
-				"    apt ripgrep",
+				"    args:",
+				"      --yes",
+				"      two words",
+				"    after:",
+				"      example setup",
+				`      "true\x1b[2K\r"`,
+				"    bases:",
+				"      node",
+				"    apt packages:",
+				"      ripgrep",
 				"  network:",
 				"    api.example.test",
 				"  credentials:",
@@ -66,6 +70,8 @@ func Test_diffTools(t *testing.T) {
 		tool.Run.AllowedHosts = hosts
 		return tool
 	}
+	withApt := testTool("example")
+	withApt.Build.AptPackages = []string{"ripgrep"}
 	withHomeDirs := testTool("example")
 	withHomeDirs.Build.HomeDirs = []string{".example"}
 
@@ -105,6 +111,18 @@ func Test_diffTools(t *testing.T) {
 				{lineAdded, "      + c.example.test"},
 				{lineRemoved, "      - b.example.test"},
 				{lineUnchanged, "    (4 unchanged)"},
+			},
+		},
+		{
+			name:     "changed list key shows its group and label",
+			oldTools: []agenticrc.Tool{testTool("example")},
+			newTools: []agenticrc.Tool{withApt},
+			want: []valueLine{
+				{lineValue, "  example"},
+				{lineValue, "    build time:"},
+				{lineValue, "      apt packages:"},
+				{lineAdded, "        + ripgrep"},
+				{lineUnchanged, "    (3 unchanged)"},
 			},
 		},
 		{

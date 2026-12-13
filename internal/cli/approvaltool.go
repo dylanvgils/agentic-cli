@@ -7,20 +7,67 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 )
 
-// toolGroup is one effect of a custom tool, with a line per thing it allows.
-type toolGroup struct {
-	heading string
-	lines   []string
+// Effect headings a tool's fields are grouped under.
+const (
+	buildTimeGroup   = "build time:"
+	networkGroup     = "network:"
+	credentialsGroup = "credentials:"
+	hostFilesGroup   = "host files:"
+)
+
+// toolSection is the lines of one key of a custom tool, under the effect it has; scalars share an unlabeled one.
+type toolSection struct {
+	group string
+	label string
+	lines []string
 }
 
-// describeTool renders a tool's name with its approval-relevant fields grouped by effect below.
+// key identifies the section across tool versions.
+func (s toolSection) key() string {
+	return s.group + "\x00" + s.label
+}
+
+// toolPrinter writes a tool's sections, each group and label heading once.
+type toolPrinter struct {
+	indent    string
+	lines     []valueLine
+	lastGroup string
+}
+
+// heading writes section's group line unless the previous section did, and its label line.
+func (p *toolPrinter) heading(section toolSection) {
+	if section.group != p.lastGroup {
+		p.lines = append(p.lines, valueLine{lineValue, p.indent + nested + section.group})
+		p.lastGroup = section.group
+	}
+	if section.label != "" {
+		p.lines = append(p.lines, valueLine{lineValue, p.indent + nested + nested + section.label})
+	}
+}
+
+// itemIndent returns the indent of section's lines.
+func (p *toolPrinter) itemIndent(section toolSection) string {
+	indent := p.indent + nested + nested
+	if section.label != "" {
+		indent += nested
+	}
+	return indent
+}
+
+// describeTool renders a tool's name with its approval-relevant keys grouped by effect below.
 func describeTool(tool agenticrc.Tool) []string {
-	lines := []string{showText(tool.Name)}
-	for _, group := range toolGroups(tool) {
-		lines = append(lines, nested+group.heading)
-		for _, line := range group.lines {
-			lines = append(lines, nested+nested+line)
+	printer := &toolPrinter{}
+	for _, section := range toolSections(tool) {
+		printer.heading(section)
+		indent := printer.itemIndent(section)
+		for _, line := range section.lines {
+			printer.lines = append(printer.lines, valueLine{lineValue, indent + line})
 		}
+	}
+
+	lines := []string{showText(tool.Name)}
+	for _, line := range printer.lines {
+		lines = append(lines, line.text)
 	}
 	return lines
 }
@@ -60,14 +107,14 @@ func diffTools(oldTools, newTools []agenticrc.Tool) []valueLine {
 	return lines
 }
 
-// diffTool returns a changed tool's name with the lines added and removed per group, and a count of the rest.
+// diffTool returns a changed tool's name with the lines added and removed per key, and a count of the rest.
 func diffTool(oldTool, newTool agenticrc.Tool) []valueLine {
-	lines := []valueLine{{lineValue, nested + showText(newTool.Name)}}
-	oldGroups := groupLines(oldTool)
+	printer := &toolPrinter{indent: nested}
+	oldLines := sectionLines(oldTool)
 	unchanged := 0
-	for _, group := range toolGroupsOf(oldTool, newTool) {
-		newItems := lineItems(group.lines)
-		oldItems := lineItems(oldGroups[group.heading])
+	for _, section := range sectionsOf(oldTool, newTool) {
+		newItems := lineItems(section.lines)
+		oldItems := lineItems(oldLines[section.key()])
 		added, matched := subtractItems(newItems, oldItems)
 		removed, _ := subtractItems(oldItems, newItems)
 		unchanged += matched
@@ -75,13 +122,15 @@ func diffTool(oldTool, newTool agenticrc.Tool) []valueLine {
 			continue
 		}
 
-		lines = append(lines, valueLine{lineValue, nested + nested + group.heading})
-		indent := nested + nested + nested
-		lines = append(lines, markItems(lineAdded, indent+"+ ", added)...)
-		lines = append(lines, markItems(lineRemoved, indent+"- ", removed)...)
+		printer.heading(section)
+		indent := printer.itemIndent(section)
+		printer.lines = append(printer.lines, markItems(lineAdded, indent+"+ ", added)...)
+		printer.lines = append(printer.lines, markItems(lineRemoved, indent+"- ", removed)...)
 	}
 
-	if len(lines) == 1 {
+	lines := []valueLine{{lineValue, nested + showText(newTool.Name)}}
+	lines = append(lines, printer.lines...)
+	if len(printer.lines) == 0 {
 		lines = append(lines, valueLine{lineValue, nested + nested + "other fields changed"})
 	}
 	if unchanged > 0 {
@@ -90,67 +139,64 @@ func diffTool(oldTool, newTool agenticrc.Tool) []valueLine {
 	return lines
 }
 
-// toolGroups returns tool's fields that need approval, by effect; empty groups are left out.
-func toolGroups(tool agenticrc.Tool) []toolGroup {
-	all := []toolGroup{
-		{"build time:", buildTimeLines(tool)},
-		{"network:", showEach(tool.Run.AllowedHosts)},
-		{"credentials:", showEach(tool.Run.CredentialPresets)},
-		{"host files:", stateLines(tool.Run.State)},
-	}
-
-	var groups []toolGroup
-	for _, group := range all {
-		if len(group.lines) > 0 {
-			groups = append(groups, group)
-		}
-	}
-	return groups
-}
-
-// toolGroupsOf returns newTool's groups plus empty ones for groups only oldTool has, so their lines show as removed.
-func toolGroupsOf(oldTool, newTool agenticrc.Tool) []toolGroup {
-	groups := toolGroups(newTool)
-	present := make(map[string]bool, len(groups))
-	for _, group := range groups {
-		present[group.heading] = true
-	}
-	for _, group := range toolGroups(oldTool) {
-		if !present[group.heading] {
-			groups = append(groups, toolGroup{heading: group.heading})
-		}
-	}
-	return groups
-}
-
-// groupLines returns tool's group lines by heading.
-func groupLines(tool agenticrc.Tool) map[string][]string {
-	groups := toolGroups(tool)
-	byHeading := make(map[string][]string, len(groups))
-	for _, group := range groups {
-		byHeading[group.heading] = group.lines
-	}
-	return byHeading
-}
-
-// buildTimeLines renders what a tool runs and installs at build time.
-func buildTimeLines(tool agenticrc.Tool) []string {
+// toolSections returns tool's keys that need approval, grouped by effect; empty ones are left out.
+func toolSections(tool agenticrc.Tool) []toolSection {
 	install := tool.Install
+	build := tool.Build
+	run := tool.Run
 	user := "as root"
 	if install.AsUser {
 		user = "as user"
 	}
-
-	lines := []string{
+	scalars := []string{
 		"script " + showText(install.URL) + " (" + user + ")",
 		"sha256 " + showText(install.Checksum),
+		"version " + showText(install.VersionCommand),
 	}
-	lines = append(lines, prefixEach("arg ", install.Args)...)
-	lines = append(lines, prefixEach("after ", install.After)...)
-	lines = append(lines, "version "+showText(install.VersionCommand))
-	lines = append(lines, prefixEach("base ", tool.Build.Bases)...)
-	lines = append(lines, prefixEach("apt ", tool.Build.AptPackages)...)
-	return lines
+
+	all := []toolSection{
+		{buildTimeGroup, "", scalars},
+		{buildTimeGroup, "args:", showEach(install.Args)},
+		{buildTimeGroup, "after:", showEach(install.After)},
+		{buildTimeGroup, "bases:", showEach(build.Bases)},
+		{buildTimeGroup, "apt packages:", showEach(build.AptPackages)},
+		{networkGroup, "", showEach(run.AllowedHosts)},
+		{credentialsGroup, "", showEach(run.CredentialPresets)},
+		{hostFilesGroup, "", stateLines(run.State)},
+	}
+
+	var sections []toolSection
+	for _, section := range all {
+		if len(section.lines) > 0 {
+			sections = append(sections, section)
+		}
+	}
+	return sections
+}
+
+// sectionsOf returns newTool's sections plus empty ones for keys only oldTool has, so their lines show as removed.
+func sectionsOf(oldTool, newTool agenticrc.Tool) []toolSection {
+	sections := toolSections(newTool)
+	present := make(map[string]bool, len(sections))
+	for _, section := range sections {
+		present[section.key()] = true
+	}
+	for _, section := range toolSections(oldTool) {
+		if !present[section.key()] {
+			sections = append(sections, toolSection{group: section.group, label: section.label})
+		}
+	}
+	return sections
+}
+
+// sectionLines returns tool's section lines by key.
+func sectionLines(tool agenticrc.Tool) map[string][]string {
+	sections := toolSections(tool)
+	byKey := make(map[string][]string, len(sections))
+	for _, section := range sections {
+		byKey[section.key()] = section.lines
+	}
+	return byKey
 }
 
 // stateLines renders each state dir as `name -> container path`.
@@ -162,18 +208,13 @@ func stateLines(states []agenticrc.ToolState) []string {
 	return lines
 }
 
-// prefixEach renders each value with showText after prefix.
-func prefixEach(prefix string, values []string) []string {
-	lines := make([]string, 0, len(values))
-	for _, value := range values {
-		lines = append(lines, prefix+showText(value))
-	}
-	return lines
-}
-
 // showEach renders each value with showText.
 func showEach(values []string) []string {
-	return prefixEach("", values)
+	lines := make([]string, 0, len(values))
+	for _, value := range values {
+		lines = append(lines, showText(value))
+	}
+	return lines
 }
 
 // lineItems makes each line its own diff item.
