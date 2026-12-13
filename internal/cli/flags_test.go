@@ -187,7 +187,7 @@ func Test_argOrAllExclusive(t *testing.T) {
 	}
 }
 
-func Test_checkToolArg(t *testing.T) {
+func Test_knownToolArg(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		args    []string
@@ -203,7 +203,7 @@ func Test_checkToolArg(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			err := checkToolArg(tc.args)
+			err := knownToolArg(nil, tc.args)
 
 			// Assert
 			if tc.wantErr != "" {

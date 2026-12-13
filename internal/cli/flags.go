@@ -236,8 +236,8 @@ func argOrAllExclusive(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-// checkToolArg refuses an unknown tool in args; it runs in RunE, after the registry is complete.
-func checkToolArg(args []string) error {
+// knownToolArg is an Args validator refusing an unknown tool, before any pre-run step.
+func knownToolArg(_ *cobra.Command, args []string) error {
 	if len(args) == 0 {
 		return nil
 	}
