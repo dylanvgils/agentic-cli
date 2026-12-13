@@ -36,6 +36,11 @@ func describeSetting(setting agenticrc.GuardedSetting) (string, string, []valueL
 	}
 	effect := setting.Effect
 
+	approvedTools, isTools := setting.Approved.([]agenticrc.Tool)
+	if isTools {
+		tools, _ := setting.Value.([]agenticrc.Tool)
+		return key, effect, diffTools(approvedTools, tools)
+	}
 	if setting.Approved != nil {
 		return key, effect, diffValue(setting.Approved, setting.Value)
 	}
@@ -65,8 +70,7 @@ func diffValue(oldValue, newValue any) []valueLine {
 	lines := markItems(lineAdded, "+ ", added)
 	lines = append(lines, markItems(lineRemoved, "- ", removed)...)
 	if unchanged > 0 {
-		count := "(" + strconv.Itoa(unchanged) + " unchanged)"
-		lines = append(lines, valueLine{lineUnchanged, count})
+		lines = append(lines, valueLine{lineUnchanged, unchangedCount(unchanged)})
 	}
 	return lines
 }
@@ -152,6 +156,8 @@ func describeValue(value any) []string {
 		return describeInstall(value)
 	case agenticrc.Credential:
 		return describeCredential(value)
+	case agenticrc.Tool:
+		return describeTool(value)
 	case agenticrc.Marketplace:
 		return []string{describeMarketplace(value)}
 	case agenticrc.AllowedPath:
@@ -240,10 +246,7 @@ func settingKeys(settings []agenticrc.GuardedSetting) string {
 
 // showAll joins values shown with showText.
 func showAll(values []string) string {
-	shown := make([]string, len(values))
-	for i, value := range values {
-		shown[i] = showText(value)
-	}
+	shown := showEach(values)
 	return strings.Join(shown, ", ")
 }
 

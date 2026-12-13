@@ -1,0 +1,178 @@
+package cli
+
+import (
+	"testing"
+
+	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/stretchr/testify/assert"
+)
+
+const testChecksum = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+func Test_describeTool(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		tool agenticrc.Tool
+		want []string
+	}{
+		{
+			name: "minimal tool shows its build time lines",
+			tool: testTool("example"),
+			want: []string{
+				"example",
+				"  build time:",
+				"    script https://example.test/install.sh (as root)",
+				"    sha256 " + testChecksum,
+				"    version example --version",
+			},
+		},
+		{
+			name: "full tool groups its fields by effect and leaves out the rest",
+			tool: fullTestTool(),
+			want: []string{
+				"example",
+				"  build time:",
+				"    script https://example.test/install.sh (as user)",
+				"    sha256 " + testChecksum,
+				"    arg --yes",
+				"    arg two words",
+				"    after example setup",
+				`    after "true\x1b[2K\r"`,
+				"    version example --version",
+				"    base node",
+				"    apt ripgrep",
+				"  network:",
+				"    api.example.test",
+				"  credentials:",
+				"    openrouter",
+				"  host files:",
+				"    data -> $CONTAINER_HOME/.example",
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			lines := describeTool(tc.tool)
+
+			// Assert
+			assert.Equal(t, tc.want, lines)
+		})
+	}
+}
+
+func Test_diffTools(t *testing.T) {
+	withHosts := func(hosts ...string) agenticrc.Tool {
+		tool := testTool("example")
+		tool.Run.AllowedHosts = hosts
+		return tool
+	}
+	withHomeDirs := testTool("example")
+	withHomeDirs.Build.HomeDirs = []string{".example"}
+
+	for _, tc := range []struct {
+		name     string
+		oldTools []agenticrc.Tool
+		newTools []agenticrc.Tool
+		want     []valueLine
+	}{
+		{
+			name:     "added tool shows every line as added",
+			newTools: []agenticrc.Tool{testTool("example")},
+			want: []valueLine{
+				{lineAdded, "+ example"},
+				{lineAdded, "    build time:"},
+				{lineAdded, "      script https://example.test/install.sh (as root)"},
+				{lineAdded, "      sha256 " + testChecksum},
+				{lineAdded, "      version example --version"},
+			},
+		},
+		{
+			name:     "removed tool shows its name",
+			oldTools: []agenticrc.Tool{testTool("example"), testTool("other")},
+			newTools: []agenticrc.Tool{testTool("other")},
+			want: []valueLine{
+				{lineRemoved, "- example"},
+				{lineUnchanged, "(1 unchanged)"},
+			},
+		},
+		{
+			name:     "changed tool shows only its changed lines",
+			oldTools: []agenticrc.Tool{withHosts("a.example.test", "b.example.test")},
+			newTools: []agenticrc.Tool{withHosts("a.example.test", "c.example.test")},
+			want: []valueLine{
+				{lineValue, "  example"},
+				{lineValue, "    network:"},
+				{lineAdded, "      + c.example.test"},
+				{lineRemoved, "      - b.example.test"},
+				{lineUnchanged, "    (4 unchanged)"},
+			},
+		},
+		{
+			name:     "group only the old tool has shows its lines as removed",
+			oldTools: []agenticrc.Tool{withHosts("a.example.test")},
+			newTools: []agenticrc.Tool{testTool("example")},
+			want: []valueLine{
+				{lineValue, "  example"},
+				{lineValue, "    network:"},
+				{lineRemoved, "      - a.example.test"},
+				{lineUnchanged, "    (3 unchanged)"},
+			},
+		},
+		{
+			name:     "change to a field left out says other fields changed",
+			oldTools: []agenticrc.Tool{testTool("example")},
+			newTools: []agenticrc.Tool{withHomeDirs},
+			want: []valueLine{
+				{lineValue, "  example"},
+				{lineValue, "    other fields changed"},
+				{lineUnchanged, "    (3 unchanged)"},
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			lines := diffTools(tc.oldTools, tc.newTools)
+
+			// Assert
+			assert.Equal(t, tc.want, lines)
+		})
+	}
+}
+
+// testTool returns a tool with only the required fields set.
+func testTool(name string) agenticrc.Tool {
+	return agenticrc.Tool{
+		Name: name,
+		Install: agenticrc.ToolInstall{
+			URL:            "https://example.test/install.sh",
+			Checksum:       testChecksum,
+			VersionCommand: name + " --version",
+		},
+	}
+}
+
+// fullTestTool returns a tool with every field set.
+func fullTestTool() agenticrc.Tool {
+	tool := testTool("example")
+	tool.Install.Args = []string{"--yes", "two words"}
+	tool.Install.After = []string{"example setup", "true\x1b[2K\r"}
+	tool.Install.AsUser = true
+	tool.Build = agenticrc.ToolBuild{
+		Bases:       []string{"node"},
+		AptPackages: []string{"ripgrep"},
+		HomeDirs:    []string{".example"},
+		Env:         map[string]string{"EXAMPLE": "1"},
+	}
+	tool.Run = agenticrc.ToolRun{
+		AllowedHosts:      []string{"api.example.test"},
+		CredentialPresets: []string{"openrouter"},
+		State: []agenticrc.ToolState{
+			{
+				Name: "data",
+				Path: "$CONTAINER_HOME/.example",
+			},
+		},
+		Instructions: "$CONTAINER_HOME/.example/AGENTS.md",
+	}
+	return tool
+}
