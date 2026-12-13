@@ -28,8 +28,8 @@ type Set struct {
 	layers []Layer
 }
 
-// newSet returns the set of base and extras.
-func newSet(base Layer, extras ...Layer) *Set {
+// NewSet returns the set of base and extras; Builtin is agentic's own.
+func NewSet(base Layer, extras ...Layer) *Set {
 	all := append([]Layer{base}, extras...)
 	return &Set{layers: all}
 }

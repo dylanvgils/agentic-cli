@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools/builtin"
 	"github.com/dylanvgils/agentic-cli/internal/infra/cmdlog"
@@ -28,8 +29,11 @@ var (
 	// toolRegistry is the tools agentic builds and runs.
 	toolRegistry = newToolRegistry()
 
+	// layerSet is the runtime layers tool images build on.
+	layerSet = layers.Builtin()
+
 	// dockerClient is the Docker client every command uses; persistentPreRunE points it at the resolved context.
-	dockerClient dockerAPI = docker.New("", commandLog, toolRegistry)
+	dockerClient dockerAPI = docker.New("", commandLog, toolRegistry, layerSet)
 
 	// msbClient runs tools for `agentic run --runtime microsandbox` and manages their images and volumes.
 	msbClient msbAPI = microsandbox.New(commandLog, toolRegistry)

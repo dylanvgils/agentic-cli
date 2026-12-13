@@ -58,7 +58,7 @@ func runUpdate(cmd *cobra.Command, args []string) error {
 		All:           all,
 	}
 
-	svc := update.New(dockerClient, upstreamClient, toolRegistry, toolHome)
+	svc := update.New(dockerClient, upstreamClient, toolRegistry, layerSet, toolHome)
 	baseSet, aptSet := buildFlagsSet(cmd)
 	req := update.Request{
 		Scope:        scope,

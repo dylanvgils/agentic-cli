@@ -49,6 +49,8 @@ func TestBuildOptions_Overrides(t *testing.T) {
 }
 
 func TestBuildOptions_ForTool(t *testing.T) {
+	set := layers.Builtin()
+
 	for _, tc := range []struct {
 		name   string
 		extras []string
@@ -70,7 +72,7 @@ func TestBuildOptions_ForTool(t *testing.T) {
 			example.Build.Extras = tc.extras
 
 			// Act
-			result := opts.ForTool(example)
+			result := opts.ForTool(example, set)
 
 			// Assert
 			assert.Equal(t, tc.want, result.BaseOverride)
@@ -79,8 +81,11 @@ func TestBuildOptions_ForTool(t *testing.T) {
 }
 
 func TestGenerateDockerfile(t *testing.T) {
+	// Arrange
+	set := layers.Builtin()
+
 	// Act
-	content, err := GenerateDockerfile(testTool(), BuildOptions{})
+	content, err := GenerateDockerfile(testTool(), set, BuildOptions{})
 
 	// Assert
 	require.NoError(t, err)
@@ -88,13 +93,42 @@ func TestGenerateDockerfile(t *testing.T) {
 	assert.Contains(t, content, "example")
 }
 
+func TestGenerateDockerfile_customSet(t *testing.T) {
+	// Arrange
+	base := layers.Layer{
+		Name:    layers.BaseName,
+		Version: "test-version",
+	}
+	fake := layers.Layer{
+		Name:    "fake",
+		Version: "1.0.0",
+		Stage: func(prevStage, version string) dockerfile.Stage {
+			return dockerfile.NewStage(dockerfile.From{Image: prevStage, As: "fake"}).
+				Add(dockerfile.Run{Command: "install-fake " + version}).
+				Build()
+		},
+	}
+	set := layers.NewSet(base, fake)
+	opts := BuildOptions{BaseOverride: []string{"fake"}}
+
+	// Act
+	content, err := GenerateDockerfile(testTool(), set, opts)
+
+	// Assert
+	require.NoError(t, err)
+	assert.Contains(t, content, "FROM base AS fake")
+	assert.Contains(t, content, "RUN install-fake 1.0.0")
+	assert.Contains(t, content, "FROM fake AS tool")
+}
+
 func TestGenerateDockerfile_addsToolExtras(t *testing.T) {
 	// Arrange
+	set := layers.Builtin()
 	example := testTool()
 	example.Build.Extras = []string{"node"}
 
 	// Act
-	content, err := GenerateDockerfile(example, BuildOptions{})
+	content, err := GenerateDockerfile(example, set, BuildOptions{})
 
 	// Assert
 	require.NoError(t, err)
@@ -103,9 +137,11 @@ func TestGenerateDockerfile_addsToolExtras(t *testing.T) {
 }
 
 func Test_composeStages(t *testing.T) {
+	set := layers.Builtin()
+
 	t.Run("no custom installs matches pre-existing stage order", func(t *testing.T) {
 		// Act
-		stages, err := composeStages(testTool(), []string{"java"}, BuildOptions{})
+		stages, err := composeStages(testTool(), set, []string{"java"}, BuildOptions{})
 
 		// Assert
 		require.NoError(t, err)
@@ -121,7 +157,7 @@ func Test_composeStages(t *testing.T) {
 		opts := BuildOptions{CustomInstalls: []agenticrc.CustomInstall{{Name: "helm", Run: []string{"true"}}}}
 
 		// Act
-		stages, err := composeStages(testTool(), []string{"java"}, opts)
+		stages, err := composeStages(testTool(), set, []string{"java"}, opts)
 
 		// Assert
 		require.NoError(t, err)
@@ -142,7 +178,7 @@ func Test_composeStages(t *testing.T) {
 		}
 
 		// Act
-		stages, err := composeStages(testTool(), []string{"java"}, opts)
+		stages, err := composeStages(testTool(), set, []string{"java"}, opts)
 
 		// Assert
 		require.NoError(t, err)
@@ -158,7 +194,7 @@ func Test_composeStages(t *testing.T) {
 		opts := BuildOptions{CustomInstalls: []agenticrc.CustomInstall{{Name: "helm", Run: []string{"true"}}}}
 
 		// Act
-		stages, err := composeStages(testTool(), nil, opts)
+		stages, err := composeStages(testTool(), set, nil, opts)
 
 		// Assert
 		require.NoError(t, err)

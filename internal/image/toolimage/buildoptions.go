@@ -22,15 +22,15 @@ type BuildFlags struct {
 	SkipInstallChecksum bool
 }
 
-// BuildOptionsFor merges in with rc into the effective BuildOptions.
-func BuildOptionsFor(in BuildFlags, rc *agenticrc.Config) BuildOptions {
+// BuildOptionsFor merges in with rc into the effective BuildOptions, with bases in set's order.
+func BuildOptionsFor(in BuildFlags, rc *agenticrc.Config, set *layers.Set) BuildOptions {
 	opts := BuildOptions{}
 
 	if in.BasesExact != nil {
-		opts.BaseOverride = basesExact(*in.BasesExact)
+		opts.BaseOverride = basesExact(set, *in.BasesExact)
 		opts.BaseExact = true
 	} else {
-		opts.BaseOverride = bases(in.Bases, rc)
+		opts.BaseOverride = bases(set, in.Bases, rc)
 	}
 
 	opts.NoCache = in.NoCache
@@ -56,8 +56,8 @@ func BuildOptionsFor(in BuildFlags, rc *agenticrc.Config) BuildOptions {
 
 // UpdateOptionsFor is BuildOptionsFor for update: config bases, apt packages and versions apply only with their flags;
 // aqua packages and custom installs come from the image.
-func UpdateOptionsFor(in BuildFlags, baseSet, aptSet bool, rc *agenticrc.Config) BuildOptions {
-	opts := BuildOptionsFor(in, rc)
+func UpdateOptionsFor(in BuildFlags, baseSet, aptSet bool, rc *agenticrc.Config, set *layers.Set) BuildOptions {
+	opts := BuildOptionsFor(in, rc, set)
 	opts.Versions = layerVersions(in.VersionOverrides, &agenticrc.Config{})
 
 	if !baseSet {
@@ -72,15 +72,13 @@ func UpdateOptionsFor(in BuildFlags, baseSet, aptSet bool, rc *agenticrc.Config)
 }
 
 // bases merges extra base layers from the project config with flagBases.
-func bases(flagBases []string, rc *agenticrc.Config) []string {
+func bases(set *layers.Set, flagBases []string, rc *agenticrc.Config) []string {
 	merged := MergePackages(rc.Build.Bases, flagBases)
-	set := layers.Builtin()
 	return set.SortExtras(merged)
 }
 
 // basesExact returns flagBases sorted by canonical order, ignoring rc.Build.Bases entirely.
-func basesExact(flagBases []string) []string {
-	set := layers.Builtin()
+func basesExact(set *layers.Set, flagBases []string) []string {
 	return set.SortExtras(flagBases)
 }
 

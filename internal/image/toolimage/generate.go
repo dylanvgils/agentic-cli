@@ -51,22 +51,21 @@ func (o BuildOptions) Overrides() []string {
 	return lines
 }
 
-// ForTool returns the BuildOptions with t's required extra layers added to BaseOverride.
-func (o BuildOptions) ForTool(t tools.Tool) BuildOptions {
+// ForTool returns the BuildOptions with t's required extra layers added to BaseOverride, in set's order.
+func (o BuildOptions) ForTool(t tools.Tool, set *layers.Set) BuildOptions {
 	required := t.Build.Extras
 	if len(required) == 0 {
 		return o
 	}
 	combined := slices.Concat(o.BaseOverride, required)
-	set := layers.Builtin()
 	o.BaseOverride = set.SortExtras(combined)
 	return o
 }
 
-// GenerateDockerfile returns t's Dockerfile content without building it.
-func GenerateDockerfile(t tools.Tool, opts BuildOptions) (string, error) {
-	toolOpts := opts.ForTool(t)
-	stages, err := composeStages(t, toolOpts.BaseOverride, toolOpts)
+// GenerateDockerfile returns t's Dockerfile content on set's layers without building it.
+func GenerateDockerfile(t tools.Tool, set *layers.Set, opts BuildOptions) (string, error) {
+	toolOpts := opts.ForTool(t, set)
+	stages, err := composeStages(t, set, toolOpts.BaseOverride, toolOpts)
 	if err != nil {
 		return "", err
 	}
@@ -74,8 +73,7 @@ func GenerateDockerfile(t tools.Tool, opts BuildOptions) (string, error) {
 }
 
 // composeStages assembles the full list of Dockerfile stages: the base + requested extras + tool.
-func composeStages(t tools.Tool, extras []string, opts BuildOptions) ([]dockerfile.Stage, error) {
-	set := layers.Builtin()
+func composeStages(t tools.Tool, set *layers.Set, extras []string, opts BuildOptions) ([]dockerfile.Stage, error) {
 	extraLayers, err := lookupExtras(set, extras)
 	if err != nil {
 		return nil, err

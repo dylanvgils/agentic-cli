@@ -6,6 +6,7 @@ import (
 	"io"
 	"time"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/cmdlog"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams"
@@ -37,6 +38,8 @@ type Client struct {
 	timing  timing
 	// tools are the known tools, matched against image names.
 	tools *tools.Registry
+	// layers are the runtime layers tool images build on.
+	layers *layers.Set
 }
 
 // timing holds the Client's waits and grace periods, so tests can shorten them.
@@ -60,12 +63,13 @@ type execRunner struct {
 
 // New returns a Client for the given Docker context (empty = the docker CLI's active context), recording its commands
 // to log.
-func New(context string, log *cmdlog.Log, registry *tools.Registry) *Client {
+func New(context string, log *cmdlog.Log, registry *tools.Registry, set *layers.Set) *Client {
 	return &Client{
 		context: context,
 		runner:  newExecRunner(log),
 		timing:  defaultTiming(),
 		tools:   registry,
+		layers:  set,
 	}
 }
 

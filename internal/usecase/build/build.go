@@ -8,6 +8,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
+	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
@@ -18,6 +19,7 @@ import (
 type Service struct {
 	docker Docker
 	tools  *tools.Registry
+	layers *layers.Set
 	home   string // agentic data dir, for the custom installs store and update check timestamps
 }
 
@@ -42,11 +44,12 @@ type Plan struct {
 	Opts    toolimage.BuildOptions
 }
 
-// New returns a Service building registry's tools, keeping custom installs under home.
-func New(d Docker, registry *tools.Registry, home string) *Service {
+// New returns a Service building registry's tools on set's layers, keeping custom installs under home.
+func New(d Docker, registry *tools.Registry, set *layers.Set, home string) *Service {
 	return &Service{
 		docker: d,
 		tools:  registry,
+		layers: set,
 		home:   home,
 	}
 }
@@ -69,7 +72,7 @@ func (s *Service) Resolve(req Request, approver agentichome.SettingsApprover) (P
 		targets[i] = Target{Name: name, Image: image}
 	}
 
-	opts := toolimage.BuildOptionsFor(req.Flags, rc)
+	opts := toolimage.BuildOptionsFor(req.Flags, rc, s.layers)
 	return Plan{Targets: targets, Opts: opts}, nil
 }
 
@@ -81,7 +84,7 @@ func (s *Service) DryRun(plan Plan) error {
 			return fmt.Errorf("unknown tool %q", t.Name)
 		}
 
-		content, err := toolimage.GenerateDockerfile(toolConfig, plan.Opts)
+		content, err := toolimage.GenerateDockerfile(toolConfig, s.layers, plan.Opts)
 		if err != nil {
 			return err
 		}

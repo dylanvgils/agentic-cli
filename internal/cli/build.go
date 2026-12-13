@@ -55,7 +55,7 @@ func runBuild(cmd *cobra.Command, args []string) error {
 
 	warnSkipInstallChecksum(flags)
 
-	svc := build.New(dockerClient, toolRegistry, toolHome)
+	svc := build.New(dockerClient, toolRegistry, layerSet, toolHome)
 	req := build.Request{
 		Names:         names,
 		NamespaceFlag: namespaceFlag(cmd),

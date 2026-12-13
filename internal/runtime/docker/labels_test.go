@@ -61,6 +61,8 @@ func TestBuildBaseLabel(t *testing.T) {
 }
 
 func TestBuildVersionArgsLabel(t *testing.T) {
+	set := layers.Builtin()
+
 	for _, tc := range []struct {
 		name      string
 		overrides map[string]string
@@ -83,7 +85,7 @@ func TestBuildVersionArgsLabel(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			result := buildVersionArgsLabel([]string{"node", "java"}, tc.overrides)
+			result := buildVersionArgsLabel(set, []string{"node", "java"}, tc.overrides)
 
 			// Assert
 			assert.Equal(t, tc.want, result)
