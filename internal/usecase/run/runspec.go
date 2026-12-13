@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
 	"github.com/dylanvgils/agentic-cli/internal/image/marketplace"
@@ -162,7 +163,7 @@ func (s *Service) syncToolMarketplaces(c runConfig) (mounts, names []string, err
 		return nil, nil, nil
 	}
 
-	baseDir := filepath.Join(c.Homes.Tool, marketplace.MarketplacesDirName)
+	baseDir := filepath.Join(c.Homes.Tool, agentichome.MarketplacesDirName)
 	entries := marketplaceEntries(c.RC, tool)
 	results, err := s.syncMarketplaces(entries, func(e marketplace.Entry) string {
 		cloneDir := marketplace.CloneDirName(e.URL)
@@ -277,7 +278,8 @@ func toolMarketplaceMounts(results []marketplace.Result) (mounts, names []string
 		if r.Stale {
 			logging.Warnf("marketplace %q: %v; using existing clone", r.Entry.Name, r.Warning)
 		}
-		mounts[i] = tools.MarketplaceMount(r.Entry.Name, r.Entry.URL)
+		cloneDir := marketplace.CloneDirName(r.Entry.URL)
+		mounts[i] = tools.MarketplaceMount(r.Entry.Name, cloneDir)
 		names[i] = r.Entry.Name
 	}
 	return mounts, names

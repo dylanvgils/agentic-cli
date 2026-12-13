@@ -3,7 +3,6 @@ package tools
 import (
 	"testing"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/marketplace"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -35,12 +34,11 @@ func TestStateMount(t *testing.T) {
 
 func TestMarketplaceMount(t *testing.T) {
 	// Arrange
-	url := "git@example.test:acme/marketplace.git"
-	dirName := marketplace.CloneDirName(url)
+	cloneDir := "marketplace-0123abcd"
 
 	// Act
-	spec := MarketplaceMount("acme", url)
+	spec := MarketplaceMount("acme", cloneDir)
 
 	// Assert
-	assert.Equal(t, "$TOOL_HOME/marketplaces/"+dirName+":$CONTAINER_HOME/marketplaces/acme:ro", spec)
+	assert.Equal(t, "$TOOL_HOME/marketplaces/marketplace-0123abcd:$CONTAINER_HOME/marketplaces/acme:ro", spec)
 }

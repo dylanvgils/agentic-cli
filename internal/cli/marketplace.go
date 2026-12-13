@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/image/marketplace"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
@@ -56,7 +57,7 @@ func init() {
 }
 
 func runMarketplaceList(_ *cobra.Command, _ []string) error {
-	baseDir := filepath.Join(toolHome, marketplace.MarketplacesDirName)
+	baseDir := filepath.Join(toolHome, agentichome.MarketplacesDirName)
 
 	reg, err := marketplace.LoadRegistry(baseDir)
 	if err != nil {
@@ -77,7 +78,7 @@ func runMarketplaceList(_ *cobra.Command, _ []string) error {
 }
 
 func runMarketplacePrune(_ *cobra.Command, _ []string) error {
-	baseDir := filepath.Join(toolHome, marketplace.MarketplacesDirName)
+	baseDir := filepath.Join(toolHome, agentichome.MarketplacesDirName)
 
 	reg, err := marketplace.LoadRegistry(baseDir)
 	if err != nil {
