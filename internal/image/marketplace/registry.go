@@ -1,6 +1,8 @@
 package marketplace
 
 import (
+	"encoding/json"
+	"errors"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -24,10 +26,15 @@ type Registry struct {
 	Marketplaces map[string][]RegistryEntry `json:"marketplaces"`
 }
 
-// LoadRegistry reads the usage registry from baseDir; a missing file returns an empty Registry.
+// LoadRegistry reads the usage registry from baseDir; a missing or undecodable file returns an empty Registry,
+// which the next save replaces.
 func LoadRegistry(baseDir string) (*Registry, error) {
 	path := filepath.Join(baseDir, registryFileName)
 	reg, err := hostfs.LoadJSON[Registry](path)
+	if isDecodeError(err) {
+		empty := Registry{Marketplaces: map[string][]RegistryEntry{}}
+		return &empty, nil
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -83,4 +90,11 @@ func (reg *Registry) Record(key string, entry RegistryEntry, projectDir string) 
 	entries = append(entries, entry)
 	slices.SortFunc(entries, func(a, b RegistryEntry) int { return strings.Compare(a.Name, b.Name) })
 	reg.Marketplaces[key] = entries
+}
+
+// isDecodeError reports whether err is a JSON decode error rather than a read error.
+func isDecodeError(err error) bool {
+	var syntaxErr *json.SyntaxError
+	var typeErr *json.UnmarshalTypeError
+	return errors.As(err, &syntaxErr) || errors.As(err, &typeErr)
 }
