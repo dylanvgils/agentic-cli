@@ -150,23 +150,49 @@ func (s *Service) resolveTargets(req Request, namespace string, opts toolimage.B
 // apply rebuilds image for tool, reporting base/apt/version before the build starts.
 func (s *Service) apply(name, image string, opts toolimage.BuildOptions) error {
 	logging.Step(image)
-	for _, line := range opts.Overrides() {
-		logging.Detail(line)
-	}
-
 	info, err := s.docker.InspectImage(image)
 	if err != nil {
 		info = nil
 	}
 
-	upToDate := false
+	toolUpToDate := false
 	if info != nil {
 		latest, newer, ok := s.latestToolVersion(name, info.Version)
 		reportBeforeUpdate(info.Version, latest, newer, ok)
-		upToDate = ok && !newer
+		toolUpToDate = ok && !newer
+	}
+	for _, line := range opts.Overrides() {
+		logging.Detail(line)
 	}
 
+	layersChanged := info != nil && s.layerVersionsChanged(info, opts)
+	upToDate := toolUpToDate && !layersChanged
+
 	return s.rebuild(name, image, info, upToDate, opts)
+}
+
+// layerVersionsChanged reports and lists layer versions that differ from info's.
+func (s *Service) layerVersionsChanged(info *docker.ImageInfo, opts toolimage.BuildOptions) bool {
+	names := layers.BuildLayers(opts.BaseOverride)
+	wantLabel := docker.VersionArgsLabel(s.layers, names, opts.Versions)
+	want := docker.RecoverVersionArgs(wantLabel)
+	have := docker.RecoverVersionArgs(info.VersionArgs)
+
+	var changes []string
+	for _, name := range names {
+		if want[name] != have[name] {
+			changes = append(changes, layerChange(name, have[name], want[name]))
+		}
+	}
+	if len(changes) == 0 {
+		return false
+	}
+
+	logging.Detail("layers:")
+	for _, change := range changes {
+		logging.Detail("  " + change)
+	}
+	return true
 }
 
 func (s *Service) resolveAll(filterTool string, opts toolimage.BuildOptions, pullExplicit bool) ([]Target, error) {
@@ -233,16 +259,11 @@ func (s *Service) rebuild(tool, image string, info *docker.ImageInfo, upToDate b
 	return s.docker.BuildTool(tool, image, opts)
 }
 
-// recoverRebuildOpts fills opts with the base, versions and apt packages info was built with; it verifies apt only when
+// recoverRebuildOpts fills opts with the base and apt packages info was built with; it verifies apt only when
 // the user's packages add to the recovered ones.
 func recoverRebuildOpts(info *docker.ImageInfo, opts toolimage.BuildOptions) toolimage.BuildOptions {
 	userPkgs := opts.AptPackages
 	opts.BaseOverride = docker.RecoveredBaseOverride(info, opts)
-
-	if info.VersionArgs != "" {
-		recovered := docker.RecoverVersionArgs(info.VersionArgs)
-		opts.Versions = mergeVersions(recovered, opts.Versions)
-	}
 
 	var recoveredPkgs []string
 	opts.AptPackages, recoveredPkgs = docker.RecoveredAptPackages(info, opts)
@@ -281,8 +302,11 @@ func applyPullThrottle(opts toolimage.BuildOptions, info *docker.ImageInfo, pull
 }
 
 // recoverOpts fills opts from what info was built with; opts.CustomInstalls (the project config's) is only a fallback, see recoverCustomInstalls.
+// Only pinned layer versions carry over.
 func recoverOpts(home string, info *docker.ImageInfo, opts toolimage.BuildOptions) toolimage.BuildOptions {
 	opts.BaseOverride = docker.RecoveredBaseOverride(info, opts)
+	pins := docker.RecoverVersionArgs(info.VersionPins)
+	opts.Versions = mergeVersions(pins, opts.Versions)
 	opts.AptPackages, _ = docker.RecoveredAptPackages(info, opts)
 	opts.AquaPackages = docker.RecoverList(info.Aqua)
 	opts.CustomInstalls = recoverCustomInstalls(home, info, opts.CustomInstalls)
@@ -349,6 +373,14 @@ func reportVersionChange(before, after string) {
 	} else {
 		logging.Detailf("version: %s (up to date)", after)
 	}
+}
+
+// layerChange returns "name: before -> after", or "name: after" for a layer the image lacked.
+func layerChange(name, before, after string) string {
+	if before == "" {
+		return name + ": " + after
+	}
+	return name + ": " + before + " -> " + after
 }
 
 // mergeVersions combines recovered per-layer versions with user overrides, with overrides winning.

@@ -10,6 +10,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
+	"github.com/dylanvgils/agentic-cli/internal/image/versions"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
@@ -303,7 +304,16 @@ func TestService_Apply(t *testing.T) {
 }
 
 func Test_Service_apply(t *testing.T) {
-	built := &docker.ImageInfo{Version: "1.0.0"}
+	baseLayers := layers.BuildLayers(nil)
+	currentVersions := docker.VersionArgsLabel(layers.Builtin(), baseLayers, nil)
+	built := &docker.ImageInfo{
+		Version:     "1.0.0",
+		VersionArgs: currentVersions,
+	}
+	staleLayers := &docker.ImageInfo{
+		Version:     "1.0.0",
+		VersionArgs: layers.BaseName + "@0-old",
+	}
 
 	for _, tc := range []struct {
 		name     string
@@ -334,9 +344,23 @@ func Test_Service_apply(t *testing.T) {
 			want: "=> agentic-claude\n",
 		},
 		{
+			name:     "layer versions other than the current defaults",
+			info:     staleLayers,
+			upstream: fakeUpstream{latest: "1.0.0"},
+			want:     "=> agentic-claude\n   version: 1.0.0 (up to date)\n   layers:\n     debian: 0-old -> " + versions.Defaults().Debian + "\n",
+		},
+		{
 			name: "base and apt overrides",
 			opts: toolimage.BuildOptions{BaseOverride: []string{"java"}, AptPackages: []string{"curl", "jq"}},
 			want: "=> agentic-claude\n   base: java\n   apt: curl, jq\n",
+		},
+		{
+			name:     "the version first, then overrides, then layers",
+			info:     staleLayers,
+			upstream: fakeUpstream{latest: "1.0.0"},
+			opts:     toolimage.BuildOptions{AptPackages: []string{"curl"}},
+			want: "=> agentic-claude\n   version: 1.0.0 (up to date)\n   apt: curl\n" +
+				"   layers:\n     debian: 0-old -> " + versions.Defaults().Debian + "\n",
 		},
 	} {
 		t.Run("reports "+tc.name, func(t *testing.T) {
@@ -356,6 +380,7 @@ func Test_Service_apply(t *testing.T) {
 
 	for _, tc := range []struct {
 		name          string
+		info          *docker.ImageInfo
 		inspectErr    error
 		upstream      fakeUpstream
 		wantRestamp   bool
@@ -363,21 +388,31 @@ func Test_Service_apply(t *testing.T) {
 	}{
 		{
 			name:          "up-to-date image is restamped instead of rebuilt",
+			info:          built,
 			upstream:      fakeUpstream{latest: "1.0.0"},
 			wantRestamp:   true,
 			wantUpstreams: 1,
 		},
 		{
+			name:          "up-to-date tool with other layer versions rebuilds",
+			info:          staleLayers,
+			upstream:      fakeUpstream{latest: "1.0.0"},
+			wantUpstreams: 1,
+		},
+		{
 			name:          "newer upstream version rebuilds",
+			info:          built,
 			upstream:      fakeUpstream{latest: "2.0.0"},
 			wantUpstreams: 1,
 		},
 		{
 			name:          "inconclusive upstream check rebuilds",
+			info:          built,
 			wantUpstreams: 1,
 		},
 		{
 			name:       "inspect error rebuilds without checking upstream",
+			info:       built,
 			inspectErr: errors.New("docker daemon unreachable"),
 			upstream:   fakeUpstream{latest: "1.0.0"},
 		},
@@ -386,7 +421,7 @@ func Test_Service_apply(t *testing.T) {
 			// Arrange
 			restamped := false
 			d := &dockertest.Fake{
-				InspectImageFn: dockertest.InspectReturns(built, tc.inspectErr),
+				InspectImageFn: dockertest.InspectReturns(tc.info, tc.inspectErr),
 				RestampImageFn: func(string, docker.ImageInfo) { restamped = true },
 			}
 			builds := stubBuilds(d, nil)
@@ -522,14 +557,13 @@ func Test_rebuild(t *testing.T) {
 		assert.Equal(t, installs, stored)
 	})
 
-	t.Run("recovers base, layer versions and apt packages from the labels", func(t *testing.T) {
+	t.Run("recovers base and apt packages from the labels", func(t *testing.T) {
 		// Arrange
 		d := &dockertest.Fake{}
 		built := stubBuilds(d, nil)
 		info := &docker.ImageInfo{
-			Base:        "node@24.0.0,java@21.0.1",
-			VersionArgs: "node@24,java@17",
-			Apt:         "make",
+			Base: "node@24.0.0,java@21.0.1",
+			Apt:  "make",
 		}
 
 		// Act
@@ -539,7 +573,6 @@ func Test_rebuild(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, built.opts, 1)
 		assert.Contains(t, built.opts[0].BaseOverride, "java")
-		assert.Equal(t, "17", built.opts[0].Versions["java"])
 		assert.Equal(t, []string{"make"}, built.opts[0].AptPackages)
 	})
 
@@ -650,6 +683,8 @@ func Test_recoverOpts(t *testing.T) {
 	hash := storeCustomInstalls(t, home, agenticrc.CustomInstall{Name: "helm", Run: []string{"echo helm"}})
 	info := &docker.ImageInfo{
 		Base:               "node@24,java@21",
+		VersionArgs:        "debian@13-slim,node@24,java@17",
+		VersionPins:        "java@17,node@22",
 		Apt:                "make",
 		Aqua:               "example/tool@v1.0.0,example/other@v2.0.0",
 		CustomInstalls:     "helm",
@@ -657,10 +692,17 @@ func Test_recoverOpts(t *testing.T) {
 	}
 
 	// Act
-	result := recoverOpts(home, info, toolimage.BuildOptions{AptPackages: []string{"cmake"}})
+	result := recoverOpts(home, info, toolimage.BuildOptions{
+		Versions:    map[string]string{"node": "24"},
+		AptPackages: []string{"cmake"},
+	})
 
 	// Assert
 	assert.Contains(t, result.BaseOverride, "java")
+	assert.Equal(t, map[string]string{
+		"java": "17",
+		"node": "24",
+	}, result.Versions, "replays only the pins, a flag or config pin winning; debian takes the current default")
 	assert.Equal(t, []string{"make", "cmake"}, result.AptPackages)
 	assert.Equal(t, []string{"example/tool@v1.0.0", "example/other@v2.0.0"}, result.AquaPackages)
 	assert.Equal(t, []agenticrc.CustomInstall{{Name: "helm", Run: []string{"echo helm"}}}, result.CustomInstalls)
@@ -818,6 +860,32 @@ func Test_hasNewAptPackages(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
 			result := hasNewAptPackages(tc.requested, []string{"make", "gcc", "jq"})
+
+			// Assert
+			assert.Equal(t, tc.want, result)
+		})
+	}
+}
+
+func Test_layerChange(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		before string
+		want   string
+	}{
+		{
+			name:   "shows the old and new version",
+			before: "1.27.4",
+			want:   "go: 1.27.4 -> 1.27.5",
+		},
+		{
+			name: "shows only the new version for a layer the image lacked",
+			want: "go: 1.27.5",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			result := layerChange("go", tc.before, "1.27.5")
 
 			// Assert
 			assert.Equal(t, tc.want, result)

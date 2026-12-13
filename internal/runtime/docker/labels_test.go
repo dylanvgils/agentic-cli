@@ -60,7 +60,7 @@ func TestBuildBaseLabel(t *testing.T) {
 	}
 }
 
-func TestBuildVersionArgsLabel(t *testing.T) {
+func TestVersionArgsLabel(t *testing.T) {
 	set := layers.Builtin()
 
 	for _, tc := range []struct {
@@ -85,7 +85,7 @@ func TestBuildVersionArgsLabel(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			result := buildVersionArgsLabel(set, []string{"node", "java"}, tc.overrides)
+			result := VersionArgsLabel(set, []string{"node", "java"}, tc.overrides)
 
 			// Assert
 			assert.Equal(t, tc.want, result)
@@ -110,6 +110,33 @@ func TestRecoverVersionArgs(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
 			result := RecoverVersionArgs(tc.label)
+
+			// Assert
+			assert.Equal(t, tc.want, result)
+		})
+	}
+}
+
+func Test_buildVersionPinsLabel(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		pins map[string]string
+		want string
+	}{
+		{
+			name: "sorts the pins by layer name",
+			pins: map[string]string{
+				"node": "22",
+				"java": "17",
+			},
+			want: "java@17,node@22",
+		},
+		{name: "skips layers without a version", pins: map[string]string{"go": ""}},
+		{name: "no pins is empty"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			result := buildVersionPinsLabel(tc.pins)
 
 			// Assert
 			assert.Equal(t, tc.want, result)
@@ -262,6 +289,7 @@ func TestImageLabelPairs(t *testing.T) {
 		labelToolVersion,
 		labelBase,
 		labelVersionArgs,
+		labelVersionPins,
 		labelApt,
 		labelAqua,
 		labelCustomInstalls,
@@ -287,6 +315,7 @@ func TestStampLabels(t *testing.T) {
 		Version:        "1.2.3",
 		Base:           "node@24.0.0",
 		VersionArgs:    "node@24",
+		VersionPins:    "node@24",
 		Apt:            "make,gcc",
 		CustomInstalls: "helm",
 		Built:          "2026-08-21T00:00:00Z",
@@ -306,6 +335,7 @@ func TestStampLabels(t *testing.T) {
 		"--label=" + labelToolVersion + "=1.2.3",
 		"--label=" + labelBase + "=node@24.0.0",
 		"--label=" + labelVersionArgs + "=node@24",
+		"--label=" + labelVersionPins + "=node@24",
 		"--label=" + labelApt + "=make,gcc",
 		"--label=" + labelCustomInstalls + "=helm",
 		"--label=" + labelBuilt + "=2026-08-21T00:00:00Z",
@@ -349,6 +379,7 @@ func TestStampImageLabels(t *testing.T) {
 		assert.Contains(t, capturedArgs, "--label="+labelToolVersion+"=21.0.1")
 		assert.Contains(t, capturedArgs, "--label="+labelBase+"=java@21.0.1")
 		assert.Contains(t, capturedArgs, "--label="+labelVersionArgs+"="+layers.BaseName+"@"+versions.Defaults().Debian+",java@17")
+		assert.Contains(t, capturedArgs, "--label="+labelVersionPins+"=java@17", "records only the pinned versions")
 		assert.Contains(t, capturedArgs, "--label="+labelApt+"=make,gcc")
 		assert.Contains(t, capturedArgs, "--label="+labelCustomInstalls+"=helm,golangci-lint")
 		assert.Contains(t, capturedArgs, "--label="+labelCustomInstallsHash+"="+agentichome.CustomInstallsHash(installs))
