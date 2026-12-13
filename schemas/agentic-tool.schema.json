@@ -74,12 +74,12 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["path"],
+        "required": ["name", "path"],
         "properties": {
           "name": {
             "type": "string",
             "pattern": "^[a-z0-9][a-z0-9_-]*$",
-            "description": "The dir's name in the tool's state dir; leave it out to use the state dir itself, when this is the only entry."
+            "description": "The dir's name in the tool's state dir."
           },
           "path": {
             "type": "string",

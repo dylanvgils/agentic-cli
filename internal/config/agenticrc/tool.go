@@ -53,8 +53,7 @@ type Tool struct {
 	Instructions string `toml:"instructions,omitempty" json:"instructions,omitempty"`
 }
 
-// ToolState is a container dir kept across runs in the tool's state dir under Name, or in the state dir itself when
-// Name is empty.
+// ToolState is a container dir kept across runs in the tool's state dir under Name.
 type ToolState struct {
 	// Name comes from the tool file's name; a name key in the file is refused
 	Name string `toml:"name,omitempty" json:"name"`
@@ -182,15 +181,11 @@ func validateEnvKeys(env map[string]string) error {
 	return nil
 }
 
-// validateState requires unique, safe names and clean paths under the container home; a lone entry may leave its name
-// out to use the tool's state dir itself.
+// validateState requires unique, safe names and clean paths under the container home.
 func validateState(states []ToolState) error {
 	seen := make(map[string]bool, len(states))
 	for _, s := range states {
-		switch {
-		case s.Name == "" && len(states) > 1:
-			return errors.New("state name can be left out only when there is one state entry")
-		case s.Name != "" && !validStateName.MatchString(s.Name):
+		if !validStateName.MatchString(s.Name) {
 			return fmt.Errorf("state name %q must match %s", s.Name, validStateName.String())
 		}
 		if seen[s.Name] {

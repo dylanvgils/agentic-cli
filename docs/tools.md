@@ -110,5 +110,5 @@ Each `state` entry:
 
 | Key    | Type   | Description                                                                          |
 | ------ | ------ | ------------------------------------------------------------------------------------ |
-| `name` | string | The dir in `$AGENTIC_HOME/tools/<tool>`, must match `^[a-z0-9][a-z0-9_-]*$`. Leave it out to use `$AGENTIC_HOME/tools/<tool>` itself, when it's the only entry. |
+| `name` | string | The dir in `$AGENTIC_HOME/tools/<tool>`, must match `^[a-z0-9][a-z0-9_-]*$`          |
 | `path` | string | The container dir, under `$CONTAINER_HOME/`                                          |

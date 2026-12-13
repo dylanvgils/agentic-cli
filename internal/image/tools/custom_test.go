@@ -88,19 +88,6 @@ func TestFromConfig(t *testing.T) {
 		assert.Empty(t, tool.Runtime.InstructionsFile)
 		assert.Empty(t, tool.Runtime.InstructionsContainerPath)
 	})
-
-	t.Run("state without a name uses the tool's state dir", func(t *testing.T) {
-		// Arrange
-		unnamed := cfg
-		unnamed.State = []agenticrc.ToolState{{Path: "$CONTAINER_HOME/.testtool"}}
-
-		// Act
-		tool := FromConfig(unnamed)
-
-		// Assert
-		assert.Contains(t, tool.Runtime.Mounts, "$TOOL_HOME/tools/testtool:$CONTAINER_HOME/.testtool")
-		assert.Equal(t, "testtool/rules/AGENTS.md", tool.Runtime.InstructionsFile)
-	})
 }
 
 func TestRegistry_SetFromConfig(t *testing.T) {
