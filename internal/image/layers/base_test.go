@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
-	"github.com/dylanvgils/agentic-cli/internal/image/versions"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -30,20 +29,4 @@ func Test_baseLayer(t *testing.T) {
 	assert.Equal(t, "test-version", base.Version)
 	assert.Equal(t, BasePackages(), base.AptPackages)
 	assert.Nil(t, base.Stage)
-}
-
-func TestDebianImageFor(t *testing.T) {
-	// Act
-	result := DebianImageFor("")
-
-	// Assert
-	assert.Equal(t, "debian:"+versions.Defaults().Debian, result)
-}
-
-func TestBusyboxImageFor(t *testing.T) {
-	// Act
-	result := BusyboxImageFor("")
-
-	// Assert
-	assert.Equal(t, "busybox:"+versions.Defaults().Busybox, result)
 }

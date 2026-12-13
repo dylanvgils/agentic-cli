@@ -1,8 +1,8 @@
 package sidecars
 
 import (
+	"github.com/dylanvgils/agentic-cli/internal/image/buildsteps"
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
-	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/versions"
 	"github.com/dylanvgils/agentic-cli/internal/infra/buildinfo"
 )
@@ -35,7 +35,7 @@ func GenerateProxyDockerfile(version, registry string) string {
 
 // proxyStages builds the binary in a Go stage and runs it in a distroless one.
 func proxyStages(version, registry string) []df.Stage {
-	finalImage := layers.PrefixImage(registry, proxyFinalImagePrefix+versions.Defaults().DistrolessDebian, proxyFinalTag)
+	finalImage := buildsteps.PrefixImage(registry, proxyFinalImagePrefix+versions.Defaults().DistrolessDebian, proxyFinalTag)
 	final := df.NewStage(df.From{Image: finalImage, As: "proxy"}).
 		Add(df.Copy{
 			From: "proxy-builder",
@@ -59,7 +59,7 @@ func proxyBuilderStage(version, registry string) df.Stage {
 
 // proxyBuilderBase is the Go builder setup both builder stages share.
 func proxyBuilderBase(registry string) *df.StageBuilder {
-	image := layers.PrefixImage(registry, "golang", versions.Defaults().Go)
+	image := buildsteps.PrefixImage(registry, "golang", versions.Defaults().Go)
 	return df.NewStage(df.From{Image: image, As: "proxy-builder"}).
 		Add(df.Env{Key: "CGO_ENABLED", Value: "0"})
 }

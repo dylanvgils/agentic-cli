@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/buildsteps"
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
 	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/script"
@@ -47,7 +48,7 @@ func GenerateAquaDockerfile(registry string) string {
 	runScript := script.Render("aqua-run.sh", aquaRunScript, nil)
 	updateScript := script.Render("aqua-update.sh", aquaUpdateScript, defaultAquaUpdateVars())
 	helper := df.NewStage(df.From{Image: base.From.As, As: AquaImageSuffix}).
-		Add(layers.AquaInstall()...).
+		Add(buildsteps.AquaInstall()...).
 		Add(df.Env{Key: "HOME", Value: AquaWorkDir}).
 		Add(df.Env{Key: "AQUA_ROOT_DIR", Value: AquaWorkDir + "/root"}).
 		Add(df.Env{Key: "AQUA_LOG_LEVEL", Value: "warn"}).

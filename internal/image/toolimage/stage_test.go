@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/buildsteps"
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
 	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
@@ -66,7 +67,7 @@ func Test_aptInstructions(t *testing.T) {
 		{
 			name: "installs the packages",
 			pkgs: []string{"ripgrep"},
-			want: []df.Instruction{layers.AptInstallRun([]string{"ripgrep"})},
+			want: []df.Instruction{buildsteps.AptInstallRun([]string{"ripgrep"})},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -86,7 +87,7 @@ func Test_userInstall(t *testing.T) {
 	}
 	path := df.Env{Key: "PATH", Value: "/home/example/bin:${PATH}"}
 	install := installInstructions("example", in)
-	version := layers.VersionCheckScript("example", "example --version")
+	version := buildsteps.VersionCheckScript("example", "example --version")
 	user := df.User{Name: "example"}
 
 	for _, tc := range []struct {

@@ -4,8 +4,8 @@ import (
 	_ "embed" // for the dockerd scripts
 	"fmt"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/buildsteps"
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
-	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/script"
 )
 
@@ -50,7 +50,7 @@ func dockerdStage(parent, user string) df.Stage {
 	return df.NewStage(df.From{Image: parent, As: DockerdImageSuffix}).
 		Add(df.User{Name: "root"}).
 		// Pin the daemon to the installed CLI release
-		Add(layers.AptInstallRun([]string{
+		Add(buildsteps.AptInstallRun([]string{
 			`"docker-ce=$(dpkg-query --show --showformat='${Version}' docker-ce-cli)"`,
 			`containerd.io`,
 			`iptables`,
@@ -64,7 +64,7 @@ func dockerdStage(parent, user string) df.Stage {
 		}}).
 		Add(dockerdInitScript()).
 		Add(dockerdEntrypointScript()).
-		Add(layers.VersionCheckScript("dockerd", "dockerd --version")).
+		Add(buildsteps.VersionCheckScript("dockerd", "dockerd --version")).
 		Add(df.User{Name: user}).
 		Add(df.Entrypoint{Cmd: []string{dockerdEntrypoint}}).
 		Build()

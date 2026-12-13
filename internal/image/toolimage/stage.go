@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/buildsteps"
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
 	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/script"
@@ -19,7 +20,7 @@ func buildToolStage(t tools.Tool, prevStage string, extras []layers.Layer) df.St
 	build := t.Build
 	home := "/home/" + name
 	return df.NewStage(df.From{Image: prevStage, As: toolStage}).
-		Add(layers.PipefailShell()).
+		Add(buildsteps.PipefailShell()).
 		Add(createContainerUser(name)...).
 		Add(aptInstructions(build.AptPackages)...).
 		Add(toolEntrypoint(name, build.MarketplacesScript, extras)).
@@ -37,7 +38,7 @@ func aptInstructions(pkgs []string) []df.Instruction {
 	if len(pkgs) == 0 {
 		return nil
 	}
-	return []df.Instruction{layers.AptInstallRun(pkgs)}
+	return []df.Instruction{buildsteps.AptInstallRun(pkgs)}
 }
 
 // userInstall installs as AsUser says, then ends as the tool user.
@@ -45,7 +46,7 @@ func userInstall(tool string, build tools.Build) []df.Instruction {
 	user := df.User{Name: tool}
 	install := pathInstructions(build.PathDirs)
 	install = append(install, installInstructions(tool, build.Install)...)
-	install = append(install, layers.VersionCheckScript(tool, build.VersionCommand))
+	install = append(install, buildsteps.VersionCheckScript(tool, build.VersionCommand))
 	if build.Install.AsUser {
 		return append([]df.Instruction{user}, install...)
 	}

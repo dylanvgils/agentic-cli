@@ -1,8 +1,8 @@
 package sidecars
 
 import (
+	"github.com/dylanvgils/agentic-cli/internal/image/buildsteps"
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
-	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/versions"
 )
 
@@ -46,5 +46,5 @@ func dindStage(registry string) df.Stage {
 
 // dindBaseImageFor returns the upstream rootless dind image, optionally prefixed with registry.
 func dindBaseImageFor(registry string) string {
-	return layers.PrefixImage(registry, "docker", versions.Defaults().Docker+"-dind-rootless")
+	return buildsteps.PrefixImage(registry, "docker", versions.Defaults().Docker+"-dind-rootless")
 }
