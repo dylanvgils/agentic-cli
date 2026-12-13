@@ -258,6 +258,10 @@ func TestLayer_ChangedSettings(t *testing.T) {
 	notDecodable := map[string]ApprovedSetting{
 		"run.mounts": {Hash: "example-hash", Value: json.RawMessage(`{}`)},
 	}
+	tools := layerWith(func(rc *Config) { rc.Tools = []Tool{{Name: "example"}} })
+	olderToolFormat := map[string]ApprovedSetting{
+		"tools": {Hash: "example-hash", Value: json.RawMessage(`[{"name":"example","install_url":"https://example.test"}]`)},
+	}
 
 	for _, tc := range []struct {
 		name     string
@@ -308,6 +312,19 @@ func TestLayer_ChangedSettings(t *testing.T) {
 					Key:   "run.mounts",
 					Value: []string{"~/.example:/x:rw"},
 					Phase: PhaseRun,
+				},
+			},
+		},
+		{
+			name:     "approved value with fields no longer known is unknown",
+			layer:    tools,
+			approved: olderToolFormat,
+			phase:    PhaseRun,
+			want: []GuardedSetting{
+				{
+					Key:   "tools",
+					Value: []Tool{{Name: "example"}},
+					Phase: PhaseAny,
 				},
 			},
 		},
