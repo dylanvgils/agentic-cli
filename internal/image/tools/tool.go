@@ -3,6 +3,7 @@ package tools
 
 import (
 	"path/filepath"
+	"slices"
 
 	"github.com/dylanvgils/agentic-cli/internal/image/instructions"
 	"github.com/dylanvgils/agentic-cli/internal/infra/version"
@@ -91,6 +92,32 @@ func (t Tool) SupportsMarketplaces() bool {
 	return t.Build.MarketplacesScript != ""
 }
 
+// clone returns t with its slices copied.
+func (t Tool) clone() Tool {
+	t.Build = t.Build.clone()
+	t.Runtime = t.Runtime.clone()
+	return t
+}
+
+// clone returns b with its slices copied.
+func (b Build) clone() Build {
+	b.Install = b.Install.clone()
+	b.AptPackages = slices.Clone(b.AptPackages)
+	b.Extras = slices.Clone(b.Extras)
+	b.PathDirs = slices.Clone(b.PathDirs)
+	b.Env = slices.Clone(b.Env)
+	b.HomeDirs = slices.Clone(b.HomeDirs)
+	return b
+}
+
+// clone returns in with its slices copied.
+func (in Install) clone() Install {
+	in.Args = slices.Clone(in.Args)
+	in.BuildArgs = slices.Clone(in.BuildArgs)
+	in.After = slices.Clone(in.After)
+	return in
+}
+
 // InstructionsHostPath returns the persistent host-side path to the tool's global instructions file.
 func (r Runtime) InstructionsHostPath(toolHome string) string {
 	file := filepath.FromSlash(r.InstructionsFile)
@@ -100,4 +127,15 @@ func (r Runtime) InstructionsHostPath(toolHome string) string {
 // WriteInstructions writes content as the managed block of the tool's global instructions file.
 func (r Runtime) WriteInstructions(toolHome, content string) error {
 	return instructions.WriteManaged(filepath.Join(toolHome, ToolsDirName), r.InstructionsHostPath(toolHome), content)
+}
+
+// clone returns r with its slices copied.
+func (r Runtime) clone() Runtime {
+	r.StateDirs = slices.Clone(r.StateDirs)
+	r.StateFiles = slices.Clone(r.StateFiles)
+	r.Mounts = slices.Clone(r.Mounts)
+	r.EphemeralDirs = slices.Clone(r.EphemeralDirs)
+	r.AllowedHosts = slices.Clone(r.AllowedHosts)
+	r.CredentialPresets = slices.Clone(r.CredentialPresets)
+	return r
 }

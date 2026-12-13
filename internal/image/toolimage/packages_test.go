@@ -42,6 +42,18 @@ func TestMergePackages(t *testing.T) {
 	}
 }
 
+func TestMergePackages_keepsBase(t *testing.T) {
+	// Arrange
+	base := make([]string, 1, 2)
+	base[0] = "make"
+
+	// Act
+	MergePackages(base, []string{"gcc"})
+
+	// Assert - base's spare capacity is never written
+	assert.Equal(t, []string{"make", ""}, base[:2])
+}
+
 func Test_collectPackages(t *testing.T) {
 	// Arrange
 	set := layers.Builtin()

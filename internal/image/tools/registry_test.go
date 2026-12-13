@@ -32,6 +32,24 @@ func TestRegistry_Get(t *testing.T) {
 	assert.Equal(t, "copilot", got.Name)
 }
 
+func TestRegistry_Get_returnsCopy(t *testing.T) {
+	// Arrange
+	registry := NewRegistry(Tool{
+		Name: "example",
+		Runtime: Runtime{
+			Mounts: []string{"example-volume:/data"},
+		},
+	})
+	first, _ := registry.Get("example")
+
+	// Act
+	first.Runtime.Mounts[0] = "changed:/data"
+	second, _ := registry.Get("example")
+
+	// Assert
+	assert.Equal(t, []string{"example-volume:/data"}, second.Runtime.Mounts)
+}
+
 func TestRegistry_Check(t *testing.T) {
 	registry := testRegistry()
 
