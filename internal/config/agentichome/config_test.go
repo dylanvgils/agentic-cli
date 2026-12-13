@@ -60,7 +60,7 @@ func TestCheckTool(t *testing.T) {
 		{
 			name:    "an unreadable agentic.json runs nothing",
 			config:  `{"allowed_tools": `,
-			wantErr: "read %s: unexpected end of JSON input",
+			wantErr: "parse %s: unexpected end of JSON input",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

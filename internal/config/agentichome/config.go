@@ -46,7 +46,7 @@ func CheckTool(toolHome, tool string) error {
 	path := ConfigFile(toolHome)
 	cfg, err := LoadConfig(toolHome)
 	if err != nil {
-		return fmt.Errorf("read %s: %w", path, err)
+		return err
 	}
 	if cfg.AllowedTools.Allows(tool) {
 		return nil

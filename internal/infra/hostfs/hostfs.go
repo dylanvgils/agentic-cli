@@ -101,7 +101,7 @@ func (c Class) SaveJSON(path string, v any) error {
 	return c.ReplaceFile(path, data)
 }
 
-// LoadJSON reads the JSON file at path into a T, a zero one when the file does not exist.
+// LoadJSON reads the JSON file at path into a T, a zero one when the file does not exist; errors name path.
 func LoadJSON[T any](path string) (T, error) {
 	var v T
 	data, err := os.ReadFile(path)
@@ -112,7 +112,7 @@ func LoadJSON[T any](path string) (T, error) {
 		return v, err
 	}
 	if err := json.Unmarshal(data, &v); err != nil {
-		return v, err
+		return v, fmt.Errorf("parse %s: %w", path, err)
 	}
 	return v, nil
 }
