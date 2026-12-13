@@ -1,6 +1,7 @@
 package tools
 
 import (
+	"errors"
 	"maps"
 	"path"
 	"slices"
@@ -28,6 +29,16 @@ func FromConfig(cfg agenticrc.Tool) Tool {
 		t.Runtime.InstructionsContainerPath = cfg.Instructions
 	}
 	return t
+}
+
+// SetFromConfig sets the Tool each of cfgs defines; cfgs must pass Validate.
+func (r *Registry) SetFromConfig(cfgs ...agenticrc.Tool) error {
+	errs := make([]error, len(cfgs))
+	for i, cfg := range cfgs {
+		t := FromConfig(cfg)
+		errs[i] = r.Set(t)
+	}
+	return errors.Join(errs...)
 }
 
 // customBuild returns what cfg's image needs.

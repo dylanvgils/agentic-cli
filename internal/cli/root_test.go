@@ -217,7 +217,7 @@ func Test_initCustomTools(t *testing.T) {
 	initCustomTools()
 
 	// Assert
-	assert.Equal(t, "agentic: warning: custom tools skipped: tool \"claude\" is already defined\n", logs.String())
+	assert.Equal(t, "agentic: warning: custom tools skipped: tool \"claude\" is built in and can't be redefined\n", logs.String())
 }
 
 func Test_restartAfterUpgrade(t *testing.T) {

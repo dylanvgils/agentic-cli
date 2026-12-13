@@ -166,6 +166,7 @@ func rootSection(layers []agenticrc.Layer, rc *agenticrc.Config) section {
 		scalarField(layers, "namespace", rcNamespace, namespace),
 		scalarField(layers, "docker_context", rcDockerContext, rc.DockerContext),
 		listField(layers, "marketplaces", marketplaceNames),
+		listField(layers, "tools", definedToolNames),
 	}}
 }
 
@@ -327,6 +328,15 @@ func customInstallNames(rc *agenticrc.Config) []string {
 	names := make([]string, len(rc.Build.CustomInstalls))
 	for i, ci := range rc.Build.CustomInstalls {
 		names[i] = ci.Name
+	}
+	return names
+}
+
+// definedToolNames returns the names of the tools rc defines.
+func definedToolNames(rc *agenticrc.Config) []string {
+	names := make([]string, len(rc.Tools))
+	for i, t := range rc.Tools {
+		names[i] = t.Name
 	}
 	return names
 }

@@ -66,6 +66,13 @@ func LoadCustomTools(toolHome string) ([]agenticrc.Tool, error) {
 	return loaded, errors.Join(errs...)
 }
 
+// CustomToolChanged reports whether t differs from the definition stored under its name; a missing or broken one
+// counts as changed.
+func CustomToolChanged(toolHome string, t agenticrc.Tool) bool {
+	stored, err := loadCustomTool(toolHome, t.Name)
+	return err != nil || CustomToolHash(stored) != CustomToolHash(t)
+}
+
 // RemoveCustomTool deletes name's stored tool; a missing file or invalid name is a no-op.
 func RemoveCustomTool(toolHome, name string) error {
 	if agenticrc.CheckToolName(name) != nil {

@@ -2,6 +2,7 @@ package cli
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -225,6 +226,17 @@ func newTestAllCmd(t *testing.T, all bool) *cobra.Command {
 func writeRC(t *testing.T, dir, content string) {
 	t.Helper()
 	require.NoError(t, os.WriteFile(filepath.Join(dir, ".agenticrc.toml"), []byte(content), 0o644))
+}
+
+// projectToolRC returns an .agenticrc.toml defining a valid tool named name.
+func projectToolRC(name string) string {
+	checksum := strings.Repeat("a", 64)
+	return fmt.Sprintf(`[[tools]]
+name = %q
+install_url = "https://example.test/install.sh"
+install_checksum = %q
+version_command = "%s --version"
+`, name, checksum, name)
 }
 
 // writeApprovedRC writes dir's .agenticrc.toml, approved in toolHome.

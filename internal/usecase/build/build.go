@@ -36,6 +36,8 @@ type Request struct {
 type Target struct {
 	Name  string
 	Image string
+	// Defined is the project's approved definition of the tool, saved once built; nil for any other tool
+	Defined *agenticrc.Tool
 }
 
 // Plan is what Apply builds, with options shared by every target.
@@ -62,6 +64,10 @@ func (s *Service) Resolve(req Request, approver agentichome.SettingsApprover) (P
 	}
 
 	rc := approved.Config()
+	if err := s.tools.SetFromConfig(rc.Tools...); err != nil {
+		return Plan{}, err
+	}
+
 	namespace := precedence.Namespace(req.NamespaceFlag, rc)
 	targets := make([]Target, len(req.Names))
 	for i, name := range req.Names {
@@ -70,6 +76,9 @@ func (s *Service) Resolve(req Request, approver agentichome.SettingsApprover) (P
 			return Plan{}, err
 		}
 		targets[i] = Target{Name: name, Image: image}
+		if defined, ok := rc.Tool(name); ok {
+			targets[i].Defined = &defined
+		}
 	}
 
 	opts := toolimage.BuildOptionsFor(req.Flags, rc, s.layers)
@@ -109,6 +118,7 @@ func (s *Service) Apply(plan Plan) error {
 		if err := s.docker.BuildTool(t.Name, t.Image, opts); err != nil {
 			return err
 		}
+		s.saveDefined(t)
 
 		state, err := agentichome.LoadState(s.home)
 		if err == nil {
@@ -122,4 +132,14 @@ func (s *Service) Apply(plan Plan) error {
 	// Best effort: a failed cleanup never fails the build
 	_, _ = s.docker.PruneImages()
 	return nil
+}
+
+// saveDefined remembers t's project definition, so later commands know the tool from any directory.
+func (s *Service) saveDefined(t Target) {
+	if t.Defined == nil {
+		return
+	}
+	if err := agentichome.SaveCustomTool(s.home, *t.Defined); err != nil {
+		logging.Warnf("could not remember %s: %v", t.Name, err)
+	}
 }

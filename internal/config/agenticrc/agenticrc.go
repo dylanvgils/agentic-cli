@@ -124,6 +124,8 @@ type Config struct {
 	Build         Build         `toml:"build,omitempty"`
 	Run           Run           `toml:"run,omitempty"`
 	Marketplaces  []Marketplace `toml:"marketplaces,omitempty"`
+	// Tools are coding tools the project defines besides the built-in ones
+	Tools []Tool `toml:"tools,omitempty"`
 }
 
 // Layer pairs a parsed .agenticrc.toml with the path it was loaded from.
@@ -163,6 +165,15 @@ func (c *Config) MarketplacesFor(tool string) []Marketplace {
 		}
 	}
 	return result
+}
+
+// Tool returns the tool named name that c defines.
+func (c *Config) Tool(name string) (Tool, bool) {
+	i := slices.IndexFunc(c.Tools, func(t Tool) bool { return t.Name == name })
+	if i < 0 {
+		return Tool{}, false
+	}
+	return c.Tools[i], true
 }
 
 // WithCredentialsFor returns a copy of c with only tool's credentials.

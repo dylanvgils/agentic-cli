@@ -3,7 +3,6 @@ package tools
 import (
 	"fmt"
 	"maps"
-	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -15,28 +14,31 @@ var validNamespace = regexp.MustCompile(`^[a-z0-9]+([._-][a-z0-9]+)*$`)
 // Registry is the set of tools agentic knows, by name.
 type Registry struct {
 	tools map[string]Tool
+	// builtin are the names given to NewRegistry, which Set never replaces
+	builtin map[string]bool
 }
 
-// NewRegistry returns a Registry with tools.
+// NewRegistry returns a Registry with the built-in tools.
 func NewRegistry(tools ...Tool) *Registry {
 	byName := make(map[string]Tool, len(tools))
+	builtin := make(map[string]bool, len(tools))
 	for _, t := range tools {
 		byName[t.Name] = t
+		builtin[t.Name] = true
 	}
-	return &Registry{tools: byName}
+	return &Registry{
+		tools:   byName,
+		builtin: builtin,
+	}
 }
 
-// Add adds t; adding an equal tool again is a no-op, another tool under a taken name an error.
-func (r *Registry) Add(t Tool) error {
-	existing, taken := r.tools[t.Name]
-	if !taken {
-		r.tools[t.Name] = t.clone()
-		return nil
+// Set adds t, replacing a tool set before under its name; a built-in tool is never replaced.
+func (r *Registry) Set(t Tool) error {
+	if r.builtin[t.Name] {
+		return fmt.Errorf("tool %q is built in and can't be redefined", t.Name)
 	}
-	if reflect.DeepEqual(existing, t) {
-		return nil
-	}
-	return fmt.Errorf("tool %q is already defined", t.Name)
+	r.tools[t.Name] = t.clone()
+	return nil
 }
 
 // Get returns a copy of the tool named name.

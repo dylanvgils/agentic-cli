@@ -80,6 +80,9 @@ func (s *Service) Resolve(req Request, prompter Prompter) (*Plan, error) {
 		return nil, err
 	}
 	rc := approved.Config()
+	if req.Tool, err = s.approvedTool(req, rc); err != nil {
+		return nil, err
+	}
 	if req.Target.ImageName, err = s.imageName(req, rc); err != nil {
 		return nil, err
 	}
@@ -167,6 +170,24 @@ func (s *Service) offerToolUpdate(req Request, approved agentichome.Approved, pr
 		Image:  req.Target.ImageName,
 	}
 	return s.toolUpdates.Offer(u, prompter)
+}
+
+// approvedTool sets rc's tools and returns req's tool as rc defines it, else req.Tool; it warns when that definition
+// differs from the one agentic last built.
+func (s *Service) approvedTool(req Request, rc *agenticrc.Config) (tools.Tool, error) {
+	if err := s.tools.SetFromConfig(rc.Tools...); err != nil {
+		return tools.Tool{}, err
+	}
+
+	name := req.Target.ToolName
+	defined, ok := rc.Tool(name)
+	if !ok {
+		return req.Tool, nil
+	}
+	if agentichome.CustomToolChanged(req.Flags.ToolHome, defined) {
+		logging.Warnf("%s changed since it was built: run agentic build %s", name, name)
+	}
+	return tools.FromConfig(defined), nil
 }
 
 // imageName returns req's tool image in the namespace from --namespace or rc.

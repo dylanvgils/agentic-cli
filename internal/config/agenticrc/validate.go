@@ -49,6 +49,10 @@ func validateRC(rc *Config) error {
 		return err
 	}
 
+	if err := validateTools(rc.Tools); err != nil {
+		return err
+	}
+
 	return validateCustomInstalls(rc.Build.CustomInstalls)
 }
 

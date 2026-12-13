@@ -53,3 +53,37 @@ What each tool gets on top of the [mounts every tool gets](volume-mounts.md#all-
 | -------------- | -------------- | ----------------------------------- |
 | `pi/agent`     | `.pi/agent`    | Login, settings, sessions, packages |
 | tmpfs (1 GB)   | `.npm`         | npm cache                           |
+
+## Your own tool
+
+A project can define a tool agentic doesn't ship, in its `.agenticrc.toml`.
+
+1. Get the SHA-256 of the tool's install script:
+
+   ```bash
+   curl -fsSL https://example.test/install.sh | sha256sum
+   ```
+
+2. Add a `[[tools]]` entry with the script, its checksum and how to check the install:
+
+   ```toml
+   [[tools]]
+   name = "mytool"
+   install_url = "https://example.test/install.sh"
+   install_checksum = "<sha256 from step 1>"
+   version_command = "mytool --version"
+   allowed_hosts = ["api.example.test"]
+   state = [{ name = "config", path = "$CONTAINER_HOME/.mytool" }]
+   instructions = "$CONTAINER_HOME/.mytool/AGENTS.md"
+   ```
+
+3. Build and run it:
+
+   ```bash
+   agentic build mytool
+   agentic run mytool
+   ```
+
+Every key is in [`[[tools]]`](config.md#tools). The entry needs your [approval](config.md#setting-approval), like other keys that reach past the container. The tool gets the [mounts every tool gets](volume-mounts.md#all-tools) plus its `state` dirs, mounted from `$AGENTIC_HOME/tools/<name>/<state name>`.
+
+agentic remembers each tool it builds, so `agentic ps`, `update` and `clean` know it from any directory. When the project's entry changes, `agentic run` warns until you build the tool again. Removing its last image with `agentic clean` forgets it.

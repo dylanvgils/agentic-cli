@@ -488,3 +488,27 @@ func TestInnermostLayer(t *testing.T) {
 		})
 	}
 }
+
+func TestConfig_Tool(t *testing.T) {
+	rc := &Config{Tools: []Tool{validTool()}}
+
+	for _, tc := range []struct {
+		name   string
+		tool   string
+		wantOK bool
+	}{
+		{name: "finds a defined tool", tool: "testtool", wantOK: true},
+		{name: "misses an undefined tool", tool: "claude"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			tool, ok := rc.Tool(tc.tool)
+
+			// Assert
+			assert.Equal(t, tc.wantOK, ok)
+			if tc.wantOK {
+				assert.Equal(t, validTool(), tool)
+			}
+		})
+	}
+}

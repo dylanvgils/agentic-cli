@@ -40,6 +40,44 @@ func TestService_Resolve(t *testing.T) {
 		}, plan)
 	})
 
+	t.Run("adds the project's tools and keeps the definition of each target it defines", func(t *testing.T) {
+		// Arrange
+		defined := projectTool("testtool")
+		req := Request{
+			Names:   []string{"testtool", "claude"},
+			Project: agenticrc.Project{Config: &agenticrc.Config{Tools: []agenticrc.Tool{defined}}},
+		}
+		registry := builtinRegistry()
+		svc := New(&dockertest.Fake{}, registry, layers.Builtin(), t.TempDir())
+
+		// Act
+		plan, err := svc.Resolve(req, &agentichometest.Approver{})
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, []Target{
+			{Name: "testtool", Image: "agentic-testtool", Defined: &defined},
+			{Name: "claude", Image: "agentic-claude"},
+		}, plan.Targets)
+		_, known := registry.Get("testtool")
+		assert.True(t, known)
+	})
+
+	t.Run("a project tool under a built-in name is refused", func(t *testing.T) {
+		// Arrange
+		req := Request{
+			Names:   []string{"claude"},
+			Project: agenticrc.Project{Config: &agenticrc.Config{Tools: []agenticrc.Tool{projectTool("claude")}}},
+		}
+		svc := New(&dockertest.Fake{}, builtinRegistry(), layers.Builtin(), t.TempDir())
+
+		// Act
+		_, err := svc.Resolve(req, &agentichometest.Approver{})
+
+		// Assert
+		require.EqualError(t, err, `tool "claude" is built in and can't be redefined`)
+	})
+
 	t.Run("unknown tool returns error", func(t *testing.T) {
 		// Arrange
 		req := Request{
@@ -136,6 +174,26 @@ func TestService_Apply(t *testing.T) {
 		require.NoError(t, err)
 		assert.Contains(t, state.LastToolVersionCheck, "claude")
 		assert.Contains(t, state.LastToolVersionCheck, "opencode")
+	})
+
+	t.Run("remembers a built project tool", func(t *testing.T) {
+		// Arrange
+		iostreamstest.StubErr(t)
+		home := t.TempDir()
+		defined := projectTool("testtool")
+		registry := builtinRegistry()
+		require.NoError(t, registry.SetFromConfig(defined))
+		plan := Plan{Targets: []Target{{Name: "testtool", Image: "agentic-testtool", Defined: &defined}}}
+		svc := New(&dockertest.Fake{}, registry, layers.Builtin(), home)
+
+		// Act
+		err := svc.Apply(plan)
+
+		// Assert
+		require.NoError(t, err)
+		stored, err := agentichome.LoadCustomTools(home)
+		require.NoError(t, err)
+		assert.Equal(t, []agenticrc.Tool{defined}, stored)
 	})
 
 	t.Run("stores custom installs before building", func(t *testing.T) {

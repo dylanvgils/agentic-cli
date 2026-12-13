@@ -4,7 +4,9 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/stretchr/testify/assert"
@@ -87,4 +89,17 @@ func Test_runBuild(t *testing.T) {
 		assert.False(t, buildCalled)
 		assert.Contains(t, out, "FROM")
 	})
+}
+
+func Test_allToolNames(t *testing.T) {
+	// Arrange
+	stubToolRegistry(t)
+	require.NoError(t, toolRegistry.Set(tools.Tool{Name: "stored"}))
+	rc := &agenticrc.Config{Tools: []agenticrc.Tool{{Name: "stored"}, {Name: "defined"}}}
+
+	// Act
+	names := allToolNames(rc)
+
+	// Assert
+	assert.Equal(t, []string{"claude", "copilot", "defined", "opencode", "pi", "stored"}, names)
 }

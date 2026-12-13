@@ -47,6 +47,16 @@ func Test_validateRC(t *testing.T) {
 			want: `invalid [build] aqua_packages entry "example/tool": must be <owner>/<name>@<version>`,
 		},
 		{
+			name: "invalid tool",
+			rc:   &Config{Tools: []Tool{{Name: "test-tool"}}},
+			want: `invalid tool name "test-tool": use a lowercase letter, then up to 31 lowercase letters or digits`,
+		},
+		{
+			name: "tool defined twice",
+			rc:   &Config{Tools: []Tool{validTool(), validTool()}},
+			want: `tool "testtool" is defined twice`,
+		},
+		{
 			name: "invalid custom install",
 			rc:   &Config{Build: Build{CustomInstalls: []CustomInstall{{Name: "helm"}}}},
 			want: `custom install "helm": run must not be empty`,

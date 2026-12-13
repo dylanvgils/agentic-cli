@@ -20,39 +20,47 @@ func TestRegistry_Names(t *testing.T) {
 	assert.Equal(t, []string{"claude", "copilot", "opencode"}, names)
 }
 
-func TestRegistry_Add(t *testing.T) {
+func TestRegistry_Set(t *testing.T) {
+	custom := Tool{Name: "testtool"}
+	changed := Tool{
+		Name:  "testtool",
+		Build: Build{VersionCommand: "testtool --version"},
+	}
+
 	for _, tc := range []struct {
-		name      string
-		tool      Tool
-		wantErr   string
-		wantNames []string
+		name    string
+		earlier []Tool
+		tool    Tool
+		wantErr string
+		want    Tool
 	}{
 		{
-			name:      "adds a new tool",
-			tool:      Tool{Name: "testtool"},
-			wantNames: []string{"claude", "copilot", "opencode", "testtool"},
+			name: "adds a new tool",
+			tool: custom,
+			want: custom,
 		},
 		{
-			name:      "an equal tool again is a no-op",
-			tool:      Tool{Name: "claude"},
-			wantNames: []string{"claude", "copilot", "opencode"},
+			name:    "replaces a tool set before",
+			earlier: []Tool{custom},
+			tool:    changed,
+			want:    changed,
 		},
 		{
-			name: "another tool under a taken name is refused",
-			tool: Tool{
-				Name:  "claude",
-				Build: Build{VersionCommand: "claude --version"},
-			},
-			wantErr:   `tool "claude" is already defined`,
-			wantNames: []string{"claude", "copilot", "opencode"},
+			name:    "never replaces a built-in tool",
+			tool:    Tool{Name: "claude", Build: Build{VersionCommand: "claude --version"}},
+			wantErr: `tool "claude" is built in and can't be redefined`,
+			want:    Tool{Name: "claude"},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			registry := testRegistry()
+			for _, earlier := range tc.earlier {
+				require.NoError(t, registry.Set(earlier))
+			}
 
 			// Act
-			err := registry.Add(tc.tool)
+			err := registry.Set(tc.tool)
 
 			// Assert
 			if tc.wantErr != "" {
@@ -60,8 +68,8 @@ func TestRegistry_Add(t *testing.T) {
 			} else {
 				require.NoError(t, err)
 			}
-			names := registry.Names()
-			assert.Equal(t, tc.wantNames, names)
+			got, _ := registry.Get(tc.tool.Name)
+			assert.Equal(t, tc.want, got)
 		})
 	}
 }

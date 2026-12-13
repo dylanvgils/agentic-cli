@@ -6,6 +6,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestFromConfig(t *testing.T) {
@@ -87,4 +88,19 @@ func TestFromConfig(t *testing.T) {
 		assert.Empty(t, tool.Runtime.InstructionsFile)
 		assert.Empty(t, tool.Runtime.InstructionsContainerPath)
 	})
+}
+
+func TestRegistry_SetFromConfig(t *testing.T) {
+	// Arrange
+	registry := testRegistry()
+	custom := agenticrc.Tool{Name: "testtool"}
+	builtin := agenticrc.Tool{Name: "claude"}
+
+	// Act
+	err := registry.SetFromConfig(custom, builtin)
+
+	// Assert
+	require.EqualError(t, err, `tool "claude" is built in and can't be redefined`)
+	names := registry.Names()
+	assert.Equal(t, []string{"claude", "copilot", "opencode", "testtool"}, names)
 }

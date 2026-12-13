@@ -37,6 +37,8 @@ type Target struct {
 	Name  string
 	Image string
 	Opts  toolimage.BuildOptions
+	// Defined is the project's approved definition of the tool, saved once rebuilt; nil for any other tool
+	Defined *agenticrc.Tool
 }
 
 // Plan is what Apply rebuilds.
@@ -84,11 +86,20 @@ func (s *Service) Resolve(req Request, approver agentichome.SettingsApprover) (P
 	}
 
 	rc := approved.Config()
+	if err := s.tools.SetFromConfig(rc.Tools...); err != nil {
+		return Plan{}, err
+	}
+
 	namespace := precedence.Namespace(req.Scope.NamespaceFlag, rc)
 	opts := toolimage.UpdateOptionsFor(req.Flags, req.BaseSet, req.AptSet, rc, s.layers)
 	targets, err := s.resolveTargets(req, namespace, opts)
 	if err != nil {
 		return Plan{}, err
+	}
+	for i := range targets {
+		if defined, ok := rc.Tool(targets[i].Name); ok {
+			targets[i].Defined = &defined
+		}
 	}
 	return Plan{Targets: targets}, nil
 }
@@ -119,6 +130,7 @@ func (s *Service) Apply(plan Plan) error {
 		if err := s.apply(t.Name, t.Image, t.Opts); err != nil {
 			return err
 		}
+		s.saveDefined(t)
 
 		state, err := agentichome.LoadState(s.home)
 		if err == nil {
@@ -132,6 +144,16 @@ func (s *Service) Apply(plan Plan) error {
 	// Best effort: a failed cleanup never fails the update
 	_, _ = s.docker.PruneImages()
 	return nil
+}
+
+// saveDefined remembers t's project definition, so later commands know the tool from any directory.
+func (s *Service) saveDefined(t Target) {
+	if t.Defined == nil {
+		return
+	}
+	if err := agentichome.SaveCustomTool(s.home, *t.Defined); err != nil {
+		logging.Warnf("could not remember %s: %v", t.Name, err)
+	}
 }
 
 // resolveTargets returns every image (All) or the tool's image in namespace.

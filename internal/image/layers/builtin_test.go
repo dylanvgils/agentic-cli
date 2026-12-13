@@ -74,6 +74,17 @@ func TestBuiltin_matchSchema(t *testing.T) {
 					} `json:"versions"`
 				} `json:"properties"`
 			} `json:"build"`
+			Tools struct {
+				Items struct {
+					Properties struct {
+						Bases struct {
+							Items struct {
+								Enum []string `json:"enum"`
+							} `json:"items"`
+						} `json:"bases"`
+					} `json:"properties"`
+				} `json:"items"`
+			} `json:"tools"`
 		} `json:"properties"`
 	}
 	set := Builtin()
@@ -88,4 +99,6 @@ func TestBuiltin_matchSchema(t *testing.T) {
 	versionKeys := slices.Collect(maps.Keys(build.Versions.Properties))
 	assert.ElementsMatch(t, extras, build.Bases.Items.Enum, "build.bases enum in agenticrc.schema.json")
 	assert.ElementsMatch(t, extras, versionKeys, "build.versions properties in agenticrc.schema.json")
+	toolBases := schema.Properties.Tools.Items.Properties.Bases.Items.Enum
+	assert.ElementsMatch(t, extras, toolBases, "tools.bases enum in agenticrc.schema.json")
 }

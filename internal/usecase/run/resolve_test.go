@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
@@ -328,6 +329,86 @@ func TestService_Resolve(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		assert.NotContains(t, stderr.String(), "injecting credentials")
+	})
+}
+
+func Test_Service_approvedTool(t *testing.T) {
+	defined := agenticrc.Tool{
+		Name:            "testtool",
+		InstallURL:      "https://example.test/install.sh",
+		InstallChecksum: strings.Repeat("a", 64),
+		VersionCommand:  "testtool --version",
+	}
+	changed := defined
+	changed.VersionCommand = "testtool -v"
+	claude := toolConfig("claude")
+
+	for _, tc := range []struct {
+		name     string
+		tool     string
+		reqTool  tools.Tool
+		stored   []agenticrc.Tool
+		want     tools.Tool
+		wantWarn string
+	}{
+		{
+			name:    "a tool the project doesn't define stays as requested",
+			tool:    "claude",
+			reqTool: claude,
+			want:    claude,
+		},
+		{
+			name:   "a project tool runs as the project defines it",
+			tool:   "testtool",
+			stored: []agenticrc.Tool{defined},
+			want:   tools.FromConfig(defined),
+		},
+		{
+			name:     "a project tool changed since its build warns",
+			tool:     "testtool",
+			stored:   []agenticrc.Tool{changed},
+			want:     tools.FromConfig(defined),
+			wantWarn: "agentic: warning: testtool changed since it was built: run agentic build testtool\n",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			logs := iostreamstest.StubErr(t)
+			home := t.TempDir()
+			for _, stored := range tc.stored {
+				require.NoError(t, agentichome.SaveCustomTool(home, stored))
+			}
+			req := Request{
+				Target: Target{ToolName: tc.tool},
+				Tool:   tc.reqTool,
+				Flags:  Flags{ToolHome: home},
+			}
+			rc := &agenticrc.Config{Tools: []agenticrc.Tool{defined}}
+			svc := newTestService(&dockertest.Fake{}, nil)
+
+			// Act
+			tool, err := svc.approvedTool(req, rc)
+
+			// Assert
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, tool)
+			assert.Equal(t, tc.wantWarn, logs.String())
+		})
+	}
+
+	t.Run("a project tool under a built-in name is refused", func(t *testing.T) {
+		// Arrange
+		redefined := defined
+		redefined.Name = "claude"
+		req := Request{Target: Target{ToolName: "claude"}}
+		rc := &agenticrc.Config{Tools: []agenticrc.Tool{redefined}}
+		svc := newTestService(&dockertest.Fake{}, nil)
+
+		// Act
+		_, err := svc.approvedTool(req, rc)
+
+		// Assert
+		require.EqualError(t, err, `tool "claude" is built in and can't be redefined`)
 	})
 }
 

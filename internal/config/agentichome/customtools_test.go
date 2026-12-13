@@ -137,6 +137,35 @@ func TestLoadCustomTools(t *testing.T) {
 	}
 }
 
+func TestCustomToolChanged(t *testing.T) {
+	changed := testTool("testtool")
+	changed.VersionCommand = "testtool -v"
+
+	for _, tc := range []struct {
+		name   string
+		stored []agenticrc.Tool
+		want   bool
+	}{
+		{name: "the stored definition is unchanged", stored: []agenticrc.Tool{testTool("testtool")}},
+		{name: "another stored definition is changed", stored: []agenticrc.Tool{changed}, want: true},
+		{name: "no stored definition is changed", want: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			home := t.TempDir()
+			for _, stored := range tc.stored {
+				require.NoError(t, SaveCustomTool(home, stored))
+			}
+
+			// Act
+			result := CustomToolChanged(home, testTool("testtool"))
+
+			// Assert
+			assert.Equal(t, tc.want, result)
+		})
+	}
+}
+
 func TestRemoveCustomTool(t *testing.T) {
 	t.Run("deletes the stored tool", func(t *testing.T) {
 		// Arrange

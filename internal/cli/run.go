@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"fmt"
+
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/run"
@@ -132,6 +134,9 @@ func parseInvocation(cmd *cobra.Command, args []string) (invocation, error) {
 	if loadErr != nil {
 		return invocation{}, loadErr
 	}
+	if err := requireBuiltTool(project, args[0]); err != nil {
+		return invocation{}, err
+	}
 
 	parsed, err := parseArgs(args)
 	if err != nil {
@@ -171,6 +176,16 @@ func runRequest(cmd *cobra.Command, inv invocation) (run.Request, error) {
 		Project: inv.project,
 		Flags:   flags,
 	}, nil
+}
+
+// requireBuiltTool refuses a tool project defines that agentic hasn't built yet, so it doesn't know it.
+func requireBuiltTool(project agenticrc.Project, tool string) error {
+	_, known := toolRegistry.Get(tool)
+	_, defined := project.Config.Tool(tool)
+	if defined && !known {
+		return fmt.Errorf("%s is defined by this project but not built yet: run agentic build %s", tool, tool)
+	}
+	return nil
 }
 
 // parseArgs splits args into the tool and its args; a leading "--" skips the entrypoint.

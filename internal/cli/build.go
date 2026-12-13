@@ -1,8 +1,10 @@
 package cli
 
 import (
+	"slices"
 	"strings"
 
+	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/build"
 	"github.com/spf13/cobra"
@@ -55,7 +57,7 @@ func runBuild(cmd *cobra.Command, args []string) error {
 	dryRun, _ := cmd.Flags().GetBool(dryRunFlagName)
 	names := args
 	if all, _ := cmd.Flags().GetBool(allFlagName); all {
-		names = toolRegistry.Names()
+		names = allToolNames(project.Config)
 	}
 
 	warnSkipInstallChecksum(flags)
@@ -87,4 +89,14 @@ func logBuildSummary(plan build.Plan) {
 		images[i] = t.Image
 	}
 	logging.Infof("building %d image(s): %s", len(images), strings.Join(images, ", "))
+}
+
+// allToolNames returns every tool agentic knows and the ones rc defines, sorted; Resolve approves rc's before use.
+func allToolNames(rc *agenticrc.Config) []string {
+	names := toolRegistry.Names()
+	for _, t := range rc.Tools {
+		names = append(names, t.Name)
+	}
+	slices.Sort(names)
+	return slices.Compact(names)
 }

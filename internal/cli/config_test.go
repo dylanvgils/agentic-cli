@@ -100,6 +100,7 @@ func Test_printProjectConfig(t *testing.T) {
   namespace: agentic  (default)
   docker_context: (not set)
   marketplaces: (none)
+  tools: (none)
 
   [build]
     bases: (none)
@@ -488,6 +489,17 @@ func Test_customInstallNames(t *testing.T) {
 
 	// Assert
 	assert.Equal(t, []string{"golangci-lint", "terraform"}, result)
+}
+
+func Test_definedToolNames(t *testing.T) {
+	// Arrange
+	rc := &agenticrc.Config{Tools: []agenticrc.Tool{{Name: "aider"}, {Name: "goose"}}}
+
+	// Act
+	result := definedToolNames(rc)
+
+	// Assert
+	assert.Equal(t, []string{"aider", "goose"}, result)
 }
 
 func Test_envKeys(t *testing.T) {

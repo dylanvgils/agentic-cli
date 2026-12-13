@@ -133,6 +133,31 @@ func CheckToolName(name string) error {
 	return nil
 }
 
+// validateTools checks each [[tools]] entry and that names are unique within the layer.
+func validateTools(tools []Tool) error {
+	for _, t := range tools {
+		if err := t.Validate(); err != nil {
+			return err
+		}
+	}
+	if name, ok := duplicateTool(tools); ok {
+		return fmt.Errorf("tool %q is defined twice", name)
+	}
+	return nil
+}
+
+// duplicateTool returns the first tool name that appears twice.
+func duplicateTool(tools []Tool) (string, bool) {
+	seen := make(map[string]bool, len(tools))
+	for _, t := range tools {
+		if seen[t.Name] {
+			return t.Name, true
+		}
+		seen[t.Name] = true
+	}
+	return "", false
+}
+
 // validateInstallURL requires a plain https URL.
 func validateInstallURL(raw string) error {
 	if !validInstallURL.MatchString(raw) {

@@ -93,6 +93,25 @@ func TestService_Resolve(t *testing.T) {
 		assert.Equal(t, "example-claude", plan.Targets[0].Image)
 	})
 
+	t.Run("a project tool resolves with its definition", func(t *testing.T) {
+		// Arrange
+		defined := projectTool("testtool")
+		req := Request{
+			Scope:   Scope{Tool: "testtool"},
+			Project: agenticrc.Project{Config: &agenticrc.Config{Tools: []agenticrc.Tool{defined}}},
+		}
+		svc := newTestService(t, &dockertest.Fake{}, &fakeUpstream{})
+
+		// Act
+		plan, err := svc.Resolve(req, &agentichometest.Approver{})
+
+		// Assert
+		require.NoError(t, err)
+		require.Len(t, plan.Targets, 1)
+		assert.Equal(t, "agentic-testtool", plan.Targets[0].Image)
+		assert.Equal(t, &defined, plan.Targets[0].Defined)
+	})
+
 	t.Run("refused build settings stop the update", func(t *testing.T) {
 		// Arrange
 		layer := agentichometest.CustomInstallLayer(t)
@@ -279,6 +298,26 @@ func TestService_Apply(t *testing.T) {
 		state, err := agentichome.LoadState(home)
 		require.NoError(t, err)
 		assert.Contains(t, state.LastToolVersionCheck, "claude")
+	})
+
+	t.Run("remembers a rebuilt project tool", func(t *testing.T) {
+		// Arrange
+		home := t.TempDir()
+		defined := projectTool("testtool")
+		registry := builtinRegistry()
+		require.NoError(t, registry.SetFromConfig(defined))
+		toolPlan := Plan{Targets: []Target{{Name: "testtool", Image: "agentic-testtool", Defined: &defined}}}
+		svc := New(&dockertest.Fake{}, &fakeUpstream{}, registry, layers.Builtin(), home)
+
+		// Act
+		var err error
+		iostreamstest.CaptureErr(t, func() { err = svc.Apply(toolPlan) })
+
+		// Assert
+		require.NoError(t, err)
+		stored, err := agentichome.LoadCustomTools(home)
+		require.NoError(t, err)
+		assert.Equal(t, []agenticrc.Tool{defined}, stored)
 	})
 
 	t.Run("a failed target stops the rest, skips the prune and records no check", func(t *testing.T) {

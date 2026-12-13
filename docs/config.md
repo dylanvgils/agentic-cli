@@ -197,6 +197,35 @@ url  = "git@github.com:acme/claude-extras.git"
 tools = ["claude"]
 ```
 
+### `[[tools]]`
+
+Coding tools the project defines besides the built-in ones. See [Your own tool](tools.md#your-own-tool).
+
+| Key                  | Type           | Description                                                                                       | Default |
+| -------------------- | -------------- | ------------------------------------------------------------------------------------------------- | ------- |
+| `name`               | string         | The tool's command, image suffix and container user: a lowercase letter, then up to 31 lowercase letters or digits. Unique across all merged files and not a built-in tool's name. | -       |
+| `install_url`        | string         | The vendor's `https://` install script, without query string                                      | -       |
+| `install_checksum`   | string         | The script's SHA-256 in lowercase hex                                                             | -       |
+| `install_args`       | list           | Arguments passed to the script                                                                    | -       |
+| `install_after`      | list           | Shell commands run after the script                                                               | -       |
+| `install_as_user`    | bool           | Run the script as the tool user instead of root                                                   | `false` |
+| `version_command`    | string         | Prints the installed version; also checks the install worked                                      | -       |
+| `bases`              | list           | Runtime layers the tool needs (`node`, `java`, `dotnet`, `go`, `docker`)                          | -       |
+| `apt_packages`       | list           | Debian packages the tool needs                                                                    | -       |
+| `home_dirs`          | list           | Dirs created in the tool user's home                                                              | -       |
+| `env`                | table          | Environment variables set in the image                                                            | -       |
+| `allowed_hosts`      | list           | Hosts the tool always needs, added to the [egress allowlist](egress-proxy.md)                    | -       |
+| `credential_presets` | list           | [Credential presets](credential-injection.md) the tool uses                                       | -       |
+| `state`              | list of tables | Container dirs kept across runs. See below.                                                       | -       |
+| `instructions`       | string         | The tool's global instructions file, inside one of the `state` paths, for [environment instructions](environment-instructions.md) | -       |
+
+### `[[tools.state]]`
+
+| Key    | Type   | Description                                                                          |
+| ------ | ------ | ------------------------------------------------------------------------------------ |
+| `name` | string | The dir in `$AGENTIC_HOME/tools/<tool>`, must match `^[a-z0-9][a-z0-9_-]*$`          |
+| `path` | string | The container dir, under `$CONTAINER_HOME/`                                          |
+
 ## Setting approval
 
 The agent can edit `.agenticrc.toml`, so a changed key below needs your approval before a command uses it. Non-interactive commands fail until approved, and a file symlinked to another project's asks again.
@@ -208,6 +237,7 @@ The prompt shows each changed key, what it controls and what was added (`+`) or 
 | `root`, `namespace`, `docker_context` | run, build and update; any command if `docker_context` is set |
 | `build.*` | `agentic build`, `agentic update`, the update `agentic run` offers |
 | `marketplaces`, `run.*` (except limits, `check_updates`, `instructions`, `proxy.integrations`) | `agentic run` |
+| `tools` | run, build and update |
 
 ## Merge semantics
 
