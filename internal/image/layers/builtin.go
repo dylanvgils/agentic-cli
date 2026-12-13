@@ -15,7 +15,7 @@ func Builtin() *Set {
 	javaVersion := versions.Layer(JavaName)
 	nodeVersion := versions.Layer(NodeName)
 
-	return newSet(
+	return NewSet(
 		baseLayer(debianVersion),
 		dockerLayer(dockerVersion),
 		dotnetLayer(dotnetVersion),

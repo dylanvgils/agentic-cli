@@ -8,6 +8,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome/agentichometest"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
@@ -227,7 +228,7 @@ func Test_resolveAll(t *testing.T) {
 		}
 
 		// Act
-		targets, err := New(d, &fakeUpstream{}, builtinRegistry(), home).resolveAll("", opts, true)
+		targets, err := New(d, &fakeUpstream{}, builtinRegistry(), layers.Builtin(), home).resolveAll("", opts, true)
 
 		// Assert - the cwd config's golangci-lint isn't added to either image
 		require.NoError(t, err)
@@ -267,7 +268,7 @@ func TestService_Apply(t *testing.T) {
 
 		// Act
 		var err error
-		iostreamstest.CaptureErr(t, func() { err = New(d, &fakeUpstream{}, builtinRegistry(), home).Apply(plan) })
+		iostreamstest.CaptureErr(t, func() { err = New(d, &fakeUpstream{}, builtinRegistry(), layers.Builtin(), home).Apply(plan) })
 
 		// Assert - one value lets Docker reuse the tool stage for the second namespace
 		require.NoError(t, err)
@@ -289,7 +290,7 @@ func TestService_Apply(t *testing.T) {
 
 		// Act
 		var err error
-		iostreamstest.CaptureErr(t, func() { err = New(d, &fakeUpstream{}, builtinRegistry(), home).Apply(plan) })
+		iostreamstest.CaptureErr(t, func() { err = New(d, &fakeUpstream{}, builtinRegistry(), layers.Builtin(), home).Apply(plan) })
 
 		// Assert
 		require.ErrorContains(t, err, "build failed")
@@ -441,7 +442,7 @@ func Test_Service_applyRecovered(t *testing.T) {
 		// Act
 		var err error
 		iostreamstest.CaptureErr(t, func() {
-			err = New(d, &fakeUpstream{}, builtinRegistry(), home).applyRecovered("claude", "agentic-claude", project, &agentichometest.Approver{})
+			err = New(d, &fakeUpstream{}, builtinRegistry(), layers.Builtin(), home).applyRecovered("claude", "agentic-claude", project, &agentichometest.Approver{})
 		})
 
 		// Assert
@@ -508,7 +509,7 @@ func Test_rebuild(t *testing.T) {
 		// Arrange
 		home := t.TempDir()
 		installs := []agenticrc.CustomInstall{{Name: "helm", Run: []string{"echo helm"}}}
-		svc := New(&dockertest.Fake{}, &fakeUpstream{}, builtinRegistry(), home)
+		svc := New(&dockertest.Fake{}, &fakeUpstream{}, builtinRegistry(), layers.Builtin(), home)
 		opts := toolimage.BuildOptions{CustomInstalls: installs}
 
 		// Act

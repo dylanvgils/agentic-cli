@@ -4,10 +4,12 @@ import (
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/stretchr/testify/assert"
 )
 
 func Test_bases(t *testing.T) {
+	set := layers.Builtin()
 	rc := &agenticrc.Config{Build: agenticrc.Build{Bases: []string{"java"}}}
 
 	for _, tc := range []struct {
@@ -27,7 +29,7 @@ func Test_bases(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			result := bases(tc.flags, tc.rc)
+			result := bases(set, tc.flags, tc.rc)
 
 			// Assert
 			assert.Equal(t, tc.want, result)
@@ -36,8 +38,11 @@ func Test_bases(t *testing.T) {
 }
 
 func Test_basesExact(t *testing.T) {
+	// Arrange
+	set := layers.Builtin()
+
 	// Act
-	result := basesExact([]string{"java", "dotnet"})
+	result := basesExact(set, []string{"java", "dotnet"})
 
 	// Assert - sorted by canonical extras order
 	assert.Equal(t, []string{"dotnet", "java"}, result)
@@ -109,6 +114,8 @@ func Test_aptPackagesExact(t *testing.T) {
 }
 
 func TestBuildOptionsFor(t *testing.T) {
+	set := layers.Builtin()
+
 	t.Run("merges the flags with rc", func(t *testing.T) {
 		// Arrange
 		rc := &agenticrc.Config{Build: agenticrc.Build{
@@ -131,7 +138,7 @@ func TestBuildOptionsFor(t *testing.T) {
 		}
 
 		// Act
-		opts := BuildOptionsFor(in, rc)
+		opts := BuildOptionsFor(in, rc, set)
 
 		// Assert
 		assert.Equal(t, BuildOptions{
@@ -185,7 +192,7 @@ func TestBuildOptionsFor(t *testing.T) {
 			}
 
 			// Act
-			opts := BuildOptionsFor(in, rc)
+			opts := BuildOptionsFor(in, rc, set)
 
 			// Assert
 			assert.ElementsMatch(t, tc.wantBases, opts.BaseOverride)
@@ -198,6 +205,8 @@ func TestBuildOptionsFor(t *testing.T) {
 }
 
 func TestUpdateOptionsFor(t *testing.T) {
+	set := layers.Builtin()
+
 	rc := &agenticrc.Config{Build: agenticrc.Build{
 		Bases:        []string{"java"},
 		AptPackages:  []string{"jq"},
@@ -206,7 +215,7 @@ func TestUpdateOptionsFor(t *testing.T) {
 
 	t.Run("config bases and apt are dropped without a flag", func(t *testing.T) {
 		// Act
-		opts := UpdateOptionsFor(BuildFlags{}, false, false, rc)
+		opts := UpdateOptionsFor(BuildFlags{}, false, false, rc, set)
 
 		// Assert - the image keeps what it was built with
 		assert.Nil(t, opts.BaseOverride)
@@ -215,7 +224,7 @@ func TestUpdateOptionsFor(t *testing.T) {
 
 	t.Run("config aqua packages are always dropped", func(t *testing.T) {
 		// Act
-		opts := UpdateOptionsFor(BuildFlags{}, true, true, rc)
+		opts := UpdateOptionsFor(BuildFlags{}, true, true, rc, set)
 
 		// Assert - the update usecase recovers them from the image label
 		assert.Nil(t, opts.AquaPackages)
@@ -226,7 +235,7 @@ func TestUpdateOptionsFor(t *testing.T) {
 		rc := &agenticrc.Config{Build: agenticrc.Build{Versions: map[string]string{"java": "17", "node": "22"}}}
 
 		// Act
-		opts := UpdateOptionsFor(BuildFlags{VersionOverrides: map[string]string{"node": "24"}}, false, false, rc)
+		opts := UpdateOptionsFor(BuildFlags{VersionOverrides: map[string]string{"node": "24"}}, false, false, rc, set)
 
 		// Assert
 		assert.Equal(t, map[string]string{"node": "24"}, opts.Versions)
@@ -234,7 +243,7 @@ func TestUpdateOptionsFor(t *testing.T) {
 
 	t.Run("a set but empty flag keeps the config values", func(t *testing.T) {
 		// Act
-		opts := UpdateOptionsFor(BuildFlags{}, true, true, rc)
+		opts := UpdateOptionsFor(BuildFlags{}, true, true, rc, set)
 
 		// Assert
 		assert.Equal(t, []string{"java"}, opts.BaseOverride)

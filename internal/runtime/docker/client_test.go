@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/infra/cmdlog"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
@@ -15,15 +16,17 @@ func TestNew(t *testing.T) {
 	// Arrange
 	log := cmdlog.New()
 	tools := testTools()
+	set := layers.Builtin()
 
 	// Act
-	client := New("prod", log, tools)
+	client := New("prod", log, tools, set)
 
 	// Assert
 	assert.Equal(t, "prod", client.Context())
 	assert.Equal(t, newExecRunner(log), client.runner)
 	assert.Equal(t, defaultTiming(), client.timing)
 	assert.Same(t, tools, client.tools)
+	assert.Same(t, set, client.layers)
 }
 
 func TestClient_UseContext(t *testing.T) {

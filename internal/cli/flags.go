@@ -7,7 +7,6 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
-	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -38,8 +37,7 @@ func addAllFlag(cmd *cobra.Command, usage string) {
 
 // addVersionFlags registers a --<layer> version flag for every known layer on the given command.
 func addVersionFlags(cmd *cobra.Command) {
-	set := layers.Builtin()
-	for _, layer := range set.All() {
+	for _, layer := range layerSet.All() {
 		usage := layer.Title + " version (default: " + layer.Version + ")"
 		cmd.Flags().String(layer.Name, "", usage)
 	}
@@ -203,8 +201,7 @@ func buildInput(cmd *cobra.Command) toolimage.BuildFlags {
 
 // collectVersionOverrides reads every registered --<layer> flag into a map, omitting unset ones.
 func collectVersionOverrides(cmd *cobra.Command) map[string]string {
-	set := layers.Builtin()
-	names := set.Names()
+	names := layerSet.Names()
 	overrides := make(map[string]string, len(names))
 	for _, name := range names {
 		if v, _ := cmd.Flags().GetString(name); v != "" {

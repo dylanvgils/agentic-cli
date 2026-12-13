@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -102,6 +103,7 @@ func newTestClient() *Client {
 		runner: &fakeRunner{},
 		timing: defaultTiming(),
 		tools:  testTools(),
+		layers: layers.Builtin(),
 	}
 }
 

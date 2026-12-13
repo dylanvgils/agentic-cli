@@ -18,7 +18,8 @@ import (
 var update = flag.Bool("update", false, "rewrite the expected Dockerfiles in testdata/golden")
 
 func TestGenerateDockerfile_golden(t *testing.T) {
-	allExtras := layers.Builtin().Extras()
+	set := layers.Builtin()
+	allExtras := set.Extras()
 	variants := []struct {
 		name string
 		opts BuildOptions
@@ -54,7 +55,7 @@ func TestGenerateDockerfile_golden(t *testing.T) {
 				path := filepath.Join("testdata", "golden", name+".Dockerfile")
 
 				// Act
-				content, err := GenerateDockerfile(tool, variant.opts)
+				content, err := GenerateDockerfile(tool, set, variant.opts)
 
 				// Assert
 				require.NoError(t, err)
@@ -76,7 +77,8 @@ func TestGenerateDockerdDockerfile_golden(t *testing.T) {
 }
 
 func TestBuiltinTools_extrasExist(t *testing.T) {
-	extras := layers.Builtin().Extras()
+	set := layers.Builtin()
+	extras := set.Extras()
 
 	for _, tool := range builtin.Tools() {
 		t.Run(tool.Name, func(t *testing.T) {

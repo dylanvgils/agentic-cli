@@ -101,9 +101,8 @@ func buildBaseLabel(extras []string, extraVersions map[string]string) string {
 
 // buildVersionArgsLabel constructs the agentic.version-args label from each layer's resolved
 // version (override or embedded default), so `agentic update` can replay it via RecoverVersionArgs.
-func buildVersionArgsLabel(names []string, overrides map[string]string) string {
+func buildVersionArgsLabel(set *layers.Set, names []string, overrides map[string]string) string {
 	var parts []string
-	set := layers.Builtin()
 
 	for _, name := range names {
 		ver := overrides[name]
@@ -193,7 +192,7 @@ func (c *Client) stampImageLabels(image, tool string, opts toolimage.BuildOption
 		Namespace:          strings.TrimSuffix(image, "-"+tool),
 		Tool:               tool,
 		Base:               c.collectBaseLabel(image, opts.BaseOverride),
-		VersionArgs:        buildVersionArgsLabel(buildLayers, opts.Versions),
+		VersionArgs:        buildVersionArgsLabel(c.layers, buildLayers, opts.Versions),
 		Apt:                strings.Join(opts.AptPackages, ","),
 		Aqua:               strings.Join(opts.AquaPackages, ","),
 		CustomInstalls:     strings.Join(customInstallNames, ","),

@@ -16,6 +16,14 @@ var versionsJSON []byte
 //go:embed checksums.json
 var checksumsJSON []byte
 
+// Decoded once, so a corrupt embedded file panics at startup.
+var (
+	defaults      = mustDecode[Versions](versionsJSON, "versions.json")
+	layerDefaults = mustDecode[map[string]string](versionsJSON, "versions.json")
+	checksums     = mustDecode[Checksums](checksumsJSON, "checksums.json")
+	allChecksums  = mustDecode[map[string]string](checksumsJSON, "checksums.json")
+)
+
 // Versions holds the pins read outside the layers (Go, Docker and Debian also pin the sidecars); a layer reads its own with Layer.
 type Versions struct {
 	Nvm              string `json:"nvm"`
@@ -37,24 +45,22 @@ type Checksums struct {
 
 // Defaults returns the versions from the embedded versions.json.
 func Defaults() Versions {
-	return mustDecode[Versions](versionsJSON, "versions.json")
+	return defaults
 }
 
 // Layer returns runtime layer name's default version; "" if it has none.
 func Layer(name string) string {
-	all := mustDecode[map[string]string](versionsJSON, "versions.json")
-	return all[name]
+	return layerDefaults[name]
 }
 
 // DefaultChecksums returns the hashes from the embedded checksums.json.
 func DefaultChecksums() Checksums {
-	return mustDecode[Checksums](checksumsJSON, "checksums.json")
+	return checksums
 }
 
 // InstallChecksum returns tool's pinned install script checksum.
 func InstallChecksum(tool string) string {
-	all := mustDecode[map[string]string](checksumsJSON, "checksums.json")
-	return all[tool+installChecksumsSuffix]
+	return allChecksums[tool+installChecksumsSuffix]
 }
 
 // mustDecode decodes embedded JSON into a T, panicking on malformed data since that's a build mistake.

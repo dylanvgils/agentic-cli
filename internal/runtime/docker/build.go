@@ -30,8 +30,8 @@ func (c *Client) BuildTool(tool, image string, opts toolimage.BuildOptions) erro
 		return fmt.Errorf("unknown tool %q", tool)
 	}
 
-	toolOpts := opts.ForTool(t)
-	content, err := toolimage.GenerateDockerfile(t, toolOpts)
+	toolOpts := opts.ForTool(t, c.layers)
+	content, err := toolimage.GenerateDockerfile(t, c.layers, toolOpts)
 	if err != nil {
 		return err
 	}

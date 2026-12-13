@@ -106,7 +106,7 @@ func testSet() *Set {
 	stage := func(prevStage, _ string) df.Stage {
 		return df.NewStage(df.From{Image: prevStage}).Build()
 	}
-	return newSet(
+	return NewSet(
 		base,
 		Layer{Name: "test-a", Stage: stage},
 		Layer{

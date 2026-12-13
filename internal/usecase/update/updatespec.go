@@ -11,6 +11,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
+	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
@@ -26,6 +27,7 @@ type Service struct {
 	docker   Docker
 	upstream Upstream
 	tools    *tools.Registry
+	layers   *layers.Set
 	home     string // agentic data dir, for the custom installs store
 }
 
@@ -63,11 +65,12 @@ type Request struct {
 }
 
 // New returns a Service updating registry's tools, keeping custom installs under home.
-func New(d Docker, u Upstream, registry *tools.Registry, home string) *Service {
+func New(d Docker, u Upstream, registry *tools.Registry, set *layers.Set, home string) *Service {
 	return &Service{
 		docker:   d,
 		upstream: u,
 		tools:    registry,
+		layers:   set,
 		home:     home,
 	}
 }
@@ -81,7 +84,7 @@ func (s *Service) Resolve(req Request, approver agentichome.SettingsApprover) (P
 
 	rc := approved.Config()
 	namespace := precedence.Namespace(req.Scope.NamespaceFlag, rc)
-	opts := toolimage.UpdateOptionsFor(req.Flags, req.BaseSet, req.AptSet, rc)
+	opts := toolimage.UpdateOptionsFor(req.Flags, req.BaseSet, req.AptSet, rc, s.layers)
 	targets, err := s.resolveTargets(req, namespace, opts)
 	if err != nil {
 		return Plan{}, err
@@ -97,7 +100,7 @@ func (s *Service) DryRun(plan Plan) error {
 			return fmt.Errorf("unknown tool %q", t.Name)
 		}
 
-		content, err := toolimage.GenerateDockerfile(toolConfig, t.Opts)
+		content, err := toolimage.GenerateDockerfile(toolConfig, s.layers, t.Opts)
 		if err != nil {
 			return err
 		}

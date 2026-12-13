@@ -6,6 +6,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools/builtin"
@@ -42,7 +43,7 @@ type builds struct {
 // newTestService returns a Service over d and u with a temp data dir.
 func newTestService(t *testing.T, d Docker, u Upstream) *Service {
 	t.Helper()
-	return New(d, u, builtinRegistry(), t.TempDir())
+	return New(d, u, builtinRegistry(), layers.Builtin(), t.TempDir())
 }
 
 // stubBuilds makes d's BuildTool record each build and return err.
