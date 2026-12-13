@@ -23,7 +23,7 @@ What each tool gets on top of the [mounts every tool gets](volume-mounts.md#all-
 
 | Host path          | Container path | Purpose                        |
 | ------------------ | -------------- | ------------------------------ |
-| `copilot`          | `.copilot`     | Login and config               |
+| `copilot/data`     | `.copilot`     | Login and config               |
 | tmpfs (1 GB, exec) | `.cache`       | Cache (Copilot ignores `/tmp`) |
 
 ## OpenCode

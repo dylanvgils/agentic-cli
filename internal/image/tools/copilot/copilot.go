@@ -21,7 +21,7 @@ const (
 	instructionsContainerPath = "$CONTAINER_HOME/.copilot/copilot-instructions.md"
 
 	// instructionsFile is ~/.copilot/copilot-instructions.md, relative to the tools dir.
-	instructionsFile = "copilot/copilot-instructions.md"
+	instructionsFile = "copilot/data/copilot-instructions.md"
 )
 
 // marketplacesScript registers mounted marketplaces.
@@ -35,6 +35,7 @@ func New(installChecksum string) tools.Tool {
 		Name:  name,
 		Build: build(installChecksum),
 		Runtime: tools.Runtime{
+			StateDirs:                 []string{"data"},
 			Mounts:                    mounts(),
 			EphemeralDirs:             ephemeralDirs(),
 			AllowedHosts:              allowedHosts(),
@@ -88,6 +89,6 @@ func ephemeralDirs() []sandbox.EphemeralDir {
 func mounts() []string {
 	return []string{
 		sandbox.VolumeMount("$PWD", sandbox.WorkspaceContainerPath),
-		tools.StateMount(name, "", "$CONTAINER_HOME/.copilot"),
+		tools.StateMount(name, "data", "$CONTAINER_HOME/.copilot"),
 	}
 }
