@@ -134,7 +134,7 @@ func Test_marketplaceRows(t *testing.T) {
 	t.Run("tracked dir lists one row per entry", func(t *testing.T) {
 		// Arrange
 		project := t.TempDir()
-		registry := &marketplace.Registry{Marketplaces: map[string][]marketplace.RegistryEntry{
+		reg := &marketplace.Registry{Marketplaces: map[string][]marketplace.RegistryEntry{
 			"acme-dir": {
 				{Name: "acme", URL: "git@example.test:acme.git", Projects: []string{project}},
 				{Name: "acme-fork", URL: "git@example.test:fork.git", Stale: true},
@@ -142,7 +142,7 @@ func Test_marketplaceRows(t *testing.T) {
 		}}
 
 		// Act
-		rows := marketplaceRows(registry, []string{"acme-dir"})
+		rows := marketplaceRows(reg, []string{"acme-dir"})
 
 		// Assert
 		assert.Equal(t, []marketplaceRow{
@@ -163,10 +163,10 @@ func Test_marketplaceRows(t *testing.T) {
 
 	t.Run("dir without entries is untracked", func(t *testing.T) {
 		// Arrange
-		registry := &marketplace.Registry{}
+		reg := &marketplace.Registry{}
 
 		// Act
-		rows := marketplaceRows(registry, []string{"orphan-dir"})
+		rows := marketplaceRows(reg, []string{"orphan-dir"})
 
 		// Assert
 		assert.Equal(t, []marketplaceRow{

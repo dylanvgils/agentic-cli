@@ -58,11 +58,11 @@ func init() {
 func runMarketplaceList(_ *cobra.Command, _ []string) error {
 	baseDir := filepath.Join(toolHome, marketplace.MarketplacesDirName)
 
-	registry, err := marketplace.LoadRegistry(baseDir)
+	reg, err := marketplace.LoadRegistry(baseDir)
 	if err != nil {
 		return err
 	}
-	if registry.Reset() {
+	if reg.Reset() {
 		logging.Warn(marketplace.ResetWarning)
 	}
 
@@ -76,7 +76,7 @@ func runMarketplaceList(_ *cobra.Command, _ []string) error {
 		return nil
 	}
 
-	return writeTable(iostreams.Default().Out, marketplaceRows(registry, dirNames))
+	return writeTable(iostreams.Default().Out, marketplaceRows(reg, dirNames))
 }
 
 func runMarketplacePrune(_ *cobra.Command, _ []string) error {
@@ -115,10 +115,10 @@ func runMarketplacePrune(_ *cobra.Command, _ []string) error {
 }
 
 // marketplaceRows returns one tab-separated row per registry entry of each clone dir, or an untracked row for a dir with none.
-func marketplaceRows(registry *marketplace.Registry, dirNames []string) []marketplaceRow {
+func marketplaceRows(reg *marketplace.Registry, dirNames []string) []marketplaceRow {
 	var rows []marketplaceRow
 	for _, dirName := range dirNames {
-		entries := registry.Marketplaces[dirName]
+		entries := reg.Marketplaces[dirName]
 		if len(entries) == 0 {
 			rows = append(rows, marketplaceRow{
 				name:         dirName,
