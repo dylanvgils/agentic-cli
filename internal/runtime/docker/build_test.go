@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/buildinfo"
 	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
@@ -201,7 +202,7 @@ func TestBuildProxyImage(t *testing.T) {
 		get := stubRunInteractiveCapture(t, client)
 
 		// Act
-		err := client.BuildProxyImage("default-proxy", "v1.2.3", "", toolimage.BuildOptions{})
+		err := client.BuildProxyImage("default-proxy", "v1.2.3", "", sidecars.BuildOptions{})
 
 		// Assert
 		require.NoError(t, err)
@@ -217,7 +218,7 @@ func TestBuildProxyImage(t *testing.T) {
 		src := t.TempDir()
 
 		// Act
-		err := client.BuildProxyImage("default-proxy", "dev", src, toolimage.BuildOptions{})
+		err := client.BuildProxyImage("default-proxy", "dev", src, sidecars.BuildOptions{})
 
 		// Assert
 		require.NoError(t, err)
@@ -230,7 +231,7 @@ func TestBuildProxyImage(t *testing.T) {
 		stubRunInteractiveCapture(t, client)
 
 		// Act
-		err := client.BuildProxyImage("default-proxy", "dev", "", toolimage.BuildOptions{})
+		err := client.BuildProxyImage("default-proxy", "dev", "", sidecars.BuildOptions{})
 
 		// Assert
 		require.Error(t, err)
@@ -242,7 +243,7 @@ func TestBuildProxyImage(t *testing.T) {
 		get := stubRunInteractiveCapture(t, client)
 
 		// Act
-		err := client.BuildProxyImage("myproject-proxy", "v1.2.3", "", toolimage.BuildOptions{})
+		err := client.BuildProxyImage("myproject-proxy", "v1.2.3", "", sidecars.BuildOptions{})
 
 		// Assert
 		require.NoError(t, err)
@@ -253,11 +254,11 @@ func TestBuildProxyImage(t *testing.T) {
 
 	for _, tc := range []struct {
 		name     string
-		opts     toolimage.BuildOptions
+		opts     sidecars.BuildOptions
 		wantPull bool
 	}{
-		{name: "no-cache pulls", opts: toolimage.BuildOptions{NoCache: true}, wantPull: true},
-		{name: "pull pulls", opts: toolimage.BuildOptions{Pull: true}, wantPull: true},
+		{name: "no-cache pulls", opts: sidecars.BuildOptions{NoCache: true}, wantPull: true},
+		{name: "pull pulls", opts: sidecars.BuildOptions{Pull: true}, wantPull: true},
 		{name: "default does not pull"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -283,7 +284,7 @@ func TestBuildDindImage(t *testing.T) {
 		get := stubRunInteractiveCapture(t, client)
 
 		// Act
-		err := client.BuildDindImage("agentic-dind", toolimage.BuildOptions{})
+		err := client.BuildDindImage("agentic-dind", sidecars.BuildOptions{})
 
 		// Assert
 		require.NoError(t, err)
@@ -299,7 +300,7 @@ func TestBuildDindImage(t *testing.T) {
 		stubRunInteractiveError(t, client, errors.New("boom"))
 
 		// Act
-		err := client.BuildDindImage("agentic-dind", toolimage.BuildOptions{})
+		err := client.BuildDindImage("agentic-dind", sidecars.BuildOptions{})
 
 		// Assert
 		require.ErrorContains(t, err, "docker sidecar image: boom")

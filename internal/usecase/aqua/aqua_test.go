@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
+	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
 	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/stretchr/testify/assert"
@@ -14,9 +14,9 @@ import (
 func TestService_startAqua(t *testing.T) {
 	t.Run("builds the image on the registry's base and holds the token", func(t *testing.T) {
 		// Arrange
-		var opts toolimage.BuildOptions
+		var opts sidecars.BuildOptions
 		d := &dockertest.Fake{
-			BuildAquaImageFn: func(o toolimage.BuildOptions) error {
+			BuildAquaImageFn: func(o sidecars.BuildOptions) error {
 				opts = o
 				return nil
 			},
@@ -27,14 +27,14 @@ func TestService_startAqua(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		assert.Equal(t, toolimage.BuildOptions{Registry: "registry.example.test"}, opts)
+		assert.Equal(t, sidecars.BuildOptions{Registry: "registry.example.test"}, opts)
 		assert.Equal(t, redact.String("test-secret"), session.token)
 	})
 
 	t.Run("refuses when the image build fails", func(t *testing.T) {
 		// Arrange
 		d := &dockertest.Fake{
-			BuildAquaImageFn: func(toolimage.BuildOptions) error { return errors.New("build failed") },
+			BuildAquaImageFn: func(sidecars.BuildOptions) error { return errors.New("build failed") },
 		}
 
 		// Act

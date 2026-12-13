@@ -3,7 +3,6 @@ package sidecar
 
 import (
 	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
-	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/buildinfo"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
@@ -35,7 +34,7 @@ func (s *Service) Ensure(proxy, dind bool, registry string) error {
 }
 
 // BuildProxy builds the proxy image unconditionally for `agentic proxy build/update`, then prunes what the build left behind.
-func (s *Service) BuildProxy(opts toolimage.BuildOptions) error {
+func (s *Service) BuildProxy(opts sidecars.BuildOptions) error {
 	if err := s.buildProxy(opts); err != nil {
 		return err
 	}
@@ -58,7 +57,7 @@ func (s *Service) ensureProxy(registry string) error {
 	}
 
 	logging.Infof("building %s (%s)...", sidecars.ProxyImage, reason)
-	return s.buildProxy(toolimage.BuildOptions{Registry: registry})
+	return s.buildProxy(sidecars.BuildOptions{Registry: registry})
 }
 
 // ensureDind builds the DinD image if missing, outdated or stale; a failed refresh only warns so offline runs work.
@@ -74,7 +73,7 @@ func (s *Service) ensureDind(registry string) error {
 	}
 
 	logging.Infof("building %s (%s)...", sidecars.DindImage, reason)
-	err = s.docker.BuildDindImage(sidecars.DindImage, toolimage.BuildOptions{Registry: registry})
+	err = s.docker.BuildDindImage(sidecars.DindImage, sidecars.BuildOptions{Registry: registry})
 	if err != nil && info != nil {
 		logging.Warnf("could not refresh %s, using the existing image: %v", sidecars.DindImage, err)
 		return nil
@@ -83,7 +82,7 @@ func (s *Service) ensureDind(registry string) error {
 }
 
 // buildProxy builds the proxy image; ensureProxy uses it directly so `agentic run` never prunes.
-func (s *Service) buildProxy(opts toolimage.BuildOptions) error {
+func (s *Service) buildProxy(opts sidecars.BuildOptions) error {
 	sourceDir := buildinfo.DevSourceDir(sidecars.ProxyModulePath)
 	return s.docker.BuildProxyImage(sidecars.ProxyImage, buildinfo.Version, sourceDir, opts)
 }

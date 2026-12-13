@@ -2,7 +2,6 @@ package cli
 
 import (
 	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
-	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/buildinfo"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -60,7 +59,7 @@ func runProxyUpdate(cmd *cobra.Command, _ []string) error {
 
 // runProxyBuildOrUpdate builds the proxy image; `update` always forces noCache so a stale cached layer can't mask a proxy source or base-image change.
 func runProxyBuildOrUpdate(cmd *cobra.Command, noCache bool) error {
-	opts := toolimage.BuildOptions{NoCache: noCache, Registry: collectRegistry(cmd)}
+	opts := sidecars.BuildOptions{NoCache: noCache, Registry: collectRegistry(cmd)}
 
 	if dryRun, _ := cmd.Flags().GetBool(dryRunFlagName); dryRun {
 		printProxyDockerfile(opts.Registry)

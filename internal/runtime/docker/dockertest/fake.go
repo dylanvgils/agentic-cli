@@ -25,9 +25,9 @@ type Fake struct {
 	CheckDaemonFn           func() error
 	BuildToolFn             func(string, string, toolimage.BuildOptions) error
 	RestampImageFn          func(string, docker.ImageInfo)
-	BuildProxyImageFn       func(string, string, string, toolimage.BuildOptions) error
-	BuildDindImageFn        func(string, toolimage.BuildOptions) error
-	BuildAquaImageFn        func(toolimage.BuildOptions) error
+	BuildProxyImageFn       func(string, string, string, sidecars.BuildOptions) error
+	BuildDindImageFn        func(string, sidecars.BuildOptions) error
+	BuildAquaImageFn        func(sidecars.BuildOptions) error
 	BuildDockerdImageFn     func(string, *docker.ImageInfo) error
 	InspectImageFn          func(string) (*docker.ImageInfo, error)
 	ListAllImagesFn         func(...docker.ImageFilter) ([]*docker.ImageInfo, error)
@@ -102,21 +102,21 @@ func (f *Fake) RestampImage(image string, info docker.ImageInfo) {
 	f.RestampImageFn(image, info)
 }
 
-func (f *Fake) BuildProxyImage(image, version, sourceDir string, opts toolimage.BuildOptions) error {
+func (f *Fake) BuildProxyImage(image, version, sourceDir string, opts sidecars.BuildOptions) error {
 	if f.BuildProxyImageFn == nil {
 		return nil
 	}
 	return f.BuildProxyImageFn(image, version, sourceDir, opts)
 }
 
-func (f *Fake) BuildDindImage(image string, opts toolimage.BuildOptions) error {
+func (f *Fake) BuildDindImage(image string, opts sidecars.BuildOptions) error {
 	if f.BuildDindImageFn == nil {
 		return nil
 	}
 	return f.BuildDindImageFn(image, opts)
 }
 
-func (f *Fake) BuildAquaImage(opts toolimage.BuildOptions) error {
+func (f *Fake) BuildAquaImage(opts sidecars.BuildOptions) error {
 	if f.BuildAquaImageFn == nil {
 		return nil
 	}
