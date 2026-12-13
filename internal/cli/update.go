@@ -25,9 +25,9 @@ var updateCmd = &cobra.Command{
   agentic update claude --apt-exact make,gcc
   agentic update claude --no-cache
   agentic update claude --pull=false`,
-	Args:      cobra.MatchAll(cobra.MaximumNArgs(1), cobra.OnlyValidArgs, requireArgOrAll("tool")),
-	ValidArgs: toolRegistry.Names(),
-	RunE:      runUpdate,
+	Args:              cobra.MatchAll(cobra.MaximumNArgs(1), requireArgOrAll("tool")),
+	ValidArgsFunction: toolNamesFunc,
+	RunE:              runUpdate,
 }
 
 func init() {
@@ -43,6 +43,10 @@ func init() {
 }
 
 func runUpdate(cmd *cobra.Command, args []string) error {
+	if err := checkToolArg(args); err != nil {
+		return err
+	}
+
 	project, err := currentProject(cmd)
 	if err != nil {
 		return err

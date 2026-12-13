@@ -58,6 +58,17 @@ func Test_runUpdate(t *testing.T) {
 		})
 	}
 
+	t.Run("unknown tool with all flag is refused", func(t *testing.T) {
+		// Arrange
+		stubFlag(t, updateCmd, allFlagName, "true")
+
+		// Act
+		err := runUpdate(updateCmd, []string{"test-unknown"})
+
+		// Assert
+		assert.EqualError(t, err, `unknown tool "test-unknown", available: claude, copilot, opencode, pi`)
+	})
+
 	t.Run("dry run flag prints dockerfile and skips update", func(t *testing.T) {
 		// Arrange
 		var updateCalled bool
