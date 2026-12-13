@@ -698,7 +698,10 @@ func TestConfigDocs_everyKey(t *testing.T) {
 	// Arrange
 	data, err := os.ReadFile(filepath.Join("..", "..", "docs", "config.md"))
 	require.NoError(t, err)
-	want := append(agenticrctest.AllKeys[agenticrc.Config](), agenticrctest.Tables[agenticrc.Config]()...)
+	all := append(agenticrctest.AllKeys[agenticrc.Config](), agenticrctest.Tables[agenticrc.Config]()...)
+	// Tool file keys are documented in docs/tools.md
+	isToolKey := func(key string) bool { return key == "tools" || strings.HasPrefix(key, "tools.") }
+	want := slices.DeleteFunc(all, isToolKey)
 
 	// Act
 	keys := documentedKeys(string(data))

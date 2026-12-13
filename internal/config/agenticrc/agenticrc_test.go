@@ -178,33 +178,50 @@ func TestConfig_WithCredentialsFor(t *testing.T) {
 	}
 }
 
-func TestCollectPaths(t *testing.T) {
+func Test_collectLevels(t *testing.T) {
 	for _, tc := range []struct {
-		name   string
-		parent bool
-		child  bool
+		name        string
+		parentRC    bool
+		childRC     bool
+		childTools  bool
+		parentTools bool
 	}{
 		{name: "no file"},
-		{name: "in start dir", child: true},
-		{name: "in parent dir", parent: true},
-		{name: "innermost first across levels", parent: true, child: true},
+		{name: "rc in start dir", childRC: true},
+		{name: "rc in parent dir", parentRC: true},
+		{name: "tools dir only", childTools: true},
+		{name: "rc and tools dir in one dir", childRC: true, childTools: true},
+		{name: "innermost first across levels", parentTools: true, childRC: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			dirs := nestedDirs(t, 1)
-			var want []string
-			if tc.child {
-				want = append(want, writeRCIn(t, dirs[1], ""))
+			child := level{}
+			parent := level{}
+			if tc.childRC {
+				child.rc = writeRCIn(t, dirs[1], "")
 			}
-			if tc.parent {
-				want = append(want, writeRCIn(t, dirs[0], ""))
+			if tc.childTools {
+				child.tools = writeToolFile(t, dirs[1], "testtool")
+			}
+			if tc.parentRC {
+				parent.rc = writeRCIn(t, dirs[0], "")
+			}
+			if tc.parentTools {
+				parent.tools = writeToolFile(t, dirs[0], "testtool")
+			}
+			var want []level
+			for _, lvl := range []level{child, parent} {
+				if lvl != (level{}) {
+					want = append(want, lvl)
+				}
 			}
 
 			// Act
-			paths := collectPaths(dirs[1])
+			levels := collectLevels(dirs[1])
 
 			// Assert
-			assert.Equal(t, want, paths)
+			assert.Equal(t, want, levels)
 		})
 	}
 }
@@ -416,6 +433,25 @@ func Test_findLayers(t *testing.T) {
 		assert.Equal(t, childRC, layers[1].Path)
 	})
 
+	t.Run("adds a level's tool files to its layer", func(t *testing.T) {
+		// Arrange
+		dirs := nestedDirs(t, 1)
+		toolsDir := writeToolFile(t, dirs[0], "testtool")
+		childRC := writeRCIn(t, dirs[1], "[run]\ncpus = \"8\"\n")
+		writeToolFile(t, dirs[1], "othertool")
+
+		// Act
+		layers, err := findLayers(dirs[1])
+
+		// Assert
+		require.NoError(t, err)
+		require.Len(t, layers, 2)
+		assert.Equal(t, toolsDir, layers[0].Path)
+		assert.Equal(t, []string{"testtool"}, toolNames(layers[0].Config.Tools))
+		assert.Equal(t, childRC, layers[1].Path)
+		assert.Equal(t, []string{"othertool"}, toolNames(layers[1].Config.Tools))
+	})
+
 	t.Run("returns error on invalid file", func(t *testing.T) {
 		// Arrange
 		dir := t.TempDir()
@@ -446,6 +482,19 @@ func TestLoad(t *testing.T) {
 		require.Len(t, project.Layers, 2)
 		assert.Equal(t, childRC, project.Layers[1].Path)
 		assert.Equal(t, "inner", project.Config.Namespace)
+	})
+
+	t.Run("tool defined at two levels returns error", func(t *testing.T) {
+		// Arrange
+		dirs := nestedDirs(t, 1)
+		outer := writeToolFile(t, dirs[0], "testtool")
+		inner := writeToolFile(t, dirs[1], "testtool")
+
+		// Act
+		_, err := Load(dirs[1])
+
+		// Assert
+		require.EqualError(t, err, `tool "testtool" in `+outer+" and "+inner+": name must be unique across .agentic/tools dirs")
 	})
 
 	t.Run("invalid file returns error", func(t *testing.T) {

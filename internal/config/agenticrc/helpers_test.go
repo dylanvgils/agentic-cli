@@ -31,6 +31,22 @@ func writeRCIn(t *testing.T, dir, content string) string {
 	return path
 }
 
+// writeToolFile writes a valid tool file for name in dir's .agentic/tools and returns the tools dir.
+func writeToolFile(t *testing.T, dir, name string) string {
+	t.Helper()
+	tools := filepath.Join(dir, ".agentic", "tools")
+	require.NoError(t, os.MkdirAll(tools, 0o755))
+	path := filepath.Join(tools, name+".toml")
+	require.NoError(t, os.WriteFile(path, []byte(validToolFile), 0o644))
+	return tools
+}
+
+// validToolFile is the content of a tool file that passes validation.
+const validToolFile = `install_url = "https://example.test/install.sh"
+install_checksum = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+version_command = "testtool --version"
+`
+
 // nestedDirs returns a temp dir and depth dirs nested below it, outermost first.
 func nestedDirs(t *testing.T, depth int) []string {
 	t.Helper()
@@ -79,4 +95,13 @@ func assertMerged(t *testing.T, key string, v reflect.Value) {
 	default:
 		assert.False(t, v.IsZero(), "%s was set in both layers but lost in the merge", key)
 	}
+}
+
+// toolNames returns the names of tools, in order.
+func toolNames(tools []Tool) []string {
+	names := make([]string, 0, len(tools))
+	for _, tool := range tools {
+		names = append(names, tool.Name)
+	}
+	return names
 }

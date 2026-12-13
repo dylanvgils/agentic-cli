@@ -189,7 +189,7 @@ func Test_argOrAllExclusive(t *testing.T) {
 
 func Test_knownToolArg(t *testing.T) {
 	dir := t.TempDir()
-	writeRC(t, dir, projectToolRC("projecttool"))
+	writeProjectTool(t, dir, "projecttool")
 	t.Chdir(dir)
 
 	for _, tc := range []struct {

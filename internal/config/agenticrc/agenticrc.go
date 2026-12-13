@@ -124,7 +124,7 @@ type Config struct {
 	Build         Build         `toml:"build,omitempty"`
 	Run           Run           `toml:"run,omitempty"`
 	Marketplaces  []Marketplace `toml:"marketplaces,omitempty"`
-	// Tools are coding tools the project defines besides the built-in ones
+	// Tools are coding tools the project defines besides the built-in ones, read from the level's tool files
 	Tools []Tool `toml:"tools,omitempty"`
 }
 
@@ -211,7 +211,7 @@ func (cred Credential) appliesTo(tool string, presets []string) bool {
 	return everyTool || slices.Contains(presets, cred.Preset)
 }
 
-// Load walks up from workDir merging .agenticrc.toml layers (stopping at root=true): scalar keys take the innermost
+// Load walks up from workDir merging the .agenticrc.toml and .agentic/tools layers (stopping at root=true): scalar keys take the innermost
 // value, list keys accumulate outermost-first. On error only WorkDir is set.
 func Load(workDir string) (Project, error) {
 	layers, err := findLayers(workDir)
@@ -250,19 +250,24 @@ func Parse(path string, data []byte) (*Config, error) {
 	return rc, nil
 }
 
-// findLayers returns the .agenticrc.toml layers that Load merges, ordered outermost-to-innermost, each paired with its source path.
+// level is one dir's config: its .agenticrc.toml and tools dir paths, each empty when the dir has none.
+type level struct {
+	rc    string
+	tools string
+}
+
+// findLayers returns the layers that Load merges, ordered outermost-to-innermost, each paired with its source path.
 func findLayers(startDir string) ([]Layer, error) {
-	paths := collectPaths(startDir)
 	var layers []Layer
 
-	for _, path := range paths {
-		rc, err := loadRC(path)
+	for _, lvl := range collectLevels(startDir) {
+		layer, err := loadLevel(lvl)
 		if err != nil {
 			return nil, err
 		}
 
-		layers = append(layers, Layer{Path: path, Config: rc})
-		if rc.Root {
+		layers = append(layers, layer)
+		if layer.Config.Root {
 			break
 		}
 	}
@@ -271,14 +276,18 @@ func findLayers(startDir string) ([]Layer, error) {
 	return layers, nil
 }
 
-func collectPaths(startDir string) []string {
-	var paths []string
+// collectLevels returns the dirs from startDir up that have a .agenticrc.toml or tools dir, innermost first.
+func collectLevels(startDir string) []level {
+	var levels []level
 	dir := startDir
 
 	for {
-		candidate := filepath.Join(dir, rcFilename)
-		if _, err := os.Stat(candidate); err == nil {
-			paths = append(paths, candidate)
+		lvl := level{
+			rc:    existingPath(filepath.Join(dir, rcFilename), false),
+			tools: existingPath(filepath.Join(dir, toolsDir), true),
+		}
+		if lvl.rc != "" || lvl.tools != "" {
+			levels = append(levels, lvl)
 		}
 
 		parent := filepath.Dir(dir)
@@ -288,7 +297,43 @@ func collectPaths(startDir string) []string {
 		dir = parent
 	}
 
-	return paths
+	return levels
+}
+
+// existingPath returns path when it exists as a dir (wantDir) or a non-dir, else "".
+func existingPath(path string, wantDir bool) string {
+	info, err := os.Stat(path)
+	if err != nil || info.IsDir() != wantDir {
+		return ""
+	}
+	return path
+}
+
+// loadLevel parses lvl's .agenticrc.toml and tool files into one layer, named after the rc file or else the tools dir.
+func loadLevel(lvl level) (Layer, error) {
+	layer := Layer{
+		Path:   lvl.tools,
+		Config: &Config{},
+	}
+	if lvl.rc != "" {
+		rc, err := loadRC(lvl.rc)
+		if err != nil {
+			return Layer{}, err
+		}
+		layer = Layer{
+			Path:   lvl.rc,
+			Config: rc,
+		}
+	}
+
+	if lvl.tools != "" {
+		tools, err := loadToolFiles(lvl.tools)
+		if err != nil {
+			return Layer{}, err
+		}
+		layer.Config.Tools = tools
+	}
+	return layer, nil
 }
 
 func loadRC(path string) (*Config, error) {

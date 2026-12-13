@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/dylanvgils/agentic-cli/main/schemas/agentic-tool.schema.json",
+  "title": "agentic tool file",
+  "description": "A coding tool a project defines in .agentic/tools/<name>.toml; the file name is the tool's command, image suffix and container user, a lowercase letter then up to 31 lowercase letters or digits, and not a built-in tool's name. `agentic build <name>` builds it and agentic remembers it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["install_url", "install_checksum", "version_command"],
+  "properties": {
+    "install_url": {
+      "type": "string",
+      "pattern": "^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~%+/-]*)?$",
+      "description": "The vendor's install script, downloaded at build time."
+    },
+    "install_checksum": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "The install script's SHA-256; the build fails when the script doesn't match."
+    },
+    "install_args": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Arguments passed to the install script."
+    },
+    "install_after": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Shell commands run after the install script, e.g. to move the binary onto PATH."
+    },
+    "install_as_user": {
+      "type": "boolean",
+      "description": "Run the install script as the tool user instead of root."
+    },
+    "version_command": {
+      "type": "string",
+      "description": "Command printing the installed version; also checks the install worked."
+    },
+    "bases": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["docker", "dotnet", "go", "java", "node"]
+      },
+      "description": "Runtime layers the tool needs, e.g. node."
+    },
+    "apt_packages": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Debian packages the tool needs."
+    },
+    "home_dirs": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Dirs created in the tool user's home."
+    },
+    "env": {
+      "type": "object",
+      "additionalProperties": { "type": "string" },
+      "description": "Environment variables set in the image, e.g. to turn off self-updates."
+    },
+    "allowed_hosts": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Hosts the tool always needs, added to the egress allowlist."
+    },
+    "credential_presets": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Credential presets the tool uses, e.g. anthropic."
+    },
+    "state": {
+      "type": "array",
+      "description": "Container dirs kept across runs, each in the tool's state dir under its name.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "path"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_-]*$",
+            "description": "The dir's name in the tool's state dir."
+          },
+          "path": {
+            "type": "string",
+            "pattern": "^\\$CONTAINER_HOME/",
+            "description": "The container path, under $CONTAINER_HOME/."
+          }
+        }
+      }
+    },
+    "instructions": {
+      "type": "string",
+      "description": "The container path of the tool's global instructions file, inside one of the state paths; agentic writes environment instructions there."
+    }
+  }
+}

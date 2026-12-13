@@ -228,15 +228,17 @@ func writeRC(t *testing.T, dir, content string) {
 	require.NoError(t, os.WriteFile(filepath.Join(dir, ".agenticrc.toml"), []byte(content), 0o644))
 }
 
-// projectToolRC returns an .agenticrc.toml defining a valid tool named name.
-func projectToolRC(name string) string {
+// writeProjectTool writes a valid tool file for name in dir's .agentic/tools.
+func writeProjectTool(t *testing.T, dir, name string) {
+	t.Helper()
+	tools := filepath.Join(dir, ".agentic", "tools")
+	require.NoError(t, os.MkdirAll(tools, 0o755))
 	checksum := strings.Repeat("a", 64)
-	return fmt.Sprintf(`[[tools]]
-name = %q
-install_url = "https://example.test/install.sh"
+	content := fmt.Sprintf(`install_url = "https://example.test/install.sh"
 install_checksum = %q
 version_command = "%s --version"
-`, name, checksum, name)
+`, checksum, name)
+	require.NoError(t, os.WriteFile(filepath.Join(tools, name+".toml"), []byte(content), 0o644))
 }
 
 // writeApprovedRC writes dir's .agenticrc.toml, approved in toolHome.

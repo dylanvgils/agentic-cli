@@ -26,7 +26,7 @@ func merge(layers []Layer) (*Config, error) {
 			return found
 		}
 		declared := strings.Join(layerPaths(layers, defines), " and ")
-		return nil, fmt.Errorf("tool %q in %s: name must be unique across .agenticrc.toml layers", name, declared)
+		return nil, fmt.Errorf("tool %q in %s: name must be unique across .agentic/tools dirs", name, declared)
 	}
 
 	restricts := func(rc *Config) bool { return len(rc.Run.AllowedTools) > 0 }

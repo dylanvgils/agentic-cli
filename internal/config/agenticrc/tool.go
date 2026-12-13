@@ -30,6 +30,7 @@ var (
 
 // Tool is a coding tool defined in config instead of shipped with agentic.
 type Tool struct {
+	// Name comes from the tool file's name; a name key in the file is refused
 	Name string `toml:"name,omitempty" json:"name"`
 	// InstallURL is the vendor install script, checked against InstallChecksum before it runs
 	InstallURL      string   `toml:"install_url,omitempty" json:"install_url"`
@@ -54,6 +55,7 @@ type Tool struct {
 
 // ToolState is a container dir kept across runs in the tool's state dir under Name.
 type ToolState struct {
+	// Name comes from the tool file's name; a name key in the file is refused
 	Name string `toml:"name,omitempty" json:"name"`
 	Path string `toml:"path,omitempty" json:"path"`
 }
@@ -129,19 +131,6 @@ func (t Tool) validatePrintable() error {
 func CheckToolName(name string) error {
 	if !validToolName.MatchString(name) {
 		return fmt.Errorf("invalid tool name %q: use a lowercase letter, then up to 31 lowercase letters or digits", name)
-	}
-	return nil
-}
-
-// validateTools checks each [[tools]] entry and that names are unique within the layer.
-func validateTools(tools []Tool) error {
-	for _, t := range tools {
-		if err := t.Validate(); err != nil {
-			return err
-		}
-	}
-	if name, ok := duplicateTool(tools); ok {
-		return fmt.Errorf("tool %q is defined twice", name)
 	}
 	return nil
 }

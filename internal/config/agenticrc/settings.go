@@ -97,7 +97,7 @@ func (c *Config) GuardedSettings() []GuardedSetting { //nolint:funlen // one fla
 			Key:    "tools",
 			Value:  c.Tools,
 			Phase:  PhaseAny,
-			Effect: "coding tools this project defines: install scripts run at build time, with their mounts, hosts and credentials",
+			Effect: "coding tools this project defines in .agentic/tools: install scripts run at build time, with their mounts, hosts and credentials",
 		},
 		{
 			Key:    "build.bases",

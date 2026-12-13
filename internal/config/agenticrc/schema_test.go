@@ -15,11 +15,11 @@ import (
 
 func TestSchema_matchesConfig(t *testing.T) {
 	// Arrange
-	data, err := os.ReadFile(filepath.Join("..", "..", "..", "agenticrc.schema.json"))
+	data, err := os.ReadFile(filepath.Join("..", "..", "..", "schemas", "agenticrc.schema.json"))
 	require.NoError(t, err)
 	var schema map[string]any
 	require.NoError(t, json.Unmarshal(data, &schema))
-	want := append(agenticrctest.AllKeys[Config](), agenticrctest.Tables[Config]()...)
+	want := slices.DeleteFunc(append(agenticrctest.AllKeys[Config](), agenticrctest.Tables[Config]()...), isToolKey)
 
 	// Act
 	var keys []string
@@ -32,6 +32,27 @@ func TestSchema_matchesConfig(t *testing.T) {
 
 	// Assert
 	assert.ElementsMatch(t, want, keys, "every .agenticrc.toml key and table needs a property in agenticrc.schema.json")
+}
+
+func TestToolSchema_matchesTool(t *testing.T) {
+	// Arrange
+	data, err := os.ReadFile(filepath.Join("..", "..", "..", "schemas", "agentic-tool.schema.json"))
+	require.NoError(t, err)
+	var schema map[string]any
+	require.NoError(t, json.Unmarshal(data, &schema))
+	// The file name is the tool's name
+	want := slices.DeleteFunc(agenticrctest.AllKeys[Tool](), func(key string) bool { return key == "name" })
+
+	// Act
+	keys := schemaKeys(schema, schema, "")
+
+	// Assert
+	assert.ElementsMatch(t, want, keys, "every tool file key needs a property in agentic-tool.schema.json")
+}
+
+// isToolKey reports whether key is a tool file's, not an .agenticrc.toml's.
+func isToolKey(key string) bool {
+	return key == "tools" || strings.HasPrefix(key, "tools.")
 }
 
 // schemaKeys returns the dotted path of every property below node, following $ref, items and oneOf/anyOf/allOf.

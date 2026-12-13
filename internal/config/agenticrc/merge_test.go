@@ -377,7 +377,7 @@ func Test_merge(t *testing.T) {
 		rc, err := merge(layers)
 
 		// Assert
-		require.EqualError(t, err, `tool "testtool" in /outer and /inner: name must be unique across .agenticrc.toml layers`)
+		require.EqualError(t, err, `tool "testtool" in /outer and /inner: name must be unique across .agentic/tools dirs`)
 		assert.Nil(t, rc)
 	})
 }
