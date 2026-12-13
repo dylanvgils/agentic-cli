@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/script/scripttest"
+	"github.com/dylanvgils/agentic-cli/internal/image/buildsteps/scripttest"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/version"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"

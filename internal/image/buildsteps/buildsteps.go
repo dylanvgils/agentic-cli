@@ -1,4 +1,4 @@
-// Package buildsteps holds the Dockerfile steps the image builders share.
+// Package buildsteps holds the Dockerfile steps the image builders share and renders the scripts they embed.
 package buildsteps
 
 import (

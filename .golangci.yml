@@ -140,20 +140,19 @@ linters:
             - pkg: github.com/dylanvgils/agentic-cli/internal/cli
               desc: image sits below cli
         # ---- Image ----
-        # Scripts and versions sit below the layers, the tool spec and the builder
-        image-script-versions:
+        # Versions sit below the layers, the tool spec and the builder
+        image-versions:
           files:
-            - "**/internal/image/script/**"
             - "**/internal/image/versions/**"
           deny:
             - pkg: github.com/dylanvgils/agentic-cli/internal/image/layers
-              desc: script and versions sit below image/layers
+              desc: versions sit below image/layers
             - pkg: github.com/dylanvgils/agentic-cli/internal/image/tools
-              desc: script and versions sit below image/tools
+              desc: versions sit below image/tools
             - pkg: github.com/dylanvgils/agentic-cli/internal/image/toolimage
-              desc: script and versions sit below image/toolimage
+              desc: versions sit below image/toolimage
             - pkg: github.com/dylanvgils/agentic-cli/internal/image/sidecars
-              desc: script and versions sit below image/sidecars
+              desc: versions sit below image/sidecars
         # buildsteps sits below every other image package
         image-buildsteps:
           files:

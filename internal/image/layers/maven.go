@@ -5,8 +5,8 @@ import (
 	"encoding/xml"
 	"strings"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/buildsteps"
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
-	"github.com/dylanvgils/agentic-cli/internal/image/script"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -80,7 +80,7 @@ func mavenSettingsFile() df.Heredoc {
 // mavenSettingsBlock renders the Maven settings with the proxy port and points Maven at them.
 func mavenSettingsBlock() df.Block {
 	vars := defaultMavenSettingsVars()
-	return script.Block("mavensettings.sh", mavenSettingsScript, vars)
+	return buildsteps.ScriptBlock("mavensettings.sh", mavenSettingsScript, vars)
 }
 
 // mavenEnvRef returns Maven's reference to env var name.

@@ -6,7 +6,6 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/image/buildsteps"
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
-	"github.com/dylanvgils/agentic-cli/internal/image/script"
 )
 
 const (
@@ -73,14 +72,14 @@ func dockerdStage(parent, user string) df.Stage {
 // dockerdEntrypointScript points inner containers and builds at the proxy in HTTPS_PROXY, like the Docker runtime's
 // DinD client config. They resolve names through dockerd, not the guest's /etc/hosts, so they get the alias's IP.
 func dockerdEntrypointScript() df.Heredoc {
-	lines := script.Render("dockerd-entrypoint.sh", dockerdEntrypointScriptText, defaultDockerdEntrypointVars())
+	lines := buildsteps.RenderScript("dockerd-entrypoint.sh", dockerdEntrypointScriptText, defaultDockerdEntrypointVars())
 	return df.Heredoc{Dest: dockerdEntrypoint, Lines: lines}
 }
 
 // dockerdInitScript is the VM's PID 1: msb asks it to power off with a signal dockerd may ignore (e.g. SIGRTMIN+4) and
 // then waits for the guest to power off, so it passes any shutdown signal on as SIGTERM and powers off once dockerd exits.
 func dockerdInitScript() df.Heredoc {
-	lines := script.Render("dockerd-init.sh", dockerdInitScriptText, nil)
+	lines := buildsteps.RenderScript("dockerd-init.sh", dockerdInitScriptText, nil)
 	return df.Heredoc{Dest: DockerdInit, Lines: lines}
 }
 

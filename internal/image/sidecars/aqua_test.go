@@ -3,7 +3,7 @@ package sidecars
 import (
 	"testing"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/script/scripttest"
+	"github.com/dylanvgils/agentic-cli/internal/image/buildsteps/scripttest"
 	"github.com/dylanvgils/agentic-cli/internal/image/versions"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"

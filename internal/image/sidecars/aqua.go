@@ -8,7 +8,6 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/image/buildsteps"
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
 	"github.com/dylanvgils/agentic-cli/internal/image/layers"
-	"github.com/dylanvgils/agentic-cli/internal/image/script"
 	"github.com/dylanvgils/agentic-cli/internal/image/versions"
 	"gopkg.in/yaml.v3"
 )
@@ -45,8 +44,8 @@ type AquaPackage struct {
 func GenerateAquaDockerfile(registry string) string {
 	defaults := versions.Defaults()
 	base := layers.BaseStage(defaults.Debian, registry, []string{"ca-certificates", "curl"})
-	runScript := script.Render("aqua-run.sh", aquaRunScript, nil)
-	updateScript := script.Render("aqua-update.sh", aquaUpdateScript, defaultAquaUpdateVars())
+	runScript := buildsteps.RenderScript("aqua-run.sh", aquaRunScript, nil)
+	updateScript := buildsteps.RenderScript("aqua-update.sh", aquaUpdateScript, defaultAquaUpdateVars())
 	helper := df.NewStage(df.From{Image: base.From.As, As: AquaImageSuffix}).
 		Add(buildsteps.AquaInstall()...).
 		Add(df.Env{Key: "HOME", Value: AquaWorkDir}).

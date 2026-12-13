@@ -1,4 +1,4 @@
-package script
+package buildsteps
 
 import (
 	"testing"
@@ -6,13 +6,13 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestRender(t *testing.T) {
+func TestRenderScript(t *testing.T) {
 	t.Run("fills in the vars without a trailing empty line", func(t *testing.T) {
 		// Arrange
 		vars := struct{ Names []string }{Names: []string{"test-a", "test-b"}}
 
 		// Act
-		lines := Render("test", "echo {{join .Names \" \"}}\nexit 0\n", vars)
+		lines := RenderScript("test", "echo {{join .Names \" \"}}\nexit 0\n", vars)
 
 		// Assert
 		assert.Equal(t, []string{"echo test-a test-b", "exit 0"}, lines)
@@ -20,13 +20,13 @@ func TestRender(t *testing.T) {
 
 	t.Run("panics on a field the vars lack", func(t *testing.T) {
 		// Act + Assert
-		assert.Panics(t, func() { Render("test", "{{.Missing}}", struct{}{}) })
+		assert.Panics(t, func() { RenderScript("test", "{{.Missing}}", struct{}{}) })
 	})
 }
 
-func TestBlock(t *testing.T) {
+func TestScriptBlock(t *testing.T) {
 	// Act
-	block := Block("test", "echo test\n", nil)
+	block := ScriptBlock("test", "echo test\n", nil)
 
 	// Assert
 	assert.Equal(t, []string{"echo test"}, block.Lines)
