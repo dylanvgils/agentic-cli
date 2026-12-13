@@ -12,6 +12,4 @@ agentic marketplace list    # one row per clone and name, with the projects usin
 agentic marketplace prune   # remove clones no project uses anymore
 ```
 
-Usage is tracked in `$AGENTIC_HOME/marketplaces/index.json`. If it's unreadable, agentic warns and resets it.
-
 `prune` keeps a clone while any project's current config still names it, and leaves clones agentic didn't create alone. `agentic clean` doesn't touch clones.

@@ -62,9 +62,6 @@ func runMarketplaceList(_ *cobra.Command, _ []string) error {
 	if err != nil {
 		return err
 	}
-	if reg.Reset() {
-		logging.Warn(marketplace.ResetWarning)
-	}
 
 	dirNames, err := marketplace.CloneDirs(baseDir)
 	if err != nil {
@@ -85,9 +82,6 @@ func runMarketplacePrune(_ *cobra.Command, _ []string) error {
 	reg, err := marketplace.LoadRegistry(baseDir)
 	if err != nil {
 		return err
-	}
-	if reg.Reset() {
-		logging.Warn(marketplace.ResetWarning)
 	}
 
 	updated, report, err := marketplace.Prune(baseDir, reg)

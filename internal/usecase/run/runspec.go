@@ -295,11 +295,7 @@ func recordMarketplaceUsage(baseDir string, results []marketplace.Result) {
 		return
 	}
 
-	reset, err := marketplace.RecordUsage(baseDir, results, cwd)
-	if reset {
-		logging.Warn(marketplace.ResetWarning)
-	}
-	if err != nil {
+	if err := marketplace.RecordUsage(baseDir, results, cwd); err != nil {
 		logging.Warnf("could not record marketplace usage: %v", err)
 	}
 }
