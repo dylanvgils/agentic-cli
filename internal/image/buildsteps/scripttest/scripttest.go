@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/script"
+	"github.com/dylanvgils/agentic-cli/internal/image/buildsteps"
 	"github.com/stretchr/testify/require"
 )
 
@@ -27,7 +27,7 @@ func Run(t *testing.T, s Script) (string, string) {
 	if _, err := exec.LookPath("bash"); err != nil {
 		t.Skip("bash not available")
 	}
-	lines := script.Render("test", s.Text, s.Vars)
+	lines := buildsteps.RenderScript("test", s.Text, s.Vars)
 	text := strings.Join(lines, "\n") + "\n" + s.Probe
 	cmd := exec.Command("bash", "-euo", "pipefail", "-c", text)
 	cmd.Dir = t.TempDir()

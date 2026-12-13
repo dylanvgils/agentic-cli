@@ -9,7 +9,6 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/image/buildsteps"
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
 	"github.com/dylanvgils/agentic-cli/internal/image/layers"
-	"github.com/dylanvgils/agentic-cli/internal/image/script"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
@@ -176,7 +175,7 @@ func toolEntrypoint(name, marketplacesScript string, extras []layers.Layer) df.H
 	header := []df.Block{entrypointHeader()}
 	if marketplacesScript != "" {
 		vars := tools.MarketplacesVars()
-		header = append(header, script.Block("marketplaces", marketplacesScript, vars))
+		header = append(header, buildsteps.ScriptBlock("marketplaces", marketplacesScript, vars))
 	}
 	var layerBlocks []df.Block
 	for _, extra := range extras {

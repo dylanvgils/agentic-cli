@@ -3,8 +3,8 @@ package layers
 import (
 	_ "embed" // for javaTrustScript
 
+	"github.com/dylanvgils/agentic-cli/internal/image/buildsteps"
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
-	"github.com/dylanvgils/agentic-cli/internal/image/script"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -35,7 +35,7 @@ type javaTrustVars struct {
 // javaTrustBlock points Java at a copy of the JDK's cacerts with the proxy and msb CAs added.
 func javaTrustBlock() df.Block {
 	vars := defaultJavaTrustVars()
-	return script.Block("javatrust.sh", javaTrustScript, vars)
+	return buildsteps.ScriptBlock("javatrust.sh", javaTrustScript, vars)
 }
 
 // defaultJavaTrustVars returns the javaTrustVars the images bake in.

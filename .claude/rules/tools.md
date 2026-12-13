@@ -6,7 +6,6 @@ paths:
   - "internal/image/versions/**"
   - "internal/image/layers/**"
   - "internal/image/buildsteps/**"
-  - "internal/image/script/**"
 ---
 # Tools and Dockerfile DSL rules
 
@@ -29,5 +28,5 @@ paths:
   - One `df.Block` per logical phase; independent commands get their own block.
   - A multi-line command is several `Lines` in one block; `Chain: true` for `&&`-chained lines.
   - Pipelines need `buildsteps.PipefailShell()` first.
-  - Multi-line entrypoint or heredoc shell goes in a `.sh` file of its owner (`image/toolimage`, `image/sidecars`, `image/layers` or the tool's package), `//go:embed`ed as a string and rendered by `image/script` with its own `<script>Vars` struct; its owner's tests render and run it with `script/scripttest`. One-liners stay Go strings.
+  - Multi-line entrypoint or heredoc shell goes in a `.sh` file of its owner (`image/toolimage`, `image/sidecars`, `image/layers` or the tool's package), `//go:embed`ed as a string and rendered by `buildsteps.RenderScript`/`ScriptBlock` with its own `<script>Vars` struct; its owner's tests render and run it with `buildsteps/scripttest`. One-liners stay Go strings.
   - Sections `# --- Variables ---`/`# --- Functions ---`/`# --- Main ---`; `# Variables` etc. in entrypoint fragments. Template values only as lowercase vars under Variables.
