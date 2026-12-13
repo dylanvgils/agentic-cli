@@ -21,7 +21,12 @@ var buildCmd = &cobra.Command{
   agentic build claude --base-exact node
   agentic build claude --apt-exact make,gcc
   agentic build claude --cache-from type=registry,ref=registry.example.com/cache`,
-	Args:              cobra.MatchAll(cobra.MaximumNArgs(1), knownToolArg, requireArgOrAll("tool"), argOrAllExclusive),
+	Args: cobra.MatchAll(
+		cobra.MaximumNArgs(1),
+		knownToolArg,
+		requireArgOrAll("tool"),
+		argOrAllExclusive,
+	),
 	ValidArgsFunction: toolNamesFunc,
 	RunE:              runBuild,
 }

@@ -25,7 +25,11 @@ var updateCmd = &cobra.Command{
   agentic update claude --apt-exact make,gcc
   agentic update claude --no-cache
   agentic update claude --pull=false`,
-	Args:              cobra.MatchAll(cobra.MaximumNArgs(1), knownToolArg, requireArgOrAll("tool")),
+	Args: cobra.MatchAll(
+		cobra.MaximumNArgs(1),
+		knownToolArg,
+		requireArgOrAll("tool"),
+	),
 	ValidArgsFunction: toolNamesFunc,
 	RunE:              runUpdate,
 }
