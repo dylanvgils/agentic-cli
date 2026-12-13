@@ -1,4 +1,4 @@
-package version
+package fetch
 
 import (
 	"net/http"
@@ -8,25 +8,25 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func Test_FetchText(t *testing.T) {
+func Test_fetchText(t *testing.T) {
 	// Arrange
 	url := serveVersion(t, http.StatusOK, "2.1.185\n")
 
 	// Act
-	version, err := FetchText(http.DefaultClient, url)
+	version, err := fetchText(http.DefaultClient, url)
 
 	// Assert
 	require.NoError(t, err)
 	assert.Equal(t, "2.1.185", version)
 }
 
-func Test_FetchJSON(t *testing.T) {
+func Test_fetchJSON(t *testing.T) {
 	t.Run("returns the version field", func(t *testing.T) {
 		// Arrange
 		url := serveVersion(t, http.StatusOK, `{"channel":"latest","version":"2.0.31"}`)
 
 		// Act
-		version, err := FetchJSON(http.DefaultClient, url)
+		version, err := fetchJSON(http.DefaultClient, url)
 
 		// Assert
 		require.NoError(t, err)
@@ -38,7 +38,7 @@ func Test_FetchJSON(t *testing.T) {
 		url := serveVersion(t, http.StatusOK, `{"channel":"latest"}`)
 
 		// Act
-		_, err := FetchJSON(http.DefaultClient, url)
+		_, err := fetchJSON(http.DefaultClient, url)
 
 		// Assert
 		assert.Error(t, err)

@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"time"
+
 	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools/builtin"
@@ -8,6 +10,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/infra/github"
 	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore"
 	"github.com/dylanvgils/agentic-cli/internal/infra/selfupdate"
+	"github.com/dylanvgils/agentic-cli/internal/infra/version/fetch"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/aqua"
@@ -21,6 +24,9 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/usecase/volumes"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/watch"
 )
+
+// upstreamFetchTimeout bounds each latest-version lookup.
+const upstreamFetchTimeout = 5 * time.Second
 
 var (
 	// commandLog records the docker and msb commands of an `agentic run`, which opens it in the run's log dir.
@@ -48,9 +54,9 @@ var (
 	githubTransport = githubToken.Transport()
 
 	// upstreamClient looks up the tools' latest released versions for `agentic update`.
-	upstreamClient update.Upstream = tools.Upstream{
+	upstreamClient update.Upstream = fetch.Fetcher{
 		Transport: githubTransport,
-		Tools:     toolRegistry,
+		Timeout:   upstreamFetchTimeout,
 	}
 
 	// releasesClient fetches and installs agentic's own releases for `agentic upgrade` and the upgrade check.

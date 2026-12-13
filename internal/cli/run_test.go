@@ -148,7 +148,7 @@ func Test_toolUpdates_Offer(t *testing.T) {
 			return nil
 		},
 	})
-	stubUpstream(t, "2.0.0", true, true)
+	stubUpstream(t, "2.0.0")
 	u := toolUpdates{docker: dockerClient, upstream: upstreamClient}
 	req := run.ToolUpdate{Home: t.TempDir(), RC: &agenticrc.Config{}, Tool: "claude", Image: "agentic-claude"}
 

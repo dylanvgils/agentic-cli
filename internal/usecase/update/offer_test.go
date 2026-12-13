@@ -31,7 +31,7 @@ func TestService_Offer(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
-			upstream := &fakeUpstream{latest: "1.2.3", ok: true}
+			upstream := &fakeUpstream{latest: "1.2.3"}
 			project := agenticrc.Project{Config: &agenticrc.Config{Run: agenticrc.Run{CheckUpdates: tc.checkUpdates}}}
 
 			// Act
@@ -54,11 +54,7 @@ func TestService_Offer(t *testing.T) {
 		// Act
 		var err error
 		iostreamstest.CaptureErr(t, func() {
-			err = newTestService(t, d, &fakeUpstream{
-				latest: "1.3.0",
-				newer:  true,
-				ok:     true,
-			}).Offer("claude", "agentic-claude", emptyProject(), prompter)
+			err = newTestService(t, d, &fakeUpstream{latest: "1.3.0"}).Offer("claude", "agentic-claude", emptyProject(), prompter)
 		})
 
 		// Assert
@@ -75,11 +71,7 @@ func TestService_Offer(t *testing.T) {
 		// Act
 		var err error
 		iostreamstest.CaptureErr(t, func() {
-			err = newTestService(t, d, &fakeUpstream{
-				latest: "1.3.0",
-				newer:  true,
-				ok:     true,
-			}).Offer("claude", "agentic-claude", emptyProject(), &fakePrompter{
+			err = newTestService(t, d, &fakeUpstream{latest: "1.3.0"}).Offer("claude", "agentic-claude", emptyProject(), &fakePrompter{
 				accept: true,
 			})
 		})
@@ -94,11 +86,7 @@ func TestService_Offer(t *testing.T) {
 		builds := stubBuilds(d, nil)
 
 		// Act
-		err := newTestService(t, d, &fakeUpstream{
-			latest: "1.3.0",
-			newer:  true,
-			ok:     true,
-		}).Offer("claude", "agentic-claude", emptyProject(), &fakePrompter{})
+		err := newTestService(t, d, &fakeUpstream{latest: "1.3.0"}).Offer("claude", "agentic-claude", emptyProject(), &fakePrompter{})
 
 		// Assert
 		require.NoError(t, err)
@@ -138,7 +126,7 @@ func Test_Service_fetchIfDue(t *testing.T) {
 		{
 			name:        "up-to-date tool saves the timestamp",
 			inspect:     built,
-			upstream:    &fakeUpstream{latest: "1.2.3", ok: true},
+			upstream:    &fakeUpstream{latest: "1.2.3"},
 			wantFetched: true,
 			wantSaved:   true,
 		},
@@ -176,11 +164,7 @@ func Test_Service_fetchIfDue(t *testing.T) {
 		// Act
 		installed, latest, ok := New(&dockertest.Fake{
 			InspectImageFn: built,
-		}, &fakeUpstream{
-			latest: "1.3.0",
-			newer:  true,
-			ok:     true,
-		}, builtinRegistry(), layers.Builtin(), home).fetchIfDue("claude", "agentic-claude")
+		}, &fakeUpstream{latest: "1.3.0"}, builtinRegistry(), layers.Builtin(), home).fetchIfDue("claude", "agentic-claude")
 
 		// Assert
 		require.True(t, ok)

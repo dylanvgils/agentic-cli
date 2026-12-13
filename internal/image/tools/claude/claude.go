@@ -6,6 +6,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/infra/version"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -59,9 +60,9 @@ func build(installChecksum string) tools.Build {
 		HomeDirs:           []string{".claude"},
 		VersionCommand:     "claude --version",
 		MarketplacesScript: marketplacesScript,
-		LatestVersion: tools.LatestVersion{
-			Format: tools.VersionText,
-			Source: latestVersionURL,
+		LatestVersion: version.Source{
+			Format:   version.FormatText,
+			Location: latestVersionURL,
 		},
 	}
 }

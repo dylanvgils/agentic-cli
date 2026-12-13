@@ -4,6 +4,7 @@ package pi
 import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/infra/version"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -58,9 +59,9 @@ func build(installChecksum string) tools.Build {
 		Env:            []tools.Env{{Key: "PI_SKIP_VERSION_CHECK", Value: "1"}},
 		HomeDirs:       []string{".pi/agent"},
 		VersionCommand: "pi --version",
-		LatestVersion: tools.LatestVersion{
-			Format: tools.VersionJSON,
-			Source: latestVersionURL,
+		LatestVersion: version.Source{
+			Format:   version.FormatJSON,
+			Location: latestVersionURL,
 		},
 	}
 }

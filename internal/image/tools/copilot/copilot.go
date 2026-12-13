@@ -6,6 +6,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/infra/version"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -54,9 +55,9 @@ func build(installChecksum string) tools.Build {
 		HomeDirs:           []string{".copilot"},
 		VersionCommand:     "copilot --version",
 		MarketplacesScript: marketplacesScript,
-		LatestVersion: tools.LatestVersion{
-			Format: tools.VersionGitHub,
-			Source: releaseRepo,
+		LatestVersion: version.Source{
+			Format:   version.FormatGitHub,
+			Location: releaseRepo,
 		},
 	}
 }

@@ -1,30 +1,33 @@
 package update
 
 import (
-	"github.com/dylanvgils/agentic-cli/internal/config/agentichome/agentichometest"
+	"errors"
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
+	"github.com/dylanvgils/agentic-cli/internal/config/agentichome/agentichometest"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools/builtin"
+	"github.com/dylanvgils/agentic-cli/internal/infra/version"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/stretchr/testify/require"
 )
 
-// fakeUpstream implements Upstream, returning latest, newer and ok and counting the calls.
+// fakeUpstream implements Upstream, counting calls; an empty latest fails.
 type fakeUpstream struct {
 	latest string
-	newer  bool
-	ok     bool
 	calls  int
 }
 
-func (f *fakeUpstream) LatestToolVersion(string, string) (string, bool, bool) {
+func (f *fakeUpstream) Latest(version.Source) (string, error) {
 	f.calls++
-	return f.latest, f.newer, f.ok
+	if f.latest == "" {
+		return "", errors.New("test: no latest version")
+	}
+	return f.latest, nil
 }
 
 // storeCustomInstalls saves installs to the custom installs store under home and returns their hash.

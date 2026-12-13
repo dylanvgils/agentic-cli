@@ -8,7 +8,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/infra/version"
 )
 
 // checkInterval bounds how often `agentic run` re-checks a tool's upstream version.
@@ -48,7 +48,7 @@ func (s *Service) fetchIfDue(tool, image string) (installed, latest string, ok b
 		return "", "", false
 	}
 
-	latestVersion, newer, fetchOK := s.upstream.LatestToolVersion(tool, info.Version)
+	latestVersion, newer, fetchOK := s.latestToolVersion(tool, info.Version)
 	if !fetchOK {
 		return "", "", false
 	}
@@ -57,7 +57,7 @@ func (s *Service) fetchIfDue(tool, image string) (installed, latest string, ok b
 		return "", "", false
 	}
 
-	return tools.ParseVersion(info.Version), latestVersion, true
+	return version.Parse(info.Version), latestVersion, true
 }
 
 // applyRecovered rebuilds image with its recovered options once approver approved changed build settings.

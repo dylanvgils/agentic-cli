@@ -3,6 +3,7 @@ package update
 import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
+	"github.com/dylanvgils/agentic-cli/internal/infra/version"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 )
 
@@ -15,9 +16,9 @@ type Docker interface {
 	PruneImages() (string, error)
 }
 
-// Upstream looks up tools' latest released versions; tools.Upstream does it over the network.
+// Upstream reads a tool's latest released version.
 type Upstream interface {
-	LatestToolVersion(tool, installedLabel string) (latest string, newer bool, ok bool)
+	Latest(src version.Source) (string, error)
 }
 
 // Prompter offers a tool update and approves the build settings its rebuild uses.

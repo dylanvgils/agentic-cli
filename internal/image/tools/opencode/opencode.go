@@ -4,6 +4,7 @@ package opencode
 import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/infra/version"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -51,9 +52,9 @@ func build(installChecksum string) tools.Build {
 		},
 		Env:            []tools.Env{{Key: "OPENCODE_DISABLE_AUTOUPDATE", Value: "true"}},
 		VersionCommand: "opencode --version",
-		LatestVersion: tools.LatestVersion{
-			Format: tools.VersionJSON,
-			Source: latestVersionURL,
+		LatestVersion: version.Source{
+			Format:   version.FormatJSON,
+			Location: latestVersionURL,
 		},
 	}
 }
