@@ -28,7 +28,7 @@ var (
 	distrolessDebian = regexp.MustCompile(`static-debian\d+`)
 )
 
-// AssertGolden compares the normalized got to the file at path, or rewrites the file first when update is set.
+// AssertGolden compares normalized got to path; update rewrites path first.
 func AssertGolden(t *testing.T, path, got string, update bool) {
 	t.Helper()
 	normalized := normalize(got)
@@ -43,9 +43,7 @@ func AssertGolden(t *testing.T, path, got string, update bool) {
 	assert.Equal(t, string(want), normalized)
 }
 
-// normalize drops source comments and replaces pinned versions, checksums and image tags with placeholders.
-// Without this, every Renovate version bump and nightly checksum refresh would fail the expected-file tests;
-// the exact pins are covered by the versions and layer unit tests.
+// normalize masks pins, tags and source comments, so version bumps don't break the goldens.
 func normalize(content string) string {
 	noSources := sourceLine.ReplaceAllString(content, "")
 	noArgs := pinnedArg.ReplaceAllString(noSources, "ARG $1=<pinned>")
