@@ -52,6 +52,7 @@ func (o BuildOptions) Overrides() []string {
 }
 
 // ForTool returns the BuildOptions with t's required extra layers added to BaseOverride.
+// Idempotent: BuildTool and GenerateDockerfile both apply it.
 func (o BuildOptions) ForTool(t tools.Tool, set *layers.Set) BuildOptions {
 	required := t.Build.Extras
 	if len(required) == 0 {

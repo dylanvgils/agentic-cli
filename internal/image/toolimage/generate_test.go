@@ -80,6 +80,21 @@ func TestBuildOptions_ForTool(t *testing.T) {
 	}
 }
 
+func TestBuildOptions_ForTool_idempotent(t *testing.T) {
+	// Arrange
+	set := layers.Builtin()
+	example := testTool()
+	example.Build.Extras = []string{"node", "go"}
+	opts := BuildOptions{BaseOverride: []string{"node", "java"}}
+	once := opts.ForTool(example, set)
+
+	// Act
+	twice := once.ForTool(example, set)
+
+	// Assert
+	assert.Equal(t, once, twice)
+}
+
 func TestGenerateDockerfile(t *testing.T) {
 	// Arrange
 	set := layers.Builtin()

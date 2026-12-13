@@ -3,6 +3,7 @@ package tools
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -55,4 +56,73 @@ func TestTool_SupportsMarketplaces(t *testing.T) {
 			assert.Equal(t, tc.want, got)
 		})
 	}
+}
+
+func TestTool_clone_copiesEverySlice(t *testing.T) {
+	// Arrange
+	newTool := func() Tool {
+		var tool Tool
+		walkSlices(t, reflect.ValueOf(&tool).Elem(), "Tool", func(field reflect.Value, name string) {
+			elem := nonZeroValue(t, field.Type().Elem(), name)
+			empty := reflect.MakeSlice(field.Type(), 0, 1)
+			field.Set(reflect.Append(empty, elem))
+		})
+		tool.Name = "example"
+		return tool
+	}
+	want := newTool()
+	registry := NewRegistry(newTool())
+	got, _ := registry.Get("example")
+	edited := 0
+
+	// Act
+	walkSlices(t, reflect.ValueOf(&got).Elem(), "Tool", func(field reflect.Value, _ string) {
+		field.Index(0).SetZero()
+		edited++
+	})
+	result, _ := registry.Get("example")
+
+	// Assert
+	require.Positive(t, edited)
+	assert.NotEqual(t, want, got)
+	assert.Equal(t, want, result, "Tool.clone() shares a slice with the registry")
+}
+
+// walkSlices calls visit for each slice field of v, at any depth; unhandled kinds fail.
+func walkSlices(t *testing.T, v reflect.Value, path string, visit func(field reflect.Value, name string)) {
+	t.Helper()
+	for i := range v.NumField() {
+		field := v.Field(i)
+		name := path + "." + v.Type().Field(i).Name
+		switch field.Kind() {
+		case reflect.Slice:
+			visit(field, name)
+		case reflect.Struct:
+			walkSlices(t, field, name, visit)
+		case reflect.String, reflect.Bool:
+		default:
+			t.Fatalf("%s is a %s, which Tool.clone() may not copy; update clone() and this test", name, field.Kind())
+		}
+	}
+}
+
+// nonZeroValue returns a non-zero typ; kinds slices.Clone would share fail.
+func nonZeroValue(t *testing.T, typ reflect.Type, name string) reflect.Value {
+	t.Helper()
+	v := reflect.New(typ).Elem()
+	switch typ.Kind() {
+	case reflect.String:
+		v.SetString("test-value")
+	case reflect.Bool:
+		v.SetBool(true)
+	case reflect.Struct:
+		for i := range typ.NumField() {
+			field := typ.Field(i)
+			value := nonZeroValue(t, field.Type, name+"."+field.Name)
+			v.Field(i).Set(value)
+		}
+	default:
+		t.Fatalf("%s holds a %s, which slices.Clone shares; update Tool.clone() and this test", name, typ.Kind())
+	}
+	return v
 }
