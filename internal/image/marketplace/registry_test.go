@@ -18,6 +18,7 @@ func TestLoadRegistry(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		assert.Empty(t, reg.Marketplaces)
+		assert.False(t, reg.Reset())
 	})
 
 	t.Run("undecodable file returns empty registry", func(t *testing.T) {
@@ -51,6 +52,7 @@ func TestLoadRegistry(t *testing.T) {
 				require.NoError(t, err)
 				assert.NotNil(t, reg.Marketplaces)
 				assert.Empty(t, reg.Marketplaces)
+				assert.True(t, reg.Reset())
 			})
 		}
 	})
@@ -81,6 +83,7 @@ func TestLoadRegistry(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		assert.Equal(t, reg.Marketplaces, loaded.Marketplaces)
+		assert.False(t, loaded.Reset())
 		info, err := os.Stat(filepath.Join(baseDir, registryFileName))
 		require.NoError(t, err)
 		assert.Equal(t, os.FileMode(0o640), info.Mode().Perm())
@@ -97,10 +100,11 @@ func TestRecordUsage(t *testing.T) {
 		}
 
 		// Act
-		err := RecordUsage(baseDir, results, "/home/user/proj")
+		reset, err := RecordUsage(baseDir, results, "/home/user/proj")
 
 		// Assert
 		require.NoError(t, err)
+		assert.False(t, reset)
 		reg, err := LoadRegistry(baseDir)
 		require.NoError(t, err)
 		acmeKey := CloneDirName("git@example.com:acme.git")
@@ -120,10 +124,11 @@ func TestRecordUsage_repairsCorruptRegistry(t *testing.T) {
 	results := []Result{{Entry: Entry{Name: "acme", URL: "git@example.com:acme.git"}}}
 
 	// Act
-	err := RecordUsage(baseDir, results, "/home/user/proj")
+	reset, err := RecordUsage(baseDir, results, "/home/user/proj")
 
 	// Assert
 	require.NoError(t, err)
+	assert.True(t, reset)
 	data, err := os.ReadFile(path)
 	require.NoError(t, err)
 	var reg Registry

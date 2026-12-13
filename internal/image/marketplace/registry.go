@@ -24,6 +24,8 @@ type RegistryEntry struct {
 // Registry maps CloneDirName(url) to the marketplaces (by local name) sharing that clone.
 type Registry struct {
 	Marketplaces map[string][]RegistryEntry `json:"marketplaces"`
+	// reset is true when a corrupt file was replaced.
+	reset bool
 }
 
 // LoadRegistry reads baseDir's usage registry; a missing or corrupt file gives an empty one.
@@ -31,7 +33,10 @@ func LoadRegistry(baseDir string) (*Registry, error) {
 	path := filepath.Join(baseDir, registryFileName)
 	reg, err := hostfs.LoadJSON[Registry](path)
 	if isDecodeError(err) {
-		empty := Registry{Marketplaces: map[string][]RegistryEntry{}}
+		empty := Registry{
+			Marketplaces: map[string][]RegistryEntry{},
+			reset:        true,
+		}
 		return &empty, nil
 	}
 	if err != nil {
@@ -50,11 +55,11 @@ func SaveRegistry(baseDir string, reg *Registry) error {
 	return hostfs.Data.SaveJSON(path, reg)
 }
 
-// RecordUsage loads baseDir's registry, records projectDir against each result, and saves it back.
-func RecordUsage(baseDir string, results []Result, projectDir string) error {
+// RecordUsage records projectDir against each result in baseDir's registry; reset is true if a corrupt file was replaced.
+func RecordUsage(baseDir string, results []Result, projectDir string) (reset bool, err error) {
 	reg, err := LoadRegistry(baseDir)
 	if err != nil {
-		return err
+		return false, err
 	}
 
 	for _, r := range results {
@@ -62,7 +67,13 @@ func RecordUsage(baseDir string, results []Result, projectDir string) error {
 		reg.Record(key, RegistryEntry{Name: r.Entry.Name, URL: r.Entry.URL, Stale: r.Stale}, projectDir)
 	}
 
-	return SaveRegistry(baseDir, reg)
+	err = SaveRegistry(baseDir, reg)
+	return reg.Reset(), err
+}
+
+// Reset reports whether a corrupt file was replaced, losing its records.
+func (reg *Registry) Reset() bool {
+	return reg.reset
 }
 
 // Record adds projectDir to key's entry matching entry.Name, creating it if needed (deduped, sorted).

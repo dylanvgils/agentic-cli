@@ -69,6 +69,24 @@ func Test_runMarketplacesList(t *testing.T) {
 		assert.Contains(t, out, "git@example.com:acme.git")
 		assert.Contains(t, out, "untracked-clone")
 	})
+
+	t.Run("warns when a corrupt index was reset", func(t *testing.T) {
+		// Arrange
+		withTempToolHome(t)
+		logs := iostreamstest.StubErr(t)
+		baseDir := filepath.Join(toolHome, "marketplaces")
+		require.NoError(t, os.MkdirAll(filepath.Join(baseDir, "example-clone"), 0o755))
+		require.NoError(t, os.WriteFile(filepath.Join(baseDir, "index.json"), []byte("{not json"), 0o600))
+
+		// Act
+		out := iostreamstest.CaptureOut(t, func() {
+			require.NoError(t, runMarketplaceList(marketplaceListCmd, nil))
+		})
+
+		// Assert
+		assert.Equal(t, "agentic: warning: "+marketplace.ResetWarning+"\n", logs.String())
+		assert.Contains(t, out, "example-clone")
+	})
 }
 
 func Test_runMarketplacesPrune(t *testing.T) {
