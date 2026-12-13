@@ -119,7 +119,7 @@ func withTempToolHome(t *testing.T) {
 	t.Cleanup(func() { toolHome = orig })
 }
 
-// stubUpstream makes upstreamClient report latest for every tool, or fail when it is empty, for the duration of the test.
+// stubUpstream makes upstreamClient return latest; an empty one fails.
 func stubUpstream(t *testing.T, latest string) {
 	t.Helper()
 	orig := upstreamClient
@@ -127,7 +127,7 @@ func stubUpstream(t *testing.T, latest string) {
 	t.Cleanup(func() { upstreamClient = orig })
 }
 
-// fakeUpstream implements update.Upstream with a fixed answer; an empty latest fails the lookup.
+// fakeUpstream implements update.Upstream; an empty latest fails.
 type fakeUpstream struct {
 	latest string
 }

@@ -25,7 +25,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/usecase/watch"
 )
 
-// upstreamFetchTimeout bounds each latest-version lookup of `agentic update` and the run's update offer.
+// upstreamFetchTimeout bounds each latest-version lookup.
 const upstreamFetchTimeout = 5 * time.Second
 
 var (

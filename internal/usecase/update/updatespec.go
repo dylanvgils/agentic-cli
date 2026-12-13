@@ -65,7 +65,7 @@ type Request struct {
 	Project      agenticrc.Project
 }
 
-// New returns a Service updating registry's tools on set's layers, keeping custom installs under home.
+// New returns a Service updating registry's tools, keeping custom installs under home.
 func New(d Docker, u Upstream, registry *tools.Registry, set *layers.Set, home string) *Service {
 	return &Service{
 		docker:   d,

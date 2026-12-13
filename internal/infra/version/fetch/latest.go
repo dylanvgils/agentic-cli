@@ -9,7 +9,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/infra/version"
 )
 
-// Fetcher reads latest versions through Transport, each lookup bounded by Timeout.
+// Fetcher reads latest versions through Transport within Timeout.
 type Fetcher struct {
 	Transport http.RoundTripper
 	Timeout   time.Duration

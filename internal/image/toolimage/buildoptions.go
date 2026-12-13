@@ -22,7 +22,7 @@ type BuildFlags struct {
 	SkipInstallChecksum bool
 }
 
-// BuildOptionsFor merges in with rc into the effective BuildOptions, with bases in set's order.
+// BuildOptionsFor merges in with rc into the effective BuildOptions.
 func BuildOptionsFor(in BuildFlags, rc *agenticrc.Config, set *layers.Set) BuildOptions {
 	opts := BuildOptions{}
 

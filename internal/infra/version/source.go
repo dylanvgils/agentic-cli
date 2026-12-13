@@ -26,7 +26,7 @@ type Source struct {
 	Location string
 }
 
-// Parse extracts the first semver-like token from s, for normalizing version labels.
+// Parse returns the first semver-like token in s.
 func Parse(s string) string {
 	return versionRe.FindString(s)
 }

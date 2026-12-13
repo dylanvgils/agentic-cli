@@ -16,7 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// fakeUpstream implements Upstream, returning latest, or an error when it is empty, and counting the calls.
+// fakeUpstream implements Upstream, counting calls; an empty latest fails.
 type fakeUpstream struct {
 	latest string
 	calls  int
