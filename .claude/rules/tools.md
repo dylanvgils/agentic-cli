@@ -12,7 +12,7 @@ paths:
 
 - New tool:
   - A package `internal/image/tools/<name>` with `New(installChecksum string) tools.Tool` (template: `claude`); it imports `image/tools`, never `image/toolimage` or another tool.
-  - The spec is data only, no funcs: state via `StateDirs`/`StateFiles`, the upstream version via `LatestVersion{Format, Source}`. A tool's scripts (e.g. `marketplaces.sh`) and their `testdata/` live in its package, `//go:embed`ed.
+  - The spec is data only, no funcs: state via `StateDirs`/`StateFiles`, the upstream version via `LatestVersion: version.Source{Format, Location}`. A tool's scripts (e.g. `marketplaces.sh`) and their `testdata/` live in its package, `//go:embed`ed.
   - Listed in `builtin.Tools()`; `internal/cli/deps.go` builds the registry from it.
   - A `<name>_install` checksum entry (`image/versions/checksums.json`, `verify-script-checksums.sh`); mounts with `tools.StateMount` or `sandbox.VolumeMount`.
 - New runtime layer:

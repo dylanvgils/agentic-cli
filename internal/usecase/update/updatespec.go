@@ -15,6 +15,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
+	"github.com/dylanvgils/agentic-cli/internal/infra/version"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
@@ -160,7 +161,7 @@ func (s *Service) apply(name, image string, opts toolimage.BuildOptions) error {
 
 	upToDate := false
 	if info != nil {
-		latest, newer, ok := s.upstream.LatestToolVersion(name, info.Version)
+		latest, newer, ok := s.latestToolVersion(name, info.Version)
 		reportBeforeUpdate(info.Version, latest, newer, ok)
 		upToDate = ok && !newer
 	}
@@ -324,7 +325,7 @@ func reportBeforeUpdate(installedLabel, latest string, newer, ok bool) {
 		return
 	}
 
-	before := tools.ParseVersion(installedLabel)
+	before := version.Parse(installedLabel)
 	if newer {
 		reportVersionChange(before, latest)
 	} else {

@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 
 	"github.com/dylanvgils/agentic-cli/internal/image/instructions"
+	"github.com/dylanvgils/agentic-cli/internal/infra/version"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -34,27 +35,8 @@ type Build struct {
 	// MarketplacesScript registers mounted marketplaces; empty if unsupported.
 	MarketplacesScript string
 	// LatestVersion is where the latest version is published; zero if unknown.
-	LatestVersion LatestVersion
+	LatestVersion version.Source
 }
-
-// LatestVersion is where a tool publishes its latest version.
-type LatestVersion struct {
-	Format VersionFormat
-	// Source is a URL, or owner/repo for VersionGitHub.
-	Source string
-}
-
-// VersionFormat is how a LatestVersion source is read.
-type VersionFormat string
-
-const (
-	// VersionText is a plain-text version.
-	VersionText VersionFormat = "text"
-	// VersionJSON is a JSON document's "version" field.
-	VersionJSON VersionFormat = "json"
-	// VersionGitHub is a GitHub repo's latest release tag.
-	VersionGitHub VersionFormat = "github"
-)
 
 // Install is a tool's vendor install script, checked against Checksum before it runs.
 type Install struct {

@@ -319,13 +319,13 @@ func Test_Service_apply(t *testing.T) {
 		{
 			name:     "a newer upstream version",
 			info:     built,
-			upstream: fakeUpstream{latest: "2.0.0", newer: true, ok: true},
+			upstream: fakeUpstream{latest: "2.0.0"},
 			want:     "=> agentic-claude\n   version: 1.0.0 -> 2.0.0\n",
 		},
 		{
 			name:     "an up-to-date version",
 			info:     built,
-			upstream: fakeUpstream{latest: "1.0.0", ok: true},
+			upstream: fakeUpstream{latest: "1.0.0"},
 			want:     "=> agentic-claude\n   version: 1.0.0 (up to date)\n",
 		},
 		{
@@ -363,13 +363,13 @@ func Test_Service_apply(t *testing.T) {
 	}{
 		{
 			name:          "up-to-date image is restamped instead of rebuilt",
-			upstream:      fakeUpstream{latest: "1.0.0", ok: true},
+			upstream:      fakeUpstream{latest: "1.0.0"},
 			wantRestamp:   true,
 			wantUpstreams: 1,
 		},
 		{
 			name:          "newer upstream version rebuilds",
-			upstream:      fakeUpstream{latest: "2.0.0", newer: true, ok: true},
+			upstream:      fakeUpstream{latest: "2.0.0"},
 			wantUpstreams: 1,
 		},
 		{
@@ -379,7 +379,7 @@ func Test_Service_apply(t *testing.T) {
 		{
 			name:       "inspect error rebuilds without checking upstream",
 			inspectErr: errors.New("docker daemon unreachable"),
-			upstream:   fakeUpstream{latest: "1.0.0", ok: true},
+			upstream:   fakeUpstream{latest: "1.0.0"},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

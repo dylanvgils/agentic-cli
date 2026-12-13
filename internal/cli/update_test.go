@@ -17,7 +17,7 @@ func Test_runUpdate(t *testing.T) {
 	// Keep the repo's own .agenticrc.toml out of the test
 	t.Chdir(t.TempDir())
 
-	stubUpstream(t, "", false, false)
+	stubUpstream(t, "")
 
 	built := &docker.ImageInfo{Version: "1.0.0"}
 	recentlyPulled := &docker.ImageInfo{Version: "1.0.0", Pulled: time.Now().UTC().Format(time.RFC3339)}

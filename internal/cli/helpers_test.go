@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -14,6 +15,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore"
 	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore/secretstoretest"
+	"github.com/dylanvgils/agentic-cli/internal/infra/version"
 	"github.com/dylanvgils/agentic-cli/internal/network/proxy"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
@@ -117,23 +119,24 @@ func withTempToolHome(t *testing.T) {
 	t.Cleanup(func() { toolHome = orig })
 }
 
-// stubUpstream makes upstreamClient report latest, newer and ok for every tool for the duration of the test.
-func stubUpstream(t *testing.T, latest string, newer, ok bool) {
+// stubUpstream makes upstreamClient report latest for every tool, or fail when it is empty, for the duration of the test.
+func stubUpstream(t *testing.T, latest string) {
 	t.Helper()
 	orig := upstreamClient
-	upstreamClient = fakeUpstream{latest: latest, newer: newer, ok: ok}
+	upstreamClient = fakeUpstream{latest: latest}
 	t.Cleanup(func() { upstreamClient = orig })
 }
 
-// fakeUpstream implements update.Upstream with a fixed answer.
+// fakeUpstream implements update.Upstream with a fixed answer; an empty latest fails the lookup.
 type fakeUpstream struct {
 	latest string
-	newer  bool
-	ok     bool
 }
 
-func (f fakeUpstream) LatestToolVersion(string, string) (string, bool, bool) {
-	return f.latest, f.newer, f.ok
+func (f fakeUpstream) Latest(version.Source) (string, error) {
+	if f.latest == "" {
+		return "", errors.New("test: no latest version")
+	}
+	return f.latest, nil
 }
 
 // stubFlag sets cmd's flag name to value for the duration of the test, then restores its default and Changed state.

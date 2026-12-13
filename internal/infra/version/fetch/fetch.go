@@ -1,4 +1,5 @@
-package version
+// Package fetch reads published latest versions over HTTP.
+package fetch
 
 import (
 	"encoding/json"
@@ -15,8 +16,8 @@ type jsonVersion struct {
 	Version string `json:"version"`
 }
 
-// FetchText fetches a plain-text version string from url.
-func FetchText(client *http.Client, url string) (string, error) {
+// fetchText fetches a plain-text version string from url.
+func fetchText(client *http.Client, url string) (string, error) {
 	body, err := fetchBody(client, url)
 	if err != nil {
 		return "", err
@@ -25,8 +26,8 @@ func FetchText(client *http.Client, url string) (string, error) {
 	return strings.TrimSpace(string(body)), nil
 }
 
-// FetchJSON fetches the "version" field of a JSON document at url.
-func FetchJSON(client *http.Client, url string) (string, error) {
+// fetchJSON fetches the "version" field of a JSON document at url.
+func fetchJSON(client *http.Client, url string) (string, error) {
 	body, err := fetchBody(client, url)
 	if err != nil {
 		return "", err

@@ -1,11 +1,11 @@
 package update
 
 import (
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/infra/version/fetch"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 )
 
 var (
 	_ Docker   = (*docker.Client)(nil)
-	_ Upstream = tools.Upstream{}
+	_ Upstream = fetch.Fetcher{}
 )

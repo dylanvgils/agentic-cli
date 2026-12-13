@@ -8,6 +8,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/image/script/scripttest"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/infra/version"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -41,9 +42,9 @@ func TestNew(t *testing.T) {
 		copilot := New("test-checksum")
 
 		// Assert
-		assert.Equal(t, tools.LatestVersion{
-			Format: tools.VersionGitHub,
-			Source: "github/copilot-cli",
+		assert.Equal(t, version.Source{
+			Format:   version.FormatGitHub,
+			Location: "github/copilot-cli",
 		}, copilot.Build.LatestVersion)
 	})
 }

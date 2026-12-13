@@ -9,6 +9,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/image/script/scripttest"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/infra/version"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -49,9 +50,9 @@ func TestNew(t *testing.T) {
 		claude := New("test-checksum")
 
 		// Assert
-		assert.Equal(t, tools.LatestVersion{
-			Format: tools.VersionText,
-			Source: "https://downloads.claude.ai/claude-code-releases/latest",
+		assert.Equal(t, version.Source{
+			Format:   version.FormatText,
+			Location: "https://downloads.claude.ai/claude-code-releases/latest",
 		}, claude.Build.LatestVersion)
 	})
 }

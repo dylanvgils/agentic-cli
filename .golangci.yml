@@ -168,6 +168,16 @@ linters:
               desc: buildsteps sits below image/toolimage
             - pkg: github.com/dylanvgils/agentic-cli/internal/image/sidecars
               desc: buildsteps sits below image/sidecars
+        # The tool spec and the tools are data only: no network lookups
+        image-tools-offline:
+          files:
+            - "**/internal/image/tools/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/dylanvgils/agentic-cli/internal/infra/github
+              desc: tools only name their version source; usecase/update looks it up
+            - pkg: github.com/dylanvgils/agentic-cli/internal/infra/version/fetch
+              desc: tools only name their version source; usecase/update looks it up
         # The tool spec never imports a tool or the builder
         image-tools-spec:
           files:

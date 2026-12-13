@@ -3,7 +3,7 @@ package opencode
 import (
 	"testing"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/infra/version"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
 )
@@ -45,9 +45,9 @@ func TestNew(t *testing.T) {
 		opencode := New("test-checksum")
 
 		// Assert
-		assert.Equal(t, tools.LatestVersion{
-			Format: tools.VersionJSON,
-			Source: "https://opencode.ai/update/api/latest/cli/npm",
+		assert.Equal(t, version.Source{
+			Format:   version.FormatJSON,
+			Location: "https://opencode.ai/update/api/latest/cli/npm",
 		}, opencode.Build.LatestVersion)
 	})
 }
