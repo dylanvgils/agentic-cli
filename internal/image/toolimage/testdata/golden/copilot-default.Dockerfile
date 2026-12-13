@@ -1,8 +1,8 @@
 ##############################
 # base
 ##############################
-ARG DEBIAN_VERSION=<pinned>
-FROM debian:<tag> AS base
+ARG DEBIAN_VERSION=<versions.debian>
+FROM debian:${DEBIAN_VERSION} AS base
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -27,7 +27,7 @@ ARG CACHEBUST
 
 RUN : "${CACHEBUST}"
 
-ARG SKIP_INSTALL_CHECKSUM=<pinned>
+ARG SKIP_INSTALL_CHECKSUM=false
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
@@ -92,7 +92,7 @@ done < <(list_local_marketplaces)
 exec copilot "$@"
 EOF
 
-ARG COPILOT_INSTALL_CHECKSUM=<pinned>
+ARG COPILOT_INSTALL_CHECKSUM=<checksums.copilot_install>
 
 RUN \
   # Download install script

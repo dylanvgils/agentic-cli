@@ -18,8 +18,9 @@ paths:
 - Subtests that differ only in inputs and expected values go in a table (`for _, tc := range []struct{...}`) with `t.Run(tc.name, ...)` per case and AAA in the loop body. Prefer exact `Equal`/`EqualError` over several `Contains`.
 - Assertions use `require` for errors and `expected, actual` order (`testifylint` enforces it).
 - Shared helpers live in `helpers_test.go`, register cleanup with `t.Cleanup`, and are named `stub...` when they stub.
-- Generated Dockerfiles have goldens in `testdata/golden/` (`toolimage`, `sidecars`); a refactor never changes them.
-  - Regenerate only for an intended change: `go test ./internal/image/toolimage ./internal/image/sidecars -update`.
+- Generated Dockerfiles have expected files in `testdata/golden/` (`toolimage`, `sidecars`); a refactor never changes them.
+  - Regenerate only for an intended change, then review the diff: `go test ./internal/image/toolimage ./internal/image/sidecars -update`.
+  - Only pin-file values are masked (`<versions.KEY>`, `<checksums.KEY>`).
 - Tests of code using the runtime clients use `dockertest.Fake` and `microsandboxtest.Fake` (a `<Method>Fn` field per method; a nil field succeeds). A client method a usecase starts to use gets its field there. In `internal/cli` use `stubDocker(t, &dockertest.Fake{...})`.
 - IO tests stub the default streams only through `iostreamstest` (`StubIn`, `StubOut`, `StubErr`, `StubCombined`, `CaptureOut`, `CaptureErr`), never with a local copy. A `*logging.Logger` param gets `logging.New(iostreams.New(...))` over buffers.
 

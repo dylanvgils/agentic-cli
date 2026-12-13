@@ -1,8 +1,8 @@
 ##############################
 # base
 ##############################
-ARG DEBIAN_VERSION=<pinned>
-FROM registry.example.test/debian:<tag> AS base
+ARG DEBIAN_VERSION=<versions.debian>
+FROM registry.example.test/debian:${DEBIAN_VERSION} AS base
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -16,18 +16,58 @@ RUN apt-get update -yq \
   tzdata \
   jq \
   python3 \
+  libatomic1 \
   && rm -rf /var/lib/apt/lists/*
+
+##############################
+# node
+##############################
+FROM base AS node
+
+ARG NODE_VERSION=22
+
+ARG NVM_VERSION=<versions.nvm>
+
+ARG NVM_CHECKSUM=<checksums.nvm>
+
+ENV NVM_DIR=/usr/local/nvm
+
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
+RUN mkdir -p "$NVM_DIR" \
+  \
+  # Download, verify and install NVM
+  && curl -fsSL "https://raw.githubusercontent.com/nvm-sh/nvm/v${NVM_VERSION}/install.sh" -o /tmp/nvm_install.sh \
+  && echo "${NVM_CHECKSUM}  /tmp/nvm_install.sh" | sha256sum -c --quiet - \
+  && echo "nvm install script checksum verified OK" \
+  && NVM_DIR="$NVM_DIR" bash /tmp/nvm_install.sh \
+  && rm /tmp/nvm_install.sh \
+  \
+  # Install Node.js and symlink to /usr/local/bin
+  && . "$NVM_DIR/nvm.sh" \
+  && nvm install "${NODE_VERSION}" \
+  && nvm alias default "${NODE_VERSION}" \
+  && NODE_BIN="$(nvm which default | xargs dirname)" \
+  && ln -sf "$NODE_BIN/node" /usr/local/bin/node \
+  && ln -sf "$NODE_BIN/npm"  /usr/local/bin/npm \
+  && ln -sf "$NODE_BIN/npx"  /usr/local/bin/npx \
+  && nvm cache clear
+
+COPY --chmod=0755 <<'EOF' /usr/local/bin/agentic-version-node
+#!/bin/sh
+node --version
+EOF
 
 ##############################
 # aqua
 ##############################
 FROM base AS aqua
 
-ARG AQUA_VERSION=<pinned>
+ARG AQUA_VERSION=<versions.aqua>
 
-ARG AQUA_CHECKSUM_AMD64=<pinned>
+ARG AQUA_CHECKSUM_AMD64=<checksums.aqua_amd64>
 
-ARG AQUA_CHECKSUM_ARM64=<pinned>
+ARG AQUA_CHECKSUM_ARM64=<checksums.aqua_arm64>
 
 ARG TARGETARCH
 
@@ -55,7 +95,7 @@ checksum:
   enabled: true
 registries:
   - type: standard
-    ref: v<pinned>
+    ref: v<versions.aqua_registry>
 packages:
   - name: cli/cli@v2.0.0
 EOF
@@ -69,7 +109,7 @@ RUN \
 ##############################
 # aqua-packages
 ##############################
-FROM base AS aqua-packages
+FROM node AS aqua-packages
 
 COPY --from=aqua /out/ /usr/local/bin/
 
@@ -93,7 +133,7 @@ ARG CACHEBUST
 
 RUN : "${CACHEBUST}"
 
-ARG SKIP_INSTALL_CHECKSUM=<pinned>
+ARG SKIP_INSTALL_CHECKSUM=false
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
@@ -158,7 +198,7 @@ done < <(list_local_marketplaces)
 exec copilot "$@"
 EOF
 
-ARG COPILOT_INSTALL_CHECKSUM=<pinned>
+ARG COPILOT_INSTALL_CHECKSUM=<checksums.copilot_install>
 
 RUN \
   # Download install script

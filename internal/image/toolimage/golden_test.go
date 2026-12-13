@@ -36,6 +36,7 @@ func TestGenerateDockerfile_golden(t *testing.T) {
 			name: "kitchen-sink",
 			opts: BuildOptions{
 				Registry:     "registry.example.test",
+				BaseOverride: []string{"node"},
 				AptPackages:  []string{"jq"},
 				AquaPackages: []string{"cli/cli@v2.0.0"},
 				CustomInstalls: []agenticrc.CustomInstall{{

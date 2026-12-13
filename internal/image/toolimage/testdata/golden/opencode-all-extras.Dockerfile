@@ -1,8 +1,8 @@
 ##############################
 # base
 ##############################
-ARG DEBIAN_VERSION=<pinned>
-FROM debian:<tag> AS base
+ARG DEBIAN_VERSION=<versions.debian>
+FROM debian:${DEBIAN_VERSION} AS base
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -25,7 +25,7 @@ RUN apt-get update -yq \
 ##############################
 FROM base AS docker
 
-ARG DOCKER_VERSION=<pinned>
+ARG DOCKER_VERSION=<versions.docker>
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
@@ -68,7 +68,7 @@ EOF
 ##############################
 FROM docker AS dotnet
 
-ARG DOTNET_VERSION=<pinned>
+ARG DOTNET_VERSION=<versions.dotnet>
 
 RUN \
   # Add dotnet repository
@@ -97,7 +97,7 @@ EOF
 ##############################
 FROM dotnet AS go
 
-ARG GO_VERSION=<pinned>
+ARG GO_VERSION=<versions.go>
 
 ARG TARGETARCH
 
@@ -145,7 +145,7 @@ EOF
 ##############################
 FROM go AS java
 
-ARG JAVA_VERSION=<pinned>
+ARG JAVA_VERSION=<versions.java>
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
@@ -204,11 +204,11 @@ EOF
 ##############################
 FROM java AS node
 
-ARG NODE_VERSION=<pinned>
+ARG NODE_VERSION=<versions.node>
 
-ARG NVM_VERSION=<pinned>
+ARG NVM_VERSION=<versions.nvm>
 
-ARG NVM_CHECKSUM=<pinned>
+ARG NVM_CHECKSUM=<checksums.nvm>
 
 ENV NVM_DIR=/usr/local/nvm
 
@@ -247,7 +247,7 @@ ARG CACHEBUST
 
 RUN : "${CACHEBUST}"
 
-ARG SKIP_INSTALL_CHECKSUM=<pinned>
+ARG SKIP_INSTALL_CHECKSUM=false
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
@@ -324,7 +324,7 @@ fi
 exec opencode "$@"
 EOF
 
-ARG OPENCODE_INSTALL_CHECKSUM=<pinned>
+ARG OPENCODE_INSTALL_CHECKSUM=<checksums.opencode_install>
 
 RUN \
   # Download install script

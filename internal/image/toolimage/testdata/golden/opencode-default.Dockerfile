@@ -1,8 +1,8 @@
 ##############################
 # base
 ##############################
-ARG DEBIAN_VERSION=<pinned>
-FROM debian:<tag> AS base
+ARG DEBIAN_VERSION=<versions.debian>
+FROM debian:${DEBIAN_VERSION} AS base
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -27,7 +27,7 @@ ARG CACHEBUST
 
 RUN : "${CACHEBUST}"
 
-ARG SKIP_INSTALL_CHECKSUM=<pinned>
+ARG SKIP_INSTALL_CHECKSUM=false
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
@@ -53,7 +53,7 @@ set -euo pipefail
 exec opencode "$@"
 EOF
 
-ARG OPENCODE_INSTALL_CHECKSUM=<pinned>
+ARG OPENCODE_INSTALL_CHECKSUM=<checksums.opencode_install>
 
 RUN \
   # Download install script
