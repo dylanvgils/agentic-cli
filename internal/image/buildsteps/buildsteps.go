@@ -1,4 +1,4 @@
-// Package buildsteps holds the Dockerfile steps and image names the image builders share.
+// Package buildsteps holds the Dockerfile steps the image builders share.
 package buildsteps
 
 import (
