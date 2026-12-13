@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// sharedPlaceholder masks a value more than one pin key holds, since its key is ambiguous.
+// sharedPlaceholder masks a value two pin keys share.
 const sharedPlaceholder = "<pinned>"
 
 var (
@@ -48,9 +48,8 @@ func AssertGolden(t *testing.T, path, got string, update bool) {
 	assert.Equal(t, string(want), normalized)
 }
 
-// normalize drops source comments and replaces values from the embedded pin files with named placeholders.
-// Without this, every Renovate version bump and nightly checksum refresh would fail the expected-file tests.
-// Only embedded pin values are masked, so overrides and non-pin defaults stay checked.
+// normalize drops source comments and masks pin-file values, so Renovate bumps and checksum refreshes pass.
+// Overrides and other defaults stay checked.
 func normalize(content string) string {
 	pins := pinPlaceholders()
 	noSources := sourceLine.ReplaceAllString(content, "")
@@ -85,7 +84,7 @@ func pinPlaceholders() map[string]string {
 	return pins
 }
 
-// maskGroup replaces each match of re in content with replace's result for its submatches.
+// maskGroup replaces each match of re with replace(submatches).
 func maskGroup(re *regexp.Regexp, content string, replace func(groups []string) string) string {
 	return re.ReplaceAllStringFunc(content, func(match string) string {
 		groups := re.FindStringSubmatch(match)
@@ -101,7 +100,7 @@ func maskValue(pins map[string]string, value string) string {
 	return value
 }
 
-// maskTag masks a pinned tag, or a pinned part before its first "-" (29-dind keeps -dind).
+// maskTag masks a pinned tag, or its pinned part before the first "-".
 func maskTag(pins map[string]string, tag string) string {
 	if placeholder, ok := pins[tag]; ok {
 		return placeholder

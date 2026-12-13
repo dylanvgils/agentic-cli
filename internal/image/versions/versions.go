@@ -49,12 +49,12 @@ func Defaults() Versions {
 	return defaults
 }
 
-// All returns every versions.json entry by key, for tests and tooling.
+// All returns the versions.json entries, for tests and tooling.
 func All() map[string]string {
 	return maps.Clone(layerDefaults)
 }
 
-// AllChecksums returns every checksums.json entry by key, for tests and tooling.
+// AllChecksums returns the checksums.json entries, for tests and tooling.
 func AllChecksums() map[string]string {
 	return maps.Clone(allChecksums)
 }
