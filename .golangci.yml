@@ -168,8 +168,8 @@ linters:
               desc: buildsteps sits below image/toolimage
             - pkg: github.com/dylanvgils/agentic-cli/internal/image/sidecars
               desc: buildsteps sits below image/sidecars
-        # Tools are data only: no network lookups
-        image-tools-offline:
+        # Tools are data only: no network lookups, no host I/O
+        image-tools-data:
           files:
             - "**/internal/image/tools/**"
             - "!$test"
@@ -177,6 +177,10 @@ linters:
             - pkg: github.com/dylanvgils/agentic-cli/internal/infra/github
               desc: tools are data only
             - pkg: github.com/dylanvgils/agentic-cli/internal/infra/version/fetch
+              desc: tools are data only
+            - pkg: github.com/dylanvgils/agentic-cli/internal/infra/hostfs
+              desc: tools are data only
+            - pkg: github.com/dylanvgils/agentic-cli/internal/image/instructions
               desc: tools are data only
         # The tool spec never imports a tool or the builder
         image-tools-spec:

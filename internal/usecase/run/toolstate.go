@@ -1,4 +1,4 @@
-package tools
+package run
 
 import (
 	"errors"
@@ -6,12 +6,13 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
 )
 
-// Setup creates t's state dir, StateDirs and missing StateFiles.
-func (t Tool) Setup(toolHome string) error {
-	stateDir := filepath.Join(toolHome, ToolsDirName, t.Name)
+// setupToolState creates t's state dir, StateDirs and missing StateFiles.
+func setupToolState(t tools.Tool, toolHome string) error {
+	stateDir := filepath.Join(toolHome, tools.ToolsDirName, t.Name)
 	if err := hostfs.Data.MkdirAll(stateDir); err != nil {
 		return err
 	}

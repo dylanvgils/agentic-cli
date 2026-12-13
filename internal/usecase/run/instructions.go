@@ -39,7 +39,7 @@ type instructionsFacts struct {
 // managed block in place and returns "" when content is empty.
 func (s *Service) prepareInstructions(c runConfig, id sandbox.RunID, content string) (string, error) {
 	if content == "" {
-		return "", c.Tool.Runtime.WriteInstructions(c.Homes.Tool, "")
+		return "", writeToolInstructions(c.Tool.Runtime, c.Homes.Tool, "")
 	}
 
 	toolsDir := filepath.Join(c.Homes.Tool, tools.ToolsDirName)
@@ -401,6 +401,11 @@ func (s *Service) saveSnapshot(run sandbox.RunRef) error {
 		return fmt.Errorf("save instructions: %w", err)
 	}
 	return nil
+}
+
+// writeToolInstructions writes content as the managed block of rt's global instructions file.
+func writeToolInstructions(rt tools.Runtime, toolHome, content string) error {
+	return instructions.WriteManaged(filepath.Join(toolHome, tools.ToolsDirName), rt.InstructionsHostPath(toolHome), content)
 }
 
 // snapshotPath returns run id's instructions snapshot in its temp dir, keeping hostPath's extension.

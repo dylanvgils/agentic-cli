@@ -149,7 +149,7 @@ func (s *Service) checkTool(req Request, approved agentichome.Approved, prompter
 		}
 	}
 
-	if err := req.Tool.Setup(req.Flags.ToolHome); err != nil {
+	if err := setupToolState(req.Tool, req.Flags.ToolHome); err != nil {
 		return fmt.Errorf("setup %s: %w", req.Target.ToolName, err)
 	}
 
