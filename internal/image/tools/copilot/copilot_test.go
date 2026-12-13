@@ -32,7 +32,7 @@ func Test_mounts(t *testing.T) {
 	// Assert
 	assert.Equal(t, []string{
 		"$PWD:/workspace",
-		"$TOOL_HOME/tools/copilot:$CONTAINER_HOME/.copilot",
+		"$TOOL_HOME/tools/copilot/data:$CONTAINER_HOME/.copilot",
 	}, mounts)
 }
 
