@@ -327,34 +327,6 @@ func Test_Service_apply(t *testing.T) {
 			want: "=> agentic-claude\n",
 		},
 		{
-			name:     "a newer upstream version",
-			info:     built,
-			upstream: fakeUpstream{latest: "2.0.0"},
-			want:     "=> agentic-claude\n   version: 1.0.0 -> 2.0.0\n",
-		},
-		{
-			name:     "an up-to-date version",
-			info:     built,
-			upstream: fakeUpstream{latest: "1.0.0"},
-			want:     "=> agentic-claude\n   version: 1.0.0 (up to date)\n",
-		},
-		{
-			name: "no version line when the upstream check is inconclusive",
-			info: built,
-			want: "=> agentic-claude\n",
-		},
-		{
-			name:     "layer versions other than the current defaults",
-			info:     staleLayers,
-			upstream: fakeUpstream{latest: "1.0.0"},
-			want:     "=> agentic-claude\n   version: 1.0.0 (up to date)\n   layers:\n     debian: 0-old -> " + versions.Defaults().Debian + "\n",
-		},
-		{
-			name: "base and apt overrides",
-			opts: toolimage.BuildOptions{BaseOverride: []string{"java"}, AptPackages: []string{"curl", "jq"}},
-			want: "=> agentic-claude\n   base: java\n   apt: curl, jq\n",
-		},
-		{
 			name:     "the version first, then overrides, then layers",
 			info:     staleLayers,
 			upstream: fakeUpstream{latest: "1.0.0"},
@@ -454,6 +426,52 @@ func Test_Service_apply(t *testing.T) {
 		// Assert
 		assert.ErrorContains(t, err, "docker daemon not running")
 	})
+}
+
+func Test_Service_toolUpToDate(t *testing.T) {
+	built := &docker.ImageInfo{Version: "1.0.0"}
+
+	for _, tc := range []struct {
+		name     string
+		info     *docker.ImageInfo
+		upstream fakeUpstream
+		want     bool
+		wantLog  string
+	}{
+		{
+			name: "an unbuilt tool isn't up to date",
+		},
+		{
+			name:     "a newer upstream version",
+			info:     built,
+			upstream: fakeUpstream{latest: "2.0.0"},
+			wantLog:  "   version: 1.0.0 -> 2.0.0\n",
+		},
+		{
+			name:     "the upstream version",
+			info:     built,
+			upstream: fakeUpstream{latest: "1.0.0"},
+			want:     true,
+			wantLog:  "   version: 1.0.0 (up to date)\n",
+		},
+		{
+			name: "an inconclusive upstream check isn't up to date",
+			info: built,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			svc := newTestService(t, &dockertest.Fake{}, &tc.upstream)
+
+			// Act
+			var result bool
+			out := iostreamstest.CaptureErr(t, func() { result = svc.toolUpToDate("claude", tc.info) })
+
+			// Assert
+			assert.Equal(t, tc.want, result)
+			assert.Equal(t, tc.wantLog, out)
+		})
+	}
 }
 
 func Test_Service_applyRecovered(t *testing.T) {
@@ -867,25 +885,42 @@ func Test_hasNewAptPackages(t *testing.T) {
 	}
 }
 
-func Test_layerChange(t *testing.T) {
+func Test_layerChanges(t *testing.T) {
+	set := layers.Builtin()
+	debian := versions.Defaults().Debian
+	current := docker.VersionArgsLabel(set, layers.BuildLayers(nil), nil)
+
 	for _, tc := range []struct {
-		name   string
-		before string
-		want   string
+		name string
+		info *docker.ImageInfo
+		opts toolimage.BuildOptions
+		want []string
 	}{
 		{
-			name:   "shows the old and new version",
-			before: "1.27.4",
-			want:   "go: 1.27.4 -> 1.27.5",
+			name: "nothing for an unbuilt image",
 		},
 		{
-			name: "shows only the new version for a layer the image lacked",
-			want: "go: 1.27.5",
+			name: "nothing when the versions match",
+			info: &docker.ImageInfo{VersionArgs: current},
+		},
+		{
+			name: "a layer whose default changed",
+			info: &docker.ImageInfo{VersionArgs: layers.BaseName + "@0-old"},
+			want: []string{layers.BaseName + ": 0-old -> " + debian},
+		},
+		{
+			name: "a layer the image lacked",
+			info: &docker.ImageInfo{VersionArgs: current},
+			opts: toolimage.BuildOptions{
+				BaseOverride: []string{"java"},
+				Versions:     map[string]string{"java": "17"},
+			},
+			want: []string{"java: 17"},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			result := layerChange("go", tc.before, "1.27.5")
+			result := layerChanges(set, tc.info, tc.opts)
 
 			// Assert
 			assert.Equal(t, tc.want, result)

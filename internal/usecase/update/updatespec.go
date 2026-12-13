@@ -147,7 +147,7 @@ func (s *Service) resolveTargets(req Request, namespace string, opts toolimage.B
 	return []Target{target}, nil
 }
 
-// apply rebuilds image for tool, reporting base/apt/version before the build starts.
+// apply rebuilds image for tool, reporting version, base/apt and layer changes before the build starts.
 func (s *Service) apply(name, image string, opts toolimage.BuildOptions) error {
 	logging.Step(image)
 	info, err := s.docker.InspectImage(image)
@@ -155,44 +155,26 @@ func (s *Service) apply(name, image string, opts toolimage.BuildOptions) error {
 		info = nil
 	}
 
-	toolUpToDate := false
-	if info != nil {
-		latest, newer, ok := s.latestToolVersion(name, info.Version)
-		reportBeforeUpdate(info.Version, latest, newer, ok)
-		toolUpToDate = ok && !newer
-	}
+	toolUpToDate := s.toolUpToDate(name, info)
 	for _, line := range opts.Overrides() {
 		logging.Detail(line)
 	}
+	changes := layerChanges(s.layers, info, opts)
+	reportLayerChanges(changes)
 
-	layersChanged := info != nil && s.layerVersionsChanged(info, opts)
-	upToDate := toolUpToDate && !layersChanged
-
+	upToDate := toolUpToDate && len(changes) == 0
 	return s.rebuild(name, image, info, upToDate, opts)
 }
 
-// layerVersionsChanged reports and lists layer versions that differ from info's.
-func (s *Service) layerVersionsChanged(info *docker.ImageInfo, opts toolimage.BuildOptions) bool {
-	names := layers.BuildLayers(opts.BaseOverride)
-	wantLabel := docker.VersionArgsLabel(s.layers, names, opts.Versions)
-	want := docker.RecoverVersionArgs(wantLabel)
-	have := docker.RecoverVersionArgs(info.VersionArgs)
-
-	var changes []string
-	for _, name := range names {
-		if want[name] != have[name] {
-			changes = append(changes, layerChange(name, have[name], want[name]))
-		}
-	}
-	if len(changes) == 0 {
+// toolUpToDate reports info's tool version against upstream; false when unbuilt or inconclusive.
+func (s *Service) toolUpToDate(name string, info *docker.ImageInfo) bool {
+	if info == nil {
 		return false
 	}
 
-	logging.Detail("layers:")
-	for _, change := range changes {
-		logging.Detail("  " + change)
-	}
-	return true
+	latest, newer, ok := s.latestToolVersion(name, info.Version)
+	reportBeforeUpdate(info.Version, latest, newer, ok)
+	return ok && !newer
 }
 
 func (s *Service) resolveAll(filterTool string, opts toolimage.BuildOptions, pullExplicit bool) ([]Target, error) {
@@ -372,6 +354,38 @@ func reportVersionChange(before, after string) {
 		logging.Detailf("version: %s -> %s", before, after)
 	} else {
 		logging.Detailf("version: %s (up to date)", after)
+	}
+}
+
+// layerChanges returns the layer versions opts resolve to that differ from info's, as layerChange lines.
+func layerChanges(set *layers.Set, info *docker.ImageInfo, opts toolimage.BuildOptions) []string {
+	if info == nil {
+		return nil
+	}
+
+	names := layers.BuildLayers(opts.BaseOverride)
+	wantLabel := docker.VersionArgsLabel(set, names, opts.Versions)
+	want := docker.RecoverVersionArgs(wantLabel)
+	have := docker.RecoverVersionArgs(info.VersionArgs)
+
+	var changes []string
+	for _, name := range names {
+		if want[name] != have[name] {
+			changes = append(changes, layerChange(name, have[name], want[name]))
+		}
+	}
+	return changes
+}
+
+// reportLayerChanges prints changes under "layers:", or nothing without changes.
+func reportLayerChanges(changes []string) {
+	if len(changes) == 0 {
+		return
+	}
+
+	logging.Detail("layers:")
+	for _, change := range changes {
+		logging.Detail("  " + change)
 	}
 }
 
