@@ -4,8 +4,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/infra/version"
 )
 
-// latestToolVersion fetches tool's latest upstream version and compares it against installedLabel; ok is false when the
-// result is inconclusive, not a confirmation of being up to date.
+// latestToolVersion compares tool's latest version with installedLabel; !ok means inconclusive.
 func (s *Service) latestToolVersion(tool, installedLabel string) (latest string, newer bool, ok bool) {
 	current := version.Parse(installedLabel)
 	if current == "" {

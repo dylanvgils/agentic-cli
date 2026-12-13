@@ -16,7 +16,7 @@ type Docker interface {
 	PruneImages() (string, error)
 }
 
-// Upstream reads a tool's latest released version; fetch.Fetcher does it over the network.
+// Upstream reads a tool's latest released version.
 type Upstream interface {
 	Latest(src version.Source) (string, error)
 }
