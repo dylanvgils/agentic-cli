@@ -1,0 +1,117 @@
+##############################
+# base
+##############################
+ARG DEBIAN_VERSION=<pinned>
+FROM debian:<tag> AS base
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update -yq \
+  && apt-get install -yq --no-install-recommends \
+  curl \
+  wget \
+  git \
+  gpg \
+  ca-certificates \
+  tzdata \
+  jq \
+  python3 \
+  && rm -rf /var/lib/apt/lists/*
+
+##############################
+# tool
+##############################
+FROM base AS tool
+
+ARG CACHEBUST
+
+RUN : "${CACHEBUST}"
+
+ARG SKIP_INSTALL_CHECKSUM=<pinned>
+
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
+ARG HOST_UID=1000
+
+ARG HOST_GID=1000
+
+RUN \
+  # Remove conflicting user at HOST_UID
+  existing=$(getent passwd ${HOST_UID} | cut -d: -f1); \
+  if [ -n "$existing" ] && [ "$existing" != "claude" ]; then \
+  userdel -r "$existing" 2>/dev/null || true; \
+  fi \
+  \
+  # Create container user
+  && groupadd -g ${HOST_GID} --non-unique claude \
+  && useradd -l -u ${HOST_UID} -g ${HOST_GID} -m -s /bin/bash --non-unique claude
+
+COPY --chmod=0755 <<'EOF' /usr/local/bin/entrypoint.sh
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Sync AGENTIC_MARKETPLACES with Claude's registered marketplaces
+
+# Variables
+marketplaces_dir="$HOME/marketplaces"
+
+# Main
+# Register AGENTIC_MARKETPLACES into the Claude container
+if [[ -n "${AGENTIC_MARKETPLACES:-}" ]]; then
+  IFS=',' read -ra marketplace_names <<< "$AGENTIC_MARKETPLACES"
+  for name in "${marketplace_names[@]}"; do
+    dir="$marketplaces_dir/$name"
+    [[ -d "$dir" ]] || continue
+    claude plugin marketplace add "$dir" --scope user || echo "warning: failed to register marketplace $name" >&2
+  done
+fi
+
+# Deregister marketplaces this container no longer mounts, e.g. removed from .agenticrc.toml
+while IFS=$'\t' read -r name loc; do
+  [[ -n "$name" && "$(dirname -- "$loc")" == "$marketplaces_dir" && ! -d "$loc" ]] || continue
+  claude plugin marketplace remove "$name" --scope user || echo "warning: failed to deregister marketplace $name" >&2
+done < <(claude plugin marketplace list --json 2>/dev/null | jq -r '.[] | select(.source=="directory") | [.name, .installLocation] | @tsv' 2>/dev/null)
+
+exec claude "$@"
+EOF
+
+USER claude
+
+ENV PATH=/home/claude/.local/bin:${PATH}
+
+ARG CLAUDE_INSTALL_CHECKSUM=<pinned>
+
+RUN \
+  # Download install script
+  curl -fsSL https://claude.ai/install.sh -o /tmp/claude_install.sh \
+  \
+  # Verify its checksum
+  && if [ "${SKIP_INSTALL_CHECKSUM}" = "true" ]; then \
+  echo "warning: skipping claude install script checksum verification (--skip-install-checksum)" >&2; \
+  else \
+  echo "${CLAUDE_INSTALL_CHECKSUM}  /tmp/claude_install.sh" | sha256sum -c --quiet - && echo "claude install script checksum verified OK"; \
+  fi \
+  \
+  # Run it
+  && bash /tmp/claude_install.sh \
+  && rm /tmp/claude_install.sh \
+  \
+  # Check claude is installed
+  && command -v claude
+
+COPY --chmod=0755 <<'EOF' /usr/local/bin/agentic-version-claude
+#!/bin/sh
+claude --version
+EOF
+
+RUN mkdir -p /home/claude/.claude
+
+ENV TOOL_HOME=/home/claude
+
+ENV DISABLE_AUTOUPDATER=1
+
+WORKDIR /workspace
+
+LABEL agentic.proxy-trust=true
+
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

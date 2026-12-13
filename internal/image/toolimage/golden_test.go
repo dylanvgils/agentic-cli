@@ -1,0 +1,92 @@
+package toolimage
+
+import (
+	"flag"
+	"path/filepath"
+	"slices"
+	"testing"
+
+	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/image/dockerfile/dockerfiletest"
+	"github.com/dylanvgils/agentic-cli/internal/image/layers"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools/builtin"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// update rewrites the expected Dockerfiles instead of comparing against them.
+var update = flag.Bool("update", false, "rewrite the expected Dockerfiles in testdata/golden")
+
+func TestGenerateDockerfile_golden(t *testing.T) {
+	allExtras := layers.Builtin().Extras()
+	variants := []struct {
+		name string
+		opts BuildOptions
+	}{
+		{
+			name: "default",
+			opts: BuildOptions{},
+		},
+		{
+			name: "all-extras",
+			opts: BuildOptions{BaseOverride: allExtras},
+		},
+		{
+			name: "kitchen-sink",
+			opts: BuildOptions{
+				Registry:     "registry.example.test",
+				AptPackages:  []string{"jq"},
+				AquaPackages: []string{"cli/cli@v2.0.0"},
+				CustomInstalls: []agenticrc.CustomInstall{{
+					Name: "example",
+					Run:  []string{"echo example"},
+				}},
+				Versions: map[string]string{"node": "22"},
+			},
+		},
+	}
+
+	for _, tool := range builtin.Tools() {
+		for _, variant := range variants {
+			name := tool.Name + "-" + variant.name
+			t.Run(name, func(t *testing.T) {
+				// Arrange
+				path := filepath.Join("testdata", "golden", name+".Dockerfile")
+
+				// Act
+				content, err := GenerateDockerfile(tool, variant.opts)
+
+				// Assert
+				require.NoError(t, err)
+				dockerfiletest.AssertGolden(t, path, content, *update)
+			})
+		}
+	}
+}
+
+func TestGenerateDockerdDockerfile_golden(t *testing.T) {
+	// Arrange
+	path := filepath.Join("testdata", "golden", "dockerd.Dockerfile")
+
+	// Act
+	content := GenerateDockerdDockerfile("agentic-claude", "claude")
+
+	// Assert
+	dockerfiletest.AssertGolden(t, path, content, *update)
+}
+
+func TestBuiltinTools_extrasExist(t *testing.T) {
+	extras := layers.Builtin().Extras()
+
+	for _, tool := range builtin.Tools() {
+		t.Run(tool.Name, func(t *testing.T) {
+			for _, extra := range tool.Build.Extras {
+				// Act
+				found := slices.Contains(extras, extra)
+
+				// Assert
+				assert.True(t, found, "tool %q needs unknown layer %q (valid: %v)", tool.Name, extra, extras)
+			}
+		})
+	}
+}

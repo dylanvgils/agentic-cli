@@ -7,11 +7,7 @@ import (
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
 	"github.com/dylanvgils/agentic-cli/internal/image/layers"
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
-	"github.com/dylanvgils/agentic-cli/internal/image/tools/claude"
-	"github.com/dylanvgils/agentic-cli/internal/image/tools/copilot"
-	"github.com/dylanvgils/agentic-cli/internal/image/tools/opencode"
-	"github.com/dylanvgils/agentic-cli/internal/image/tools/pi"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools/builtin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -24,16 +20,10 @@ func TestEntrypointScripts_shellcheck(t *testing.T) {
 		"dockerd entrypoint": dockerdEntrypointScript(),
 		"dockerd init":       dockerdInitScript(),
 	}
-	specs := []tools.Tool{
-		claude.New("test-checksum"),
-		copilot.New("test-checksum"),
-		opencode.New("test-checksum"),
-		pi.New("test-checksum"),
-	}
 	set := layers.Builtin()
 	allExtras, err := lookupExtras(set, set.Extras())
 	require.NoError(t, err)
-	for _, spec := range specs {
+	for _, spec := range builtin.Tools() {
 		scripts[spec.Name] = toolEntrypoint(spec.Name, spec.Build.MarketplacesScript, nil)
 		scripts[spec.Name+" all extras"] = toolEntrypoint(spec.Name, spec.Build.MarketplacesScript, allExtras)
 	}
