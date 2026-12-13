@@ -96,11 +96,15 @@ func TestBuiltin_matchToolSchema(t *testing.T) {
 	require.NoError(t, err)
 	var schema struct {
 		Properties struct {
-			Bases struct {
-				Items struct {
-					Enum []string `json:"enum"`
-				} `json:"items"`
-			} `json:"bases"`
+			Build struct {
+				Properties struct {
+					Bases struct {
+						Items struct {
+							Enum []string `json:"enum"`
+						} `json:"items"`
+					} `json:"bases"`
+				} `json:"properties"`
+			} `json:"build"`
 		} `json:"properties"`
 	}
 	set := Builtin()
@@ -111,5 +115,6 @@ func TestBuiltin_matchToolSchema(t *testing.T) {
 
 	// Assert
 	require.NoError(t, err)
-	assert.ElementsMatch(t, extras, schema.Properties.Bases.Items.Enum, "bases enum in agentic-tool.schema.json")
+	toolBases := schema.Properties.Build.Properties.Bases.Items.Enum
+	assert.ElementsMatch(t, extras, toolBases, "build.bases enum in agentic-tool.schema.json")
 }

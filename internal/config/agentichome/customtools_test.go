@@ -14,10 +14,12 @@ import (
 // testTool returns a valid tool named name.
 func testTool(name string) agenticrc.Tool {
 	return agenticrc.Tool{
-		Name:            name,
-		InstallURL:      "https://example.test/install.sh",
-		InstallChecksum: strings.Repeat("a", 64),
-		VersionCommand:  name + " --version",
+		Name: name,
+		Install: agenticrc.ToolInstall{
+			URL:            "https://example.test/install.sh",
+			Checksum:       strings.Repeat("a", 64),
+			VersionCommand: name + " --version",
+		},
 	}
 }
 
@@ -25,7 +27,7 @@ func TestCustomToolHash(t *testing.T) {
 	// Arrange
 	tool := testTool("testtool")
 	changed := testTool("testtool")
-	changed.VersionCommand = "testtool -v"
+	changed.Install.VersionCommand = "testtool -v"
 
 	// Act
 	hash := CustomToolHash(tool)
@@ -44,7 +46,7 @@ func TestSaveCustomTool(t *testing.T) {
 		home := t.TempDir()
 		require.NoError(t, SaveCustomTool(home, testTool("testtool")))
 		changed := testTool("testtool")
-		changed.VersionCommand = "testtool -v"
+		changed.Install.VersionCommand = "testtool -v"
 
 		// Act
 		err := SaveCustomTool(home, changed)
@@ -115,8 +117,8 @@ func TestLoadCustomTools(t *testing.T) {
 		{
 			name:    "invalid definition",
 			file:    "bad.json",
-			content: `{"name":"bad","install_url":"https://example.test/i.sh","version_command":"bad"}`,
-			wantErr: `<dir>/bad.json: tool "bad": install_checksum must be the script's SHA-256 in lowercase hex`,
+			content: `{"name":"bad","install":{"url":"https://example.test/i.sh","version_command":"bad"}}`,
+			wantErr: `<dir>/bad.json: tool "bad": install.checksum must be the script's SHA-256 in lowercase hex`,
 		},
 	} {
 		t.Run(tc.name+" is skipped and named", func(t *testing.T) {
@@ -139,7 +141,7 @@ func TestLoadCustomTools(t *testing.T) {
 
 func TestCustomToolChanged(t *testing.T) {
 	changed := testTool("testtool")
-	changed.VersionCommand = "testtool -v"
+	changed.Install.VersionCommand = "testtool -v"
 
 	for _, tc := range []struct {
 		name   string

@@ -68,12 +68,19 @@ A project can define a tool agentic doesn't ship, in its own file `.agentic/tool
 
    ```toml
    #:schema https://raw.githubusercontent.com/dylanvgils/agentic-cli/main/schemas/agentic-tool.schema.json
-   install_url = "https://example.test/install.sh"
-   install_checksum = "<sha256 from step 1>"
+
+   [install]
+   url = "https://example.test/install.sh"
+   checksum = "<sha256 from step 1>"
    version_command = "mytool --version"
+
+   [run]
    allowed_hosts = ["api.example.test"]
-   state = [{ name = "config", path = "$CONTAINER_HOME/.mytool" }]
    instructions = "$CONTAINER_HOME/.mytool/AGENTS.md"
+
+   [[run.state]]
+   name = "data"
+   path = "$CONTAINER_HOME/.mytool"
    ```
 
 3. Build and run it:
@@ -83,32 +90,44 @@ A project can define a tool agentic doesn't ship, in its own file `.agentic/tool
    agentic run mytool
    ```
 
-The tools need your [approval](config.md#setting-approval), like other settings that reach past the container. The tool gets the [mounts every tool gets](volume-mounts.md#all-tools) plus its `state` dirs, mounted from `$AGENTIC_HOME/tools/<name>/<state name>`.
+The tools need your [approval](config.md#setting-approval), like other settings that reach past the container. The tool gets the [mounts every tool gets](volume-mounts.md#all-tools) plus its `run.state` dirs, mounted from `$AGENTIC_HOME/tools/<name>/<state name>`.
 
 agentic remembers each tool it builds, so `agentic ps`, `update` and `clean` know it from any directory. When the tool's file changes, `agentic run` warns until you build the tool again. Removing its last image with `agentic clean` forgets it.
 
 ### Tool file keys
 
-| Key                  | Type           | Description                                                                                       | Default |
-| -------------------- | -------------- | ------------------------------------------------------------------------------------------------- | ------- |
-| `install_url`        | string         | The vendor's `https://` install script, without query string                                      | -       |
-| `install_checksum`   | string         | The script's SHA-256 in lowercase hex                                                             | -       |
-| `install_args`       | list           | Arguments passed to the script                                                                    | -       |
-| `install_after`      | list           | Shell commands run after the script                                                               | -       |
-| `install_as_user`    | bool           | Run the script as the tool user instead of root                                                   | `false` |
-| `version_command`    | string         | Prints the installed version; also checks the install worked                                      | -       |
-| `bases`              | list           | Runtime layers the tool needs (`node`, `java`, `dotnet`, `go`, `docker`)                          | -       |
-| `apt_packages`       | list           | Debian packages the tool needs                                                                    | -       |
-| `home_dirs`          | list           | Dirs created in the tool user's home                                                              | -       |
-| `env`                | table          | Environment variables set in the image                                                            | -       |
-| `allowed_hosts`      | list           | Hosts the tool always needs, added to the [egress allowlist](egress-proxy.md)                    | -       |
-| `credential_presets` | list           | [Credential presets](credential-injection.md) the tool uses                                       | -       |
-| `state`              | list of tables | Container dirs kept across runs, each with the keys below                                         | -       |
-| `instructions`       | string         | The tool's global instructions file, inside one of the `state` paths, for [environment instructions](environment-instructions.md) | -       |
+`[install]` is how the tool gets into its image:
 
-Each `state` entry:
+| Key               | Type   | Description                                                  | Default |
+| ----------------- | ------ | ------------------------------------------------------------ | ------- |
+| `url`             | string | The vendor's `https://` install script, without query string | -       |
+| `checksum`        | string | The script's SHA-256 in lowercase hex                        | -       |
+| `args`            | list   | Arguments passed to the script                               | -       |
+| `after`           | list   | Shell commands run after the script                          | -       |
+| `as_user`         | bool   | Run the script as the tool user instead of root              | `false` |
+| `version_command` | string | Prints the installed version; also checks the install worked | -       |
 
-| Key    | Type   | Description                                                                          |
-| ------ | ------ | ------------------------------------------------------------------------------------ |
-| `name` | string | The dir in `$AGENTIC_HOME/tools/<tool>`, must match `^[a-z0-9][a-z0-9_-]*$`          |
-| `path` | string | The container dir, under `$CONTAINER_HOME/`                                          |
+`[build]` is what else the image gets:
+
+| Key            | Type  | Description                                                              |
+| -------------- | ----- | ------------------------------------------------------------------------ |
+| `bases`        | list  | Runtime layers the tool needs (`node`, `java`, `dotnet`, `go`, `docker`) |
+| `apt_packages` | list  | Debian packages the tool needs                                           |
+| `home_dirs`    | list  | Dirs created in the tool user's home                                     |
+| `env`          | table | Environment variables set in the image                                   |
+
+`[run]` is what each run gets:
+
+| Key                  | Type           | Description                                                                    |
+| -------------------- | -------------- | ------------------------------------------------------------------------------ |
+| `allowed_hosts`      | list           | Hosts the tool always needs, added to the [egress allowlist](egress-proxy.md) |
+| `credential_presets` | list           | [Credential presets](credential-injection.md) the tool uses                    |
+| `instructions`       | string         | The tool's global instructions file, inside one of the `state` paths, for [environment instructions](environment-instructions.md) |
+| `state`              | list of tables | Container dirs kept across runs, as `[[run.state]]` with the keys below        |
+
+Each `[[run.state]]` entry:
+
+| Key    | Type   | Description                                                                 |
+| ------ | ------ | --------------------------------------------------------------------------- |
+| `name` | string | The dir in `$AGENTIC_HOME/tools/<tool>`, must match `^[a-z0-9][a-z0-9_-]*$` |
+| `path` | string | The container dir, under `$CONTAINER_HOME/`                                 |

@@ -42,8 +42,9 @@ func writeToolFile(t *testing.T, dir, name string) string {
 }
 
 // validToolFile is the content of a tool file that passes validation.
-const validToolFile = `install_url = "https://example.test/install.sh"
-install_checksum = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+const validToolFile = `[install]
+url = "https://example.test/install.sh"
+checksum = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 version_command = "testtool --version"
 `
 

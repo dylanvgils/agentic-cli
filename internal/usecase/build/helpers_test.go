@@ -38,9 +38,11 @@ func builtinRegistry() *tools.Registry {
 // projectTool returns a valid project tool definition named name.
 func projectTool(name string) agenticrc.Tool {
 	return agenticrc.Tool{
-		Name:            name,
-		InstallURL:      "https://example.test/install.sh",
-		InstallChecksum: strings.Repeat("a", 64),
-		VersionCommand:  name + " --version",
+		Name: name,
+		Install: agenticrc.ToolInstall{
+			URL:            "https://example.test/install.sh",
+			Checksum:       strings.Repeat("a", 64),
+			VersionCommand: name + " --version",
+		},
 	}
 }

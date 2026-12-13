@@ -23,7 +23,7 @@ func Test_loadToolFiles(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		assert.Equal(t, []string{"othertool", "testtool"}, toolNames(result))
-		assert.Equal(t, "testtool --version", result[1].VersionCommand)
+		assert.Equal(t, "testtool --version", result[1].Install.VersionCommand)
 	})
 
 	for _, tc := range []struct {
@@ -47,20 +47,20 @@ func Test_loadToolFiles(t *testing.T) {
 		{
 			name:    "name key",
 			file:    "testtool.toml",
-			content: validToolFile + "name = \"other\"\n",
+			content: "name = \"other\"\n" + validToolFile,
 			want:    "name is the file name: remove the name key",
 		},
 		{
 			name:    "unknown key",
 			file:    "testtool.toml",
-			content: validToolFile + "unknown = 1\n",
+			content: "unknown = 1\n" + validToolFile,
 			want:    "unknown keys: [unknown]",
 		},
 		{
 			name:    "invalid field",
 			file:    "testtool.toml",
-			content: "install_url = \"http://example.test\"\n",
-			want:    `tool "testtool": install_url "http://example.test" must be an https URL without query or special characters` + "\ninstall_checksum must be the script's SHA-256 in lowercase hex\nversion_command must not be empty",
+			content: "[install]\nurl = \"http://example.test\"\n",
+			want:    `tool "testtool": install.url "http://example.test" must be an https URL without query or special characters` + "\ninstall.checksum must be the script's SHA-256 in lowercase hex\ninstall.version_command must not be empty",
 		},
 	} {
 		t.Run(tc.name+" is refused", func(t *testing.T) {

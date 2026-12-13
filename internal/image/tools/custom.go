@@ -12,21 +12,22 @@ import (
 
 // FromConfig returns the Tool cfg defines; cfg must pass Validate.
 func FromConfig(cfg agenticrc.Tool) Tool {
+	run := cfg.Run
 	t := Tool{
 		Name:  cfg.Name,
 		Build: customBuild(cfg),
 		Runtime: Runtime{
-			StateDirs:         stateDirNames(cfg.State),
+			StateDirs:         stateDirNames(run.State),
 			Mounts:            customMounts(cfg),
 			EphemeralDirs:     []sandbox.EphemeralDir{TmpDir()},
-			AllowedHosts:      slices.Clone(cfg.AllowedHosts),
-			CredentialPresets: slices.Clone(cfg.CredentialPresets),
+			AllowedHosts:      slices.Clone(run.AllowedHosts),
+			CredentialPresets: slices.Clone(run.CredentialPresets),
 		},
 	}
 
 	if state, rel, ok := cfg.InstructionsState(); ok {
 		t.Runtime.InstructionsFile = path.Join(cfg.Name, state.Name, rel)
-		t.Runtime.InstructionsContainerPath = cfg.Instructions
+		t.Runtime.InstructionsContainerPath = run.Instructions
 	}
 	return t
 }
@@ -43,19 +44,21 @@ func (r *Registry) SetFromConfig(cfgs ...agenticrc.Tool) error {
 
 // customBuild returns what cfg's image needs.
 func customBuild(cfg agenticrc.Tool) Build {
+	install := cfg.Install
+	build := cfg.Build
 	return Build{
 		Install: Install{
-			URL:      cfg.InstallURL,
-			Checksum: cfg.InstallChecksum,
-			Args:     slices.Clone(cfg.InstallArgs),
-			AsUser:   cfg.InstallAsUser,
-			After:    slices.Clone(cfg.InstallAfter),
+			URL:      install.URL,
+			Checksum: install.Checksum,
+			Args:     slices.Clone(install.Args),
+			AsUser:   install.AsUser,
+			After:    slices.Clone(install.After),
 		},
-		AptPackages:    slices.Clone(cfg.AptPackages),
-		Extras:         slices.Clone(cfg.Bases),
-		Env:            sortedEnv(cfg.Env),
-		HomeDirs:       slices.Clone(cfg.HomeDirs),
-		VersionCommand: cfg.VersionCommand,
+		AptPackages:    slices.Clone(build.AptPackages),
+		Extras:         slices.Clone(build.Bases),
+		Env:            sortedEnv(build.Env),
+		HomeDirs:       slices.Clone(build.HomeDirs),
+		VersionCommand: install.VersionCommand,
 	}
 }
 
@@ -64,7 +67,7 @@ func customMounts(cfg agenticrc.Tool) []string {
 	mounts := []string{
 		sandbox.VolumeMount("$PWD", sandbox.WorkspaceContainerPath),
 	}
-	for _, state := range cfg.State {
+	for _, state := range cfg.Run.State {
 		mounts = append(mounts, StateMount(cfg.Name, state.Name, state.Path))
 	}
 	return mounts

@@ -11,29 +11,35 @@ import (
 
 func TestFromConfig(t *testing.T) {
 	cfg := agenticrc.Tool{
-		Name:            "testtool",
-		InstallURL:      "https://example.test/install.sh",
-		InstallChecksum: "test-checksum",
-		InstallArgs:     []string{"--quiet"},
-		InstallAfter:    []string{"rm -rf /root/.cache"},
-		InstallAsUser:   true,
-		VersionCommand:  "testtool --version",
-		Bases:           []string{"python"},
-		AptPackages:     []string{"ripgrep"},
-		HomeDirs:        []string{".testtool"},
-		Env: map[string]string{
-			"TESTTOOL_B": "2",
-			"TESTTOOL_A": "1",
+		Name: "testtool",
+		Install: agenticrc.ToolInstall{
+			URL:            "https://example.test/install.sh",
+			Checksum:       "test-checksum",
+			Args:           []string{"--quiet"},
+			After:          []string{"rm -rf /root/.cache"},
+			AsUser:         true,
+			VersionCommand: "testtool --version",
 		},
-		AllowedHosts:      []string{"example.test"},
-		CredentialPresets: []string{agenticrc.PresetAnthropic},
-		State: []agenticrc.ToolState{
-			{
-				Name: "config",
-				Path: "$CONTAINER_HOME/.testtool",
+		Build: agenticrc.ToolBuild{
+			Bases:       []string{"python"},
+			AptPackages: []string{"ripgrep"},
+			HomeDirs:    []string{".testtool"},
+			Env: map[string]string{
+				"TESTTOOL_B": "2",
+				"TESTTOOL_A": "1",
 			},
 		},
-		Instructions: "$CONTAINER_HOME/.testtool/rules/AGENTS.md",
+		Run: agenticrc.ToolRun{
+			AllowedHosts:      []string{"example.test"},
+			CredentialPresets: []string{agenticrc.PresetAnthropic},
+			State: []agenticrc.ToolState{
+				{
+					Name: "config",
+					Path: "$CONTAINER_HOME/.testtool",
+				},
+			},
+			Instructions: "$CONTAINER_HOME/.testtool/rules/AGENTS.md",
+		},
 	}
 
 	t.Run("maps every field", func(t *testing.T) {
@@ -79,7 +85,7 @@ func TestFromConfig(t *testing.T) {
 	t.Run("no instructions leaves them unset", func(t *testing.T) {
 		// Arrange
 		noInstructions := cfg
-		noInstructions.Instructions = ""
+		noInstructions.Run.Instructions = ""
 
 		// Act
 		tool := FromConfig(noInstructions)

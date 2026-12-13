@@ -334,13 +334,15 @@ func TestService_Resolve(t *testing.T) {
 
 func Test_Service_approvedTool(t *testing.T) {
 	defined := agenticrc.Tool{
-		Name:            "testtool",
-		InstallURL:      "https://example.test/install.sh",
-		InstallChecksum: strings.Repeat("a", 64),
-		VersionCommand:  "testtool --version",
+		Name: "testtool",
+		Install: agenticrc.ToolInstall{
+			URL:            "https://example.test/install.sh",
+			Checksum:       strings.Repeat("a", 64),
+			VersionCommand: "testtool --version",
+		},
 	}
 	changed := defined
-	changed.VersionCommand = "testtool -v"
+	changed.Install.VersionCommand = "testtool -v"
 	claude := toolConfig("claude")
 
 	for _, tc := range []struct {

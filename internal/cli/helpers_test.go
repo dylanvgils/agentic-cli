@@ -234,8 +234,9 @@ func writeProjectTool(t *testing.T, dir, name string) {
 	tools := filepath.Join(dir, ".agentic", "tools")
 	require.NoError(t, os.MkdirAll(tools, 0o755))
 	checksum := strings.Repeat("a", 64)
-	content := fmt.Sprintf(`install_url = "https://example.test/install.sh"
-install_checksum = %q
+	content := fmt.Sprintf(`[install]
+url = "https://example.test/install.sh"
+checksum = %q
 version_command = "%s --version"
 `, checksum, name)
 	require.NoError(t, os.WriteFile(filepath.Join(tools, name+".toml"), []byte(content), 0o644))
@@ -319,10 +320,12 @@ func storeCustomTool(t *testing.T, name string) {
 	home := t.TempDir()
 	stubToolHome(t, home)
 	cfg := agenticrc.Tool{
-		Name:            name,
-		InstallURL:      "https://example.test/install.sh",
-		InstallChecksum: strings.Repeat("a", 64),
-		VersionCommand:  name + " --version",
+		Name: name,
+		Install: agenticrc.ToolInstall{
+			URL:            "https://example.test/install.sh",
+			Checksum:       strings.Repeat("a", 64),
+			VersionCommand: name + " --version",
+		},
 	}
 	require.NoError(t, agentichome.SaveCustomTool(home, cfg))
 }
