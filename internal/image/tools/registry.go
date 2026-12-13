@@ -3,6 +3,7 @@ package tools
 import (
 	"fmt"
 	"maps"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -23,6 +24,19 @@ func NewRegistry(tools ...Tool) *Registry {
 		byName[t.Name] = t
 	}
 	return &Registry{tools: byName}
+}
+
+// Add adds t; adding an equal tool again is a no-op, another tool under a taken name an error.
+func (r *Registry) Add(t Tool) error {
+	existing, taken := r.tools[t.Name]
+	if !taken {
+		r.tools[t.Name] = t.clone()
+		return nil
+	}
+	if reflect.DeepEqual(existing, t) {
+		return nil
+	}
+	return fmt.Errorf("tool %q is already defined", t.Name)
 }
 
 // Get returns a copy of the tool named name.

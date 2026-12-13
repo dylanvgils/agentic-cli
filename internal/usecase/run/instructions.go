@@ -36,8 +36,11 @@ type instructionsFacts struct {
 }
 
 // prepareInstructions writes content into run id's instructions snapshot and returns its mount spec, or strips any stale
-// managed block in place and returns "" when content is empty.
+// managed block in place and returns "" when content is empty; a tool without an instructions file gets "".
 func (s *Service) prepareInstructions(c runConfig, id sandbox.RunID, content string) (string, error) {
+	if !c.Tool.Runtime.HasInstructions() {
+		return "", nil
+	}
 	if content == "" {
 		return "", writeToolInstructions(c.Tool.Runtime, c.Homes.Tool, "")
 	}
@@ -53,7 +56,7 @@ func (s *Service) prepareInstructions(c runConfig, id sandbox.RunID, content str
 
 // buildInstructions assembles the environment-instructions Markdown for the tool's global instructions file, or "" when disabled via [run.instructions].
 func (s *Service) buildInstructions(c runConfig) string {
-	if !precedence.InstructionsEnabled(c.RC) {
+	if !c.Tool.Runtime.HasInstructions() || !precedence.InstructionsEnabled(c.RC) {
 		return ""
 	}
 
@@ -382,11 +385,11 @@ func writeCustomSection(b *strings.Builder, custom string) {
 	b.WriteString("\n")
 }
 
-// saveSnapshot saves run's instructions snapshot back to its tool's instructions file; without one, or for an unknown
-// tool, there is nothing to do.
+// saveSnapshot saves run's instructions snapshot back to its tool's instructions file; without a snapshot or
+// instructions file, or for an unknown tool, there is nothing to do.
 func (s *Service) saveSnapshot(run sandbox.RunRef) error {
 	toolConfig, ok := s.tools.Get(run.Tool)
-	if !ok {
+	if !ok || !toolConfig.Runtime.HasInstructions() {
 		return nil
 	}
 

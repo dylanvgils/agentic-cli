@@ -74,7 +74,7 @@ type Runtime struct {
 	CredentialPresets []string
 	// WebSearchTool names the tool's built-in web search when it runs on the model provider's side, past the allowlist; empty if none.
 	WebSearchTool string
-	// InstructionsFile is the tool's global instructions file, slash-separated and relative to the tools dir.
+	// InstructionsFile is the tool's global instructions file, slash-separated and relative to the tools dir; empty if none.
 	InstructionsFile string
 	// InstructionsContainerPath is the container-side mount target for a per-run instructions snapshot.
 	InstructionsContainerPath string
@@ -115,6 +115,11 @@ func (in Install) clone() Install {
 	in.BuildArgs = slices.Clone(in.BuildArgs)
 	in.After = slices.Clone(in.After)
 	return in
+}
+
+// HasInstructions reports whether the tool has a global instructions file.
+func (r Runtime) HasInstructions() bool {
+	return r.InstructionsFile != ""
 }
 
 // InstructionsHostPath returns the persistent host-side path to the tool's global instructions file.

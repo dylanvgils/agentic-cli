@@ -32,6 +32,19 @@ func Test_Service_buildInstructions(t *testing.T) {
 		assert.Empty(t, content)
 	})
 
+	t.Run("tool without an instructions file returns empty string", func(t *testing.T) {
+		// Arrange
+		c := newTestRunConfig(t)
+		c.Tool.Runtime.InstructionsFile = ""
+		svc := newTestService(&dockertest.Fake{}, nil)
+
+		// Act
+		content := svc.buildInstructions(c)
+
+		// Assert
+		assert.Empty(t, content)
+	})
+
 	built := &dockertest.Fake{
 		InspectImageFn: func(string) (*docker.ImageInfo, error) {
 			return &docker.ImageInfo{
@@ -220,6 +233,23 @@ func Test_Service_prepareInstructions(t *testing.T) {
 		assert.Empty(t, string(got))
 	})
 
+	t.Run("tool without an instructions file mounts nothing", func(t *testing.T) {
+		// Arrange
+		stubRunTempDir(t)
+		c := newTestRunConfig(t)
+		c.Tool.Runtime.InstructionsFile = ""
+		svc := newTestService(&dockertest.Fake{}, nil)
+
+		// Act
+		mountSpec, err := svc.prepareInstructions(c, testRunID, "generated block")
+
+		// Assert
+		require.NoError(t, err)
+		assert.Empty(t, mountSpec)
+		snapshot := filepath.Join(sandbox.RunTempDir(testRunID), "instructions.md")
+		assert.NoFileExists(t, snapshot)
+	})
+
 	t.Run("enabled mounts the run's snapshot over the tool's instructions path", func(t *testing.T) {
 		// Arrange
 		stubRunTempDir(t)
@@ -294,6 +324,20 @@ func Test_saveSnapshot(t *testing.T) {
 			require.NoError(t, err)
 		})
 	}
+}
+
+func Test_saveSnapshot_noInstructionsFile(t *testing.T) {
+	// Arrange
+	stubRunTempDir(t)
+	run := sandbox.RunRef{ID: testRunID, Tool: "testtool", ToolHome: t.TempDir()}
+	svc := newTestService(&dockertest.Fake{}, nil)
+	svc.tools = tools.NewRegistry(tools.Tool{Name: "testtool"})
+
+	// Act
+	err := svc.saveSnapshot(run)
+
+	// Assert
+	require.NoError(t, err)
 }
 
 func TestPreviewInstructions(t *testing.T) {

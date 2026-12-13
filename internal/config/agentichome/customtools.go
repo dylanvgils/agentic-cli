@@ -1,0 +1,101 @@
+package agentichome
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
+)
+
+// CustomToolsDirName is the subdirectory under $AGENTIC_HOME holding the tools agentic built from config, by name.
+const CustomToolsDirName = "custom-tools"
+
+// customToolExt ends every stored tool's file name.
+const customToolExt = ".json"
+
+// CustomToolHash returns the content hash of t, so a changed definition can be told apart.
+func CustomToolHash(t agenticrc.Tool) string {
+	// A Tool is plain data and always marshals
+	data, _ := json.Marshal(t)
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
+}
+
+// SaveCustomTool stores t under toolHome by name, replacing an earlier definition, so later commands know it anywhere.
+func SaveCustomTool(toolHome string, t agenticrc.Tool) error {
+	if err := t.Validate(); err != nil {
+		return err
+	}
+	path := customToolPath(toolHome, t.Name)
+	return hostfs.Data.SaveJSON(path, t)
+}
+
+// LoadCustomTools returns the stored tools sorted by name; an unreadable or invalid file is skipped and named in the
+// returned error.
+func LoadCustomTools(toolHome string) ([]agenticrc.Tool, error) {
+	dir := filepath.Join(toolHome, CustomToolsDirName)
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	var loaded []agenticrc.Tool
+	var errs []error
+	for _, entry := range entries {
+		name, isTool := strings.CutSuffix(entry.Name(), customToolExt)
+		if !isTool || entry.IsDir() {
+			continue
+		}
+		t, err := loadCustomTool(toolHome, name)
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		loaded = append(loaded, t)
+	}
+	return loaded, errors.Join(errs...)
+}
+
+// RemoveCustomTool deletes name's stored tool; a missing file or invalid name is a no-op.
+func RemoveCustomTool(toolHome, name string) error {
+	if agenticrc.CheckToolName(name) != nil {
+		return nil
+	}
+
+	path := customToolPath(toolHome, name)
+	err := os.Remove(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	return err
+}
+
+// loadCustomTool reads and validates name's stored tool; errors name its file.
+func loadCustomTool(toolHome, name string) (agenticrc.Tool, error) {
+	path := customToolPath(toolHome, name)
+	t, err := hostfs.LoadJSON[agenticrc.Tool](path)
+	if err != nil {
+		return agenticrc.Tool{}, err
+	}
+	if t.Name != name {
+		return agenticrc.Tool{}, fmt.Errorf("%s: defines tool %q, not %q", path, t.Name, name)
+	}
+	if err := t.Validate(); err != nil {
+		return agenticrc.Tool{}, fmt.Errorf("%s: %w", path, err)
+	}
+	return t, nil
+}
+
+func customToolPath(toolHome, name string) string {
+	return filepath.Join(toolHome, CustomToolsDirName, name+customToolExt)
+}

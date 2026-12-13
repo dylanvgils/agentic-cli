@@ -20,6 +20,52 @@ func TestRegistry_Names(t *testing.T) {
 	assert.Equal(t, []string{"claude", "copilot", "opencode"}, names)
 }
 
+func TestRegistry_Add(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		tool      Tool
+		wantErr   string
+		wantNames []string
+	}{
+		{
+			name:      "adds a new tool",
+			tool:      Tool{Name: "testtool"},
+			wantNames: []string{"claude", "copilot", "opencode", "testtool"},
+		},
+		{
+			name:      "an equal tool again is a no-op",
+			tool:      Tool{Name: "claude"},
+			wantNames: []string{"claude", "copilot", "opencode"},
+		},
+		{
+			name: "another tool under a taken name is refused",
+			tool: Tool{
+				Name:  "claude",
+				Build: Build{VersionCommand: "claude --version"},
+			},
+			wantErr:   `tool "claude" is already defined`,
+			wantNames: []string{"claude", "copilot", "opencode"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			registry := testRegistry()
+
+			// Act
+			err := registry.Add(tc.tool)
+
+			// Assert
+			if tc.wantErr != "" {
+				require.EqualError(t, err, tc.wantErr)
+			} else {
+				require.NoError(t, err)
+			}
+			names := registry.Names()
+			assert.Equal(t, tc.wantNames, names)
+		})
+	}
+}
+
 func TestRegistry_Get(t *testing.T) {
 	// Arrange
 	registry := testRegistry()

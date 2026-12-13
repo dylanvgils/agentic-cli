@@ -30,6 +30,12 @@ type Plan struct {
 	SharedResources bool
 }
 
+// storedRefs are what agentic's images record of the store under home: custom installs hashes and tool names.
+type storedRefs struct {
+	customInstalls map[string]bool
+	tools          map[string]bool
+}
+
 // Scope describes which tool images Resolve should target.
 type Scope struct {
 	// Tool is the tool to resolve in Namespace, or the one tool an All resolve narrows to (empty means every tool).
@@ -101,13 +107,13 @@ func (s *Service) Prune(logs bool, confirmCache func() bool) error {
 	return stepReclaimed("build cache", s.docker.PruneBuildCache)
 }
 
-// removeTargets removes each target's image, then the custom installs no image uses anymore.
+// removeTargets removes each target's image, then the stored custom installs and tools no image uses anymore.
 func (s *Service) removeTargets(targets []Target) error {
 	inUse, err := s.imagesInUse()
 	if err != nil {
 		return err
 	}
-	before, beforeErr := s.customInstallsHashes()
+	before, beforeErr := s.storedRefs()
 
 	for _, t := range targets {
 		if stepImage(t.Label, inUse[t.Image]) {
@@ -122,7 +128,7 @@ func (s *Service) removeTargets(targets []Target) error {
 	}
 
 	if beforeErr == nil {
-		s.pruneCustomInstalls(before)
+		s.pruneStore(before)
 	}
 	return nil
 }
@@ -215,33 +221,43 @@ func (s *Service) imagesInUse() (map[string]bool, error) {
 	return inUse, nil
 }
 
-// customInstallsHashes returns the custom installs hashes recorded on agentic's images.
-func (s *Service) customInstallsHashes() (map[string]bool, error) {
+// storedRefs returns the custom installs hashes and tool names recorded on agentic's images.
+func (s *Service) storedRefs() (storedRefs, error) {
 	images, err := s.docker.ListAllImages()
 	if err != nil {
-		return nil, err
+		return storedRefs{}, err
 	}
 
-	hashes := make(map[string]bool)
+	refs := storedRefs{
+		customInstalls: make(map[string]bool),
+		tools:          make(map[string]bool),
+	}
 	for _, info := range images {
 		if info.CustomInstallsHash != "" {
-			hashes[info.CustomInstallsHash] = true
+			refs.customInstalls[info.CustomInstallsHash] = true
 		}
+		refs.tools[info.Tool] = true
 	}
-	return hashes, nil
+	return refs, nil
 }
 
-// pruneCustomInstalls deletes the stored custom installs of hashes in before that no image records anymore. Best-effort:
-// only hashes seen in this Docker context are touched, so other contexts' images keep theirs.
-func (s *Service) pruneCustomInstalls(before map[string]bool) {
-	after, err := s.customInstallsHashes()
+// pruneStore deletes the stored custom installs and custom tools in before that no image records anymore; a built-in
+// tool has nothing stored. Best-effort: only refs seen in this Docker context are touched, so other contexts' images
+// keep theirs.
+func (s *Service) pruneStore(before storedRefs) {
+	after, err := s.storedRefs()
 	if err != nil {
 		return
 	}
 
-	for hash := range before {
-		if !after[hash] {
+	for hash := range before.customInstalls {
+		if !after.customInstalls[hash] {
 			_ = agentichome.RemoveCustomInstalls(s.home, hash)
+		}
+	}
+	for tool := range before.tools {
+		if !after.tools[tool] {
+			_ = agentichome.RemoveCustomTool(s.home, tool)
 		}
 	}
 }

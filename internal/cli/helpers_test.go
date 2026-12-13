@@ -290,6 +290,29 @@ func (f *fakeReleases) Update(version string) error {
 	return f.updateErr
 }
 
+// stubToolRegistry gives the test its own registry of the built-in tools, so added tools don't leak.
+func stubToolRegistry(t *testing.T) {
+	t.Helper()
+	orig := toolRegistry
+	toolRegistry = newToolRegistry()
+	t.Cleanup(func() { toolRegistry = orig })
+}
+
+// storeCustomTool stubs toolHome and toolRegistry and stores a valid custom tool named name, without instructions.
+func storeCustomTool(t *testing.T, name string) {
+	t.Helper()
+	stubToolRegistry(t)
+	home := t.TempDir()
+	stubToolHome(t, home)
+	cfg := agenticrc.Tool{
+		Name:            name,
+		InstallURL:      "https://example.test/install.sh",
+		InstallChecksum: strings.Repeat("a", 64),
+		VersionCommand:  name + " --version",
+	}
+	require.NoError(t, agentichome.SaveCustomTool(home, cfg))
+}
+
 // stubToolHome points toolHome at dir.
 func stubToolHome(t *testing.T, dir string) {
 	t.Helper()
