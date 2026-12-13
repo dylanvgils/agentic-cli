@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
-	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -24,7 +23,7 @@ func TestBuildAquaImage(t *testing.T) {
 		})
 
 		// Act
-		err := client.BuildAquaImage(toolimage.BuildOptions{})
+		err := client.BuildAquaImage(sidecars.BuildOptions{})
 
 		// Assert
 		require.NoError(t, err)
@@ -37,7 +36,7 @@ func TestBuildAquaImage(t *testing.T) {
 		stubDockerRunFixed(t, client, "", errors.New("boom"))
 
 		// Act
-		err := client.BuildAquaImage(toolimage.BuildOptions{})
+		err := client.BuildAquaImage(sidecars.BuildOptions{})
 
 		// Assert
 		require.EqualError(t, err, "aqua image (downloads aqua from GitHub; check that it is reachable): boom")

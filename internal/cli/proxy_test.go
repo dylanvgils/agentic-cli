@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
-	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/spf13/cobra"
@@ -33,8 +32,8 @@ func Test_runProxyBuildOrUpdate(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			logBuf := iostreamstest.StubErr(t)
-			var capturedOpts toolimage.BuildOptions
-			stubDocker(t, &dockertest.Fake{BuildProxyImageFn: func(_, _, _ string, opts toolimage.BuildOptions) error {
+			var capturedOpts sidecars.BuildOptions
+			stubDocker(t, &dockertest.Fake{BuildProxyImageFn: func(_, _, _ string, opts sidecars.BuildOptions) error {
 				capturedOpts = opts
 				return nil
 			}})
@@ -55,7 +54,7 @@ func Test_runProxyBuildOrUpdate(t *testing.T) {
 	t.Run("dry run prints dockerfile and skips build", func(t *testing.T) {
 		// Arrange
 		var built bool
-		stubDocker(t, &dockertest.Fake{BuildProxyImageFn: func(_, _, _ string, _ toolimage.BuildOptions) error {
+		stubDocker(t, &dockertest.Fake{BuildProxyImageFn: func(_, _, _ string, _ sidecars.BuildOptions) error {
 			built = true
 			return nil
 		}})

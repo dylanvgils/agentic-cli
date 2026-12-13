@@ -47,7 +47,7 @@ func (c *Client) BuildTool(tool, image string, opts toolimage.BuildOptions) erro
 
 // BuildProxyImage generates the egress proxy Dockerfile and builds it: a released version
 // installs the published module, a dev version compiles sourceDir (the agentic module root).
-func (c *Client) BuildProxyImage(image, version, sourceDir string, opts toolimage.BuildOptions) (retErr error) {
+func (c *Client) BuildProxyImage(image, version, sourceDir string, opts sidecars.BuildOptions) (retErr error) {
 	content := sidecars.GenerateProxyDockerfile(version, opts.Registry)
 
 	tmpDir, err := writeTempDockerfile(content)
@@ -77,7 +77,7 @@ func (c *Client) BuildProxyImage(image, version, sourceDir string, opts toolimag
 }
 
 // BuildDindImage builds the Docker sidecar image, always pulling the upstream base for security patches.
-func (c *Client) BuildDindImage(image string, opts toolimage.BuildOptions) (retErr error) {
+func (c *Client) BuildDindImage(image string, opts sidecars.BuildOptions) (retErr error) {
 	content := sidecars.GenerateDindDockerfile(opts.Registry)
 	tmpDir, err := writeTempDockerfile(content)
 	if err != nil {
@@ -130,7 +130,7 @@ func dockerdImageBuildArgs(tmpDir, image string, parent *ImageInfo) []string {
 }
 
 // globalImageBuildArgs returns the build args for a global (non-namespaced) image.
-func globalImageBuildArgs(dockerfilePath, image, toolLabel, context string, opts toolimage.BuildOptions) []string {
+func globalImageBuildArgs(dockerfilePath, image, toolLabel, context string, opts sidecars.BuildOptions) []string {
 	args := []string{
 		"build",
 		label(sandbox.LabelProject, sandbox.LabelProjectVal),

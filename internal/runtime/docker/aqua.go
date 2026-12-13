@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
-	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/cleanup"
 	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
 	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
@@ -15,7 +14,7 @@ import (
 )
 
 // BuildAquaImage builds the aqua helper image, with its log only in the error.
-func (c *Client) BuildAquaImage(opts toolimage.BuildOptions) (retErr error) {
+func (c *Client) BuildAquaImage(opts sidecars.BuildOptions) (retErr error) {
 	content := sidecars.GenerateAquaDockerfile(opts.Registry)
 	tmpDir, err := writeTempDockerfile(content)
 	if err != nil {
