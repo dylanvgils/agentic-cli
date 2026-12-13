@@ -95,6 +95,12 @@ func (p ttyPrompter) ConfirmCachePrune() bool {
 	)
 }
 
+// ConfirmDataRemove asks before removing toolNames' data; without a terminal it removes nothing.
+func (p ttyPrompter) ConfirmDataRemove(toolNames []string) bool {
+	question := fmt.Sprintf("remove the data of %s, including logins and sessions?", strings.Join(toolNames, ", "))
+	return p.ask(question, "removed nothing - run with --force to remove the data")
+}
+
 // ConfirmSecretReplace asks before replacing secret name; without a terminal it refuses.
 func (p ttyPrompter) ConfirmSecretReplace(name string) bool {
 	question := fmt.Sprintf("secret %s exists - replace it?", name)

@@ -36,7 +36,7 @@ func TestService_Resolve(t *testing.T) {
 		}
 
 		// Act
-		plan, err := New(t.TempDir(), d, builtinRegistry()).Resolve(Scope{All: true, Tool: "claude"})
+		plan, err := New(t.TempDir(), d, builtinRegistry(), fakeRuns{}).Resolve(Scope{All: true, Tool: "claude"})
 
 		// Assert
 		require.NoError(t, err)
@@ -47,7 +47,7 @@ func TestService_Resolve(t *testing.T) {
 
 	t.Run("bare all scope also removes the shared resources", func(t *testing.T) {
 		// Act
-		plan, err := New(t.TempDir(), &dockertest.Fake{}, builtinRegistry()).Resolve(Scope{All: true})
+		plan, err := New(t.TempDir(), &dockertest.Fake{}, builtinRegistry(), fakeRuns{}).Resolve(Scope{All: true})
 
 		// Assert
 		require.NoError(t, err)
@@ -56,7 +56,7 @@ func TestService_Resolve(t *testing.T) {
 
 	t.Run("single tool resolves to its image in the namespace", func(t *testing.T) {
 		// Act
-		plan, err := New(t.TempDir(), &dockertest.Fake{}, builtinRegistry()).Resolve(Scope{Tool: "claude", Namespace: "agentic"})
+		plan, err := New(t.TempDir(), &dockertest.Fake{}, builtinRegistry(), fakeRuns{}).Resolve(Scope{Tool: "claude", Namespace: "agentic"})
 
 		// Assert
 		require.NoError(t, err)
@@ -65,7 +65,7 @@ func TestService_Resolve(t *testing.T) {
 
 	t.Run("unknown tool returns error", func(t *testing.T) {
 		// Act
-		_, err := New(t.TempDir(), &dockertest.Fake{}, builtinRegistry()).Resolve(Scope{Tool: "nonexistent", Namespace: "agentic"})
+		_, err := New(t.TempDir(), &dockertest.Fake{}, builtinRegistry(), fakeRuns{}).Resolve(Scope{Tool: "nonexistent", Namespace: "agentic"})
 
 		// Assert
 		require.Error(t, err)
@@ -86,7 +86,7 @@ func Test_resolveAll(t *testing.T) {
 		}
 
 		// Act
-		targets, err := New(t.TempDir(), d, builtinRegistry()).resolveAll("")
+		targets, err := New(t.TempDir(), d, builtinRegistry(), fakeRuns{}).resolveAll("")
 
 		// Assert
 		require.NoError(t, err)
@@ -102,7 +102,7 @@ func Test_resolveAll(t *testing.T) {
 		}
 
 		// Act
-		_, err := New(t.TempDir(), d, builtinRegistry()).resolveAll("")
+		_, err := New(t.TempDir(), d, builtinRegistry(), fakeRuns{}).resolveAll("")
 
 		// Assert
 		assert.ErrorContains(t, err, "docker error")
@@ -134,7 +134,7 @@ func TestService_Apply(t *testing.T) {
 
 			// Act
 			var err error
-			iostreamstest.CaptureErr(t, func() { err = New(t.TempDir(), d, builtinRegistry()).Apply(withShared) })
+			iostreamstest.CaptureErr(t, func() { err = New(t.TempDir(), d, builtinRegistry(), fakeRuns{}).Apply(withShared) })
 
 			// Assert
 			require.NoError(t, err)
@@ -149,7 +149,7 @@ func TestService_Apply(t *testing.T) {
 
 		// Act
 		var err error
-		out := iostreamstest.CaptureErr(t, func() { err = New(t.TempDir(), d, builtinRegistry()).Apply(plan) })
+		out := iostreamstest.CaptureErr(t, func() { err = New(t.TempDir(), d, builtinRegistry(), fakeRuns{}).Apply(plan) })
 
 		// Assert
 		require.NoError(t, err)
@@ -174,7 +174,7 @@ func TestService_Apply(t *testing.T) {
 		}
 
 		// Act
-		err := New(t.TempDir(), d, builtinRegistry(), m).Apply(plan)
+		err := New(t.TempDir(), d, builtinRegistry(), fakeRuns{}, m).Apply(plan)
 
 		// Assert
 		require.NoError(t, err)
@@ -215,7 +215,7 @@ func TestService_Apply(t *testing.T) {
 
 		// Act
 		iostreamstest.CaptureErr(t, func() {
-			err := New(home, d, builtinRegistry()).Apply(plan)
+			err := New(home, d, builtinRegistry(), fakeRuns{}).Apply(plan)
 			require.NoError(t, err)
 		})
 
@@ -258,7 +258,7 @@ func TestService_Apply(t *testing.T) {
 			},
 		}
 		testtoolPlan := Plan{Targets: []Target{{Label: "agentic/testtool", Image: "agentic-testtool"}}}
-		svc := New(home, d, builtinRegistry())
+		svc := New(home, d, builtinRegistry(), fakeRuns{})
 
 		// Act
 		iostreamstest.CaptureErr(t, func() {
@@ -286,7 +286,7 @@ func TestService_Apply(t *testing.T) {
 
 		// Act
 		iostreamstest.CaptureErr(t, func() {
-			err := New(home, d, builtinRegistry()).Apply(plan)
+			err := New(home, d, builtinRegistry(), fakeRuns{}).Apply(plan)
 			require.NoError(t, err)
 		})
 
@@ -308,7 +308,7 @@ func TestService_Apply(t *testing.T) {
 
 		// Act
 		iostreamstest.CaptureErr(t, func() {
-			err := New(t.TempDir(), d, builtinRegistry(), m).Apply(plan)
+			err := New(t.TempDir(), d, builtinRegistry(), fakeRuns{}, m).Apply(plan)
 			require.NoError(t, err)
 		})
 
@@ -328,7 +328,7 @@ func TestService_Apply(t *testing.T) {
 		}
 
 		// Act
-		err := New(t.TempDir(), d, builtinRegistry()).Apply(plan)
+		err := New(t.TempDir(), d, builtinRegistry(), fakeRuns{}).Apply(plan)
 
 		// Assert
 		assert.ErrorContains(t, err, "docker error")
@@ -345,7 +345,7 @@ func TestService_Apply(t *testing.T) {
 		}
 
 		// Act
-		err := New(t.TempDir(), d, builtinRegistry()).Apply(plan)
+		err := New(t.TempDir(), d, builtinRegistry(), fakeRuns{}).Apply(plan)
 
 		// Assert
 		require.Error(t, err)
@@ -387,7 +387,7 @@ func Test_Service_removeSharedResources(t *testing.T) {
 		}
 
 		// Act
-		err := New("/agentic-home", d, builtinRegistry()).removeSharedResources()
+		err := New("/agentic-home", d, builtinRegistry(), fakeRuns{}).removeSharedResources()
 
 		// Assert
 		require.NoError(t, err)
@@ -421,7 +421,7 @@ func Test_Service_removeSharedResources(t *testing.T) {
 		t.Run(tc.name+" error propagates", func(t *testing.T) {
 			// Act
 			var err error
-			iostreamstest.CaptureErr(t, func() { err = New("/agentic-home", tc.d, builtinRegistry()).removeSharedResources() })
+			iostreamstest.CaptureErr(t, func() { err = New("/agentic-home", tc.d, builtinRegistry(), fakeRuns{}).removeSharedResources() })
 
 			// Assert
 			assert.ErrorIs(t, err, errFake)
@@ -455,7 +455,7 @@ func TestService_Prune(t *testing.T) {
 
 		// Act
 		out := iostreamstest.CaptureErr(t, func() {
-			err := New("/agentic-home", d, builtinRegistry()).Prune(false, func() bool { return true })
+			err := New("/agentic-home", d, builtinRegistry(), fakeRuns{}).Prune(false, func() bool { return true })
 			require.NoError(t, err)
 		})
 
@@ -476,7 +476,7 @@ func TestService_Prune(t *testing.T) {
 
 		// Act
 		out := iostreamstest.CaptureErr(t, func() {
-			err := New("/agentic-home", d, builtinRegistry()).Prune(false, func() bool { return false })
+			err := New("/agentic-home", d, builtinRegistry(), fakeRuns{}).Prune(false, func() bool { return false })
 			require.NoError(t, err)
 		})
 
@@ -493,7 +493,7 @@ func TestService_Prune(t *testing.T) {
 
 		// Act
 		out := iostreamstest.CaptureErr(t, func() {
-			err := New(home, &dockertest.Fake{}, builtinRegistry()).Prune(true, func() bool { return false })
+			err := New(home, &dockertest.Fake{}, builtinRegistry(), fakeRuns{}).Prune(true, func() bool { return false })
 			require.NoError(t, err)
 		})
 
@@ -516,7 +516,7 @@ func TestService_Prune(t *testing.T) {
 		// Act
 		var err error
 		iostreamstest.CaptureErr(t, func() {
-			err = New("/agentic-home", d, builtinRegistry()).Prune(false, func() bool { return true })
+			err = New("/agentic-home", d, builtinRegistry(), fakeRuns{}).Prune(false, func() bool { return true })
 		})
 
 		// Assert
@@ -538,7 +538,7 @@ func Test_cleanGlobalImages(t *testing.T) {
 
 		// Act
 		var err error
-		iostreamstest.CaptureErr(t, func() { err = New("/agentic-home", d, builtinRegistry()).cleanGlobalImages() })
+		iostreamstest.CaptureErr(t, func() { err = New("/agentic-home", d, builtinRegistry(), fakeRuns{}).cleanGlobalImages() })
 
 		// Assert
 		require.NoError(t, err)
@@ -552,14 +552,14 @@ func Test_cleanGlobalImages(t *testing.T) {
 		}
 
 		// Act
-		err := New("/agentic-home", d, builtinRegistry()).cleanGlobalImages()
+		err := New("/agentic-home", d, builtinRegistry(), fakeRuns{}).cleanGlobalImages()
 
 		// Assert
 		assert.ErrorContains(t, err, "docker error")
 	})
 }
 
-func Test_stepImage(t *testing.T) {
+func Test_stepKept(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		inUse bool
@@ -571,7 +571,7 @@ func Test_stepImage(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
 			var kept bool
-			out := iostreamstest.CaptureErr(t, func() { kept = stepImage("agentic-claude", tc.inUse) })
+			out := iostreamstest.CaptureErr(t, func() { kept = stepKept("agentic-claude", tc.inUse) })
 
 			// Assert
 			assert.Equal(t, tc.inUse, kept)

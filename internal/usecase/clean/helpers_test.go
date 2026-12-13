@@ -30,3 +30,10 @@ func builtinRegistry() *tools.Registry {
 	builtinTools := builtin.Tools()
 	return tools.NewRegistry(builtinTools...)
 }
+
+// fakeRuns implements RunningTools with the tools it holds.
+type fakeRuns map[string]bool
+
+func (f fakeRuns) RunningTools() map[string]bool {
+	return f
+}

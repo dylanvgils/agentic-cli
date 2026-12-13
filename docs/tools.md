@@ -92,7 +92,7 @@ A project can define a tool agentic doesn't ship, in its own file `.agentic/tool
 
 The tools need your [approval](config.md#setting-approval), like other settings that reach past the container. The tool gets the [mounts every tool gets](volume-mounts.md#all-tools) plus its `run.state` dirs, mounted from `$AGENTIC_HOME/tools/<name>/<state name>`.
 
-agentic remembers each tool it builds, so `agentic ps`, `update` and `clean` know it from any directory. When the tool's file changes, `agentic run` warns until you build the tool again. Removing its last image with `agentic clean` forgets it.
+agentic remembers each tool it builds, so `agentic ps`, `update` and `clean` know it from any directory. When the tool's file changes, `agentic run` warns until you build the tool again. Removing its last image with `agentic clean` forgets it; `agentic clean <tool> --all --data` also removes its data, and works after you deleted the tool's file.
 
 ### Tool file keys
 

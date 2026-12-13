@@ -281,3 +281,34 @@ func Test_shownPorts(t *testing.T) {
 		})
 	}
 }
+
+func Test_Service_RunningTools(t *testing.T) {
+	// Arrange
+	d := &dockertest.Fake{ListRunningContainersFn: func() ([]*docker.ContainerInfo, error) {
+		return []*docker.ContainerInfo{
+			{
+				Namespace: "agentic",
+				Tool:      "claude",
+			},
+			{
+				// A sidecar, which has no tool
+				Name: "agentic-proxy-ab12",
+			},
+		}, nil
+	}}
+	msb := &microsandboxtest.Fake{ListRunningFn: func() ([]*microsandbox.Sandbox, error) {
+		return []*microsandbox.Sandbox{{
+			Namespace: "other",
+			Tool:      "opencode",
+		}}, nil
+	}}
+
+	// Act
+	got := New(d, msb, builtinRegistry()).RunningTools()
+
+	// Assert
+	assert.Equal(t, map[string]bool{
+		"claude":   true,
+		"opencode": true,
+	}, got)
+}

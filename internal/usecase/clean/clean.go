@@ -14,6 +14,7 @@ import (
 type Service struct {
 	docker   Docker
 	tools    *tools.Registry
+	runs     RunningTools
 	runtimes []ImageCleaner // other runtimes holding copies of the tool images, cleaned best-effort
 	home     string         // agentic data dir, for the custom installs store and sidecar state
 }
@@ -24,10 +25,11 @@ type Target struct {
 	Image string
 }
 
-// Plan is what Apply removes; SharedResources adds the shared images and network.
+// Plan is what Apply removes; SharedResources adds the shared images and network, Data the tools' data dirs.
 type Plan struct {
 	Targets         []Target
 	SharedResources bool
+	Data            []string
 }
 
 // storedRefs are what agentic's images record of the store under home: custom installs hashes and tool names.
@@ -42,43 +44,52 @@ type Scope struct {
 	Tool      string
 	Namespace string
 	All       bool
+	// Data also removes the tools' data dirs, those of tools agentic no longer knows included.
+	Data bool
 }
 
-// New returns a Service cleaning agentic state under home and registry's tool images from every runtime.
-func New(home string, d Docker, registry *tools.Registry, runtimes ...ImageCleaner) *Service {
+// New returns a Service cleaning agentic state under home and registry's tool images from every runtime; runs tells
+// which tools' data is in use.
+func New(home string, d Docker, registry *tools.Registry, runs RunningTools, runtimes ...ImageCleaner) *Service {
 	return &Service{
 		docker:   d,
 		tools:    registry,
+		runs:     runs,
 		runtimes: runtimes,
 		home:     home,
 	}
 }
 
-// Resolve returns the plan for scope; a bare All also removes the shared resources.
+// Resolve returns the plan for scope; a bare All also removes the shared resources. With Data, a tool agentic doesn't
+// know resolves to its data dir alone.
 func (s *Service) Resolve(scope Scope) (Plan, error) {
-	if scope.All {
-		targets, err := s.resolveAll(scope.Tool)
-		return Plan{Targets: targets, SharedResources: scope.Tool == ""}, err
+	plan, err := s.resolveImages(scope)
+	if err != nil || !scope.Data {
+		return plan, err
 	}
 
-	image, err := s.tools.ImageName(scope.Namespace, scope.Tool)
-	if err != nil {
-		return Plan{}, err
-	}
-	return Plan{Targets: []Target{{Label: image, Image: image}}}, nil
+	plan.Data, err = s.resolveData(scope)
+	return plan, err
 }
 
-// Apply removes plan's images from every runtime, then with SharedResources the shared resources; active runs keep theirs.
+// Apply removes plan's images from every runtime, with SharedResources the shared resources, then plan's data dirs;
+// active runs keep theirs.
 func (s *Service) Apply(plan Plan) error {
 	if err := s.removeTargets(plan.Targets); err != nil {
 		return err
 	}
-	if !plan.SharedResources {
+	if plan.SharedResources {
+		logging.Separate()
+		if err := s.removeSharedResources(); err != nil {
+			return err
+		}
+	}
+	if len(plan.Data) == 0 {
 		return nil
 	}
 
 	logging.Separate()
-	return s.removeSharedResources()
+	return s.removeData(plan.Data)
 }
 
 // Prune removes leftovers of interrupted runs, dangling images, with logs every run's logs and, if confirmCache
@@ -116,7 +127,7 @@ func (s *Service) removeTargets(targets []Target) error {
 	before, beforeErr := s.storedRefs()
 
 	for _, t := range targets {
-		if stepImage(t.Label, inUse[t.Image]) {
+		if stepKept(t.Label, inUse[t.Image]) {
 			continue
 		}
 		// The dockerd image is built FROM the tool image, so it goes first
@@ -175,7 +186,7 @@ func (s *Service) cleanGlobalImages() error {
 	}
 
 	for _, image := range []string{sidecars.ProxyImage, sidecars.DindImage, sidecars.AquaImage} {
-		if stepImage(image, inUse[image]) {
+		if stepKept(image, inUse[image]) {
 			continue
 		}
 		if err := s.docker.CleanImage(image); err != nil {
@@ -183,6 +194,24 @@ func (s *Service) cleanGlobalImages() error {
 		}
 	}
 	return nil
+}
+
+// resolveImages returns the image plan for scope; with Data, a tool agentic doesn't know has no image to remove.
+func (s *Service) resolveImages(scope Scope) (Plan, error) {
+	if scope.All {
+		targets, err := s.resolveAll(scope.Tool)
+		return Plan{Targets: targets, SharedResources: scope.Tool == ""}, err
+	}
+
+	_, known := s.tools.Get(scope.Tool)
+	if scope.Data && !known {
+		return Plan{}, s.requireData(scope.Tool)
+	}
+	image, err := s.tools.ImageName(scope.Namespace, scope.Tool)
+	if err != nil {
+		return Plan{}, err
+	}
+	return Plan{Targets: []Target{{Label: image, Image: image}}}, nil
 }
 
 func (s *Service) resolveAll(filterTool string) ([]Target, error) {
@@ -262,8 +291,8 @@ func (s *Service) pruneStore(before storedRefs) {
 	}
 }
 
-// stepImage reports the image under label, marked as kept when a running container uses it; returns inUse.
-func stepImage(label string, inUse bool) bool {
+// stepKept reports label, marked as kept when an active run uses it; returns inUse.
+func stepKept(label string, inUse bool) bool {
 	if inUse {
 		logging.Stepf("%s (in use, kept)", label)
 	} else {

@@ -49,6 +49,16 @@ func (s *Service) List(namespace string) []Run {
 	})
 }
 
+// RunningTools returns the tools running in any namespace.
+func (s *Service) RunningTools() map[string]bool {
+	runs := s.List("")
+	running := make(map[string]bool, len(runs))
+	for _, r := range runs {
+		running[r.Tool] = true
+	}
+	return running
+}
+
 // Images returns the tool images in namespace, or in every namespace when it is empty, leaving out sidecar images.
 func (s *Service) Images(namespace string) ([]*docker.ImageInfo, error) {
 	var filters []docker.ImageFilter
