@@ -1,6 +1,8 @@
 package toolimage
 
 import (
+	"slices"
+
 	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 )
 
@@ -9,7 +11,8 @@ func MergePackages(base, additional []string) []string {
 	seen := make(map[string]bool)
 	var result []string
 
-	for _, pkg := range append(base, additional...) {
+	all := slices.Concat(base, additional)
+	for _, pkg := range all {
 		if !seen[pkg] {
 			seen[pkg] = true
 			result = append(result, pkg)

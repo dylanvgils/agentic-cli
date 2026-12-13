@@ -58,9 +58,10 @@ func DefaultChecksums() Checksums {
 	return checksums
 }
 
-// InstallChecksum returns tool's pinned install script checksum.
-func InstallChecksum(tool string) string {
-	return allChecksums[tool+installChecksumsSuffix]
+// InstallChecksum returns tool's pinned install script checksum; ok is false when none is pinned.
+func InstallChecksum(tool string) (checksum string, ok bool) {
+	checksum = allChecksums[tool+installChecksumsSuffix]
+	return checksum, checksum != ""
 }
 
 // mustDecode decodes embedded JSON into a T, panicking on malformed data since that's a build mistake.

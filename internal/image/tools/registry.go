@@ -25,10 +25,10 @@ func NewRegistry(tools ...Tool) *Registry {
 	return &Registry{tools: byName}
 }
 
-// Get returns the tool named name.
+// Get returns a copy of the tool named name; changing its slices never affects the registry.
 func (r *Registry) Get(name string) (Tool, bool) {
 	t, ok := r.tools[name]
-	return t, ok
+	return t.clone(), ok
 }
 
 // Names returns the sorted tool names.
