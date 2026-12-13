@@ -182,6 +182,8 @@ linters:
               desc: tools are data only
             - pkg: github.com/dylanvgils/agentic-cli/internal/image/instructions
               desc: tools are data only
+            - pkg: github.com/dylanvgils/agentic-cli/internal/image/marketplace
+              desc: tools are data only
         # The tool spec never imports a tool or the builder
         image-tools-spec:
           files:

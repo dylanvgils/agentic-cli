@@ -345,7 +345,7 @@ func Test_Service_syncToolMarketplaces(t *testing.T) {
 		wantDirName := marketplace.CloneDirName("git@example.com:acme.git")
 		assert.Equal(t, filepath.Join(home, "marketplaces", wantDirName), gotDir)
 		assert.Equal(t, []string{
-			tools.MarketplaceMount("acme", "git@example.com:acme.git"),
+			tools.MarketplaceMount("acme", wantDirName),
 		}, mounts)
 		assert.Equal(t, []string{"acme"}, names)
 	})
