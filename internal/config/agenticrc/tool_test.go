@@ -37,6 +37,7 @@ func TestTool_Validate(t *testing.T) {
 	}{
 		{name: "valid tool passes", change: func(*Tool) {}},
 		{name: "no instructions passes", change: func(tool *Tool) { tool.Instructions = "" }},
+		{name: "lone state without a name passes", change: func(tool *Tool) { tool.State[0].Name = "" }},
 		{
 			name:    "name with a dash",
 			change:  func(tool *Tool) { tool.Name = "test-tool" },
@@ -108,6 +109,13 @@ func TestTool_Validate(t *testing.T) {
 				tool.Instructions = ""
 			},
 			wantErr: `tool "testtool": state "config": path "$CONTAINER_HOME//etc" must be a clean path under $CONTAINER_HOME/`,
+		},
+		{
+			name: "state name left out beside another entry",
+			change: func(tool *Tool) {
+				tool.State = append(tool.State, ToolState{Path: "$CONTAINER_HOME/.other"})
+			},
+			wantErr: `tool "testtool": state name can be left out only when there is one state entry`,
 		},
 		{
 			name:    "state name used twice",
