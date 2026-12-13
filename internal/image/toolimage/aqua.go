@@ -3,8 +3,8 @@ package toolimage
 import (
 	"strings"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/buildsteps"
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
-	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/versions"
 )
 
@@ -45,7 +45,7 @@ func ParseAquaConfig(content string) map[string]string {
 // aquaStage installs a pinned, checksum-verified aqua and copies the real binaries of packages into aquaOutDir.
 func aquaStage(prevStage string, packages []string) df.Stage {
 	return df.NewStage(df.From{Image: prevStage, As: aquaBuildStage}).
-		Add(layers.AquaInstall()...).
+		Add(buildsteps.AquaInstall()...).
 		Add(df.Env{Key: "AQUA_ROOT_DIR", Value: "/opt/aqua"}).
 		Add(df.Heredoc{
 			Dest:  aquaConfigDir + "/aqua.yaml",

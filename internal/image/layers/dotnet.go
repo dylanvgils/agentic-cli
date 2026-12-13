@@ -1,6 +1,7 @@
 package layers
 
 import (
+	"github.com/dylanvgils/agentic-cli/internal/image/buildsteps"
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
 )
 
@@ -38,11 +39,11 @@ func dotnetStage(prevStage, ver string) df.Stage {
 				},
 			},
 			{Comment: "Install dotnet SDK and clean up", Chain: true, Lines: []string{
-				aptUpdate,
+				buildsteps.AptUpdate,
 				`apt-get install -yq --no-install-recommends "dotnet-sdk-${DOTNET_VERSION}"`,
-				aptCleanup,
+				buildsteps.AptCleanup,
 			}},
 		}}).
-		Add(VersionCheckScript(DotnetName, "dotnet --version")).
+		Add(buildsteps.VersionCheckScript(DotnetName, "dotnet --version")).
 		Build()
 }

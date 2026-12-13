@@ -3,6 +3,7 @@ package layers
 import (
 	"path"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/buildsteps"
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
 )
 
@@ -27,7 +28,7 @@ func javaStage(prevStage, ver string) df.Stage {
 
 	return df.NewStage(df.From{Image: prevStage, As: JavaName}).
 		Add(versionArg).
-		Add(PipefailShell()).
+		Add(buildsteps.PipefailShell()).
 		Add(df.Run{Blocks: []df.Block{
 			{
 				Comment: "Add Adoptium GPG key",
@@ -44,9 +45,9 @@ func javaStage(prevStage, ver string) df.Stage {
 				},
 			},
 			{Comment: "Install Temurin JDK and clean up", Chain: true, Lines: []string{
-				aptUpdate,
+				buildsteps.AptUpdate,
 				`apt-get install -yq --no-install-recommends "temurin-${JAVA_VERSION}-jdk"`,
-				aptCleanup,
+				buildsteps.AptCleanup,
 			}},
 		}}).
 		Add(df.Run{Blocks: []df.Block{
@@ -56,6 +57,6 @@ func javaStage(prevStage, ver string) df.Stage {
 			},
 		}}).
 		Add(mavenSettingsFile()).
-		Add(VersionCheckScript(JavaName, "java --version")).
+		Add(buildsteps.VersionCheckScript(JavaName, "java --version")).
 		Build()
 }

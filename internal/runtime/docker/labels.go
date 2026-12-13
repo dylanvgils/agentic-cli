@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
+	"github.com/dylanvgils/agentic-cli/internal/image/buildsteps"
 	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/buildinfo"
@@ -201,7 +202,7 @@ func (c *Client) stampImageLabels(image, tool string, opts toolimage.BuildOption
 		CLIVersion:         buildinfo.Version,
 		CacheBust:          opts.CacheBust,
 	}
-	info.Version = c.runVersionScript(image, layers.VersionScript(tool))
+	info.Version = c.runVersionScript(image, buildsteps.VersionScript(tool))
 
 	c.stampLabels(image, info)
 }

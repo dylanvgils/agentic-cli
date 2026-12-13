@@ -1,16 +1,11 @@
-package layers
+// Package buildsteps holds the Dockerfile steps and image names the image builders share.
+package buildsteps
 
 import (
 	"strings"
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
 	"github.com/dylanvgils/agentic-cli/internal/image/versions"
-)
-
-// apt steps around each install.
-const (
-	aptUpdate  = "apt-get update -yq"
-	aptCleanup = "rm -rf /var/lib/apt/lists/*"
 )
 
 // PipefailShell makes RUN fail when any command in a pipeline fails.
@@ -21,9 +16,9 @@ func PipefailShell() df.Shell {
 // AptInstallRun updates apt, installs pkgs without recommends and cleans up.
 func AptInstallRun(pkgs []string) df.Run {
 	return df.Run{Blocks: []df.Block{
-		{Lines: []string{aptUpdate}},
+		{Lines: []string{AptUpdate}},
 		{Lines: append([]string{"apt-get install -yq --no-install-recommends"}, pkgs...)},
-		{Lines: []string{aptCleanup}},
+		{Lines: []string{AptCleanup}},
 	}}
 }
 
@@ -77,4 +72,16 @@ func AquaInstall() []df.Instruction {
 			}},
 		}},
 	}
+}
+
+// DebianImageFor returns the standalone debian image used for apt verification, optionally prefixed with registry.
+func DebianImageFor(registry string) string {
+	defaults := versions.Defaults()
+	return PrefixImage(registry, "debian", defaults.Debian)
+}
+
+// BusyboxImageFor returns the busybox image name optionally prefixed with registry.
+func BusyboxImageFor(registry string) string {
+	defaults := versions.Defaults()
+	return PrefixImage(registry, "busybox", defaults.Busybox)
 }

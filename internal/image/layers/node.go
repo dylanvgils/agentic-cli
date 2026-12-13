@@ -1,6 +1,7 @@
 package layers
 
 import (
+	"github.com/dylanvgils/agentic-cli/internal/image/buildsteps"
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
 )
 
@@ -29,7 +30,7 @@ func nodeStage(prevStage, ver, nvmVersion, nvmChecksum string) df.Stage {
 		Add(nvmArg).
 		Add(nvmChecksumArg).
 		Add(df.Env{Key: "NVM_DIR", Value: "/usr/local/nvm"}).
-		Add(PipefailShell()).
+		Add(buildsteps.PipefailShell()).
 		Add(df.Run{Blocks: []df.Block{
 			{Lines: []string{`mkdir -p "$NVM_DIR"`}},
 			{Comment: "Download, verify and install NVM", Chain: true, Lines: []string{
@@ -50,6 +51,6 @@ func nodeStage(prevStage, ver, nvmVersion, nvmChecksum string) df.Stage {
 				`nvm cache clear`,
 			}},
 		}}).
-		Add(VersionCheckScript(NodeName, "node --version")).
+		Add(buildsteps.VersionCheckScript(NodeName, "node --version")).
 		Build()
 }

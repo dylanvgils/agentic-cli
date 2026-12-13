@@ -1,6 +1,7 @@
 package layers
 
 import (
+	"github.com/dylanvgils/agentic-cli/internal/image/buildsteps"
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
 )
 
@@ -20,9 +21,9 @@ func dockerStage(prevStage, ver string) df.Stage {
 
 	return df.NewStage(df.From{Image: prevStage, As: DockerName}).
 		Add(versionArg).
-		Add(PipefailShell()).
+		Add(buildsteps.PipefailShell()).
 		Add(dockerCLIRun()).
-		Add(VersionCheckScript(DockerName, "docker --version")).
+		Add(buildsteps.VersionCheckScript(DockerName, "docker --version")).
 		Build()
 }
 
@@ -47,7 +48,7 @@ func dockerCLIRun() df.Run {
 				`> /etc/apt/sources.list.d/docker.sources`,
 			},
 		},
-		{Lines: []string{aptUpdate}},
+		{Lines: []string{buildsteps.AptUpdate}},
 		{
 			Comment: "Resolve the newest docker-ce-cli release matching DOCKER_VERSION",
 			Lines: []string{
@@ -63,7 +64,7 @@ func dockerCLIRun() df.Run {
 		}},
 		{Comment: "Install Docker CLI and plugins and clean up", Chain: true, Lines: []string{
 			`apt-get install -yq --no-install-recommends "docker-ce-cli=${CLI_VERSION}" docker-buildx-plugin docker-compose-plugin`,
-			aptCleanup,
+			buildsteps.AptCleanup,
 		}},
 	}}
 }

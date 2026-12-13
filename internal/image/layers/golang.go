@@ -1,6 +1,7 @@
 package layers
 
 import (
+	"github.com/dylanvgils/agentic-cli/internal/image/buildsteps"
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
 )
 
@@ -21,10 +22,10 @@ func goStage(prevStage, ver string) df.Stage {
 	return df.NewStage(df.From{Image: prevStage, As: GoName}).
 		Add(versionArg).
 		Add(df.Arg{Key: "TARGETARCH"}).
-		Add(PipefailShell()).
+		Add(buildsteps.PipefailShell()).
 		Add(goInstallRun()).
 		Add(df.Env{Key: "PATH", Value: "${PATH}:/usr/local/go/bin"}).
-		Add(VersionCheckScript(GoName, "go version")).
+		Add(buildsteps.VersionCheckScript(GoName, "go version")).
 		Build()
 }
 
