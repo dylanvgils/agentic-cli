@@ -92,7 +92,7 @@ func (t Tool) SupportsMarketplaces() bool {
 	return t.Build.MarketplacesScript != ""
 }
 
-// clone returns t with its slices copied, so a caller's change never reaches the registry.
+// clone returns t with its slices copied.
 func (t Tool) clone() Tool {
 	t.Build = t.Build.clone()
 	t.Runtime = t.Runtime.clone()

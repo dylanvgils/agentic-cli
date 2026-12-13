@@ -27,8 +27,7 @@ func Tools() []tools.Tool {
 	}
 }
 
-// mustInstallChecksum returns tool's pinned install checksum, panicking when checksums.json lacks it since that's a build
-// mistake.
+// mustInstallChecksum returns tool's install checksum, panicking if none is pinned.
 func mustInstallChecksum(tool string) string {
 	checksum, ok := versions.InstallChecksum(tool)
 	if !ok {

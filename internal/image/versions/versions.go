@@ -58,7 +58,7 @@ func DefaultChecksums() Checksums {
 	return checksums
 }
 
-// InstallChecksum returns tool's pinned install script checksum; ok is false when none is pinned.
+// InstallChecksum returns tool's pinned install checksum; ok is false if none.
 func InstallChecksum(tool string) (checksum string, ok bool) {
 	checksum = allChecksums[tool+installChecksumsSuffix]
 	return checksum, checksum != ""
