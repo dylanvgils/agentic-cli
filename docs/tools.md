@@ -51,5 +51,5 @@ What each tool gets on top of the [mounts every tool gets](volume-mounts.md#all-
 
 | Host path      | Container path | Purpose                             |
 | -------------- | -------------- | ----------------------------------- |
-| `pi/agent`     | `.pi/agent`    | Login, settings, sessions, packages |
+| `pi/data`      | `.pi/agent`    | Login, settings, sessions, packages |
 | tmpfs (1 GB)   | `.npm`         | npm cache                           |

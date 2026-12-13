@@ -8,5 +8,5 @@ var changelog = []Migration{
 	{Version: 2, Description: "relocate tool state under tools/ and proxy logs under logs/ with a proxy_ prefix", Apply: migrations.MoveToolAndProxyDirs},
 	{Version: 3, Description: "move trust, approvals and update checks from agentic.json to state.json", Apply: migrations.SplitStateFile},
 	{Version: 4, Description: "rename marketplaces/.usage.json to marketplaces/index.json", Apply: migrations.RenameMarketplaceIndex},
-	{Version: 5, Description: "move tools/copilot into tools/copilot/data", Apply: migrations.MoveCopilotState},
+	{Version: 5, Description: "move tools/copilot into tools/copilot/data and tools/pi/agent to tools/pi/data", Apply: migrations.MoveStateToDataDirs},
 }

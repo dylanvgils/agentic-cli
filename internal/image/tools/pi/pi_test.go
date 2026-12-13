@@ -26,17 +26,17 @@ func Test_mounts(t *testing.T) {
 	// Assert
 	assert.Equal(t, []string{
 		"$PWD:/workspace",
-		"$TOOL_HOME/tools/pi/agent:$CONTAINER_HOME/.pi/agent",
+		"$TOOL_HOME/tools/pi/data:$CONTAINER_HOME/.pi/agent",
 	}, mounts)
 }
 
 func TestNew(t *testing.T) {
-	t.Run("keeps an agent dir", func(t *testing.T) {
+	t.Run("keeps a data dir", func(t *testing.T) {
 		// Act
 		pi := New("test-checksum")
 
 		// Assert
-		assert.Equal(t, []string{"agent"}, pi.Runtime.StateDirs)
+		assert.Equal(t, []string{"data"}, pi.Runtime.StateDirs)
 	})
 
 	t.Run("reads the latest version as JSON", func(t *testing.T) {
