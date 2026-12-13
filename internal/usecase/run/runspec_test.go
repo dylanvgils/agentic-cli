@@ -262,7 +262,7 @@ func Test_Service_buildWithInstructions(t *testing.T) {
 	// Arrange
 	stubRunTempDir(t)
 	c := newTestRunConfig(t)
-	require.NoError(t, c.Tool.Setup(c.Homes.Tool))
+	require.NoError(t, setupToolState(c.Tool, c.Homes.Tool))
 
 	// Act
 	rs, err := newTestService(&dockertest.Fake{}, nil).buildWithInstructions(testRunID, c)

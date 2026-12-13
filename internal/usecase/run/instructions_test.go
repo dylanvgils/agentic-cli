@@ -7,6 +7,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox/microsandboxtest"
@@ -204,8 +205,8 @@ func Test_Service_prepareInstructions(t *testing.T) {
 	t.Run("disabled strips the persistent file's managed block without mounting anything", func(t *testing.T) {
 		// Arrange
 		c := newTestRunConfig(t)
-		require.NoError(t, c.Tool.Setup(c.Homes.Tool))
-		require.NoError(t, c.Tool.Runtime.WriteInstructions(c.Homes.Tool, "stale block"))
+		require.NoError(t, setupToolState(c.Tool, c.Homes.Tool))
+		require.NoError(t, writeToolInstructions(c.Tool.Runtime, c.Homes.Tool, "stale block"))
 		hostPath := c.Tool.Runtime.InstructionsHostPath(c.Homes.Tool)
 
 		// Act
@@ -223,7 +224,7 @@ func Test_Service_prepareInstructions(t *testing.T) {
 		// Arrange
 		stubRunTempDir(t)
 		c := newTestRunConfig(t)
-		require.NoError(t, c.Tool.Setup(c.Homes.Tool))
+		require.NoError(t, setupToolState(c.Tool, c.Homes.Tool))
 
 		// Act
 		mountSpec, err := newTestService(&dockertest.Fake{}, nil).prepareInstructions(c, testRunID, "generated block")
@@ -246,7 +247,7 @@ func Test_saveSnapshot(t *testing.T) {
 		stubRunTempDir(t)
 		run := sandbox.RunRef{ID: testRunID, Tool: "claude", ToolHome: t.TempDir()}
 		claude := toolConfig("claude")
-		require.NoError(t, claude.Setup(run.ToolHome))
+		require.NoError(t, setupToolState(claude, run.ToolHome))
 		c := newTestRunConfig(t)
 		c.Homes.Tool = run.ToolHome
 		mountSpec, err := newTestService(&dockertest.Fake{}, nil).prepareInstructions(c, run.ID, "generated block")
@@ -299,7 +300,7 @@ func TestPreviewInstructions(t *testing.T) {
 	t.Run("merges the persisted host file's content into the preview", func(t *testing.T) {
 		// Arrange
 		req := newResolveRequest(t)
-		require.NoError(t, req.Tool.Setup(req.Flags.ToolHome))
+		require.NoError(t, setupToolState(req.Tool, req.Flags.ToolHome))
 		hostPath := req.Tool.Runtime.InstructionsHostPath(req.Flags.ToolHome)
 		require.NoError(t, os.WriteFile(hostPath, []byte("my own global notes\n"), 0o640))
 
@@ -325,4 +326,19 @@ func TestPreviewInstructions(t *testing.T) {
 		require.NoError(t, err)
 		assert.Empty(t, content)
 	})
+}
+
+func Test_writeToolInstructions(t *testing.T) {
+	// Arrange
+	dir := t.TempDir()
+	rt := tools.Runtime{InstructionsFile: "example/data/NOTES.md"}
+
+	// Act
+	err := writeToolInstructions(rt, dir, "# Environment\n")
+
+	// Assert
+	require.NoError(t, err)
+	got, err := os.ReadFile(filepath.Join(dir, tools.ToolsDirName, "example", "data", "NOTES.md"))
+	require.NoError(t, err)
+	assert.Contains(t, string(got), "\n# Environment\n")
 }

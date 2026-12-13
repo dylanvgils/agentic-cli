@@ -1,7 +1,6 @@
 package tools
 
 import (
-	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
@@ -19,21 +18,6 @@ func TestRuntime_InstructionsHostPath(t *testing.T) {
 
 	// Assert
 	assert.Equal(t, filepath.Join("/home/test", ToolsDirName, "example", "data", "NOTES.md"), got)
-}
-
-func TestRuntime_WriteInstructions(t *testing.T) {
-	// Arrange
-	dir := t.TempDir()
-	c := Runtime{InstructionsFile: "example/data/NOTES.md"}
-
-	// Act
-	err := c.WriteInstructions(dir, "# Environment\n")
-
-	// Assert
-	require.NoError(t, err)
-	got, err := os.ReadFile(filepath.Join(dir, ToolsDirName, "example", "data", "NOTES.md"))
-	require.NoError(t, err)
-	assert.Contains(t, string(got), "\n# Environment\n")
 }
 
 func TestTool_SupportsMarketplaces(t *testing.T) {

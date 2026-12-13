@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/instructions"
 	"github.com/dylanvgils/agentic-cli/internal/infra/version"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
@@ -122,11 +121,6 @@ func (in Install) clone() Install {
 func (r Runtime) InstructionsHostPath(toolHome string) string {
 	file := filepath.FromSlash(r.InstructionsFile)
 	return filepath.Join(toolHome, ToolsDirName, file)
-}
-
-// WriteInstructions writes content as the managed block of the tool's global instructions file.
-func (r Runtime) WriteInstructions(toolHome, content string) error {
-	return instructions.WriteManaged(filepath.Join(toolHome, ToolsDirName), r.InstructionsHostPath(toolHome), content)
 }
 
 // clone returns r with its slices copied.
