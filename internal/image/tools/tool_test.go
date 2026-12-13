@@ -88,7 +88,7 @@ func TestTool_clone_copiesEverySlice(t *testing.T) {
 	assert.Equal(t, want, result, "Tool.clone() shares a slice with the registry")
 }
 
-// walkSlices calls visit for every slice field of struct v, at any depth; other kinds than string, bool and struct fail.
+// walkSlices calls visit for each slice field of v, at any depth; unhandled kinds fail.
 func walkSlices(t *testing.T, v reflect.Value, path string, visit func(field reflect.Value, name string)) {
 	t.Helper()
 	for i := range v.NumField() {
@@ -106,7 +106,7 @@ func walkSlices(t *testing.T, v reflect.Value, path string, visit func(field ref
 	}
 }
 
-// nonZeroValue returns a non-zero typ; kinds slices.Clone copies only shallowly fail.
+// nonZeroValue returns a non-zero typ; kinds slices.Clone would share fail.
 func nonZeroValue(t *testing.T, typ reflect.Type, name string) reflect.Value {
 	t.Helper()
 	v := reflect.New(typ).Elem()
