@@ -16,7 +16,7 @@ var versionsJSON []byte
 //go:embed checksums.json
 var checksumsJSON []byte
 
-// Decoded once at startup, so a corrupt embedded file panics before any command runs.
+// Decoded once, so a corrupt embedded file panics at startup.
 var (
 	defaults      = mustDecode[Versions](versionsJSON, "versions.json")
 	layerDefaults = mustDecode[map[string]string](versionsJSON, "versions.json")

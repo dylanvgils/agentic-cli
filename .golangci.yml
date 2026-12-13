@@ -154,7 +154,7 @@ linters:
               desc: script and versions sit below image/toolimage
             - pkg: github.com/dylanvgils/agentic-cli/internal/image/sidecars
               desc: script and versions sit below image/sidecars
-        # The shared build steps sit below the layers, the tool spec and the image builders
+        # buildsteps sits below every other image package
         image-buildsteps:
           files:
             - "**/internal/image/buildsteps/**"
