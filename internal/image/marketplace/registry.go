@@ -26,8 +26,7 @@ type Registry struct {
 	Marketplaces map[string][]RegistryEntry `json:"marketplaces"`
 }
 
-// LoadRegistry reads the usage registry from baseDir; a missing or undecodable file returns an empty Registry,
-// which the next save replaces.
+// LoadRegistry reads baseDir's usage registry; a missing or corrupt file gives an empty one.
 func LoadRegistry(baseDir string) (*Registry, error) {
 	path := filepath.Join(baseDir, registryFileName)
 	reg, err := hostfs.LoadJSON[Registry](path)
@@ -92,7 +91,7 @@ func (reg *Registry) Record(key string, entry RegistryEntry, projectDir string) 
 	reg.Marketplaces[key] = entries
 }
 
-// isDecodeError reports whether err is a JSON decode error rather than a read error.
+// isDecodeError reports whether err is a JSON decode error.
 func isDecodeError(err error) bool {
 	var syntaxErr *json.SyntaxError
 	var typeErr *json.UnmarshalTypeError
