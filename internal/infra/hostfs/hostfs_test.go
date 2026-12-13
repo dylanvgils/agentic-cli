@@ -1,6 +1,7 @@
 package hostfs
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -151,7 +152,7 @@ func TestLoadJSON(t *testing.T) {
 		name    string
 		content string
 		want    map[string]string
-		wantErr bool
+		wantErr string
 	}{
 		{
 			name: "missing file is zero",
@@ -162,9 +163,9 @@ func TestLoadJSON(t *testing.T) {
 			want:    map[string]string{"name": "example"},
 		},
 		{
-			name:    "corrupt file fails",
+			name:    "corrupt file fails naming it",
 			content: "{",
-			wantErr: true,
+			wantErr: "parse %s: unexpected end of JSON input",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -178,8 +179,8 @@ func TestLoadJSON(t *testing.T) {
 			got, err := LoadJSON[map[string]string](path)
 
 			// Assert
-			if tc.wantErr {
-				require.Error(t, err)
+			if tc.wantErr != "" {
+				require.EqualError(t, err, fmt.Sprintf(tc.wantErr, path))
 				return
 			}
 			require.NoError(t, err)

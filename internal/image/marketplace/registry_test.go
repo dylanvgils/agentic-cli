@@ -1,7 +1,6 @@
 package marketplace
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -20,39 +19,17 @@ func TestLoadRegistry(t *testing.T) {
 		assert.Empty(t, reg.Marketplaces)
 	})
 
-	t.Run("undecodable file returns empty registry", func(t *testing.T) {
-		for _, tc := range []struct {
-			name    string
-			content string
-		}{
-			{
-				name:    "invalid json",
-				content: "{not json",
-			},
-			{
-				name:    "empty file",
-				content: "",
-			},
-			{
-				name:    "wrong type",
-				content: `{"marketplaces": []}`,
-			},
-		} {
-			t.Run(tc.name, func(t *testing.T) {
-				// Arrange
-				baseDir := t.TempDir()
-				path := filepath.Join(baseDir, registryFileName)
-				require.NoError(t, os.WriteFile(path, []byte(tc.content), 0o600))
+	t.Run("corrupt file fails naming it", func(t *testing.T) {
+		// Arrange
+		baseDir := t.TempDir()
+		path := filepath.Join(baseDir, registryFileName)
+		require.NoError(t, os.WriteFile(path, []byte("{not json"), 0o600))
 
-				// Act
-				reg, err := LoadRegistry(baseDir)
+		// Act
+		_, err := LoadRegistry(baseDir)
 
-				// Assert
-				require.NoError(t, err)
-				assert.NotNil(t, reg.Marketplaces)
-				assert.Empty(t, reg.Marketplaces)
-			})
-		}
+		// Assert
+		require.ErrorContains(t, err, "parse "+path+": ")
 	})
 
 	t.Run("unreadable file returns error", func(t *testing.T) {
@@ -112,7 +89,7 @@ func TestRecordUsage(t *testing.T) {
 	})
 }
 
-func TestRecordUsage_repairsCorruptRegistry(t *testing.T) {
+func TestRecordUsage_corruptRegistryFails(t *testing.T) {
 	// Arrange
 	baseDir := t.TempDir()
 	path := filepath.Join(baseDir, registryFileName)
@@ -123,13 +100,10 @@ func TestRecordUsage_repairsCorruptRegistry(t *testing.T) {
 	err := RecordUsage(baseDir, results, "/home/user/proj")
 
 	// Assert
-	require.NoError(t, err)
+	require.ErrorContains(t, err, "parse "+path+": ")
 	data, err := os.ReadFile(path)
 	require.NoError(t, err)
-	var reg Registry
-	require.NoError(t, json.Unmarshal(data, &reg))
-	acmeKey := CloneDirName("git@example.com:acme.git")
-	assert.Equal(t, []string{"/home/user/proj"}, reg.Marketplaces[acmeKey][0].Projects)
+	assert.Equal(t, "{not json", string(data))
 }
 
 func TestRegistry_Record(t *testing.T) {
