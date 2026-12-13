@@ -44,7 +44,7 @@ type Plan struct {
 	Opts    toolimage.BuildOptions
 }
 
-// New returns a Service building registry's tools on set's layers, keeping custom installs under home.
+// New returns a Service building registry's tools, keeping custom installs under home.
 func New(d Docker, registry *tools.Registry, set *layers.Set, home string) *Service {
 	return &Service{
 		docker: d,
