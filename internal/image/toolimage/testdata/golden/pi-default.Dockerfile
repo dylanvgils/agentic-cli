@@ -1,8 +1,8 @@
 ##############################
 # base
 ##############################
-ARG DEBIAN_VERSION=<pinned>
-FROM debian:<tag> AS base
+ARG DEBIAN_VERSION=<versions.debian>
+FROM debian:${DEBIAN_VERSION} AS base
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -24,11 +24,11 @@ RUN apt-get update -yq \
 ##############################
 FROM base AS node
 
-ARG NODE_VERSION=<pinned>
+ARG NODE_VERSION=<versions.node>
 
-ARG NVM_VERSION=<pinned>
+ARG NVM_VERSION=<versions.nvm>
 
-ARG NVM_CHECKSUM=<pinned>
+ARG NVM_CHECKSUM=<checksums.nvm>
 
 ENV NVM_DIR=/usr/local/nvm
 
@@ -67,7 +67,7 @@ ARG CACHEBUST
 
 RUN : "${CACHEBUST}"
 
-ARG SKIP_INSTALL_CHECKSUM=<pinned>
+ARG SKIP_INSTALL_CHECKSUM=false
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
@@ -99,7 +99,7 @@ set -euo pipefail
 exec pi "$@"
 EOF
 
-ARG PI_INSTALL_CHECKSUM=<pinned>
+ARG PI_INSTALL_CHECKSUM=<checksums.pi_install>
 
 ARG PI_CODING_AGENT_DIR=/opt/pi
 

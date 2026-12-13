@@ -5,6 +5,7 @@ import (
 	_ "embed" // for go:embed
 	"encoding/json"
 	"fmt"
+	"maps"
 )
 
 // installChecksumsSuffix ends a tool's checksums.json key, e.g. claude_install.
@@ -46,6 +47,16 @@ type Checksums struct {
 // Defaults returns the versions from the embedded versions.json.
 func Defaults() Versions {
 	return defaults
+}
+
+// All returns every versions.json entry by key, for tests and tooling.
+func All() map[string]string {
+	return maps.Clone(layerDefaults)
+}
+
+// AllChecksums returns every checksums.json entry by key, for tests and tooling.
+func AllChecksums() map[string]string {
+	return maps.Clone(allChecksums)
 }
 
 // Layer returns runtime layer name's default version; "" if it has none.

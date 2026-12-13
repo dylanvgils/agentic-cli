@@ -1,7 +1,7 @@
 ##############################
 # dind
 ##############################
-FROM docker:<tag> AS dind
+FROM docker:<versions.docker>-dind-rootless AS dind
 
 USER root
 

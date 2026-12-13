@@ -61,3 +61,52 @@ func TestLayer(t *testing.T) {
 		})
 	}
 }
+
+func TestAll(t *testing.T) {
+	t.Run("returns every versions.json entry", func(t *testing.T) {
+		// Act
+		result := All()
+
+		// Assert
+		assert.Equal(t, Layer("node"), result["node"])
+		assert.Equal(t, Defaults().Go, result["go"])
+	})
+
+	t.Run("returns a copy", func(t *testing.T) {
+		// Arrange
+		first := All()
+		first["node"] = "test-changed"
+
+		// Act
+		result := All()
+
+		// Assert
+		assert.Equal(t, Layer("node"), result["node"])
+	})
+}
+
+func TestAllChecksums(t *testing.T) {
+	t.Run("returns every checksums.json entry", func(t *testing.T) {
+		// Arrange
+		claude, _ := InstallChecksum("claude")
+
+		// Act
+		result := AllChecksums()
+
+		// Assert
+		assert.Equal(t, DefaultChecksums().Nvm, result["nvm"])
+		assert.Equal(t, claude, result["claude_install"])
+	})
+
+	t.Run("returns a copy", func(t *testing.T) {
+		// Arrange
+		first := AllChecksums()
+		first["nvm"] = "test-changed"
+
+		// Act
+		result := AllChecksums()
+
+		// Assert
+		assert.Equal(t, DefaultChecksums().Nvm, result["nvm"])
+	})
+}

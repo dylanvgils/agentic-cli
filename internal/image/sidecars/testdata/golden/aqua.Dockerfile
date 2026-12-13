@@ -1,8 +1,8 @@
 ##############################
 # base
 ##############################
-ARG DEBIAN_VERSION=<pinned>
-FROM debian:<tag> AS base
+ARG DEBIAN_VERSION=<versions.debian>
+FROM debian:${DEBIAN_VERSION} AS base
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -17,11 +17,11 @@ RUN apt-get update -yq \
 ##############################
 FROM base AS aqua
 
-ARG AQUA_VERSION=<pinned>
+ARG AQUA_VERSION=<versions.aqua>
 
-ARG AQUA_CHECKSUM_AMD64=<pinned>
+ARG AQUA_CHECKSUM_AMD64=<checksums.aqua_amd64>
 
-ARG AQUA_CHECKSUM_ARM64=<pinned>
+ARG AQUA_CHECKSUM_ARM64=<checksums.aqua_arm64>
 
 ARG TARGETARCH
 

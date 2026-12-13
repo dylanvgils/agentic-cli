@@ -1,8 +1,8 @@
 ##############################
 # base
 ##############################
-ARG DEBIAN_VERSION=<pinned>
-FROM registry.example.test/debian:<tag> AS base
+ARG DEBIAN_VERSION=<versions.debian>
+FROM registry.example.test/debian:${DEBIAN_VERSION} AS base
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -24,11 +24,11 @@ RUN apt-get update -yq \
 ##############################
 FROM base AS node
 
-ARG NODE_VERSION=<pinned>
+ARG NODE_VERSION=22
 
-ARG NVM_VERSION=<pinned>
+ARG NVM_VERSION=<versions.nvm>
 
-ARG NVM_CHECKSUM=<pinned>
+ARG NVM_CHECKSUM=<checksums.nvm>
 
 ENV NVM_DIR=/usr/local/nvm
 
@@ -63,11 +63,11 @@ EOF
 ##############################
 FROM base AS aqua
 
-ARG AQUA_VERSION=<pinned>
+ARG AQUA_VERSION=<versions.aqua>
 
-ARG AQUA_CHECKSUM_AMD64=<pinned>
+ARG AQUA_CHECKSUM_AMD64=<checksums.aqua_amd64>
 
-ARG AQUA_CHECKSUM_ARM64=<pinned>
+ARG AQUA_CHECKSUM_ARM64=<checksums.aqua_arm64>
 
 ARG TARGETARCH
 
@@ -95,7 +95,7 @@ checksum:
   enabled: true
 registries:
   - type: standard
-    ref: v<pinned>
+    ref: v<versions.aqua_registry>
 packages:
   - name: cli/cli@v2.0.0
 EOF
@@ -133,7 +133,7 @@ ARG CACHEBUST
 
 RUN : "${CACHEBUST}"
 
-ARG SKIP_INSTALL_CHECKSUM=<pinned>
+ARG SKIP_INSTALL_CHECKSUM=false
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
@@ -165,7 +165,7 @@ set -euo pipefail
 exec pi "$@"
 EOF
 
-ARG PI_INSTALL_CHECKSUM=<pinned>
+ARG PI_INSTALL_CHECKSUM=<checksums.pi_install>
 
 ARG PI_CODING_AGENT_DIR=/opt/pi
 
