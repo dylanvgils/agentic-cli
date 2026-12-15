@@ -290,7 +290,7 @@ func (f *fakeReleases) Update(version string) error {
 	return f.updateErr
 }
 
-// stubToolRegistry gives the test its own registry of the built-in tools, so added tools don't leak.
+// stubToolRegistry gives the test its own toolRegistry.
 func stubToolRegistry(t *testing.T) {
 	t.Helper()
 	orig := toolRegistry
@@ -298,7 +298,7 @@ func stubToolRegistry(t *testing.T) {
 	t.Cleanup(func() { toolRegistry = orig })
 }
 
-// storeCustomTool stubs toolHome and toolRegistry and stores a valid custom tool named name, without instructions.
+// storeCustomTool stores a valid custom tool in a stubbed toolHome and toolRegistry.
 func storeCustomTool(t *testing.T, name string) {
 	t.Helper()
 	stubToolRegistry(t)

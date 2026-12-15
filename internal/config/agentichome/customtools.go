@@ -14,13 +14,13 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
 )
 
-// CustomToolsDirName is the subdirectory under $AGENTIC_HOME holding the tools agentic built from config, by name.
+// CustomToolsDirName is the $AGENTIC_HOME subdirectory holding the custom tools.
 const CustomToolsDirName = "custom-tools"
 
 // customToolExt ends every stored tool's file name.
 const customToolExt = ".json"
 
-// CustomToolHash returns the content hash of t, so a changed definition can be told apart.
+// CustomToolHash returns the content hash of t.
 func CustomToolHash(t agenticrc.Tool) string {
 	// A Tool is plain data and always marshals
 	data, _ := json.Marshal(t)
@@ -28,7 +28,7 @@ func CustomToolHash(t agenticrc.Tool) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// SaveCustomTool stores t under toolHome by name, replacing an earlier definition, so later commands know it anywhere.
+// SaveCustomTool stores t by name, replacing an earlier definition.
 func SaveCustomTool(toolHome string, t agenticrc.Tool) error {
 	if err := t.Validate(); err != nil {
 		return err
@@ -37,8 +37,7 @@ func SaveCustomTool(toolHome string, t agenticrc.Tool) error {
 	return hostfs.Data.SaveJSON(path, t)
 }
 
-// LoadCustomTools returns the stored tools sorted by name; an unreadable or invalid file is skipped and named in the
-// returned error.
+// LoadCustomTools returns the stored tools sorted by name; the error names the broken files it skipped.
 func LoadCustomTools(toolHome string) ([]agenticrc.Tool, error) {
 	names, err := customToolNames(toolHome)
 	if err != nil {
@@ -72,7 +71,7 @@ func RemoveCustomTool(toolHome, name string) error {
 	return err
 }
 
-// customToolNames returns the sorted names of the tool files stored under toolHome; none when the dir is missing.
+// customToolNames returns the sorted names of the stored tools.
 func customToolNames(toolHome string) ([]string, error) {
 	dir := filepath.Join(toolHome, CustomToolsDirName)
 	entries, err := os.ReadDir(dir)

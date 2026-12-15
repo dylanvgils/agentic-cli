@@ -14,10 +14,10 @@ import (
 const containerHomePrefix = "$CONTAINER_HOME/"
 
 var (
-	// validToolName is a Docker repository name component and a Linux user name, with no '-' so image names stay unambiguous.
+	// validToolName fits image and Linux user names; no '-', so image names stay unambiguous.
 	validToolName = regexp.MustCompile(`^[a-z][a-z0-9]{0,31}$`)
 
-	// validInstallURL is an https URL with no query or shell metacharacters, as the build passes it to curl unquoted.
+	// validInstallURL has no shell metacharacters, as the build passes it to curl unquoted.
 	validInstallURL = regexp.MustCompile(`^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~%+/-]*)?$`)
 
 	// validChecksum is a hex SHA-256.
@@ -46,17 +46,16 @@ type Tool struct {
 	// InstallAfter are shell commands run after the script
 	InstallAfter []string `toml:"install_after,omitempty" json:"install_after,omitempty"`
 	// InstallAsUser runs the script as the tool user instead of root
-	InstallAsUser  bool              `toml:"install_as_user,omitempty" json:"install_as_user,omitempty"`
-	VersionCommand string            `toml:"version_command,omitempty" json:"version_command"`
-	Bases          []string          `toml:"bases,omitempty" json:"bases,omitempty"`
-	AptPackages    []string          `toml:"apt_packages,omitempty" json:"apt_packages,omitempty"`
-	HomeDirs       []string          `toml:"home_dirs,omitempty" json:"home_dirs,omitempty"`
-	Env            map[string]string `toml:"env,omitempty" json:"env,omitempty"`
-	AllowedHosts   []string          `toml:"allowed_hosts,omitempty" json:"allowed_hosts,omitempty"`
-	// CredentialPresets are the presets the tool uses
-	CredentialPresets []string    `toml:"credential_presets,omitempty" json:"credential_presets,omitempty"`
-	State             []ToolState `toml:"state,omitempty" json:"state,omitempty"`
-	// Instructions is the container path of the tool's global instructions file, inside one of State's paths
+	InstallAsUser     bool              `toml:"install_as_user,omitempty" json:"install_as_user,omitempty"`
+	VersionCommand    string            `toml:"version_command,omitempty" json:"version_command"`
+	Bases             []string          `toml:"bases,omitempty" json:"bases,omitempty"`
+	AptPackages       []string          `toml:"apt_packages,omitempty" json:"apt_packages,omitempty"`
+	HomeDirs          []string          `toml:"home_dirs,omitempty" json:"home_dirs,omitempty"`
+	Env               map[string]string `toml:"env,omitempty" json:"env,omitempty"`
+	AllowedHosts      []string          `toml:"allowed_hosts,omitempty" json:"allowed_hosts,omitempty"`
+	CredentialPresets []string          `toml:"credential_presets,omitempty" json:"credential_presets,omitempty"`
+	State             []ToolState       `toml:"state,omitempty" json:"state,omitempty"`
+	// Instructions is the global instructions file's container path, inside one of State's paths
 	Instructions string `toml:"instructions,omitempty" json:"instructions,omitempty"`
 }
 
@@ -91,7 +90,7 @@ func (t Tool) InstructionsState() (state ToolState, rel string, ok bool) {
 	return ToolState{}, "", false
 }
 
-// validatePrintable refuses control characters such as newlines, which would break out of the generated Dockerfile.
+// validatePrintable refuses control characters: a newline could inject Dockerfile lines.
 func (t Tool) validatePrintable() error {
 	for _, value := range t.textValues() {
 		if !isPrintable(value) {
@@ -101,7 +100,7 @@ func (t Tool) validatePrintable() error {
 	return nil
 }
 
-// textValues returns every string t sets, except the name and install URL, which have their own strict patterns.
+// textValues returns t's strings, except the name and install URL, which have strict patterns.
 func (t Tool) textValues() []string {
 	envKeys := maps.Keys(t.Env)
 	envValues := maps.Values(t.Env)
@@ -122,7 +121,7 @@ func (t Tool) textValues() []string {
 	return values
 }
 
-// validateInstructions requires an unset path, or one inside a state path so its host file is known.
+// validateInstructions requires a path inside a state path, if set.
 func (t Tool) validateInstructions() error {
 	if t.Instructions == "" {
 		return nil

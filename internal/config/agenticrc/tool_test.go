@@ -171,3 +171,50 @@ func TestTool_InstructionsState(t *testing.T) {
 		})
 	}
 }
+
+func Test_Tool_textValues(t *testing.T) {
+	// Arrange
+	tool := Tool{
+		Name:              "testtool",
+		InstallURL:        "https://example.test/install.sh",
+		InstallChecksum:   "checksum",
+		InstallArgs:       []string{"arg"},
+		InstallAfter:      []string{"after"},
+		VersionCommand:    "version",
+		Bases:             []string{"base"},
+		AptPackages:       []string{"package"},
+		HomeDirs:          []string{"home-dir"},
+		Env:               map[string]string{"env-key": "env-value"},
+		AllowedHosts:      []string{"host"},
+		CredentialPresets: []string{"preset"},
+		State: []ToolState{
+			{
+				Name: "state-name",
+				Path: "state-path",
+			},
+		},
+		Instructions: "instructions",
+	}
+
+	// Act
+	values := tool.textValues()
+
+	// Assert
+	want := []string{
+		"checksum",
+		"version",
+		"instructions",
+		"arg",
+		"after",
+		"base",
+		"package",
+		"home-dir",
+		"host",
+		"preset",
+		"env-key",
+		"env-value",
+		"state-name",
+		"state-path",
+	}
+	assert.Equal(t, want, values)
+}

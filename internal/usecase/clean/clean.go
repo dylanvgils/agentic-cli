@@ -30,7 +30,7 @@ type Plan struct {
 	SharedResources bool
 }
 
-// storedRefs are what agentic's images record of the store under home: custom installs hashes and tool names.
+// storedRefs are the custom installs hashes and tool names agentic's images record.
 type storedRefs struct {
 	customInstalls map[string]bool
 	tools          map[string]bool
@@ -241,9 +241,8 @@ func (s *Service) storedRefs() (storedRefs, error) {
 	return refs, nil
 }
 
-// pruneStore deletes the stored custom installs and custom tools in before that no image records anymore; a built-in
-// tool has nothing stored. Best-effort: only refs seen in this Docker context are touched, so other contexts' images
-// keep theirs.
+// pruneStore deletes the stored refs in before that no image records anymore. Best-effort, and only for refs seen in
+// this Docker context.
 func (s *Service) pruneStore(before storedRefs) {
 	after, err := s.storedRefs()
 	if err != nil {
@@ -254,7 +253,7 @@ func (s *Service) pruneStore(before storedRefs) {
 	s.removeUnused(before.tools, after.tools, agentichome.RemoveCustomTool)
 }
 
-// removeUnused calls remove for each ref in before that after lacks, ignoring errors.
+// removeUnused removes each ref in before that after lacks, ignoring errors.
 func (s *Service) removeUnused(before, after map[string]bool, remove func(home, ref string) error) {
 	for ref := range before {
 		if !after[ref] {

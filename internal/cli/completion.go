@@ -14,7 +14,7 @@ var builtToolNamesFunc = func(cmd *cobra.Command, args []string, _ string) ([]st
 		return nil, cobra.ShellCompDirectiveNoFileComp
 	}
 
-	// Cobra's initializers run before completion parses --home, so load again; a skipped tool just isn't suggested
+	// Reload, as the initializer ran before --home was parsed; skipped tools aren't suggested
 	_ = addCustomTools()
 
 	// Complete from the flag or default namespace when the config is broken (nil Config); only lists, so unapproved is fine
@@ -37,7 +37,7 @@ var toolNamesFunc = func(_ *cobra.Command, args []string, _ string) ([]string, c
 		return nil, cobra.ShellCompDirectiveNoFileComp
 	}
 
-	// Cobra's initializers run before completion parses --home, so load again; a skipped tool just isn't suggested
+	// Reload, as the initializer ran before --home was parsed; skipped tools aren't suggested
 	_ = addCustomTools()
 	return toolRegistry.Names(), cobra.ShellCompDirectiveNoFileComp
 }

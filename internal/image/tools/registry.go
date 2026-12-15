@@ -26,7 +26,7 @@ func NewRegistry(tools ...Tool) *Registry {
 	return &Registry{tools: byName}
 }
 
-// Add adds t; adding an equal tool again is a no-op, another tool under a taken name an error.
+// Add adds t; a different tool under a taken name is an error.
 func (r *Registry) Add(t Tool) error {
 	existing, taken := r.tools[t.Name]
 	if !taken {

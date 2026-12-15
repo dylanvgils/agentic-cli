@@ -71,7 +71,7 @@ func TestSaveCustomTool(t *testing.T) {
 }
 
 func TestLoadCustomTools(t *testing.T) {
-	t.Run("returns the stored tools sorted by name", func(t *testing.T) {
+	t.Run("returns the stored tools", func(t *testing.T) {
 		// Arrange
 		home := t.TempDir()
 		require.NoError(t, SaveCustomTool(home, testTool("zed")))
@@ -83,15 +83,6 @@ func TestLoadCustomTools(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		assert.Equal(t, []agenticrc.Tool{testTool("aider"), testTool("zed")}, loaded)
-	})
-
-	t.Run("no store has no tools", func(t *testing.T) {
-		// Act
-		loaded, err := LoadCustomTools(t.TempDir())
-
-		// Assert
-		require.NoError(t, err)
-		assert.Empty(t, loaded)
 	})
 
 	for _, tc := range []struct {
@@ -166,4 +157,35 @@ func TestRemoveCustomTool(t *testing.T) {
 			require.NoError(t, err)
 		})
 	}
+}
+
+func Test_customToolNames(t *testing.T) {
+	t.Run("returns only tool files, sorted", func(t *testing.T) {
+		// Arrange
+		home := t.TempDir()
+		dir := filepath.Join(home, CustomToolsDirName)
+		require.NoError(t, os.MkdirAll(filepath.Join(dir, "subdir.json"), 0o700))
+		for _, file := range []string{"zed.json", "aider.json", "notes.txt"} {
+			require.NoError(t, os.WriteFile(filepath.Join(dir, file), nil, 0o600))
+		}
+
+		// Act
+		names, err := customToolNames(home)
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, []string{"aider", "zed"}, names)
+	})
+
+	t.Run("missing dir has no names", func(t *testing.T) {
+		// Arrange
+		home := t.TempDir()
+
+		// Act
+		names, err := customToolNames(home)
+
+		// Assert
+		require.NoError(t, err)
+		assert.Empty(t, names)
+	})
 }
