@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/dylanvgils/agentic-cli/main/schemas/agentic-tool.schema.json",
   "title": "agentic tool file",
-  "description": "A coding tool a project defines in .agentic/tools/<name>.toml; the file name is the tool's command, image suffix and container user, a lowercase letter then up to 31 lowercase letters or digits, and not a built-in or reserved tool's name. `agentic build <name>` builds it and agentic remembers it.",
+  "description": "A coding tool defined in .agentic/tools/<name>.toml. The file name is the tool's command: a lowercase letter, then up to 31 lowercase letters or digits, and not a built-in or reserved name.",
   "type": "object",
   "additionalProperties": false,
   "required": ["install"],
@@ -90,7 +90,7 @@
         },
         "instructions": {
           "type": "string",
-          "description": "The container path of the tool's global instructions file, inside one of the run.state paths; agentic writes environment instructions there."
+          "description": "The global instructions file agentic adds environment instructions to, inside one of the run.state paths."
         },
         "state": {
           "type": "array",

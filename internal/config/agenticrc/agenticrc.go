@@ -124,7 +124,7 @@ type Config struct {
 	Build         Build         `toml:"build,omitempty"`
 	Run           Run           `toml:"run,omitempty"`
 	Marketplaces  []Marketplace `toml:"marketplaces,omitempty"`
-	// Tools are coding tools the project defines besides the built-in ones, read from the level's tool files
+	// Tools are the project's own coding tools, read from the level's tool files
 	Tools []Tool `toml:"tools,omitempty"`
 }
 
@@ -250,7 +250,7 @@ func Parse(path string, data []byte) (*Config, error) {
 	return rc, nil
 }
 
-// level is one dir's config: its .agenticrc.toml and tools dir paths, each empty when the dir has none.
+// level is one dir's .agenticrc.toml and tools dir paths, each empty if missing.
 type level struct {
 	rc    string
 	tools string
@@ -309,7 +309,7 @@ func existingPath(path string, wantDir bool) string {
 	return path
 }
 
-// loadLevel parses lvl's .agenticrc.toml and tool files into one layer, named after the rc file or else the tools dir.
+// loadLevel parses lvl into one layer, named after its .agenticrc.toml or else its tools dir.
 func loadLevel(lvl level) (Layer, error) {
 	layer := Layer{
 		Path:   lvl.tools,

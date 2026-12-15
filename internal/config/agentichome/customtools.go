@@ -57,8 +57,7 @@ func LoadCustomTools(toolHome string) ([]agenticrc.Tool, error) {
 	return loaded, errors.Join(errs...)
 }
 
-// CustomToolChanged reports whether t differs from the definition stored under its name; a missing or broken one
-// counts as changed.
+// CustomToolChanged reports whether t differs from its stored definition, or has none.
 func CustomToolChanged(toolHome string, t agenticrc.Tool) bool {
 	stored, err := loadCustomTool(toolHome, t.Name)
 	return err != nil || CustomToolHash(stored) != CustomToolHash(t)

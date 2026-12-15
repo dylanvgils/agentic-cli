@@ -56,7 +56,15 @@ What each tool gets on top of the [mounts every tool gets](volume-mounts.md#all-
 
 ## Your own tool
 
-A project can define a tool agentic doesn't ship, in its own file `.agentic/tools/<name>.toml`. Like `.agenticrc.toml`, a `.agentic/tools` dir can sit at any level and applies to the directories below it. The file name is the tool's name: a lowercase letter, then up to 31 lowercase letters or digits, unique across levels and not a built-in tool's name. `proxy`, `dind`, `aqua`, `dockerd`, `root` and names starting with `base` are reserved.
+Define a tool agentic doesn't ship in `.agentic/tools/<name>.toml`. It applies to the directory holding `.agentic` and all subdirectories.
+
+The name:
+
+- Is a lowercase letter, then up to 31 lowercase letters or digits.
+- Is unique across levels and not a built-in tool's.
+- Isn't `proxy`, `dind`, `aqua`, `dockerd` or `root`, and doesn't start with `base`.
+
+To add a tool:
 
 1. Get the SHA-256 of the tool's install script:
 
@@ -64,7 +72,7 @@ A project can define a tool agentic doesn't ship, in its own file `.agentic/tool
    curl -fsSL https://example.test/install.sh | sha256sum
    ```
 
-2. Create `.agentic/tools/mytool.toml` with the script, its checksum and how to check the install:
+2. Create `.agentic/tools/mytool.toml`:
 
    ```toml
    #:schema https://raw.githubusercontent.com/dylanvgils/agentic-cli/main/schemas/agentic-tool.schema.json
@@ -83,16 +91,16 @@ A project can define a tool agentic doesn't ship, in its own file `.agentic/tool
    path = "$CONTAINER_HOME/.mytool"
    ```
 
-3. Build and run it:
+3. Build it, [approve](config.md#setting-approval) it when asked, and run it:
 
    ```bash
    agentic build mytool
    agentic run mytool
    ```
 
-The tools need your [approval](config.md#setting-approval), like other settings that reach past the container. The tool gets the [mounts every tool gets](volume-mounts.md#all-tools) plus its `run.state` dirs, mounted from `$AGENTIC_HOME/tools/<name>/<state name>`.
+The tool gets the [mounts every tool gets](volume-mounts.md#all-tools) plus its `run.state` dirs.
 
-agentic remembers each tool it builds, so `agentic ps`, `update` and `clean` know it from any directory. When the tool's file changes, `agentic run` warns until you build the tool again. Removing its last image with `agentic clean` forgets it.
+agentic remembers a built tool, so every command knows it from any directory. After a change to its file, `agentic run` warns until you rebuild it. `agentic clean` forgets it with its last image.
 
 ### Tool file keys
 
@@ -122,12 +130,12 @@ agentic remembers each tool it builds, so `agentic ps`, `update` and `clean` kno
 | -------------------- | -------------- | ------------------------------------------------------------------------------ |
 | `allowed_hosts`      | list           | Hosts the tool always needs, added to the [egress allowlist](egress-proxy.md) |
 | `credential_presets` | list           | [Credential presets](credential-injection.md) the tool uses                    |
-| `instructions`       | string         | The tool's global instructions file, inside one of the `state` paths, for [environment instructions](environment-instructions.md) |
-| `state`              | list of tables | Container dirs kept across runs, as `[[run.state]]` with the keys below        |
+| `instructions`       | string         | File for the [environment instructions](environment-instructions.md), inside a `state` path |
+| `state`              | list of tables | Container dirs kept across runs, see below                                     |
 
 Each `[[run.state]]` entry:
 
 | Key    | Type   | Description                                                                 |
 | ------ | ------ | --------------------------------------------------------------------------- |
-| `name` | string | The dir in `$AGENTIC_HOME/tools/<tool>`, must match `^[a-z0-9][a-z0-9_-]*$` |
+| `name` | string | The host dir in `$AGENTIC_HOME/tools/<tool>`, matching `^[a-z0-9][a-z0-9_-]*$` |
 | `path` | string | The container dir, under `$CONTAINER_HOME/`, without `:`                    |

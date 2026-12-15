@@ -246,7 +246,7 @@ func knownToolArg(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
-	// A broken tool file is why its tool is unknown; only the name is checked, so unapproved is fine
+	// Report a broken tool file; only the name is checked, so unapproved is fine
 	project, err := currentProject(cmd)
 	if err != nil {
 		return err

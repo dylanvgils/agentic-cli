@@ -36,7 +36,7 @@ type Request struct {
 type Target struct {
 	Name  string
 	Image string
-	// Defined is the project's approved definition of the tool, saved once built; nil for any other tool
+	// Defined is a project tool's approved definition, saved once built; else nil
 	Defined *agenticrc.Tool
 }
 
@@ -134,7 +134,7 @@ func (s *Service) Apply(plan Plan) error {
 	return nil
 }
 
-// saveDefined remembers t's project definition, so later commands know the tool from any directory.
+// saveDefined stores t's project definition, so any directory knows the tool.
 func (s *Service) saveDefined(t Target) {
 	if t.Defined == nil {
 		return

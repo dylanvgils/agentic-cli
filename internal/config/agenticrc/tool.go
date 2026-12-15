@@ -80,7 +80,7 @@ type ToolRun struct {
 
 // Tool is a coding tool defined in a tool file instead of shipped with agentic.
 type Tool struct {
-	// Name comes from the tool file's name; a name key in the file is refused
+	// Name is the tool file's name, never a key in it
 	Name    string      `toml:"name,omitempty" json:"name"`
 	Install ToolInstall `toml:"install,omitempty" json:"install"`
 	Build   ToolBuild   `toml:"build,omitempty" json:"build,omitzero"`

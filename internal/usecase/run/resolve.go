@@ -172,8 +172,8 @@ func (s *Service) offerToolUpdate(req Request, approved agentichome.Approved, pr
 	return s.toolUpdates.Offer(u, prompter)
 }
 
-// approvedTool sets rc's tools and returns req's tool as rc defines it, else req.Tool; it warns when that definition
-// differs from the one agentic last built.
+// approvedTool sets rc's tools and returns req's tool as rc defines it, else req.Tool; it warns if it changed since
+// the last build.
 func (s *Service) approvedTool(req Request, rc *agenticrc.Config) (tools.Tool, error) {
 	if err := s.tools.SetFromConfig(rc.Tools...); err != nil {
 		return tools.Tool{}, err

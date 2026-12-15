@@ -17,7 +17,7 @@ const toolFileExt = ".toml"
 // toolsDir holds a level's tool files, relative to the level's dir.
 var toolsDir = filepath.Join(".agentic", "tools")
 
-// loadToolFiles returns the tools defined in dir, one <name>.toml each, sorted by name; hidden files are skipped.
+// loadToolFiles returns the tools defined in dir, sorted by name; hidden files are skipped.
 func loadToolFiles(dir string) ([]Tool, error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
@@ -47,7 +47,7 @@ func loadToolFiles(dir string) ([]Tool, error) {
 	return tools, nil
 }
 
-// loadToolFile decodes and validates the tool file named file in root, naming the tool after the file.
+// loadToolFile decodes and validates root's file, naming the tool after it.
 func loadToolFile(root *os.Root, file string) (Tool, error) {
 	name, isTOML := strings.CutSuffix(file, toolFileExt)
 	if !isTOML {

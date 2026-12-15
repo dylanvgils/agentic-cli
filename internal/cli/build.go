@@ -91,7 +91,7 @@ func logBuildSummary(plan build.Plan) {
 	logging.Infof("building %d image(s): %s", len(images), strings.Join(images, ", "))
 }
 
-// allToolNames returns every tool agentic knows and the ones rc defines, sorted; Resolve approves rc's before use.
+// allToolNames returns the sorted names of the known tools and rc's, which Resolve approves before use.
 func allToolNames(rc *agenticrc.Config) []string {
 	names := toolRegistry.Names()
 	for _, t := range rc.Tools {
