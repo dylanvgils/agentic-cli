@@ -241,11 +241,20 @@ func knownToolArg(cmd *cobra.Command, args []string) error {
 	if len(args) == 0 {
 		return nil
 	}
-	err := toolRegistry.Check(args[0])
-	if err == nil || projectDefinesTool(cmd, args[0]) {
+	unknownErr := toolRegistry.Check(args[0])
+	if unknownErr == nil {
 		return nil
 	}
-	return err
+
+	// A broken tool file is why its tool is unknown; only the name is checked, so unapproved is fine
+	project, err := currentProject(cmd)
+	if err != nil {
+		return err
+	}
+	if _, defined := project.Config.Tool(args[0]); defined {
+		return nil
+	}
+	return unknownErr
 }
 
 // firstArg returns args[0], or "" when there are no args.
