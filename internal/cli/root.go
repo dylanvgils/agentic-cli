@@ -49,11 +49,20 @@ isolated Docker containers with read-only filesystems and dropped capabilities.`
 }
 
 func init() {
+	cobra.OnInitialize(initCustomTools)
+
 	rootCmd.PersistentFlags().StringVar(&toolHome, homeFlagName, defaultToolHome(),
 		"agentic data directory (overrides $AGENTIC_HOME)")
 	rootCmd.PersistentFlags().String(dockerContextFlagName, "",
 		"Docker context to use (overrides .agenticrc.toml and agentic.json)")
 	_ = rootCmd.RegisterFlagCompletionFunc(dockerContextFlagName, dockerContextsFunc)
+}
+
+// initCustomTools adds the stored custom tools before args are checked, warning about skipped ones.
+func initCustomTools() {
+	if err := addCustomTools(); err != nil {
+		logging.Warnf("custom tools skipped: %v", err)
+	}
 }
 
 // Execute runs the CLI on iostreams.Default and prints a returned error once.

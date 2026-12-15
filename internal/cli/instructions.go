@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"fmt"
+
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/run"
 	"github.com/spf13/cobra"
@@ -34,6 +36,9 @@ func runInstructions(cmd *cobra.Command, args []string) error {
 	req, namespace, err := instructionsRequest(cmd, args[0])
 	if err != nil {
 		return err
+	}
+	if !req.Tool.Runtime.HasInstructions() {
+		return fmt.Errorf("%s has no global instructions file", req.Target.ToolName)
 	}
 
 	content, err := newRunService().PreviewInstructions(req)

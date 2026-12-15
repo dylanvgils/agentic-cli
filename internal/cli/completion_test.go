@@ -81,6 +81,17 @@ func Test_toolNamesFunc(t *testing.T) {
 	}
 }
 
+func Test_toolNamesFunc_customTools(t *testing.T) {
+	// Arrange
+	storeCustomTool(t, "testtool")
+
+	// Act
+	names, _ := toolNamesFunc(nil, nil, "")
+
+	// Assert
+	assert.Equal(t, []string{"claude", "copilot", "opencode", "pi", "testtool"}, names)
+}
+
 func Test_namespacesFunc(t *testing.T) {
 	t.Run("returns the images' namespaces", func(t *testing.T) {
 		// Arrange

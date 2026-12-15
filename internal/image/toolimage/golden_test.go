@@ -4,11 +4,13 @@ import (
 	"flag"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/dockerfile/dockerfiletest"
 	"github.com/dylanvgils/agentic-cli/internal/image/layers"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools/builtin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -64,6 +66,32 @@ func TestGenerateDockerfile_golden(t *testing.T) {
 			})
 		}
 	}
+}
+
+func TestGenerateDockerfile_goldenCustomTool(t *testing.T) {
+	// Arrange
+	cfg := agenticrc.Tool{
+		Name:            "testtool",
+		InstallURL:      "https://example.test/install.sh",
+		InstallChecksum: strings.Repeat("a", 64),
+		InstallArgs:     []string{"--quiet"},
+		InstallAfter:    []string{"rm -rf /root/.cache"},
+		VersionCommand:  "testtool --version",
+		Bases:           []string{"node"},
+		AptPackages:     []string{"ripgrep"},
+		HomeDirs:        []string{".testtool"},
+		Env:             map[string]string{"TESTTOOL_NO_UPDATE": "1"},
+	}
+	tool := tools.FromConfig(cfg)
+	set := layers.Builtin()
+	path := filepath.Join("testdata", "golden", "custom-testtool.Dockerfile")
+
+	// Act
+	content, err := GenerateDockerfile(tool, set, BuildOptions{})
+
+	// Assert
+	require.NoError(t, err)
+	dockerfiletest.AssertGolden(t, path, content, *update)
 }
 
 func TestGenerateDockerdDockerfile_golden(t *testing.T) {

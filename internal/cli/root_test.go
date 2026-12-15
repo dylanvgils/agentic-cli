@@ -208,6 +208,18 @@ func Test_persistentPreRunE(t *testing.T) {
 	}
 }
 
+func Test_initCustomTools(t *testing.T) {
+	// Arrange
+	storeCustomTool(t, "claude")
+	logs := iostreamstest.StubErr(t)
+
+	// Act
+	initCustomTools()
+
+	// Assert
+	assert.Equal(t, "agentic: warning: custom tools skipped: tool \"claude\" is already defined\n", logs.String())
+}
+
 func Test_restartAfterUpgrade(t *testing.T) {
 	t.Run("not updated does nothing", func(t *testing.T) {
 		// Act

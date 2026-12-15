@@ -1,8 +1,10 @@
 package cli
 
 import (
+	"errors"
 	"time"
 
+	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools/builtin"
@@ -123,4 +125,15 @@ func (currentSecretStore) Get(name string) ([]byte, secretstore.Entry, error) {
 func newToolRegistry() *tools.Registry {
 	builtinTools := builtin.Tools()
 	return tools.NewRegistry(builtinTools...)
+}
+
+// addCustomTools adds the stored tools to toolRegistry, returning why any were skipped.
+func addCustomTools() error {
+	stored, err := agentichome.LoadCustomTools(toolHome)
+	errs := []error{err}
+	for _, cfg := range stored {
+		t := tools.FromConfig(cfg)
+		errs = append(errs, toolRegistry.Add(t))
+	}
+	return errors.Join(errs...)
 }

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -223,6 +224,51 @@ func TestService_Apply(t *testing.T) {
 		_, lintStored := agentichome.LoadCustomInstalls(home, agentichome.CustomInstallsHash(lint))
 		assert.False(t, helmStored)
 		assert.True(t, lintStored)
+	})
+
+	t.Run("removes a stored custom tool once no image of it is left", func(t *testing.T) {
+		// Arrange
+		home := t.TempDir()
+		for _, name := range []string{"testtool", "othertool"} {
+			cfg := agenticrc.Tool{
+				Name:            name,
+				InstallURL:      "https://example.test/install.sh",
+				InstallChecksum: strings.Repeat("a", 64),
+				VersionCommand:  name + " --version",
+			}
+			require.NoError(t, agentichome.SaveCustomTool(home, cfg))
+		}
+		images := map[string]*docker.ImageInfo{
+			"agentic-testtool":  {Image: "agentic-testtool", Tool: "testtool"},
+			"agentic-othertool": {Image: "agentic-othertool", Tool: "othertool"},
+		}
+		d := &dockertest.Fake{
+			ListAllImagesFn: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+				var remaining []*docker.ImageInfo
+				for _, info := range images {
+					remaining = append(remaining, info)
+				}
+				return remaining, nil
+			},
+			CleanImageFn: func(image string) error {
+				delete(images, image)
+				return nil
+			},
+		}
+		testtoolPlan := Plan{Targets: []Target{{Label: "agentic/testtool", Image: "agentic-testtool"}}}
+		svc := New(home, d, builtinRegistry())
+
+		// Act
+		iostreamstest.CaptureErr(t, func() {
+			err := svc.Apply(testtoolPlan)
+			require.NoError(t, err)
+		})
+
+		// Assert
+		stored, err := agentichome.LoadCustomTools(home)
+		require.NoError(t, err)
+		require.Len(t, stored, 1)
+		assert.Equal(t, "othertool", stored[0].Name)
 	})
 
 	t.Run("listing failure leaves stored custom installs alone", func(t *testing.T) {

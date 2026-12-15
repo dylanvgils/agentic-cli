@@ -11,20 +11,33 @@ import (
 )
 
 func Test_runInstructions(t *testing.T) {
-	// Arrange
 	stubDocker(t, &dockertest.Fake{})
 	t.Chdir(t.TempDir())
 
-	// Act
-	var err error
-	out := iostreamstest.CaptureOut(t, func() {
-		err = runInstructions(instructionsCmd, []string{"claude"})
+	t.Run("prints the tool's instructions", func(t *testing.T) {
+		// Act
+		var err error
+		out := iostreamstest.CaptureOut(t, func() {
+			err = runInstructions(instructionsCmd, []string{"claude"})
+		})
+
+		// Assert
+		require.NoError(t, err)
+		assert.Contains(t, out, "## Installed toolchains")
+		assert.Contains(t, out, "## Filesystem")
 	})
 
-	// Assert
-	require.NoError(t, err)
-	assert.Contains(t, out, "## Installed toolchains")
-	assert.Contains(t, out, "## Filesystem")
+	t.Run("tool without an instructions file is refused", func(t *testing.T) {
+		// Arrange
+		storeCustomTool(t, "testtool")
+		require.NoError(t, addCustomTools())
+
+		// Act
+		err := runInstructions(instructionsCmd, []string{"testtool"})
+
+		// Assert
+		assert.EqualError(t, err, "testtool has no global instructions file")
+	})
 }
 
 func Test_instructionsRequest(t *testing.T) {
