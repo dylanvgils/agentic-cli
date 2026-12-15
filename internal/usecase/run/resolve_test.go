@@ -667,3 +667,35 @@ func Test_requireSameRuntime(t *testing.T) {
 		})
 	}
 }
+
+func Test_credentialPresets(t *testing.T) {
+	built := tools.Tool{Runtime: tools.Runtime{CredentialPresets: []string{"anthropic", "openai"}}}
+	defined := agenticrc.Tool{
+		Name: "testtool",
+		Run:  agenticrc.ToolRun{CredentialPresets: []string{"anthropic"}},
+	}
+
+	for _, tc := range []struct {
+		name string
+		tool string
+		want []string
+	}{
+		{name: "a project tool uses its definition's presets", tool: "testtool", want: []string{"anthropic"}},
+		{name: "any other tool uses its own presets", tool: "othertool", want: []string{"anthropic", "openai"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			req := Request{
+				Target:  Target{ToolName: tc.tool},
+				Tool:    built,
+				Project: agenticrc.Project{Config: &agenticrc.Config{Tools: []agenticrc.Tool{defined}}},
+			}
+
+			// Act
+			presets := credentialPresets(req)
+
+			// Assert
+			assert.Equal(t, tc.want, presets)
+		})
+	}
+}

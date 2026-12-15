@@ -2,6 +2,7 @@
 package agenticrc
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -234,13 +235,8 @@ func Load(workDir string) (Project, error) {
 // Parse decodes and validates data as the .agenticrc.toml at path, which only names it in errors.
 func Parse(path string, data []byte) (*Config, error) {
 	rc := &Config{}
-	md, err := toml.Decode(string(data), rc)
-	if err != nil {
+	if err := decodeStrict(data, rc); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
-	}
-
-	if keys := md.Undecoded(); len(keys) > 0 {
-		return nil, fmt.Errorf("%s: unknown keys: %v", path, keys)
 	}
 
 	if err := validateRC(rc); err != nil {
@@ -264,6 +260,11 @@ func findLayers(startDir string) ([]Layer, error) {
 		layer, err := loadLevel(lvl)
 		if err != nil {
 			return nil, err
+		}
+
+		onlyEmptyToolsDir := lvl.rc == "" && len(layer.Config.Tools) == 0
+		if onlyEmptyToolsDir {
+			continue
 		}
 
 		layers = append(layers, layer)
@@ -311,35 +312,40 @@ func existingPath(path string, wantDir bool) string {
 
 // loadLevel parses lvl into one layer, named after its .agenticrc.toml or else its tools dir.
 func loadLevel(lvl level) (Layer, error) {
-	layer := Layer{
-		Path:   lvl.tools,
-		Config: &Config{},
+	rc, err := loadRC(lvl.rc)
+	if err != nil {
+		return Layer{}, err
 	}
-	if lvl.rc != "" {
-		rc, err := loadRC(lvl.rc)
-		if err != nil {
-			return Layer{}, err
-		}
-		layer = Layer{
-			Path:   lvl.rc,
-			Config: rc,
-		}
+	rc.Tools, err = loadToolFiles(lvl.tools)
+	if err != nil {
+		return Layer{}, err
 	}
-
-	if lvl.tools != "" {
-		tools, err := loadToolFiles(lvl.tools)
-		if err != nil {
-			return Layer{}, err
-		}
-		layer.Config.Tools = tools
-	}
-	return layer, nil
+	return Layer{
+		Path:   cmp.Or(lvl.rc, lvl.tools),
+		Config: rc,
+	}, nil
 }
 
+// loadRC parses the .agenticrc.toml at path; an empty path gives an empty config.
 func loadRC(path string) (*Config, error) {
+	if path == "" {
+		return &Config{}, nil
+	}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	return Parse(path, data)
+}
+
+// decodeStrict decodes TOML data into v, refusing unknown keys.
+func decodeStrict(data []byte, v any) error {
+	md, err := toml.Decode(string(data), v)
+	if err != nil {
+		return err
+	}
+	if keys := md.Undecoded(); len(keys) > 0 {
+		return fmt.Errorf("unknown keys: %v", keys)
+	}
+	return nil
 }

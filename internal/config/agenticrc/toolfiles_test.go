@@ -10,12 +10,15 @@ import (
 )
 
 func Test_loadToolFiles(t *testing.T) {
-	t.Run("names each tool after its file, skipping hidden files", func(t *testing.T) {
+	t.Run("names each tool after its file, skipping anything else", func(t *testing.T) {
 		// Arrange
 		dir := t.TempDir()
 		writeToolFile(t, dir, "testtool")
 		tools := writeToolFile(t, dir, "othertool")
-		require.NoError(t, os.WriteFile(filepath.Join(tools, ".DS_Store"), []byte("x"), 0o644))
+		for _, file := range []string{".hidden.toml", "README.md"} {
+			require.NoError(t, os.WriteFile(filepath.Join(tools, file), []byte("x"), 0o644))
+		}
+		require.NoError(t, os.Mkdir(filepath.Join(tools, "claude"), 0o755))
 
 		// Act
 		result, err := loadToolFiles(tools)
@@ -32,12 +35,6 @@ func Test_loadToolFiles(t *testing.T) {
 		content string
 		want    string
 	}{
-		{
-			name:    "not a toml file",
-			file:    "README.md",
-			content: "x",
-			want:    "not a tool file: name it <tool>.toml",
-		},
 		{
 			name:    "invalid tool name",
 			file:    "test-tool.toml",

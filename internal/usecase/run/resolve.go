@@ -60,7 +60,7 @@ func (s *Service) Resolve(req Request, prompter Prompter) (*Plan, error) {
 	home := req.Flags.ToolHome
 	// Only the tool's credentials; approval still covers every entry
 	project := req.Project.Config
-	presets := req.Tool.Runtime.CredentialPresets
+	presets := credentialPresets(req)
 	req.Project.Config = project.WithCredentialsFor(req.Target.ToolName, presets)
 
 	// Before any prompt, so a run the runtime can't do doesn't waste the user's approvals
@@ -324,4 +324,12 @@ func requireSameRuntime(checked runtimeChoice, flags Flags, approved *agenticrc.
 		return errors.New("the approved config picks a different runtime than the one checked")
 	}
 	return nil
+}
+
+// credentialPresets returns the presets req's tool uses; the project's definition wins over the one last built.
+func credentialPresets(req Request) []string {
+	if defined, ok := req.Project.Config.Tool(req.Target.ToolName); ok {
+		return defined.Run.CredentialPresets
+	}
+	return req.Tool.Runtime.CredentialPresets
 }

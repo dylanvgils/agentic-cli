@@ -1,6 +1,8 @@
 package agenticrc
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -464,6 +466,20 @@ func Test_findLayers(t *testing.T) {
 		require.ErrorContains(t, err, rcPath)
 		assert.Empty(t, layers)
 	})
+}
+
+func Test_findLayers_agenticHome(t *testing.T) {
+	// Arrange
+	dirs := nestedDirs(t, 1)
+	stateDir := filepath.Join(dirs[0], ".agentic", "tools", "claude", "data")
+	require.NoError(t, os.MkdirAll(stateDir, 0o755))
+
+	// Act
+	layers, err := findLayers(dirs[1])
+
+	// Assert
+	require.NoError(t, err)
+	assert.Empty(t, layers)
 }
 
 func TestLoad(t *testing.T) {
