@@ -23,7 +23,7 @@ What each tool gets on top of the [mounts every tool gets](volume-mounts.md#all-
 
 | Host path          | Container path | Purpose                        |
 | ------------------ | -------------- | ------------------------------ |
-| `copilot`          | `.copilot`     | Login and config               |
+| `copilot/data`     | `.copilot`     | Login and config               |
 | tmpfs (1 GB, exec) | `.cache`       | Cache (Copilot ignores `/tmp`) |
 
 ## OpenCode
@@ -51,12 +51,12 @@ What each tool gets on top of the [mounts every tool gets](volume-mounts.md#all-
 
 | Host path      | Container path | Purpose                             |
 | -------------- | -------------- | ----------------------------------- |
-| `pi/agent`     | `.pi/agent`    | Login, settings, sessions, packages |
+| `pi/data`      | `.pi/agent`    | Login, settings, sessions, packages |
 | tmpfs (1 GB)   | `.npm`         | npm cache                           |
 
 ## Your own tool
 
-A project can define a tool agentic doesn't ship, in its own file `.agentic/tools/<name>.toml`. Like `.agenticrc.toml`, a `.agentic/tools` dir can sit at any level and applies to the directories below it. The file name is the tool's name: a lowercase letter, then up to 31 lowercase letters or digits, unique across levels and not a built-in tool's name.
+A project can define a tool agentic doesn't ship, in its own file `.agentic/tools/<name>.toml`. Like `.agenticrc.toml`, a `.agentic/tools` dir can sit at any level and applies to the directories below it. The file name is the tool's name: a lowercase letter, then up to 31 lowercase letters or digits, unique across levels and not a built-in tool's name. `proxy`, `dind`, `aqua`, `dockerd`, `root` and names starting with `base` are reserved.
 
 1. Get the SHA-256 of the tool's install script:
 
@@ -130,4 +130,4 @@ Each `[[run.state]]` entry:
 | Key    | Type   | Description                                                                 |
 | ------ | ------ | --------------------------------------------------------------------------- |
 | `name` | string | The dir in `$AGENTIC_HOME/tools/<tool>`, must match `^[a-z0-9][a-z0-9_-]*$` |
-| `path` | string | The container dir, under `$CONTAINER_HOME/`                                 |
+| `path` | string | The container dir, under `$CONTAINER_HOME/`, without `:`                    |

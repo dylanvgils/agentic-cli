@@ -29,7 +29,7 @@ func Run(t *testing.T, s Script) (string, string) {
 	}
 	lines := buildsteps.RenderScript("test", s.Text, s.Vars)
 	text := strings.Join(lines, "\n") + "\n" + s.Probe
-	cmd := exec.Command("bash", "-euo", "pipefail", "-c", text)
+	cmd := exec.Command("bash", "-euo", "pipefail", "-c", text) // NOSONAR - test helper, the host's bash is intended
 	cmd.Dir = t.TempDir()
 	cmd.Env = s.Env
 	cmd.Stdin = strings.NewReader(s.Stdin)

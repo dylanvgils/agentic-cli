@@ -1,6 +1,8 @@
 package docker
 
 import (
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -27,7 +29,7 @@ func recoverExtras(baseLabel string) []string {
 	return extras
 }
 
-// RecoverVersionArgs parses an agentic.version-args label into a layer name -> version map
+// RecoverVersionArgs parses a version-args or version-pins label into a layer name -> version map
 // (e.g. "node@24,java@17" -> {"node": "24", "java": "17"}) for merging into BuildOptions.Versions.
 func RecoverVersionArgs(versionArgsLabel string) map[string]string {
 	versions := make(map[string]string)
@@ -99,9 +101,8 @@ func buildBaseLabel(extras []string, extraVersions map[string]string) string {
 	return strings.Join(parts, ",")
 }
 
-// buildVersionArgsLabel constructs the agentic.version-args label from each layer's resolved
-// version (override or embedded default), so `agentic update` can replay it via RecoverVersionArgs.
-func buildVersionArgsLabel(set *layers.Set, names []string, overrides map[string]string) string {
+// VersionArgsLabel returns the agentic.version-args label: each layer's override or default version.
+func VersionArgsLabel(set *layers.Set, names []string, overrides map[string]string) string {
 	var parts []string
 
 	for _, name := range names {
@@ -115,6 +116,17 @@ func buildVersionArgsLabel(set *layers.Set, names []string, overrides map[string
 		}
 	}
 
+	return strings.Join(parts, ",")
+}
+
+// buildVersionPinsLabel returns the agentic.version-pins label, sorted by layer.
+func buildVersionPinsLabel(pins map[string]string) string {
+	var parts []string
+	for _, name := range slices.Sorted(maps.Keys(pins)) {
+		if ver := pins[name]; ver != "" {
+			parts = append(parts, name+"@"+ver)
+		}
+	}
 	return strings.Join(parts, ",")
 }
 
@@ -147,6 +159,7 @@ func imageLabelPairs(info ImageInfo) []struct{ key, value string } {
 		{labelToolVersion, info.Version},
 		{labelBase, info.Base},
 		{labelVersionArgs, info.VersionArgs},
+		{labelVersionPins, info.VersionPins},
 		{labelApt, info.Apt},
 		{labelAqua, info.Aqua},
 		{labelCustomInstalls, info.CustomInstalls},
@@ -192,7 +205,8 @@ func (c *Client) stampImageLabels(image, tool string, opts toolimage.BuildOption
 		Namespace:          strings.TrimSuffix(image, "-"+tool),
 		Tool:               tool,
 		Base:               c.collectBaseLabel(image, opts.BaseOverride),
-		VersionArgs:        buildVersionArgsLabel(c.layers, buildLayers, opts.Versions),
+		VersionArgs:        VersionArgsLabel(c.layers, buildLayers, opts.Versions),
+		VersionPins:        buildVersionPinsLabel(opts.Versions),
 		Apt:                strings.Join(opts.AptPackages, ","),
 		Aqua:               strings.Join(opts.AquaPackages, ","),
 		CustomInstalls:     strings.Join(customInstallNames, ","),

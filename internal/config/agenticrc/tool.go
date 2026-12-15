@@ -3,19 +3,33 @@ package agenticrc
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 )
 
 // containerHomePrefix starts every container path a Tool sets.
 const containerHomePrefix = "$CONTAINER_HOME/"
 
+// reservedNamePrefix starts the names that would clash with agentic's base images.
+const reservedNamePrefix = "base"
+
 var (
-	// validToolName is a Docker repository name component and a Linux user name, with no '-' so image names stay unambiguous.
+	// reservedToolNames would clash with agentic's own images (agentic-proxy) or the container's root user.
+	reservedToolNames = []string{
+		"aqua",
+		"dind",
+		"dockerd",
+		"proxy",
+		"root",
+	}
+
+	// validToolName fits image and Linux user names; no '-', so image names stay unambiguous.
 	validToolName = regexp.MustCompile(`^[a-z][a-z0-9]{0,31}$`)
 
-	// validInstallURL is an https URL with no query or shell metacharacters, as the build passes it to curl unquoted.
+	// validInstallURL has no shell metacharacters, as the build passes it to curl unquoted.
 	validInstallURL = regexp.MustCompile(`^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~%+/-]*)?$`)
 
 	// validChecksum is a hex SHA-256.
@@ -28,13 +42,10 @@ var (
 	validStateName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
 )
 
-// Tool is a coding tool defined in a tool file instead of shipped with agentic.
-type Tool struct {
-	// Name comes from the tool file's name; a name key in the file is refused
-	Name    string      `toml:"name,omitempty" json:"name"`
-	Install ToolInstall `toml:"install,omitempty" json:"install"`
-	Build   ToolBuild   `toml:"build,omitempty" json:"build,omitzero"`
-	Run     ToolRun     `toml:"run,omitempty" json:"run,omitzero"`
+// ToolState is a container dir kept across runs in the tool's state dir under Name.
+type ToolState struct {
+	Name string `toml:"name,omitempty" json:"name"`
+	Path string `toml:"path,omitempty" json:"path"`
 }
 
 // ToolInstall is how a Tool is installed into its image.
@@ -60,18 +71,20 @@ type ToolBuild struct {
 
 // ToolRun is what a run of a Tool gets.
 type ToolRun struct {
-	AllowedHosts []string `toml:"allowed_hosts,omitempty" json:"allowed_hosts,omitempty"`
-	// CredentialPresets are the presets the tool uses
+	AllowedHosts      []string    `toml:"allowed_hosts,omitempty" json:"allowed_hosts,omitempty"`
 	CredentialPresets []string    `toml:"credential_presets,omitempty" json:"credential_presets,omitempty"`
 	State             []ToolState `toml:"state,omitempty" json:"state,omitempty"`
-	// Instructions is the container path of the tool's global instructions file, inside one of State's paths
+	// Instructions is the global instructions file's container path, inside one of State's paths
 	Instructions string `toml:"instructions,omitempty" json:"instructions,omitempty"`
 }
 
-// ToolState is a container dir kept across runs in the tool's state dir under Name.
-type ToolState struct {
-	Name string `toml:"name,omitempty" json:"name"`
-	Path string `toml:"path,omitempty" json:"path"`
+// Tool is a coding tool defined in a tool file instead of shipped with agentic.
+type Tool struct {
+	// Name comes from the tool file's name; a name key in the file is refused
+	Name    string      `toml:"name,omitempty" json:"name"`
+	Install ToolInstall `toml:"install,omitempty" json:"install"`
+	Build   ToolBuild   `toml:"build,omitempty" json:"build,omitzero"`
+	Run     ToolRun     `toml:"run,omitempty" json:"run,omitzero"`
 }
 
 // Validate returns an error naming t if any of its fields is invalid.
@@ -106,7 +119,41 @@ func (t Tool) InstructionsState() (state ToolState, rel string, ok bool) {
 	return ToolState{}, "", false
 }
 
-// validateInstructions requires an unset path, or one inside a state path so its host file is known.
+// validatePrintable refuses control characters: a newline could inject Dockerfile lines.
+func (t Tool) validatePrintable() error {
+	for _, value := range t.textValues() {
+		if !isPrintable(value) {
+			return fmt.Errorf("value %q has unprintable characters", value)
+		}
+	}
+	return nil
+}
+
+// textValues returns t's strings, except the name and install URL, which have strict patterns.
+func (t Tool) textValues() []string {
+	install := t.Install
+	build := t.Build
+	run := t.Run
+	envKeys := maps.Keys(build.Env)
+	envValues := maps.Values(build.Env)
+
+	values := []string{install.Checksum, install.VersionCommand, run.Instructions}
+	values = append(values, install.Args...)
+	values = append(values, install.After...)
+	values = append(values, build.Bases...)
+	values = append(values, build.AptPackages...)
+	values = append(values, build.HomeDirs...)
+	values = append(values, run.AllowedHosts...)
+	values = append(values, run.CredentialPresets...)
+	values = slices.AppendSeq(values, envKeys)
+	values = slices.AppendSeq(values, envValues)
+	for _, state := range run.State {
+		values = append(values, state.Name, state.Path)
+	}
+	return values
+}
+
+// validateInstructions requires a path inside a state path, if set.
 func (t Tool) validateInstructions() error {
 	instructions := t.Run.Instructions
 	if instructions == "" {
@@ -119,37 +166,13 @@ func (t Tool) validateInstructions() error {
 	return nil
 }
 
-// validatePrintable refuses control characters such as newlines, which would break out of the generated Dockerfile.
-func (t Tool) validatePrintable() error {
-	install := t.Install
-	build := t.Build
-	run := t.Run
-	values := []string{install.Checksum, install.VersionCommand, run.Instructions}
-	values = append(values, install.Args...)
-	values = append(values, install.After...)
-	values = append(values, build.Bases...)
-	values = append(values, build.AptPackages...)
-	values = append(values, build.HomeDirs...)
-	values = append(values, run.AllowedHosts...)
-	values = append(values, run.CredentialPresets...)
-	for key, value := range build.Env {
-		values = append(values, key, value)
-	}
-	for _, state := range run.State {
-		values = append(values, state.Name, state.Path)
-	}
-	for _, value := range values {
-		if !isPrintable(value) {
-			return fmt.Errorf("value %q has unprintable characters", value)
-		}
-	}
-	return nil
-}
-
 // CheckToolName returns an error if name can't name a defined tool.
 func CheckToolName(name string) error {
 	if !validToolName.MatchString(name) {
 		return fmt.Errorf("invalid tool name %q: use a lowercase letter, then up to 31 lowercase letters or digits", name)
+	}
+	if strings.HasPrefix(name, reservedNamePrefix) || slices.Contains(reservedToolNames, name) {
+		return fmt.Errorf("tool name %q is reserved by agentic", name)
 	}
 	return nil
 }
@@ -212,15 +235,18 @@ func validateState(states []ToolState) error {
 		}
 		seen[s.Name] = true
 		if !isContainerHomePath(s.Path) {
-			return fmt.Errorf("run.state %q: path %q must be a clean path under %s", s.Name, s.Path, containerHomePrefix)
+			return fmt.Errorf("run.state %q: path %q must be a clean path under %s without ':'", s.Name, s.Path, containerHomePrefix)
 		}
 	}
 	return nil
 }
 
-// isContainerHomePath reports whether p is a clean path below the container home.
+// isContainerHomePath reports whether p is a clean path below the container home, without the ':' that starts mount options.
 func isContainerHomePath(p string) bool {
 	rel, found := strings.CutPrefix(p, containerHomePrefix)
+	if !found || rel == "" || strings.Contains(rel, ":") {
+		return false
+	}
 	escapes := rel == ".." || strings.HasPrefix(rel, "../")
-	return found && rel != "" && path.Clean(rel) == rel && !path.IsAbs(rel) && !escapes
+	return path.Clean(rel) == rel && !path.IsAbs(rel) && !escapes
 }

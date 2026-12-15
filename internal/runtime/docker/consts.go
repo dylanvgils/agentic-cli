@@ -78,10 +78,11 @@ const (
 	// (see collectBaseLabel) - what `agentic inspect` shows as "what is this image?".
 	labelBase = "agentic.base"
 
-	// labelVersionArgs records the requested ARG defaults used to generate the Dockerfile (see
-	// buildVersionArgsLabel), which `agentic update` replays via RecoverVersionArgs to keep
-	// base/extra stages cache-hits across rebuilds - "how do I rebuild this identically?".
+	// labelVersionArgs records each layer's resolved version; update rebuilds when it changes.
 	labelVersionArgs = "agentic.version-args"
+
+	// labelVersionPins records the pinned layer versions, which update replays.
+	labelVersionPins = "agentic.version-pins"
 
 	// labelApt records the comma-separated apt packages installed, recovered verbatim by
 	// RecoverList so `agentic update` can merge in new packages without dropping old ones.

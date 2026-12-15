@@ -385,8 +385,7 @@ func writeCustomSection(b *strings.Builder, custom string) {
 	b.WriteString("\n")
 }
 
-// saveSnapshot saves run's instructions snapshot back to its tool's instructions file; without a snapshot or
-// instructions file, or for an unknown tool, there is nothing to do.
+// saveSnapshot saves run's instructions snapshot back to its tool's instructions file, if it has both.
 func (s *Service) saveSnapshot(run sandbox.RunRef) error {
 	toolConfig, ok := s.tools.Get(run.Tool)
 	if !ok || !toolConfig.Runtime.HasInstructions() {
