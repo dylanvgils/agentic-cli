@@ -3,8 +3,10 @@ package agenticrc
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -28,6 +30,12 @@ var (
 	validStateName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
 )
 
+// ToolState is a container dir kept across runs in the tool's state dir under Name.
+type ToolState struct {
+	Name string `toml:"name,omitempty" json:"name"`
+	Path string `toml:"path,omitempty" json:"path"`
+}
+
 // Tool is a coding tool defined in config instead of shipped with agentic.
 type Tool struct {
 	Name string `toml:"name,omitempty" json:"name"`
@@ -50,12 +58,6 @@ type Tool struct {
 	State             []ToolState `toml:"state,omitempty" json:"state,omitempty"`
 	// Instructions is the container path of the tool's global instructions file, inside one of State's paths
 	Instructions string `toml:"instructions,omitempty" json:"instructions,omitempty"`
-}
-
-// ToolState is a container dir kept across runs in the tool's state dir under Name.
-type ToolState struct {
-	Name string `toml:"name,omitempty" json:"name"`
-	Path string `toml:"path,omitempty" json:"path"`
 }
 
 // Validate returns an error naming t if any of its fields is invalid.
@@ -89,20 +91,21 @@ func (t Tool) InstructionsState() (state ToolState, rel string, ok bool) {
 	return ToolState{}, "", false
 }
 
-// validateInstructions requires an unset path, or one inside a state path so its host file is known.
-func (t Tool) validateInstructions() error {
-	if t.Instructions == "" {
-		return nil
-	}
-	_, _, inState := t.InstructionsState()
-	if !inState || !isContainerHomePath(t.Instructions) {
-		return fmt.Errorf("instructions %q must be a clean path inside one of the state paths", t.Instructions)
+// validatePrintable refuses control characters such as newlines, which would break out of the generated Dockerfile.
+func (t Tool) validatePrintable() error {
+	for _, value := range t.textValues() {
+		if !isPrintable(value) {
+			return fmt.Errorf("value %q has unprintable characters", value)
+		}
 	}
 	return nil
 }
 
-// validatePrintable refuses control characters such as newlines, which would break out of the generated Dockerfile.
-func (t Tool) validatePrintable() error {
+// textValues returns every string t sets, except the name and install URL, which have their own strict patterns.
+func (t Tool) textValues() []string {
+	envKeys := maps.Keys(t.Env)
+	envValues := maps.Values(t.Env)
+
 	values := []string{t.InstallChecksum, t.VersionCommand, t.Instructions}
 	values = append(values, t.InstallArgs...)
 	values = append(values, t.InstallAfter...)
@@ -111,16 +114,22 @@ func (t Tool) validatePrintable() error {
 	values = append(values, t.HomeDirs...)
 	values = append(values, t.AllowedHosts...)
 	values = append(values, t.CredentialPresets...)
-	for key, value := range t.Env {
-		values = append(values, key, value)
-	}
+	values = slices.AppendSeq(values, envKeys)
+	values = slices.AppendSeq(values, envValues)
 	for _, state := range t.State {
 		values = append(values, state.Name, state.Path)
 	}
-	for _, value := range values {
-		if !isPrintable(value) {
-			return fmt.Errorf("value %q has unprintable characters", value)
-		}
+	return values
+}
+
+// validateInstructions requires an unset path, or one inside a state path so its host file is known.
+func (t Tool) validateInstructions() error {
+	if t.Instructions == "" {
+		return nil
+	}
+	_, _, inState := t.InstructionsState()
+	if !inState || !isContainerHomePath(t.Instructions) {
+		return fmt.Errorf("instructions %q must be a clean path inside one of the state paths", t.Instructions)
 	}
 	return nil
 }

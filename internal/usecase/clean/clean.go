@@ -250,14 +250,15 @@ func (s *Service) pruneStore(before storedRefs) {
 		return
 	}
 
-	for hash := range before.customInstalls {
-		if !after.customInstalls[hash] {
-			_ = agentichome.RemoveCustomInstalls(s.home, hash)
-		}
-	}
-	for tool := range before.tools {
-		if !after.tools[tool] {
-			_ = agentichome.RemoveCustomTool(s.home, tool)
+	s.removeUnused(before.customInstalls, after.customInstalls, agentichome.RemoveCustomInstalls)
+	s.removeUnused(before.tools, after.tools, agentichome.RemoveCustomTool)
+}
+
+// removeUnused calls remove for each ref in before that after lacks, ignoring errors.
+func (s *Service) removeUnused(before, after map[string]bool, remove func(home, ref string) error) {
+	for ref := range before {
+		if !after[ref] {
+			_ = remove(s.home, ref)
 		}
 	}
 }
