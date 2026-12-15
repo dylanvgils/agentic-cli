@@ -104,16 +104,18 @@ agentic remembers a built tool, so every command knows it from any directory. Af
 
 ### Tool file keys
 
+Keys are optional unless marked required.
+
 `[install]` is how the tool gets into its image:
 
-| Key               | Type   | Description                                                  | Default |
-| ----------------- | ------ | ------------------------------------------------------------ | ------- |
-| `url`             | string | The vendor's `https://` install script, without query string | -       |
-| `checksum`        | string | The script's SHA-256 in lowercase hex                        | -       |
-| `args`            | list   | Arguments passed to the script                               | -       |
-| `after`           | list   | Shell commands run after the script                          | -       |
-| `as_user`         | bool   | Run the script as the tool user instead of root              | `false` |
-| `version_command` | string | Prints the installed version; also checks the install worked | -       |
+| Key               | Type   | Description                                                            | Default |
+| ----------------- | ------ | ---------------------------------------------------------------------- | ------- |
+| `url`             | string | Required. The vendor's `https://` install script, without query string | -       |
+| `checksum`        | string | Required. The script's SHA-256 in lowercase hex                        | -       |
+| `args`            | list   | Arguments passed to the script                                         | -       |
+| `after`           | list   | Shell commands run after the script                                    | -       |
+| `as_user`         | bool   | Run the script as the tool user instead of root                        | `false` |
+| `version_command` | string | Required. Prints the installed version; also checks the install worked | -       |
 
 `[build]` is what else the image gets:
 
@@ -126,16 +128,16 @@ agentic remembers a built tool, so every command knows it from any directory. Af
 
 `[run]` is what each run gets:
 
-| Key                  | Type           | Description                                                                    |
-| -------------------- | -------------- | ------------------------------------------------------------------------------ |
-| `allowed_hosts`      | list           | Hosts the tool always needs, added to the [egress allowlist](egress-proxy.md) |
-| `credential_presets` | list           | [Credential presets](credential-injection.md) the tool uses                    |
+| Key                  | Type           | Description                                                                                 |
+| -------------------- | -------------- | ------------------------------------------------------------------------------------------- |
+| `allowed_hosts`      | list           | Hosts the tool always needs, added to the [egress allowlist](egress-proxy.md)               |
+| `credential_presets` | list           | [Credential presets](credential-injection.md) the tool uses                                 |
 | `instructions`       | string         | File for the [environment instructions](environment-instructions.md), inside a `state` path |
-| `state`              | list of tables | Container dirs kept across runs, see below                                     |
+| `state`              | list of tables | Container dirs kept across runs, see below                                                  |
 
 Each `[[run.state]]` entry:
 
-| Key    | Type   | Description                                                                 |
-| ------ | ------ | --------------------------------------------------------------------------- |
-| `name` | string | The host dir in `$AGENTIC_HOME/tools/<tool>`, matching `^[a-z0-9][a-z0-9_-]*$` |
-| `path` | string | The container dir, under `$CONTAINER_HOME/`, without `:`                    |
+| Key    | Type   | Description                                                                              |
+| ------ | ------ | ---------------------------------------------------------------------------------------- |
+| `name` | string | Required. The host dir in `$AGENTIC_HOME/tools/<tool>`, matching `^[a-z0-9][a-z0-9_-]*$` |
+| `path` | string | Required. The container dir, under `$CONTAINER_HOME/`, without `:`                       |
