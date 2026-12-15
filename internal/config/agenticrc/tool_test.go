@@ -48,6 +48,16 @@ func TestTool_Validate(t *testing.T) {
 			wantErr: `invalid tool name "1tool": use a lowercase letter, then up to 31 lowercase letters or digits`,
 		},
 		{
+			name:    "reserved name",
+			change:  func(tool *Tool) { tool.Name = "root" },
+			wantErr: `tool name "root" is reserved by agentic`,
+		},
+		{
+			name:    "reserved name prefix",
+			change:  func(tool *Tool) { tool.Name = "basetool" },
+			wantErr: `tool name "basetool" is reserved by agentic`,
+		},
+		{
 			name:    "http install url",
 			change:  func(tool *Tool) { tool.InstallURL = "http://example.test/install.sh" },
 			wantErr: `tool "testtool": install_url "http://example.test/install.sh" must be an https URL without query or special characters`,
@@ -91,7 +101,7 @@ func TestTool_Validate(t *testing.T) {
 				tool.State[0].Path = "/etc"
 				tool.Instructions = ""
 			},
-			wantErr: `tool "testtool": state "config": path "/etc" must be a clean path under $CONTAINER_HOME/`,
+			wantErr: `tool "testtool": state "config": path "/etc" must be a clean path under $CONTAINER_HOME/ without ':'`,
 		},
 		{
 			name: "state path climbing out of the container home",
@@ -99,7 +109,7 @@ func TestTool_Validate(t *testing.T) {
 				tool.State[0].Path = "$CONTAINER_HOME/../etc"
 				tool.Instructions = ""
 			},
-			wantErr: `tool "testtool": state "config": path "$CONTAINER_HOME/../etc" must be a clean path under $CONTAINER_HOME/`,
+			wantErr: `tool "testtool": state "config": path "$CONTAINER_HOME/../etc" must be a clean path under $CONTAINER_HOME/ without ':'`,
 		},
 		{
 			name: "absolute state path after the prefix",
@@ -107,7 +117,15 @@ func TestTool_Validate(t *testing.T) {
 				tool.State[0].Path = "$CONTAINER_HOME//etc"
 				tool.Instructions = ""
 			},
-			wantErr: `tool "testtool": state "config": path "$CONTAINER_HOME//etc" must be a clean path under $CONTAINER_HOME/`,
+			wantErr: `tool "testtool": state "config": path "$CONTAINER_HOME//etc" must be a clean path under $CONTAINER_HOME/ without ':'`,
+		},
+		{
+			name: "state path with mount options",
+			change: func(tool *Tool) {
+				tool.State[0].Path = "$CONTAINER_HOME/.testtool:ro"
+				tool.Instructions = ""
+			},
+			wantErr: `tool "testtool": state "config": path "$CONTAINER_HOME/.testtool:ro" must be a clean path under $CONTAINER_HOME/ without ':'`,
 		},
 		{
 			name:    "state name used twice",

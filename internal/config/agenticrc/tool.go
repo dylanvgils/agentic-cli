@@ -13,7 +13,19 @@ import (
 // containerHomePrefix starts every container path a Tool sets.
 const containerHomePrefix = "$CONTAINER_HOME/"
 
+// reservedNamePrefix starts the names that would clash with agentic's base images.
+const reservedNamePrefix = "base"
+
 var (
+	// reservedToolNames would clash with agentic's own images (agentic-proxy) or the container's root user.
+	reservedToolNames = []string{
+		"aqua",
+		"dind",
+		"dockerd",
+		"proxy",
+		"root",
+	}
+
 	// validToolName fits image and Linux user names; no '-', so image names stay unambiguous.
 	validToolName = regexp.MustCompile(`^[a-z][a-z0-9]{0,31}$`)
 
@@ -138,6 +150,9 @@ func CheckToolName(name string) error {
 	if !validToolName.MatchString(name) {
 		return fmt.Errorf("invalid tool name %q: use a lowercase letter, then up to 31 lowercase letters or digits", name)
 	}
+	if strings.HasPrefix(name, reservedNamePrefix) || slices.Contains(reservedToolNames, name) {
+		return fmt.Errorf("tool name %q is reserved by agentic", name)
+	}
 	return nil
 }
 
@@ -187,15 +202,18 @@ func validateState(states []ToolState) error {
 		}
 		seen[s.Name] = true
 		if !isContainerHomePath(s.Path) {
-			return fmt.Errorf("state %q: path %q must be a clean path under %s", s.Name, s.Path, containerHomePrefix)
+			return fmt.Errorf("state %q: path %q must be a clean path under %s without ':'", s.Name, s.Path, containerHomePrefix)
 		}
 	}
 	return nil
 }
 
-// isContainerHomePath reports whether p is a clean path below the container home.
+// isContainerHomePath reports whether p is a clean path below the container home, without the ':' that starts mount options.
 func isContainerHomePath(p string) bool {
 	rel, found := strings.CutPrefix(p, containerHomePrefix)
+	if !found || rel == "" || strings.Contains(rel, ":") {
+		return false
+	}
 	escapes := rel == ".." || strings.HasPrefix(rel, "../")
-	return found && rel != "" && path.Clean(rel) == rel && !path.IsAbs(rel) && !escapes
+	return path.Clean(rel) == rel && !path.IsAbs(rel) && !escapes
 }
