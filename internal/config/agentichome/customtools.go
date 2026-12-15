@@ -40,22 +40,14 @@ func SaveCustomTool(toolHome string, t agenticrc.Tool) error {
 // LoadCustomTools returns the stored tools sorted by name; an unreadable or invalid file is skipped and named in the
 // returned error.
 func LoadCustomTools(toolHome string) ([]agenticrc.Tool, error) {
-	dir := filepath.Join(toolHome, CustomToolsDirName)
-	entries, err := os.ReadDir(dir)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, nil
-	}
+	names, err := customToolNames(toolHome)
 	if err != nil {
 		return nil, err
 	}
 
 	var loaded []agenticrc.Tool
 	var errs []error
-	for _, entry := range entries {
-		name, isTool := strings.CutSuffix(entry.Name(), customToolExt)
-		if !isTool || entry.IsDir() {
-			continue
-		}
+	for _, name := range names {
 		t, err := loadCustomTool(toolHome, name)
 		if err != nil {
 			errs = append(errs, err)
@@ -78,6 +70,27 @@ func RemoveCustomTool(toolHome, name string) error {
 		return nil
 	}
 	return err
+}
+
+// customToolNames returns the sorted names of the tool files stored under toolHome; none when the dir is missing.
+func customToolNames(toolHome string) ([]string, error) {
+	dir := filepath.Join(toolHome, CustomToolsDirName)
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	var names []string
+	for _, entry := range entries {
+		name, isTool := strings.CutSuffix(entry.Name(), customToolExt)
+		if isTool && !entry.IsDir() {
+			names = append(names, name)
+		}
+	}
+	return names, nil
 }
 
 // loadCustomTool reads and validates name's stored tool; errors name its file.
