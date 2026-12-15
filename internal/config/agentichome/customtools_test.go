@@ -72,6 +72,42 @@ func TestSaveCustomTool(t *testing.T) {
 	})
 }
 
+func TestRecordToolBuilt(t *testing.T) {
+	defined := testTool("testtool")
+
+	for _, tc := range []struct {
+		name       string
+		tool       string
+		defined    *agenticrc.Tool
+		wantStored []agenticrc.Tool
+	}{
+		{
+			name:       "stores a project tool",
+			tool:       "testtool",
+			defined:    &defined,
+			wantStored: []agenticrc.Tool{defined},
+		},
+		{name: "stores nothing for any other tool", tool: "claude"},
+	} {
+		t.Run(tc.name+" and resets its update check", func(t *testing.T) {
+			// Arrange
+			home := t.TempDir()
+
+			// Act
+			err := RecordToolBuilt(home, tc.tool, tc.defined)
+
+			// Assert
+			require.NoError(t, err)
+			stored, err := LoadCustomTools(home)
+			require.NoError(t, err)
+			assert.Equal(t, tc.wantStored, stored)
+			state, err := LoadState(home)
+			require.NoError(t, err)
+			assert.Contains(t, state.LastToolVersionCheck, tc.tool)
+		})
+	}
+}
+
 func TestLoadCustomTools(t *testing.T) {
 	t.Run("returns the stored tools", func(t *testing.T) {
 		// Arrange

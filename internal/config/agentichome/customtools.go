@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
@@ -35,6 +36,21 @@ func SaveCustomTool(toolHome string, t agenticrc.Tool) error {
 	}
 	path := customToolPath(toolHome, t.Name)
 	return hostfs.Data.SaveJSON(path, t)
+}
+
+// RecordToolBuilt resets name's update check and stores defined, a project tool's definition, so any directory knows the
+// tool; nil for any other tool.
+func RecordToolBuilt(toolHome, name string, defined *agenticrc.Tool) error {
+	var saveErr error
+	if defined != nil {
+		saveErr = SaveCustomTool(toolHome, *defined)
+	}
+
+	state, err := LoadState(toolHome)
+	if err == nil {
+		err = state.MarkToolChecked(name, time.Now(), toolHome)
+	}
+	return errors.Join(saveErr, err)
 }
 
 // LoadCustomTools returns the stored tools sorted by name; the error names the broken files it skipped.

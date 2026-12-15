@@ -58,63 +58,45 @@ func TestBuiltin(t *testing.T) {
 
 func TestBuiltin_matchSchema(t *testing.T) {
 	// Arrange
-	data, err := os.ReadFile(filepath.Join("..", "..", "..", "schemas", "agenticrc.schema.json"))
-	require.NoError(t, err)
-	var schema struct {
-		Properties struct {
-			Build struct {
-				Properties struct {
-					Bases struct {
-						Items struct {
-							Enum []string `json:"enum"`
-						} `json:"items"`
-					} `json:"bases"`
-					Versions struct {
-						Properties map[string]any `json:"properties"`
-					} `json:"versions"`
-				} `json:"properties"`
-			} `json:"build"`
-		} `json:"properties"`
-	}
 	set := Builtin()
 	extras := set.Extras()
 
 	// Act
-	err = json.Unmarshal(data, &schema)
+	rc := readBuildSchema(t, "agenticrc.schema.json")
+	tool := readBuildSchema(t, "agentic-tool.schema.json")
 
 	// Assert
-	require.NoError(t, err)
-	build := schema.Properties.Build.Properties
-	versionKeys := slices.Collect(maps.Keys(build.Versions.Properties))
-	assert.ElementsMatch(t, extras, build.Bases.Items.Enum, "build.bases enum in agenticrc.schema.json")
+	versionKeys := slices.Collect(maps.Keys(rc.Versions.Properties))
+	assert.ElementsMatch(t, extras, rc.Bases.Items.Enum, "build.bases enum in agenticrc.schema.json")
 	assert.ElementsMatch(t, extras, versionKeys, "build.versions properties in agenticrc.schema.json")
+	assert.ElementsMatch(t, extras, tool.Bases.Items.Enum, "build.bases enum in agentic-tool.schema.json")
 }
 
-func TestBuiltin_matchToolSchema(t *testing.T) {
-	// Arrange
-	data, err := os.ReadFile(filepath.Join("..", "..", "..", "schemas", "agentic-tool.schema.json"))
+// buildSchema is the part of a schema's build table that names the layers.
+type buildSchema struct {
+	Bases struct {
+		Items struct {
+			Enum []string `json:"enum"`
+		} `json:"items"`
+	} `json:"bases"`
+	Versions struct {
+		Properties map[string]any `json:"properties"`
+	} `json:"versions"`
+}
+
+// readBuildSchema returns the build table of the schema in file.
+func readBuildSchema(t *testing.T, file string) buildSchema {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("..", "..", "..", "schemas", file))
 	require.NoError(t, err)
+
 	var schema struct {
 		Properties struct {
 			Build struct {
-				Properties struct {
-					Bases struct {
-						Items struct {
-							Enum []string `json:"enum"`
-						} `json:"items"`
-					} `json:"bases"`
-				} `json:"properties"`
+				Properties buildSchema `json:"properties"`
 			} `json:"build"`
 		} `json:"properties"`
 	}
-	set := Builtin()
-	extras := set.Extras()
-
-	// Act
-	err = json.Unmarshal(data, &schema)
-
-	// Assert
-	require.NoError(t, err)
-	toolBases := schema.Properties.Build.Properties.Bases.Items.Enum
-	assert.ElementsMatch(t, extras, toolBases, "build.bases enum in agentic-tool.schema.json")
+	require.NoError(t, json.Unmarshal(data, &schema))
+	return schema.Properties.Build.Properties
 }
