@@ -115,6 +115,56 @@ func Test_Service_List(t *testing.T) {
 	})
 }
 
+func Test_Service_RunningTools(t *testing.T) {
+	t.Run("joins every runtime's tools in any namespace", func(t *testing.T) {
+		// Arrange
+		d := &dockertest.Fake{ListRunningContainersFn: func() ([]*docker.ContainerInfo, error) {
+			return []*docker.ContainerInfo{{Namespace: "agentic", Tool: "claude"}}, nil
+		}}
+		msb := &microsandboxtest.Fake{ListRunningFn: func() ([]*microsandbox.Sandbox, error) {
+			return []*microsandbox.Sandbox{{Namespace: "other", Tool: "opencode"}}, nil
+		}}
+		svc := New(d, msb, builtinRegistry())
+
+		// Act
+		running, err := svc.RunningTools()
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, map[string]bool{
+			"claude":   true,
+			"opencode": true,
+		}, running)
+	})
+
+	errFake := errors.New("list error")
+	for _, tc := range []struct {
+		name      string
+		dockerErr error
+		msbErr    error
+	}{
+		{name: "Docker", dockerErr: errFake},
+		{name: "microsandbox", msbErr: errFake},
+	} {
+		t.Run(tc.name+" error propagates", func(t *testing.T) {
+			// Arrange
+			d := &dockertest.Fake{ListRunningContainersFn: func() ([]*docker.ContainerInfo, error) {
+				return nil, tc.dockerErr
+			}}
+			msb := &microsandboxtest.Fake{ListRunningFn: func() ([]*microsandbox.Sandbox, error) {
+				return nil, tc.msbErr
+			}}
+			svc := New(d, msb, builtinRegistry())
+
+			// Act
+			_, err := svc.RunningTools()
+
+			// Assert
+			require.ErrorIs(t, err, errFake)
+		})
+	}
+}
+
 func Test_Service_Images(t *testing.T) {
 	claude := &docker.ImageInfo{Image: "agentic-claude", Tool: "claude"}
 	sidecar := &docker.ImageInfo{Image: "agentic-proxy", Tool: "proxy"}
@@ -250,6 +300,40 @@ func Test_Service_msbRuns(t *testing.T) {
 	})
 }
 
+func Test_Service_msbTools(t *testing.T) {
+	t.Run("returns nothing when msb isn't installed", func(t *testing.T) {
+		// Arrange
+		msb := &microsandboxtest.Fake{
+			AvailableFn: func() error { return errors.New("msb not found") },
+			ListRunningFn: func() ([]*microsandbox.Sandbox, error) {
+				return nil, errors.New("msb error")
+			},
+		}
+		svc := New(&dockertest.Fake{}, msb, builtinRegistry())
+
+		// Act
+		vmTools, err := svc.msbTools()
+
+		// Assert
+		require.NoError(t, err)
+		assert.Empty(t, vmTools)
+	})
+
+	t.Run("a VM with an unknown tool returns error", func(t *testing.T) {
+		// Arrange
+		msb := &microsandboxtest.Fake{ListRunningFn: func() ([]*microsandbox.Sandbox, error) {
+			return []*microsandbox.Sandbox{{Name: "vm-1"}}, nil
+		}}
+		svc := New(&dockertest.Fake{}, msb, builtinRegistry())
+
+		// Act
+		_, err := svc.msbTools()
+
+		// Assert
+		require.EqualError(t, err, "VM vm-1 runs a tool agentic doesn't know")
+	})
+}
+
 func Test_shownPorts(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
@@ -278,62 +362,6 @@ func Test_shownPorts(t *testing.T) {
 
 			// Assert
 			assert.Equal(t, tc.want, result)
-		})
-	}
-}
-
-func TestService_RunningTools(t *testing.T) {
-	d := &dockertest.Fake{ListRunningContainersFn: func() ([]*docker.ContainerInfo, error) {
-		return []*docker.ContainerInfo{{Namespace: "agentic", Tool: "claude"}}, nil
-	}}
-
-	t.Run("joins every runtime's tools in any namespace", func(t *testing.T) {
-		// Arrange
-		msb := &microsandboxtest.Fake{ListRunningFn: func() ([]*microsandbox.Sandbox, error) {
-			return []*microsandbox.Sandbox{{Namespace: "other", Tool: "opencode"}}, nil
-		}}
-		svc := New(d, msb, builtinRegistry())
-
-		// Act
-		running, err := svc.RunningTools()
-
-		// Assert
-		require.NoError(t, err)
-		assert.Equal(t, map[string]bool{
-			"claude":   true,
-			"opencode": true,
-		}, running)
-	})
-
-	for _, tc := range []struct {
-		name      string
-		sandboxes []*microsandbox.Sandbox
-		listErr   error
-		wantErr   string
-	}{
-		{
-			name:    "a runtime that can't be listed",
-			listErr: errors.New("msb error"),
-			wantErr: "msb error",
-		},
-		{
-			name:      "a VM with an unknown tool",
-			sandboxes: []*microsandbox.Sandbox{{Name: "vm-1"}},
-			wantErr:   "VM vm-1 runs a tool agentic doesn't know",
-		},
-	} {
-		t.Run(tc.name+" returns error", func(t *testing.T) {
-			// Arrange
-			msb := &microsandboxtest.Fake{ListRunningFn: func() ([]*microsandbox.Sandbox, error) {
-				return tc.sandboxes, tc.listErr
-			}}
-			svc := New(d, msb, builtinRegistry())
-
-			// Act
-			_, err := svc.RunningTools()
-
-			// Assert
-			require.EqualError(t, err, tc.wantErr)
 		})
 	}
 }

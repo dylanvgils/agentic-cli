@@ -62,7 +62,7 @@ func (c *Client) ListRunningContainers() ([]*ContainerInfo, error) {
 	return containers, nil
 }
 
-// toolFromLabels returns the namespace and tool in labels, as `docker ps` joins them; both empty for a sidecar, which has no namespace.
+// toolFromLabels returns the namespace and tool in `docker ps` labels, both empty for a sidecar.
 func toolFromLabels(labels string) (namespace, tool string) {
 	for label := range strings.SplitSeq(labels, ",") {
 		key, value, _ := strings.Cut(label, "=")
