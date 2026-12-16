@@ -18,8 +18,7 @@ var cleanCmd = &cobra.Command{
 	Short: "Remove tool image(s), and with --data their data",
 	Long: "Remove a tool's image in the active namespace. --all removes every agentic image in every namespace,\n" +
 		"plus the shared base and sidecar images; with a tool, only that tool's image in every namespace.\n" +
-		"--data also removes the tool's data (logins, sessions, settings) in $AGENTIC_HOME/tools, after confirmation;\n" +
-		"it works for a tool agentic no longer knows too, such as a removed custom tool.",
+		"--data also removes the tool's data (logins, sessions, settings) after confirmation, also of a removed custom tool.",
 	Example: `  agentic clean claude
   agentic clean --all
   agentic clean claude --all

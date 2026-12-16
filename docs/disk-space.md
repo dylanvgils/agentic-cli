@@ -4,7 +4,7 @@
 
 `$AGENTIC_HOME` (default `~/.agentic`) holds:
 
-- `tools/<tool>/` - each tool's state (logins, sessions, settings). See [Volume mounts](volume-mounts.md) for the paths. `agentic clean <tool> --data` removes it.
+- `tools/<tool>/` - each tool's state, such as logins and sessions. See [Volume mounts](volume-mounts.md) for the paths.
 - `marketplaces/` - [marketplace](marketplaces.md) clones.
 - `logs/<YYYYMMDD>-<HHMMSS>-<id>/` - one dir per run, kept for [`log_retention_days`](config.md#agenticjson):
   - `commands.jsonl` - every `docker` and `msb` command of the run, with start time, exit code and duration. `--env` values show as `***`.

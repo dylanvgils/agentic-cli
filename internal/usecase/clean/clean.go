@@ -44,12 +44,11 @@ type Scope struct {
 	Tool      string
 	Namespace string
 	All       bool
-	// Data also removes the tools' data dirs, those of tools agentic no longer knows included.
+	// Data also removes the tools' data dirs, also of unknown tools.
 	Data bool
 }
 
-// New returns a Service cleaning agentic state under home and registry's tool images from every runtime; runs tells
-// which tools' data is in use.
+// New returns a Service cleaning agentic state under home and registry's tool images from every runtime.
 func New(home string, d Docker, registry *tools.Registry, runs RunningTools, runtimes ...ImageCleaner) *Service {
 	return &Service{
 		docker:   d,
@@ -60,8 +59,7 @@ func New(home string, d Docker, registry *tools.Registry, runs RunningTools, run
 	}
 }
 
-// Resolve returns the plan for scope; a bare All also removes the shared resources. With Data, a tool agentic doesn't
-// know resolves to its data dir alone.
+// Resolve returns the plan for scope; a bare All also removes the shared resources.
 func (s *Service) Resolve(scope Scope) (Plan, error) {
 	plan, err := s.resolveImages(scope)
 	if err != nil || !scope.Data {
@@ -72,8 +70,7 @@ func (s *Service) Resolve(scope Scope) (Plan, error) {
 	return plan, err
 }
 
-// Apply removes plan's images from every runtime, with SharedResources the shared resources, then plan's data dirs;
-// active runs keep theirs.
+// Apply removes plan's images from every runtime, its shared resources and its data dirs; active runs keep theirs.
 func (s *Service) Apply(plan Plan) error {
 	if err := s.removeTargets(plan.Targets); err != nil {
 		return err
@@ -196,7 +193,7 @@ func (s *Service) cleanGlobalImages() error {
 	return nil
 }
 
-// resolveImages returns the image plan for scope; with Data, a tool agentic doesn't know has no image to remove.
+// resolveImages returns the image plan for scope; with Data, an unknown tool needs only data.
 func (s *Service) resolveImages(scope Scope) (Plan, error) {
 	if scope.All {
 		targets, err := s.resolveAll(scope.Tool)
