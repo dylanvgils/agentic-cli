@@ -141,4 +141,4 @@ Each `[[run.state]]` entry:
 | Key    | Type   | Description                                                                              |
 | ------ | ------ | ---------------------------------------------------------------------------------------- |
 | `name` | string | Required. The host dir in `$AGENTIC_HOME/tools/<tool>`, matching `^[a-z0-9][a-z0-9_-]*$` |
-| `path` | string | Required. The container dir, under `$CONTAINER_HOME/`, without `:`                       |
+| `path` | string | Required. The container dir, under `$CONTAINER_HOME/`, without `:` or `\`                |

@@ -40,8 +40,8 @@ var (
 	// validEnvKey is a shell variable name.
 	validEnvKey = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
-	// validHomeDir has no shell metacharacters, as the build doesn't quote it.
-	validHomeDir = regexp.MustCompile(`^[A-Za-z0-9._/-]+$`)
+	// validHomeDir is a clean relative path without shell metacharacters, as the build doesn't quote it.
+	validHomeDir = regexp.MustCompile(`^\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*(/\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*)*$`)
 
 	// validStateName is a single path segment under the tool's state dir.
 	validStateName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
@@ -219,11 +219,10 @@ func validateVersionCommand(command string) error {
 	return nil
 }
 
-// validateHomeDirs requires clean relative paths, as the approval prompt hides them.
+// validateHomeDirs requires plain relative paths.
 func validateHomeDirs(dirs []string) error {
 	for _, dir := range dirs {
-		isCleanPath := isContainerHomePath(containerHomePrefix + dir)
-		if !isCleanPath || !validHomeDir.MatchString(dir) {
+		if !validHomeDir.MatchString(dir) {
 			return fmt.Errorf("build.home_dirs entry %q must be a clean relative path without special characters", dir)
 		}
 	}
@@ -256,16 +255,16 @@ func validateState(states []ToolState) error {
 		}
 		seen[s.Name] = true
 		if !isContainerHomePath(s.Path) {
-			return fmt.Errorf("run.state %q: path %q must be a clean path under %s without ':'", s.Name, s.Path, containerHomePrefix)
+			return fmt.Errorf("run.state %q: path %q must be a clean path under %s without ':' or '\\'", s.Name, s.Path, containerHomePrefix)
 		}
 	}
 	return nil
 }
 
-// isContainerHomePath reports whether p is a clean path below the container home, without the ':' that starts mount options.
+// isContainerHomePath reports whether p is a clean path below the container home, without ':' (mount options) or '\' (a separator on Windows).
 func isContainerHomePath(p string) bool {
 	rel, found := strings.CutPrefix(p, containerHomePrefix)
-	if !found || rel == "" || strings.Contains(rel, ":") {
+	if !found || rel == "" || strings.ContainsAny(rel, `:\`) {
 		return false
 	}
 	escapes := rel == ".." || strings.HasPrefix(rel, "../")
