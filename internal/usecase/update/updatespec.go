@@ -37,6 +37,8 @@ type Target struct {
 	Name  string
 	Image string
 	Opts  toolimage.BuildOptions
+	// Defined is a project tool's approved definition, saved once rebuilt; else nil
+	Defined *agenticrc.Tool
 }
 
 // Plan is what Apply rebuilds.
@@ -84,11 +86,20 @@ func (s *Service) Resolve(req Request, approver agentichome.SettingsApprover) (P
 	}
 
 	rc := approved.Config()
+	if err := s.tools.SetFromConfig(rc.Tools...); err != nil {
+		return Plan{}, err
+	}
+
 	namespace := precedence.Namespace(req.Scope.NamespaceFlag, rc)
 	opts := toolimage.UpdateOptionsFor(req.Flags, req.BaseSet, req.AptSet, rc, s.layers)
 	targets, err := s.resolveTargets(req, namespace, opts)
 	if err != nil {
 		return Plan{}, err
+	}
+	for i := range targets {
+		if defined, ok := rc.Tool(targets[i].Name); ok {
+			targets[i].Defined = &defined
+		}
 	}
 	return Plan{Targets: targets}, nil
 }
@@ -119,13 +130,8 @@ func (s *Service) Apply(plan Plan) error {
 		if err := s.apply(t.Name, t.Image, t.Opts); err != nil {
 			return err
 		}
-
-		state, err := agentichome.LoadState(s.home)
-		if err == nil {
-			err = state.MarkToolChecked(t.Name, time.Now(), s.home)
-		}
-		if err != nil {
-			logging.Warnf("could not record update check for %s: %v", t.Name, err)
+		if err := agentichome.RecordToolBuilt(s.home, t.Name, t.Defined); err != nil {
+			logging.Warnf("could not record the build of %s: %v", t.Name, err)
 		}
 	}
 

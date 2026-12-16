@@ -47,6 +47,11 @@ func Test_validateRC(t *testing.T) {
 			want: `invalid [build] aqua_packages entry "example/tool": must be <owner>/<name>@<version>`,
 		},
 		{
+			name: "inline tool",
+			rc:   &Config{Tools: []Tool{validTool()}},
+			want: "[[tools]] is not read here: define each tool in .agentic/tools/<name>.toml",
+		},
+		{
 			name: "invalid custom install",
 			rc:   &Config{Build: Build{CustomInstalls: []CustomInstall{{Name: "helm"}}}},
 			want: `custom install "helm": run must not be empty`,

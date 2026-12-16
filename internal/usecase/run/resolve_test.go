@@ -316,6 +316,29 @@ func TestService_Resolve(t *testing.T) {
 		assert.Equal(t, sandbox.EgressOff, plan.config.Egress.Mode)
 	})
 
+	t.Run("a project tool runs as approved, not as last built", func(t *testing.T) {
+		// Arrange
+		iostreamstest.StubErr(t)
+		defined := projectTool("testtool")
+		built := defined
+		built.Run.CredentialPresets = []string{"anthropic"}
+		req := newCredentialRequest(t)
+		req.Target.ToolName = "testtool"
+		req.Tool = tools.FromConfig(built)
+		req.Project.Config.Tools = []agenticrc.Tool{defined}
+		req.Project.Config.Run.Proxy.Credentials[0].Preset = "anthropic"
+		svc := newTestService(&dockertest.Fake{InspectImageFn: inspectImageID()}, nil)
+		require.NoError(t, svc.tools.SetFromConfig(built))
+
+		// Act
+		plan, err := svc.Resolve(req, &fakePrompter{})
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, tools.FromConfig(defined), plan.config.Tool)
+		assert.Empty(t, plan.config.Egress.Credentials)
+	})
+
 	t.Run("dry run with approved credentials prints no injection notice", func(t *testing.T) {
 		// Arrange
 		stderr := iostreamstest.StubErr(t)
@@ -328,6 +351,81 @@ func TestService_Resolve(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		assert.NotContains(t, stderr.String(), "injecting credentials")
+	})
+}
+
+func Test_Service_approvedTool(t *testing.T) {
+	defined := projectTool("testtool")
+	changed := defined
+	changed.Install.VersionCommand = "testtool -v"
+	claude := toolConfig("claude")
+
+	for _, tc := range []struct {
+		name     string
+		tool     string
+		reqTool  tools.Tool
+		stored   []agenticrc.Tool
+		want     tools.Tool
+		wantWarn string
+	}{
+		{
+			name:    "a tool the project doesn't define stays as requested",
+			tool:    "claude",
+			reqTool: claude,
+			want:    claude,
+		},
+		{
+			name:   "a project tool runs as the project defines it",
+			tool:   "testtool",
+			stored: []agenticrc.Tool{defined},
+			want:   tools.FromConfig(defined),
+		},
+		{
+			name:     "a project tool changed since its build warns",
+			tool:     "testtool",
+			stored:   []agenticrc.Tool{changed},
+			want:     tools.FromConfig(defined),
+			wantWarn: "agentic: warning: testtool changed since it was built: run agentic build testtool\n",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			logs := iostreamstest.StubErr(t)
+			home := t.TempDir()
+			for _, stored := range tc.stored {
+				require.NoError(t, agentichome.SaveCustomTool(home, stored))
+			}
+			req := Request{
+				Target: Target{ToolName: tc.tool},
+				Tool:   tc.reqTool,
+				Flags:  Flags{ToolHome: home},
+			}
+			rc := &agenticrc.Config{Tools: []agenticrc.Tool{defined}}
+			svc := newTestService(&dockertest.Fake{}, nil)
+
+			// Act
+			tool, err := svc.approvedTool(req, rc)
+
+			// Assert
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, tool)
+			assert.Equal(t, tc.wantWarn, logs.String())
+		})
+	}
+
+	t.Run("a project tool under a built-in name is refused", func(t *testing.T) {
+		// Arrange
+		redefined := defined
+		redefined.Name = "claude"
+		req := Request{Target: Target{ToolName: "claude"}}
+		rc := &agenticrc.Config{Tools: []agenticrc.Tool{redefined}}
+		svc := newTestService(&dockertest.Fake{}, nil)
+
+		// Act
+		_, err := svc.approvedTool(req, rc)
+
+		// Assert
+		require.EqualError(t, err, `tool "claude" is built in and can't be redefined`)
 	})
 }
 
@@ -581,6 +679,38 @@ func Test_requireSameRuntime(t *testing.T) {
 				return
 			}
 			require.EqualError(t, err, tc.wantErr)
+		})
+	}
+}
+
+func Test_credentialPresets(t *testing.T) {
+	built := tools.Tool{Runtime: tools.Runtime{CredentialPresets: []string{"anthropic", "openai"}}}
+	defined := agenticrc.Tool{
+		Name: "testtool",
+		Run:  agenticrc.ToolRun{CredentialPresets: []string{"anthropic"}},
+	}
+
+	for _, tc := range []struct {
+		name string
+		tool string
+		want []string
+	}{
+		{name: "a project tool uses its definition's presets", tool: "testtool", want: []string{"anthropic"}},
+		{name: "any other tool uses its own presets", tool: "othertool", want: []string{"anthropic", "openai"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			req := Request{
+				Target:  Target{ToolName: tc.tool},
+				Tool:    built,
+				Project: agenticrc.Project{Config: &agenticrc.Config{Tools: []agenticrc.Tool{defined}}},
+			}
+
+			// Act
+			presets := credentialPresets(req)
+
+			// Assert
+			assert.Equal(t, tc.want, presets)
 		})
 	}
 }

@@ -14,10 +14,12 @@ import (
 // testTool returns a valid tool named name.
 func testTool(name string) agenticrc.Tool {
 	return agenticrc.Tool{
-		Name:            name,
-		InstallURL:      "https://example.test/install.sh",
-		InstallChecksum: strings.Repeat("a", 64),
-		VersionCommand:  name + " --version",
+		Name: name,
+		Install: agenticrc.ToolInstall{
+			URL:            "https://example.test/install.sh",
+			Checksum:       strings.Repeat("a", 64),
+			VersionCommand: name + " --version",
+		},
 	}
 }
 
@@ -25,7 +27,7 @@ func TestCustomToolHash(t *testing.T) {
 	// Arrange
 	tool := testTool("testtool")
 	changed := testTool("testtool")
-	changed.VersionCommand = "testtool -v"
+	changed.Install.VersionCommand = "testtool -v"
 
 	// Act
 	hash := CustomToolHash(tool)
@@ -44,7 +46,7 @@ func TestSaveCustomTool(t *testing.T) {
 		home := t.TempDir()
 		require.NoError(t, SaveCustomTool(home, testTool("testtool")))
 		changed := testTool("testtool")
-		changed.VersionCommand = "testtool -v"
+		changed.Install.VersionCommand = "testtool -v"
 
 		// Act
 		err := SaveCustomTool(home, changed)
@@ -68,6 +70,42 @@ func TestSaveCustomTool(t *testing.T) {
 		require.Error(t, err)
 		assert.NoDirExists(t, filepath.Join(home, CustomToolsDirName))
 	})
+}
+
+func TestRecordToolBuilt(t *testing.T) {
+	defined := testTool("testtool")
+
+	for _, tc := range []struct {
+		name       string
+		tool       string
+		defined    *agenticrc.Tool
+		wantStored []agenticrc.Tool
+	}{
+		{
+			name:       "stores a project tool",
+			tool:       "testtool",
+			defined:    &defined,
+			wantStored: []agenticrc.Tool{defined},
+		},
+		{name: "stores nothing for any other tool", tool: "claude"},
+	} {
+		t.Run(tc.name+" and resets its update check", func(t *testing.T) {
+			// Arrange
+			home := t.TempDir()
+
+			// Act
+			err := RecordToolBuilt(home, tc.tool, tc.defined)
+
+			// Assert
+			require.NoError(t, err)
+			stored, err := LoadCustomTools(home)
+			require.NoError(t, err)
+			assert.Equal(t, tc.wantStored, stored)
+			state, err := LoadState(home)
+			require.NoError(t, err)
+			assert.Contains(t, state.LastToolVersionCheck, tc.tool)
+		})
+	}
 }
 
 func TestLoadCustomTools(t *testing.T) {
@@ -106,8 +144,8 @@ func TestLoadCustomTools(t *testing.T) {
 		{
 			name:    "invalid definition",
 			file:    "bad.json",
-			content: `{"name":"bad","install_url":"https://example.test/i.sh","version_command":"bad"}`,
-			wantErr: `<dir>/bad.json: tool "bad": install_checksum must be the script's SHA-256 in lowercase hex`,
+			content: `{"name":"bad","install":{"url":"https://example.test/i.sh","version_command":"bad"}}`,
+			wantErr: `<dir>/bad.json: tool "bad": install.checksum must be the script's SHA-256 in lowercase hex`,
 		},
 	} {
 		t.Run(tc.name+" is skipped and named", func(t *testing.T) {
@@ -124,6 +162,35 @@ func TestLoadCustomTools(t *testing.T) {
 			// Assert
 			require.EqualError(t, err, wantErr)
 			assert.Equal(t, []agenticrc.Tool{testTool("aider")}, loaded)
+		})
+	}
+}
+
+func TestCustomToolChanged(t *testing.T) {
+	changed := testTool("testtool")
+	changed.Install.VersionCommand = "testtool -v"
+
+	for _, tc := range []struct {
+		name   string
+		stored []agenticrc.Tool
+		want   bool
+	}{
+		{name: "the stored definition is unchanged", stored: []agenticrc.Tool{testTool("testtool")}},
+		{name: "another stored definition is changed", stored: []agenticrc.Tool{changed}, want: true},
+		{name: "no stored definition is changed", want: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			home := t.TempDir()
+			for _, stored := range tc.stored {
+				require.NoError(t, SaveCustomTool(home, stored))
+			}
+
+			// Act
+			result := CustomToolChanged(home, testTool("testtool"))
+
+			// Assert
+			assert.Equal(t, tc.want, result)
 		})
 	}
 }

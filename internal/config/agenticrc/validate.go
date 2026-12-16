@@ -1,6 +1,7 @@
 package agenticrc
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"regexp"
@@ -47,6 +48,10 @@ func validateRC(rc *Config) error {
 
 	if err := validateAquaPackages(rc.Build.AquaPackages); err != nil {
 		return err
+	}
+
+	if len(rc.Tools) > 0 {
+		return errors.New("[[tools]] is not read here: define each tool in .agentic/tools/<name>.toml")
 	}
 
 	return validateCustomInstalls(rc.Build.CustomInstalls)

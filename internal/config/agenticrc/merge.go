@@ -14,42 +14,66 @@ func merge(layers []Layer) (*Config, error) {
 	}
 
 	merged := mergeConfigs(configs)
-	if name, ok := duplicateInstall(merged.Build.CustomInstalls); ok {
-		paths := installPaths(layers, name)
-		declared := strings.Join(paths, " and ")
-		return nil, fmt.Errorf("custom install %q in %s: name must be unique across .agenticrc.toml layers", name, declared)
+	if err := checkInstallNames(layers, merged); err != nil {
+		return nil, err
 	}
-
-	restricting := allowedToolsPaths(layers)
-	if len(restricting) > 0 && len(merged.Run.AllowedTools) == 0 {
-		declared := strings.Join(restricting, " and ")
-		return nil, fmt.Errorf("run.allowed_tools in %s: the files allow no tool in common", declared)
+	if err := checkToolNames(layers, merged); err != nil {
+		return nil, err
 	}
-
+	if err := checkAllowedTools(layers, merged); err != nil {
+		return nil, err
+	}
 	return merged, nil
 }
 
-// allowedToolsPaths returns the paths of the layers setting allowed_tools.
-func allowedToolsPaths(layers []Layer) []string {
-	var paths []string
-	for _, layer := range layers {
-		if len(layer.Config.Run.AllowedTools) > 0 {
-			paths = append(paths, layer.Path)
-		}
+// checkInstallNames refuses a custom install that several layers declare.
+func checkInstallNames(layers []Layer, merged *Config) error {
+	name, duplicate := duplicateInstall(merged.Build.CustomInstalls)
+	if !duplicate {
+		return nil
 	}
-	return paths
+
+	named := func(ci CustomInstall) bool { return ci.Name == name }
+	declared := layerPaths(layers, func(rc *Config) bool {
+		return slices.ContainsFunc(rc.Build.CustomInstalls, named)
+	})
+	return fmt.Errorf("custom install %q in %s: name must be unique across .agenticrc.toml layers", name, declared)
 }
 
-// installPaths returns the paths of the layers that declare the custom install name, outermost first.
-func installPaths(layers []Layer, name string) []string {
-	named := func(ci CustomInstall) bool { return ci.Name == name }
+// checkToolNames refuses a tool that several layers define.
+func checkToolNames(layers []Layer, merged *Config) error {
+	name, duplicate := duplicateTool(merged.Tools)
+	if !duplicate {
+		return nil
+	}
+
+	defined := layerPaths(layers, func(rc *Config) bool {
+		_, defines := rc.Tool(name)
+		return defines
+	})
+	return fmt.Errorf("tool %q in %s: name must be unique across .agentic/tools dirs", name, defined)
+}
+
+// checkAllowedTools refuses allowed_tools lists without a tool in common.
+func checkAllowedTools(layers []Layer, merged *Config) error {
+	restricting := layerPaths(layers, func(rc *Config) bool {
+		return len(rc.Run.AllowedTools) > 0
+	})
+	if restricting == "" || len(merged.Run.AllowedTools) > 0 {
+		return nil
+	}
+	return fmt.Errorf("run.allowed_tools in %s: the files allow no tool in common", restricting)
+}
+
+// layerPaths joins the paths of the layers where set holds.
+func layerPaths(layers []Layer, set func(*Config) bool) string {
 	var paths []string
 	for _, layer := range layers {
-		if slices.ContainsFunc(layer.Config.Build.CustomInstalls, named) {
+		if set(layer.Config) {
 			paths = append(paths, layer.Path)
 		}
 	}
-	return paths
+	return strings.Join(paths, " and ")
 }
 
 func mergeConfigs(configs []*Config) *Config {
@@ -117,6 +141,7 @@ func appendLists(result, rc *Config) {
 	resBuild.Bases = append(resBuild.Bases, build.Bases...)
 	resBuild.CustomInstalls = append(resBuild.CustomInstalls, build.CustomInstalls...)
 	result.Marketplaces = append(result.Marketplaces, rc.Marketplaces...)
+	result.Tools = append(result.Tools, rc.Tools...)
 }
 
 // intersectTools keeps the tools of allowed that next lists; nil allowed means unset.

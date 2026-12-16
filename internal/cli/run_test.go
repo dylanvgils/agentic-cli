@@ -5,6 +5,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
@@ -51,6 +52,43 @@ func Test_runTool(t *testing.T) {
 		require.Len(t, spawned.spawned, 1)
 		assert.Equal(t, rs.RunID, spawned.spawned[0].ID)
 	})
+}
+
+func Test_requireBuiltTool(t *testing.T) {
+	defines := agenticrc.Project{Config: &agenticrc.Config{Tools: []agenticrc.Tool{{Name: "testtool"}}}}
+
+	for _, tc := range []struct {
+		name    string
+		tool    string
+		built   bool
+		wantErr string
+	}{
+		{name: "a built-in tool passes", tool: "claude"},
+		{name: "a built project tool passes", tool: "testtool", built: true},
+		{
+			name:    "a project tool not built yet is refused",
+			tool:    "testtool",
+			wantErr: "testtool is defined by this project but not built yet: run agentic build testtool",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			stubToolRegistry(t)
+			if tc.built {
+				require.NoError(t, toolRegistry.Set(tools.Tool{Name: "testtool"}))
+			}
+
+			// Act
+			err := requireBuiltTool(defines, tc.tool)
+
+			// Assert
+			if tc.wantErr != "" {
+				require.EqualError(t, err, tc.wantErr)
+			} else {
+				require.NoError(t, err)
+			}
+		})
+	}
 }
 
 func Test_parseArgs(t *testing.T) {

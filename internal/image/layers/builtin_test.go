@@ -58,7 +58,7 @@ func TestBuiltin(t *testing.T) {
 
 func TestBuiltin_matchSchema(t *testing.T) {
 	// Arrange
-	data, err := os.ReadFile(filepath.Join("..", "..", "..", "agenticrc.schema.json"))
+	data, err := os.ReadFile(filepath.Join("..", "..", "..", "schemas", "agenticrc.schema.json"))
 	require.NoError(t, err)
 	var schema struct {
 		Properties struct {

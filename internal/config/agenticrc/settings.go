@@ -94,6 +94,12 @@ func (c *Config) GuardedSettings() []GuardedSetting { //nolint:funlen // one fla
 			Effect: "plugin repos cloned and mounted into the container",
 		},
 		{
+			Key:    "tools",
+			Value:  c.Tools,
+			Phase:  PhaseAny,
+			Effect: "coding tools this project defines in .agentic/tools: install scripts run at build time, with their mounts, hosts and credentials",
+		},
+		{
 			Key:    "build.bases",
 			Value:  c.Build.Bases,
 			Phase:  PhaseBuild,

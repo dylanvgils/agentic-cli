@@ -3,7 +3,6 @@ package build
 
 import (
 	"fmt"
-	"time"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
@@ -36,6 +35,8 @@ type Request struct {
 type Target struct {
 	Name  string
 	Image string
+	// Defined is a project tool's approved definition, saved once built; else nil
+	Defined *agenticrc.Tool
 }
 
 // Plan is what Apply builds, with options shared by every target.
@@ -62,6 +63,10 @@ func (s *Service) Resolve(req Request, approver agentichome.SettingsApprover) (P
 	}
 
 	rc := approved.Config()
+	if err := s.tools.SetFromConfig(rc.Tools...); err != nil {
+		return Plan{}, err
+	}
+
 	namespace := precedence.Namespace(req.NamespaceFlag, rc)
 	targets := make([]Target, len(req.Names))
 	for i, name := range req.Names {
@@ -70,6 +75,9 @@ func (s *Service) Resolve(req Request, approver agentichome.SettingsApprover) (P
 			return Plan{}, err
 		}
 		targets[i] = Target{Name: name, Image: image}
+		if defined, ok := rc.Tool(name); ok {
+			targets[i].Defined = &defined
+		}
 	}
 
 	opts := toolimage.BuildOptionsFor(req.Flags, rc, s.layers)
@@ -109,13 +117,8 @@ func (s *Service) Apply(plan Plan) error {
 		if err := s.docker.BuildTool(t.Name, t.Image, opts); err != nil {
 			return err
 		}
-
-		state, err := agentichome.LoadState(s.home)
-		if err == nil {
-			err = state.MarkToolChecked(t.Name, time.Now(), s.home)
-		}
-		if err != nil {
-			logging.Warnf("could not record update check for %s: %v", t.Name, err)
+		if err := agentichome.RecordToolBuilt(s.home, t.Name, t.Defined); err != nil {
+			logging.Warnf("could not record the build of %s: %v", t.Name, err)
 		}
 	}
 

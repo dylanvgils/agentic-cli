@@ -236,12 +236,25 @@ func argOrAllExclusive(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-// knownToolArg is an Args validator refusing an unknown tool, before any pre-run step.
-func knownToolArg(_ *cobra.Command, args []string) error {
+// knownToolArg is an Args validator refusing a tool neither agentic nor the project knows.
+func knownToolArg(cmd *cobra.Command, args []string) error {
 	if len(args) == 0 {
 		return nil
 	}
-	return toolRegistry.Check(args[0])
+	unknownErr := toolRegistry.Check(args[0])
+	if unknownErr == nil {
+		return nil
+	}
+
+	// Report a broken tool file; only the name is checked, so unapproved is fine
+	project, err := currentProject(cmd)
+	if err != nil {
+		return err
+	}
+	if _, defined := project.Config.Tool(args[0]); defined {
+		return nil
+	}
+	return unknownErr
 }
 
 // firstArg returns args[0], or "" when there are no args.

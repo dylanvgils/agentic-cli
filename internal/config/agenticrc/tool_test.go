@@ -14,18 +14,22 @@ var testChecksum = strings.Repeat("a", 64)
 // validTool returns a Tool that passes Validate.
 func validTool() Tool {
 	return Tool{
-		Name:            "testtool",
-		InstallURL:      "https://example.test/install.sh",
-		InstallChecksum: testChecksum,
-		VersionCommand:  "testtool --version",
-		Env:             map[string]string{"TESTTOOL_NO_UPDATE": "1"},
-		State: []ToolState{
-			{
-				Name: "config",
-				Path: "$CONTAINER_HOME/.testtool",
-			},
+		Name: "testtool",
+		Install: ToolInstall{
+			URL:            "https://example.test/install.sh",
+			Checksum:       testChecksum,
+			VersionCommand: "testtool --version",
 		},
-		Instructions: "$CONTAINER_HOME/.testtool/AGENTS.md",
+		Build: ToolBuild{Env: map[string]string{"TESTTOOL_NO_UPDATE": "1"}},
+		Run: ToolRun{
+			State: []ToolState{
+				{
+					Name: "config",
+					Path: "$CONTAINER_HOME/.testtool",
+				},
+			},
+			Instructions: "$CONTAINER_HOME/.testtool/AGENTS.md",
+		},
 	}
 }
 
@@ -36,7 +40,7 @@ func TestTool_Validate(t *testing.T) {
 		wantErr string
 	}{
 		{name: "valid tool passes", change: func(*Tool) {}},
-		{name: "no instructions passes", change: func(tool *Tool) { tool.Instructions = "" }},
+		{name: "no instructions passes", change: func(tool *Tool) { tool.Run.Instructions = "" }},
 		{
 			name:    "name with a dash",
 			change:  func(tool *Tool) { tool.Name = "test-tool" },
@@ -59,83 +63,96 @@ func TestTool_Validate(t *testing.T) {
 		},
 		{
 			name:    "http install url",
-			change:  func(tool *Tool) { tool.InstallURL = "http://example.test/install.sh" },
-			wantErr: `tool "testtool": install_url "http://example.test/install.sh" must be an https URL without query or special characters`,
+			change:  func(tool *Tool) { tool.Install.URL = "http://example.test/install.sh" },
+			wantErr: `tool "testtool": install.url "http://example.test/install.sh" must be an https URL without query or special characters`,
 		},
 		{
 			name:    "install url with a shell command",
-			change:  func(tool *Tool) { tool.InstallURL = "https://example.test/a;sh" },
-			wantErr: `tool "testtool": install_url "https://example.test/a;sh" must be an https URL without query or special characters`,
+			change:  func(tool *Tool) { tool.Install.URL = "https://example.test/a;sh" },
+			wantErr: `tool "testtool": install.url "https://example.test/a;sh" must be an https URL without query or special characters`,
 		},
 		{
 			name:    "newline in a value",
-			change:  func(tool *Tool) { tool.AptPackages = []string{"git\nRUN true"} },
+			change:  func(tool *Tool) { tool.Build.AptPackages = []string{"git\nRUN true"} },
 			wantErr: `tool "testtool": value "git\nRUN true" has unprintable characters`,
 		},
 		{
 			name:    "short checksum",
-			change:  func(tool *Tool) { tool.InstallChecksum = "abc" },
-			wantErr: `tool "testtool": install_checksum must be the script's SHA-256 in lowercase hex`,
+			change:  func(tool *Tool) { tool.Install.Checksum = "abc" },
+			wantErr: `tool "testtool": install.checksum must be the script's SHA-256 in lowercase hex`,
 		},
 		{
 			name:    "no version command",
-			change:  func(tool *Tool) { tool.VersionCommand = " " },
-			wantErr: `tool "testtool": version_command must not be empty`,
+			change:  func(tool *Tool) { tool.Install.VersionCommand = " " },
+			wantErr: `tool "testtool": install.version_command must not be empty`,
 		},
 		{
 			name:    "bad env key",
-			change:  func(tool *Tool) { tool.Env = map[string]string{"A-B": "1"} },
-			wantErr: `tool "testtool": env key "A-B" is not a valid variable name`,
+			change:  func(tool *Tool) { tool.Build.Env = map[string]string{"A-B": "1"} },
+			wantErr: `tool "testtool": build.env key "A-B" is not a valid variable name`,
+		},
+		{
+			name:    "env key agentic manages",
+			change:  func(tool *Tool) { tool.Build.Env = map[string]string{"TOOL_HOME": "/x"} },
+			wantErr: `tool "testtool": build.env key "TOOL_HOME" is managed by agentic and cannot be set`,
 		},
 		{
 			name: "state name escaping the state dir",
 			change: func(tool *Tool) {
-				tool.State[0].Name = ".."
-				tool.Instructions = ""
+				tool.Run.State[0].Name = ".."
+				tool.Run.Instructions = ""
 			},
-			wantErr: `tool "testtool": state name ".." must match ^[a-z0-9][a-z0-9_-]*$`,
+			wantErr: `tool "testtool": run.state name ".." must match ^[a-z0-9][a-z0-9_-]*$`,
 		},
 		{
 			name: "state path outside the container home",
 			change: func(tool *Tool) {
-				tool.State[0].Path = "/etc"
-				tool.Instructions = ""
+				tool.Run.State[0].Path = "/etc"
+				tool.Run.Instructions = ""
 			},
-			wantErr: `tool "testtool": state "config": path "/etc" must be a clean path under $CONTAINER_HOME/ without ':'`,
+			wantErr: `tool "testtool": run.state "config": path "/etc" must be a clean path under $CONTAINER_HOME/ without ':'`,
 		},
 		{
 			name: "state path climbing out of the container home",
 			change: func(tool *Tool) {
-				tool.State[0].Path = "$CONTAINER_HOME/../etc"
-				tool.Instructions = ""
+				tool.Run.State[0].Path = "$CONTAINER_HOME/../etc"
+				tool.Run.Instructions = ""
 			},
-			wantErr: `tool "testtool": state "config": path "$CONTAINER_HOME/../etc" must be a clean path under $CONTAINER_HOME/ without ':'`,
+			wantErr: `tool "testtool": run.state "config": path "$CONTAINER_HOME/../etc" must be a clean path under $CONTAINER_HOME/ without ':'`,
 		},
 		{
 			name: "absolute state path after the prefix",
 			change: func(tool *Tool) {
-				tool.State[0].Path = "$CONTAINER_HOME//etc"
-				tool.Instructions = ""
+				tool.Run.State[0].Path = "$CONTAINER_HOME//etc"
+				tool.Run.Instructions = ""
 			},
-			wantErr: `tool "testtool": state "config": path "$CONTAINER_HOME//etc" must be a clean path under $CONTAINER_HOME/ without ':'`,
+			wantErr: `tool "testtool": run.state "config": path "$CONTAINER_HOME//etc" must be a clean path under $CONTAINER_HOME/ without ':'`,
 		},
 		{
 			name: "state path with mount options",
 			change: func(tool *Tool) {
-				tool.State[0].Path = "$CONTAINER_HOME/.testtool:ro"
-				tool.Instructions = ""
+				tool.Run.State[0].Path = "$CONTAINER_HOME/.testtool:ro"
+				tool.Run.Instructions = ""
 			},
-			wantErr: `tool "testtool": state "config": path "$CONTAINER_HOME/.testtool:ro" must be a clean path under $CONTAINER_HOME/ without ':'`,
+			wantErr: `tool "testtool": run.state "config": path "$CONTAINER_HOME/.testtool:ro" must be a clean path under $CONTAINER_HOME/ without ':'`,
 		},
 		{
 			name:    "state name used twice",
-			change:  func(tool *Tool) { tool.State = append(tool.State, tool.State[0]) },
-			wantErr: `tool "testtool": state name "config" is used twice`,
+			change:  func(tool *Tool) { tool.Run.State = append(tool.Run.State, tool.Run.State[0]) },
+			wantErr: `tool "testtool": run.state name "config" is used twice`,
 		},
 		{
 			name:    "instructions outside the state paths",
-			change:  func(tool *Tool) { tool.Instructions = "$CONTAINER_HOME/AGENTS.md" },
-			wantErr: `tool "testtool": instructions "$CONTAINER_HOME/AGENTS.md" must be a clean path inside one of the state paths`,
+			change:  func(tool *Tool) { tool.Run.Instructions = "$CONTAINER_HOME/AGENTS.md" },
+			wantErr: `tool "testtool": run.instructions "$CONTAINER_HOME/AGENTS.md" must be a clean path inside one of the run.state paths`,
+		},
+		{
+			name: "instructions climbing out of the state path",
+			change: func(tool *Tool) {
+				tool.Run.State[0].Path = "$CONTAINER_HOME/.testtool"
+				tool.Run.Instructions = "$CONTAINER_HOME/.testtool/../../AGENTS.md"
+			},
+			wantErr: `tool "testtool": run.instructions "$CONTAINER_HOME/.testtool/../../AGENTS.md" must be a clean path inside one of the run.state paths`,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -175,7 +192,7 @@ func TestTool_InstructionsState(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			tool := validTool()
-			tool.Instructions = tc.instructions
+			tool.Run.Instructions = tc.instructions
 
 			// Act
 			state, rel, ok := tool.InstructionsState()
@@ -193,25 +210,31 @@ func TestTool_InstructionsState(t *testing.T) {
 func Test_Tool_textValues(t *testing.T) {
 	// Arrange
 	tool := Tool{
-		Name:              "testtool",
-		InstallURL:        "https://example.test/install.sh",
-		InstallChecksum:   "checksum",
-		InstallArgs:       []string{"arg"},
-		InstallAfter:      []string{"after"},
-		VersionCommand:    "version",
-		Bases:             []string{"base"},
-		AptPackages:       []string{"package"},
-		HomeDirs:          []string{"home-dir"},
-		Env:               map[string]string{"env-key": "env-value"},
-		AllowedHosts:      []string{"host"},
-		CredentialPresets: []string{"preset"},
-		State: []ToolState{
-			{
-				Name: "state-name",
-				Path: "state-path",
-			},
+		Name: "testtool",
+		Install: ToolInstall{
+			URL:            "https://example.test/install.sh",
+			Checksum:       "checksum",
+			Args:           []string{"arg"},
+			After:          []string{"after"},
+			VersionCommand: "version",
 		},
-		Instructions: "instructions",
+		Build: ToolBuild{
+			Bases:       []string{"base"},
+			AptPackages: []string{"package"},
+			HomeDirs:    []string{"home-dir"},
+			Env:         map[string]string{"env-key": "env-value"},
+		},
+		Run: ToolRun{
+			AllowedHosts:      []string{"host"},
+			CredentialPresets: []string{"preset"},
+			State: []ToolState{
+				{
+					Name: "state-name",
+					Path: "state-path",
+				},
+			},
+			Instructions: "instructions",
+		},
 	}
 
 	// Act

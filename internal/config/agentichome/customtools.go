@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
@@ -37,6 +38,20 @@ func SaveCustomTool(toolHome string, t agenticrc.Tool) error {
 	return hostfs.Data.SaveJSON(path, t)
 }
 
+// RecordToolBuilt resets name's update check and stores defined, nil unless it's a project tool.
+func RecordToolBuilt(toolHome, name string, defined *agenticrc.Tool) error {
+	var saveErr error
+	if defined != nil {
+		saveErr = SaveCustomTool(toolHome, *defined)
+	}
+
+	state, err := LoadState(toolHome)
+	if err == nil {
+		err = state.MarkToolChecked(name, time.Now(), toolHome)
+	}
+	return errors.Join(saveErr, err)
+}
+
 // LoadCustomTools returns the stored tools sorted by name; the error names the broken files it skipped.
 func LoadCustomTools(toolHome string) ([]agenticrc.Tool, error) {
 	names, err := customToolNames(toolHome)
@@ -55,6 +70,12 @@ func LoadCustomTools(toolHome string) ([]agenticrc.Tool, error) {
 		loaded = append(loaded, t)
 	}
 	return loaded, errors.Join(errs...)
+}
+
+// CustomToolChanged reports whether t differs from its stored definition, or has none.
+func CustomToolChanged(toolHome string, t agenticrc.Tool) bool {
+	stored, err := loadCustomTool(toolHome, t.Name)
+	return err != nil || CustomToolHash(stored) != CustomToolHash(t)
 }
 
 // RemoveCustomTool deletes name's stored tool; a missing file or invalid name is a no-op.

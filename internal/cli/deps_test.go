@@ -41,7 +41,7 @@ func Test_addCustomTools(t *testing.T) {
 		{
 			name:      "a stored tool under a built-in name is skipped",
 			tool:      "claude",
-			wantErr:   `tool "claude" is already defined`,
+			wantErr:   `tool "claude" is built in and can't be redefined`,
 			wantNames: []string{"claude", "copilot", "opencode", "pi"},
 		},
 	} {

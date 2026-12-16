@@ -88,6 +88,19 @@ func TestConfig_GuardedSettings(t *testing.T) {
 		}
 	})
 
+	t.Run("a build needs the project's tools approved", func(t *testing.T) {
+		// Arrange
+		layer := Layer{Config: &Config{Tools: []Tool{validTool()}}}
+
+		// Act
+		changed := layer.ChangedSettings(nil, PhaseBuild)
+
+		// Assert
+		if assert.Len(t, changed, 1) {
+			assert.Equal(t, "tools", changed[0].Key)
+		}
+	})
+
 	t.Run("every setting has an effect", func(t *testing.T) {
 		// Act
 		settings := (&Config{}).GuardedSettings()

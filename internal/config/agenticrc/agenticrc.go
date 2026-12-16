@@ -3,15 +3,18 @@ package agenticrc
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
-
-	"github.com/BurntSushi/toml"
 )
 
-const rcFilename = ".agenticrc.toml"
+// ToolList names tools; an empty list means every tool.
+type ToolList []string
+
+// CustomInstall declares one non-apt tool to install via arbitrary shell commands, applied unconditionally at build time (no --<name> gate).
+type CustomInstall struct {
+	Name string   `toml:"name,omitempty" json:"name"`
+	Run  []string `toml:"run,omitempty" json:"run"`
+}
 
 // Build holds build-time settings from a .agenticrc.toml file.
 type Build struct {
@@ -22,25 +25,19 @@ type Build struct {
 	CustomInstalls []CustomInstall   `toml:"custom_installs,omitempty"`
 }
 
-// ToolList names tools; an empty list means every tool.
-type ToolList []string
+// Limits holds the pids_limit, cpus and memory keys shared by [run] and [run.dind].
+type Limits struct {
+	PidsLimit string `toml:"pids_limit,omitempty"`
+	CPUs      string `toml:"cpus,omitempty"`
+	Memory    string `toml:"memory,omitempty"`
+}
 
-// Run holds runtime settings from a .agenticrc.toml file.
-type Run struct {
-	Mounts []string `toml:"mounts,omitempty"`
-	Env    []string `toml:"env,omitempty"`
-	Ports  []string `toml:"ports,omitempty"`
-	// Args are extra args per tool name, passed before the args given on the command line
-	Args         map[string][]string `toml:"args,omitempty"`
-	AllowedTools ToolList            `toml:"allowed_tools,omitempty"`
-	Runtime      string              `toml:"runtime,omitempty"`
-	Proxy        Proxy               `toml:"proxy,omitempty"`
-	Dind         Dind                `toml:"dind,omitempty"`
-	Instructions Instructions        `toml:"instructions,omitempty"`
-	// Tool limits
+// Dind holds Docker-in-Docker sidecar settings from a .agenticrc.toml file.
+type Dind struct {
+	// Pointer so an inner config can disable what an outer one enabled
+	Enabled *bool `toml:"enabled,omitempty"`
+	// Sidecar limits; empty inherits the tool's
 	Limits
-	// CheckUpdates is a pointer so an inner config can explicitly disable a check an outer one enabled; nil or true means it runs.
-	CheckUpdates *bool `toml:"check_updates,omitempty"`
 }
 
 // Instructions holds environment-instructions settings from a .agenticrc.toml file.
@@ -49,21 +46,6 @@ type Instructions struct {
 	Enabled *bool `toml:"enabled,omitempty"`
 	// Custom is free text appended after the generated sections; layers concatenate rather than override.
 	Custom string `toml:"custom,omitempty"`
-}
-
-// Proxy holds egress-proxy settings from a .agenticrc.toml file. Enabled is a pointer so an inner config can explicitly disable a proxy an outer one enabled.
-type Proxy struct {
-	Enabled      *bool    `toml:"enabled,omitempty"`
-	AllowedHosts []string `toml:"allowed_hosts,omitempty"`
-	// Mode selects how the proxy enforces AllowedHosts: "enforce" (default) blocks disallowed hosts, "monitor" only logs the verdict.
-	Mode string `toml:"mode,omitempty"`
-	// Backend picks what enforces AllowedHosts on microsandbox: "native" (default) msb rules or "agentic" agentic-proxy.
-	Backend     string       `toml:"backend,omitempty"`
-	Credentials []Credential `toml:"credentials,omitempty"`
-	// AllowedPaths allows only some paths on hosts not in AllowedHosts; the proxy decrypts them to check each request
-	AllowedPaths []AllowedPath `toml:"allowed_paths,omitempty"`
-	// Integrations route tools like Maven through the proxy
-	Integrations []string `toml:"integrations,omitempty"`
 }
 
 // AllowedPath allows requests to Host whose path matches one of Paths (see urlmatch.MatchPath).
@@ -87,19 +69,37 @@ type Credential struct {
 	Tools ToolList `toml:"tools,omitempty" json:",omitempty"`
 }
 
-// Dind holds Docker-in-Docker sidecar settings from a .agenticrc.toml file.
-type Dind struct {
-	// Pointer so an inner config can disable what an outer one enabled
-	Enabled *bool `toml:"enabled,omitempty"`
-	// Sidecar limits; empty inherits the tool's
-	Limits
+// Proxy holds egress-proxy settings from a .agenticrc.toml file. Enabled is a pointer so an inner config can explicitly disable a proxy an outer one enabled.
+type Proxy struct {
+	Enabled      *bool    `toml:"enabled,omitempty"`
+	AllowedHosts []string `toml:"allowed_hosts,omitempty"`
+	// Mode selects how the proxy enforces AllowedHosts: "enforce" (default) blocks disallowed hosts, "monitor" only logs the verdict.
+	Mode string `toml:"mode,omitempty"`
+	// Backend picks what enforces AllowedHosts on microsandbox: "native" (default) msb rules or "agentic" agentic-proxy.
+	Backend     string       `toml:"backend,omitempty"`
+	Credentials []Credential `toml:"credentials,omitempty"`
+	// AllowedPaths allows only some paths on hosts not in AllowedHosts; the proxy decrypts them to check each request
+	AllowedPaths []AllowedPath `toml:"allowed_paths,omitempty"`
+	// Integrations route tools like Maven through the proxy
+	Integrations []string `toml:"integrations,omitempty"`
 }
 
-// Limits holds the pids_limit, cpus and memory keys shared by [run] and [run.dind].
-type Limits struct {
-	PidsLimit string `toml:"pids_limit,omitempty"`
-	CPUs      string `toml:"cpus,omitempty"`
-	Memory    string `toml:"memory,omitempty"`
+// Run holds runtime settings from a .agenticrc.toml file.
+type Run struct {
+	Mounts []string `toml:"mounts,omitempty"`
+	Env    []string `toml:"env,omitempty"`
+	Ports  []string `toml:"ports,omitempty"`
+	// Args are extra args per tool name, passed before the args given on the command line
+	Args         map[string][]string `toml:"args,omitempty"`
+	AllowedTools ToolList            `toml:"allowed_tools,omitempty"`
+	Runtime      string              `toml:"runtime,omitempty"`
+	Proxy        Proxy               `toml:"proxy,omitempty"`
+	Dind         Dind                `toml:"dind,omitempty"`
+	Instructions Instructions        `toml:"instructions,omitempty"`
+	// Tool limits
+	Limits
+	// CheckUpdates is a pointer so an inner config can explicitly disable a check an outer one enabled; nil or true means it runs.
+	CheckUpdates *bool `toml:"check_updates,omitempty"`
 }
 
 // Marketplace declares one git-based plugin marketplace to sync and mount into tool containers.
@@ -110,12 +110,6 @@ type Marketplace struct {
 	Tools ToolList `toml:"tools,omitempty" json:"tools,omitempty"`
 }
 
-// CustomInstall declares one non-apt tool to install via arbitrary shell commands, applied unconditionally at build time (no --<name> gate).
-type CustomInstall struct {
-	Name string   `toml:"name,omitempty" json:"name"`
-	Run  []string `toml:"run,omitempty" json:"run"`
-}
-
 // Config holds the parsed contents of a .agenticrc.toml project config file.
 type Config struct {
 	Root          bool          `toml:"root,omitempty"`
@@ -124,6 +118,8 @@ type Config struct {
 	Build         Build         `toml:"build,omitempty"`
 	Run           Run           `toml:"run,omitempty"`
 	Marketplaces  []Marketplace `toml:"marketplaces,omitempty"`
+	// Tools are the project's own coding tools, read from the level's tool files
+	Tools []Tool `toml:"tools,omitempty"`
 }
 
 // Layer pairs a parsed .agenticrc.toml with the path it was loaded from.
@@ -144,14 +140,13 @@ func (l ToolList) Allows(tool string) bool {
 	return len(l) == 0 || slices.Contains(l, tool)
 }
 
-// InnermostLayer returns the path of the innermost of layers where set holds, and false when none does.
-func InnermostLayer(layers []Layer, set func(*Config) bool) (string, bool) {
-	for i := len(layers) - 1; i >= 0; i-- {
-		if layers[i].Config != nil && set(layers[i].Config) {
-			return layers[i].Path, true
-		}
+// appliesTo reports whether cred goes to tool, which uses presets.
+func (cred Credential) appliesTo(tool string, presets []string) bool {
+	if len(cred.Tools) > 0 {
+		return cred.Tools.Allows(tool)
 	}
-	return "", false
+	everyTool := cred.Preset == "" || cred.Preset == PresetGitHub
+	return everyTool || slices.Contains(presets, cred.Preset)
 }
 
 // MarketplacesFor returns the marketplace entries applicable to tool.
@@ -163,6 +158,15 @@ func (c *Config) MarketplacesFor(tool string) []Marketplace {
 		}
 	}
 	return result
+}
+
+// Tool returns the tool named name that c defines.
+func (c *Config) Tool(name string) (Tool, bool) {
+	i := slices.IndexFunc(c.Tools, func(t Tool) bool { return t.Name == name })
+	if i < 0 {
+		return Tool{}, false
+	}
+	return c.Tools[i], true
 }
 
 // WithCredentialsFor returns a copy of c with only tool's credentials.
@@ -191,17 +195,8 @@ func (p Project) CheckTool(tool string) error {
 	return fmt.Errorf("%s is not allowed here: run.allowed_tools in %s allows only %s", tool, path, allowed)
 }
 
-// appliesTo reports whether cred goes to tool, which uses presets.
-func (cred Credential) appliesTo(tool string, presets []string) bool {
-	if len(cred.Tools) > 0 {
-		return cred.Tools.Allows(tool)
-	}
-	everyTool := cred.Preset == "" || cred.Preset == PresetGitHub
-	return everyTool || slices.Contains(presets, cred.Preset)
-}
-
-// Load walks up from workDir merging .agenticrc.toml layers (stopping at root=true): scalar keys take the innermost
-// value, list keys accumulate outermost-first. On error only WorkDir is set.
+// Load merges the layers from workDir up to root=true: the innermost scalar wins, lists add up outermost first.
+// On error only WorkDir is set.
 func Load(workDir string) (Project, error) {
 	layers, err := findLayers(workDir)
 	if err != nil {
@@ -223,13 +218,8 @@ func Load(workDir string) (Project, error) {
 // Parse decodes and validates data as the .agenticrc.toml at path, which only names it in errors.
 func Parse(path string, data []byte) (*Config, error) {
 	rc := &Config{}
-	md, err := toml.Decode(string(data), rc)
-	if err != nil {
+	if err := decodeStrict(data, rc); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
-	}
-
-	if keys := md.Undecoded(); len(keys) > 0 {
-		return nil, fmt.Errorf("%s: unknown keys: %v", path, keys)
 	}
 
 	if err := validateRC(rc); err != nil {
@@ -239,51 +229,12 @@ func Parse(path string, data []byte) (*Config, error) {
 	return rc, nil
 }
 
-// findLayers returns the .agenticrc.toml layers that Load merges, ordered outermost-to-innermost, each paired with its source path.
-func findLayers(startDir string) ([]Layer, error) {
-	paths := collectPaths(startDir)
-	var layers []Layer
-
-	for _, path := range paths {
-		rc, err := loadRC(path)
-		if err != nil {
-			return nil, err
-		}
-
-		layers = append(layers, Layer{Path: path, Config: rc})
-		if rc.Root {
-			break
+// InnermostLayer returns the path of the innermost of layers where set holds, and false when none does.
+func InnermostLayer(layers []Layer, set func(*Config) bool) (string, bool) {
+	for i := len(layers) - 1; i >= 0; i-- {
+		if layers[i].Config != nil && set(layers[i].Config) {
+			return layers[i].Path, true
 		}
 	}
-
-	slices.Reverse(layers)
-	return layers, nil
-}
-
-func collectPaths(startDir string) []string {
-	var paths []string
-	dir := startDir
-
-	for {
-		candidate := filepath.Join(dir, rcFilename)
-		if _, err := os.Stat(candidate); err == nil {
-			paths = append(paths, candidate)
-		}
-
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			break
-		}
-		dir = parent
-	}
-
-	return paths
-}
-
-func loadRC(path string) (*Config, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
-	}
-	return Parse(path, data)
+	return "", false
 }

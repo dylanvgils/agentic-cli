@@ -1,4 +1,4 @@
-#:schema ./agenticrc.schema.json
+#:schema ./schemas/agenticrc.schema.json
 root = true
 namespace = "agenticgo"
 

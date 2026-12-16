@@ -3,7 +3,7 @@
 Agentic reads settings from three places:
 
 - `agentic.json` holds machine-wide settings. Trust and approvals live next to it in [`state.json`](#statejson).
-- `.agenticrc.toml` files hold per-directory settings.
+- `.agenticrc.toml` files hold per-directory settings, and `.agentic/tools` dirs beside them hold [your own tools](tools.md#your-own-tool).
 - CLI flags hold per-run settings.
 
 For a scalar setting, the most specific value wins. List settings add up across all three (see [Precedence](#precedence)). Run `agentic config` to see the merged result for the current directory and which file set each value, or `agentic config --format toml` to [export it](#merge-semantics).
@@ -28,13 +28,13 @@ Agentic records what it learns at `$AGENTIC_HOME/state.json`, apart from your se
 | Key                       | Description                                                               |
 | ------------------------- | ------------------------------------------------------------------------- |
 | `trusted_dirs`            | Directories you trusted, by prompt or `--trust-dir`, stored as real paths |
-| `setting_approvals`       | Your [setting approvals](#setting-approval) per `.agenticrc.toml`         |
+| `setting_approvals`       | Your [setting approvals](#setting-approval) per `.agenticrc.toml` or `.agentic/tools` dir |
 | `last_update_check`       | When agentic last checked for a new release                               |
 | `last_tool_version_check` | When agentic last checked each tool for an update                         |
 
 ## `.agenticrc.toml`
 
-A `.agenticrc.toml` applies to its directory and all subdirectories. `agentic` walks up from `$PWD` and collects every file it finds. The walk stops at a file with `root = true`, or at the filesystem root. See [Merge semantics](#merge-semantics) for how the files combine.
+A `.agenticrc.toml` applies to its directory and all subdirectories. `agentic` walks up from `$PWD` and collects every file it finds, and every `.agentic/tools` dir. The walk stops at a file with `root = true`, or at the filesystem root. See [Merge semantics](#merge-semantics) for how the files combine.
 
 ```toml
 # .agenticrc.toml
@@ -59,7 +59,7 @@ pids_limit = "2048"
 Add a `#:schema` comment on the first line to get validation and autocomplete from [`taplo`](https://taplo.tamasfe.dev/)-based editors, such as VS Code's "Even Better TOML" extension or Neovim's `taplo` server:
 
 ```toml
-#:schema https://raw.githubusercontent.com/dylanvgils/agentic-cli/main/agenticrc.schema.json
+#:schema https://raw.githubusercontent.com/dylanvgils/agentic-cli/main/schemas/agenticrc.schema.json
 ```
 
 ### Top-level keys
@@ -199,7 +199,7 @@ tools = ["claude"]
 
 ## Setting approval
 
-The agent can edit `.agenticrc.toml`, so a changed key below needs your approval before a command uses it. Non-interactive commands fail until approved, and a file symlinked to another project's asks again.
+The agent can edit `.agenticrc.toml` and tool files, so a changed key below needs your approval before a command uses it. Non-interactive commands fail until approved, and a file symlinked to another project's asks again.
 
 The prompt shows each changed key, what it controls and what was added (`+`) or removed (`-`), a screen at a time.
 
@@ -208,6 +208,7 @@ The prompt shows each changed key, what it controls and what was added (`+`) or 
 | `root`, `namespace`, `docker_context` | run, build and update; any command if `docker_context` is set |
 | `build.*` | `agentic build`, `agentic update`, the update `agentic run` offers |
 | `marketplaces`, `run.*` (except limits, `check_updates`, `instructions`, `proxy.integrations`) | `agentic run` |
+| [`.agentic/tools`](tools.md#your-own-tool) files | run, build and update |
 
 ## Merge semantics
 

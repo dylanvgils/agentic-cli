@@ -188,6 +188,10 @@ func Test_argOrAllExclusive(t *testing.T) {
 }
 
 func Test_knownToolArg(t *testing.T) {
+	dir := t.TempDir()
+	writeProjectTool(t, dir, "projecttool")
+	t.Chdir(dir)
+
 	for _, tc := range []struct {
 		name    string
 		args    []string
@@ -195,6 +199,7 @@ func Test_knownToolArg(t *testing.T) {
 	}{
 		{name: "no arg passes"},
 		{name: "a known tool passes", args: []string{"claude"}},
+		{name: "a tool the project defines passes", args: []string{"projecttool"}},
 		{
 			name:    "an unknown tool is refused",
 			args:    []string{"test-unknown"},
@@ -203,7 +208,7 @@ func Test_knownToolArg(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			err := knownToolArg(nil, tc.args)
+			err := knownToolArg(buildCmd, tc.args)
 
 			// Assert
 			if tc.wantErr != "" {
@@ -213,6 +218,19 @@ func Test_knownToolArg(t *testing.T) {
 			}
 		})
 	}
+}
+
+func Test_knownToolArg_brokenToolFile(t *testing.T) {
+	// Arrange
+	dir := t.TempDir()
+	writeProjectTool(t, dir, "proxy")
+	t.Chdir(dir)
+
+	// Act
+	err := knownToolArg(buildCmd, []string{"proxy"})
+
+	// Assert
+	assert.ErrorContains(t, err, `tool name "proxy" is reserved by agentic`)
 }
 
 func Test_warnSkipInstallChecksum(t *testing.T) {

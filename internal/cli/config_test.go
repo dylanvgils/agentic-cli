@@ -100,6 +100,7 @@ func Test_printProjectConfig(t *testing.T) {
   namespace: agentic  (default)
   docker_context: (not set)
   marketplaces: (none)
+  tools: (none)
 
   [build]
     bases: (none)
@@ -490,6 +491,17 @@ func Test_customInstallNames(t *testing.T) {
 	assert.Equal(t, []string{"golangci-lint", "terraform"}, result)
 }
 
+func Test_definedToolNames(t *testing.T) {
+	// Arrange
+	rc := &agenticrc.Config{Tools: []agenticrc.Tool{{Name: "aider"}, {Name: "goose"}}}
+
+	// Act
+	result := definedToolNames(rc)
+
+	// Assert
+	assert.Equal(t, []string{"aider", "goose"}, result)
+}
+
 func Test_envKeys(t *testing.T) {
 	// Arrange
 	rc := &agenticrc.Config{Run: agenticrc.Run{Env: []string{"TOKEN=test-secret", "HOME_DIR"}}}
@@ -686,7 +698,10 @@ func TestConfigDocs_everyKey(t *testing.T) {
 	// Arrange
 	data, err := os.ReadFile(filepath.Join("..", "..", "docs", "config.md"))
 	require.NoError(t, err)
-	want := append(agenticrctest.AllKeys[agenticrc.Config](), agenticrctest.Tables[agenticrc.Config]()...)
+	all := append(agenticrctest.AllKeys[agenticrc.Config](), agenticrctest.Tables[agenticrc.Config]()...)
+	// Tool file keys are documented in docs/tools.md
+	isToolKey := func(key string) bool { return key == "tools" || strings.HasPrefix(key, "tools.") }
+	want := slices.DeleteFunc(all, isToolKey)
 
 	// Act
 	keys := documentedKeys(string(data))

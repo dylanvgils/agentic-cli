@@ -364,6 +364,22 @@ func Test_merge(t *testing.T) {
 		require.EqualError(t, err, `custom install "helm" in /outer and /inner: name must be unique across .agenticrc.toml layers`)
 		assert.Nil(t, rc)
 	})
+
+	t.Run("tool defined in two layers returns error naming its files", func(t *testing.T) {
+		// Arrange
+		tool := validTool()
+		layers := []Layer{
+			{Path: "/outer", Config: &Config{Tools: []Tool{tool}}},
+			{Path: "/inner", Config: &Config{Tools: []Tool{tool}}},
+		}
+
+		// Act
+		rc, err := merge(layers)
+
+		// Assert
+		require.EqualError(t, err, `tool "testtool" in /outer and /inner: name must be unique across .agentic/tools dirs`)
+		assert.Nil(t, rc)
+	})
 }
 
 func Test_fillUnset(t *testing.T) {

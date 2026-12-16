@@ -231,10 +231,12 @@ func TestService_Apply(t *testing.T) {
 		home := t.TempDir()
 		for _, name := range []string{"testtool", "othertool"} {
 			cfg := agenticrc.Tool{
-				Name:            name,
-				InstallURL:      "https://example.test/install.sh",
-				InstallChecksum: strings.Repeat("a", 64),
-				VersionCommand:  name + " --version",
+				Name: name,
+				Install: agenticrc.ToolInstall{
+					URL:            "https://example.test/install.sh",
+					Checksum:       strings.Repeat("a", 64),
+					VersionCommand: name + " --version",
+				},
 			}
 			require.NoError(t, agentichome.SaveCustomTool(home, cfg))
 		}

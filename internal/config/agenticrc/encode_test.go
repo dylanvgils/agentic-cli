@@ -11,7 +11,7 @@ import (
 )
 
 func TestConfig_Encode(t *testing.T) {
-	t.Run("round-trips every key", func(t *testing.T) {
+	t.Run("round-trips every key but tools", func(t *testing.T) {
 		// Arrange
 		rc := agenticrctest.Filled[Config]("test-value")
 		rc.Root = false
@@ -28,6 +28,7 @@ func TestConfig_Encode(t *testing.T) {
 		require.NoError(t, err)
 		assert.Empty(t, md.Undecoded())
 		rc.Root = true
+		rc.Tools = nil
 		assert.Equal(t, rc, decoded)
 	})
 

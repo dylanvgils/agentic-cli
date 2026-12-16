@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
 // containerHomePrefix starts every container path a Tool sets.
@@ -48,27 +50,43 @@ type ToolState struct {
 	Path string `toml:"path,omitempty" json:"path"`
 }
 
-// Tool is a coding tool defined in config instead of shipped with agentic.
-type Tool struct {
-	Name string `toml:"name,omitempty" json:"name"`
-	// InstallURL is the vendor install script, checked against InstallChecksum before it runs
-	InstallURL      string   `toml:"install_url,omitempty" json:"install_url"`
-	InstallChecksum string   `toml:"install_checksum,omitempty" json:"install_checksum"`
-	InstallArgs     []string `toml:"install_args,omitempty" json:"install_args,omitempty"`
-	// InstallAfter are shell commands run after the script
-	InstallAfter []string `toml:"install_after,omitempty" json:"install_after,omitempty"`
-	// InstallAsUser runs the script as the tool user instead of root
-	InstallAsUser     bool              `toml:"install_as_user,omitempty" json:"install_as_user,omitempty"`
-	VersionCommand    string            `toml:"version_command,omitempty" json:"version_command"`
-	Bases             []string          `toml:"bases,omitempty" json:"bases,omitempty"`
-	AptPackages       []string          `toml:"apt_packages,omitempty" json:"apt_packages,omitempty"`
-	HomeDirs          []string          `toml:"home_dirs,omitempty" json:"home_dirs,omitempty"`
-	Env               map[string]string `toml:"env,omitempty" json:"env,omitempty"`
-	AllowedHosts      []string          `toml:"allowed_hosts,omitempty" json:"allowed_hosts,omitempty"`
-	CredentialPresets []string          `toml:"credential_presets,omitempty" json:"credential_presets,omitempty"`
-	State             []ToolState       `toml:"state,omitempty" json:"state,omitempty"`
+// ToolInstall is how a Tool is installed into its image.
+type ToolInstall struct {
+	// URL is the vendor install script, checked against Checksum before it runs
+	URL      string   `toml:"url,omitempty" json:"url"`
+	Checksum string   `toml:"checksum,omitempty" json:"checksum"`
+	Args     []string `toml:"args,omitempty" json:"args,omitempty"`
+	// After are shell commands run after the script
+	After []string `toml:"after,omitempty" json:"after,omitempty"`
+	// AsUser runs the script as the tool user instead of root
+	AsUser         bool   `toml:"as_user,omitempty" json:"as_user,omitempty"`
+	VersionCommand string `toml:"version_command,omitempty" json:"version_command"`
+}
+
+// ToolBuild is what a Tool's image gets besides the install.
+type ToolBuild struct {
+	Bases       []string          `toml:"bases,omitempty" json:"bases,omitempty"`
+	AptPackages []string          `toml:"apt_packages,omitempty" json:"apt_packages,omitempty"`
+	HomeDirs    []string          `toml:"home_dirs,omitempty" json:"home_dirs,omitempty"`
+	Env         map[string]string `toml:"env,omitempty" json:"env,omitempty"`
+}
+
+// ToolRun is what a run of a Tool gets.
+type ToolRun struct {
+	AllowedHosts      []string    `toml:"allowed_hosts,omitempty" json:"allowed_hosts,omitempty"`
+	CredentialPresets []string    `toml:"credential_presets,omitempty" json:"credential_presets,omitempty"`
+	State             []ToolState `toml:"state,omitempty" json:"state,omitempty"`
 	// Instructions is the global instructions file's container path, inside one of State's paths
 	Instructions string `toml:"instructions,omitempty" json:"instructions,omitempty"`
+}
+
+// Tool is a coding tool defined in a tool file instead of shipped with agentic.
+type Tool struct {
+	// Name is the tool file's name, never a key in it
+	Name    string      `toml:"name,omitempty" json:"name"`
+	Install ToolInstall `toml:"install,omitempty" json:"install"`
+	Build   ToolBuild   `toml:"build,omitempty" json:"build,omitzero"`
+	Run     ToolRun     `toml:"run,omitempty" json:"run,omitzero"`
 }
 
 // Validate returns an error naming t if any of its fields is invalid.
@@ -79,11 +97,11 @@ func (t Tool) Validate() error {
 
 	errs := []error{
 		t.validatePrintable(),
-		validateInstallURL(t.InstallURL),
-		validateChecksum(t.InstallChecksum),
-		validateVersionCommand(t.VersionCommand),
-		validateEnvKeys(t.Env),
-		validateState(t.State),
+		validateInstallURL(t.Install.URL),
+		validateChecksum(t.Install.Checksum),
+		validateVersionCommand(t.Install.VersionCommand),
+		validateEnvKeys(t.Build.Env),
+		validateState(t.Run.State),
 		t.validateInstructions(),
 	}
 	if err := errors.Join(errs...); err != nil {
@@ -94,8 +112,9 @@ func (t Tool) Validate() error {
 
 // InstructionsState returns the State entry holding t's instructions file and the file's path inside it.
 func (t Tool) InstructionsState() (state ToolState, rel string, ok bool) {
-	for _, s := range t.State {
-		if after, found := strings.CutPrefix(t.Instructions, s.Path+"/"); found {
+	run := t.Run
+	for _, s := range run.State {
+		if after, found := strings.CutPrefix(run.Instructions, s.Path+"/"); found {
 			return s, after, true
 		}
 	}
@@ -114,20 +133,23 @@ func (t Tool) validatePrintable() error {
 
 // textValues returns t's strings, except the name and install URL, which have strict patterns.
 func (t Tool) textValues() []string {
-	envKeys := maps.Keys(t.Env)
-	envValues := maps.Values(t.Env)
+	install := t.Install
+	build := t.Build
+	run := t.Run
+	envKeys := maps.Keys(build.Env)
+	envValues := maps.Values(build.Env)
 
-	values := []string{t.InstallChecksum, t.VersionCommand, t.Instructions}
-	values = append(values, t.InstallArgs...)
-	values = append(values, t.InstallAfter...)
-	values = append(values, t.Bases...)
-	values = append(values, t.AptPackages...)
-	values = append(values, t.HomeDirs...)
-	values = append(values, t.AllowedHosts...)
-	values = append(values, t.CredentialPresets...)
+	values := []string{install.Checksum, install.VersionCommand, run.Instructions}
+	values = append(values, install.Args...)
+	values = append(values, install.After...)
+	values = append(values, build.Bases...)
+	values = append(values, build.AptPackages...)
+	values = append(values, build.HomeDirs...)
+	values = append(values, run.AllowedHosts...)
+	values = append(values, run.CredentialPresets...)
 	values = slices.AppendSeq(values, envKeys)
 	values = slices.AppendSeq(values, envValues)
-	for _, state := range t.State {
+	for _, state := range run.State {
 		values = append(values, state.Name, state.Path)
 	}
 	return values
@@ -135,12 +157,13 @@ func (t Tool) textValues() []string {
 
 // validateInstructions requires a path inside a state path, if set.
 func (t Tool) validateInstructions() error {
-	if t.Instructions == "" {
+	instructions := t.Run.Instructions
+	if instructions == "" {
 		return nil
 	}
 	_, _, inState := t.InstructionsState()
-	if !inState || !isContainerHomePath(t.Instructions) {
-		return fmt.Errorf("instructions %q must be a clean path inside one of the state paths", t.Instructions)
+	if !inState || !isContainerHomePath(instructions) {
+		return fmt.Errorf("run.instructions %q must be a clean path inside one of the run.state paths", instructions)
 	}
 	return nil
 }
@@ -156,10 +179,22 @@ func CheckToolName(name string) error {
 	return nil
 }
 
+// duplicateTool returns the first tool name that appears twice.
+func duplicateTool(tools []Tool) (string, bool) {
+	seen := make(map[string]bool, len(tools))
+	for _, t := range tools {
+		if seen[t.Name] {
+			return t.Name, true
+		}
+		seen[t.Name] = true
+	}
+	return "", false
+}
+
 // validateInstallURL requires a plain https URL.
 func validateInstallURL(raw string) error {
 	if !validInstallURL.MatchString(raw) {
-		return fmt.Errorf("install_url %q must be an https URL without query or special characters", raw)
+		return fmt.Errorf("install.url %q must be an https URL without query or special characters", raw)
 	}
 	return nil
 }
@@ -167,24 +202,28 @@ func validateInstallURL(raw string) error {
 // validateChecksum requires a hex SHA-256.
 func validateChecksum(checksum string) error {
 	if !validChecksum.MatchString(checksum) {
-		return errors.New("install_checksum must be the script's SHA-256 in lowercase hex")
+		return errors.New("install.checksum must be the script's SHA-256 in lowercase hex")
 	}
 	return nil
 }
 
-// validateVersionCommand requires a command, which also checks the install worked.
+// validateVersionCommand requires a command.
 func validateVersionCommand(command string) error {
 	if strings.TrimSpace(command) == "" {
-		return errors.New("version_command must not be empty")
+		return errors.New("install.version_command must not be empty")
 	}
 	return nil
 }
 
-// validateEnvKeys requires shell variable names.
+// validateEnvKeys requires shell variable names that agentic doesn't manage.
 func validateEnvKeys(env map[string]string) error {
 	for key := range env {
 		if !validEnvKey.MatchString(key) {
-			return fmt.Errorf("env key %q is not a valid variable name", key)
+			return fmt.Errorf("build.env key %q is not a valid variable name", key)
+		}
+		// With proxy and dind on, as the image is used with either
+		if sandbox.IsReservedEnvName(key, true, true) {
+			return fmt.Errorf("build.env key %q is managed by agentic and cannot be set", key)
 		}
 	}
 	return nil
@@ -195,14 +234,14 @@ func validateState(states []ToolState) error {
 	seen := make(map[string]bool, len(states))
 	for _, s := range states {
 		if !validStateName.MatchString(s.Name) {
-			return fmt.Errorf("state name %q must match %s", s.Name, validStateName.String())
+			return fmt.Errorf("run.state name %q must match %s", s.Name, validStateName.String())
 		}
 		if seen[s.Name] {
-			return fmt.Errorf("state name %q is used twice", s.Name)
+			return fmt.Errorf("run.state name %q is used twice", s.Name)
 		}
 		seen[s.Name] = true
 		if !isContainerHomePath(s.Path) {
-			return fmt.Errorf("state %q: path %q must be a clean path under %s without ':'", s.Name, s.Path, containerHomePrefix)
+			return fmt.Errorf("run.state %q: path %q must be a clean path under %s without ':'", s.Name, s.Path, containerHomePrefix)
 		}
 	}
 	return nil
