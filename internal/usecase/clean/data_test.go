@@ -85,13 +85,12 @@ func TestService_Resolve_data(t *testing.T) {
 			wantData: []string{"removed"},
 		},
 		{
-			name: "all with a tool name reaching outside the tools dir is refused",
+			name: "all with a tool name reaching outside the tools dir resolves to nothing",
 			scope: Scope{
 				All:  true,
 				Tool: "..",
 				Data: true,
 			},
-			wantErr: `invalid tool name ".."`,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

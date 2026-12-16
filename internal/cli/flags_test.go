@@ -143,6 +143,12 @@ func Test_requireArgOrAll(t *testing.T) {
 		{name: "no arg and no all is refused", wantErr: "specify a tool or --all"},
 		{name: "an arg passes", args: []string{"claude"}},
 		{name: "all passes", all: true},
+		{
+			name:    "an empty arg with all is refused",
+			args:    []string{""},
+			all:     true,
+			wantErr: "the tool is empty",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange

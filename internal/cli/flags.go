@@ -218,11 +218,15 @@ func warnSkipInstallChecksum(flags toolimage.BuildFlags) {
 	}
 }
 
-// requireArgOrAll returns an Args validator refusing a call with neither an arg nor --all; what names the arg in the error.
+// requireArgOrAll returns an Args validator requiring a non-empty arg or --all; what names the arg in the error.
 func requireArgOrAll(what string) cobra.PositionalArgs {
 	return func(cmd *cobra.Command, args []string) error {
 		if all, _ := cmd.Flags().GetBool(allFlagName); len(args) == 0 && !all {
 			return errors.New("specify a " + what + " or --all")
+		}
+		// An unset shell variable must not widen --all to everything
+		if len(args) > 0 && args[0] == "" {
+			return errors.New("the " + what + " is empty")
 		}
 		return nil
 	}

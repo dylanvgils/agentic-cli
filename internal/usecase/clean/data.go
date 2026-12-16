@@ -6,7 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
+	"slices"
 
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
@@ -37,9 +37,6 @@ func (s *Service) resolveData(scope Scope) ([]string, error) {
 		return s.DataTools()
 	}
 
-	if !isToolDirName(scope.Tool) {
-		return nil, fmt.Errorf("invalid tool name %q", scope.Tool)
-	}
 	exists, err := s.hasData(scope.Tool)
 	if err != nil || !exists {
 		return nil, err
@@ -49,26 +46,17 @@ func (s *Service) resolveData(scope Scope) ([]string, error) {
 
 // requireData returns the unknown tool error unless tool has a data dir.
 func (s *Service) requireData(tool string) error {
-	if isToolDirName(tool) {
-		exists, err := s.hasData(tool)
-		if err != nil || exists {
-			return err
-		}
+	exists, err := s.hasData(tool)
+	if err != nil || exists {
+		return err
 	}
 	return s.tools.Check(tool)
 }
 
-// hasData reports whether tool has a data dir.
+// hasData reports whether tool has a data dir of exactly that name, also on a case-insensitive file system.
 func (s *Service) hasData(tool string) (bool, error) {
-	dir := filepath.Join(s.toolsDir(), tool)
-	info, err := os.Stat(dir)
-	if errors.Is(err, fs.ErrNotExist) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	return info.IsDir(), nil
+	names, err := s.DataTools()
+	return slices.Contains(names, tool), err
 }
 
 // removeData removes each tool's data dir, keeping those of tools with an active run.
@@ -94,9 +82,4 @@ func (s *Service) removeData(toolNames []string) error {
 // toolsDir is the dir holding each tool's data dir.
 func (s *Service) toolsDir() string {
 	return filepath.Join(s.home, tools.ToolsDirName)
-}
-
-// isToolDirName reports whether name is a single path element, so it can't reach outside the tools dir.
-func isToolDirName(name string) bool {
-	return filepath.IsLocal(name) && !strings.ContainsAny(name, `/\`) && name != "."
 }

@@ -31,3 +31,5 @@ To remove tool images, see `agentic clean` in [Commands](commands.md). To also r
 agentic clean claude --data          # asks first
 agentic clean --all --data --force   # every image and every tool's data, without asking
 ```
+
+All namespaces share a tool's data. Data of running tools is kept, but only those in the active [Docker context](commands.md#global-flags) are seen.
