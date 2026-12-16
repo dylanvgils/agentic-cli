@@ -236,7 +236,7 @@ func argOrAllExclusive(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-// knownToolArg is an Args validator refusing a tool neither agentic nor the project knows, before any pre-run step.
+// knownToolArg is an Args validator refusing a tool neither agentic nor the project knows.
 func knownToolArg(cmd *cobra.Command, args []string) error {
 	if len(args) == 0 {
 		return nil

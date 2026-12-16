@@ -38,8 +38,7 @@ func SaveCustomTool(toolHome string, t agenticrc.Tool) error {
 	return hostfs.Data.SaveJSON(path, t)
 }
 
-// RecordToolBuilt resets name's update check and stores defined, a project tool's definition, so any directory knows the
-// tool; nil for any other tool.
+// RecordToolBuilt resets name's update check and stores defined, nil unless it's a project tool.
 func RecordToolBuilt(toolHome, name string, defined *agenticrc.Tool) error {
 	var saveErr error
 	if defined != nil {

@@ -65,7 +65,7 @@ func checkAllowedTools(layers []Layer, merged *Config) error {
 	return fmt.Errorf("run.allowed_tools in %s: the files allow no tool in common", restricting)
 }
 
-// layerPaths joins the paths of the layers where set holds, outermost first; empty when none.
+// layerPaths joins the paths of the layers where set holds.
 func layerPaths(layers []Layer, set func(*Config) bool) string {
 	var paths []string
 	for _, layer := range layers {

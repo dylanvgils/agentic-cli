@@ -172,8 +172,7 @@ func (s *Service) offerToolUpdate(req Request, approved agentichome.Approved, pr
 	return s.toolUpdates.Offer(u, prompter)
 }
 
-// approvedTool sets rc's tools and returns req's tool as rc defines it, else req.Tool; it warns if it changed since
-// the last build.
+// approvedTool returns req's tool as rc defines it, if it does, warning when it changed since its build.
 func (s *Service) approvedTool(req Request, rc *agenticrc.Config) (tools.Tool, error) {
 	if err := s.tools.SetFromConfig(rc.Tools...); err != nil {
 		return tools.Tool{}, err
@@ -326,7 +325,7 @@ func requireSameRuntime(checked runtimeChoice, flags Flags, approved *agenticrc.
 	return nil
 }
 
-// credentialPresets returns the presets req's tool uses; the project's definition wins over the one last built.
+// credentialPresets returns the presets of req's tool, from the project's definition if any.
 func credentialPresets(req Request) []string {
 	if defined, ok := req.Project.Config.Tool(req.Target.ToolName); ok {
 		return defined.Run.CredentialPresets

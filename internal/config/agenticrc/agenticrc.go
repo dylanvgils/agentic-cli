@@ -212,8 +212,8 @@ func (cred Credential) appliesTo(tool string, presets []string) bool {
 	return everyTool || slices.Contains(presets, cred.Preset)
 }
 
-// Load walks up from workDir merging the .agenticrc.toml and .agentic/tools layers (stopping at root=true): scalar keys take the innermost
-// value, list keys accumulate outermost-first. On error only WorkDir is set.
+// Load merges the layers from workDir up to root=true: the innermost scalar wins, lists add up outermost first.
+// On error only WorkDir is set.
 func Load(workDir string) (Project, error) {
 	layers, err := findLayers(workDir)
 	if err != nil {
@@ -252,7 +252,7 @@ type level struct {
 	tools string
 }
 
-// findLayers returns the layers that Load merges, ordered outermost-to-innermost, each paired with its source path.
+// findLayers returns the layers Load merges, outermost first.
 func findLayers(startDir string) ([]Layer, error) {
 	var layers []Layer
 
@@ -277,7 +277,7 @@ func findLayers(startDir string) ([]Layer, error) {
 	return layers, nil
 }
 
-// collectLevels returns the dirs from startDir up that have a .agenticrc.toml or tools dir, innermost first.
+// collectLevels returns the levels from startDir up, innermost first.
 func collectLevels(startDir string) []level {
 	var levels []level
 	dir := startDir
@@ -310,7 +310,7 @@ func existingPath(path string, wantDir bool) string {
 	return path
 }
 
-// loadLevel parses lvl into one layer, named after its .agenticrc.toml or else its tools dir.
+// loadLevel parses lvl into one layer.
 func loadLevel(lvl level) (Layer, error) {
 	rc, err := loadRC(lvl.rc)
 	if err != nil {
@@ -326,7 +326,7 @@ func loadLevel(lvl level) (Layer, error) {
 	}, nil
 }
 
-// loadRC parses the .agenticrc.toml at path; an empty path gives an empty config.
+// loadRC parses the .agenticrc.toml at path, if any.
 func loadRC(path string) (*Config, error) {
 	if path == "" {
 		return &Config{}, nil

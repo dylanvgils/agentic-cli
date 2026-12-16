@@ -13,15 +13,14 @@ const (
 	// toolFileExt ends every tool file name.
 	toolFileExt = ".toml"
 
-	// toolFilePattern matches tool files, but no hidden ones.
+	// toolFilePattern matches tool files, except hidden ones.
 	toolFilePattern = "[^.]*" + toolFileExt
 )
 
 // toolsDir holds a level's tool files, relative to the level's dir.
 var toolsDir = filepath.Join(".agentic", "tools")
 
-// loadToolFiles returns the tools defined in dir, sorted by name; none without a dir. Other entries are skipped, as
-// $AGENTIC_HOME/tools is found here too and holds each tool's state.
+// loadToolFiles returns the tools defined in dir, sorted by name.
 func loadToolFiles(dir string) ([]Tool, error) {
 	if dir == "" {
 		return nil, nil
@@ -33,6 +32,7 @@ func loadToolFiles(dir string) ([]Tool, error) {
 	}
 	defer func() { _ = root.Close() }()
 
+	// Skips other entries: dir can be $AGENTIC_HOME/tools, full of state dirs
 	rootFS := root.FS()
 	files, err := fs.Glob(rootFS, toolFilePattern)
 	if err != nil {
