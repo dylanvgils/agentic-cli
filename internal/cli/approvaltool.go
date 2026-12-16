@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"reflect"
+
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 )
@@ -107,9 +109,6 @@ func diffTool(oldTool, newTool agenticrc.Tool) []valueLine {
 		lastGroup = section.group
 		changes = append(changes, changed...)
 	}
-	if len(changes) == 0 {
-		changes = append(changes, valueLine{lineValue, nested + nested + "other fields changed"})
-	}
 
 	lines := []valueLine{{lineValue, nested + showText(newTool.Name)}}
 	lines = append(lines, changes...)
@@ -119,7 +118,7 @@ func diffTool(oldTool, newTool agenticrc.Tool) []valueLine {
 	return lines
 }
 
-// diffSection returns the lines added and removed from before to after, and how many stayed.
+// diffSection returns the lines added, removed and reordered from before to after, and how many stayed.
 func diffSection(before, after toolSection) ([]valueLine, int) {
 	oldItems := lineItems(before.lines)
 	newItems := lineItems(after.lines)
@@ -129,23 +128,37 @@ func diffSection(before, after toolSection) ([]valueLine, int) {
 	indent := nested + after.indent()
 	lines := markItems(lineAdded, indent+"+ ", added)
 	lines = append(lines, markItems(lineRemoved, indent+"- ", removed)...)
+
+	oldKept, _ := subtractItems(oldItems, removed)
+	newKept, _ := subtractItems(newItems, added)
+	if !reflect.DeepEqual(oldKept, newKept) {
+		lines = append(lines, valueLine{lineValue, indent + "order changed"})
+	}
 	return lines, unchanged
 }
 
-// toolSections returns the keys the prompt shows, always all and in the same order; a hidden key must be harmless.
+// toolSections returns every key of tool, always in the same order.
 func toolSections(tool agenticrc.Tool) []toolSection {
 	install := tool.Install
 	build := tool.Build
 	run := tool.Run
+	var instructions []string
+	if run.Instructions != "" {
+		instructions = []string{showText(run.Instructions)}
+	}
+
 	return []toolSection{
 		{buildTimeGroup, "", installLines(install)},
 		{buildTimeGroup, "args:", showEach(install.Args)},
 		{buildTimeGroup, "after:", showEach(install.After)},
 		{buildTimeGroup, "bases:", showEach(build.Bases)},
 		{buildTimeGroup, "apt packages:", showEach(build.AptPackages)},
+		{buildTimeGroup, "home dirs:", showEach(build.HomeDirs)},
+		{buildTimeGroup, "env:", describeStringMap(build.Env)},
 		{networkGroup, "", showEach(run.AllowedHosts)},
 		{credentialsGroup, "", showEach(run.CredentialPresets)},
 		{hostFilesGroup, "", stateLines(run.State)},
+		{hostFilesGroup, "instructions:", instructions},
 	}
 }
 

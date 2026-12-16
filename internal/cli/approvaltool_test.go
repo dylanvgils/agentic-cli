@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc/agenticrctest"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -27,7 +28,7 @@ func Test_describeTool(t *testing.T) {
 			},
 		},
 		{
-			name: "full tool groups its fields by effect and leaves out the rest",
+			name: "full tool groups its keys by effect",
 			tool: fullTestTool(),
 			want: []string{
 				"example",
@@ -45,12 +46,18 @@ func Test_describeTool(t *testing.T) {
 				"      node",
 				"    apt packages:",
 				"      ripgrep",
+				"    home dirs:",
+				"      .example",
+				"    env:",
+				"      EXAMPLE = 1",
 				"  network:",
 				"    api.example.test",
 				"  credentials:",
 				"    openrouter",
 				"  host files:",
 				"    data -> $CONTAINER_HOME/.example",
+				"    instructions:",
+				"      $CONTAINER_HOME/.example/AGENTS.md",
 			},
 		},
 	} {
@@ -64,6 +71,26 @@ func Test_describeTool(t *testing.T) {
 	}
 }
 
+func Test_describeTool_everyKey(t *testing.T) {
+	tool := agenticrctest.Filled[agenticrc.Tool]("x")
+	full := describeTool(tool)
+
+	for key := range agenticrctest.Leaves(&tool) {
+		t.Run(key, func(t *testing.T) {
+			// Arrange
+			changed := agenticrctest.Filled[agenticrc.Tool]("x")
+			leaf := agenticrctest.Leaves(&changed)[key]
+			leaf.SetZero()
+
+			// Act
+			lines := describeTool(changed)
+
+			// Assert
+			assert.NotEqual(t, full, lines, "the approval prompt must show every tool file key")
+		})
+	}
+}
+
 func Test_diffTools(t *testing.T) {
 	withHosts := func(hosts ...string) agenticrc.Tool {
 		tool := testTool("example")
@@ -72,8 +99,11 @@ func Test_diffTools(t *testing.T) {
 	}
 	withApt := testTool("example")
 	withApt.Build.AptPackages = []string{"ripgrep"}
-	withHomeDirs := testTool("example")
-	withHomeDirs.Build.HomeDirs = []string{".example"}
+	withArgs := func(args ...string) agenticrc.Tool {
+		tool := testTool("example")
+		tool.Install.Args = args
+		return tool
+	}
 
 	for _, tc := range []struct {
 		name     string
@@ -151,13 +181,16 @@ func Test_diffTools(t *testing.T) {
 			},
 		},
 		{
-			name:     "change to a field left out says other fields changed",
-			oldTools: []agenticrc.Tool{testTool("example")},
-			newTools: []agenticrc.Tool{withHomeDirs},
+			name:     "new order shows next to an added line",
+			oldTools: []agenticrc.Tool{withArgs("a", "b")},
+			newTools: []agenticrc.Tool{withArgs("b", "a", "c")},
 			want: []valueLine{
 				{lineValue, "  example"},
-				{lineValue, "    other fields changed"},
-				{lineUnchanged, "    (3 unchanged)"},
+				{lineValue, "    build time:"},
+				{lineValue, "      args:"},
+				{lineAdded, "        + c"},
+				{lineValue, "        order changed"},
+				{lineUnchanged, "    (5 unchanged)"},
 			},
 		},
 	} {
