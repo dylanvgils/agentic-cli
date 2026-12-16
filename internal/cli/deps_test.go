@@ -3,6 +3,9 @@ package cli
 import (
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/watch"
@@ -57,6 +60,23 @@ func Test_addCustomTools(t *testing.T) {
 			}
 			names := toolRegistry.Names()
 			assert.Equal(t, tc.wantNames, names)
+		})
+	}
+}
+
+func Test_reservedToolNames(t *testing.T) {
+	for _, name := range []string{
+		sidecars.ProxyImageSuffix,
+		sidecars.DindImageSuffix,
+		sidecars.AquaImageSuffix,
+		toolimage.DockerdImageSuffix,
+	} {
+		t.Run(name, func(t *testing.T) {
+			// Act
+			err := agenticrc.CheckToolName(name)
+
+			// Assert
+			require.Error(t, err)
 		})
 	}
 }

@@ -10,18 +10,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func mustParseRC(t *testing.T, content string) *Config {
-	t.Helper()
-	path := writeRC(t, content)
-	rc, err := loadRC(path)
-	require.NoError(t, err)
-	return rc
-}
-
-func writeRC(t *testing.T, content string) string {
-	t.Helper()
-	return writeRCIn(t, t.TempDir(), content)
-}
+// testRCPath names a config file that is never read.
+const testRCPath = "/example.test/.agenticrc.toml"
 
 // writeRCIn writes content as dir's .agenticrc.toml and returns its path.
 func writeRCIn(t *testing.T, dir, content string) string {
@@ -31,7 +21,7 @@ func writeRCIn(t *testing.T, dir, content string) string {
 	return path
 }
 
-// writeToolFile writes a valid tool file for name in dir's .agentic/tools and returns the tools dir.
+// writeToolFile writes a valid tool file for name below dir and returns its tools dir.
 func writeToolFile(t *testing.T, dir, name string) string {
 	t.Helper()
 	tools := filepath.Join(dir, ".agentic", "tools")

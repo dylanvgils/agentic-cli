@@ -149,7 +149,7 @@ func describeValue(value any) []string {
 	case *bool:
 		return []string{strconv.FormatBool(*value)}
 	case map[string]string:
-		return describeVersions(value)
+		return describeStringMap(value)
 	case map[string][]string:
 		return describeArgs(value)
 	case agenticrc.CustomInstall:
@@ -178,11 +178,11 @@ func describeValue(value any) []string {
 	return []string{string(data)}
 }
 
-// describeVersions renders one sorted `tool = version` line per entry.
-func describeVersions(versions map[string]string) []string {
+// describeStringMap renders one sorted `key = value` line per entry.
+func describeStringMap(values map[string]string) []string {
 	var lines []string
-	for _, tool := range slices.Sorted(maps.Keys(versions)) {
-		lines = append(lines, showText(tool)+" = "+showText(versions[tool]))
+	for _, key := range slices.Sorted(maps.Keys(values)) {
+		lines = append(lines, showText(key)+" = "+showText(values[key]))
 	}
 	return lines
 }
@@ -250,6 +250,15 @@ func showAll(values []string) string {
 	return strings.Join(shown, ", ")
 }
 
+// showEach renders each value with showText.
+func showEach(values []string) []string {
+	lines := make([]string, 0, len(values))
+	for _, value := range values {
+		lines = append(lines, showText(value))
+	}
+	return lines
+}
+
 // showText quotes s only when needed, so escape sequences print as text.
 func showText(s string) string {
 	notPrint := func(r rune) bool { return !strconv.IsPrint(r) }
@@ -257,4 +266,9 @@ func showText(s string) string {
 		return strconv.Quote(s)
 	}
 	return s
+}
+
+// unchangedCount renders a count of unchanged items.
+func unchangedCount(n int) string {
+	return "(" + strconv.Itoa(n) + " unchanged)"
 }

@@ -22,7 +22,7 @@ const (
 	instructionsContainerPath = "$CONTAINER_HOME/.pi/agent/AGENTS.md"
 
 	// instructionsFile is ~/.pi/agent/AGENTS.md, relative to the tools dir.
-	instructionsFile = "pi/agent/AGENTS.md"
+	instructionsFile = "pi/data/AGENTS.md"
 )
 
 // New returns Pi; installChecksum pins its install script.
@@ -31,7 +31,7 @@ func New(installChecksum string) tools.Tool {
 		Name:  name,
 		Build: build(installChecksum),
 		Runtime: tools.Runtime{
-			StateDirs:                 []string{"agent"},
+			StateDirs:                 []string{"data"},
 			Mounts:                    mounts(),
 			EphemeralDirs:             ephemeralDirs(),
 			AllowedHosts:              allowedHosts(),
@@ -100,6 +100,6 @@ func ephemeralDirs() []sandbox.EphemeralDir {
 func mounts() []string {
 	return []string{
 		sandbox.VolumeMount("$PWD", sandbox.WorkspaceContainerPath),
-		tools.StateMount(name, "agent", "$CONTAINER_HOME/.pi/agent"),
+		tools.StateMount(name, "data", "$CONTAINER_HOME/.pi/agent"),
 	}
 }

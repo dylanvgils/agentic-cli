@@ -63,7 +63,8 @@ run = [
 ## Versions and updates
 
 - Default versions are built in (see `agentic build --help`). Pin one per build with `--debian`, `--node`, `--java`, `--dotnet`, `--go` or `--docker`, or per project with `[build.versions]`.
-- `agentic update` keeps what the image was built with (runtimes, versions, packages, custom installs) and ignores `[build]`. Pass `--base`, `--apt`, `--<layer>` or a `--*-exact` flag to change it, or use `agentic build` to pick up config edits. It prints `version: X -> Y` (or `X (up to date)`) first.
+- `agentic update` keeps what the image was built with (runtimes, pinned versions, packages, custom installs) and ignores `[build]`. Pass `--base`, `--apt`, `--<layer>` or a `--*-exact` flag to change it, or use `agentic build` to pick up config edits. It prints `version: X -> Y` (or `X (up to date)`) first.
+- Unpinned runtimes follow agentic's defaults: `agentic update` rebuilds when one changes and lists each change under `layers:`.
 - If an image's custom installs are missing from the [data directory](disk-space.md#data-directory), `agentic update` takes them from `.agenticrc.toml` and warns about any it can't find.
 - Base images use floating tags. `agentic update` pulls them at most once every 24h per image; `--pull` forces it and `--pull=false` turns it off. `agentic build` only pulls with `--pull`.
 - `agentic run` checks for a newer tool version at most every 6 hours and, in a terminal, offers to update first. Turn it off with `check_updates = false` under `[run]`.

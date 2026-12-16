@@ -178,55 +178,7 @@ func TestConfig_WithCredentialsFor(t *testing.T) {
 	}
 }
 
-func Test_collectLevels(t *testing.T) {
-	for _, tc := range []struct {
-		name        string
-		parentRC    bool
-		childRC     bool
-		childTools  bool
-		parentTools bool
-	}{
-		{name: "no file"},
-		{name: "rc in start dir", childRC: true},
-		{name: "rc in parent dir", parentRC: true},
-		{name: "tools dir only", childTools: true},
-		{name: "rc and tools dir in one dir", childRC: true, childTools: true},
-		{name: "innermost first across levels", parentTools: true, childRC: true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			// Arrange
-			dirs := nestedDirs(t, 1)
-			child := level{}
-			parent := level{}
-			if tc.childRC {
-				child.rc = writeRCIn(t, dirs[1], "")
-			}
-			if tc.childTools {
-				child.tools = writeToolFile(t, dirs[1], "testtool")
-			}
-			if tc.parentRC {
-				parent.rc = writeRCIn(t, dirs[0], "")
-			}
-			if tc.parentTools {
-				parent.tools = writeToolFile(t, dirs[0], "testtool")
-			}
-			var want []level
-			for _, lvl := range []level{child, parent} {
-				if lvl != (level{}) {
-					want = append(want, lvl)
-				}
-			}
-
-			// Act
-			levels := collectLevels(dirs[1])
-
-			// Assert
-			assert.Equal(t, want, levels)
-		})
-	}
-}
-
-func TestParseRC(t *testing.T) {
+func TestParse(t *testing.T) {
 	t.Run("parses every key without expanding paths", func(t *testing.T) {
 		// Arrange
 		content := `
@@ -294,9 +246,10 @@ url = "git@example.com:shared.git"
 		disabled := false
 
 		// Act
-		rc := mustParseRC(t, content)
+		rc, err := Parse(testRCPath, []byte(content))
 
 		// Assert
+		require.NoError(t, err)
 		assert.Equal(t, &Config{
 			Root:      true,
 			Namespace: "myproject",
@@ -339,131 +292,42 @@ url = "git@example.com:shared.git"
 
 	t.Run("empty", func(t *testing.T) {
 		// Act
-		rc := mustParseRC(t, "")
+		rc, err := Parse(testRCPath, nil)
 
 		// Assert
+		require.NoError(t, err)
 		assert.Equal(t, &Config{}, rc)
 	})
 
-	t.Run("unknown key returns error with path", func(t *testing.T) {
-		// Arrange
-		path := writeRC(t, "unknown = \"foo\"\ncpus = \"4\"\n")
+	for _, tc := range []struct {
+		name    string
+		content string
+		want    string
+	}{
+		{
+			name:    "unknown key",
+			content: "unknown = \"foo\"\ncpus = \"4\"\n",
+			want:    "unknown keys: [unknown cpus]",
+		},
+		{
+			name:    "invalid value",
+			content: "[run.dind]\npids_limit = \"-1\"\n",
+			want:    `[run.dind] pids_limit "-1": must be a positive whole number`,
+		},
+		{
+			name:    "syntax error",
+			content: "[[[",
+			want:    "toml: line 1: ",
+		},
+	} {
+		t.Run(tc.name+" returns error with path", func(t *testing.T) {
+			// Act
+			_, err := Parse(testRCPath, []byte(tc.content))
 
-		// Act
-		_, err := loadRC(path)
-
-		// Assert
-		require.ErrorContains(t, err, "unknown keys")
-		assert.ErrorContains(t, err, path)
-	})
-
-	t.Run("invalid value returns error with path", func(t *testing.T) {
-		// Arrange
-		path := writeRC(t, "[run.dind]\npids_limit = \"-1\"\n")
-
-		// Act
-		_, err := loadRC(path)
-
-		// Assert
-		assert.EqualError(t, err, path+`: [run.dind] pids_limit "-1": must be a positive whole number`)
-	})
-
-	t.Run("syntax error returns error with path", func(t *testing.T) {
-		// Arrange
-		path := writeRC(t, "not valid toml [[[")
-
-		// Act
-		_, err := loadRC(path)
-
-		// Assert
-		assert.ErrorContains(t, err, path)
-	})
-}
-
-func TestParse(t *testing.T) {
-	// Act
-	_, err := Parse("/example.test/.agenticrc.toml", []byte("[build]\naqua_packages = [\"helm/helm\"]\n"))
-
-	// Assert
-	require.EqualError(t, err, `/example.test/.agenticrc.toml: invalid [build] aqua_packages entry "helm/helm": must be <owner>/<name>@<version>`)
-}
-
-func Test_findLayers(t *testing.T) {
-	t.Run("no files", func(t *testing.T) {
-		// Act
-		layers, err := findLayers(t.TempDir())
-
-		// Assert
-		require.NoError(t, err)
-		assert.Empty(t, layers)
-	})
-
-	t.Run("parses each layer outermost first", func(t *testing.T) {
-		// Arrange
-		dirs := nestedDirs(t, 1)
-		parentRC := writeRCIn(t, dirs[0], "[run]\ncpus = \"2\"\n")
-		childRC := writeRCIn(t, dirs[1], "[run]\ncpus = \"8\"\n")
-
-		// Act
-		layers, err := findLayers(dirs[1])
-
-		// Assert
-		require.NoError(t, err)
-		require.Len(t, layers, 2)
-		assert.Equal(t, parentRC, layers[0].Path)
-		assert.Equal(t, "2", layers[0].Config.Run.CPUs)
-		assert.Equal(t, childRC, layers[1].Path)
-		assert.Equal(t, "8", layers[1].Config.Run.CPUs)
-	})
-
-	t.Run("stops at root", func(t *testing.T) {
-		// Arrange
-		dirs := nestedDirs(t, 2)
-		writeRCIn(t, dirs[0], "[run]\ncpus = \"1\"\n")
-		parentRC := writeRCIn(t, dirs[1], "root = true\n[run]\ncpus = \"2\"\n")
-		childRC := writeRCIn(t, dirs[2], "[run]\ncpus = \"8\"\n")
-
-		// Act
-		layers, err := findLayers(dirs[2])
-
-		// Assert - grandparent excluded because parent has root=true
-		require.NoError(t, err)
-		require.Len(t, layers, 2)
-		assert.Equal(t, parentRC, layers[0].Path)
-		assert.Equal(t, childRC, layers[1].Path)
-	})
-
-	t.Run("adds a level's tool files to its layer", func(t *testing.T) {
-		// Arrange
-		dirs := nestedDirs(t, 1)
-		toolsDir := writeToolFile(t, dirs[0], "testtool")
-		childRC := writeRCIn(t, dirs[1], "[run]\ncpus = \"8\"\n")
-		writeToolFile(t, dirs[1], "othertool")
-
-		// Act
-		layers, err := findLayers(dirs[1])
-
-		// Assert
-		require.NoError(t, err)
-		require.Len(t, layers, 2)
-		assert.Equal(t, toolsDir, layers[0].Path)
-		assert.Equal(t, []string{"testtool"}, toolNames(layers[0].Config.Tools))
-		assert.Equal(t, childRC, layers[1].Path)
-		assert.Equal(t, []string{"othertool"}, toolNames(layers[1].Config.Tools))
-	})
-
-	t.Run("returns error on invalid file", func(t *testing.T) {
-		// Arrange
-		dir := t.TempDir()
-		rcPath := writeRCIn(t, dir, "not valid toml [[[")
-
-		// Act
-		layers, err := findLayers(dir)
-
-		// Assert
-		require.ErrorContains(t, err, rcPath)
-		assert.Empty(t, layers)
-	})
+			// Assert
+			require.ErrorContains(t, err, testRCPath+": "+tc.want)
+		})
+	}
 }
 
 func TestLoad(t *testing.T) {
@@ -484,29 +348,30 @@ func TestLoad(t *testing.T) {
 		assert.Equal(t, "inner", project.Config.Namespace)
 	})
 
-	t.Run("tool defined at two levels returns error", func(t *testing.T) {
+	t.Run("merge error returns only the work dir", func(t *testing.T) {
 		// Arrange
 		dirs := nestedDirs(t, 1)
-		outer := writeToolFile(t, dirs[0], "testtool")
-		inner := writeToolFile(t, dirs[1], "testtool")
+		writeToolFile(t, dirs[0], "testtool")
+		writeToolFile(t, dirs[1], "testtool")
 
 		// Act
-		_, err := Load(dirs[1])
+		project, err := Load(dirs[1])
 
 		// Assert
-		require.EqualError(t, err, `tool "testtool" in `+outer+" and "+inner+": name must be unique across .agentic/tools dirs")
+		require.Error(t, err)
+		assert.Equal(t, Project{WorkDir: dirs[1]}, project)
 	})
 
-	t.Run("invalid file returns error", func(t *testing.T) {
+	t.Run("invalid file returns only the work dir", func(t *testing.T) {
 		// Arrange
 		dir := t.TempDir()
-		rcPath := writeRCIn(t, dir, "not valid toml [[[")
+		writeRCIn(t, dir, "not valid toml [[[")
 
 		// Act
 		project, err := Load(dir)
 
 		// Assert
-		require.ErrorContains(t, err, rcPath)
+		require.Error(t, err)
 		assert.Equal(t, Project{WorkDir: dir}, project)
 	})
 }

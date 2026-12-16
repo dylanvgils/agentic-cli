@@ -58,7 +58,7 @@ func init() {
 	_ = rootCmd.RegisterFlagCompletionFunc(dockerContextFlagName, dockerContextsFunc)
 }
 
-// initCustomTools adds the stored custom tools once flags are parsed, before args are checked; it warns about skipped ones.
+// initCustomTools adds the stored custom tools before args are checked, warning about skipped ones.
 func initCustomTools() {
 	if err := addCustomTools(); err != nil {
 		logging.Warnf("custom tools skipped: %v", err)

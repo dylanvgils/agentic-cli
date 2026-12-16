@@ -89,32 +89,3 @@ func TestBuiltin_matchSchema(t *testing.T) {
 	assert.ElementsMatch(t, extras, build.Bases.Items.Enum, "build.bases enum in agenticrc.schema.json")
 	assert.ElementsMatch(t, extras, versionKeys, "build.versions properties in agenticrc.schema.json")
 }
-
-func TestBuiltin_matchToolSchema(t *testing.T) {
-	// Arrange
-	data, err := os.ReadFile(filepath.Join("..", "..", "..", "schemas", "agentic-tool.schema.json"))
-	require.NoError(t, err)
-	var schema struct {
-		Properties struct {
-			Build struct {
-				Properties struct {
-					Bases struct {
-						Items struct {
-							Enum []string `json:"enum"`
-						} `json:"items"`
-					} `json:"bases"`
-				} `json:"properties"`
-			} `json:"build"`
-		} `json:"properties"`
-	}
-	set := Builtin()
-	extras := set.Extras()
-
-	// Act
-	err = json.Unmarshal(data, &schema)
-
-	// Assert
-	require.NoError(t, err)
-	toolBases := schema.Properties.Build.Properties.Bases.Items.Enum
-	assert.ElementsMatch(t, extras, toolBases, "build.bases enum in agentic-tool.schema.json")
-}

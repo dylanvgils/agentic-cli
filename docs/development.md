@@ -48,7 +48,7 @@ curl -sSfL https://golangci-lint.run/install.sh | sh -s -- -b $(go env GOPATH)/b
 
 ## Adding a tool or runtime layer
 
-See [tools.md](https://github.com/dylanvgils/agentic-cli/blob/main/.claude/rules/tools.md). Each image stores its resolved versions and apt list as labels (`agentic.version-args`, `agentic.apt`), which `agentic update` reads back to rebuild with the same layers.
+See [tools.md](https://github.com/dylanvgils/agentic-cli/blob/main/.claude/rules/tools.md). Images record resolved and pinned layer versions and apt packages as labels (`agentic.version-args`, `agentic.version-pins`, `agentic.apt`). `agentic update` replays the pins and packages, and rebuilds when resolved versions change.
 
 ## Sidecar and derived images
 

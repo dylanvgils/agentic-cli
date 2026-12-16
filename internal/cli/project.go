@@ -83,13 +83,3 @@ func loadCurrentProject() (agenticrc.Project, error) {
 
 	return agenticrc.Load(cwd)
 }
-
-// projectDefinesTool reports whether the cwd's config defines tool; it only checks the name, so unapproved is fine.
-func projectDefinesTool(cmd *cobra.Command, tool string) bool {
-	project, err := currentProject(cmd)
-	if err != nil {
-		return false
-	}
-	_, defined := project.Config.Tool(tool)
-	return defined
-}

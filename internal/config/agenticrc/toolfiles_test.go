@@ -3,6 +3,7 @@ package agenticrc
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -10,12 +11,15 @@ import (
 )
 
 func Test_loadToolFiles(t *testing.T) {
-	t.Run("names each tool after its file, skipping hidden files", func(t *testing.T) {
+	t.Run("names each tool after its file, skipping anything else", func(t *testing.T) {
 		// Arrange
 		dir := t.TempDir()
 		writeToolFile(t, dir, "testtool")
 		tools := writeToolFile(t, dir, "othertool")
-		require.NoError(t, os.WriteFile(filepath.Join(tools, ".DS_Store"), []byte("x"), 0o644))
+		for _, file := range []string{".hidden.toml", "README.md"} {
+			require.NoError(t, os.WriteFile(filepath.Join(tools, file), []byte("x"), 0o644))
+		}
+		require.NoError(t, os.Mkdir(filepath.Join(tools, "claude"), 0o755))
 
 		// Act
 		result, err := loadToolFiles(tools)
@@ -32,18 +36,6 @@ func Test_loadToolFiles(t *testing.T) {
 		content string
 		want    string
 	}{
-		{
-			name:    "not a toml file",
-			file:    "README.md",
-			content: "x",
-			want:    "not a tool file: name it <tool>.toml",
-		},
-		{
-			name:    "invalid tool name",
-			file:    "test-tool.toml",
-			content: validToolFile,
-			want:    `invalid tool name "test-tool": use a lowercase letter, then up to 31 lowercase letters or digits`,
-		},
 		{
 			name:    "name key",
 			file:    "testtool.toml",
@@ -76,6 +68,22 @@ func Test_loadToolFiles(t *testing.T) {
 			require.EqualError(t, err, path+": "+tc.want)
 		})
 	}
+
+	t.Run("invalid file name is refused, its control characters quoted", func(t *testing.T) {
+		// Arrange
+		if runtime.GOOS == "windows" {
+			t.Skip("windows refuses control characters in file names")
+		}
+		dir := t.TempDir()
+		path := filepath.Join(dir, "a\x1b[31m.toml")
+		require.NoError(t, os.WriteFile(path, []byte(validToolFile), 0o644))
+
+		// Act
+		_, err := loadToolFiles(dir)
+
+		// Assert
+		require.EqualError(t, err, dir+`: invalid tool name "a\x1b[31m": use a lowercase letter, then up to 31 lowercase letters or digits`)
+	})
 
 	t.Run("symlink out of the dir is refused", func(t *testing.T) {
 		// Arrange

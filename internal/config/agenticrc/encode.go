@@ -10,8 +10,7 @@ import (
 // maxLineLen is the length past which an array gets one item per line.
 const maxLineLen = 80
 
-// Encode returns c as a standalone .agenticrc.toml: root is set so parent layers don't merge in again. Tools are left
-// out, as they live in tool files.
+// Encode returns c without its tools as a standalone .agenticrc.toml, so with root set.
 func (c *Config) Encode() (string, error) {
 	standalone := *c
 	standalone.Root = true

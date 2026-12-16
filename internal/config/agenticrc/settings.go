@@ -252,7 +252,7 @@ func (l Layer) ChangedSettings(approved map[string]ApprovedSetting, phase Phase)
 }
 
 // approvedValue decodes record as setting's type: the zero value when not recorded, nil when it doesn't decode.
-// Unknown fields fail it, so a record from an older format shows in full instead of as a diff against empty fields.
+// Unknown fields fail it, so an older format shows in full, not as a diff.
 func approvedValue(setting GuardedSetting, record ApprovedSetting, recorded bool) any {
 	valueType := reflect.TypeOf(setting.Value)
 	if !recorded {

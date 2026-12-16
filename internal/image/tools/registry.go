@@ -32,7 +32,7 @@ func NewRegistry(tools ...Tool) *Registry {
 	}
 }
 
-// Set adds t, replacing a tool set before under its name; a built-in tool is never replaced.
+// Set adds or replaces t; a built-in tool is never replaced.
 func (r *Registry) Set(t Tool) error {
 	if r.builtin[t.Name] {
 		return fmt.Errorf("tool %q is built in and can't be redefined", t.Name)

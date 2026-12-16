@@ -21,6 +21,9 @@ func TestInstruction_Render(t *testing.T) {
 		{name: "arg without default", inst: Arg{Key: "HOST_UID"}, want: "ARG HOST_UID"},
 		{name: "arg with default", inst: Arg{Key: "NODE_VERSION", Default: "24"}, want: "ARG NODE_VERSION=24"},
 		{name: "env", inst: Env{Key: "DEBIAN_FRONTEND", Value: "noninteractive"}, want: "ENV DEBIAN_FRONTEND=noninteractive"},
+		{name: "env expanding a variable stays unquoted", inst: Env{Key: "PATH", Value: "/opt/bin:${PATH}"}, want: "ENV PATH=/opt/bin:${PATH}"},
+		{name: "env with spaces is quoted", inst: Env{Key: "FOO", Value: "one BAR=two"}, want: `ENV FOO="one BAR=two"`},
+		{name: "env with quotes and backslashes is escaped", inst: Env{Key: "FOO", Value: `"a" 'b' c\`}, want: `ENV FOO="\"a\" 'b' c\\"`},
 		{
 			name: "shell",
 			inst: Shell{Cmd: []string{"/bin/bash", "-o", "pipefail", "-c"}},
