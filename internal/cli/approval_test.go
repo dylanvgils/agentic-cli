@@ -89,6 +89,17 @@ func Test_describeSetting(t *testing.T) {
 			want: []valueLine{{lineAdded, "+ B"}, {lineUnchanged, "(1 unchanged)"}},
 		},
 		{
+			name: "tools with an approved value show the per-tool diff",
+			setting: agenticrc.GuardedSetting{
+				Key:      "tools",
+				Value:    []agenticrc.Tool(nil),
+				Effect:   "example effect",
+				Approved: []agenticrc.Tool{testTool("example")},
+			},
+			key:  "tools (removed)",
+			want: []valueLine{{lineRemoved, "- example"}},
+		},
+		{
 			name:    "cleared value is shown as removed",
 			setting: agenticrc.GuardedSetting{Key: "run.mounts", Value: []string(nil), Effect: "example effect"},
 			key:     "run.mounts (removed)",

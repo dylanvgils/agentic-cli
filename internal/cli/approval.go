@@ -36,6 +36,11 @@ func describeSetting(setting agenticrc.GuardedSetting) (string, string, []valueL
 	}
 	effect := setting.Effect
 
+	approvedTools, isTools := setting.Approved.([]agenticrc.Tool)
+	if isTools {
+		tools, _ := setting.Value.([]agenticrc.Tool)
+		return key, effect, diffTools(approvedTools, tools)
+	}
 	if setting.Approved != nil {
 		return key, effect, diffValue(setting.Approved, setting.Value)
 	}
@@ -65,8 +70,7 @@ func diffValue(oldValue, newValue any) []valueLine {
 	lines := markItems(lineAdded, "+ ", added)
 	lines = append(lines, markItems(lineRemoved, "- ", removed)...)
 	if unchanged > 0 {
-		count := "(" + strconv.Itoa(unchanged) + " unchanged)"
-		lines = append(lines, valueLine{lineUnchanged, count})
+		lines = append(lines, valueLine{lineUnchanged, unchangedCount(unchanged)})
 	}
 	return lines
 }
@@ -145,13 +149,15 @@ func describeValue(value any) []string {
 	case *bool:
 		return []string{strconv.FormatBool(*value)}
 	case map[string]string:
-		return describeVersions(value)
+		return describeStringMap(value)
 	case map[string][]string:
 		return describeArgs(value)
 	case agenticrc.CustomInstall:
 		return describeInstall(value)
 	case agenticrc.Credential:
 		return describeCredential(value)
+	case agenticrc.Tool:
+		return describeTool(value)
 	case agenticrc.Marketplace:
 		return []string{describeMarketplace(value)}
 	case agenticrc.AllowedPath:
@@ -172,11 +178,11 @@ func describeValue(value any) []string {
 	return []string{string(data)}
 }
 
-// describeVersions renders one sorted `tool = version` line per entry.
-func describeVersions(versions map[string]string) []string {
+// describeStringMap renders one sorted `key = value` line per entry.
+func describeStringMap(values map[string]string) []string {
 	var lines []string
-	for _, tool := range slices.Sorted(maps.Keys(versions)) {
-		lines = append(lines, showText(tool)+" = "+showText(versions[tool]))
+	for _, key := range slices.Sorted(maps.Keys(values)) {
+		lines = append(lines, showText(key)+" = "+showText(values[key]))
 	}
 	return lines
 }
@@ -240,11 +246,17 @@ func settingKeys(settings []agenticrc.GuardedSetting) string {
 
 // showAll joins values shown with showText.
 func showAll(values []string) string {
-	shown := make([]string, len(values))
-	for i, value := range values {
-		shown[i] = showText(value)
-	}
+	shown := showEach(values)
 	return strings.Join(shown, ", ")
+}
+
+// showEach renders each value with showText.
+func showEach(values []string) []string {
+	lines := make([]string, 0, len(values))
+	for _, value := range values {
+		lines = append(lines, showText(value))
+	}
+	return lines
 }
 
 // showText quotes s only when needed, so escape sequences print as text.
@@ -254,4 +266,9 @@ func showText(s string) string {
 		return strconv.Quote(s)
 	}
 	return s
+}
+
+// unchangedCount renders a count of unchanged items.
+func unchangedCount(n int) string {
+	return "(" + strconv.Itoa(n) + " unchanged)"
 }

@@ -1,0 +1,194 @@
+package cli
+
+import (
+	"reflect"
+
+	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
+	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+)
+
+// Headings a tool's keys are grouped under.
+const (
+	buildTimeGroup   = "build time:"
+	networkGroup     = "network:"
+	credentialsGroup = "credentials:"
+	hostFilesGroup   = "host files:"
+)
+
+// toolSection is the prompt's lines for one key, or for the scalars when label is empty.
+type toolSection struct {
+	group string
+	label string
+	lines []string
+}
+
+// headings returns s's group, unless it's lastGroup, and its label.
+func (s toolSection) headings(lastGroup string) []string {
+	var headings []string
+	if s.group != lastGroup {
+		headings = append(headings, nested+s.group)
+	}
+	if s.label != "" {
+		headings = append(headings, nested+nested+s.label)
+	}
+	return headings
+}
+
+// indent returns the indent of s's lines.
+func (s toolSection) indent() string {
+	if s.label == "" {
+		return nested + nested
+	}
+	return nested + nested + nested
+}
+
+// diffTools returns the added, changed and removed tools.
+func diffTools(oldTools, newTools []agenticrc.Tool) []valueLine {
+	oldConfig := &agenticrc.Config{Tools: oldTools}
+	newConfig := &agenticrc.Config{Tools: newTools}
+
+	var lines []valueLine
+	unchanged := 0
+	for _, tool := range newTools {
+		oldTool, found := oldConfig.Tool(tool.Name)
+		switch {
+		case !found:
+			added := [][]string{describeTool(tool)}
+			lines = append(lines, markItems(lineAdded, "+ ", added)...)
+		case agentichome.CustomToolHash(oldTool) == agentichome.CustomToolHash(tool):
+			unchanged++
+		default:
+			lines = append(lines, diffTool(oldTool, tool)...)
+		}
+	}
+
+	for _, tool := range oldTools {
+		if _, kept := newConfig.Tool(tool.Name); !kept {
+			lines = append(lines, valueLine{lineRemoved, "- " + showText(tool.Name)})
+		}
+	}
+	if unchanged > 0 {
+		lines = append(lines, valueLine{lineUnchanged, unchangedCount(unchanged)})
+	}
+	return lines
+}
+
+// describeTool returns tool's name and its sections that have lines.
+func describeTool(tool agenticrc.Tool) []string {
+	lines := []string{showText(tool.Name)}
+	lastGroup := ""
+	for _, section := range toolSections(tool) {
+		if len(section.lines) == 0 {
+			continue
+		}
+		lines = append(lines, section.headings(lastGroup)...)
+		lastGroup = section.group
+		for _, line := range section.lines {
+			lines = append(lines, section.indent()+line)
+		}
+	}
+	return lines
+}
+
+// diffTool returns a changed tool's name and its changed lines per section.
+func diffTool(oldTool, newTool agenticrc.Tool) []valueLine {
+	oldSections := toolSections(oldTool)
+
+	var changes []valueLine
+	lastGroup := ""
+	unchanged := 0
+	for i, section := range toolSections(newTool) {
+		changed, same := diffSection(oldSections[i], section)
+		unchanged += same
+		if len(changed) == 0 {
+			continue
+		}
+		for _, heading := range section.headings(lastGroup) {
+			changes = append(changes, valueLine{lineValue, nested + heading})
+		}
+		lastGroup = section.group
+		changes = append(changes, changed...)
+	}
+
+	lines := []valueLine{{lineValue, nested + showText(newTool.Name)}}
+	lines = append(lines, changes...)
+	if unchanged > 0 {
+		lines = append(lines, valueLine{lineUnchanged, nested + nested + unchangedCount(unchanged)})
+	}
+	return lines
+}
+
+// diffSection returns the lines added, removed and reordered from before to after, and how many stayed.
+func diffSection(before, after toolSection) ([]valueLine, int) {
+	oldItems := lineItems(before.lines)
+	newItems := lineItems(after.lines)
+	added, unchanged := subtractItems(newItems, oldItems)
+	removed, _ := subtractItems(oldItems, newItems)
+
+	indent := nested + after.indent()
+	lines := markItems(lineAdded, indent+"+ ", added)
+	lines = append(lines, markItems(lineRemoved, indent+"- ", removed)...)
+
+	oldKept, _ := subtractItems(oldItems, removed)
+	newKept, _ := subtractItems(newItems, added)
+	if !reflect.DeepEqual(oldKept, newKept) {
+		lines = append(lines, valueLine{lineValue, indent + "order changed"})
+	}
+	return lines, unchanged
+}
+
+// toolSections returns every key of tool, always in the same order.
+func toolSections(tool agenticrc.Tool) []toolSection {
+	install := tool.Install
+	build := tool.Build
+	run := tool.Run
+	var instructions []string
+	if run.Instructions != "" {
+		instructions = []string{showText(run.Instructions)}
+	}
+
+	return []toolSection{
+		{buildTimeGroup, "", installLines(install)},
+		{buildTimeGroup, "args:", showEach(install.Args)},
+		{buildTimeGroup, "after:", showEach(install.After)},
+		{buildTimeGroup, "bases:", showEach(build.Bases)},
+		{buildTimeGroup, "apt packages:", showEach(build.AptPackages)},
+		{buildTimeGroup, "home dirs:", showEach(build.HomeDirs)},
+		{buildTimeGroup, "env:", describeStringMap(build.Env)},
+		{networkGroup, "", showEach(run.AllowedHosts)},
+		{credentialsGroup, "", showEach(run.CredentialPresets)},
+		{hostFilesGroup, "", stateLines(run.State)},
+		{hostFilesGroup, "instructions:", instructions},
+	}
+}
+
+// installLines returns install's script, checksum and version command.
+func installLines(install agenticrc.ToolInstall) []string {
+	user := "as root"
+	if install.AsUser {
+		user = "as user"
+	}
+	return []string{
+		"script " + showText(install.URL) + " (" + user + ")",
+		"sha256 " + showText(install.Checksum),
+		"version " + showText(install.VersionCommand),
+	}
+}
+
+// stateLines returns `name -> path` per state dir.
+func stateLines(states []agenticrc.ToolState) []string {
+	lines := make([]string, 0, len(states))
+	for _, state := range states {
+		lines = append(lines, showText(state.Name)+" -> "+showText(state.Path))
+	}
+	return lines
+}
+
+// lineItems makes each line its own diff item.
+func lineItems(lines []string) [][]string {
+	items := make([][]string, 0, len(lines))
+	for _, line := range lines {
+		items = append(items, []string{line})
+	}
+	return items
+}

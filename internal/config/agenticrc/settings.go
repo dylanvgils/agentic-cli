@@ -1,6 +1,7 @@
 package agenticrc
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -251,6 +252,7 @@ func (l Layer) ChangedSettings(approved map[string]ApprovedSetting, phase Phase)
 }
 
 // approvedValue decodes record as setting's type: the zero value when not recorded, nil when it doesn't decode.
+// Unknown fields fail it, so an older format shows in full, not as a diff.
 func approvedValue(setting GuardedSetting, record ApprovedSetting, recorded bool) any {
 	valueType := reflect.TypeOf(setting.Value)
 	if !recorded {
@@ -258,7 +260,10 @@ func approvedValue(setting GuardedSetting, record ApprovedSetting, recorded bool
 	}
 
 	value := reflect.New(valueType)
-	if err := json.Unmarshal(record.Value, value.Interface()); err != nil {
+	reader := bytes.NewReader(record.Value)
+	decoder := json.NewDecoder(reader)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(value.Interface()); err != nil {
 		return nil
 	}
 	return value.Elem().Interface()

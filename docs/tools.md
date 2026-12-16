@@ -124,7 +124,7 @@ Keys are optional unless marked required.
 | -------------- | ----- | ------------------------------------------------------------------------ |
 | `bases`        | list  | Runtime layers the tool needs (`node`, `java`, `dotnet`, `go`, `docker`) |
 | `apt_packages` | list  | Debian packages the tool needs                                           |
-| `home_dirs`    | list  | Dirs created in the tool user's home                                     |
+| `home_dirs`    | list  | Relative paths of dirs created in the tool user's home                   |
 | `env`          | table | Environment variables set in the image, except those agentic manages     |
 
 `[run]` is what each run gets:
@@ -141,4 +141,4 @@ Each `[[run.state]]` entry:
 | Key    | Type   | Description                                                                              |
 | ------ | ------ | ---------------------------------------------------------------------------------------- |
 | `name` | string | Required. The host dir in `$AGENTIC_HOME/tools/<tool>`, matching `^[a-z0-9][a-z0-9_-]*$` |
-| `path` | string | Required. The container dir, under `$CONTAINER_HOME/`, without `:`                       |
+| `path` | string | Required. The container dir, under `$CONTAINER_HOME/`, without `:` or `\`                |

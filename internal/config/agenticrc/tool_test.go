@@ -87,6 +87,20 @@ func TestTool_Validate(t *testing.T) {
 			wantErr: `tool "testtool": install.version_command must not be empty`,
 		},
 		{
+			name:   "nested home dir passes",
+			change: func(tool *Tool) { tool.Build.HomeDirs = []string{".config/testtool"} },
+		},
+		{
+			name:    "home dir with a shell command",
+			change:  func(tool *Tool) { tool.Build.HomeDirs = []string{".x; true"} },
+			wantErr: `tool "testtool": build.home_dirs entry ".x; true" must be a clean relative path without special characters`,
+		},
+		{
+			name:    "home dir climbing out of the home",
+			change:  func(tool *Tool) { tool.Build.HomeDirs = []string{"../x"} },
+			wantErr: `tool "testtool": build.home_dirs entry "../x" must be a clean relative path without special characters`,
+		},
+		{
 			name:    "bad env key",
 			change:  func(tool *Tool) { tool.Build.Env = map[string]string{"A-B": "1"} },
 			wantErr: `tool "testtool": build.env key "A-B" is not a valid variable name`,
@@ -110,7 +124,7 @@ func TestTool_Validate(t *testing.T) {
 				tool.Run.State[0].Path = "/etc"
 				tool.Run.Instructions = ""
 			},
-			wantErr: `tool "testtool": run.state "config": path "/etc" must be a clean path under $CONTAINER_HOME/ without ':'`,
+			wantErr: `tool "testtool": run.state "config": path "/etc" must be a clean path under $CONTAINER_HOME/ without ':' or '\'`,
 		},
 		{
 			name: "state path climbing out of the container home",
@@ -118,7 +132,7 @@ func TestTool_Validate(t *testing.T) {
 				tool.Run.State[0].Path = "$CONTAINER_HOME/../etc"
 				tool.Run.Instructions = ""
 			},
-			wantErr: `tool "testtool": run.state "config": path "$CONTAINER_HOME/../etc" must be a clean path under $CONTAINER_HOME/ without ':'`,
+			wantErr: `tool "testtool": run.state "config": path "$CONTAINER_HOME/../etc" must be a clean path under $CONTAINER_HOME/ without ':' or '\'`,
 		},
 		{
 			name: "absolute state path after the prefix",
@@ -126,7 +140,7 @@ func TestTool_Validate(t *testing.T) {
 				tool.Run.State[0].Path = "$CONTAINER_HOME//etc"
 				tool.Run.Instructions = ""
 			},
-			wantErr: `tool "testtool": run.state "config": path "$CONTAINER_HOME//etc" must be a clean path under $CONTAINER_HOME/ without ':'`,
+			wantErr: `tool "testtool": run.state "config": path "$CONTAINER_HOME//etc" must be a clean path under $CONTAINER_HOME/ without ':' or '\'`,
 		},
 		{
 			name: "state path with mount options",
@@ -134,7 +148,7 @@ func TestTool_Validate(t *testing.T) {
 				tool.Run.State[0].Path = "$CONTAINER_HOME/.testtool:ro"
 				tool.Run.Instructions = ""
 			},
-			wantErr: `tool "testtool": run.state "config": path "$CONTAINER_HOME/.testtool:ro" must be a clean path under $CONTAINER_HOME/ without ':'`,
+			wantErr: `tool "testtool": run.state "config": path "$CONTAINER_HOME/.testtool:ro" must be a clean path under $CONTAINER_HOME/ without ':' or '\'`,
 		},
 		{
 			name:    "state name used twice",
@@ -145,6 +159,14 @@ func TestTool_Validate(t *testing.T) {
 			name:    "instructions outside the state paths",
 			change:  func(tool *Tool) { tool.Run.Instructions = "$CONTAINER_HOME/AGENTS.md" },
 			wantErr: `tool "testtool": run.instructions "$CONTAINER_HOME/AGENTS.md" must be a clean path inside one of the run.state paths`,
+		},
+		{
+			name: "instructions climbing out of the state path on Windows",
+			change: func(tool *Tool) {
+				tool.Run.State[0].Path = "$CONTAINER_HOME/.testtool"
+				tool.Run.Instructions = `$CONTAINER_HOME/.testtool/..\..\AGENTS.md`
+			},
+			wantErr: `tool "testtool": run.instructions "$CONTAINER_HOME/.testtool/..\\..\\AGENTS.md" must be a clean path inside one of the run.state paths`,
 		},
 		{
 			name: "instructions climbing out of the state path",

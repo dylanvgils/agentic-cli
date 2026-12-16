@@ -63,8 +63,8 @@
         },
         "home_dirs": {
           "type": "array",
-          "items": { "type": "string" },
-          "description": "Dirs created in the tool user's home."
+          "items": { "type": "string", "pattern": "^\\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*(/\\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*)*$" },
+          "description": "Relative paths of dirs created in the tool user's home."
         },
         "env": {
           "type": "object",
@@ -107,8 +107,8 @@
               },
               "path": {
                 "type": "string",
-                "pattern": "^\\$CONTAINER_HOME/[^:]+$",
-                "description": "The container path, under $CONTAINER_HOME/, without ':'."
+                "pattern": "^\\$CONTAINER_HOME/[^:\\\\]+$",
+                "description": "The container path, under $CONTAINER_HOME/, without ':' or '\\'."
               }
             }
           }
