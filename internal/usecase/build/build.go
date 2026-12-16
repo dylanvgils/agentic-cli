@@ -3,7 +3,6 @@ package build
 
 import (
 	"fmt"
-	"time"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
@@ -36,7 +35,7 @@ type Request struct {
 type Target struct {
 	Name  string
 	Image string
-	// Defined is the project's approved definition of the tool, saved once built; nil for any other tool
+	// Defined is a project tool's approved definition, saved once built; else nil
 	Defined *agenticrc.Tool
 }
 
@@ -118,28 +117,12 @@ func (s *Service) Apply(plan Plan) error {
 		if err := s.docker.BuildTool(t.Name, t.Image, opts); err != nil {
 			return err
 		}
-		s.saveDefined(t)
-
-		state, err := agentichome.LoadState(s.home)
-		if err == nil {
-			err = state.MarkToolChecked(t.Name, time.Now(), s.home)
-		}
-		if err != nil {
-			logging.Warnf("could not record update check for %s: %v", t.Name, err)
+		if err := agentichome.RecordToolBuilt(s.home, t.Name, t.Defined); err != nil {
+			logging.Warnf("could not record the build of %s: %v", t.Name, err)
 		}
 	}
 
 	// Best effort: a failed cleanup never fails the build
 	_, _ = s.docker.PruneImages()
 	return nil
-}
-
-// saveDefined remembers t's project definition, so later commands know the tool from any directory.
-func (s *Service) saveDefined(t Target) {
-	if t.Defined == nil {
-		return
-	}
-	if err := agentichome.SaveCustomTool(s.home, *t.Defined); err != nil {
-		logging.Warnf("could not remember %s: %v", t.Name, err)
-	}
 }

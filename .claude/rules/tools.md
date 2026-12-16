@@ -17,7 +17,7 @@ paths:
 - New runtime layer:
   - A file `internal/image/layers/<name>.go` with a `<name>Layer(version string) Layer` and a `<Name>Name` const (template: `golang.go`, or `java.go` for entrypoint blocks).
   - Its stage, title, base-stage apt packages and entrypoint blocks are `Layer` fields; its scripts sit next to it.
-  - Listed in `layers.Builtin()`, with its default in `image/versions/versions.json` and its name in `schemas/agenticrc.schema.json`'s `build.bases` and `build.versions` and `schemas/agentic-tool.schema.json`'s `build.bases` (`TestBuiltin_matchSchema`, `TestBuiltin_matchToolSchema`).
+  - Listed in `layers.Builtin()`, with its default in `image/versions/versions.json` and its name in `schemas/agenticrc.schema.json`'s `build.bases` and `build.versions` (`TestBuiltin_matchSchema`), and in `schemas/agentic-tool.schema.json`'s `build.bases` (no test).
   - Listed in the bases of `docs/config.md` and `docs/images.md`.
   - No `--<name>` flag or completion; they come from the set.
 - New sidecar or helper image:

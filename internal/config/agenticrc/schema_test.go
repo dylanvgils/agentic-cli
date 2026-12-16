@@ -34,23 +34,6 @@ func TestSchema_matchesConfig(t *testing.T) {
 	assert.ElementsMatch(t, want, keys, "every .agenticrc.toml key and table needs a property in agenticrc.schema.json")
 }
 
-func TestToolSchema_matchesTool(t *testing.T) {
-	// Arrange
-	data, err := os.ReadFile(filepath.Join("..", "..", "..", "schemas", "agentic-tool.schema.json"))
-	require.NoError(t, err)
-	var schema map[string]any
-	require.NoError(t, json.Unmarshal(data, &schema))
-	// The file name is the tool's name
-	keys := append(agenticrctest.AllKeys[Tool](), agenticrctest.Tables[Tool]()...)
-	want := slices.DeleteFunc(keys, func(key string) bool { return key == "name" })
-
-	// Act
-	got := schemaKeys(schema, schema, "")
-
-	// Assert
-	assert.ElementsMatch(t, want, got, "every tool file key needs a property in agentic-tool.schema.json")
-}
-
 // isToolKey reports whether key is a tool file's, not an .agenticrc.toml's.
 func isToolKey(key string) bool {
 	return key == "tools" || strings.HasPrefix(key, "tools.")

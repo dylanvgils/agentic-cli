@@ -51,7 +51,7 @@ What no layer covers today:
 - **Shared kernel**: a kernel exploit escapes every container. Only a VM boundary fixes this: the [microsandbox runtime](microsandbox.md), Kata, gVisor or [Docker Sandboxes](comparison.md). Keep the host kernel patched.
 - **Credentials in reach**: the agent can read its login token and any file you mount, and use them from any allowed host. [Injected keys](credential-injection.md#limitations) stay out of reach but can still be used.
 - **Workspace tampering**: the agent can edit git hooks, `Makefile`, `package.json` scripts and `.agenticrc.toml`, which run or apply on your machine later. Risky config keys need your [approval](config.md#setting-approval). Review diffs.
-- **Project tools**: a project's [own tools](tools.md#your-own-tool) run their install script at build time once you approve the tool file. agentic then remembers the tool, so other directories can run it without asking again.
+- **Project tools**: a project's [own tools](tools.md#your-own-tool) run their install script at build time once approved, and then work from any directory without asking. Tools with the same name share saved state, logins included, so check the name before approving.
 - **Shared tool state**: hooks or MCP servers the agent plants in its tool home also run in your other projects. Use a separate `--home` for untrusted ones.
 - **Exfiltration**: without `--proxy` the internet is open; with it, data can still go to any allowed host.
 - **Forwarded ports**: a page served on a [forwarded port](volumes-and-ports.md#forwarding-ports) runs in your browser, on your network, past the allowlist. On Docker Engine before 28 with `userland-proxy` off, LAN hosts routing to the Docker host can reach ports bound to `127.0.0.1`.

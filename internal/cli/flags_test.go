@@ -220,6 +220,19 @@ func Test_knownToolArg(t *testing.T) {
 	}
 }
 
+func Test_knownToolArg_brokenToolFile(t *testing.T) {
+	// Arrange
+	dir := t.TempDir()
+	writeProjectTool(t, dir, "proxy")
+	t.Chdir(dir)
+
+	// Act
+	err := knownToolArg(buildCmd, []string{"proxy"})
+
+	// Assert
+	assert.ErrorContains(t, err, `tool name "proxy" is reserved by agentic`)
+}
+
 func Test_warnSkipInstallChecksum(t *testing.T) {
 	for _, tc := range []struct {
 		name    string

@@ -91,6 +91,18 @@ func toolConfig(name string) tools.Tool {
 	return cfg
 }
 
+// projectTool returns a valid project tool definition named name.
+func projectTool(name string) agenticrc.Tool {
+	return agenticrc.Tool{
+		Name: name,
+		Install: agenticrc.ToolInstall{
+			URL:            "https://example.test/install.sh",
+			Checksum:       strings.Repeat("a", 64),
+			VersionCommand: name + " --version",
+		},
+	}
+}
+
 // newTestService returns a Service over d and m whose tool updates and sidecar images succeed without doing anything.
 func newTestService(d Docker, m Microsandbox) *Service {
 	return New(Deps{

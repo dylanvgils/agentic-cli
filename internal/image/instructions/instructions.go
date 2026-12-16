@@ -136,32 +136,68 @@ func WriteManaged(toolsDir, path, block string) error {
 	return writeInstructions(root, name, merged)
 }
 
-// createRoot is openRoot, creating toolsDir first.
+// createRoot is openRoot, creating the state dir first.
 func createRoot(toolsDir, path string) (*os.Root, string, error) {
+	stateDir, _, err := splitStatePath(toolsDir, path)
+	if err != nil {
+		return nil, "", err
+	}
 	if err := hostfs.Data.MkdirAll(toolsDir); err != nil {
+		return nil, "", err
+	}
+
+	toolsRoot, err := os.OpenRoot(toolsDir)
+	if err != nil {
+		return nil, "", err
+	}
+	defer func() { _ = toolsRoot.Close() }()
+
+	if err := toolsRoot.MkdirAll(stateDir, hostfs.Data.Dir()); err != nil {
 		return nil, "", err
 	}
 	return openRoot(toolsDir, path)
 }
 
-// openRoot opens toolsDir as a root and returns path relative to it, so a tool dir the agent swaps for a link can't lead reads or writes outside it.
+// openRoot opens the state dir holding path as a root and returns path relative to it, so a link the agent plants can't lead to another tool's state.
 func openRoot(toolsDir, path string) (*os.Root, string, error) {
-	name, err := filepath.Rel(toolsDir, path)
-	if err != nil || !filepath.IsLocal(name) {
-		return nil, "", fmt.Errorf("%s is outside %s", path, toolsDir)
+	stateDir, name, err := splitStatePath(toolsDir, path)
+	if err != nil {
+		return nil, "", err
 	}
 
-	root, err := os.OpenRoot(toolsDir)
+	toolsRoot, err := os.OpenRoot(toolsDir)
+	if err != nil {
+		return nil, "", err
+	}
+	defer func() { _ = toolsRoot.Close() }()
+
+	root, err := toolsRoot.OpenRoot(stateDir)
 	if err != nil {
 		return nil, "", err
 	}
 	return root, name, nil
 }
 
+// splitStatePath splits path into its <tool>/<state> dir in toolsDir and the rest.
+func splitStatePath(toolsDir, path string) (stateDir, name string, err error) {
+	rel, err := filepath.Rel(toolsDir, path)
+	if err != nil || !filepath.IsLocal(rel) {
+		return "", "", fmt.Errorf("%s is outside %s", path, toolsDir)
+	}
+
+	separator := string(filepath.Separator)
+	parts := strings.SplitN(rel, separator, 3)
+	if len(parts) < 3 {
+		return "", "", fmt.Errorf("%s is not in a tool's state dir", path)
+	}
+	return filepath.Join(parts[0], parts[1]), parts[2], nil
+}
+
 // ensureHostFile creates name if missing, so Docker doesn't auto-create it as root when mounting the snapshot over it.
 func ensureHostFile(root *os.Root, name string) error {
 	if info, err := root.Lstat(name); err == nil {
-		return checkRegular(name, info)
+		fullPath := filepath.Join(root.Name(), name)
+		return checkRegular(fullPath, info)
 	} else if !os.IsNotExist(err) {
 		return err
 	}
@@ -187,7 +223,8 @@ func readInstructions(root *os.Root, name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := checkRegular(name, info); err != nil {
+	fullPath := filepath.Join(root.Name(), name)
+	if err := checkRegular(fullPath, info); err != nil {
 		return "", err
 	}
 

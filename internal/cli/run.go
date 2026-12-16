@@ -178,7 +178,7 @@ func runRequest(cmd *cobra.Command, inv invocation) (run.Request, error) {
 	}, nil
 }
 
-// requireBuiltTool refuses a tool project defines that agentic hasn't built yet, so it doesn't know it.
+// requireBuiltTool refuses a project tool that isn't built yet.
 func requireBuiltTool(project agenticrc.Project, tool string) error {
 	_, known := toolRegistry.Get(tool)
 	_, defined := project.Config.Tool(tool)

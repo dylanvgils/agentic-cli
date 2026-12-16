@@ -71,7 +71,7 @@ func (a Arg) Render() string {
 }
 
 func (e Env) Render() string {
-	return fmt.Sprintf("ENV %s=%s", e.Key, e.Value)
+	return fmt.Sprintf("ENV %s=%s", e.Key, quoteEnv(e.Value))
 }
 
 func (s Shell) Render() string {
@@ -107,4 +107,13 @@ func (c Copy) Render() string {
 		return fmt.Sprintf("COPY --from=%s %s %s", c.From, c.Src, c.Dest)
 	}
 	return fmt.Sprintf("COPY %s %s", c.Src, c.Dest)
+}
+
+// quoteEnv quotes value if it has characters ENV splits or unescapes; $VAR still expands.
+func quoteEnv(value string) string {
+	if !strings.ContainsAny(value, ` "'\`) {
+		return value
+	}
+	escaper := strings.NewReplacer(`\`, `\\`, `"`, `\"`)
+	return `"` + escaper.Replace(value) + `"`
 }
