@@ -124,7 +124,7 @@ Keys are optional unless marked required.
 | -------------- | ----- | ------------------------------------------------------------------------ |
 | `bases`        | list  | Runtime layers the tool needs (`node`, `java`, `dotnet`, `go`, `docker`) |
 | `apt_packages` | list  | Debian packages the tool needs                                           |
-| `home_dirs`    | list  | Dirs created in the tool user's home, as plain relative paths            |
+| `home_dirs`    | list  | Relative paths of dirs created in the tool user's home                   |
 | `env`          | table | Environment variables set in the image, except those agentic manages     |
 
 `[run]` is what each run gets:

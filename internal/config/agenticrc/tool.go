@@ -40,7 +40,7 @@ var (
 	// validEnvKey is a shell variable name.
 	validEnvKey = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
-	// validHomeDir has no shell metacharacters, as the build passes it to mkdir unquoted.
+	// validHomeDir has no shell metacharacters, as the build doesn't quote it.
 	validHomeDir = regexp.MustCompile(`^[A-Za-z0-9._/-]+$`)
 
 	// validStateName is a single path segment under the tool's state dir.
@@ -219,7 +219,7 @@ func validateVersionCommand(command string) error {
 	return nil
 }
 
-// validateHomeDirs requires clean relative paths; the approval prompt doesn't show them.
+// validateHomeDirs requires clean relative paths, as the approval prompt hides them.
 func validateHomeDirs(dirs []string) error {
 	for _, dir := range dirs {
 		isCleanPath := isContainerHomePath(containerHomePrefix + dir)
