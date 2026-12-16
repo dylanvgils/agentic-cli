@@ -282,33 +282,58 @@ func Test_shownPorts(t *testing.T) {
 	}
 }
 
-func Test_Service_RunningTools(t *testing.T) {
-	// Arrange
+func TestService_RunningTools(t *testing.T) {
 	d := &dockertest.Fake{ListRunningContainersFn: func() ([]*docker.ContainerInfo, error) {
-		return []*docker.ContainerInfo{
-			{
-				Namespace: "agentic",
-				Tool:      "claude",
-			},
-			{
-				// A sidecar, which has no tool
-				Name: "agentic-proxy-ab12",
-			},
-		}, nil
-	}}
-	msb := &microsandboxtest.Fake{ListRunningFn: func() ([]*microsandbox.Sandbox, error) {
-		return []*microsandbox.Sandbox{{
-			Namespace: "other",
-			Tool:      "opencode",
-		}}, nil
+		return []*docker.ContainerInfo{{Namespace: "agentic", Tool: "claude"}}, nil
 	}}
 
-	// Act
-	got := New(d, msb, builtinRegistry()).RunningTools()
+	t.Run("joins every runtime's tools in any namespace", func(t *testing.T) {
+		// Arrange
+		msb := &microsandboxtest.Fake{ListRunningFn: func() ([]*microsandbox.Sandbox, error) {
+			return []*microsandbox.Sandbox{{Namespace: "other", Tool: "opencode"}}, nil
+		}}
+		svc := New(d, msb, builtinRegistry())
 
-	// Assert
-	assert.Equal(t, map[string]bool{
-		"claude":   true,
-		"opencode": true,
-	}, got)
+		// Act
+		running, err := svc.RunningTools()
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, map[string]bool{
+			"claude":   true,
+			"opencode": true,
+		}, running)
+	})
+
+	for _, tc := range []struct {
+		name      string
+		sandboxes []*microsandbox.Sandbox
+		listErr   error
+		wantErr   string
+	}{
+		{
+			name:    "a runtime that can't be listed",
+			listErr: errors.New("msb error"),
+			wantErr: "msb error",
+		},
+		{
+			name:      "a VM with an unknown tool",
+			sandboxes: []*microsandbox.Sandbox{{Name: "vm-1"}},
+			wantErr:   "VM vm-1 runs a tool agentic doesn't know",
+		},
+	} {
+		t.Run(tc.name+" returns error", func(t *testing.T) {
+			// Arrange
+			msb := &microsandboxtest.Fake{ListRunningFn: func() ([]*microsandbox.Sandbox, error) {
+				return tc.sandboxes, tc.listErr
+			}}
+			svc := New(d, msb, builtinRegistry())
+
+			// Act
+			_, err := svc.RunningTools()
+
+			// Assert
+			require.EqualError(t, err, tc.wantErr)
+		})
+	}
 }

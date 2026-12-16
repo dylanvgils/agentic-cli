@@ -12,7 +12,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 )
 
-// DataTools returns the tools that have a data dir, those agentic no longer knows included.
+// DataTools returns the tools that have a data dir, unknown ones included.
 func (s *Service) DataTools() ([]string, error) {
 	entries, err := os.ReadDir(s.toolsDir())
 	if errors.Is(err, fs.ErrNotExist) {
@@ -31,7 +31,7 @@ func (s *Service) DataTools() ([]string, error) {
 	return names, nil
 }
 
-// resolveData returns the tools in scope that have a data dir: every one with All and no tool, else scope.Tool's.
+// resolveData returns the tools in scope that have a data dir.
 func (s *Service) resolveData(scope Scope) ([]string, error) {
 	if scope.All && scope.Tool == "" {
 		return s.DataTools()
@@ -47,7 +47,7 @@ func (s *Service) resolveData(scope Scope) ([]string, error) {
 	return []string{scope.Tool}, nil
 }
 
-// requireData returns nil when tool, one agentic doesn't know, has a data dir, else the unknown tool error.
+// requireData returns the unknown tool error unless tool has a data dir.
 func (s *Service) requireData(tool string) error {
 	if isToolDirName(tool) {
 		exists, err := s.hasData(tool)
@@ -75,7 +75,10 @@ func (s *Service) hasData(tool string) (bool, error) {
 func (s *Service) removeData(toolNames []string) error {
 	logging.Info("removing tool data")
 
-	running := s.runs.RunningTools()
+	running, err := s.runs.RunningTools()
+	if err != nil {
+		return fmt.Errorf("kept all tool data: %w", err)
+	}
 	for _, tool := range toolNames {
 		if stepKept(tool, running[tool]) {
 			continue

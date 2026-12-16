@@ -2,6 +2,7 @@
 package toolruns
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 
@@ -49,14 +50,31 @@ func (s *Service) List(namespace string) []Run {
 	})
 }
 
-// RunningTools returns the tools running in any namespace.
-func (s *Service) RunningTools() map[string]bool {
-	runs := s.List("")
-	running := make(map[string]bool, len(runs))
-	for _, r := range runs {
-		running[r.Tool] = true
+// RunningTools returns the tools running in any namespace; unlike List, it fails when it can't tell.
+func (s *Service) RunningTools() (map[string]bool, error) {
+	containers, err := s.docker.ListRunningContainers()
+	if err != nil {
+		return nil, err
 	}
-	return running
+	running := make(map[string]bool)
+	for _, c := range containers {
+		running[c.Tool] = true
+	}
+
+	if s.msb.Available() != nil {
+		return running, nil
+	}
+	sandboxes, err := s.msb.ListRunning()
+	if err != nil {
+		return nil, err
+	}
+	for _, sb := range sandboxes {
+		if sb.Tool == "" {
+			return nil, fmt.Errorf("VM %s runs a tool agentic doesn't know", sb.Name)
+		}
+		running[sb.Tool] = true
+	}
+	return running, nil
 }
 
 // Images returns the tool images in namespace, or in every namespace when it is empty, leaving out sidecar images.

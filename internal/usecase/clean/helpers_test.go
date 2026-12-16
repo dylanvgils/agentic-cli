@@ -34,6 +34,15 @@ func builtinRegistry() *tools.Registry {
 // fakeRuns implements RunningTools with the tools it holds.
 type fakeRuns map[string]bool
 
-func (f fakeRuns) RunningTools() map[string]bool {
-	return f
+func (f fakeRuns) RunningTools() (map[string]bool, error) {
+	return f, nil
+}
+
+// failingRuns implements RunningTools, failing with err.
+type failingRuns struct {
+	err error
+}
+
+func (f failingRuns) RunningTools() (map[string]bool, error) {
+	return nil, f.err
 }

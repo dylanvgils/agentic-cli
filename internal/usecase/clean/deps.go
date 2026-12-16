@@ -7,9 +7,9 @@ type ImageCleaner interface {
 	CleanImage(image string) error
 }
 
-// RunningTools tells which tools have an active run on any runtime, so their data stays.
+// RunningTools tells which tools have an active run on any runtime.
 type RunningTools interface {
-	RunningTools() map[string]bool
+	RunningTools() (map[string]bool, error)
 }
 
 // Docker is the subset of *docker.Client this package uses.

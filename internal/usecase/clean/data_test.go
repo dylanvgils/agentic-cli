@@ -1,6 +1,7 @@
 package clean
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -152,6 +153,22 @@ func TestService_Apply_data(t *testing.T) {
 		assert.Contains(t, out, "agentic: removing tool data")
 		assert.Contains(t, out, "claude (in use, kept)")
 		assert.Contains(t, out, "=> removed")
+	})
+
+	t.Run("keeps all data when the running tools are unknown", func(t *testing.T) {
+		// Arrange
+		home := t.TempDir()
+		writeDataFile(t, home, "claude")
+		runs := failingRuns{err: errors.New("msb error")}
+		svc := New(home, &dockertest.Fake{}, builtinRegistry(), runs)
+
+		// Act
+		var err error
+		iostreamstest.CaptureErr(t, func() { err = svc.Apply(Plan{Data: []string{"claude"}}) })
+
+		// Assert
+		require.EqualError(t, err, "kept all tool data: msb error")
+		assert.DirExists(t, filepath.Join(home, tools.ToolsDirName, "claude"))
 	})
 }
 

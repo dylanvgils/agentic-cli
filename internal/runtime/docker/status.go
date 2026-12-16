@@ -23,6 +23,7 @@ type containerListResult struct {
 	Image  string `json:"Image"`
 	Status string `json:"Status"`
 	Ports  string `json:"Ports"`
+	Labels string `json:"Labels"`
 }
 
 // ListRunningContainers returns all currently running agentic-managed containers.
@@ -44,6 +45,10 @@ func (c *Client) ListRunningContainers() ([]*ContainerInfo, error) {
 		}
 
 		namespace, tool := c.tools.ParseImageName(result.Image)
+		if tool == "" {
+			// Rebuilding a running image leaves the container with a bare image ID
+			namespace, tool = toolFromLabels(result.Labels)
+		}
 		containers = append(containers, &ContainerInfo{
 			Name:      result.Names,
 			Image:     result.Image,
@@ -55,4 +60,21 @@ func (c *Client) ListRunningContainers() ([]*ContainerInfo, error) {
 	}
 
 	return containers, nil
+}
+
+// toolFromLabels returns the namespace and tool in labels, as `docker ps` joins them; both empty for a sidecar, which has no namespace.
+func toolFromLabels(labels string) (namespace, tool string) {
+	for label := range strings.SplitSeq(labels, ",") {
+		key, value, _ := strings.Cut(label, "=")
+		switch key {
+		case labelNamespace:
+			namespace = value
+		case labelTool:
+			tool = value
+		}
+	}
+	if namespace == "" {
+		return "", ""
+	}
+	return namespace, tool
 }
