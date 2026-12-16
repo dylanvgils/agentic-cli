@@ -63,8 +63,8 @@
         },
         "home_dirs": {
           "type": "array",
-          "items": { "type": "string" },
-          "description": "Dirs created in the tool user's home."
+          "items": { "type": "string", "pattern": "^[A-Za-z0-9._/-]+$" },
+          "description": "Dirs created in the tool user's home, as plain relative paths."
         },
         "env": {
           "type": "object",

@@ -40,6 +40,9 @@ var (
 	// validEnvKey is a shell variable name.
 	validEnvKey = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
+	// validHomeDir has no shell metacharacters, as the build passes it to mkdir unquoted.
+	validHomeDir = regexp.MustCompile(`^[A-Za-z0-9._/-]+$`)
+
 	// validStateName is a single path segment under the tool's state dir.
 	validStateName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
 )
@@ -100,6 +103,7 @@ func (t Tool) Validate() error {
 		validateInstallURL(t.Install.URL),
 		validateChecksum(t.Install.Checksum),
 		validateVersionCommand(t.Install.VersionCommand),
+		validateHomeDirs(t.Build.HomeDirs),
 		validateEnvKeys(t.Build.Env),
 		validateState(t.Run.State),
 		t.validateInstructions(),
@@ -211,6 +215,17 @@ func validateChecksum(checksum string) error {
 func validateVersionCommand(command string) error {
 	if strings.TrimSpace(command) == "" {
 		return errors.New("install.version_command must not be empty")
+	}
+	return nil
+}
+
+// validateHomeDirs requires clean relative paths; the approval prompt doesn't show them.
+func validateHomeDirs(dirs []string) error {
+	for _, dir := range dirs {
+		isCleanPath := isContainerHomePath(containerHomePrefix + dir)
+		if !isCleanPath || !validHomeDir.MatchString(dir) {
+			return fmt.Errorf("build.home_dirs entry %q must be a clean relative path without special characters", dir)
+		}
 	}
 	return nil
 }
