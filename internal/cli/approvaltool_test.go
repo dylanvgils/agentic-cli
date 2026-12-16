@@ -137,6 +137,20 @@ func Test_diffTools(t *testing.T) {
 			},
 		},
 		{
+			name:     "emptied key shows in its own place",
+			oldTools: []agenticrc.Tool{withApt},
+			newTools: []agenticrc.Tool{withHosts("a.example.test")},
+			want: []valueLine{
+				{lineValue, "  example"},
+				{lineValue, "    build time:"},
+				{lineValue, "      apt packages:"},
+				{lineRemoved, "        - ripgrep"},
+				{lineValue, "    network:"},
+				{lineAdded, "      + a.example.test"},
+				{lineUnchanged, "    (3 unchanged)"},
+			},
+		},
+		{
 			name:     "change to a field left out says other fields changed",
 			oldTools: []agenticrc.Tool{testTool("example")},
 			newTools: []agenticrc.Tool{withHomeDirs},

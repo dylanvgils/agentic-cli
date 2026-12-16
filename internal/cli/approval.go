@@ -250,6 +250,15 @@ func showAll(values []string) string {
 	return strings.Join(shown, ", ")
 }
 
+// showEach renders each value with showText.
+func showEach(values []string) []string {
+	lines := make([]string, 0, len(values))
+	for _, value := range values {
+		lines = append(lines, showText(value))
+	}
+	return lines
+}
+
 // showText quotes s only when needed, so escape sequences print as text.
 func showText(s string) string {
 	notPrint := func(r rune) bool { return !strconv.IsPrint(r) }
@@ -257,4 +266,9 @@ func showText(s string) string {
 		return strconv.Quote(s)
 	}
 	return s
+}
+
+// unchangedCount renders a count of unchanged items.
+func unchangedCount(n int) string {
+	return "(" + strconv.Itoa(n) + " unchanged)"
 }
