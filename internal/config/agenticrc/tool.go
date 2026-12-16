@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
 // containerHomePrefix starts every container path a Tool sets.
@@ -205,7 +207,7 @@ func validateChecksum(checksum string) error {
 	return nil
 }
 
-// validateVersionCommand requires a command, which also checks the install worked.
+// validateVersionCommand requires a command.
 func validateVersionCommand(command string) error {
 	if strings.TrimSpace(command) == "" {
 		return errors.New("install.version_command must not be empty")
@@ -213,11 +215,15 @@ func validateVersionCommand(command string) error {
 	return nil
 }
 
-// validateEnvKeys requires shell variable names.
+// validateEnvKeys requires shell variable names that agentic doesn't manage.
 func validateEnvKeys(env map[string]string) error {
 	for key := range env {
 		if !validEnvKey.MatchString(key) {
 			return fmt.Errorf("build.env key %q is not a valid variable name", key)
+		}
+		// With proxy and dind on, as the image is used with either
+		if sandbox.IsReservedEnvName(key, true, true) {
+			return fmt.Errorf("build.env key %q is managed by agentic and cannot be set", key)
 		}
 	}
 	return nil

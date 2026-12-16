@@ -18,11 +18,13 @@ func symlinkOrSkip(t *testing.T, target, link string) {
 	require.NoError(t, os.Symlink(target, link))
 }
 
-// newHostPath returns a fresh tools dir and the host path of name inside it.
+// newHostPath returns a fresh tools dir and the host path of name inside its claude/data state dir.
 func newHostPath(t *testing.T, name ...string) (string, string) {
 	t.Helper()
 	toolsDir := t.TempDir()
-	return toolsDir, filepath.Join(append([]string{toolsDir}, name...)...)
+	stateDir := filepath.Join(toolsDir, "claude", "data")
+	require.NoError(t, os.MkdirAll(stateDir, 0o750))
+	return toolsDir, filepath.Join(append([]string{stateDir}, name...)...)
 }
 
 // openTestRoot opens a fresh temp dir as a root, closed on cleanup.

@@ -92,6 +92,11 @@ func TestTool_Validate(t *testing.T) {
 			wantErr: `tool "testtool": build.env key "A-B" is not a valid variable name`,
 		},
 		{
+			name:    "env key agentic manages",
+			change:  func(tool *Tool) { tool.Build.Env = map[string]string{"TOOL_HOME": "/x"} },
+			wantErr: `tool "testtool": build.env key "TOOL_HOME" is managed by agentic and cannot be set`,
+		},
+		{
 			name: "state name escaping the state dir",
 			change: func(tool *Tool) {
 				tool.Run.State[0].Name = ".."
@@ -140,6 +145,14 @@ func TestTool_Validate(t *testing.T) {
 			name:    "instructions outside the state paths",
 			change:  func(tool *Tool) { tool.Run.Instructions = "$CONTAINER_HOME/AGENTS.md" },
 			wantErr: `tool "testtool": run.instructions "$CONTAINER_HOME/AGENTS.md" must be a clean path inside one of the run.state paths`,
+		},
+		{
+			name: "instructions climbing out of the state path",
+			change: func(tool *Tool) {
+				tool.Run.State[0].Path = "$CONTAINER_HOME/.testtool"
+				tool.Run.Instructions = "$CONTAINER_HOME/.testtool/../../AGENTS.md"
+			},
+			wantErr: `tool "testtool": run.instructions "$CONTAINER_HOME/.testtool/../../AGENTS.md" must be a clean path inside one of the run.state paths`,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -41,7 +41,12 @@ func loadToolFiles(dir string) ([]Tool, error) {
 
 	tools := make([]Tool, len(files))
 	for i, file := range files {
-		if tools[i], err = loadToolFile(root, file); err != nil {
+		name := strings.TrimSuffix(file, toolFileExt)
+		// Before the errors below print the name unquoted
+		if err := CheckToolName(name); err != nil {
+			return nil, fmt.Errorf("%s: %w", dir, err)
+		}
+		if tools[i], err = loadToolFile(root, name); err != nil {
 			path := filepath.Join(dir, file)
 			return nil, fmt.Errorf("%s: %w", path, err)
 		}
@@ -49,10 +54,10 @@ func loadToolFiles(dir string) ([]Tool, error) {
 	return tools, nil
 }
 
-// loadToolFile decodes and validates root's file, naming the tool after it.
-func loadToolFile(root *os.Root, file string) (Tool, error) {
+// loadToolFile decodes and validates the tool file for name in root.
+func loadToolFile(root *os.Root, name string) (Tool, error) {
 	// Follows symlinks only inside root
-	data, err := root.ReadFile(file)
+	data, err := root.ReadFile(name + toolFileExt)
 	if err != nil {
 		return Tool{}, err
 	}
@@ -65,6 +70,6 @@ func loadToolFile(root *os.Root, file string) (Tool, error) {
 		return Tool{}, errors.New("name is the file name: remove the name key")
 	}
 
-	tool.Name = strings.TrimSuffix(file, toolFileExt)
+	tool.Name = name
 	return tool, tool.Validate()
 }
