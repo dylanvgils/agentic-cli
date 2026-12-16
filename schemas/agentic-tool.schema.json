@@ -39,7 +39,7 @@
         },
         "version_command": {
           "type": "string",
-          "description": "Command printing the installed version; also checks the install worked."
+          "description": "Command printing the installed version."
         }
       }
     },

@@ -60,6 +60,7 @@ Define a tool agentic doesn't ship in `.agentic/tools/<name>.toml`. It applies t
 
 The name:
 
+- Is the command the install script installs.
 - Is a lowercase letter, then up to 31 lowercase letters or digits.
 - Is unique across levels and not a built-in tool's.
 - Isn't `proxy`, `dind`, `aqua`, `dockerd` or `root`, and doesn't start with `base`.
@@ -115,7 +116,7 @@ Keys are optional unless marked required.
 | `args`            | list   | Arguments passed to the script                                         | -       |
 | `after`           | list   | Shell commands run after the script                                    | -       |
 | `as_user`         | bool   | Run the script as the tool user instead of root                        | `false` |
-| `version_command` | string | Required. Prints the installed version; also checks the install worked | -       |
+| `version_command` | string | Required. Prints the installed version                                 | -       |
 
 `[build]` is what else the image gets:
 
