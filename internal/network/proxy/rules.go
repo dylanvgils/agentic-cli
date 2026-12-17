@@ -60,7 +60,7 @@ func ValidateRules(rules []Rule) error {
 		}
 
 		normalized := urlmatch.NormalizeHost(rule.Host)
-		if !validHost(normalized) {
+		if !urlmatch.ValidHost(normalized) {
 			return fmt.Errorf("invalid host %q: a host with paths must be an exact hostname or IP, without wildcards", rule.Host)
 		}
 		for _, pattern := range rule.Paths {

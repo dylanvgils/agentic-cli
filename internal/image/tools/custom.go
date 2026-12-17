@@ -58,10 +58,20 @@ func customBuild(cfg agenticrc.Tool) Build {
 		},
 		AptPackages:    slices.Clone(build.AptPackages),
 		Extras:         slices.Clone(build.Bases),
+		PathDirs:       homePaths(cfg.Name, install.PathDirs),
 		Env:            sortedEnv(build.Env),
 		HomeDirs:       slices.Clone(build.HomeDirs),
 		VersionCommand: install.VersionCommand,
 	}
+}
+
+// homePaths returns dirs as absolute paths in the home of tool's user.
+func homePaths(tool string, dirs []string) []string {
+	paths := make([]string, len(dirs))
+	for i, dir := range dirs {
+		paths[i] = path.Join("/home", tool, dir)
+	}
+	return paths
 }
 
 // customMounts mounts the workspace and each state dir.

@@ -201,7 +201,7 @@ tools = ["claude"]
 
 The agent can edit `.agenticrc.toml` and tool files, so a changed key below needs your approval before a command uses it. Non-interactive commands fail until approved, and a file symlinked to another project's asks again.
 
-The prompt shows each changed key, what it controls and what was added (`+`) or removed (`-`), a screen at a time.
+The prompt shows each changed key, what it controls and what was added (`+`) or removed (`-`), a screen at a time. It warns when a new [tool](tools.md#your-own-tool) reuses a name.
 
 | Keys | Asked by |
 | ---- | -------- |

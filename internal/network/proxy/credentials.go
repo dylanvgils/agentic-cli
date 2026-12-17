@@ -154,7 +154,7 @@ func validateHosts(hosts []string) error {
 
 	for _, host := range hosts {
 		normalized := urlmatch.NormalizeHost(host)
-		if !validHost(normalized) {
+		if !urlmatch.ValidHost(normalized) {
 			return fmt.Errorf("invalid host %q: must be an exact hostname or IP, without wildcards", host)
 		}
 	}

@@ -11,7 +11,7 @@ import (
 
 // Shell syntaxes for printed commands: POSIX shells, and PowerShell on Windows.
 var (
-	posixShell = shellStyle{continuation: " \\", quote: posixQuote}
+	posixShell = shellStyle{continuation: " \\", quote: PosixQuote}
 	powerShell = shellStyle{continuation: " `", quote: powerShellQuote}
 )
 
@@ -65,6 +65,11 @@ func RepeatArg(name string, values []string) []string {
 	return flags
 }
 
+// PosixQuote single-quotes arg unless a POSIX shell passes it through as is.
+func PosixQuote(arg string) string {
+	return singleQuote(arg, ",+@%", `'\''`)
+}
+
 // PrintDryRun prints a dry-run command to stdout, labelled and set apart by agentic lines on stderr so stdout stays runnable.
 func PrintDryRun(label, name string, args []string) {
 	PrintDryRunText(label, hostShell().command(name, args))
@@ -83,11 +88,6 @@ func hostShell() shellStyle {
 		return powerShell
 	}
 	return posixShell
-}
-
-// posixQuote single-quotes arg unless a POSIX shell passes it through as is.
-func posixQuote(arg string) string {
-	return singleQuote(arg, ",+@%", `'\''`)
 }
 
 // powerShellQuote single-quotes arg unless PowerShell passes it through as is; commas would make it an array.

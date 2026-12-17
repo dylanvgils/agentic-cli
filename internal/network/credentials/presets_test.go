@@ -1,6 +1,8 @@
 package credentials
 
 import (
+	"maps"
+	"slices"
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
@@ -8,6 +10,14 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func Test_presets_matchConfig(t *testing.T) {
+	// Act
+	names := slices.Sorted(maps.Keys(presets))
+
+	// Assert
+	assert.Equal(t, names, agenticrc.CredentialPresets)
+}
 
 func Test_presets(t *testing.T) {
 	secret := writeSecret(t, "test-secret")

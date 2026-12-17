@@ -53,8 +53,13 @@ func TestTool_Validate(t *testing.T) {
 		},
 		{
 			name:    "reserved name",
-			change:  func(tool *Tool) { tool.Name = "root" },
-			wantErr: `tool name "root" is reserved by agentic`,
+			change:  func(tool *Tool) { tool.Name = "aqua" },
+			wantErr: `tool name "aqua" is reserved by agentic`,
+		},
+		{
+			name:    "name of a Debian user",
+			change:  func(tool *Tool) { tool.Name = "mail" },
+			wantErr: `tool name "mail" is reserved by Debian`,
 		},
 		{
 			name:    "reserved name prefix",
@@ -99,6 +104,15 @@ func TestTool_Validate(t *testing.T) {
 			name:    "home dir climbing out of the home",
 			change:  func(tool *Tool) { tool.Build.HomeDirs = []string{"../x"} },
 			wantErr: `tool "testtool": build.home_dirs entry "../x" must be a clean relative path without special characters`,
+		},
+		{
+			name:   "path dir in the home passes",
+			change: func(tool *Tool) { tool.Install.PathDirs = []string{".local/bin"} },
+		},
+		{
+			name:    "path dir climbing out of the home",
+			change:  func(tool *Tool) { tool.Install.PathDirs = []string{"../bin"} },
+			wantErr: `tool "testtool": install.path_dirs entry "../bin" must be a clean relative path without special characters`,
 		},
 		{
 			name:    "bad env key",
@@ -154,6 +168,34 @@ func TestTool_Validate(t *testing.T) {
 			name:    "state name used twice",
 			change:  func(tool *Tool) { tool.Run.State = append(tool.Run.State, tool.Run.State[0]) },
 			wantErr: `tool "testtool": run.state name "config" is used twice`,
+		},
+		{
+			name: "state path used twice",
+			change: func(tool *Tool) {
+				again := ToolState{Name: "again", Path: tool.Run.State[0].Path}
+				tool.Run.State = append(tool.Run.State, again)
+			},
+			wantErr: `tool "testtool": run.state path "$CONTAINER_HOME/.testtool" is used twice`,
+		},
+		{
+			name: "every kind of allowed host passes",
+			change: func(tool *Tool) {
+				tool.Run.AllowedHosts = []string{"API.example.test.", "127.0.0.1", ".example.test", "*.example.test"}
+			},
+		},
+		{
+			name:    "allowed host as a url",
+			change:  func(tool *Tool) { tool.Run.AllowedHosts = []string{"https://api.example.test/v1"} },
+			wantErr: `tool "testtool": run.allowed_hosts entry "https://api.example.test/v1" must be a hostname, an IP, .example.com or *.example.com`,
+		},
+		{
+			name:   "known credential preset passes",
+			change: func(tool *Tool) { tool.Run.CredentialPresets = []string{PresetAnthropic} },
+		},
+		{
+			name:    "unknown credential preset",
+			change:  func(tool *Tool) { tool.Run.CredentialPresets = []string{"antropic"} },
+			wantErr: `tool "testtool": unknown run.credential_presets entry "antropic" (valid: anthropic, copilot, github, openai, openrouter)`,
 		},
 		{
 			name:    "instructions outside the state paths",
@@ -238,6 +280,7 @@ func Test_Tool_textValues(t *testing.T) {
 			Checksum:       "checksum",
 			Args:           []string{"arg"},
 			After:          []string{"after"},
+			PathDirs:       []string{"path-dir"},
 			VersionCommand: "version",
 		},
 		Build: ToolBuild{
@@ -269,6 +312,7 @@ func Test_Tool_textValues(t *testing.T) {
 		"instructions",
 		"arg",
 		"after",
+		"path-dir",
 		"base",
 		"package",
 		"home-dir",

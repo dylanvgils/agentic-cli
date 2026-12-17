@@ -30,3 +30,12 @@ const (
 	PresetGitHub     = "github"
 	PresetCopilot    = "copilot"
 )
+
+// CredentialPresets are the valid Preset values, sorted.
+var CredentialPresets = []string{
+	PresetAnthropic,
+	PresetCopilot,
+	PresetGitHub,
+	PresetOpenAI,
+	PresetOpenRouter,
+}

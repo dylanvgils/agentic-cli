@@ -18,6 +18,7 @@ func TestFromConfig(t *testing.T) {
 			Checksum:       "test-checksum",
 			Args:           []string{"--quiet"},
 			After:          []string{"rm -rf /root/.cache"},
+			PathDirs:       []string{".local/bin"},
 			AsUser:         true,
 			VersionCommand: "testtool --version",
 		},
@@ -61,6 +62,7 @@ func TestFromConfig(t *testing.T) {
 				},
 				AptPackages: []string{"ripgrep"},
 				Extras:      []string{"python"},
+				PathDirs:    []string{"/home/testtool/.local/bin"},
 				Env: []Env{
 					{Key: "TESTTOOL_A", Value: "1"},
 					{Key: "TESTTOOL_B", Value: "2"},

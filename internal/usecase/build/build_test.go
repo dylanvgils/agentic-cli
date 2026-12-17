@@ -162,6 +162,27 @@ func TestService_Resolve(t *testing.T) {
 		require.EqualError(t, err, `tool "claude" is built in and can't be redefined`)
 	})
 
+	t.Run("an unknown base is refused before the approval prompt", func(t *testing.T) {
+		// Arrange
+		defined := projectTool("testtool")
+		defined.Build.Bases = []string{"ruby"}
+		rc := &agenticrc.Config{Tools: []agenticrc.Tool{defined}}
+		req := Request{
+			Names: []string{"testtool"},
+			Project: agenticrc.Project{
+				Layers: []agenticrc.Layer{{Path: "/example.test/.agenticrc.toml", Config: rc}},
+				Config: rc,
+			},
+		}
+		svc := New(&dockertest.Fake{}, builtinRegistry(), layers.Builtin(), t.TempDir())
+
+		// Act
+		_, err := svc.Resolve(req, agentichometest.Refusing())
+
+		// Assert
+		require.ErrorContains(t, err, `unknown base "ruby"`)
+	})
+
 	t.Run("unknown tool returns error", func(t *testing.T) {
 		// Arrange
 		req := Request{

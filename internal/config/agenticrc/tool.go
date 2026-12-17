@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/dylanvgils/agentic-cli/internal/infra/urlmatch"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -19,14 +20,27 @@ const containerHomePrefix = "$CONTAINER_HOME/"
 const reservedNamePrefix = "base"
 
 var (
-	// reservedToolNames would clash with agentic's own images (agentic-proxy) or the container's root user.
+	// reservedToolNames would clash with agentic's own images or runtime layers.
 	reservedToolNames = []string{
 		"aqua",
+		"debian",
 		"dind",
+		"docker",
 		"dockerd",
+		"dotnet",
+		"go",
+		"java",
+		"node",
 		"proxy",
-		"root",
 	}
+
+	// debianNames are debian:13-slim's users and groups that fit validToolName.
+	debianNames = strings.Fields(`
+		adm audio backup bin cdrom daemon dialout dip disk fax floppy games
+		irc kmem list lp mail man news nobody nogroup operator plugdev root
+		sasl shadow src staff sudo sync sys tape tty users utmp uucp
+		video voice
+	`)
 
 	// validToolName fits image and Linux user names; no '-', so image names stay unambiguous.
 	validToolName = regexp.MustCompile(`^[a-z][a-z0-9]{0,31}$`)
@@ -61,6 +75,8 @@ type ToolInstall struct {
 	Args     []string `toml:"args,omitempty" json:"args,omitempty"`
 	// After are shell commands run after the script
 	After []string `toml:"after,omitempty" json:"after,omitempty"`
+	// PathDirs are put on PATH, relative to the tool user's home
+	PathDirs []string `toml:"path_dirs,omitempty" json:"path_dirs,omitempty"`
 	// AsUser runs the script as the tool user instead of root
 	AsUser         bool   `toml:"as_user,omitempty" json:"as_user,omitempty"`
 	VersionCommand string `toml:"version_command,omitempty" json:"version_command"`
@@ -103,8 +119,11 @@ func (t Tool) Validate() error {
 		validateInstallURL(t.Install.URL),
 		validateChecksum(t.Install.Checksum),
 		validateVersionCommand(t.Install.VersionCommand),
-		validateHomeDirs(t.Build.HomeDirs),
+		validateHomeDirs("install.path_dirs", t.Install.PathDirs),
+		validateHomeDirs("build.home_dirs", t.Build.HomeDirs),
 		validateEnvKeys(t.Build.Env),
+		validateAllowedHosts(t.Run.AllowedHosts),
+		validateCredentialPresets(t.Run.CredentialPresets),
 		validateState(t.Run.State),
 		t.validateInstructions(),
 	}
@@ -146,6 +165,7 @@ func (t Tool) textValues() []string {
 	values := []string{install.Checksum, install.VersionCommand, run.Instructions}
 	values = append(values, install.Args...)
 	values = append(values, install.After...)
+	values = append(values, install.PathDirs...)
 	values = append(values, build.Bases...)
 	values = append(values, build.AptPackages...)
 	values = append(values, build.HomeDirs...)
@@ -179,6 +199,9 @@ func CheckToolName(name string) error {
 	}
 	if strings.HasPrefix(name, reservedNamePrefix) || slices.Contains(reservedToolNames, name) {
 		return fmt.Errorf("tool name %q is reserved by agentic", name)
+	}
+	if slices.Contains(debianNames, name) {
+		return fmt.Errorf("tool name %q is reserved by Debian", name)
 	}
 	return nil
 }
@@ -219,11 +242,11 @@ func validateVersionCommand(command string) error {
 	return nil
 }
 
-// validateHomeDirs requires plain relative paths.
-func validateHomeDirs(dirs []string) error {
+// validateHomeDirs requires plain relative paths in key.
+func validateHomeDirs(key string, dirs []string) error {
 	for _, dir := range dirs {
 		if !validHomeDir.MatchString(dir) {
-			return fmt.Errorf("build.home_dirs entry %q must be a clean relative path without special characters", dir)
+			return fmt.Errorf("%s entry %q must be a clean relative path without special characters", key, dir)
 		}
 	}
 	return nil
@@ -243,9 +266,31 @@ func validateEnvKeys(env map[string]string) error {
 	return nil
 }
 
-// validateState requires unique, safe names and clean paths under the container home.
+// validateAllowedHosts requires entries the proxy can match.
+func validateAllowedHosts(hosts []string) error {
+	for _, host := range hosts {
+		if !urlmatch.ValidHostEntry(host) {
+			return fmt.Errorf("run.allowed_hosts entry %q must be a hostname, an IP, .example.com or *.example.com", host)
+		}
+	}
+	return nil
+}
+
+// validateCredentialPresets requires CredentialPresets.
+func validateCredentialPresets(presets []string) error {
+	for _, preset := range presets {
+		if !slices.Contains(CredentialPresets, preset) {
+			valid := strings.Join(CredentialPresets, ", ")
+			return fmt.Errorf("unknown run.credential_presets entry %q (valid: %s)", preset, valid)
+		}
+	}
+	return nil
+}
+
+// validateState requires unique names and unique paths under the container home.
 func validateState(states []ToolState) error {
 	seen := make(map[string]bool, len(states))
+	seenPaths := make(map[string]bool, len(states))
 	for _, s := range states {
 		if !validStateName.MatchString(s.Name) {
 			return fmt.Errorf("run.state name %q must match %s", s.Name, validStateName.String())
@@ -257,6 +302,10 @@ func validateState(states []ToolState) error {
 		if !isContainerHomePath(s.Path) {
 			return fmt.Errorf("run.state %q: path %q must be a clean path under %s without ':' or '\\'", s.Name, s.Path, containerHomePrefix)
 		}
+		if seenPaths[s.Path] {
+			return fmt.Errorf("run.state path %q is used twice", s.Path)
+		}
+		seenPaths[s.Path] = true
 	}
 	return nil
 }

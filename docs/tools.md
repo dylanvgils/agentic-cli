@@ -63,7 +63,7 @@ The name:
 - Is the command the install script installs.
 - Is a lowercase letter, then up to 31 lowercase letters or digits.
 - Is unique across levels and not a built-in tool's.
-- Isn't `proxy`, `dind`, `aqua`, `dockerd` or `root`, and doesn't start with `base`.
+- Isn't `proxy`, `dind`, `aqua`, `dockerd`, a runtime (`debian`, `docker`, `dotnet`, `go`, `java`, `node`) or a default Debian user or group (`root`, `mail`, ...), and doesn't start with `base`.
 
 To add a tool:
 
@@ -92,6 +92,13 @@ To add a tool:
    path = "$CONTAINER_HOME/.mytool"
    ```
 
+   If the script installs into the home dir, add to `[install]`:
+
+   ```toml
+   as_user = true
+   path_dirs = [".local/bin"]
+   ```
+
 3. Build it, [approve](config.md#setting-approval) it when asked, and run it:
 
    ```bash
@@ -117,8 +124,9 @@ Keys are optional unless marked required.
 | ----------------- | ------ | ---------------------------------------------------------------------- | ------- |
 | `url`             | string | Required. The vendor's `https://` install script, without query string | -       |
 | `checksum`        | string | Required. The script's SHA-256 in lowercase hex                        | -       |
-| `args`            | list   | Arguments passed to the script                                         | -       |
+| `args`            | list   | Arguments passed to the script; `$VAR` isn't expanded                  | -       |
 | `after`           | list   | Shell commands run after the script                                    | -       |
+| `path_dirs`       | list   | Dirs to put on `PATH`, relative to the tool user's home                | -       |
 | `as_user`         | bool   | Run the script as the tool user instead of root                        | `false` |
 | `version_command` | string | Required. Prints the installed version                                 | -       |
 
@@ -135,7 +143,7 @@ Keys are optional unless marked required.
 
 | Key                  | Type           | Description                                                                                 |
 | -------------------- | -------------- | ------------------------------------------------------------------------------------------- |
-| `allowed_hosts`      | list           | Hosts the tool always needs, added to the [egress allowlist](egress-proxy.md)               |
+| `allowed_hosts`      | list           | Hosts for the [egress allowlist](egress-proxy.md): a name, an IP or `*.example.com`         |
 | `credential_presets` | list           | [Credential presets](credential-injection.md) the tool uses                                 |
 | `instructions`       | string         | File for the [environment instructions](environment-instructions.md), inside a `state` path |
 | `state`              | list of tables | Container dirs kept across runs, see below                                                  |

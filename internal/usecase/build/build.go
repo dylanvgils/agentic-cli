@@ -61,6 +61,10 @@ func New(d Docker, registry *tools.Registry, set *layers.Set, home string) *Serv
 
 // Resolve returns the plan to build req's tools once approver approved changed build settings.
 func (s *Service) Resolve(req Request, approver agentichome.SettingsApprover) (Plan, error) {
+	if err := toolimage.CheckBases(s.layers, req.Project.Config, req.Names...); err != nil {
+		return Plan{}, err
+	}
+
 	approved, err := agentichome.CheckSettings(req.Project, s.home, agenticrc.PhaseBuild, approver)
 	if err != nil {
 		return Plan{}, err

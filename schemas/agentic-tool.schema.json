@@ -26,12 +26,17 @@
         "args": {
           "type": "array",
           "items": { "type": "string" },
-          "description": "Arguments passed to the install script."
+          "description": "Arguments passed to the install script literally."
         },
         "after": {
           "type": "array",
           "items": { "type": "string" },
           "description": "Shell commands run after the install script, e.g. to move the binary onto PATH."
+        },
+        "path_dirs": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^\\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*(/\\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*)*$" },
+          "description": "Dirs to put on PATH, relative to the tool user's home."
         },
         "as_user": {
           "type": "boolean",
@@ -81,12 +86,15 @@
         "allowed_hosts": {
           "type": "array",
           "items": { "type": "string" },
-          "description": "Hosts the tool always needs, added to the egress allowlist."
+          "description": "Hosts the tool always needs: a hostname, an IP, .example.com or *.example.com."
         },
         "credential_presets": {
           "type": "array",
-          "items": { "type": "string" },
-          "description": "Credential presets the tool uses, e.g. anthropic."
+          "items": {
+            "type": "string",
+            "enum": ["anthropic", "copilot", "github", "openai", "openrouter"]
+          },
+          "description": "Credential presets the tool uses."
         },
         "instructions": {
           "type": "string",

@@ -2,15 +2,11 @@
 package proxy
 
 import (
-	"net"
 	"slices"
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/infra/urlmatch"
 )
-
-// maxHostLen is the longest DNS name accepted as an exact host.
-const maxHostLen = 253
 
 // DefaultPorts are the only destination ports the proxy allows.
 var DefaultPorts = []string{portHTTP, portHTTPS}
@@ -38,7 +34,7 @@ func NewAllowlist(rules []Rule) *Allowlist {
 			continue
 		}
 
-		if suffix, ok := wildcardSuffix(entry); ok {
+		if suffix, ok := urlmatch.WildcardSuffix(entry); ok {
 			if !slices.Contains(allowList.suffixes, suffix) {
 				allowList.suffixes = append(allowList.suffixes, suffix)
 			}
@@ -93,37 +89,4 @@ func (a *Allowlist) exactMatch(host string) bool {
 // pathRestricted reports whether host is allowed only on the paths of its rules.
 func (a *Allowlist) pathRestricted(host string) bool {
 	return len(a.paths[urlmatch.NormalizeHost(host)]) > 0
-}
-
-// validHost reports whether host is an IP or a DNS name of letters, digits and inner hyphens.
-func validHost(host string) bool {
-	if net.ParseIP(host) != nil {
-		return true
-	}
-	if host == "" || len(host) > maxHostLen {
-		return false
-	}
-
-	for label := range strings.SplitSeq(host, ".") {
-		if label == "" || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
-			return false
-		}
-		for _, c := range label {
-			if !isAlphaNum(c) && c != '-' {
-				return false
-			}
-		}
-	}
-	return true
-}
-
-// wildcardSuffix returns the normalized ".example.com" suffix for a wildcard entry, or ok=false for an exact entry.
-func wildcardSuffix(entry string) (string, bool) {
-	if after, ok := strings.CutPrefix(entry, "*."); ok {
-		return "." + after, true
-	}
-	if strings.HasPrefix(entry, ".") {
-		return entry, true
-	}
-	return "", false
 }

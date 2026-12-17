@@ -1,10 +1,17 @@
 package cli
 
 import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"reflect"
+	"slices"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 )
 
 // Headings a tool's keys are grouped under.
@@ -71,6 +78,53 @@ func diffTools(oldTools, newTools []agenticrc.Tool) []valueLine {
 		lines = append(lines, valueLine{lineUnchanged, unchangedCount(unchanged)})
 	}
 	return lines
+}
+
+// reusedToolWarnings warns about new tools whose name is already in use under home.
+func reusedToolWarnings(setting agenticrc.GuardedSetting, home string) []string {
+	// Startup already warned about the files it can't load
+	stored, _ := agentichome.LoadCustomTools(home)
+
+	var warnings []string
+	for _, tool := range unapprovedTools(setting) {
+		name := showText(tool.Name)
+		if hasToolData(home, tool.Name) {
+			warnings = append(warnings, fmt.Sprintf("%[1]s gets the data saved by the %[1]s you used before, logins included", name))
+		}
+		if hasOtherDefinition(stored, tool) {
+			warnings = append(warnings, fmt.Sprintf("%[1]s differs from the %[1]s you built before", name))
+		}
+	}
+	return warnings
+}
+
+// unapprovedTools returns setting's tools without an approved tool of that name.
+func unapprovedTools(setting agenticrc.GuardedSetting) []agenticrc.Tool {
+	defined, _ := setting.Value.([]agenticrc.Tool)
+	approved, _ := setting.Approved.([]agenticrc.Tool)
+	approvedConfig := &agenticrc.Config{Tools: approved}
+
+	var unapproved []agenticrc.Tool
+	for _, tool := range defined {
+		if _, known := approvedConfig.Tool(tool.Name); !known {
+			unapproved = append(unapproved, tool)
+		}
+	}
+	return unapproved
+}
+
+// hasToolData reports whether name has a data dir under home; an unreadable one counts.
+func hasToolData(home, name string) bool {
+	_, err := os.Lstat(filepath.Join(home, tools.ToolsDirName, name))
+	return !errors.Is(err, fs.ErrNotExist)
+}
+
+// hasOtherDefinition reports whether stored has another definition of tool's name.
+func hasOtherDefinition(stored []agenticrc.Tool, tool agenticrc.Tool) bool {
+	hash := agentichome.CustomToolHash(tool)
+	return slices.ContainsFunc(stored, func(s agenticrc.Tool) bool {
+		return s.Name == tool.Name && agentichome.CustomToolHash(s) != hash
+	})
 }
 
 // describeTool returns tool's name and its sections that have lines.
@@ -151,6 +205,7 @@ func toolSections(tool agenticrc.Tool) []toolSection {
 		{buildTimeGroup, "", installLines(install)},
 		{buildTimeGroup, "args:", showEach(install.Args)},
 		{buildTimeGroup, "after:", showEach(install.After)},
+		{buildTimeGroup, "path dirs:", showEach(install.PathDirs)},
 		{buildTimeGroup, "bases:", showEach(build.Bases)},
 		{buildTimeGroup, "apt packages:", showEach(build.AptPackages)},
 		{buildTimeGroup, "home dirs:", showEach(build.HomeDirs)},

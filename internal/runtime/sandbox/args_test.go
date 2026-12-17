@@ -117,7 +117,7 @@ func Test_posixQuote(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			got := posixQuote(tc.arg)
+			got := PosixQuote(tc.arg)
 
 			// Assert
 			assert.Equal(t, tc.want, got)

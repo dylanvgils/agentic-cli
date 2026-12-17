@@ -73,6 +73,20 @@ func GenerateDockerfile(t tools.Tool, set *layers.Set, opts BuildOptions) (strin
 	return dockerfile.File{Stages: stages}.Render(), nil
 }
 
+// CheckBases returns an error if a tool in names that rc defines needs an unknown base.
+func CheckBases(set *layers.Set, rc *agenticrc.Config, names ...string) error {
+	for _, name := range names {
+		tool, ok := rc.Tool(name)
+		if !ok {
+			continue
+		}
+		if _, err := lookupExtras(set, tool.Build.Bases); err != nil {
+			return fmt.Errorf("tool %q: build.bases: %w", name, err)
+		}
+	}
+	return nil
+}
+
 // composeStages assembles the full list of Dockerfile stages: the base + requested extras + tool.
 func composeStages(t tools.Tool, set *layers.Set, extras []string, opts BuildOptions) ([]dockerfile.Stage, error) {
 	extraLayers, err := lookupExtras(set, extras)
