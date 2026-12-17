@@ -42,7 +42,7 @@ func (r *Registry) CheckRedefined(rc *agenticrc.Config, name string) error {
 	return nil
 }
 
-// SetFromConfig sets the valid tools cfgs define; its error names the built-in ones left out.
+// SetFromConfig sets the tools cfgs define, with an error for built-in names.
 func (r *Registry) SetFromConfig(cfgs ...agenticrc.Tool) error {
 	errs := make([]error, len(cfgs))
 	for i, cfg := range cfgs {

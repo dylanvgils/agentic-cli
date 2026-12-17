@@ -42,7 +42,7 @@ func (c *Config) LogRetention() time.Duration {
 	return time.Duration(days) * 24 * time.Hour
 }
 
-// CheckTool refuses a tool that project or agentic.json in toolHome disallows, or any when the file is unreadable.
+// CheckTool refuses a tool that project or toolHome's agentic.json disallows.
 func CheckTool(toolHome string, project agenticrc.Project, tool string) error {
 	path := ConfigFile(toolHome)
 	cfg, err := LoadConfig(toolHome)
@@ -57,7 +57,7 @@ func CheckTool(toolHome string, project agenticrc.Project, tool string) error {
 	return fmt.Errorf("%s is not allowed on this machine: allowed_tools in %s allows only %s", tool, path, allowed)
 }
 
-// AllowedTools returns the names CheckTool allows, or an error when none is left or agentic.json is unreadable.
+// AllowedTools returns the names CheckTool allows, or an error when none is left.
 func AllowedTools(toolHome string, rc *agenticrc.Config, names []string) ([]string, error) {
 	cfg, err := LoadConfig(toolHome)
 	if err != nil {
