@@ -101,6 +101,15 @@ func TestTool_Validate(t *testing.T) {
 			wantErr: `tool "testtool": build.home_dirs entry "../x" must be a clean relative path without special characters`,
 		},
 		{
+			name:   "path dir in the home passes",
+			change: func(tool *Tool) { tool.Install.PathDirs = []string{".local/bin"} },
+		},
+		{
+			name:    "path dir climbing out of the home",
+			change:  func(tool *Tool) { tool.Install.PathDirs = []string{"../bin"} },
+			wantErr: `tool "testtool": install.path_dirs entry "../bin" must be a clean relative path without special characters`,
+		},
+		{
 			name:    "bad env key",
 			change:  func(tool *Tool) { tool.Build.Env = map[string]string{"A-B": "1"} },
 			wantErr: `tool "testtool": build.env key "A-B" is not a valid variable name`,
@@ -238,6 +247,7 @@ func Test_Tool_textValues(t *testing.T) {
 			Checksum:       "checksum",
 			Args:           []string{"arg"},
 			After:          []string{"after"},
+			PathDirs:       []string{"path-dir"},
 			VersionCommand: "version",
 		},
 		Build: ToolBuild{
@@ -269,6 +279,7 @@ func Test_Tool_textValues(t *testing.T) {
 		"instructions",
 		"arg",
 		"after",
+		"path-dir",
 		"base",
 		"package",
 		"home-dir",

@@ -199,6 +199,7 @@ func toolSections(tool agenticrc.Tool) []toolSection {
 		{buildTimeGroup, "", installLines(install)},
 		{buildTimeGroup, "args:", showEach(install.Args)},
 		{buildTimeGroup, "after:", showEach(install.After)},
+		{buildTimeGroup, "path dirs:", showEach(install.PathDirs)},
 		{buildTimeGroup, "bases:", showEach(build.Bases)},
 		{buildTimeGroup, "apt packages:", showEach(build.AptPackages)},
 		{buildTimeGroup, "home dirs:", showEach(build.HomeDirs)},

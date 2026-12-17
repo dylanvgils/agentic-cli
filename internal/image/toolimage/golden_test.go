@@ -76,7 +76,9 @@ func TestGenerateDockerfile_goldenCustomTool(t *testing.T) {
 			URL:            "https://example.test/install.sh",
 			Checksum:       strings.Repeat("a", 64),
 			Args:           []string{"--quiet"},
-			After:          []string{"rm -rf /root/.cache"},
+			After:          []string{"rm -rf $HOME/.cache"},
+			PathDirs:       []string{".local/bin"},
+			AsUser:         true,
 			VersionCommand: "testtool --version",
 		},
 		Build: agenticrc.ToolBuild{

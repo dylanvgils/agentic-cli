@@ -33,6 +33,11 @@
           "items": { "type": "string" },
           "description": "Shell commands run after the install script, e.g. to move the binary onto PATH."
         },
+        "path_dirs": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^\\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*(/\\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*)*$" },
+          "description": "Relative paths of dirs in the tool user's home, put on PATH before the install script runs."
+        },
         "as_user": {
           "type": "boolean",
           "description": "Run the install script as the tool user instead of root."

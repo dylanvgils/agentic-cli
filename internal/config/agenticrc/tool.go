@@ -61,6 +61,8 @@ type ToolInstall struct {
 	Args     []string `toml:"args,omitempty" json:"args,omitempty"`
 	// After are shell commands run after the script
 	After []string `toml:"after,omitempty" json:"after,omitempty"`
+	// PathDirs are dirs in the tool user's home put on PATH before the script runs
+	PathDirs []string `toml:"path_dirs,omitempty" json:"path_dirs,omitempty"`
 	// AsUser runs the script as the tool user instead of root
 	AsUser         bool   `toml:"as_user,omitempty" json:"as_user,omitempty"`
 	VersionCommand string `toml:"version_command,omitempty" json:"version_command"`
@@ -103,7 +105,8 @@ func (t Tool) Validate() error {
 		validateInstallURL(t.Install.URL),
 		validateChecksum(t.Install.Checksum),
 		validateVersionCommand(t.Install.VersionCommand),
-		validateHomeDirs(t.Build.HomeDirs),
+		validateHomeDirs("install.path_dirs", t.Install.PathDirs),
+		validateHomeDirs("build.home_dirs", t.Build.HomeDirs),
 		validateEnvKeys(t.Build.Env),
 		validateState(t.Run.State),
 		t.validateInstructions(),
@@ -146,6 +149,7 @@ func (t Tool) textValues() []string {
 	values := []string{install.Checksum, install.VersionCommand, run.Instructions}
 	values = append(values, install.Args...)
 	values = append(values, install.After...)
+	values = append(values, install.PathDirs...)
 	values = append(values, build.Bases...)
 	values = append(values, build.AptPackages...)
 	values = append(values, build.HomeDirs...)
@@ -219,11 +223,11 @@ func validateVersionCommand(command string) error {
 	return nil
 }
 
-// validateHomeDirs requires plain relative paths.
-func validateHomeDirs(dirs []string) error {
+// validateHomeDirs requires plain relative paths in key.
+func validateHomeDirs(key string, dirs []string) error {
 	for _, dir := range dirs {
 		if !validHomeDir.MatchString(dir) {
-			return fmt.Errorf("build.home_dirs entry %q must be a clean relative path without special characters", dir)
+			return fmt.Errorf("%s entry %q must be a clean relative path without special characters", key, dir)
 		}
 	}
 	return nil

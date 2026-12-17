@@ -92,6 +92,14 @@ To add a tool:
    path = "$CONTAINER_HOME/.mytool"
    ```
 
+   If the script installs into the user's home, run it as the tool user and put that dir on `PATH`:
+
+   ```toml
+   [install]
+   as_user = true
+   path_dirs = [".local/bin"]
+   ```
+
 3. Build it, [approve](config.md#setting-approval) it when asked, and run it:
 
    ```bash
@@ -119,6 +127,7 @@ Keys are optional unless marked required.
 | `checksum`        | string | Required. The script's SHA-256 in lowercase hex                        | -       |
 | `args`            | list   | Arguments passed to the script                                         | -       |
 | `after`           | list   | Shell commands run after the script                                    | -       |
+| `path_dirs`       | list   | Dirs in the tool user's home put on `PATH`, as relative paths          | -       |
 | `as_user`         | bool   | Run the script as the tool user instead of root                        | `false` |
 | `version_command` | string | Required. Prints the installed version                                 | -       |
 

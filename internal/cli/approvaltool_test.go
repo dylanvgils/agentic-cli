@@ -47,6 +47,8 @@ func Test_describeTool(t *testing.T) {
 				"    after:",
 				"      example setup",
 				`      "true\x1b[2K\r"`,
+				"    path dirs:",
+				"      .local/bin",
 				"    bases:",
 				"      node",
 				"    apt packages:",
@@ -295,6 +297,7 @@ func fullTestTool() agenticrc.Tool {
 	tool := testTool("example")
 	tool.Install.Args = []string{"--yes", "two words"}
 	tool.Install.After = []string{"example setup", "true\x1b[2K\r"}
+	tool.Install.PathDirs = []string{".local/bin"}
 	tool.Install.AsUser = true
 	tool.Build = agenticrc.ToolBuild{
 		Bases:       []string{"node"},

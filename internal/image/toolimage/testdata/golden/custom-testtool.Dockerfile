@@ -98,6 +98,10 @@ set -euo pipefail
 exec testtool "$@"
 EOF
 
+USER testtool
+
+ENV PATH=/home/testtool/.local/bin:${PATH}
+
 ARG TESTTOOL_INSTALL_CHECKSUM=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
 RUN \
@@ -114,7 +118,7 @@ RUN \
   # Run it
   && bash /tmp/testtool_install.sh --quiet \
   && rm /tmp/testtool_install.sh \
-  && rm -rf /root/.cache \
+  && rm -rf $HOME/.cache \
   \
   # Check testtool is installed
   && command -v testtool
@@ -123,8 +127,6 @@ COPY --chmod=0755 <<'EOF' /usr/local/bin/agentic-version-testtool
 #!/bin/sh
 testtool --version
 EOF
-
-USER testtool
 
 RUN mkdir -p /home/testtool/.testtool
 
