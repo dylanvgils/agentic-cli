@@ -92,7 +92,7 @@ To add a tool:
    path = "$CONTAINER_HOME/.mytool"
    ```
 
-   If the script installs into the home dir, add:
+   If the script installs into the home dir, add to `[install]`:
 
    ```toml
    as_user = true
