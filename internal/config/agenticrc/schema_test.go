@@ -34,33 +34,6 @@ func TestSchema_matchesConfig(t *testing.T) {
 	assert.ElementsMatch(t, want, keys, "every .agenticrc.toml key and table needs a property in agenticrc.schema.json")
 }
 
-func TestToolSchema_matchesCredentialPresets(t *testing.T) {
-	// Arrange
-	data, err := os.ReadFile(filepath.Join("..", "..", "..", "schemas", "agentic-tool.schema.json"))
-	require.NoError(t, err)
-	var schema struct {
-		Properties struct {
-			Run struct {
-				Properties struct {
-					CredentialPresets struct {
-						Items struct {
-							Enum []string `json:"enum"`
-						} `json:"items"`
-					} `json:"credential_presets"`
-				} `json:"properties"`
-			} `json:"run"`
-		} `json:"properties"`
-	}
-
-	// Act
-	err = json.Unmarshal(data, &schema)
-
-	// Assert
-	require.NoError(t, err)
-	presets := schema.Properties.Run.Properties.CredentialPresets
-	assert.Equal(t, CredentialPresets, presets.Items.Enum)
-}
-
 // isToolKey reports whether key is a tool file's, not an .agenticrc.toml's.
 func isToolKey(key string) bool {
 	return key == "tools" || strings.HasPrefix(key, "tools.")

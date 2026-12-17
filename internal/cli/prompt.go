@@ -52,17 +52,10 @@ func (p ttyPrompter) ApproveSettings(layer agenticrc.Layer, changed []agenticrc.
 	log.Info("the agent can edit this file - approve only changes you made.")
 	// On top and unindented, so a tool file can't hide or fake them
 	for _, setting := range changed {
-		for _, warning := range reusedToolWarnings(setting, p.home) {
-			log.Warn(warning)
-		}
+		showReusedTools(log, setting, p.home)
 	}
 	for _, setting := range changed {
-		key, effect, lines := describeSetting(setting)
-		log.Blank()
-		log.StepNote(key, effect)
-		for _, line := range lines {
-			showLine(log, line)
-		}
+		showSetting(log, setting)
 	}
 
 	if err := pager.Show(iostreams.Default(), buf.String()); err != nil {
@@ -133,6 +126,23 @@ func (p ttyPrompter) ask(question, hint string) bool {
 
 	logging.Prompt(question + " [y/N] ")
 	return confirmed()
+}
+
+// showReusedTools writes setting's reusedToolWarnings.
+func showReusedTools(log *logging.Logger, setting agenticrc.GuardedSetting, home string) {
+	for _, warning := range reusedToolWarnings(setting, home) {
+		log.Warn(warning)
+	}
+}
+
+// showSetting writes a changed setting's key, effect and value lines.
+func showSetting(log *logging.Logger, setting agenticrc.GuardedSetting) {
+	key, effect, lines := describeSetting(setting)
+	log.Blank()
+	log.StepNote(key, effect)
+	for _, line := range lines {
+		showLine(log, line)
+	}
 }
 
 // showLine writes a value line, colored by its kind.
