@@ -89,7 +89,7 @@ func (c *Client) InspectImage(name string) (*ImageInfo, error) {
 		ContainerHome:      home,
 		Version:            labels[labelToolVersion],
 		Base:               labels[labelBase],
-		RequestedBases:     labels[labelRequestedBases],
+		RequestedBases:     requestedBases(labels),
 		VersionArgs:        labels[labelVersionArgs],
 		VersionPins:        labels[labelVersionPins],
 		Apt:                labels[labelApt],

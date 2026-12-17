@@ -190,6 +190,37 @@ func Test_recoverExtras(t *testing.T) {
 	}
 }
 
+func Test_requestedBases(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		labels map[string]string
+		want   string
+	}{
+		{
+			name:   "label wins over the image's bases",
+			labels: map[string]string{labelBase: "node@24,java@21", labelRequestedBases: "java"},
+			want:   "java",
+		},
+		{
+			name:   "empty label means none",
+			labels: map[string]string{labelBase: "node@24", labelRequestedBases: ""},
+		},
+		{
+			name:   "image without the label keeps its bases",
+			labels: map[string]string{labelBase: "node@24,java@21"},
+			want:   "node,java",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			result := requestedBases(tc.labels)
+
+			// Assert
+			assert.Equal(t, tc.want, result)
+		})
+	}
+}
+
 func TestRecoveredBaseOverride(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -338,7 +369,7 @@ func TestStampLabels(t *testing.T) {
 	// Act
 	client.stampLabels("agentic-claude", info)
 
-	// Assert - the project label and every non-empty field, tagged back onto the image without a build context
+	// Assert - the project label and every non-empty field plus the requested bases, tagged back onto the image without a build context
 	assert.Equal(t, []string{
 		"build",
 		"--label=" + sandbox.LabelProject + "=" + sandbox.LabelProjectVal,
@@ -346,6 +377,7 @@ func TestStampLabels(t *testing.T) {
 		"--label=" + labelTool + "=claude",
 		"--label=" + labelToolVersion + "=1.2.3",
 		"--label=" + labelBase + "=node@24.0.0",
+		"--label=" + labelRequestedBases + "=",
 		"--label=" + labelVersionArgs + "=node@24",
 		"--label=" + labelVersionPins + "=node@24",
 		"--label=" + labelApt + "=make,gcc",

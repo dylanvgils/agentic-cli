@@ -45,6 +45,15 @@ func RecoverVersionArgs(versionArgsLabel string) map[string]string {
 	return versions
 }
 
+// requestedBases returns the requested bases label, or every base of an image built before that label.
+func requestedBases(labels map[string]string) string {
+	if requested, ok := labels[labelRequestedBases]; ok {
+		return requested
+	}
+	extras := recoverExtras(labels[labelBase])
+	return strings.Join(extras, ",")
+}
+
 // RecoverList parses a comma-separated label value.
 func RecoverList(listLabel string) []string {
 	var pkgs []string
@@ -198,12 +207,13 @@ func (c *Client) RestampImage(image string, info ImageInfo) {
 	c.stampLabels(image, info)
 }
 
-// stampLabels relabels image with sandbox.LabelProject plus every non-empty label in info.
+// stampLabels relabels image with sandbox.LabelProject plus info's non-empty labels and requested bases.
 func (c *Client) stampLabels(image string, info ImageInfo) {
 	args := []string{"build", label(sandbox.LabelProject, sandbox.LabelProjectVal)}
 
 	for _, p := range imageLabelPairs(info) {
-		if p.value != "" {
+		// Stamped even when empty, see requestedBases
+		if p.value != "" || p.key == labelRequestedBases {
 			args = append(args, label(p.key, p.value))
 		}
 	}
