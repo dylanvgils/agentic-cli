@@ -34,20 +34,39 @@ func FromConfig(cfg agenticrc.Tool) Tool {
 	return t
 }
 
+// Defined returns the built-in tool name, else rc's with its definition.
+func (r *Registry) Defined(rc *agenticrc.Config, name string) (t Tool, defined *agenticrc.Tool, ok bool) {
+	if t, ok := r.Builtin(name); ok {
+		return t, nil, true
+	}
+	if cfg, ok := rc.Tool(name); ok {
+		return FromConfig(cfg), &cfg, true
+	}
+	return Tool{}, nil, false
+}
+
+// ProjectImageName is ImageName, also for a tool only rc defines.
+func (r *Registry) ProjectImageName(rc *agenticrc.Config, namespace, name string) (string, error) {
+	if _, defined := rc.Tool(name); defined {
+		return ImageName(namespace, name)
+	}
+	return r.ImageName(namespace, name)
+}
+
 // CheckRedefined returns an error if name is a built-in tool that rc defines too.
 func (r *Registry) CheckRedefined(rc *agenticrc.Config, name string) error {
-	if _, defined := rc.Tool(name); defined && r.builtin[name] {
+	_, builtin := r.builtin[name]
+	if _, defined := rc.Tool(name); defined && builtin {
 		return redefinedError(name)
 	}
 	return nil
 }
 
-// SetFromConfig sets the tools cfgs define, with an error for built-in names.
-func (r *Registry) SetFromConfig(cfgs ...agenticrc.Tool) error {
-	errs := make([]error, len(cfgs))
-	for i, cfg := range cfgs {
-		t := FromConfig(cfg)
-		errs[i] = r.Set(t)
+// CheckAllRedefined returns an error for each built-in tool that rc defines too.
+func (r *Registry) CheckAllRedefined(rc *agenticrc.Config) error {
+	errs := make([]error, len(rc.Tools))
+	for i, t := range rc.Tools {
+		errs[i] = r.CheckRedefined(rc, t.Name)
 	}
 	return errors.Join(errs...)
 }

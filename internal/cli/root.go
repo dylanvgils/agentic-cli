@@ -147,7 +147,7 @@ func checkGit(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
-	toolConfig, ok := toolRegistry.Get(args[0])
+	toolConfig, ok := toolRegistry.Builtin(args[0])
 	if !ok {
 		return nil
 	}

@@ -137,17 +137,97 @@ func TestRegistry_CheckRedefined(t *testing.T) {
 	}
 }
 
-func TestRegistry_SetFromConfig(t *testing.T) {
+func TestRegistry_CheckAllRedefined(t *testing.T) {
 	// Arrange
 	registry := testRegistry()
-	custom := agenticrc.Tool{Name: "testtool"}
-	builtin := agenticrc.Tool{Name: "claude"}
+	rc := &agenticrc.Config{Tools: []agenticrc.Tool{{Name: "copilot"}, {Name: "testtool"}, {Name: "claude"}}}
 
 	// Act
-	err := registry.SetFromConfig(custom, builtin)
+	err := registry.CheckAllRedefined(rc)
 
 	// Assert
-	require.EqualError(t, err, `tool "claude" is built in and can't be redefined`)
-	names := registry.Names()
-	assert.Equal(t, []string{"claude", "copilot", "opencode", "testtool"}, names)
+	want := "tool \"copilot\" is built in and can't be redefined\ntool \"claude\" is built in and can't be redefined"
+	require.EqualError(t, err, want)
+}
+
+func TestRegistry_Defined(t *testing.T) {
+	registry := testRegistry()
+	require.NoError(t, registry.Know("stored"))
+	custom := agenticrc.Tool{Name: "testtool"}
+	rc := &agenticrc.Config{Tools: []agenticrc.Tool{{Name: "claude"}, custom}}
+
+	for _, tc := range []struct {
+		name        string
+		tool        string
+		want        Tool
+		wantDefined *agenticrc.Tool
+		wantOK      bool
+	}{
+		{
+			name:   "the built-in tool wins over the project's",
+			tool:   "claude",
+			want:   Tool{Name: "claude"},
+			wantOK: true,
+		},
+		{
+			name:        "the project's tool comes with its definition",
+			tool:        "testtool",
+			want:        FromConfig(custom),
+			wantDefined: &custom,
+			wantOK:      true,
+		},
+		{name: "a stored tool the project doesn't define isn't found", tool: "stored"},
+		{name: "an unknown tool isn't found", tool: "bogus"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			tool, defined, ok := registry.Defined(rc, tc.tool)
+
+			// Assert
+			assert.Equal(t, tc.wantOK, ok)
+			assert.Equal(t, tc.want, tool)
+			assert.Equal(t, tc.wantDefined, defined)
+		})
+	}
+}
+
+func TestRegistry_ProjectImageName(t *testing.T) {
+	registry := testRegistry()
+	rc := &agenticrc.Config{Tools: []agenticrc.Tool{{Name: "testtool"}}}
+
+	for _, tc := range []struct {
+		name    string
+		tool    string
+		want    string
+		wantErr string
+	}{
+		{
+			name: "a project's tool the registry doesn't know",
+			tool: "testtool",
+			want: "agentic-testtool",
+		},
+		{
+			name: "a known tool",
+			tool: "claude",
+			want: "agentic-claude",
+		},
+		{
+			name:    "refuses an unknown tool",
+			tool:    "bogus",
+			wantErr: `unknown tool "bogus", available: claude, copilot, opencode; build a project's own tool in that project first`,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			image, err := registry.ProjectImageName(rc, "agentic", tc.tool)
+
+			// Assert
+			if tc.wantErr != "" {
+				require.EqualError(t, err, tc.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, image)
+		})
+	}
 }

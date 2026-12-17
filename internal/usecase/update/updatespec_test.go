@@ -334,6 +334,7 @@ func Test_resolveAll(t *testing.T) {
 					DefinitionHash: agentichome.CustomToolHash(second),
 				},
 				{Image: "old-testtool", Namespace: "old", Tool: "testtool"},
+				{Image: "agentic-claude", Namespace: "agentic", Tool: "claude"},
 			}, nil
 		}}
 		svc := New(d, &fakeUpstream{}, builtinRegistry(), layers.Builtin(), home)
@@ -345,9 +346,10 @@ func Test_resolveAll(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		require.Len(t, plan.Targets, 2)
+		require.Len(t, plan.Targets, 3)
 		assert.Equal(t, tools.FromConfig(first), plan.Targets[0].Tool)
 		assert.Equal(t, tools.FromConfig(second), plan.Targets[1].Tool)
+		assert.Equal(t, claudeTool(), plan.Targets[2].Tool)
 		assert.Equal(t, "agentic: warning: skipping old-testtool: no stored definition of testtool for this image: "+
 			"run agentic build testtool in the project that defines it\n", out)
 	})

@@ -11,59 +11,56 @@ import (
 // validNamespace is a Docker repository name component, so an image name never points at another registry or account.
 var validNamespace = regexp.MustCompile(`^[a-z0-9]+([._-][a-z0-9]+)*$`)
 
-// Registry is the set of tools agentic knows, by name.
-// Images can have other custom tool definitions, see docker.RecordedTool.
+// Registry holds the built-in tools and the stored custom tools' names.
 type Registry struct {
-	tools map[string]Tool
-	// builtin are the names given to NewRegistry, which Set never replaces
-	builtin map[string]bool
+	builtin map[string]Tool
+	stored  map[string]bool
 }
 
 // NewRegistry returns a Registry with the built-in tools.
 func NewRegistry(tools ...Tool) *Registry {
-	byName := make(map[string]Tool, len(tools))
-	builtin := make(map[string]bool, len(tools))
+	builtin := make(map[string]Tool, len(tools))
 	for _, t := range tools {
-		byName[t.Name] = t
-		builtin[t.Name] = true
+		builtin[t.Name] = t
 	}
 	return &Registry{
-		tools:   byName,
 		builtin: builtin,
+		stored:  make(map[string]bool),
 	}
 }
 
-// Set adds or replaces t; a built-in tool is never replaced.
-func (r *Registry) Set(t Tool) error {
-	if r.builtin[t.Name] {
-		return redefinedError(t.Name)
+// Know adds a stored custom tool's name; built-in names are refused.
+func (r *Registry) Know(name string) error {
+	if _, ok := r.builtin[name]; ok {
+		return redefinedError(name)
 	}
-	r.tools[t.Name] = t.clone()
+	r.stored[name] = true
 	return nil
 }
 
-// Get returns a copy of the tool named name.
-func (r *Registry) Get(name string) (Tool, bool) {
-	t, ok := r.tools[name]
-	return t.clone(), ok
+// Knows reports whether name is a built-in or stored tool.
+func (r *Registry) Knows(name string) bool {
+	_, ok := r.builtin[name]
+	return ok || r.stored[name]
 }
 
 // Builtin returns a copy of the built-in tool named name.
 func (r *Registry) Builtin(name string) (Tool, bool) {
-	if !r.builtin[name] {
-		return Tool{}, false
-	}
-	return r.Get(name)
+	t, ok := r.builtin[name]
+	return t.clone(), ok
 }
 
 // Names returns the sorted tool names.
 func (r *Registry) Names() []string {
-	return slices.Sorted(maps.Keys(r.tools))
+	names := slices.Collect(maps.Keys(r.builtin))
+	names = slices.AppendSeq(names, maps.Keys(r.stored))
+	slices.Sort(names)
+	return names
 }
 
 // Check returns an error if name isn't a known tool.
 func (r *Registry) Check(name string) error {
-	if _, ok := r.tools[name]; !ok {
+	if !r.Knows(name) {
 		available := strings.Join(r.Names(), ", ")
 		return fmt.Errorf("unknown tool %q, available: %s; build a project's own tool in that project first", name, available)
 	}

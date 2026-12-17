@@ -83,12 +83,8 @@ func RecoveredAptPackages(info *ImageInfo, opts toolimage.BuildOptions) (merged,
 	return toolimage.MergePackages(recovered, opts.AptPackages), recovered
 }
 
-// RecordedTool returns the built-in tool name, else the one info records.
-func RecordedTool(name string, info *ImageInfo, registry *tools.Registry, toolHome string) (tools.Tool, error) {
-	if t, ok := registry.Builtin(name); ok {
-		return t, nil
-	}
-
+// RecordedTool returns the custom tool name as info records it.
+func RecordedTool(name string, info *ImageInfo, toolHome string) (tools.Tool, error) {
 	hash := ""
 	if info != nil {
 		hash = info.DefinitionHash

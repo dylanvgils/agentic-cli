@@ -497,8 +497,6 @@ func TestRestampImage_labelError(t *testing.T) {
 }
 
 func TestRecordedTool(t *testing.T) {
-	builtin := tools.Tool{Name: "claude"}
-	registry := tools.NewRegistry(builtin)
 	home := t.TempDir()
 	defined := agenticrc.Tool{
 		Name: "testtool",
@@ -517,11 +515,6 @@ func TestRecordedTool(t *testing.T) {
 		want    tools.Tool
 		wantErr string
 	}{
-		{
-			name: "a built-in tool needs no image",
-			tool: "claude",
-			want: builtin,
-		},
 		{
 			name: "a custom tool is the definition its image records",
 			tool: "testtool",
@@ -542,7 +535,7 @@ func TestRecordedTool(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			tool, err := RecordedTool(tc.tool, tc.info, registry, home)
+			tool, err := RecordedTool(tc.tool, tc.info, home)
 
 			// Assert
 			if tc.wantErr != "" {
