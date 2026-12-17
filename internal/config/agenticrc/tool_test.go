@@ -165,6 +165,34 @@ func TestTool_Validate(t *testing.T) {
 			wantErr: `tool "testtool": run.state name "config" is used twice`,
 		},
 		{
+			name: "state path used twice",
+			change: func(tool *Tool) {
+				again := ToolState{Name: "again", Path: tool.Run.State[0].Path}
+				tool.Run.State = append(tool.Run.State, again)
+			},
+			wantErr: `tool "testtool": run.state path "$CONTAINER_HOME/.testtool" is used twice`,
+		},
+		{
+			name: "every kind of allowed host passes",
+			change: func(tool *Tool) {
+				tool.Run.AllowedHosts = []string{"API.example.test.", "127.0.0.1", ".example.test", "*.example.test"}
+			},
+		},
+		{
+			name:    "allowed host as a url",
+			change:  func(tool *Tool) { tool.Run.AllowedHosts = []string{"https://api.example.test/v1"} },
+			wantErr: `tool "testtool": run.allowed_hosts entry "https://api.example.test/v1" must be a hostname, an IP, .example.com or *.example.com`,
+		},
+		{
+			name:   "known credential preset passes",
+			change: func(tool *Tool) { tool.Run.CredentialPresets = []string{PresetAnthropic} },
+		},
+		{
+			name:    "unknown credential preset",
+			change:  func(tool *Tool) { tool.Run.CredentialPresets = []string{"antropic"} },
+			wantErr: `tool "testtool": unknown run.credential_presets entry "antropic" (valid: anthropic, copilot, github, openai, openrouter)`,
+		},
+		{
 			name:    "instructions outside the state paths",
 			change:  func(tool *Tool) { tool.Run.Instructions = "$CONTAINER_HOME/AGENTS.md" },
 			wantErr: `tool "testtool": run.instructions "$CONTAINER_HOME/AGENTS.md" must be a clean path inside one of the run.state paths`,

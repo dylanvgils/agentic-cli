@@ -86,12 +86,15 @@
         "allowed_hosts": {
           "type": "array",
           "items": { "type": "string" },
-          "description": "Hosts the tool always needs, added to the egress allowlist."
+          "description": "Hosts the tool always needs, added to the egress allowlist: a hostname, an IP, .example.com or *.example.com."
         },
         "credential_presets": {
           "type": "array",
-          "items": { "type": "string" },
-          "description": "Credential presets the tool uses, e.g. anthropic."
+          "items": {
+            "type": "string",
+            "enum": ["anthropic", "copilot", "github", "openai", "openrouter"]
+          },
+          "description": "Credential presets the tool uses."
         },
         "instructions": {
           "type": "string",

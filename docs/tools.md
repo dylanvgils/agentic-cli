@@ -144,7 +144,7 @@ Keys are optional unless marked required.
 
 | Key                  | Type           | Description                                                                                 |
 | -------------------- | -------------- | ------------------------------------------------------------------------------------------- |
-| `allowed_hosts`      | list           | Hosts the tool always needs, added to the [egress allowlist](egress-proxy.md)               |
+| `allowed_hosts`      | list           | Hosts for the [egress allowlist](egress-proxy.md): a name, an IP or `*.example.com`         |
 | `credential_presets` | list           | [Credential presets](credential-injection.md) the tool uses                                 |
 | `instructions`       | string         | File for the [environment instructions](environment-instructions.md), inside a `state` path |
 | `state`              | list of tables | Container dirs kept across runs, see below                                                  |

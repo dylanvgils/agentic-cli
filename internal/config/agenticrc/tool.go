@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/dylanvgils/agentic-cli/internal/infra/urlmatch"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -108,6 +109,8 @@ func (t Tool) Validate() error {
 		validateHomeDirs("install.path_dirs", t.Install.PathDirs),
 		validateHomeDirs("build.home_dirs", t.Build.HomeDirs),
 		validateEnvKeys(t.Build.Env),
+		validateAllowedHosts(t.Run.AllowedHosts),
+		validateCredentialPresets(t.Run.CredentialPresets),
 		validateState(t.Run.State),
 		t.validateInstructions(),
 	}
@@ -247,9 +250,31 @@ func validateEnvKeys(env map[string]string) error {
 	return nil
 }
 
-// validateState requires unique, safe names and clean paths under the container home.
+// validateAllowedHosts requires entries the proxy can match.
+func validateAllowedHosts(hosts []string) error {
+	for _, host := range hosts {
+		if !urlmatch.ValidHostEntry(host) {
+			return fmt.Errorf("run.allowed_hosts entry %q must be a hostname, an IP, .example.com or *.example.com", host)
+		}
+	}
+	return nil
+}
+
+// validateCredentialPresets requires CredentialPresets.
+func validateCredentialPresets(presets []string) error {
+	for _, preset := range presets {
+		if !slices.Contains(CredentialPresets, preset) {
+			valid := strings.Join(CredentialPresets, ", ")
+			return fmt.Errorf("unknown run.credential_presets entry %q (valid: %s)", preset, valid)
+		}
+	}
+	return nil
+}
+
+// validateState requires unique, safe names and unique, clean paths under the container home.
 func validateState(states []ToolState) error {
 	seen := make(map[string]bool, len(states))
+	seenPaths := make(map[string]bool, len(states))
 	for _, s := range states {
 		if !validStateName.MatchString(s.Name) {
 			return fmt.Errorf("run.state name %q must match %s", s.Name, validStateName.String())
@@ -261,6 +286,10 @@ func validateState(states []ToolState) error {
 		if !isContainerHomePath(s.Path) {
 			return fmt.Errorf("run.state %q: path %q must be a clean path under %s without ':' or '\\'", s.Name, s.Path, containerHomePrefix)
 		}
+		if seenPaths[s.Path] {
+			return fmt.Errorf("run.state path %q is used twice", s.Path)
+		}
+		seenPaths[s.Path] = true
 	}
 	return nil
 }

@@ -243,6 +243,42 @@ func Test_lookupExtras(t *testing.T) {
 	}
 }
 
+func TestCheckBases(t *testing.T) {
+	set := layers.Builtin()
+	rc := &agenticrc.Config{Tools: []agenticrc.Tool{
+		{Name: "good", Build: agenticrc.ToolBuild{Bases: []string{"node"}}},
+		{Name: "bad", Build: agenticrc.ToolBuild{Bases: []string{"ruby"}}},
+	}}
+
+	for _, tc := range []struct {
+		name    string
+		tools   []string
+		wantErr string
+	}{
+		{
+			name:  "ignores tools that aren't built and tools rc doesn't define",
+			tools: []string{"good", "claude"},
+		},
+		{
+			name:    "refuses an unknown base",
+			tools:   []string{"good", "bad"},
+			wantErr: `tool "bad": build.bases: unknown base "ruby" (valid: docker, dotnet, go, java, node)`,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			err := CheckBases(set, rc, tc.tools...)
+
+			// Assert
+			if tc.wantErr == "" {
+				require.NoError(t, err)
+				return
+			}
+			require.EqualError(t, err, tc.wantErr)
+		})
+	}
+}
+
 func Test_buildExtraStages(t *testing.T) {
 	stage := func(prevStage, version string) dockerfile.Stage {
 		return dockerfile.NewStage(dockerfile.From{Image: prevStage + "@" + version}).Build()
