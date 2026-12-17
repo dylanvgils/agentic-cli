@@ -409,7 +409,7 @@ func namedVolumeArg(m sandbox.Mount) string {
 	return arg("mount-named", value)
 }
 
-// mountValue returns msb's SOURCE:TARGET:OPTIONS for m, with ro first when read-only.
+// mountValue returns msb's SOURCE:TARGET:OPTIONS for m.
 func mountValue(m sandbox.Mount, source, options string) string {
 	if m.ReadOnly {
 		options = "ro," + options

@@ -71,23 +71,6 @@ For `docker build` steps that fetch over HTTPS:
    COPY ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
    ```
 
-## Files from earlier versions
-
-Files created by earlier versions can lose their executable bit in the VM. On Linux, their symlinks become text files.
-
-1. List them:
-
-   ```bash
-   # Linux, needs the attr package
-   getfattr --recursive --physical --name=user.msb.override_stat --encoding=hex . 2>/dev/null \
-     | grep --before-context=1 --extended-regexp '(ed81|c081|ffa1)0000.{8}$'
-
-   # macOS, also lists unaffected files
-   xattr -r . | grep user.msb.override_stat
-   ```
-
-2. Reinstall `node_modules` and tool plugins. For other files, run `chmod +x` or recreate the symlink.
-
 ## Limitations
 
 - msb writes each run's terminal output to its `exec.log`, so a secret printed to the terminal ends up on disk.
