@@ -341,22 +341,26 @@ func TestPreviewInstructions(t *testing.T) {
 		assert.Contains(t, content, "my own global notes")
 	})
 
-	t.Run("previews the project's definition of a tool", func(t *testing.T) {
+	t.Run("previews a project tool without a stored definition", func(t *testing.T) {
 		// Arrange
 		defined := projectTool()
 		defined.Run.Instructions = "$CONTAINER_HOME/.testtool/AGENTS.md"
 		defined.Run.State = []agenticrc.ToolState{{Name: "data", Path: "$CONTAINER_HOME/.testtool"}}
 		req := newResolveRequest(t)
-		req.Target = Target{ToolName: "testtool", ImageName: "agentic-testtool"}
+		req.Target = Target{ToolName: "testtool"}
 		req.Project.Config.Tools = []agenticrc.Tool{defined}
-		svc := newTestService(&dockertest.Fake{}, nil)
-		require.NoError(t, svc.tools.SetFromConfig(defined))
+		var inspected string
+		svc := newTestService(&dockertest.Fake{InspectImageFn: func(name string) (*docker.ImageInfo, error) {
+			inspected = name
+			return nil, nil
+		}}, nil)
 
 		// Act
 		content, err := svc.PreviewInstructions(req)
 
 		// Assert
 		require.NoError(t, err)
+		assert.Equal(t, "agentic-testtool", inspected)
 		assert.Contains(t, content, "## Filesystem")
 	})
 

@@ -54,11 +54,6 @@ func instructionsRequest(cmd *cobra.Command, toolName string) (run.Request, stri
 
 	// Only prints, so the unapproved config is fine
 	namespace := resolveNamespace(cmd, project.Config)
-	imageName, err := toolRegistry.ImageName(namespace, toolName)
-	if err != nil {
-		return run.Request{}, "", err
-	}
-
 	flags, err := runtimeFlags(cmd)
 	if err != nil {
 		return run.Request{}, "", err
@@ -66,7 +61,7 @@ func instructionsRequest(cmd *cobra.Command, toolName string) (run.Request, stri
 	flags.Namespace = namespace
 
 	return run.Request{
-		Target:  run.Target{ToolName: toolName, ImageName: imageName},
+		Target:  run.Target{ToolName: toolName},
 		Project: project,
 		Flags:   flags,
 	}, namespace, nil
