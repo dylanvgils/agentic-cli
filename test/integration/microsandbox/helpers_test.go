@@ -20,7 +20,7 @@ func writableScript(label, path string) string {
 	return "touch " + path + " 2>/dev/null && rm " + path + " && echo " + label + "=rw || echo " + label + "=ro"
 }
 
-// hostFilesScript creates files and a symlink in dir, and prints owner=same when the tool user owns dir's host file.
+// hostFilesScript creates files and a symlink in dir and checks the host file's owner.
 func hostFilesScript(dir string) string {
 	return "set -e; umask 022; cd " + dir + "; touch plain executable; chmod 755 executable; ln -s plain link; " +
 		`[ "$(stat -c %u host)" = "$(id -u)" ] && echo owner=same || echo owner=other`

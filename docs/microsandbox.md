@@ -35,7 +35,7 @@ The first run of an image copies it into msb, which takes a while. Later runs re
 
 ## What's different from Docker
 
-- **Filesystem**: the VM's root is writable but discarded on exit. The workspace, tool home and `--volume` mounts work as with Docker, but `chown` on them always fails, even as root.
+- **Filesystem**: the VM's root is writable but discarded on exit. The workspace, tool home and `--volume` mounts work as with Docker, but `chown` on them always fails.
 - **Network**: without the proxy, the VM can't reach your LAN or the host. The [allowlist](egress-proxy.md#with-microsandbox) is enforced by msb unless you pick agentic-proxy, and msb injects [credentials](credential-injection.md) itself.
 - **Ports**: [forwarded](volumes-and-ports.md#forwarding-ports) with `--proxy` too.
 - **Named volumes**: stored as `agentic-<name>`. See [Volumes](volumes-and-ports.md#volumes).
