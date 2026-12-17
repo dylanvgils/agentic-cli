@@ -193,27 +193,35 @@ func Test_recoverExtras(t *testing.T) {
 func TestRecoveredBaseOverride(t *testing.T) {
 	for _, tc := range []struct {
 		name string
-		base string
+		info ImageInfo
 		opts toolimage.BuildOptions
 		want []string
 	}{
-		{name: "recovers from label when override is empty", base: "node@24,java@21", want: []string{"node", "java"}},
+		{
+			name: "recovers the requested bases when override is empty",
+			info: ImageInfo{Base: "node@24,java@21,go@1", RequestedBases: "java,go"},
+			want: []string{"java", "go"},
+		},
+		{
+			name: "the tool's own bases are not recovered",
+			info: ImageInfo{Base: "node@24"},
+		},
 		{
 			name: "explicit override wins over label",
-			base: "node@24",
+			info: ImageInfo{RequestedBases: "node"},
 			opts: toolimage.BuildOptions{BaseOverride: []string{"go"}},
 			want: []string{"go"},
 		},
 		{
 			name: "exact mode skips recovery even when empty",
-			base: "node@24",
+			info: ImageInfo{RequestedBases: "node"},
 			opts: toolimage.BuildOptions{BaseOverride: []string{}, BaseExact: true},
 			want: []string{},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			result := RecoveredBaseOverride(&ImageInfo{Base: tc.base}, tc.opts)
+			result := RecoveredBaseOverride(&tc.info, tc.opts)
 
 			// Assert
 			assert.Equal(t, tc.want, result)
@@ -291,6 +299,7 @@ func TestImageLabelPairs(t *testing.T) {
 		labelToolDefinition,
 		labelToolVersion,
 		labelBase,
+		labelRequestedBases,
 		labelVersionArgs,
 		labelVersionPins,
 		labelApt,

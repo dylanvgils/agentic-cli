@@ -24,6 +24,7 @@ const fullImageJSON = `{
 			"agentic.namespace": "agentic",
 			"agentic.tool.version": "1.2.3",
 			"agentic.base": "node:24",
+			"agentic.base.requested": "node",
 			"agentic.built": "2026-05-01",
 			"agentic.version": "v1.0.0",
 			"agentic.custom-installs": "helm,golangci-lint",
@@ -71,6 +72,7 @@ func TestInspectImage(t *testing.T) {
 		assert.Equal(t, "/home/claude", info.ContainerHome)
 		assert.Equal(t, "1.2.3", info.Version)
 		assert.Equal(t, "node:24", info.Base)
+		assert.Equal(t, "node", info.RequestedBases)
 		assert.Equal(t, "2026-05-01", info.Built)
 		assert.Equal(t, "v1.0.0", info.CLIVersion)
 		assert.Equal(t, "1.23GB", info.Size)

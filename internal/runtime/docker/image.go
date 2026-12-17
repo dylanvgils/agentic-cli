@@ -30,6 +30,7 @@ type ImageInfo struct {
 	ContainerHome      string // the image's TOOL_HOME env var, "/root" when unset
 	Version            string // agentic.tool.version label
 	Base               string // agentic.base label
+	RequestedBases     string // agentic.base.requested label (comma-separated bases the user asked for)
 	VersionArgs        string // agentic.version-args label (layer name@version pairs used to build, e.g. "node@24,java@17")
 	VersionPins        string // agentic.version-pins label (pinned versions, e.g. "java@17")
 	Apt                string // agentic.apt label (comma-separated apt packages)
@@ -88,6 +89,7 @@ func (c *Client) InspectImage(name string) (*ImageInfo, error) {
 		ContainerHome:      home,
 		Version:            labels[labelToolVersion],
 		Base:               labels[labelBase],
+		RequestedBases:     labels[labelRequestedBases],
 		VersionArgs:        labels[labelVersionArgs],
 		VersionPins:        labels[labelVersionPins],
 		Apt:                labels[labelApt],

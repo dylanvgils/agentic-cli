@@ -61,14 +61,21 @@ func TestClient_BuildTool(t *testing.T) {
 		stampArgs = args
 		return "", nil
 	})
-	tool := tools.Tool{Name: "testtool", DefinitionHash: "test-hash"}
+	tool := tools.Tool{
+		Name:           "testtool",
+		DefinitionHash: "test-hash",
+		Build:          tools.Build{Extras: []string{"node"}},
+	}
+	opts := toolimage.BuildOptions{BaseOverride: []string{"java"}}
 
 	// Act
-	err := client.BuildTool(tool, "agentic-testtool", toolimage.BuildOptions{})
+	err := client.BuildTool(tool, "agentic-testtool", opts)
 
 	// Assert
 	require.NoError(t, err, "the registry needn't know the tool")
 	assert.Contains(t, stampArgs, "--label=agentic.tool.definition=test-hash")
+	assert.Contains(t, stampArgs, "--label=agentic.base=java@1.0.0,node@1.0.0")
+	assert.Contains(t, stampArgs, "--label=agentic.base.requested=java")
 }
 
 func TestBuildImage(t *testing.T) {

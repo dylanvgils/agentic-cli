@@ -36,7 +36,7 @@ func (c *Client) BuildTool(t tools.Tool, image string, opts toolimage.BuildOptio
 		return fmt.Errorf("tool image: %w", err)
 	}
 
-	c.stampImageLabels(image, t, toolOpts)
+	c.stampImageLabels(image, t, opts)
 
 	return nil
 }

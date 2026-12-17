@@ -155,7 +155,8 @@ func (s *Service) apply(t Target) error {
 	for _, line := range t.Opts.Overrides() {
 		logging.Detail(line)
 	}
-	changes := layerChanges(s.layers, info, t.Opts)
+	toolOpts := t.Opts.ForTool(t.Tool, s.layers)
+	changes := layerChanges(s.layers, info, toolOpts)
 	reportLayerChanges(changes)
 
 	upToDate := toolUpToDate && len(changes) == 0
@@ -383,7 +384,7 @@ func reportVersionChange(before, after string) {
 	}
 }
 
-// layerChanges returns the layer versions opts resolve to that differ from info's, as layerChange lines.
+// layerChanges returns the layer versions opts resolve to that differ from info's, as layerChange lines, removed ones last.
 func layerChanges(set *layers.Set, info *docker.ImageInfo, opts toolimage.BuildOptions) []string {
 	if info == nil {
 		return nil
@@ -399,6 +400,10 @@ func layerChanges(set *layers.Set, info *docker.ImageInfo, opts toolimage.BuildO
 		if want[name] != have[name] {
 			changes = append(changes, layerChange(name, have[name], want[name]))
 		}
+		delete(have, name)
+	}
+	for _, name := range slices.Sorted(maps.Keys(have)) {
+		changes = append(changes, layerChange(name, have[name], "removed"))
 	}
 	return changes
 }

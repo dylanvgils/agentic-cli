@@ -78,6 +78,9 @@ const (
 	// (see collectBaseLabel) - what `agentic inspect` shows as "what is this image?".
 	labelBase = "agentic.base"
 
+	// labelRequestedBases records the bases asked for by flag or config, without the tool's own; update replays them.
+	labelRequestedBases = "agentic.base.requested"
+
 	// labelVersionArgs records each layer's resolved version; update rebuilds when it changes.
 	labelVersionArgs = "agentic.version-args"
 

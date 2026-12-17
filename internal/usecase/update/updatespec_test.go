@@ -481,6 +481,27 @@ func Test_Service_apply(t *testing.T) {
 		})
 	}
 
+	t.Run("a new version of the tool's own base rebuilds", func(t *testing.T) {
+		// Arrange
+		current := docker.VersionArgsLabel(layers.Builtin(), []string{layers.BaseName}, nil)
+		info := &docker.ImageInfo{Version: "1.0.0", VersionArgs: current + ",node@0-old"}
+		d := &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(info, nil)}
+		builds := stubBuilds(d, nil)
+		target := claudeTarget(toolimage.BuildOptions{})
+		target.Tool.Build.Extras = []string{"node"}
+
+		// Act
+		var err error
+		out := iostreamstest.CaptureErr(t, func() {
+			err = newTestService(t, d, &fakeUpstream{latest: "1.0.0"}).apply(target)
+		})
+
+		// Assert
+		require.NoError(t, err)
+		assert.Contains(t, out, "node: 0-old -> ")
+		assert.Len(t, builds.images, 1)
+	})
+
 	t.Run("build error propagates", func(t *testing.T) {
 		// Arrange
 		d := &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(built, nil)}
@@ -649,8 +670,9 @@ func Test_rebuild(t *testing.T) {
 		d := &dockertest.Fake{}
 		built := stubBuilds(d, nil)
 		info := &docker.ImageInfo{
-			Base: "node@24.0.0,java@21.0.1",
-			Apt:  "make",
+			Base:           "node@24.0.0,java@21.0.1",
+			RequestedBases: "java",
+			Apt:            "make",
 		}
 
 		// Act
@@ -659,7 +681,7 @@ func Test_rebuild(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		require.Len(t, built.opts, 1)
-		assert.Contains(t, built.opts[0].BaseOverride, "java")
+		assert.Equal(t, []string{"java"}, built.opts[0].BaseOverride)
 		assert.Equal(t, []string{"make"}, built.opts[0].AptPackages)
 	})
 
@@ -769,6 +791,7 @@ func Test_recoverOpts(t *testing.T) {
 	hash := storeCustomInstalls(t, home, agenticrc.CustomInstall{Name: "helm", Run: []string{"echo helm"}})
 	info := &docker.ImageInfo{
 		Base:               "node@24,java@21",
+		RequestedBases:     "java",
 		VersionArgs:        "debian@13-slim,node@24,java@17",
 		VersionPins:        "java@17,node@22",
 		Apt:                "make",
@@ -784,7 +807,7 @@ func Test_recoverOpts(t *testing.T) {
 	})
 
 	// Assert
-	assert.Contains(t, result.BaseOverride, "java")
+	assert.Equal(t, []string{"java"}, result.BaseOverride)
 	assert.Equal(t, map[string]string{
 		"java": "17",
 		"node": "24",
@@ -984,6 +1007,12 @@ func Test_layerChanges(t *testing.T) {
 				Versions:     map[string]string{"java": "17"},
 			},
 			want: []string{"java: 17"},
+		},
+		{
+			name: "a layer no longer asked for",
+			info: &docker.ImageInfo{VersionArgs: current + ",node@24,java@17"},
+			opts: toolimage.BuildOptions{BaseOverride: []string{"java"}, Versions: map[string]string{"java": "17"}},
+			want: []string{"node: 24 -> removed"},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
