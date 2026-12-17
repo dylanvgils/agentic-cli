@@ -113,14 +113,17 @@ func (s *Service) DryRun(plan Plan) error {
 	return nil
 }
 
-// Apply rebuilds each target, stopping at the first failure, then prunes; one shared cache bust lets namespaces reuse
-// layers, and each update resets `agentic run`'s update check.
+// Apply rebuilds each target, then prunes; it returns an error naming the failed ones.
 func (s *Service) Apply(plan Plan) error {
+	// Shared, so namespaces reuse layers
 	cacheBust := docker.NewCacheBust()
+	var failed []string
 	for _, t := range plan.Targets {
 		t.Opts.CacheBust = cacheBust
 		if err := s.apply(t); err != nil {
-			return err
+			logging.Warnf("%s: %v", t.Image, err)
+			failed = append(failed, t.Image)
+			continue
 		}
 		if err := agentichome.RecordToolBuilt(s.home, t.Tool.Name, t.Defined); err != nil {
 			logging.Warnf("could not record the build of %s: %v", t.Tool.Name, err)
@@ -129,6 +132,10 @@ func (s *Service) Apply(plan Plan) error {
 
 	// Best effort: a failed cleanup never fails the update
 	_, _ = s.docker.PruneImages()
+
+	if len(failed) > 0 {
+		return fmt.Errorf("update failed for %s", strings.Join(failed, ", "))
+	}
 	return nil
 }
 
@@ -178,7 +185,8 @@ func (s *Service) apply(t Target) error {
 	changes := layerChanges(s.layers, info, toolOpts)
 	reportLayerChanges(changes)
 
-	upToDate := toolUpToDate && len(changes) == 0
+	sameDefinition := info != nil && info.DefinitionHash == t.Tool.DefinitionHash
+	upToDate := toolUpToDate && sameDefinition && len(changes) == 0
 	return s.rebuild(t, info, upToDate)
 }
 
@@ -290,8 +298,7 @@ func (s *Service) rebuild(t Target, info *docker.ImageInfo, upToDate bool) error
 
 	if info != nil {
 		if !opts.NoCache && !opts.Pull && upToDate {
-			s.docker.RestampImage(t.Image, *info)
-			return nil
+			return s.docker.RestampImage(t.Image, *info)
 		}
 		opts = recoverRebuildOpts(info, opts)
 	}

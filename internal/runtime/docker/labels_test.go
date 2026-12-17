@@ -1,6 +1,7 @@
 package docker
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -367,9 +368,10 @@ func TestStampLabels(t *testing.T) {
 	}
 
 	// Act
-	client.stampLabels("agentic-claude", info)
+	err := client.stampLabels("agentic-claude", info)
 
 	// Assert - the project label and every non-empty field plus the requested bases, tagged back onto the image without a build context
+	require.NoError(t, err)
 	assert.Equal(t, []string{
 		"build",
 		"--label=" + sandbox.LabelProject + "=" + sandbox.LabelProjectVal,
@@ -415,9 +417,10 @@ func TestStampImageLabels(t *testing.T) {
 		}
 
 		// Act
-		client.stampImageLabels("myproject-claude", tools.Tool{Name: "claude", DefinitionHash: "test-hash"}, opts)
+		err := client.stampImageLabels("myproject-claude", tools.Tool{Name: "claude", DefinitionHash: "test-hash"}, opts)
 
 		// Assert
+		require.NoError(t, err)
 		assert.Contains(t, capturedArgs, "--label="+labelNamespace+"=myproject")
 		assert.Contains(t, capturedArgs, "--label="+labelTool+"=claude")
 		assert.Contains(t, capturedArgs, "--label="+labelToolDefinition+"=test-hash")
@@ -438,9 +441,10 @@ func TestStampImageLabels(t *testing.T) {
 		stubDockerRunFixed(t, client, "", fmt.Errorf("version script not found"))
 
 		// Act
-		client.stampImageLabels("agentic-claude", tools.Tool{Name: "claude"}, toolimage.BuildOptions{})
+		err := client.stampImageLabels("agentic-claude", tools.Tool{Name: "claude"}, toolimage.BuildOptions{})
 
 		// Assert
+		require.NoError(t, err)
 		for _, key := range []string{labelToolDefinition, labelToolVersion, labelApt, labelCustomInstalls, labelCacheBust} {
 			assert.False(t, hasArgWithPrefix(capturedArgs, "--label="+key+"="), "unexpected %s label in args", key)
 		}
@@ -467,9 +471,10 @@ func TestRestampImage(t *testing.T) {
 	}
 
 	// Act
-	client.RestampImage("agentic-testtool", info)
+	err := client.RestampImage("agentic-testtool", info)
 
 	// Assert
+	require.NoError(t, err)
 	require.NotEmpty(t, capturedArgs, "expected a relabel-only build via runWithStdin")
 	assert.Contains(t, capturedArgs, "--label=agentic.base=node@24.0.0", "unchanged labels must be carried forward")
 	assert.Contains(t, capturedArgs, "--label=agentic.tool.definition=test-hash")
@@ -477,6 +482,18 @@ func TestRestampImage(t *testing.T) {
 	assert.NotContains(t, capturedArgs, "--label=agentic.version=old", "expected the current CLI version label")
 	assert.True(t, hasArgWithPrefix(capturedArgs, "--label=agentic.built="))
 	assert.True(t, hasArgWithPrefix(capturedArgs, "--label=agentic.version="))
+}
+
+func TestRestampImage_labelError(t *testing.T) {
+	// Arrange
+	client := newTestClient()
+	stubDockerRunWithStdinCapture(t, client, errors.New("disk full"))
+
+	// Act
+	err := client.RestampImage("agentic-testtool", ImageInfo{})
+
+	// Assert
+	require.EqualError(t, err, "label agentic-testtool: disk full")
 }
 
 func TestRecordedTool(t *testing.T) {

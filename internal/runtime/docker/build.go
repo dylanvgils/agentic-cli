@@ -36,9 +36,7 @@ func (c *Client) BuildTool(t tools.Tool, image string, opts toolimage.BuildOptio
 		return fmt.Errorf("tool image: %w", err)
 	}
 
-	c.stampImageLabels(image, t, opts)
-
-	return nil
+	return c.stampImageLabels(image, t, opts)
 }
 
 // BuildProxyImage generates the egress proxy Dockerfile and builds it: a released version

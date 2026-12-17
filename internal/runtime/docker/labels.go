@@ -1,6 +1,7 @@
 package docker
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -201,14 +202,14 @@ func imageLabelPairs(info ImageInfo) []struct{ key, value string } {
 }
 
 // RestampImage marks image as freshly built by this CLI, keeping its other labels from info.
-func (c *Client) RestampImage(image string, info ImageInfo) {
+func (c *Client) RestampImage(image string, info ImageInfo) error {
 	info.Built = buildBuiltLabel()
 	info.CLIVersion = buildinfo.Version
-	c.stampLabels(image, info)
+	return c.stampLabels(image, info)
 }
 
 // stampLabels relabels image with sandbox.LabelProject plus info's non-empty labels and requested bases.
-func (c *Client) stampLabels(image string, info ImageInfo) {
+func (c *Client) stampLabels(image string, info ImageInfo) error {
 	args := []string{"build", label(sandbox.LabelProject, sandbox.LabelProjectVal)}
 
 	for _, p := range imageLabelPairs(info) {
@@ -219,11 +220,15 @@ func (c *Client) stampLabels(image string, info ImageInfo) {
 	}
 
 	args = append(args, arg("tag", image), "-")
-	_, _ = c.runWithStdin(strings.NewReader("FROM "+image+"\n"), args...)
+	dockerfile := strings.NewReader("FROM " + image + "\n")
+	if _, err := c.runWithStdin(dockerfile, args...); err != nil {
+		return fmt.Errorf("label %s: %w", image, err)
+	}
+	return nil
 }
 
 // stampImageLabels stamps the built image's versions; opts exclude the tool's own bases.
-func (c *Client) stampImageLabels(image string, t tools.Tool, opts toolimage.BuildOptions) {
+func (c *Client) stampImageLabels(image string, t tools.Tool, opts toolimage.BuildOptions) error {
 	toolOpts := opts.ForTool(t, c.layers)
 	buildLayers := layers.BuildLayers(toolOpts.BaseOverride)
 
@@ -250,5 +255,5 @@ func (c *Client) stampImageLabels(image string, t tools.Tool, opts toolimage.Bui
 	}
 	info.Version = c.runVersionScript(image, buildsteps.VersionScript(t.Name))
 
-	c.stampLabels(image, info)
+	return c.stampLabels(image, info)
 }

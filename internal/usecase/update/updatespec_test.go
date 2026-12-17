@@ -2,7 +2,9 @@ package update
 
 import (
 	"errors"
+	"maps"
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -469,24 +471,45 @@ func TestService_Apply(t *testing.T) {
 		assert.Equal(t, []agenticrc.Tool{defined}, stored)
 	})
 
-	t.Run("a failed target stops the rest, skips the prune and records no check", func(t *testing.T) {
+	t.Run("a failed target is named in the error, and the others still build", func(t *testing.T) {
 		// Arrange
+		logs := iostreamstest.StubErr(t)
 		home := t.TempDir()
 		pruned := false
-		d := &dockertest.Fake{PruneImagesFn: func() (string, error) { pruned = true; return "", nil }}
-		built := stubBuilds(d, errors.New("build failed"))
+		var built []string
+		d := &dockertest.Fake{
+			PruneImagesFn: func() (string, error) { pruned = true; return "", nil },
+			BuildToolFn: func(_ tools.Tool, image string, _ toolimage.BuildOptions) error {
+				if image == "agentic-testtool" {
+					return errors.New("build failed")
+				}
+				built = append(built, image)
+				return nil
+			},
+		}
+		defined := projectTool()
+		failing := Plan{Targets: []Target{
+			{Tool: tools.FromConfig(defined), Image: "agentic-testtool", Defined: &defined},
+			{Tool: claudeTool(), Image: "agentic-claude"},
+			{Tool: tools.Tool{Name: "copilot"}, Image: "agentic-copilot"},
+		}}
+		svc := New(d, &fakeUpstream{}, builtinRegistry(), layers.Builtin(), home)
 
 		// Act
-		var err error
-		iostreamstest.CaptureErr(t, func() { err = New(d, &fakeUpstream{}, builtinRegistry(), layers.Builtin(), home).Apply(plan) })
+		err := svc.Apply(failing)
 
 		// Assert
-		require.ErrorContains(t, err, "build failed")
-		assert.Equal(t, []string{"agentic-claude"}, built.images)
-		assert.False(t, pruned)
+		require.EqualError(t, err, "update failed for agentic-testtool")
+		assert.Contains(t, logs.String(), "warning: agentic-testtool: build failed\n")
+		assert.Equal(t, []string{"agentic-claude", "agentic-copilot"}, built)
+		assert.True(t, pruned)
 		state, err := agentichome.LoadState(home)
 		require.NoError(t, err)
-		assert.NotContains(t, state.LastToolVersionCheck, "claude")
+		recorded := slices.Sorted(maps.Keys(state.LastToolVersionCheck))
+		assert.Equal(t, []string{"claude", "copilot"}, recorded)
+		stored, err := agentichome.LoadCustomTools(home)
+		require.NoError(t, err)
+		assert.Empty(t, stored)
 	})
 }
 
@@ -500,6 +523,11 @@ func Test_Service_apply(t *testing.T) {
 	staleLayers := &docker.ImageInfo{
 		Version:     "1.0.0",
 		VersionArgs: layers.BaseName + "@0-old",
+	}
+	otherDefinition := &docker.ImageInfo{
+		Version:        "1.0.0",
+		VersionArgs:    currentVersions,
+		DefinitionHash: "test-hash",
 	}
 
 	for _, tc := range []struct {
@@ -553,6 +581,12 @@ func Test_Service_apply(t *testing.T) {
 			wantUpstreams: 1,
 		},
 		{
+			name:          "up-to-date image with another definition rebuilds",
+			info:          otherDefinition,
+			upstream:      fakeUpstream{latest: "1.0.0"},
+			wantUpstreams: 1,
+		},
+		{
 			name:          "up-to-date tool with other layer versions rebuilds",
 			info:          staleLayers,
 			upstream:      fakeUpstream{latest: "1.0.0"},
@@ -581,7 +615,7 @@ func Test_Service_apply(t *testing.T) {
 			restamped := false
 			d := &dockertest.Fake{
 				InspectImageFn: dockertest.InspectReturns(tc.info, tc.inspectErr),
-				RestampImageFn: func(string, docker.ImageInfo) { restamped = true },
+				RestampImageFn: func(string, docker.ImageInfo) error { restamped = true; return nil },
 			}
 			builds := stubBuilds(d, nil)
 
@@ -842,7 +876,7 @@ func Test_rebuild(t *testing.T) {
 	t.Run("up-to-date image is restamped with its labels instead of rebuilt", func(t *testing.T) {
 		// Arrange
 		var restamped *docker.ImageInfo
-		d := &dockertest.Fake{RestampImageFn: func(_ string, info docker.ImageInfo) { restamped = &info }}
+		d := &dockertest.Fake{RestampImageFn: func(_ string, info docker.ImageInfo) error { restamped = &info; return nil }}
 		built := stubBuilds(d, nil)
 		info := &docker.ImageInfo{Version: "1.2.3", Apt: "make,gcc"}
 

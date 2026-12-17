@@ -183,29 +183,13 @@ func (s *Service) runTool(req Request, rc *agenticrc.Config) (tools.Tool, error)
 	return docker.RecordedTool(name, image, s.tools, req.Flags.ToolHome)
 }
 
-// approvedTool returns req's tool from the approved rc, warning when it differs from the image's.
+// approvedTool returns req's tool from the approved rc, warning about skipped project tools.
 func (s *Service) approvedTool(req Request, rc *agenticrc.Config) (tools.Tool, error) {
 	if err := s.tools.SetFromConfig(rc.Tools...); err != nil {
 		logging.Warnf("project tools skipped: %v", err)
 	}
 
-	t, err := s.runTool(req, rc)
-	if err != nil {
-		return tools.Tool{}, err
-	}
-
-	name := req.Target.ToolName
-	if _, defined := rc.Tool(name); !defined {
-		return t, nil
-	}
-	image, err := s.builtImage(req, rc)
-	if err != nil {
-		return tools.Tool{}, err
-	}
-	if image.DefinitionHash != t.DefinitionHash {
-		logging.Warnf("%s changed since it was built: run agentic build %s", name, name)
-	}
-	return t, nil
+	return s.runTool(req, rc)
 }
 
 // imageName returns req's tool image in the namespace from --namespace or rc.
@@ -242,6 +226,8 @@ func (s *Service) approvedRun(req Request, approved agentichome.Approved, choice
 	if err != nil {
 		return runConfig{}, err
 	}
+
+	warnChangedTool(c)
 
 	creds, err := s.resolveCredentials(approved, c.Homes.Tool)
 	if err != nil {
@@ -347,6 +333,15 @@ func chooseRuntime(flags Flags, rc *agenticrc.Config) runtimeChoice {
 		name:    precedence.Runtime(flags.Runtime, rc),
 		backend: precedence.ProxyBackend(flags.Proxy, rc),
 	}
+}
+
+// warnChangedTool warns when c's image was built from another definition of its tool.
+func warnChangedTool(c runConfig) {
+	if c.Image == nil || c.Image.DefinitionHash == c.Tool.DefinitionHash {
+		return
+	}
+	name := c.Tool.Name
+	logging.Warnf("%s changed since it was built: run agentic build %s", name, name)
 }
 
 // requireSameRuntime refuses an approved config that picks another runtime or backend than the checked one, so the run
