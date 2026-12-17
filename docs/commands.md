@@ -12,7 +12,7 @@ Run `agentic help <command>` for all flags. See [Tools](tools.md) for the tools.
 | `run <tool> -- <cmd> [args]`                | Run a command (e.g. `bash`) instead of the tool. See [below](#running-a-command).    |
 | `build <tool\|--all>`                       | Build image(s). See [Images](images.md).                                             |
 | `update <tool\|--all>`                      | Rebuild image(s) with the latest tool version, `--all` for every namespace           |
-| `clean <tool\|--all>`                       | Remove tool image(s) and their msb copies, or everything agentic created with `--all`. Skips what running tools use. |
+| `clean <tool\|--all>`                       | Remove tool image(s) and their msb copies, or everything agentic created with `--all`. `--data` also [removes their data](disk-space.md#freeing-space). Skips what running tools use. |
 | `prune`                                     | [Free disk space](disk-space.md#freeing-space) without removing tool images          |
 | `image <list\|prune>`, `images`             | List built images, or remove the untagged ones rebuilds left behind                  |
 | `inspect <tool>`                            | Show full detail for one tool's image                                                |

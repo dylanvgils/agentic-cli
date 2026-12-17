@@ -195,6 +195,17 @@ func Test_ttyPrompter_yesNo(t *testing.T) {
 			wantLog: "agentic: kept the build cache - run: agentic prune --force to clear it\n",
 		},
 		{
+			name:     "data remove asks on a tty",
+			terminal: true,
+			ask:      func(p ttyPrompter) bool { return p.ConfirmDataRemove([]string{"claude", "example"}) },
+			wantLog:  "agentic: remove the data of claude, example, including logins and sessions? [y/N] ",
+		},
+		{
+			name:    "data remove suggests --force without a tty",
+			ask:     func(p ttyPrompter) bool { return p.ConfirmDataRemove([]string{"claude"}) },
+			wantLog: "agentic: removed nothing - run with --force to remove the data\n",
+		},
+		{
 			name:     "secret replace asks on a tty",
 			terminal: true,
 			ask:      func(p ttyPrompter) bool { return p.ConfirmSecretReplace("EXAMPLE_TOKEN") },

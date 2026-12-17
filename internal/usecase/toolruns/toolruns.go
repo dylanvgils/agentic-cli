@@ -2,6 +2,7 @@
 package toolruns
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 
@@ -47,6 +48,27 @@ func (s *Service) List(namespace string) []Run {
 		// Sidecars have no tool
 		return r.Tool == "" || (namespace != "" && r.Namespace != namespace)
 	})
+}
+
+// RunningTools returns the tools running in any namespace, or an error when it can't tell.
+func (s *Service) RunningTools() (map[string]bool, error) {
+	containers, err := s.docker.ListRunningContainers()
+	if err != nil {
+		return nil, err
+	}
+	vmTools, err := s.msbTools()
+	if err != nil {
+		return nil, err
+	}
+
+	running := make(map[string]bool)
+	for _, c := range containers {
+		running[c.Tool] = true
+	}
+	for _, tool := range vmTools {
+		running[tool] = true
+	}
+	return running, nil
 }
 
 // Images returns the tool images in namespace, or in every namespace when it is empty, leaving out sidecar images.
@@ -121,6 +143,26 @@ func (s *Service) msbRuns() []Run {
 		}
 	}
 	return runs
+}
+
+// msbTools returns the tool of every running VM, or nothing when msb isn't installed.
+func (s *Service) msbTools() ([]string, error) {
+	if s.msb.Available() != nil {
+		return nil, nil
+	}
+	sandboxes, err := s.msb.ListRunning()
+	if err != nil {
+		return nil, err
+	}
+
+	vmTools := make([]string, len(sandboxes))
+	for i, sb := range sandboxes {
+		if sb.Tool == "" {
+			return nil, fmt.Errorf("VM %s runs a tool agentic doesn't know", sb.Name)
+		}
+		vmTools[i] = sb.Tool
+	}
+	return vmTools, nil
 }
 
 // msbPorts returns VM name's forwarded ports as shownPorts does, or "" with a warning when msb can't read them.

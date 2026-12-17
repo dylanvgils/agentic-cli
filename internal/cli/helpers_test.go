@@ -169,6 +169,8 @@ func sliceDefault(defValue string) []string {
 
 func newTestCleanCmd() *cobra.Command {
 	cmd := &cobra.Command{}
+	cmd.Flags().Bool(dataFlagName, false, "")
+	cmd.Flags().Bool("force", false, "")
 	addNamespaceFlag(cmd)
 	addAllFlag(cmd, "")
 	return cmd

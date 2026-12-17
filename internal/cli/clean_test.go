@@ -3,8 +3,11 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
@@ -83,6 +86,48 @@ func Test_runClean(t *testing.T) {
 		assert.False(t, msbCleaned)
 	})
 
+	t.Run("removes the tool's data with --data and --force", func(t *testing.T) {
+		// Arrange
+		home := t.TempDir()
+		stubToolHome(t, home)
+		dataDir := filepath.Join(home, tools.ToolsDirName, "claude", "data")
+		require.NoError(t, os.MkdirAll(dataDir, 0o700))
+		stubDocker(t, &dockertest.Fake{})
+		cmd := newTestCleanCmd()
+		require.NoError(t, cmd.Flags().Set(dataFlagName, "true"))
+		require.NoError(t, cmd.Flags().Set("force", "true"))
+
+		// Act
+		err := runClean(cmd, []string{"claude"})
+
+		// Assert
+		require.NoError(t, err)
+		assert.NoDirExists(t, dataDir)
+	})
+
+	t.Run("removes nothing when the data removal isn't confirmed", func(t *testing.T) {
+		// Arrange
+		home := t.TempDir()
+		stubToolHome(t, home)
+		dataDir := filepath.Join(home, tools.ToolsDirName, "claude", "data")
+		require.NoError(t, os.MkdirAll(dataDir, 0o700))
+		imageCleaned := false
+		stubDocker(t, &dockertest.Fake{CleanImageFn: func(string) error {
+			imageCleaned = true
+			return nil
+		}})
+		cmd := newTestCleanCmd()
+		require.NoError(t, cmd.Flags().Set(dataFlagName, "true"))
+
+		// Act
+		err := runClean(cmd, []string{"claude"})
+
+		// Assert
+		require.NoError(t, err)
+		assert.DirExists(t, dataDir)
+		assert.False(t, imageCleaned)
+	})
+
 	t.Run("propagates error from cleanTargets", func(t *testing.T) {
 		// Arrange
 		stubDocker(t, &dockertest.Fake{
@@ -103,4 +148,22 @@ func Test_logCleanSummary(t *testing.T) {
 
 	// Assert
 	assert.Empty(t, out)
+}
+
+func Test_cleanToolNamesFunc(t *testing.T) {
+	// Arrange
+	t.Chdir(t.TempDir())
+	home := t.TempDir()
+	stubToolHome(t, home)
+	require.NoError(t, os.MkdirAll(filepath.Join(home, tools.ToolsDirName, "removed"), 0o700))
+	stubDocker(t, &dockertest.Fake{})
+	stubMicrosandbox(t, &microsandboxtest.Fake{})
+	cmd := newTestCleanCmd()
+	require.NoError(t, cmd.Flags().Set(dataFlagName, "true"))
+
+	// Act
+	names, _ := cleanToolNamesFunc(cmd, nil, "")
+
+	// Assert
+	assert.Contains(t, names, "removed", "--data also completes tools that only have data")
 }

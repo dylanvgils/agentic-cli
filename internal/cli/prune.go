@@ -3,6 +3,7 @@ package cli
 import (
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/clean"
+	"github.com/dylanvgils/agentic-cli/internal/usecase/toolruns"
 	"github.com/spf13/cobra"
 )
 
@@ -31,6 +32,7 @@ func runPrune(cmd *cobra.Command, _ []string) error {
 	}
 
 	logging.Info("pruning unused resources")
-	svc := clean.New(toolHome, dockerClient, toolRegistry)
+	runs := toolruns.New(dockerClient, msbClient, toolRegistry)
+	svc := clean.New(toolHome, dockerClient, toolRegistry, runs)
 	return svc.Prune(logs, confirmCache)
 }

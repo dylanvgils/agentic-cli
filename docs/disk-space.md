@@ -4,7 +4,7 @@
 
 `$AGENTIC_HOME` (default `~/.agentic`) holds:
 
-- `tools/<tool>/` - each tool's state. See [Volume mounts](volume-mounts.md) for the paths.
+- `tools/<tool>/` - each tool's state, such as logins and sessions. See [Volume mounts](volume-mounts.md) for the paths.
 - `marketplaces/` - [marketplace](marketplaces.md) clones.
 - `logs/<YYYYMMDD>-<HHMMSS>-<id>/` - one dir per run, kept for [`log_retention_days`](config.md#agenticjson):
   - `commands.jsonl` - every `docker` and `msb` command of the run, with start time, exit code and duration. `--env` values show as `***`.
@@ -25,4 +25,11 @@ agentic prune --logs    # also removes every run's logs
 
 `prune` removes what interrupted runs left behind (sidecars, run networks) and untagged agentic images, keeping what active runs use. It then clears Docker's unused build cache, including that of your other builds, so the next build may be slower.
 
-To remove tool images, see `agentic clean` in [Commands](commands.md).
+To remove tool images, see `agentic clean` in [Commands](commands.md). To also remove a tool's data, such as its login:
+
+```bash
+agentic clean claude --data          # asks first
+agentic clean --all --data --force   # every image and every tool's data, without asking
+```
+
+All namespaces share a tool's data. Data of running tools is kept, but only those in the active [Docker context](commands.md#global-flags) are seen.

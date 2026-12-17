@@ -101,7 +101,7 @@ To add a tool:
 
 The tool gets the [mounts every tool gets](volume-mounts.md#all-tools) plus its `run.state` dirs.
 
-agentic remembers a built tool, so every command knows it from any directory. After a change to its file, `agentic run` warns until you rebuild it. `agentic clean` forgets it with its last image.
+agentic remembers a built tool, so every command knows it from any directory. After a change to its file, `agentic run` warns until you rebuild it. `agentic clean` forgets it with its last image, and `--data` also [removes its data](disk-space.md#freeing-space).
 
 ### Tool file keys
 
