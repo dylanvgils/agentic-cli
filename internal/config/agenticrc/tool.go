@@ -20,7 +20,7 @@ const containerHomePrefix = "$CONTAINER_HOME/"
 const reservedNamePrefix = "base"
 
 var (
-	// reservedToolNames would clash with agentic's own images (agentic-proxy) or runtime layers (agentic-version-node).
+	// reservedToolNames would clash with agentic's own images or runtime layers.
 	reservedToolNames = []string{
 		"aqua",
 		"debian",
@@ -34,7 +34,7 @@ var (
 		"proxy",
 	}
 
-	// debianNames are the users and groups in debian:13-slim that fit validToolName; the build can't create them again.
+	// debianNames are debian:13-slim's users and groups that fit validToolName.
 	debianNames = strings.Fields(`
 		adm audio backup bin cdrom daemon dialout dip disk fax floppy games
 		irc kmem list lp mail man news nobody nogroup operator plugdev root
@@ -75,7 +75,7 @@ type ToolInstall struct {
 	Args     []string `toml:"args,omitempty" json:"args,omitempty"`
 	// After are shell commands run after the script
 	After []string `toml:"after,omitempty" json:"after,omitempty"`
-	// PathDirs are dirs in the tool user's home put on PATH before the script runs
+	// PathDirs are put on PATH, relative to the tool user's home
 	PathDirs []string `toml:"path_dirs,omitempty" json:"path_dirs,omitempty"`
 	// AsUser runs the script as the tool user instead of root
 	AsUser         bool   `toml:"as_user,omitempty" json:"as_user,omitempty"`

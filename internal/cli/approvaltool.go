@@ -79,8 +79,7 @@ func diffTools(oldTools, newTools []agenticrc.Tool) []valueLine {
 	return lines
 }
 
-// reusedToolWarnings warns about setting's tools not approved before whose name already has data or another definition
-// under home.
+// reusedToolWarnings warns about newly defined tools whose name is already in use under home.
 func reusedToolWarnings(setting agenticrc.GuardedSetting, home string) []string {
 	defined, ok := setting.Value.([]agenticrc.Tool)
 	if !ok {
@@ -107,7 +106,7 @@ func reusedToolWarnings(setting agenticrc.GuardedSetting, home string) []string 
 	return warnings
 }
 
-// hasToolData reports whether name has a data dir under home, also when it can't be checked.
+// hasToolData reports whether name has a data dir under home; an unreadable one counts.
 func hasToolData(home, name string) bool {
 	_, err := os.Lstat(filepath.Join(home, tools.ToolsDirName, name))
 	return !errors.Is(err, fs.ErrNotExist)

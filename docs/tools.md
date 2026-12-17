@@ -63,7 +63,7 @@ The name:
 - Is the command the install script installs.
 - Is a lowercase letter, then up to 31 lowercase letters or digits.
 - Is unique across levels and not a built-in tool's.
-- Isn't `proxy`, `dind`, `aqua`, `dockerd`, a runtime (`debian`, `docker`, `dotnet`, `go`, `java`, `node`) or one of Debian's default users and groups, such as `root` or `mail`, and doesn't start with `base`.
+- Isn't `proxy`, `dind`, `aqua`, `dockerd`, a runtime (`debian`, `docker`, `dotnet`, `go`, `java`, `node`) or a default Debian user or group (`root`, `mail`, ...), and doesn't start with `base`.
 
 To add a tool:
 
@@ -92,10 +92,9 @@ To add a tool:
    path = "$CONTAINER_HOME/.mytool"
    ```
 
-   If the script installs into the user's home, run it as the tool user and put that dir on `PATH`:
+   If the script installs into the home dir, add:
 
    ```toml
-   [install]
    as_user = true
    path_dirs = [".local/bin"]
    ```
@@ -127,7 +126,7 @@ Keys are optional unless marked required.
 | `checksum`        | string | Required. The script's SHA-256 in lowercase hex                        | -       |
 | `args`            | list   | Arguments passed to the script literally: `$VAR` isn't expanded        | -       |
 | `after`           | list   | Shell commands run after the script                                    | -       |
-| `path_dirs`       | list   | Dirs in the tool user's home put on `PATH`, as relative paths          | -       |
+| `path_dirs`       | list   | Dirs to put on `PATH`, relative to the tool user's home                | -       |
 | `as_user`         | bool   | Run the script as the tool user instead of root                        | `false` |
 | `version_command` | string | Required. Prints the installed version                                 | -       |
 

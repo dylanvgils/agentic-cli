@@ -50,7 +50,7 @@ func (p ttyPrompter) ApproveSettings(layer agenticrc.Layer, changed []agenticrc.
 	log := logging.Default().To(&buf)
 	log.Infof("%s has changed settings that reach outside the container.", showText(layer.Path))
 	log.Info("the agent can edit this file - approve only changes you made.")
-	// Above the settings and unindented, so a tool file can't hide or fake them
+	// On top and unindented, so a tool file can't hide or fake them
 	for _, setting := range changed {
 		for _, warning := range reusedToolWarnings(setting, p.home) {
 			log.Warn(warning)

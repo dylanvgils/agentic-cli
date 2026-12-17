@@ -48,7 +48,7 @@ func ValidHost(host string) bool {
 	return true
 }
 
-// ValidHostEntry reports whether entry, once normalized, is an allowlist entry: a ValidHost, .example.com or *.example.com.
+// ValidHostEntry reports whether entry is a ValidHost, .example.com or *.example.com.
 func ValidHostEntry(entry string) bool {
 	host := NormalizeHost(entry)
 	if suffix, ok := WildcardSuffix(host); ok {
