@@ -100,6 +100,43 @@ func TestFromConfig(t *testing.T) {
 	})
 }
 
+func TestRegistry_CheckRedefined(t *testing.T) {
+	registry := testRegistry()
+	rc := &agenticrc.Config{Tools: []agenticrc.Tool{{Name: "claude"}, {Name: "testtool"}}}
+
+	for _, tc := range []struct {
+		name    string
+		tool    string
+		wantErr string
+	}{
+		{
+			name:    "a redefined built-in tool",
+			tool:    "claude",
+			wantErr: `tool "claude" is built in and can't be redefined`,
+		},
+		{
+			name: "another built-in tool",
+			tool: "copilot",
+		},
+		{
+			name: "the project's own tool",
+			tool: "testtool",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			err := registry.CheckRedefined(rc, tc.tool)
+
+			// Assert
+			if tc.wantErr == "" {
+				require.NoError(t, err)
+				return
+			}
+			require.EqualError(t, err, tc.wantErr)
+		})
+	}
+}
+
 func TestRegistry_SetFromConfig(t *testing.T) {
 	// Arrange
 	registry := testRegistry()

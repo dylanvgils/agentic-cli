@@ -252,22 +252,26 @@ func TestCheckBases(t *testing.T) {
 
 	for _, tc := range []struct {
 		name    string
-		tools   []string
+		tool    string
 		wantErr string
 	}{
 		{
-			name:  "ignores tools that aren't built and tools rc doesn't define",
-			tools: []string{"good", "claude"},
+			name: "known bases pass",
+			tool: "good",
+		},
+		{
+			name: "a tool rc doesn't define passes",
+			tool: "claude",
 		},
 		{
 			name:    "refuses an unknown base",
-			tools:   []string{"good", "bad"},
+			tool:    "bad",
 			wantErr: `tool "bad": build.bases: unknown base "ruby" (valid: docker, dotnet, go, java, node)`,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			err := CheckBases(set, rc, tc.tools...)
+			err := CheckBases(set, rc, tc.tool)
 
 			// Assert
 			if tc.wantErr == "" {

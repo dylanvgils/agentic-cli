@@ -2,6 +2,7 @@
 package agentichome
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -41,19 +42,34 @@ func (c *Config) LogRetention() time.Duration {
 	return time.Duration(days) * 24 * time.Hour
 }
 
-// CheckTool refuses a tool agentic.json in toolHome disallows, or any when the file is unreadable.
-func CheckTool(toolHome, tool string) error {
+// CheckTool refuses a tool that project or toolHome's agentic.json disallows.
+func CheckTool(toolHome string, project agenticrc.Project, tool string) error {
 	path := ConfigFile(toolHome)
 	cfg, err := LoadConfig(toolHome)
 	if err != nil {
 		return err
 	}
 	if cfg.AllowedTools.Allows(tool) {
-		return nil
+		return project.CheckTool(tool)
 	}
 
 	allowed := strings.Join(cfg.AllowedTools, ", ")
 	return fmt.Errorf("%s is not allowed on this machine: allowed_tools in %s allows only %s", tool, path, allowed)
+}
+
+// AllowedTools returns the names CheckTool allows, or an error when none is left.
+func AllowedTools(toolHome string, rc *agenticrc.Config, names []string) ([]string, error) {
+	cfg, err := LoadConfig(toolHome)
+	if err != nil {
+		return nil, err
+	}
+
+	onMachine := cfg.AllowedTools.Filter(names)
+	allowed := rc.Run.AllowedTools.Filter(onMachine)
+	if len(allowed) == 0 {
+		return nil, errors.New("allowed_tools allows no tool to build")
+	}
+	return allowed, nil
 }
 
 // ConfigFile returns the path of agentic.json, which must never be mounted into a container.

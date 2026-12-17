@@ -42,6 +42,21 @@ var toolNamesFunc = func(_ *cobra.Command, args []string, _ string) ([]string, c
 	return toolRegistry.Names(), cobra.ShellCompDirectiveNoFileComp
 }
 
+// buildToolNamesFunc is toolNamesFunc plus the project's tools.
+func buildToolNamesFunc(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
+	names, directive := toolNamesFunc(cmd, args, toComplete)
+	if len(args) > 0 {
+		return names, directive
+	}
+
+	// A broken config has a nil Config; only lists, so unapproved is fine
+	project, _ := currentProject(cmd)
+	if project.Config != nil {
+		names = allToolNames(project.Config)
+	}
+	return names, directive
+}
+
 var namespacesFunc = func(_ *cobra.Command, _ []string, _ string) ([]string, cobra.ShellCompDirective) {
 	images, err := dockerClient.ListAllImages()
 	if err != nil {

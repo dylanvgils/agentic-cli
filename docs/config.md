@@ -19,7 +19,7 @@ Stored at `$AGENTIC_HOME/agentic.json`. Edit it with any text editor; agentic on
 | `registry`                 | scalar | Registry prefix for base image pulls. See [Registry proxy](images.md#registry-proxy). | `--registry`       |
 | `docker_context`           | scalar | Machine-wide default Docker context. See [Precedence](#precedence).     | `--docker-context` |
 | `log_retention_days`       | scalar | Days to keep [log dirs](disk-space.md#data-directory). Default: `3`.         | -                  |
-| `allowed_tools`            | list   | Tools allowed to run on this machine. Projects can only narrow it. Default: all. | -                  |
+| `allowed_tools`            | list   | Tools you can build and run on this machine. Projects can only narrow it. Default: all. | -                  |
 
 ## `state.json`
 
@@ -100,7 +100,7 @@ Applied by `agentic run`.
 | `mounts`        | list   | Bind mounts or named volumes, with the same syntax as [`--volume`](volumes-and-ports.md#volumes)                         | `--volume`     | -          |
 | `env`           | list   | `KEY=VALUE`, or bare `KEY` to forward the host value. See [Environment variables](volumes-and-ports.md#environment-variables). | `--env`        | -          |
 | `ports`         | list   | `"PORT"` or `"HOST:GUEST"` to forward from `127.0.0.1`. See [Forwarding ports](volumes-and-ports.md#forwarding-ports).         | `--port`       | -          |
-| `allowed_tools` | list   | Tools allowed to run in this directory tree. See [Merge semantics](#merge-semantics). | -              | all tools  |
+| `allowed_tools` | list   | Tools you can build and run in this directory tree. See [Merge semantics](#merge-semantics). | -              | all tools  |
 | `runtime`       | string | `"docker"`, or `"microsandbox"` to run in a [microVM](microsandbox.md)                                             | `--runtime`    | `"docker"` |
 | `pids_limit`    | string | PID limit (ignored by microsandbox)                                                                                | `--pids-limit` | `1024`     |
 | `cpus`          | string | CPU limit, of the container or the [VM](microsandbox.md#whats-different-from-docker)                               | `--cpus`       | `4`        |

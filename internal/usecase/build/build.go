@@ -61,7 +61,8 @@ func New(d Docker, registry *tools.Registry, set *layers.Set, home string) *Serv
 
 // Resolve returns the plan to build req's tools once approver approved changed build settings.
 func (s *Service) Resolve(req Request, approver agentichome.SettingsApprover) (Plan, error) {
-	if err := toolimage.CheckBases(s.layers, req.Project.Config, req.Names...); err != nil {
+	names, err := s.resolveNames(req)
+	if err != nil {
 		return Plan{}, err
 	}
 
@@ -72,12 +73,12 @@ func (s *Service) Resolve(req Request, approver agentichome.SettingsApprover) (P
 
 	rc := approved.Config()
 	if err := s.tools.SetFromConfig(rc.Tools...); err != nil {
-		return Plan{}, err
+		logging.Warnf("project tools skipped: %v", err)
 	}
 
 	namespace := precedence.Namespace(req.NamespaceFlag, rc)
 	var targets []Target
-	for _, name := range req.Names {
+	for _, name := range names {
 		target, err := s.resolveTarget(name, namespace, rc)
 		if req.All && errors.Is(err, agentichome.ErrNoStoredDefinition) {
 			logging.Warnf("skipping %s: %v", name, err)
@@ -87,6 +88,9 @@ func (s *Service) Resolve(req Request, approver agentichome.SettingsApprover) (P
 			return Plan{}, err
 		}
 		targets = append(targets, target)
+	}
+	if len(targets) == 0 {
+		return Plan{}, errors.New("no tool to build")
 	}
 
 	opts := toolimage.BuildOptionsFor(req.Flags, rc, s.layers)
@@ -129,6 +133,48 @@ func (s *Service) Apply(plan Plan) error {
 	// Best effort: a failed cleanup never fails the build
 	_, _ = s.docker.PruneImages()
 	return nil
+}
+
+// resolveNames returns the allowed tools req builds, after checkDefinition on each.
+func (s *Service) resolveNames(req Request) ([]string, error) {
+	names, err := s.allowedNames(req)
+	if err != nil {
+		return nil, err
+	}
+
+	for _, name := range names {
+		if err := s.checkDefinition(req, name); err != nil {
+			return nil, err
+		}
+	}
+	return names, nil
+}
+
+// checkDefinition refuses tool name when req's project defines it in a way that can't be built.
+func (s *Service) checkDefinition(req Request, name string) error {
+	// All builds the built-in tool instead of the project's
+	if _, builtin := s.tools.Builtin(name); builtin && req.All {
+		return nil
+	}
+
+	rc := req.Project.Config
+	if err := s.tools.CheckRedefined(rc, name); err != nil {
+		return err
+	}
+	return toolimage.CheckBases(s.layers, rc, name)
+}
+
+// allowedNames returns req's allowed tools; without All a disallowed one is an error.
+func (s *Service) allowedNames(req Request) ([]string, error) {
+	if req.All {
+		return agentichome.AllowedTools(s.home, req.Project.Config, req.Names)
+	}
+	for _, name := range req.Names {
+		if err := agentichome.CheckTool(s.home, req.Project, name); err != nil {
+			return nil, err
+		}
+	}
+	return req.Names, nil
 }
 
 // resolveTarget returns name's target from rc's definition, else the one its image records.

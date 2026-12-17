@@ -80,11 +80,8 @@ func New(d Docker, u Upstream, registry *tools.Registry, set *layers.Set, home s
 
 // Resolve returns the plan for req's scope once approver approved changed build settings.
 func (s *Service) Resolve(req Request, approver agentichome.SettingsApprover) (Plan, error) {
-	scope := req.Scope
-	if !scope.All {
-		if err := toolimage.CheckBases(s.layers, req.Project.Config, scope.Tool); err != nil {
-			return Plan{}, err
-		}
+	if err := s.checkTool(req); err != nil {
+		return Plan{}, err
 	}
 
 	approved, err := agentichome.CheckSettings(req.Project, s.home, agenticrc.PhaseBuild, approver)
@@ -94,7 +91,7 @@ func (s *Service) Resolve(req Request, approver agentichome.SettingsApprover) (P
 
 	rc := approved.Config()
 	if err := s.tools.SetFromConfig(rc.Tools...); err != nil {
-		return Plan{}, err
+		logging.Warnf("project tools skipped: %v", err)
 	}
 
 	namespace := precedence.Namespace(req.Scope.NamespaceFlag, rc)
@@ -135,6 +132,23 @@ func (s *Service) Apply(plan Plan) error {
 	// Best effort: a failed cleanup never fails the update
 	_, _ = s.docker.PruneImages()
 	return nil
+}
+
+// checkTool refuses a named tool that isn't allowed or whose project definition can't be built.
+func (s *Service) checkTool(req Request) error {
+	scope := req.Scope
+	if scope.All {
+		return nil
+	}
+	if err := agentichome.CheckTool(s.home, req.Project, scope.Tool); err != nil {
+		return err
+	}
+
+	rc := req.Project.Config
+	if err := s.tools.CheckRedefined(rc, scope.Tool); err != nil {
+		return err
+	}
+	return toolimage.CheckBases(s.layers, rc, scope.Tool)
 }
 
 // resolveTargets returns every image (All) or the tool's image in namespace.

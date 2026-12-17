@@ -144,6 +144,76 @@ func TestService_Resolve(t *testing.T) {
 		require.EqualError(t, err, "settings not approved", "the unknown tool's image name is never derived")
 	})
 
+	for _, tc := range []struct {
+		name    string
+		scope   Scope
+		wantErr string
+	}{
+		{
+			name:    "is refused before the approval prompt when updated",
+			scope:   Scope{Tool: "claude"},
+			wantErr: `tool "claude" is built in and can't be redefined`,
+		},
+		{
+			name:  "is ignored when another tool is updated",
+			scope: Scope{Tool: "copilot"},
+		},
+		{
+			name:  "is ignored by an update of all images",
+			scope: Scope{All: true},
+		},
+	} {
+		t.Run("a project tool under a built-in name "+tc.name, func(t *testing.T) {
+			// Arrange
+			logs := iostreamstest.StubErr(t)
+			redefined := projectTool()
+			redefined.Name = "claude"
+			rc := &agenticrc.Config{Tools: []agenticrc.Tool{redefined}}
+			req := Request{
+				Scope: tc.scope,
+				Project: agenticrc.Project{
+					Layers: []agenticrc.Layer{{Path: "/example.test/.agenticrc.toml", Config: rc}},
+					Config: rc,
+				},
+			}
+			approver := &agentichometest.Approver{}
+			if tc.wantErr != "" {
+				approver = agentichometest.Refusing()
+			}
+			svc := newTestService(t, &dockertest.Fake{}, &fakeUpstream{})
+
+			// Act
+			_, err := svc.Resolve(req, approver)
+
+			// Assert
+			if tc.wantErr != "" {
+				require.EqualError(t, err, tc.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Contains(t, logs.String(), `warning: project tools skipped: tool "claude" is built in and can't be redefined`)
+		})
+	}
+
+	t.Run("a disallowed tool is refused before the approval prompt", func(t *testing.T) {
+		// Arrange
+		rc := &agenticrc.Config{Run: agenticrc.Run{AllowedTools: agenticrc.ToolList{"copilot"}}}
+		req := Request{
+			Scope: Scope{Tool: "claude"},
+			Project: agenticrc.Project{
+				Layers: []agenticrc.Layer{{Path: "/example.test/.agenticrc.toml", Config: rc}},
+				Config: rc,
+			},
+		}
+		svc := newTestService(t, &dockertest.Fake{}, &fakeUpstream{})
+
+		// Act
+		_, err := svc.Resolve(req, agentichometest.Refusing())
+
+		// Assert
+		require.ErrorContains(t, err, "claude is not allowed here")
+	})
+
 	t.Run("an unknown base is refused before the approval prompt", func(t *testing.T) {
 		// Arrange
 		defined := projectTool()

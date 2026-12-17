@@ -2,6 +2,7 @@ package build
 
 import (
 	"errors"
+	"os"
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
@@ -130,6 +131,25 @@ func TestService_Resolve(t *testing.T) {
 		})
 	}
 
+	t.Run("a build of all tools fails when every tool is skipped", func(t *testing.T) {
+		// Arrange
+		iostreamstest.StubErr(t)
+		registry := builtinRegistry()
+		require.NoError(t, registry.SetFromConfig(projectTool("testtool")))
+		svc := New(&dockertest.Fake{}, registry, layers.Builtin(), t.TempDir())
+		req := Request{
+			Names:   []string{"testtool"},
+			All:     true,
+			Project: agenticrc.Project{Config: &agenticrc.Config{}},
+		}
+
+		// Act
+		_, err := svc.Resolve(req, &agentichometest.Approver{})
+
+		// Assert
+		require.EqualError(t, err, "no tool to build")
+	})
+
 	t.Run("any other error fails a build of all tools", func(t *testing.T) {
 		// Arrange
 		req := Request{
@@ -147,20 +167,148 @@ func TestService_Resolve(t *testing.T) {
 		require.ErrorContains(t, err, `invalid namespace "Invalid!"`)
 	})
 
-	t.Run("a project tool under a built-in name is refused", func(t *testing.T) {
-		// Arrange
-		req := Request{
-			Names:   []string{"claude"},
-			Project: agenticrc.Project{Config: &agenticrc.Config{Tools: []agenticrc.Tool{projectTool("claude")}}},
-		}
-		svc := New(&dockertest.Fake{}, builtinRegistry(), layers.Builtin(), t.TempDir())
+	for _, tc := range []struct {
+		name    string
+		names   []string
+		all     bool
+		wantErr string
+	}{
+		{
+			name:    "is refused before the approval prompt when built",
+			names:   []string{"claude"},
+			wantErr: `tool "claude" is built in and can't be redefined`,
+		},
+		{
+			name:  "is ignored when another tool is built",
+			names: []string{"copilot"},
+		},
+		{
+			name:  "is ignored by a build of all tools",
+			names: []string{"claude", "copilot"},
+			all:   true,
+		},
+	} {
+		t.Run("a project tool under a built-in name "+tc.name, func(t *testing.T) {
+			// Arrange
+			logs := iostreamstest.StubErr(t)
+			redefined := projectTool("claude")
+			redefined.Build.Bases = []string{"ruby"}
+			rc := &agenticrc.Config{Tools: []agenticrc.Tool{redefined}}
+			req := Request{
+				Names: tc.names,
+				All:   tc.all,
+				Project: agenticrc.Project{
+					Layers: []agenticrc.Layer{{Path: "/example.test/.agenticrc.toml", Config: rc}},
+					Config: rc,
+				},
+			}
+			approver := &agentichometest.Approver{}
+			if tc.wantErr != "" {
+				approver = agentichometest.Refusing()
+			}
+			svc := New(&dockertest.Fake{}, builtinRegistry(), layers.Builtin(), t.TempDir())
 
-		// Act
-		_, err := svc.Resolve(req, &agentichometest.Approver{})
+			// Act
+			plan, err := svc.Resolve(req, approver)
 
-		// Assert
-		require.EqualError(t, err, `tool "claude" is built in and can't be redefined`)
-	})
+			// Assert
+			if tc.wantErr != "" {
+				require.EqualError(t, err, tc.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			var want []Target
+			for _, name := range tc.names {
+				want = append(want, Target{Tool: builtinTool(name), Image: "agentic-" + name})
+			}
+			assert.Equal(t, want, plan.Targets)
+			assert.Contains(t, logs.String(), `warning: project tools skipped: tool "claude" is built in and can't be redefined`)
+		})
+	}
+
+	for _, tc := range []struct {
+		name    string
+		machine string
+		project agenticrc.ToolList
+		names   []string
+		all     bool
+		want    []string
+		wantErr string
+	}{
+		{
+			name:    "a tool the project disallows is refused",
+			project: agenticrc.ToolList{"claude"},
+			names:   []string{"copilot"},
+			wantErr: "copilot is not allowed here",
+		},
+		{
+			name:    "a tool agentic.json disallows is refused",
+			machine: `{"allowed_tools": ["claude"]}`,
+			names:   []string{"copilot"},
+			wantErr: "copilot is not allowed on this machine",
+		},
+		{
+			name:    "a build of all tools builds only the allowed ones",
+			machine: `{"allowed_tools": ["claude", "copilot"]}`,
+			project: agenticrc.ToolList{"claude", "pi"},
+			names:   []string{"claude", "copilot", "pi"},
+			all:     true,
+			want:    []string{"agentic-claude"},
+		},
+		{
+			name:    "a build of all tools without an allowed one fails",
+			project: agenticrc.ToolList{"pi"},
+			names:   []string{"claude", "copilot"},
+			all:     true,
+			wantErr: "allowed_tools allows no tool to build",
+		},
+		{
+			name:    "a build of all tools fails on an unreadable agentic.json",
+			machine: `{`,
+			names:   []string{"claude"},
+			all:     true,
+			wantErr: "unexpected end of JSON input",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			home := t.TempDir()
+			if tc.machine != "" {
+				path := agentichome.ConfigFile(home)
+				require.NoError(t, os.WriteFile(path, []byte(tc.machine), 0o600))
+			}
+			rc := &agenticrc.Config{Run: agenticrc.Run{AllowedTools: tc.project}}
+			req := Request{
+				Names: tc.names,
+				All:   tc.all,
+				Project: agenticrc.Project{
+					Layers: []agenticrc.Layer{{Path: "/example.test/.agenticrc.toml", Config: rc}},
+					Config: rc,
+				},
+			}
+			approver := &agentichometest.Approver{}
+			if tc.wantErr != "" {
+				// A prompt would change the error
+				approver = agentichometest.Refusing()
+			}
+			svc := New(&dockertest.Fake{}, builtinRegistry(), layers.Builtin(), home)
+
+			// Act
+			plan, err := svc.Resolve(req, approver)
+
+			// Assert
+			if tc.wantErr != "" {
+				require.ErrorContains(t, err, tc.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			var images []string
+			for _, target := range plan.Targets {
+				images = append(images, target.Image)
+			}
+			assert.Equal(t, tc.want, images)
+		})
+	}
 
 	t.Run("an unknown base is refused before the approval prompt", func(t *testing.T) {
 		// Arrange

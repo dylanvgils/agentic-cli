@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/image/layers"
@@ -9,6 +11,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox/microsandboxtest"
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func Test_builtToolNamesFunc(t *testing.T) {
@@ -90,6 +93,53 @@ func Test_toolNamesFunc_customTools(t *testing.T) {
 
 	// Assert
 	assert.Equal(t, []string{"claude", "copilot", "opencode", "pi", "testtool"}, names)
+}
+
+func Test_buildToolNamesFunc(t *testing.T) {
+	const toolFile = `[install]
+url = "https://example.test/install.sh"
+checksum = "` + testChecksum + `"
+version_command = "testtool --version"
+`
+
+	for _, tc := range []struct {
+		name    string
+		content string
+		args    []string
+		want    []string
+	}{
+		{
+			name:    "adds the project's unbuilt tools",
+			content: toolFile,
+			want:    []string{"claude", "copilot", "opencode", "pi", "testtool"},
+		},
+		{
+			name:    "a broken config still suggests the known tools",
+			content: "[",
+			want:    []string{"claude", "copilot", "opencode", "pi"},
+		},
+		{
+			name:    "arg already provided suggests nothing",
+			content: toolFile,
+			args:    []string{"claude"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			stubToolHome(t, t.TempDir())
+			t.Chdir(t.TempDir())
+			dir := filepath.Join(".agentic", "tools")
+			require.NoError(t, os.MkdirAll(dir, 0o755))
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "testtool.toml"), []byte(tc.content), 0o644))
+
+			// Act
+			names, directive := buildCmd.ValidArgsFunction(&cobra.Command{}, tc.args, "")
+
+			// Assert
+			assert.Equal(t, tc.want, names)
+			assert.Equal(t, cobra.ShellCompDirectiveNoFileComp, directive)
+		})
+	}
 }
 
 func Test_namespacesFunc(t *testing.T) {

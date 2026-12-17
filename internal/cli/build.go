@@ -29,7 +29,7 @@ var buildCmd = &cobra.Command{
 		requireArgOrAll("tool"),
 		argOrAllExclusive,
 	),
-	ValidArgsFunction: toolNamesFunc,
+	ValidArgsFunction: buildToolNamesFunc,
 	RunE:              runBuild,
 }
 

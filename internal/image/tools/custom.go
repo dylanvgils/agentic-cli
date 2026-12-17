@@ -34,7 +34,15 @@ func FromConfig(cfg agenticrc.Tool) Tool {
 	return t
 }
 
-// SetFromConfig sets the Tool each of cfgs defines; cfgs must pass Validate.
+// CheckRedefined returns an error if name is a built-in tool that rc defines too.
+func (r *Registry) CheckRedefined(rc *agenticrc.Config, name string) error {
+	if _, defined := rc.Tool(name); defined && r.builtin[name] {
+		return redefinedError(name)
+	}
+	return nil
+}
+
+// SetFromConfig sets the tools cfgs define, with an error for built-in names.
 func (r *Registry) SetFromConfig(cfgs ...agenticrc.Tool) error {
 	errs := make([]error, len(cfgs))
 	for i, cfg := range cfgs {
