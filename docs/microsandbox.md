@@ -35,7 +35,7 @@ The first run of an image copies it into msb, which takes a while. Later runs re
 
 ## What's different from Docker
 
-- **Filesystem**: the VM's root is writable but discarded on exit. The workspace, tool home and `--volume` mounts work as with Docker.
+- **Filesystem**: the VM's root is writable but discarded on exit. The workspace, tool home and `--volume` mounts work as with Docker, but `chown` on them always fails, even as root.
 - **Network**: without the proxy, the VM can't reach your LAN or the host. The [allowlist](egress-proxy.md#with-microsandbox) is enforced by msb unless you pick agentic-proxy, and msb injects [credentials](credential-injection.md) itself.
 - **Ports**: [forwarded](volumes-and-ports.md#forwarding-ports) with `--proxy` too.
 - **Named volumes**: stored as `agentic-<name>`. See [Volumes](volumes-and-ports.md#volumes).
@@ -70,6 +70,23 @@ For `docker build` steps that fetch over HTTPS:
    ```dockerfile
    COPY ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
    ```
+
+## Files from earlier versions
+
+Files created by earlier versions can lose their executable bit in the VM. On Linux, their symlinks become text files.
+
+1. List them:
+
+   ```bash
+   # Linux, needs the attr package
+   getfattr --recursive --physical --name=user.msb.override_stat --encoding=hex . 2>/dev/null \
+     | grep --before-context=1 --extended-regexp '(ed81|c081|ffa1)0000.{8}$'
+
+   # macOS, also lists unaffected files
+   xattr -r . | grep user.msb.override_stat
+   ```
+
+2. Reinstall `node_modules` and tool plugins. For other files, run `chmod +x` or recreate the symlink.
 
 ## Limitations
 

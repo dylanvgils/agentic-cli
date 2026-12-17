@@ -64,6 +64,35 @@ func TestMicrosandboxRun(t *testing.T) {
 		assert.Equal(t, "written\n", string(got))
 	})
 
+	t.Run("files look the same on the host", func(t *testing.T) {
+		t.Parallel()
+
+		// Arrange
+		dir := platform.TempDirIn(t, platform.WorkDir())
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "host"), nil, 0o644))
+		script := hostFilesScript("/workspace/" + filepath.Base(dir))
+
+		// Act
+		out := platform.NewToolRun(t).
+			InMicrosandbox().
+			Run(script)
+
+		// Assert
+		assert.Contains(t, out, "owner=same")
+
+		plain, err := os.Lstat(filepath.Join(dir, "plain"))
+		require.NoError(t, err)
+		assert.Equal(t, os.FileMode(0o644), plain.Mode())
+
+		executable, err := os.Lstat(filepath.Join(dir, "executable"))
+		require.NoError(t, err)
+		assert.Equal(t, os.FileMode(0o755), executable.Mode())
+
+		target, err := os.Readlink(filepath.Join(dir, "link"))
+		require.NoError(t, err)
+		assert.Equal(t, "plain", target)
+	})
+
 	t.Run("extra bind mount is read-only unless rw", func(t *testing.T) {
 		t.Parallel()
 
