@@ -2,20 +2,9 @@
 
 [install]
 url = "https://omp.sh/install"
-checksum = "cabc7cdf37aba9ba54deaec7d6d5a49eba7ce991b9158be6a81da949959283c4" # changes with omp's installer
-after = [
-  "mv /root/.local/bin/omp /usr/local/bin/omp",
-  "mkdir -p /etc/omp",
-  'printf "startup:\n  checkUpdate: false\n" > /etc/omp/agentic.yml',
-]
+checksum = "ed28318279ea821196dae73fd03922c458039c9cfabe0829a00adf4206b6d365" # changes with omp's installer
+after = ["mv /root/.local/bin/omp /usr/local/bin/omp"]
 version_command = "omp --version"
-
-[build]
-apt_packages = ["openssl"] # the installer checks the release signature
-home_dirs = [".omp"]
-
-[build.env]
-PI_CONFIG_FILES = "/etc/omp/agentic.yml" # turns off the update check
 
 [run]
 allowed_hosts = ["catalog.stencil.so"] # model catalog
