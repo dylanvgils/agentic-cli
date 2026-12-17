@@ -183,7 +183,7 @@ func (s *Service) runTool(req Request, rc *agenticrc.Config) (tools.Tool, error)
 	return docker.RecordedTool(name, image, s.tools, req.Flags.ToolHome)
 }
 
-// approvedTool returns req's tool from the approved rc, warning about project tools it ignores.
+// approvedTool returns req's tool from the approved rc, warning about skipped project tools.
 func (s *Service) approvedTool(req Request, rc *agenticrc.Config) (tools.Tool, error) {
 	if err := s.tools.SetFromConfig(rc.Tools...); err != nil {
 		logging.Warnf("project tools skipped: %v", err)

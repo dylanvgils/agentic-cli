@@ -113,9 +113,9 @@ func (s *Service) DryRun(plan Plan) error {
 	return nil
 }
 
-// Apply rebuilds each target, then prunes; a failed target gets a warning and is named in the returned error. One shared
-// cache bust lets namespaces reuse layers, and each update resets `agentic run`'s update check.
+// Apply rebuilds each target, then prunes; it returns an error naming the failed ones.
 func (s *Service) Apply(plan Plan) error {
+	// Shared, so namespaces reuse layers
 	cacheBust := docker.NewCacheBust()
 	var failed []string
 	for _, t := range plan.Targets {
