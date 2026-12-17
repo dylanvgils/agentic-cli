@@ -44,7 +44,7 @@ var (
 	dockerClient dockerAPI = docker.New("", commandLog, toolRegistry, layerSet)
 
 	// msbClient runs tools for `agentic run --runtime microsandbox` and manages their images and volumes.
-	msbClient msbAPI = microsandbox.New(commandLog, toolRegistry)
+	msbClient msbAPI = microsandbox.New(commandLog)
 
 	// secretStore keeps named secrets in the OS keychain; persistentPreRunE rebuilds it for the resolved home.
 	secretStore = secretstore.New(defaultToolHome())

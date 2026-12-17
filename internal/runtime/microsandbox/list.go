@@ -59,7 +59,7 @@ func (c *Client) ListRunning() ([]*Sandbox, error) {
 		// A --dind run boots the tool image's dockerd image
 		repo, _ := SplitRef(result.Image)
 		image := strings.TrimSuffix(repo, "-"+toolimage.DockerdImageSuffix)
-		namespace, tool := c.tools.ParseImageName(image)
+		namespace, tool := splitImageName(image)
 		sandboxes[i] = &Sandbox{
 			Name:      result.Name,
 			Image:     image,
@@ -102,4 +102,13 @@ func (c *Client) listVMs(label string) ([]sandboxListResult, error) {
 		return nil, fmt.Errorf("parse msb sandbox list: %w", err)
 	}
 	return vms, nil
+}
+
+// splitImageName splits a tool image's name at the last '-', as tool names have none; both empty without one.
+func splitImageName(image string) (namespace, tool string) {
+	i := strings.LastIndex(image, "-")
+	if i < 0 {
+		return "", ""
+	}
+	return image[:i], image[i+1:]
 }

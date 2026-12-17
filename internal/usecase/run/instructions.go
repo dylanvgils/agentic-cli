@@ -77,6 +77,10 @@ func (s *Service) PreviewInstructions(req Request) (string, error) {
 		return "", fmt.Errorf("%s has no global instructions file", req.Target.ToolName)
 	}
 
+	if req.Target.ImageName, err = s.imageName(req, rc); err != nil {
+		return "", err
+	}
+
 	choice := chooseRuntime(req.Flags, rc)
 	r, err := s.runner(choice.name, choice.backend)
 	if err != nil {

@@ -57,33 +57,20 @@ func Test_instructionsRequest(t *testing.T) {
 		assert.Equal(t, "claude", req.Target.ToolName)
 		assert.Equal(t, "example", namespace)
 		assert.Equal(t, "example", req.Flags.Namespace)
-		assert.Equal(t, "example-claude", req.Target.ImageName)
 		assert.Equal(t, sandbox.RuntimeMicrosandbox, req.Flags.Runtime)
 	})
 
-	for _, tc := range []struct {
-		name    string
-		tool    string
-		runtime string
-		wantErr string
-	}{
-		{name: "unknown tool", tool: "bogus", wantErr: "bogus"},
-		{name: "unknown runtime", tool: "claude", runtime: "podman", wantErr: `unknown runtime "podman"`},
-	} {
-		t.Run(tc.name+" returns error", func(t *testing.T) {
-			// Arrange
-			t.Chdir(t.TempDir())
-			if tc.runtime != "" {
-				stubFlag(t, instructionsCmd, "runtime", tc.runtime)
-			}
+	t.Run("unknown runtime returns error", func(t *testing.T) {
+		// Arrange
+		t.Chdir(t.TempDir())
+		stubFlag(t, instructionsCmd, "runtime", "podman")
 
-			// Act
-			_, _, err := instructionsRequest(instructionsCmd, tc.tool)
+		// Act
+		_, _, err := instructionsRequest(instructionsCmd, "claude")
 
-			// Assert
-			assert.ErrorContains(t, err, tc.wantErr)
-		})
-	}
+		// Assert
+		assert.ErrorContains(t, err, `unknown runtime "podman"`)
+	})
 }
 
 func Test_printInstructions(t *testing.T) {

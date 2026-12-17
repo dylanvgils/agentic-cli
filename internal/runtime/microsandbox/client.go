@@ -8,7 +8,6 @@ import (
 	"os/exec"
 	"regexp"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/cmdlog"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -35,8 +34,6 @@ type runner interface {
 // Client runs msb commands.
 type Client struct {
 	runner runner
-	// tools are the known tools, matched against image names.
-	tools *tools.Registry
 }
 
 // execRunner runs the msb binary found on PATH.
@@ -45,11 +42,8 @@ type execRunner struct {
 }
 
 // New returns a Client that runs the msb binary found on PATH, recording its commands to log.
-func New(log *cmdlog.Log, registry *tools.Registry) *Client {
-	return &Client{
-		runner: newExecRunner(log),
-		tools:  registry,
-	}
+func New(log *cmdlog.Log) *Client {
+	return &Client{runner: newExecRunner(log)}
 }
 
 // Capabilities reports what msb runs offer; msb injects credentials and enforces the allowlist itself, but keeps no

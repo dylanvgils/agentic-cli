@@ -13,14 +13,12 @@ import (
 func TestNew(t *testing.T) {
 	// Arrange
 	log := cmdlog.New()
-	tools := testTools()
 
 	// Act
-	client := New(log, tools)
+	client := New(log)
 
 	// Assert
 	assert.Equal(t, newExecRunner(log), client.runner)
-	assert.Same(t, tools, client.tools)
 }
 
 func TestClient_Capabilities(t *testing.T) {
