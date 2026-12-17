@@ -28,7 +28,7 @@ func TestService_Resolve_data(t *testing.T) {
 				Namespace: "agentic",
 				Data:      true,
 			},
-			wantTargets: []Target{{Label: "agentic-claude", Image: "agentic-claude"}},
+			wantTargets: []Target{{Label: "agentic-claude", Tool: "claude", Image: "agentic-claude"}},
 			wantData:    []string{"claude"},
 		},
 		{
@@ -38,7 +38,7 @@ func TestService_Resolve_data(t *testing.T) {
 				Namespace: "agentic",
 				Data:      true,
 			},
-			wantTargets: []Target{{Label: "agentic-copilot", Image: "agentic-copilot"}},
+			wantTargets: []Target{{Label: "agentic-copilot", Tool: "copilot", Image: "agentic-copilot"}},
 		},
 		{
 			name: "unknown tool with data resolves to its data alone",

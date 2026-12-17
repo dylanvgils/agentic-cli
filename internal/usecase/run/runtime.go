@@ -105,10 +105,10 @@ func (s *Service) startRun(c runConfig, watch bool) (sandbox.RunRef, error) {
 	}
 
 	run := sandbox.RunRef{
-		ID:       id,
-		Runtime:  c.Runtime.Name,
-		Tool:     c.Target.ToolName,
-		ToolHome: c.Homes.Tool,
+		ID:               id,
+		Runtime:          c.Runtime.Name,
+		ToolHome:         c.Homes.Tool,
+		InstructionsFile: c.Tool.Runtime.InstructionsFile,
 	}
 	if watch {
 		if err := s.watchdog.Spawn(run); err != nil {

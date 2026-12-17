@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
@@ -29,8 +30,9 @@ func Test_runInstructions(t *testing.T) {
 
 	t.Run("tool without an instructions file is refused", func(t *testing.T) {
 		// Arrange
-		storeCustomTool(t, "testtool")
+		info := &docker.ImageInfo{DefinitionHash: storeCustomTool(t, "testtool")}
 		require.NoError(t, addCustomTools())
+		stubDocker(t, &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(info, nil)})
 
 		// Act
 		err := runInstructions(instructionsCmd, []string{"testtool"})

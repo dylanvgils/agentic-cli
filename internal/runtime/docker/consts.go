@@ -101,6 +101,9 @@ const (
 	// labelToolVersion records the detected tool version, read via its version script (see runVersionScript).
 	labelToolVersion = "agentic.tool.version"
 
+	// labelToolDefinition records tools.Tool.DefinitionHash of a custom tool, the key its definition is stored under.
+	labelToolDefinition = "agentic.tool.definition"
+
 	// labelProxyTrust marks a tool image whose entrypoint trusts the proxy CA, set by its Dockerfile.
 	labelProxyTrust = toolimage.ProxyTrustLabel
 

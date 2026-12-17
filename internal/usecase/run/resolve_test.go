@@ -319,7 +319,7 @@ func TestService_Resolve(t *testing.T) {
 	t.Run("a project tool runs as approved, not as last built", func(t *testing.T) {
 		// Arrange
 		iostreamstest.StubErr(t)
-		defined := projectTool("testtool")
+		defined := projectTool()
 		built := defined
 		built.Run.CredentialPresets = []string{"anthropic"}
 		req := newCredentialRequest(t)
@@ -354,59 +354,100 @@ func TestService_Resolve(t *testing.T) {
 	})
 }
 
+func TestService_Resolve_imageDefinitionCredentials(t *testing.T) {
+	// Arrange
+	iostreamstest.StubErr(t)
+	recorded := projectTool()
+	recorded.Run.CredentialPresets = []string{agenticrc.PresetAnthropic}
+	other := projectTool()
+	req := newCredentialRequest(t)
+	req.Target = Target{ToolName: "testtool"}
+	credential := &req.Project.Config.Run.Proxy.Credentials[0]
+	*credential = agenticrc.Credential{Preset: agenticrc.PresetAnthropic, Secret: credential.Secret}
+	require.NoError(t, agentichome.SaveCustomTool(req.Flags.ToolHome, recorded))
+	info := &docker.ImageInfo{DefinitionHash: agentichome.CustomToolHash(recorded), ProxyTrust: true}
+	svc := newTestService(&dockertest.Fake{InspectImageFn: dockertest.InspectReturns(info, nil)}, nil)
+	require.NoError(t, svc.tools.SetFromConfig(other))
+
+	// Act
+	plan, err := svc.Resolve(req, &fakePrompter{})
+
+	// Assert
+	require.NoError(t, err)
+	assert.Len(t, plan.config.Egress.Credentials, 1, "the registry's definition has no presets")
+}
+
 func Test_Service_approvedTool(t *testing.T) {
-	defined := projectTool("testtool")
-	changed := defined
-	changed.Install.VersionCommand = "testtool -v"
-	claude := toolConfig("claude")
+	defined := projectTool()
+	recorded := projectTool()
+	recorded.Install.VersionCommand = "testtool -v"
+	definedHash := agentichome.CustomToolHash(defined)
+	recordedHash := agentichome.CustomToolHash(recorded)
 
 	for _, tc := range []struct {
 		name     string
 		tool     string
-		reqTool  tools.Tool
-		stored   []agenticrc.Tool
+		rc       agenticrc.Config
+		hash     string
 		want     tools.Tool
+		wantErr  string
 		wantWarn string
 	}{
 		{
-			name:    "a tool the project doesn't define stays as requested",
-			tool:    "claude",
-			reqTool: claude,
-			want:    claude,
+			name: "a built-in tool runs as agentic defines it",
+			tool: "claude",
+			want: toolConfig("claude"),
 		},
 		{
-			name:   "a project tool runs as the project defines it",
-			tool:   "testtool",
-			stored: []agenticrc.Tool{defined},
-			want:   tools.FromConfig(defined),
+			name: "a project tool runs as the project defines it",
+			tool: "testtool",
+			rc:   agenticrc.Config{Tools: []agenticrc.Tool{defined}},
+			hash: definedHash,
+			want: tools.FromConfig(defined),
 		},
 		{
-			name:     "a project tool changed since its build warns",
+			name:     "a project tool whose image has another definition warns",
 			tool:     "testtool",
-			stored:   []agenticrc.Tool{changed},
+			rc:       agenticrc.Config{Tools: []agenticrc.Tool{defined}},
+			hash:     recordedHash,
 			want:     tools.FromConfig(defined),
 			wantWarn: "agentic: warning: testtool changed since it was built: run agentic build testtool\n",
+		},
+		{
+			name: "any other tool runs as its image records it",
+			tool: "testtool",
+			hash: recordedHash,
+			want: tools.FromConfig(recorded),
+		},
+		{
+			name: "an image without a definition is refused",
+			tool: "testtool",
+			wantErr: "no stored definition of testtool for this image: " +
+				"run agentic build testtool in the project that defines it",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			logs := iostreamstest.StubErr(t)
 			home := t.TempDir()
-			for _, stored := range tc.stored {
-				require.NoError(t, agentichome.SaveCustomTool(home, stored))
-			}
+			require.NoError(t, agentichome.SaveCustomTool(home, recorded))
+			require.NoError(t, agentichome.SaveCustomTool(home, defined))
+			info := &docker.ImageInfo{DefinitionHash: tc.hash}
+			svc := newTestService(&dockertest.Fake{InspectImageFn: dockertest.InspectReturns(info, nil)}, nil)
+			require.NoError(t, svc.tools.SetFromConfig(defined))
 			req := Request{
 				Target: Target{ToolName: tc.tool},
-				Tool:   tc.reqTool,
 				Flags:  Flags{ToolHome: home},
 			}
-			rc := &agenticrc.Config{Tools: []agenticrc.Tool{defined}}
-			svc := newTestService(&dockertest.Fake{}, nil)
 
 			// Act
-			tool, err := svc.approvedTool(req, rc)
+			tool, err := svc.approvedTool(req, &tc.rc)
 
 			// Assert
+			if tc.wantErr != "" {
+				require.EqualError(t, err, tc.wantErr)
+				return
+			}
 			require.NoError(t, err)
 			assert.Equal(t, tc.want, tool)
 			assert.Equal(t, tc.wantWarn, logs.String())
@@ -679,38 +720,6 @@ func Test_requireSameRuntime(t *testing.T) {
 				return
 			}
 			require.EqualError(t, err, tc.wantErr)
-		})
-	}
-}
-
-func Test_credentialPresets(t *testing.T) {
-	built := tools.Tool{Runtime: tools.Runtime{CredentialPresets: []string{"anthropic", "openai"}}}
-	defined := agenticrc.Tool{
-		Name: "testtool",
-		Run:  agenticrc.ToolRun{CredentialPresets: []string{"anthropic"}},
-	}
-
-	for _, tc := range []struct {
-		name string
-		tool string
-		want []string
-	}{
-		{name: "a project tool uses its definition's presets", tool: "testtool", want: []string{"anthropic"}},
-		{name: "any other tool uses its own presets", tool: "othertool", want: []string{"anthropic", "openai"}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			// Arrange
-			req := Request{
-				Target:  Target{ToolName: tc.tool},
-				Tool:    built,
-				Project: agenticrc.Project{Config: &agenticrc.Config{Tools: []agenticrc.Tool{defined}}},
-			}
-
-			// Act
-			presets := credentialPresets(req)
-
-			// Assert
-			assert.Equal(t, tc.want, presets)
 		})
 	}
 }

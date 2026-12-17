@@ -66,6 +66,17 @@ func (s *Service) buildInstructions(c runConfig) string {
 
 // PreviewInstructions returns the effective content a run of req would write, without prompting or touching any files.
 func (s *Service) PreviewInstructions(req Request) (string, error) {
+	image, err := s.docker.InspectImage(req.Target.ImageName)
+	if err != nil {
+		return "", err
+	}
+	if req.Tool, err = docker.RecordedTool(req.Target.ToolName, image, s.tools, req.Flags.ToolHome); err != nil {
+		return "", err
+	}
+	if !req.Tool.Runtime.HasInstructions() {
+		return "", fmt.Errorf("%s has no global instructions file", req.Target.ToolName)
+	}
+
 	// Only previews, so the unapproved config is fine
 	choice := chooseRuntime(req.Flags, req.Project.Config)
 	r, err := s.runner(choice.name, choice.backend)
@@ -387,12 +398,12 @@ func writeCustomSection(b *strings.Builder, custom string) {
 
 // saveSnapshot saves run's instructions snapshot back to its tool's instructions file, if it has both.
 func (s *Service) saveSnapshot(run sandbox.RunRef) error {
-	toolConfig, ok := s.tools.Get(run.Tool)
-	if !ok || !toolConfig.Runtime.HasInstructions() {
+	toolRuntime := tools.Runtime{InstructionsFile: run.InstructionsFile}
+	if !toolRuntime.HasInstructions() {
 		return nil
 	}
 
-	hostPath := toolConfig.Runtime.InstructionsHostPath(run.ToolHome)
+	hostPath := toolRuntime.InstructionsHostPath(run.ToolHome)
 	path := snapshotPath(run.ID, hostPath)
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
 		return nil

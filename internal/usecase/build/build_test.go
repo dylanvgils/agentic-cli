@@ -9,7 +9,9 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -33,8 +35,8 @@ func TestService_Resolve(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, Plan{
 			Targets: []Target{
-				{Name: "claude", Image: "example-claude"},
-				{Name: "copilot", Image: "example-copilot"},
+				{Tool: builtinTool("claude"), Image: "example-claude"},
+				{Tool: builtinTool("copilot"), Image: "example-copilot"},
 			},
 			Opts: toolimage.BuildOptionsFor(flags, rc, layers.Builtin()),
 		}, plan)
@@ -56,12 +58,77 @@ func TestService_Resolve(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		assert.Equal(t, []Target{
-			{Name: "testtool", Image: "agentic-testtool", Defined: &defined},
-			{Name: "claude", Image: "agentic-claude"},
+			{Tool: tools.FromConfig(defined), Image: "agentic-testtool", Defined: &defined},
+			{Tool: builtinTool("claude"), Image: "agentic-claude"},
 		}, plan.Targets)
 		_, known := registry.Get("testtool")
 		assert.True(t, known)
 	})
+
+	t.Run("a tool the project doesn't define rebuilds from what its image records", func(t *testing.T) {
+		// Arrange
+		home := t.TempDir()
+		recorded := projectTool("testtool")
+		other := projectTool("testtool")
+		other.Install.URL = "https://example.test/other.sh"
+		registry := builtinRegistry()
+		require.NoError(t, agentichome.SaveCustomTool(home, recorded))
+		require.NoError(t, registry.SetFromConfig(other))
+		info := &docker.ImageInfo{DefinitionHash: agentichome.CustomToolHash(recorded)}
+		d := &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(info, nil)}
+		svc := New(d, registry, layers.Builtin(), home)
+		req := Request{
+			Names:   []string{"testtool"},
+			Project: agenticrc.Project{Config: &agenticrc.Config{}},
+		}
+
+		// Act
+		plan, err := svc.Resolve(req, &agentichometest.Approver{})
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, []Target{{Tool: tools.FromConfig(recorded), Image: "agentic-testtool"}}, plan.Targets)
+	})
+
+	for _, tc := range []struct {
+		name    string
+		all     bool
+		wantErr string
+	}{
+		{
+			name:    "fails the build of that tool",
+			wantErr: "no stored definition of testtool",
+		},
+		{
+			name: "is skipped by a build of all tools",
+			all:  true,
+		},
+	} {
+		t.Run("a tool without a definition "+tc.name, func(t *testing.T) {
+			// Arrange
+			logs := iostreamstest.StubErr(t)
+			registry := builtinRegistry()
+			require.NoError(t, registry.SetFromConfig(projectTool("testtool")))
+			svc := New(&dockertest.Fake{}, registry, layers.Builtin(), t.TempDir())
+			req := Request{
+				Names:   []string{"claude", "testtool"},
+				All:     tc.all,
+				Project: agenticrc.Project{Config: &agenticrc.Config{}},
+			}
+
+			// Act
+			plan, err := svc.Resolve(req, &agentichometest.Approver{})
+
+			// Assert
+			if tc.wantErr != "" {
+				require.ErrorContains(t, err, tc.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, []Target{{Tool: builtinTool("claude"), Image: "agentic-claude"}}, plan.Targets)
+			assert.Contains(t, logs.String(), "warning: skipping testtool: no stored definition")
+		})
+	}
 
 	t.Run("a project tool under a built-in name is refused", func(t *testing.T) {
 		// Arrange
@@ -141,14 +208,6 @@ func TestService_DryRun(t *testing.T) {
 		assert.NotContains(t, out.String(), "AS proxy", "the proxy image builds separately")
 		assert.Equal(t, "agentic: claude Dockerfile:\n\n", errOut.String())
 	})
-
-	t.Run("unknown tool returns error", func(t *testing.T) {
-		// Act
-		err := New(&dockertest.Fake{}, builtinRegistry(), layers.Builtin(), t.TempDir()).DryRun(newPlan(toolimage.BuildOptions{}, "nonexistent"))
-
-		// Assert
-		assert.ErrorContains(t, err, "unknown tool")
-	})
 }
 
 func TestService_Apply(t *testing.T) {
@@ -181,10 +240,8 @@ func TestService_Apply(t *testing.T) {
 		iostreamstest.StubErr(t)
 		home := t.TempDir()
 		defined := projectTool("testtool")
-		registry := builtinRegistry()
-		require.NoError(t, registry.SetFromConfig(defined))
-		plan := Plan{Targets: []Target{{Name: "testtool", Image: "agentic-testtool", Defined: &defined}}}
-		svc := New(&dockertest.Fake{}, registry, layers.Builtin(), home)
+		plan := Plan{Targets: []Target{{Tool: tools.FromConfig(defined), Image: "agentic-testtool", Defined: &defined}}}
+		svc := New(&dockertest.Fake{}, builtinRegistry(), layers.Builtin(), home)
 
 		// Act
 		err := svc.Apply(plan)

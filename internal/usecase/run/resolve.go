@@ -17,7 +17,8 @@ import (
 // Request is an `agentic run` call: what to run, in which project, with which flags.
 type Request struct {
 	Target Target
-	Tool   tools.Tool
+	// Tool is filled in by Resolve and PreviewInstructions
+	Tool tools.Tool
 	// Project is loaded once so the credentials the user approves are the ones the run uses
 	Project agenticrc.Project
 	Flags   Flags
@@ -58,10 +59,17 @@ type runtimeChoice struct {
 // Resolve checks and approves the run req asks for, starting nothing.
 func (s *Service) Resolve(req Request, prompter Prompter) (*Plan, error) {
 	home := req.Flags.ToolHome
+	if err := checkAllowedTool(req); err != nil {
+		return nil, err
+	}
+
 	// Only the tool's credentials; approval still covers every entry
 	project := req.Project.Config
-	presets := credentialPresets(req)
-	req.Project.Config = project.WithCredentialsFor(req.Target.ToolName, presets)
+	unapproved, err := s.runTool(req, project)
+	if err != nil {
+		return nil, err
+	}
+	req.Project.Config = project.WithCredentialsFor(req.Target.ToolName, unapproved.Runtime.CredentialPresets)
 
 	// Before any prompt, so a run the runtime can't do doesn't waste the user's approvals
 	choice, r, err := s.preflight(req)
@@ -107,10 +115,6 @@ func (s *Service) Resolve(req Request, prompter Prompter) (*Plan, error) {
 // preflight checks what req's runtime, ports, credentials and image allow, before any prompt; it returns the checked
 // runtime choice and its runner.
 func (s *Service) preflight(req Request) (runtimeChoice, runner, error) {
-	if err := checkAllowedTool(req); err != nil {
-		return runtimeChoice{}, nil, err
-	}
-
 	rc := req.Project.Config
 	choice := chooseRuntime(req.Flags, rc)
 	r, err := s.checkRuntime(req, choice)
@@ -125,11 +129,7 @@ func (s *Service) preflight(req Request) (runtimeChoice, runner, error) {
 	}
 
 	// Existence check only, so a missing image errors before any prompt
-	image, err := s.imageName(req, rc)
-	if err != nil {
-		return runtimeChoice{}, nil, err
-	}
-	if err := s.requireImage(image, req.Target.ToolName); err != nil {
+	if _, err := s.builtImage(req, rc); err != nil {
 		return runtimeChoice{}, nil, err
 	}
 	return choice, r, nil
@@ -172,27 +172,61 @@ func (s *Service) offerToolUpdate(req Request, approved agentichome.Approved, pr
 	return s.toolUpdates.Offer(u, prompter)
 }
 
-// approvedTool returns req's tool as rc defines it, if it does, warning when it changed since its build.
+// runTool returns req's tool from rc's definition, else the one its image records.
+func (s *Service) runTool(req Request, rc *agenticrc.Config) (tools.Tool, error) {
+	name := req.Target.ToolName
+	if t, ok := s.tools.Builtin(name); ok {
+		return t, nil
+	}
+	if defined, ok := rc.Tool(name); ok {
+		return tools.FromConfig(defined), nil
+	}
+
+	image, err := s.builtImage(req, rc)
+	if err != nil {
+		return tools.Tool{}, err
+	}
+	return docker.RecordedTool(name, image, s.tools, req.Flags.ToolHome)
+}
+
+// approvedTool returns req's tool from the approved rc, warning when it differs from the image's.
 func (s *Service) approvedTool(req Request, rc *agenticrc.Config) (tools.Tool, error) {
 	if err := s.tools.SetFromConfig(rc.Tools...); err != nil {
 		return tools.Tool{}, err
 	}
 
-	name := req.Target.ToolName
-	defined, ok := rc.Tool(name)
-	if !ok {
-		return req.Tool, nil
+	t, err := s.runTool(req, rc)
+	if err != nil {
+		return tools.Tool{}, err
 	}
-	if agentichome.CustomToolChanged(req.Flags.ToolHome, defined) {
+
+	name := req.Target.ToolName
+	if _, defined := rc.Tool(name); !defined {
+		return t, nil
+	}
+	image, err := s.builtImage(req, rc)
+	if err != nil {
+		return tools.Tool{}, err
+	}
+	if image.DefinitionHash != t.DefinitionHash {
 		logging.Warnf("%s changed since it was built: run agentic build %s", name, name)
 	}
-	return tools.FromConfig(defined), nil
+	return t, nil
 }
 
 // imageName returns req's tool image in the namespace from --namespace or rc.
 func (s *Service) imageName(req Request, rc *agenticrc.Config) (string, error) {
 	namespace := precedence.Namespace(req.Flags.Namespace, rc)
 	return s.tools.ImageName(namespace, req.Target.ToolName)
+}
+
+// builtImage returns req's tool image in rc's namespace, or an error when it isn't built.
+func (s *Service) builtImage(req Request, rc *agenticrc.Config) (*docker.ImageInfo, error) {
+	name, err := s.imageName(req, rc)
+	if err != nil {
+		return nil, err
+	}
+	return s.requireImage(name, req.Target.ToolName)
 }
 
 // CheckProjectDir refuses a working dir Docker can't bind-mount; run it before reading the dir's config.
@@ -323,12 +357,4 @@ func requireSameRuntime(checked runtimeChoice, flags Flags, approved *agenticrc.
 		return errors.New("the approved config picks a different runtime than the one checked")
 	}
 	return nil
-}
-
-// credentialPresets returns the presets of req's tool, from the project's definition if any.
-func credentialPresets(req Request) []string {
-	if defined, ok := req.Project.Config.Tool(req.Target.ToolName); ok {
-		return defined.Run.CredentialPresets
-	}
-	return req.Tool.Runtime.CredentialPresets
 }

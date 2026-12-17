@@ -6,6 +6,7 @@ import (
 	"path"
 	"slices"
 
+	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
@@ -14,8 +15,9 @@ import (
 func FromConfig(cfg agenticrc.Tool) Tool {
 	run := cfg.Run
 	t := Tool{
-		Name:  cfg.Name,
-		Build: customBuild(cfg),
+		Name:           cfg.Name,
+		DefinitionHash: agentichome.CustomToolHash(cfg),
+		Build:          customBuild(cfg),
 		Runtime: Runtime{
 			StateDirs:         stateDirNames(run.State),
 			Mounts:            customMounts(cfg),

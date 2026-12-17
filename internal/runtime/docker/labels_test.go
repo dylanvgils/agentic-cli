@@ -3,6 +3,7 @@ package docker
 import (
 	"fmt"
 	"io"
+	"strings"
 	"testing"
 	"time"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/image/versions"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
@@ -286,6 +288,7 @@ func TestImageLabelPairs(t *testing.T) {
 	assert.ElementsMatch(t, []string{
 		labelNamespace,
 		labelTool,
+		labelToolDefinition,
 		labelToolVersion,
 		labelBase,
 		labelVersionArgs,
@@ -371,11 +374,12 @@ func TestStampImageLabels(t *testing.T) {
 		}
 
 		// Act
-		client.stampImageLabels("myproject-claude", "claude", opts)
+		client.stampImageLabels("myproject-claude", tools.Tool{Name: "claude", DefinitionHash: "test-hash"}, opts)
 
 		// Assert
 		assert.Contains(t, capturedArgs, "--label="+labelNamespace+"=myproject")
 		assert.Contains(t, capturedArgs, "--label="+labelTool+"=claude")
+		assert.Contains(t, capturedArgs, "--label="+labelToolDefinition+"=test-hash")
 		assert.Contains(t, capturedArgs, "--label="+labelToolVersion+"=21.0.1")
 		assert.Contains(t, capturedArgs, "--label="+labelBase+"=java@21.0.1")
 		assert.Contains(t, capturedArgs, "--label="+labelVersionArgs+"="+layers.BaseName+"@"+versions.Defaults().Debian+",java@17")
@@ -393,10 +397,10 @@ func TestStampImageLabels(t *testing.T) {
 		stubDockerRunFixed(t, client, "", fmt.Errorf("version script not found"))
 
 		// Act
-		client.stampImageLabels("agentic-claude", "claude", toolimage.BuildOptions{})
+		client.stampImageLabels("agentic-claude", tools.Tool{Name: "claude"}, toolimage.BuildOptions{})
 
 		// Assert
-		for _, key := range []string{labelToolVersion, labelApt, labelCustomInstalls, labelCacheBust} {
+		for _, key := range []string{labelToolDefinition, labelToolVersion, labelApt, labelCustomInstalls, labelCacheBust} {
 			assert.False(t, hasArgWithPrefix(capturedArgs, "--label="+key+"="), "unexpected %s label in args", key)
 		}
 	})
@@ -411,23 +415,84 @@ func TestRestampImage(t *testing.T) {
 		return "", nil
 	})
 	info := ImageInfo{
-		Namespace:  "agentic",
-		Tool:       "claude",
-		Version:    "1.2.3",
-		Apt:        "make,gcc",
-		Base:       "node@24.0.0",
-		Built:      "2020-01-01T00:00:00Z",
-		CLIVersion: "old",
+		Namespace:      "agentic",
+		Tool:           "testtool",
+		DefinitionHash: "test-hash",
+		Version:        "1.2.3",
+		Apt:            "make,gcc",
+		Base:           "node@24.0.0",
+		Built:          "2020-01-01T00:00:00Z",
+		CLIVersion:     "old",
 	}
 
 	// Act
-	client.RestampImage("agentic-claude", info)
+	client.RestampImage("agentic-testtool", info)
 
 	// Assert
 	require.NotEmpty(t, capturedArgs, "expected a relabel-only build via runWithStdin")
 	assert.Contains(t, capturedArgs, "--label=agentic.base=node@24.0.0", "unchanged labels must be carried forward")
+	assert.Contains(t, capturedArgs, "--label=agentic.tool.definition=test-hash")
 	assert.NotContains(t, capturedArgs, "--label=agentic.built=2020-01-01T00:00:00Z", "expected a fresh agentic.built label")
 	assert.NotContains(t, capturedArgs, "--label=agentic.version=old", "expected the current CLI version label")
 	assert.True(t, hasArgWithPrefix(capturedArgs, "--label=agentic.built="))
 	assert.True(t, hasArgWithPrefix(capturedArgs, "--label=agentic.version="))
+}
+
+func TestRecordedTool(t *testing.T) {
+	builtin := tools.Tool{Name: "claude"}
+	registry := tools.NewRegistry(builtin)
+	home := t.TempDir()
+	defined := agenticrc.Tool{
+		Name: "testtool",
+		Install: agenticrc.ToolInstall{
+			URL:            "https://example.test/install.sh",
+			Checksum:       strings.Repeat("a", 64),
+			VersionCommand: "testtool --version",
+		},
+	}
+	require.NoError(t, agentichome.SaveCustomTool(home, defined))
+
+	for _, tc := range []struct {
+		name    string
+		tool    string
+		info    *ImageInfo
+		want    tools.Tool
+		wantErr string
+	}{
+		{
+			name: "a built-in tool needs no image",
+			tool: "claude",
+			want: builtin,
+		},
+		{
+			name: "a custom tool is the definition its image records",
+			tool: "testtool",
+			info: &ImageInfo{DefinitionHash: agentichome.CustomToolHash(defined)},
+			want: tools.FromConfig(defined),
+		},
+		{
+			name:    "an image without the label is refused",
+			tool:    "testtool",
+			info:    &ImageInfo{},
+			wantErr: "no stored definition of testtool",
+		},
+		{
+			name:    "an image that isn't built is refused",
+			tool:    "testtool",
+			wantErr: "no stored definition of testtool",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			tool, err := RecordedTool(tc.tool, tc.info, registry, home)
+
+			// Assert
+			if tc.wantErr != "" {
+				require.ErrorContains(t, err, tc.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, tool)
+		})
+	}
 }

@@ -91,14 +91,14 @@ func toolConfig(name string) tools.Tool {
 	return cfg
 }
 
-// projectTool returns a valid project tool definition named name.
-func projectTool(name string) agenticrc.Tool {
+// projectTool returns a valid project tool definition named testtool.
+func projectTool() agenticrc.Tool {
 	return agenticrc.Tool{
-		Name: name,
+		Name: "testtool",
 		Install: agenticrc.ToolInstall{
 			URL:            "https://example.test/install.sh",
 			Checksum:       strings.Repeat("a", 64),
-			VersionCommand: name + " --version",
+			VersionCommand: "testtool --version",
 		},
 	}
 }

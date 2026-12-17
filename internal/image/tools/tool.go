@@ -11,9 +11,11 @@ import (
 
 // Tool is a coding tool; Name is its command, image suffix and user.
 type Tool struct {
-	Name    string
-	Build   Build
-	Runtime Runtime
+	Name string
+	// DefinitionHash is the agentichome.CustomToolHash of a custom tool; empty for a built-in one.
+	DefinitionHash string
+	Build          Build
+	Runtime        Runtime
 }
 
 // Build is what a tool's image needs.

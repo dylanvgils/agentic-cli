@@ -11,6 +11,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -25,6 +26,8 @@ type Service struct {
 // Request is the tools to build, the build flags and the unapproved project.
 type Request struct {
 	Names []string
+	// All skips the Names it can't build, with a warning, instead of failing
+	All bool
 	// NamespaceFlag is --namespace; empty defers to the config
 	NamespaceFlag string
 	Flags         toolimage.BuildFlags
@@ -33,7 +36,7 @@ type Request struct {
 
 // Target is one tool image to build.
 type Target struct {
-	Name  string
+	Tool  tools.Tool
 	Image string
 	// Defined is a project tool's approved definition, saved once built; else nil
 	Defined *agenticrc.Tool
@@ -68,16 +71,17 @@ func (s *Service) Resolve(req Request, approver agentichome.SettingsApprover) (P
 	}
 
 	namespace := precedence.Namespace(req.NamespaceFlag, rc)
-	targets := make([]Target, len(req.Names))
-	for i, name := range req.Names {
-		image, err := s.tools.ImageName(namespace, name)
+	var targets []Target
+	for _, name := range req.Names {
+		target, err := s.resolveTarget(name, namespace, rc)
+		if err != nil && req.All {
+			logging.Warnf("skipping %s: %v", name, err)
+			continue
+		}
 		if err != nil {
 			return Plan{}, err
 		}
-		targets[i] = Target{Name: name, Image: image}
-		if defined, ok := rc.Tool(name); ok {
-			targets[i].Defined = &defined
-		}
+		targets = append(targets, target)
 	}
 
 	opts := toolimage.BuildOptionsFor(req.Flags, rc, s.layers)
@@ -87,16 +91,11 @@ func (s *Service) Resolve(req Request, approver agentichome.SettingsApprover) (P
 // DryRun prints each target's Dockerfile instead of building it; labels go to stderr so stdout stays buildable.
 func (s *Service) DryRun(plan Plan) error {
 	for _, t := range plan.Targets {
-		toolConfig, ok := s.tools.Get(t.Name)
-		if !ok {
-			return fmt.Errorf("unknown tool %q", t.Name)
-		}
-
-		content, err := toolimage.GenerateDockerfile(toolConfig, s.layers, plan.Opts)
+		content, err := toolimage.GenerateDockerfile(t.Tool, s.layers, plan.Opts)
 		if err != nil {
 			return err
 		}
-		sandbox.PrintDryRunText(t.Name+" Dockerfile", content)
+		sandbox.PrintDryRunText(t.Tool.Name+" Dockerfile", content)
 	}
 	return nil
 }
@@ -114,15 +113,41 @@ func (s *Service) Apply(plan Plan) error {
 			logging.Detail(line)
 		}
 
-		if err := s.docker.BuildTool(t.Name, t.Image, opts); err != nil {
+		if err := s.docker.BuildTool(t.Tool, t.Image, opts); err != nil {
 			return err
 		}
-		if err := agentichome.RecordToolBuilt(s.home, t.Name, t.Defined); err != nil {
-			logging.Warnf("could not record the build of %s: %v", t.Name, err)
+		if err := agentichome.RecordToolBuilt(s.home, t.Tool.Name, t.Defined); err != nil {
+			logging.Warnf("could not record the build of %s: %v", t.Tool.Name, err)
 		}
 	}
 
 	// Best effort: a failed cleanup never fails the build
 	_, _ = s.docker.PruneImages()
 	return nil
+}
+
+// resolveTarget returns name's target from rc's definition, else the one its image records.
+func (s *Service) resolveTarget(name, namespace string, rc *agenticrc.Config) (Target, error) {
+	image, err := s.tools.ImageName(namespace, name)
+	if err != nil {
+		return Target{}, err
+	}
+
+	target := Target{Image: image}
+	if t, ok := s.tools.Builtin(name); ok {
+		target.Tool = t
+		return target, nil
+	}
+	if defined, ok := rc.Tool(name); ok {
+		target.Tool = tools.FromConfig(defined)
+		target.Defined = &defined
+		return target, nil
+	}
+
+	info, err := s.docker.InspectImage(image)
+	if err != nil {
+		return Target{}, err
+	}
+	target.Tool, err = docker.RecordedTool(name, info, s.tools, s.home)
+	return target, err
 }

@@ -18,7 +18,7 @@ func (t Target) Args() []string {
 	return []string{
 		sandbox.Arg(FlagRun, t.ID.String()),
 		sandbox.Arg(FlagRuntime, string(t.Runtime)),
-		sandbox.Arg(FlagTool, t.Tool),
+		sandbox.Arg(FlagInstructions, t.InstructionsFile),
 		sandbox.Arg(FlagHome, t.ToolHome),
 		sandbox.Arg(FlagDockerContext, t.DockerContext),
 		sandbox.Arg(FlagPID, strconv.Itoa(t.PID)),

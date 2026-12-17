@@ -3,19 +3,18 @@ package update
 import (
 	"testing"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/layers"
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/infra/version"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/stretchr/testify/assert"
 )
 
 func Test_Service_latestToolVersion(t *testing.T) {
-	withSource := builtinRegistry()
-	withoutSource := tools.NewRegistry(tools.Tool{Name: "claude"})
+	claude := claudeTool()
+	source := claude.Build.LatestVersion
 
 	for _, tc := range []struct {
 		name       string
-		registry   *tools.Registry
+		src        version.Source
 		latest     string
 		installed  string
 		wantLatest string
@@ -24,24 +23,23 @@ func Test_Service_latestToolVersion(t *testing.T) {
 		wantCalls  int
 	}{
 		{
-			name:     "empty installed version returns not ok",
-			registry: withSource,
-			latest:   "1.2.3",
+			name:   "empty installed version returns not ok",
+			src:    source,
+			latest: "1.2.3",
 		},
 		{
 			name:      "no source returns not ok",
-			registry:  withoutSource,
 			installed: "1.2.3",
 		},
 		{
 			name:      "fetch error returns not ok",
-			registry:  withSource,
+			src:       source,
 			installed: "1.2.3",
 			wantCalls: 1,
 		},
 		{
 			name:       "matching versions returns ok and not newer",
-			registry:   withSource,
+			src:        source,
 			latest:     "v1.2.3\n",
 			installed:  "1.2.3",
 			wantLatest: "1.2.3",
@@ -50,7 +48,7 @@ func Test_Service_latestToolVersion(t *testing.T) {
 		},
 		{
 			name:       "newer version returns ok and newer with normalized latest",
-			registry:   withSource,
+			src:        source,
 			latest:     "v9.9.9\n",
 			installed:  "claude 1.2.3",
 			wantLatest: "9.9.9",
@@ -62,11 +60,10 @@ func Test_Service_latestToolVersion(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			upstream := &fakeUpstream{latest: tc.latest}
-			set := layers.Builtin()
-			svc := New(&dockertest.Fake{}, upstream, tc.registry, set, t.TempDir())
+			svc := newTestService(t, &dockertest.Fake{}, upstream)
 
 			// Act
-			latest, newer, ok := svc.latestToolVersion("claude", tc.installed)
+			latest, newer, ok := svc.latestToolVersion(tc.src, tc.installed)
 
 			// Assert
 			assert.Equal(t, tc.wantLatest, latest)

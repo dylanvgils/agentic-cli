@@ -55,13 +55,12 @@ func goneProcess(t *testing.T) int {
 	return cmd.Process.Pid
 }
 
-// testRun returns a claude run on runtime with a temp tool home.
+// testRun returns a run on runtime with a temp tool home.
 func testRun(t *testing.T, runtime sandbox.Runtime) sandbox.RunRef {
 	t.Helper()
 	return sandbox.RunRef{
 		ID:       testRunID,
 		Runtime:  runtime,
-		Tool:     "claude",
 		ToolHome: t.TempDir(),
 	}
 }

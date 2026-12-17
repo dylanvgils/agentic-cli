@@ -17,8 +17,9 @@ type RunID string
 type RunRef struct {
 	ID       RunID
 	Runtime  Runtime
-	Tool     string
 	ToolHome string
+	// InstructionsFile is the tool's global instructions file, relative to the tools dir; empty if none
+	InstructionsFile string
 }
 
 // NewRunID returns a random RunID.

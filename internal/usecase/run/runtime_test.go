@@ -356,7 +356,6 @@ func Test_Service_Teardown(t *testing.T) {
 			run := sandbox.RunRef{
 				ID:       testRunID,
 				Runtime:  tc.runtime,
-				Tool:     "claude",
 				ToolHome: "/example.test/home",
 			}
 
@@ -412,10 +411,10 @@ func Test_Service_Teardown(t *testing.T) {
 			return nil
 		}}
 		run := sandbox.RunRef{
-			ID:       testRunID,
-			Runtime:  sandbox.RuntimeDocker,
-			Tool:     "claude",
-			ToolHome: toolHome,
+			ID:               testRunID,
+			Runtime:          sandbox.RuntimeDocker,
+			ToolHome:         toolHome,
+			InstructionsFile: claude.Runtime.InstructionsFile,
 		}
 
 		// Act
@@ -448,10 +447,10 @@ func Test_Service_startRun(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		assert.Equal(t, sandbox.RunRef{
-			ID:       run.ID,
-			Runtime:  sandbox.RuntimeDocker,
-			Tool:     "claude",
-			ToolHome: c.Homes.Tool,
+			ID:               run.ID,
+			Runtime:          sandbox.RuntimeDocker,
+			ToolHome:         c.Homes.Tool,
+			InstructionsFile: c.Tool.Runtime.InstructionsFile,
 		}, run)
 		assert.Equal(t, []sandbox.RunRef{run}, w.spawned)
 		assert.False(t, dirAtSpawn)

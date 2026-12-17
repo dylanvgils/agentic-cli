@@ -13,8 +13,8 @@ import (
 // stubBuilds makes d's BuildTool record each built tool and return err.
 func stubBuilds(d *dockertest.Fake, err error) *[]string {
 	built := &[]string{}
-	d.BuildToolFn = func(tool, _ string, _ toolimage.BuildOptions) error {
-		*built = append(*built, tool)
+	d.BuildToolFn = func(tool tools.Tool, _ string, _ toolimage.BuildOptions) error {
+		*built = append(*built, tool.Name)
 		return err
 	}
 	return built
@@ -24,9 +24,16 @@ func stubBuilds(d *dockertest.Fake, err error) *[]string {
 func newPlan(opts toolimage.BuildOptions, names ...string) Plan {
 	targets := make([]Target, len(names))
 	for i, name := range names {
-		targets[i] = Target{Name: name, Image: "agentic-" + name}
+		targets[i] = Target{Tool: builtinTool(name), Image: "agentic-" + name}
 	}
 	return Plan{Targets: targets, Opts: opts}
+}
+
+// builtinTool returns the built-in tool named name.
+func builtinTool(name string) tools.Tool {
+	registry := builtinRegistry()
+	t, _ := registry.Builtin(name)
+	return t
 }
 
 // builtinRegistry returns a registry of the built-in tools.

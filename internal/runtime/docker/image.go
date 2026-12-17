@@ -23,6 +23,7 @@ type ImageInfo struct {
 	Image              string
 	Namespace          string // image namespace (e.g. "agentic", "myproject")
 	Tool               string // tool name (e.g. "claude", "copilot")
+	DefinitionHash     string // agentic.tool.definition label (key of a custom tool's stored definition)
 	ID                 string // 12-char short ID
 	FullID             string // full image ID (e.g. "sha256:a1b2...")
 	User               string // the image's USER
@@ -50,6 +51,11 @@ func (i ImageInfo) BuiltBefore(cutoff time.Time) bool {
 	return !ok || built.Before(cutoff)
 }
 
+// IsToolImage reports whether the image holds a tool, known or not; a dockerd image only inherits the labels.
+func (i ImageInfo) IsToolImage() bool {
+	return i.Namespace != "" && i.Tool != "" && i.DockerdParent == ""
+}
+
 // HasLayer reports whether the agentic.base label lists the extra layer name.
 func (i ImageInfo) HasLayer(name string) bool {
 	return slices.Contains(recoverExtras(i.Base), name)
@@ -75,6 +81,7 @@ func (c *Client) InspectImage(name string) (*ImageInfo, error) {
 		Image:              name,
 		Namespace:          namespace,
 		Tool:               tool,
+		DefinitionHash:     labels[labelToolDefinition],
 		ID:                 shortID,
 		FullID:             result.ID,
 		User:               result.Config.User,

@@ -16,7 +16,8 @@ import (
 // CustomInstallsDirName is the subdirectory under $AGENTIC_HOME holding custom installs by content hash.
 const CustomInstallsDirName = "custom-installs"
 
-var validCustomInstallsHash = regexp.MustCompile(`^[0-9a-f]{64}$`)
+// validContentHash is a hex SHA-256, the name of a stored file.
+var validContentHash = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 // CustomInstallsHash returns the content hash an image records for installs; empty when there are none.
 func CustomInstallsHash(installs []agenticrc.CustomInstall) string {
@@ -56,7 +57,7 @@ func SaveCustomInstalls(toolHome string, installs []agenticrc.CustomInstall) err
 
 // LoadCustomInstalls returns the installs stored under hash; ok is false when the file is missing or its content doesn't match hash.
 func LoadCustomInstalls(toolHome, hash string) (installs []agenticrc.CustomInstall, ok bool) {
-	if !validCustomInstallsHash.MatchString(hash) {
+	if !validContentHash.MatchString(hash) {
 		return nil, false
 	}
 
@@ -76,7 +77,7 @@ func LoadCustomInstalls(toolHome, hash string) (installs []agenticrc.CustomInsta
 
 // RemoveCustomInstalls deletes the installs stored under hash; a missing file or malformed hash is a no-op.
 func RemoveCustomInstalls(toolHome, hash string) error {
-	if !validCustomInstallsHash.MatchString(hash) {
+	if !validContentHash.MatchString(hash) {
 		return nil
 	}
 

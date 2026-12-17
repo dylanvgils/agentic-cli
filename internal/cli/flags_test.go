@@ -209,7 +209,7 @@ func Test_knownToolArg(t *testing.T) {
 		{
 			name:    "an unknown tool is refused",
 			args:    []string{"test-unknown"},
-			wantErr: `unknown tool "test-unknown", available: claude, copilot, opencode, pi`,
+			wantErr: `unknown tool "test-unknown", available: claude, copilot, opencode, pi; build a project's own tool in that project first`,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

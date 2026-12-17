@@ -10,6 +10,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/image/buildsteps"
 	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/buildinfo"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
@@ -70,6 +71,23 @@ func RecoveredAptPackages(info *ImageInfo, opts toolimage.BuildOptions) (merged,
 	}
 	recovered = RecoverList(info.Apt)
 	return toolimage.MergePackages(recovered, opts.AptPackages), recovered
+}
+
+// RecordedTool returns tool name as built in, else from the definition info records; a nil info records none.
+func RecordedTool(name string, info *ImageInfo, registry *tools.Registry, toolHome string) (tools.Tool, error) {
+	if t, ok := registry.Builtin(name); ok {
+		return t, nil
+	}
+
+	hash := ""
+	if info != nil {
+		hash = info.DefinitionHash
+	}
+	definition, err := agentichome.RecordedTool(toolHome, name, hash)
+	if err != nil {
+		return tools.Tool{}, err
+	}
+	return tools.FromConfig(definition), nil
 }
 
 // PullIsFresh reports whether pulledLabel shows a pull within interval; empty or unparseable is treated as not fresh.
@@ -156,6 +174,7 @@ func imageLabelPairs(info ImageInfo) []struct{ key, value string } {
 	return []struct{ key, value string }{
 		{labelNamespace, info.Namespace},
 		{labelTool, info.Tool},
+		{labelToolDefinition, info.DefinitionHash},
 		{labelToolVersion, info.Version},
 		{labelBase, info.Base},
 		{labelVersionArgs, info.VersionArgs},
@@ -193,7 +212,7 @@ func (c *Client) stampLabels(image string, info ImageInfo) {
 }
 
 // stampImageLabels detects base and tool versions from the built image and stamps them via stampLabels.
-func (c *Client) stampImageLabels(image, tool string, opts toolimage.BuildOptions) {
+func (c *Client) stampImageLabels(image string, t tools.Tool, opts toolimage.BuildOptions) {
 	buildLayers := layers.BuildLayers(opts.BaseOverride)
 
 	customInstallNames := make([]string, len(opts.CustomInstalls))
@@ -202,8 +221,9 @@ func (c *Client) stampImageLabels(image, tool string, opts toolimage.BuildOption
 	}
 
 	info := ImageInfo{
-		Namespace:          strings.TrimSuffix(image, "-"+tool),
-		Tool:               tool,
+		Namespace:          strings.TrimSuffix(image, "-"+t.Name),
+		Tool:               t.Name,
+		DefinitionHash:     t.DefinitionHash,
 		Base:               c.collectBaseLabel(image, opts.BaseOverride),
 		VersionArgs:        VersionArgsLabel(c.layers, buildLayers, opts.Versions),
 		VersionPins:        buildVersionPinsLabel(opts.Versions),
@@ -215,7 +235,7 @@ func (c *Client) stampImageLabels(image, tool string, opts toolimage.BuildOption
 		CLIVersion:         buildinfo.Version,
 		CacheBust:          opts.CacheBust,
 	}
-	info.Version = c.runVersionScript(image, buildsteps.VersionScript(tool))
+	info.Version = c.runVersionScript(image, buildsteps.VersionScript(t.Name))
 
 	c.stampLabels(image, info)
 }

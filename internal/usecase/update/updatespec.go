@@ -34,10 +34,10 @@ type Service struct {
 
 // Target is one tool image to rebuild, with its resolved build options.
 type Target struct {
-	Name  string
+	Tool  tools.Tool
 	Image string
 	Opts  toolimage.BuildOptions
-	// Defined is a project tool's approved definition, saved once rebuilt; else nil
+	// Defined is the approved definition Tool comes from, saved once rebuilt; nil for any other tool
 	Defined *agenticrc.Tool
 }
 
@@ -92,14 +92,9 @@ func (s *Service) Resolve(req Request, approver agentichome.SettingsApprover) (P
 
 	namespace := precedence.Namespace(req.Scope.NamespaceFlag, rc)
 	opts := toolimage.UpdateOptionsFor(req.Flags, req.BaseSet, req.AptSet, rc, s.layers)
-	targets, err := s.resolveTargets(req, namespace, opts)
+	targets, err := s.resolveTargets(req, namespace, rc, opts)
 	if err != nil {
 		return Plan{}, err
-	}
-	for i := range targets {
-		if defined, ok := rc.Tool(targets[i].Name); ok {
-			targets[i].Defined = &defined
-		}
 	}
 	return Plan{Targets: targets}, nil
 }
@@ -107,16 +102,11 @@ func (s *Service) Resolve(req Request, approver agentichome.SettingsApprover) (P
 // DryRun prints each target's Dockerfile, with its recovered options, instead of building it.
 func (s *Service) DryRun(plan Plan) error {
 	for _, t := range plan.Targets {
-		toolConfig, ok := s.tools.Get(t.Name)
-		if !ok {
-			return fmt.Errorf("unknown tool %q", t.Name)
-		}
-
-		content, err := toolimage.GenerateDockerfile(toolConfig, s.layers, t.Opts)
+		content, err := toolimage.GenerateDockerfile(t.Tool, s.layers, t.Opts)
 		if err != nil {
 			return err
 		}
-		sandbox.PrintDryRunText(t.Name+" Dockerfile", content)
+		sandbox.PrintDryRunText(t.Tool.Name+" Dockerfile", content)
 	}
 	return nil
 }
@@ -127,11 +117,11 @@ func (s *Service) Apply(plan Plan) error {
 	cacheBust := docker.NewCacheBust()
 	for _, t := range plan.Targets {
 		t.Opts.CacheBust = cacheBust
-		if err := s.apply(t.Name, t.Image, t.Opts); err != nil {
+		if err := s.apply(t); err != nil {
 			return err
 		}
-		if err := agentichome.RecordToolBuilt(s.home, t.Name, t.Defined); err != nil {
-			logging.Warnf("could not record the build of %s: %v", t.Name, err)
+		if err := agentichome.RecordToolBuilt(s.home, t.Tool.Name, t.Defined); err != nil {
+			logging.Warnf("could not record the build of %s: %v", t.Tool.Name, err)
 		}
 	}
 
@@ -141,48 +131,49 @@ func (s *Service) Apply(plan Plan) error {
 }
 
 // resolveTargets returns every image (All) or the tool's image in namespace.
-func (s *Service) resolveTargets(req Request, namespace string, opts toolimage.BuildOptions) ([]Target, error) {
+func (s *Service) resolveTargets(req Request, namespace string, rc *agenticrc.Config, opts toolimage.BuildOptions) ([]Target, error) {
 	if req.Scope.All {
 		return s.resolveAll(req.Scope.Tool, opts, req.PullExplicit)
 	}
 
-	target, err := s.resolveTool(req.Scope.Tool, namespace, opts, req.PullExplicit)
+	target, err := s.resolveTool(req.Scope.Tool, namespace, rc, opts, req.PullExplicit)
 	if err != nil {
 		return nil, err
 	}
 	return []Target{target}, nil
 }
 
-// apply rebuilds image for tool, reporting version, base/apt and layer changes before the build starts.
-func (s *Service) apply(name, image string, opts toolimage.BuildOptions) error {
-	logging.Step(image)
-	info, err := s.docker.InspectImage(image)
+// apply rebuilds t's image, reporting version, base/apt and layer changes before the build starts.
+func (s *Service) apply(t Target) error {
+	logging.Step(t.Image)
+	info, err := s.docker.InspectImage(t.Image)
 	if err != nil {
 		info = nil
 	}
 
-	toolUpToDate := s.toolUpToDate(name, info)
-	for _, line := range opts.Overrides() {
+	toolUpToDate := s.toolUpToDate(t.Tool, info)
+	for _, line := range t.Opts.Overrides() {
 		logging.Detail(line)
 	}
-	changes := layerChanges(s.layers, info, opts)
+	changes := layerChanges(s.layers, info, t.Opts)
 	reportLayerChanges(changes)
 
 	upToDate := toolUpToDate && len(changes) == 0
-	return s.rebuild(name, image, info, upToDate, opts)
+	return s.rebuild(t, info, upToDate)
 }
 
-// toolUpToDate reports info's tool version against upstream; false when unbuilt or inconclusive.
-func (s *Service) toolUpToDate(name string, info *docker.ImageInfo) bool {
+// toolUpToDate reports info's version of t against upstream; false when unbuilt or inconclusive.
+func (s *Service) toolUpToDate(t tools.Tool, info *docker.ImageInfo) bool {
 	if info == nil {
 		return false
 	}
 
-	latest, newer, ok := s.latestToolVersion(name, info.Version)
+	latest, newer, ok := s.latestToolVersion(t.Build.LatestVersion, info.Version)
 	reportBeforeUpdate(info.Version, latest, newer, ok)
 	return ok && !newer
 }
 
+// resolveAll returns a target per image, skipping one whose definition isn't stored with a warning.
 func (s *Service) resolveAll(filterTool string, opts toolimage.BuildOptions, pullExplicit bool) ([]Target, error) {
 	var filters []docker.ImageFilter
 	if filterTool != "" {
@@ -196,18 +187,25 @@ func (s *Service) resolveAll(filterTool string, opts toolimage.BuildOptions, pul
 
 	var targets []Target
 	for _, info := range images {
-		if _, ok := s.tools.Get(info.Tool); !ok {
+		if !info.IsToolImage() {
+			continue
+		}
+		t, err := docker.RecordedTool(info.Tool, info, s.tools, s.home)
+		if err != nil {
+			logging.Warnf("skipping %s: %v", info.Image, err)
 			continue
 		}
 		recovered := recoverOpts(s.home, info, opts)
 		toolOpts := applyPullThrottle(recovered, info, pullExplicit)
-		targets = append(targets, Target{Name: info.Tool, Image: info.Image, Opts: toolOpts})
+		targets = append(targets, Target{Tool: t, Image: info.Image, Opts: toolOpts})
 	}
 	return targets, nil
 }
 
 // resolveTool returns name's target in namespace, recovering its build options when the image is built.
-func (s *Service) resolveTool(name, namespace string, opts toolimage.BuildOptions, pullExplicit bool) (Target, error) {
+func (s *Service) resolveTool(
+	name, namespace string, rc *agenticrc.Config, opts toolimage.BuildOptions, pullExplicit bool,
+) (Target, error) {
 	image, err := s.tools.ImageName(namespace, name)
 	if err != nil {
 		return Target{}, err
@@ -218,22 +216,44 @@ func (s *Service) resolveTool(name, namespace string, opts toolimage.BuildOption
 		return Target{}, err
 	}
 
-	toolOpts := opts
-	if info != nil {
-		toolOpts = recoverOpts(s.home, info, opts)
+	target, err := s.target(name, image, info, rc)
+	if err != nil {
+		return Target{}, err
 	}
-	toolOpts = applyPullThrottle(toolOpts, info, pullExplicit)
 
-	return Target{Name: name, Image: image, Opts: toolOpts}, nil
+	if info != nil {
+		opts = recoverOpts(s.home, info, opts)
+	}
+	target.Opts = applyPullThrottle(opts, info, pullExplicit)
+	return target, nil
 }
 
-// rebuild restamps an up-to-date image, or rebuilds it with base/version/apt recovered from info's labels.
-func (s *Service) rebuild(tool, image string, info *docker.ImageInfo, upToDate bool, opts toolimage.BuildOptions) error {
+// target returns image's target, without options, from rc's definition of name, else the one info records.
+func (s *Service) target(name, image string, info *docker.ImageInfo, rc *agenticrc.Config) (Target, error) {
+	target := Target{Image: image}
+	if t, ok := s.tools.Builtin(name); ok {
+		target.Tool = t
+		return target, nil
+	}
+	if defined, ok := rc.Tool(name); ok {
+		target.Tool = tools.FromConfig(defined)
+		target.Defined = &defined
+		return target, nil
+	}
+
+	t, err := docker.RecordedTool(name, info, s.tools, s.home)
+	target.Tool = t
+	return target, err
+}
+
+// rebuild restamps t's up-to-date image, or rebuilds it with base/version/apt recovered from info's labels.
+func (s *Service) rebuild(t Target, info *docker.ImageInfo, upToDate bool) error {
+	opts := t.Opts
 	opts.VerifyApt = len(opts.AptPackages) > 0
 
 	if info != nil {
 		if !opts.NoCache && !opts.Pull && upToDate {
-			s.docker.RestampImage(image, *info)
+			s.docker.RestampImage(t.Image, *info)
 			return nil
 		}
 		opts = recoverRebuildOpts(info, opts)
@@ -244,7 +264,7 @@ func (s *Service) rebuild(tool, image string, info *docker.ImageInfo, upToDate b
 		return fmt.Errorf("saving custom installs: %w", err)
 	}
 
-	return s.docker.BuildTool(tool, image, opts)
+	return s.docker.BuildTool(t.Tool, t.Image, opts)
 }
 
 // recoverRebuildOpts fills opts with the base and apt packages info was built with; it verifies apt only when
