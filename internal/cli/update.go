@@ -79,7 +79,9 @@ func runUpdate(cmd *cobra.Command, args []string) error {
 
 	// Only --all can match nothing; a named tool always resolves to its image
 	if len(plan.Targets) == 0 {
-		logging.Info("no agentic images found; run 'agentic build' first")
+		if !plan.Skipped {
+			logging.Info("no agentic images found; run 'agentic build' first")
+		}
 		return nil
 	}
 

@@ -30,6 +30,8 @@ func Test_describeTool(t *testing.T) {
 				"    script https://example.test/install.sh (as root)",
 				"    sha256 " + testChecksum,
 				"    version example --version",
+				"  credentials:",
+				"    also gets github and credentials without a preset, unless limited by tools",
 			},
 		},
 		{
@@ -61,6 +63,7 @@ func Test_describeTool(t *testing.T) {
 				"    api.example.test",
 				"  credentials:",
 				"    openrouter",
+				"    also gets github and credentials without a preset, unless limited by tools",
 				"  host files:",
 				"    data -> $CONTAINER_HOME/.example",
 				"    instructions:",
@@ -127,6 +130,8 @@ func Test_diffTools(t *testing.T) {
 				{lineAdded, "      script https://example.test/install.sh (as root)"},
 				{lineAdded, "      sha256 " + testChecksum},
 				{lineAdded, "      version example --version"},
+				{lineAdded, "    credentials:"},
+				{lineAdded, "      also gets github and credentials without a preset, unless limited by tools"},
 			},
 		},
 		{
@@ -240,8 +245,12 @@ func Test_reusedToolWarnings(t *testing.T) {
 		{
 			name:   "name stored with another definition",
 			data:   true,
-			stored: []agenticrc.Tool{example, other},
+			stored: []agenticrc.Tool{other},
 			want:   []string{dataWarning, otherWarning},
+		},
+		{
+			name:   "name stored with this definition and another",
+			stored: []agenticrc.Tool{example, other},
 		},
 		{
 			name:     "another tool was approved for this layer",

@@ -241,13 +241,22 @@ func TestTool_InstructionsState(t *testing.T) {
 	for _, tc := range []struct {
 		name         string
 		instructions string
+		wantState    string
 		wantRel      string
 		wantOK       bool
 	}{
 		{
 			name:         "file inside a state path",
 			instructions: "$CONTAINER_HOME/.testtool/sub/AGENTS.md",
+			wantState:    "config",
 			wantRel:      "sub/AGENTS.md",
+			wantOK:       true,
+		},
+		{
+			name:         "file inside nested state paths",
+			instructions: "$CONTAINER_HOME/.testtool/nested/AGENTS.md",
+			wantState:    "nested",
+			wantRel:      "AGENTS.md",
 			wantOK:       true,
 		},
 		{name: "the state path itself", instructions: "$CONTAINER_HOME/.testtool"},
@@ -257,6 +266,11 @@ func TestTool_InstructionsState(t *testing.T) {
 			// Arrange
 			tool := validTool()
 			tool.Run.Instructions = tc.instructions
+			nested := ToolState{
+				Name: "nested",
+				Path: "$CONTAINER_HOME/.testtool/nested",
+			}
+			tool.Run.State = append(tool.Run.State, nested)
 
 			// Act
 			state, rel, ok := tool.InstructionsState()
@@ -264,9 +278,7 @@ func TestTool_InstructionsState(t *testing.T) {
 			// Assert
 			assert.Equal(t, tc.wantOK, ok)
 			assert.Equal(t, tc.wantRel, rel)
-			if tc.wantOK {
-				assert.Equal(t, "config", state.Name)
-			}
+			assert.Equal(t, tc.wantState, state.Name)
 		})
 	}
 }

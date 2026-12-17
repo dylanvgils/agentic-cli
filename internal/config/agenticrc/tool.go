@@ -133,15 +133,16 @@ func (t Tool) Validate() error {
 	return nil
 }
 
-// InstructionsState returns the State entry holding t's instructions file and the file's path inside it.
+// InstructionsState returns the innermost State entry holding t's instructions file and the file's path inside it.
 func (t Tool) InstructionsState() (state ToolState, rel string, ok bool) {
 	run := t.Run
 	for _, s := range run.State {
-		if after, found := strings.CutPrefix(run.Instructions, s.Path+"/"); found {
-			return s, after, true
+		after, found := strings.CutPrefix(run.Instructions, s.Path+"/")
+		if found && len(s.Path) > len(state.Path) {
+			state, rel, ok = s, after, true
 		}
 	}
-	return ToolState{}, "", false
+	return state, rel, ok
 }
 
 // validatePrintable refuses control characters: a newline could inject Dockerfile lines.

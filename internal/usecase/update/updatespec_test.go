@@ -2,6 +2,7 @@ package update
 
 import (
 	"errors"
+	"os"
 	"testing"
 	"time"
 
@@ -300,12 +301,12 @@ func Test_resolveAll(t *testing.T) {
 		}}
 
 		// Act
-		targets, err := newTestService(t, d, &fakeUpstream{}).resolveAll("", toolimage.BuildOptions{}, true)
+		plan, err := newTestService(t, d, &fakeUpstream{}).resolveAll("", toolimage.BuildOptions{}, true)
 
 		// Assert
 		require.NoError(t, err)
-		require.Len(t, targets, 1)
-		assert.Equal(t, "agentic-claude", targets[0].Image)
+		require.Len(t, plan.Targets, 1)
+		assert.Equal(t, "agentic-claude", plan.Targets[0].Image)
 	})
 
 	t.Run("each image keeps its own definition, and one without a stored one is skipped", func(t *testing.T) {
@@ -336,17 +337,43 @@ func Test_resolveAll(t *testing.T) {
 		svc := New(d, &fakeUpstream{}, builtinRegistry(), layers.Builtin(), home)
 
 		// Act
-		var targets []Target
+		var plan Plan
 		var err error
-		out := iostreamstest.CaptureErr(t, func() { targets, err = svc.resolveAll("", toolimage.BuildOptions{}, true) })
+		out := iostreamstest.CaptureErr(t, func() { plan, err = svc.resolveAll("", toolimage.BuildOptions{}, true) })
 
 		// Assert
 		require.NoError(t, err)
-		require.Len(t, targets, 2)
-		assert.Equal(t, tools.FromConfig(first), targets[0].Tool)
-		assert.Equal(t, tools.FromConfig(second), targets[1].Tool)
+		require.Len(t, plan.Targets, 2)
+		assert.Equal(t, tools.FromConfig(first), plan.Targets[0].Tool)
+		assert.Equal(t, tools.FromConfig(second), plan.Targets[1].Tool)
 		assert.Equal(t, "agentic: warning: skipping old-testtool: no stored definition of testtool for this image: "+
 			"run agentic build testtool in the project that defines it\n", out)
+	})
+
+	t.Run("a tool agentic.json disallows is skipped with one warning", func(t *testing.T) {
+		// Arrange
+		home := t.TempDir()
+		path := agentichome.ConfigFile(home)
+		require.NoError(t, os.WriteFile(path, []byte(`{"allowed_tools": ["claude"]}`), 0o600))
+		d := &dockertest.Fake{ListAllImagesFn: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+			return []*docker.ImageInfo{
+				{Image: "agentic-copilot", Namespace: "agentic", Tool: "copilot"},
+				{Image: "work-copilot", Namespace: "work", Tool: "copilot"},
+				{Image: "agentic-claude", Namespace: "agentic", Tool: "claude"},
+			}, nil
+		}}
+		logs := iostreamstest.StubErr(t)
+		svc := New(d, &fakeUpstream{}, builtinRegistry(), layers.Builtin(), home)
+
+		// Act
+		plan, err := svc.resolveAll("", toolimage.BuildOptions{}, true)
+
+		// Assert
+		require.NoError(t, err)
+		require.Len(t, plan.Targets, 1)
+		assert.Equal(t, "agentic-claude", plan.Targets[0].Image)
+		assert.True(t, plan.Skipped)
+		assert.Equal(t, "agentic: warning: skipping copilot: not in allowed_tools of "+path+"\n", logs.String())
 	})
 
 	t.Run("each image keeps its own recovered options", func(t *testing.T) {
@@ -371,15 +398,15 @@ func Test_resolveAll(t *testing.T) {
 		}
 
 		// Act
-		targets, err := New(d, &fakeUpstream{}, builtinRegistry(), layers.Builtin(), home).resolveAll("", opts, true)
+		plan, err := New(d, &fakeUpstream{}, builtinRegistry(), layers.Builtin(), home).resolveAll("", opts, true)
 
 		// Assert - the cwd config's golangci-lint isn't added to either image
 		require.NoError(t, err)
-		require.Len(t, targets, 2)
-		assert.Equal(t, []string{"make", "gcc"}, targets[0].Opts.AptPackages)
-		assert.Empty(t, targets[0].Opts.CustomInstalls)
-		assert.Equal(t, []string{"cmake"}, targets[1].Opts.AptPackages)
-		assert.Equal(t, []agenticrc.CustomInstall{{Name: "helm", Run: []string{"echo helm"}}}, targets[1].Opts.CustomInstalls)
+		require.Len(t, plan.Targets, 2)
+		assert.Equal(t, []string{"make", "gcc"}, plan.Targets[0].Opts.AptPackages)
+		assert.Empty(t, plan.Targets[0].Opts.CustomInstalls)
+		assert.Equal(t, []string{"cmake"}, plan.Targets[1].Opts.AptPackages)
+		assert.Equal(t, []agenticrc.CustomInstall{{Name: "helm", Run: []string{"echo helm"}}}, plan.Targets[1].Opts.CustomInstalls)
 	})
 
 	t.Run("list error propagates", func(t *testing.T) {

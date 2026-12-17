@@ -77,7 +77,7 @@ func newCleanService() *clean.Service {
 		runtimes = append(runtimes, msbClient)
 	}
 
-	runs := toolruns.New(dockerClient, msbClient, toolRegistry)
+	runs := toolruns.New(dockerClient, msbClient)
 	return clean.New(toolHome, dockerClient, toolRegistry, runs, runtimes...)
 }
 
