@@ -147,20 +147,64 @@ func TestService_Resolve(t *testing.T) {
 		require.ErrorContains(t, err, `invalid namespace "Invalid!"`)
 	})
 
-	t.Run("a project tool under a built-in name is refused", func(t *testing.T) {
-		// Arrange
-		req := Request{
-			Names:   []string{"claude"},
-			Project: agenticrc.Project{Config: &agenticrc.Config{Tools: []agenticrc.Tool{projectTool("claude")}}},
-		}
-		svc := New(&dockertest.Fake{}, builtinRegistry(), layers.Builtin(), t.TempDir())
+	for _, tc := range []struct {
+		name    string
+		names   []string
+		all     bool
+		wantErr string
+	}{
+		{
+			name:    "is refused before the approval prompt when built",
+			names:   []string{"claude"},
+			wantErr: `tool "claude" is built in and can't be redefined`,
+		},
+		{
+			name:  "is ignored when another tool is built",
+			names: []string{"copilot"},
+		},
+		{
+			name:  "is ignored by a build of all tools",
+			names: []string{"claude", "copilot"},
+			all:   true,
+		},
+	} {
+		t.Run("a project tool under a built-in name "+tc.name, func(t *testing.T) {
+			// Arrange
+			logs := iostreamstest.StubErr(t)
+			redefined := projectTool("claude")
+			redefined.Build.Bases = []string{"ruby"}
+			rc := &agenticrc.Config{Tools: []agenticrc.Tool{redefined}}
+			req := Request{
+				Names: tc.names,
+				All:   tc.all,
+				Project: agenticrc.Project{
+					Layers: []agenticrc.Layer{{Path: "/example.test/.agenticrc.toml", Config: rc}},
+					Config: rc,
+				},
+			}
+			approver := &agentichometest.Approver{}
+			if tc.wantErr != "" {
+				approver = agentichometest.Refusing()
+			}
+			svc := New(&dockertest.Fake{}, builtinRegistry(), layers.Builtin(), t.TempDir())
 
-		// Act
-		_, err := svc.Resolve(req, &agentichometest.Approver{})
+			// Act
+			plan, err := svc.Resolve(req, approver)
 
-		// Assert
-		require.EqualError(t, err, `tool "claude" is built in and can't be redefined`)
-	})
+			// Assert
+			if tc.wantErr != "" {
+				require.EqualError(t, err, tc.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			var want []Target
+			for _, name := range tc.names {
+				want = append(want, Target{Tool: builtinTool(name), Image: "agentic-" + name})
+			}
+			assert.Equal(t, want, plan.Targets)
+			assert.Contains(t, logs.String(), `warning: project tools skipped: tool "claude" is built in and can't be redefined`)
+		})
+	}
 
 	t.Run("an unknown base is refused before the approval prompt", func(t *testing.T) {
 		// Arrange

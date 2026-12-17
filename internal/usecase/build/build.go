@@ -61,7 +61,7 @@ func New(d Docker, registry *tools.Registry, set *layers.Set, home string) *Serv
 
 // Resolve returns the plan to build req's tools once approver approved changed build settings.
 func (s *Service) Resolve(req Request, approver agentichome.SettingsApprover) (Plan, error) {
-	if err := toolimage.CheckBases(s.layers, req.Project.Config, req.Names...); err != nil {
+	if err := s.checkNames(req); err != nil {
 		return Plan{}, err
 	}
 
@@ -72,7 +72,7 @@ func (s *Service) Resolve(req Request, approver agentichome.SettingsApprover) (P
 
 	rc := approved.Config()
 	if err := s.tools.SetFromConfig(rc.Tools...); err != nil {
-		return Plan{}, err
+		logging.Warnf("project tools skipped: %v", err)
 	}
 
 	namespace := precedence.Namespace(req.NamespaceFlag, rc)
@@ -128,6 +128,23 @@ func (s *Service) Apply(plan Plan) error {
 
 	// Best effort: a failed cleanup never fails the build
 	_, _ = s.docker.PruneImages()
+	return nil
+}
+
+// checkNames refuses project definitions that can't be built; All ignores those under a built-in name.
+func (s *Service) checkNames(req Request) error {
+	rc := req.Project.Config
+	for _, name := range req.Names {
+		if _, builtin := s.tools.Builtin(name); builtin && req.All {
+			continue
+		}
+		if err := s.tools.CheckRedefined(rc, name); err != nil {
+			return err
+		}
+		if err := toolimage.CheckBases(s.layers, rc, name); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

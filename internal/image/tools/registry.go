@@ -36,7 +36,7 @@ func NewRegistry(tools ...Tool) *Registry {
 // Set adds or replaces t; a built-in tool is never replaced.
 func (r *Registry) Set(t Tool) error {
 	if r.builtin[t.Name] {
-		return fmt.Errorf("tool %q is built in and can't be redefined", t.Name)
+		return redefinedError(t.Name)
 	}
 	r.tools[t.Name] = t.clone()
 	return nil
@@ -90,4 +90,8 @@ func (r *Registry) ParseImageName(image string) (namespace, name string) {
 		}
 	}
 	return "", ""
+}
+
+func redefinedError(name string) error {
+	return fmt.Errorf("tool %q is built in and can't be redefined", name)
 }

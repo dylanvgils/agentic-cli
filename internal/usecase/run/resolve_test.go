@@ -118,6 +118,16 @@ func TestService_Resolve(t *testing.T) {
 			docker:  &dockertest.Fake{InspectImageFn: built},
 			wantErr: "claude is not allowed here",
 		},
+		{
+			name: "a project tool under the built-in name being run stops before any prompt",
+			request: func(t *testing.T) Request {
+				req := newResolveRequest(t)
+				req.Project.Config.Tools = []agenticrc.Tool{{Name: "claude"}}
+				return req
+			},
+			docker:  &dockertest.Fake{InspectImageFn: built},
+			wantErr: `tool "claude" is built in and can't be redefined`,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
@@ -454,19 +464,23 @@ func Test_Service_approvedTool(t *testing.T) {
 		})
 	}
 
-	t.Run("a project tool under a built-in name is refused", func(t *testing.T) {
+	t.Run("another project tool under a built-in name is ignored with a warning", func(t *testing.T) {
 		// Arrange
+		logs := iostreamstest.StubErr(t)
 		redefined := defined
-		redefined.Name = "claude"
+		redefined.Name = "copilot"
 		req := Request{Target: Target{ToolName: "claude"}}
 		rc := &agenticrc.Config{Tools: []agenticrc.Tool{redefined}}
 		svc := newTestService(&dockertest.Fake{}, nil)
 
 		// Act
-		_, err := svc.approvedTool(req, rc)
+		tool, err := svc.approvedTool(req, rc)
 
 		// Assert
-		require.EqualError(t, err, `tool "claude" is built in and can't be redefined`)
+		require.NoError(t, err)
+		assert.Equal(t, "claude", tool.Name)
+		want := "agentic: warning: project tools skipped: tool \"copilot\" is built in and can't be redefined\n"
+		assert.Equal(t, want, logs.String())
 	})
 }
 
