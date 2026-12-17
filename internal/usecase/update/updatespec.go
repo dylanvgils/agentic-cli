@@ -37,7 +37,7 @@ type Target struct {
 	Tool  tools.Tool
 	Image string
 	Opts  toolimage.BuildOptions
-	// Defined is the approved definition Tool comes from, saved once rebuilt; nil for any other tool
+	// Defined is the project's approved definition, saved once rebuilt
 	Defined *agenticrc.Tool
 }
 
@@ -174,7 +174,7 @@ func (s *Service) toolUpToDate(t tools.Tool, info *docker.ImageInfo) bool {
 	return ok && !newer
 }
 
-// resolveAll returns a target per image, skipping one whose definition isn't stored with a warning.
+// resolveAll returns a target per image that has a known definition.
 func (s *Service) resolveAll(filterTool string, opts toolimage.BuildOptions, pullExplicit bool) ([]Target, error) {
 	var filters []docker.ImageFilter
 	if filterTool != "" {
@@ -229,7 +229,7 @@ func (s *Service) resolveTool(
 	return target, nil
 }
 
-// target returns image's target, without options, from rc's definition of name, else the one info records.
+// target returns image's target without options, preferring rc's definition.
 func (s *Service) target(name, image string, info *docker.ImageInfo, rc *agenticrc.Config) (Target, error) {
 	target := Target{Image: image}
 	if t, ok := s.tools.Builtin(name); ok {
@@ -247,7 +247,7 @@ func (s *Service) target(name, image string, info *docker.ImageInfo, rc *agentic
 	return target, err
 }
 
-// rebuild restamps t's up-to-date image, or rebuilds it with base/version/apt recovered from info's labels.
+// rebuild restamps t's up-to-date image, or rebuilds it as info records.
 func (s *Service) rebuild(t Target, info *docker.ImageInfo, upToDate bool) error {
 	opts := t.Opts
 	opts.VerifyApt = len(opts.AptPackages) > 0
@@ -384,7 +384,7 @@ func reportVersionChange(before, after string) {
 	}
 }
 
-// layerChanges returns the layer versions opts resolve to that differ from info's, as layerChange lines, removed ones last.
+// layerChanges returns the layer versions that differ from info's, removed ones last.
 func layerChanges(set *layers.Set, info *docker.ImageInfo, opts toolimage.BuildOptions) []string {
 	if info == nil {
 		return nil

@@ -78,7 +78,7 @@ func loadToolFile(root *os.Root, name string) (Tool, error) {
 	return tool, tool.Validate()
 }
 
-// dropEmpty returns t with its empty lists and maps nil, as its JSON leaves them out; `[]` then hashes like no key.
+// dropEmpty returns t with empty lists and maps nil, so they hash like missing keys.
 func dropEmpty(t Tool) (Tool, error) {
 	data, err := json.Marshal(t)
 	if err != nil {

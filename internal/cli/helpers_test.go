@@ -316,7 +316,7 @@ func stubToolRegistry(t *testing.T) {
 	t.Cleanup(func() { toolRegistry = orig })
 }
 
-// storeCustomTool stores a valid custom tool in a stubbed toolHome and toolRegistry, returning its hash.
+// storeCustomTool stores a valid custom tool in a stubbed toolHome and returns its hash.
 func storeCustomTool(t *testing.T, name string) string {
 	t.Helper()
 	stubToolRegistry(t)

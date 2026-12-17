@@ -23,14 +23,14 @@ type ImageInfo struct {
 	Image              string
 	Namespace          string // image namespace (e.g. "agentic", "myproject")
 	Tool               string // tool name (e.g. "claude", "copilot")
-	DefinitionHash     string // agentic.tool.definition label (key of a custom tool's stored definition)
+	DefinitionHash     string // agentic.tool.definition label
 	ID                 string // 12-char short ID
 	FullID             string // full image ID (e.g. "sha256:a1b2...")
 	User               string // the image's USER
 	ContainerHome      string // the image's TOOL_HOME env var, "/root" when unset
 	Version            string // agentic.tool.version label
 	Base               string // agentic.base label
-	RequestedBases     string // agentic.base.requested label (comma-separated bases the user asked for)
+	RequestedBases     string // agentic.base.requested label (comma-separated)
 	VersionArgs        string // agentic.version-args label (layer name@version pairs used to build, e.g. "node@24,java@17")
 	VersionPins        string // agentic.version-pins label (pinned versions, e.g. "java@17")
 	Apt                string // agentic.apt label (comma-separated apt packages)
@@ -52,7 +52,7 @@ func (i ImageInfo) BuiltBefore(cutoff time.Time) bool {
 	return !ok || built.Before(cutoff)
 }
 
-// IsToolImage reports whether the image holds a tool, known or not; a dockerd image only inherits the labels.
+// IsToolImage reports whether the image holds a tool; a dockerd image only inherits the labels.
 func (i ImageInfo) IsToolImage() bool {
 	return i.Namespace != "" && i.Tool != "" && i.DockerdParent == ""
 }

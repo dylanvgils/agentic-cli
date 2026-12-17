@@ -101,11 +101,11 @@ To add a tool:
 
 The tool gets the [mounts every tool gets](volume-mounts.md#all-tools) plus its `run.state` dirs.
 
-agentic remembers the definition each image was built from, so you can run and update it from any directory:
+agentic remembers the definition each image was built from:
 
-- In the project, `build`, `run` and `update <tool>` use its current file. `run` warns when the image was built from another version.
-- Elsewhere, and with `update --all`, each image keeps its own definition, also when two projects define a tool with the same name.
-- `agentic clean` forgets a definition with its last image in the current Docker context, and `--data` also [removes the tool's data](disk-space.md#freeing-space). An image in another context then needs a rebuild in its project.
+- In the project, `build`, `run` and `update <tool>` use its current file. `run` warns when the image differs.
+- Elsewhere, and with `update --all`, each image keeps its own definition.
+- `agentic clean` forgets a definition with its last image in the current Docker context; rebuild images in other contexts. `--data` also [removes the tool's data](disk-space.md#freeing-space).
 
 ### Tool file keys
 

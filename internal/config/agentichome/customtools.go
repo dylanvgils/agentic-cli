@@ -15,7 +15,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
 )
 
-// CustomToolsDirName is the $AGENTIC_HOME subdirectory holding the custom tools by content hash.
+// CustomToolsDirName is the $AGENTIC_HOME subdirectory of the custom tools.
 const CustomToolsDirName = "custom-tools"
 
 // customToolExt ends every stored tool's file name.
@@ -53,7 +53,7 @@ func RecordToolBuilt(toolHome, name string, defined *agenticrc.Tool) error {
 	return errors.Join(saveErr, err)
 }
 
-// LoadCustomTools returns the stored tools, several per name possible; the error names the broken files it skipped.
+// LoadCustomTools returns the stored tools and an error naming the broken files.
 func LoadCustomTools(toolHome string) ([]agenticrc.Tool, error) {
 	hashes, err := customToolHashes(toolHome)
 	if err != nil {
@@ -73,7 +73,7 @@ func LoadCustomTools(toolHome string) ([]agenticrc.Tool, error) {
 	return loaded, errors.Join(errs...)
 }
 
-// RecordedTool returns name's definition stored under hash, never another one.
+// RecordedTool returns name's definition stored under hash.
 func RecordedTool(toolHome, name, hash string) (agenticrc.Tool, error) {
 	if validContentHash.MatchString(hash) {
 		t, err := loadCustomTool(toolHome, hash)
@@ -85,7 +85,7 @@ func RecordedTool(toolHome, name, hash string) (agenticrc.Tool, error) {
 		"no stored definition of %s for this image: run agentic build %s in the project that defines it", name, name)
 }
 
-// RemoveCustomTool deletes the tool stored under hash; a missing file or malformed hash is a no-op.
+// RemoveCustomTool deletes the tool stored under hash, if any.
 func RemoveCustomTool(toolHome, hash string) error {
 	if !validContentHash.MatchString(hash) {
 		return nil
@@ -99,7 +99,7 @@ func RemoveCustomTool(toolHome, hash string) error {
 	return err
 }
 
-// customToolHashes returns the sorted hashes of the stored tools, ignoring other files.
+// customToolHashes returns the sorted hashes of the stored tools.
 func customToolHashes(toolHome string) ([]string, error) {
 	dir := filepath.Join(toolHome, CustomToolsDirName)
 	entries, err := os.ReadDir(dir)
@@ -120,7 +120,7 @@ func customToolHashes(toolHome string) ([]string, error) {
 	return hashes, nil
 }
 
-// loadCustomTool reads the tool stored under hash, refusing other content; errors name its file.
+// loadCustomTool reads the tool stored under hash and checks its content.
 func loadCustomTool(toolHome, hash string) (agenticrc.Tool, error) {
 	path := customToolPath(toolHome, hash)
 	t, err := hostfs.LoadJSON[agenticrc.Tool](path)

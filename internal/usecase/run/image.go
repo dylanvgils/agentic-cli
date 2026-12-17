@@ -7,7 +7,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 )
 
-// requireImage returns the image's info and errors if it doesn't exist locally, hinting at --namespace if the tool has images under other namespaces.
+// requireImage returns the image's info, or an error when it isn't built.
 func (s *Service) requireImage(image, tool string) (*docker.ImageInfo, error) {
 	info, err := s.docker.InspectImage(image)
 	if err != nil {

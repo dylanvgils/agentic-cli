@@ -33,7 +33,7 @@ type Plan struct {
 	Data            []string
 }
 
-// storedRefs are the hashes of the stored custom installs and tool definitions agentic's images record.
+// storedRefs are the custom install and tool definition hashes images record.
 type storedRefs struct {
 	customInstalls map[string]bool
 	definitions    map[string]bool
@@ -116,7 +116,7 @@ func (s *Service) Prune(logs bool, confirmCache func() bool) error {
 	return stepReclaimed("build cache", s.docker.PruneBuildCache)
 }
 
-// removeTargets removes each target's image, then the stored custom installs and tool definitions no image uses anymore.
+// removeTargets removes the targets' images, then the stored entries no image uses.
 func (s *Service) removeTargets(targets []Target) error {
 	inUse, err := s.imagesInUse()
 	if err != nil {
@@ -211,7 +211,7 @@ func (s *Service) resolveImages(scope Scope) (Plan, error) {
 	return Plan{Targets: []Target{{Label: image, Tool: scope.Tool, Image: image}}}, nil
 }
 
-// resolveUnknown returns the plan for a tool only its image labels know; without an image or data it's an error.
+// resolveUnknown returns the plan for a tool only its image labels or data know.
 func (s *Service) resolveUnknown(scope Scope) (Plan, error) {
 	toolFilter := docker.ToolFilter(scope.Tool)
 	namespaceFilter := docker.NamespaceFilter(scope.Namespace)
@@ -276,7 +276,7 @@ func (s *Service) imagesInUse() (map[string]bool, error) {
 	return inUse, nil
 }
 
-// storedRefs returns the custom installs and tool definition hashes recorded on agentic's images.
+// storedRefs returns the storedRefs of agentic's images.
 func (s *Service) storedRefs() (storedRefs, error) {
 	images, err := s.docker.ListAllImages()
 	if err != nil {
@@ -298,7 +298,7 @@ func (s *Service) storedRefs() (storedRefs, error) {
 	return refs, nil
 }
 
-// pruneStore deletes before's custom installs and targets' definitions that no image in this context records anymore.
+// pruneStore deletes before's installs and targets' definitions no image records.
 func (s *Service) pruneStore(before storedRefs, targets []Target) {
 	after, err := s.storedRefs()
 	if err != nil {

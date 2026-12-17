@@ -12,7 +12,7 @@ import (
 var validNamespace = regexp.MustCompile(`^[a-z0-9]+([._-][a-z0-9]+)*$`)
 
 // Registry is the set of tools agentic knows, by name.
-// Use a custom tool in it only for its name: images can have other definitions, see docker.RecordedTool.
+// Images can have other custom tool definitions, see docker.RecordedTool.
 type Registry struct {
 	tools map[string]Tool
 	// builtin are the names given to NewRegistry, which Set never replaces

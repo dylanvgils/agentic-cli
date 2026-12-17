@@ -45,7 +45,7 @@ func RecoverVersionArgs(versionArgsLabel string) map[string]string {
 	return versions
 }
 
-// RecoverList parses a comma-separated label value, such as agentic.apt, into its names.
+// RecoverList parses a comma-separated label value.
 func RecoverList(listLabel string) []string {
 	var pkgs []string
 	for pkg := range strings.SplitSeq(listLabel, ",") {
@@ -56,7 +56,7 @@ func RecoverList(listLabel string) []string {
 	return pkgs
 }
 
-// RecoveredBaseOverride returns opts.BaseOverride, or the bases info was asked for unless opts.BaseExact or an override is set.
+// RecoveredBaseOverride returns the bases set in opts, else info's requested ones.
 func RecoveredBaseOverride(info *ImageInfo, opts toolimage.BuildOptions) []string {
 	if !opts.BaseExact && len(opts.BaseOverride) == 0 {
 		return RecoverList(info.RequestedBases)
@@ -73,7 +73,7 @@ func RecoveredAptPackages(info *ImageInfo, opts toolimage.BuildOptions) (merged,
 	return toolimage.MergePackages(recovered, opts.AptPackages), recovered
 }
 
-// RecordedTool returns tool name as built in, else from the definition info records; a nil info records none.
+// RecordedTool returns the built-in tool name, else the one info records.
 func RecordedTool(name string, info *ImageInfo, registry *tools.Registry, toolHome string) (tools.Tool, error) {
 	if t, ok := registry.Builtin(name); ok {
 		return t, nil
@@ -212,8 +212,7 @@ func (c *Client) stampLabels(image string, info ImageInfo) {
 	_, _ = c.runWithStdin(strings.NewReader("FROM "+image+"\n"), args...)
 }
 
-// stampImageLabels detects base and tool versions from the built image and stamps them via stampLabels; opts are
-// without the tool's own bases.
+// stampImageLabels stamps the built image's versions; opts exclude the tool's own bases.
 func (c *Client) stampImageLabels(image string, t tools.Tool, opts toolimage.BuildOptions) {
 	toolOpts := opts.ForTool(t, c.layers)
 	buildLayers := layers.BuildLayers(toolOpts.BaseOverride)
