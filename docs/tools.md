@@ -124,7 +124,7 @@ Keys are optional unless marked required.
 | ----------------- | ------ | ---------------------------------------------------------------------- | ------- |
 | `url`             | string | Required. The vendor's `https://` install script, without query string | -       |
 | `checksum`        | string | Required. The script's SHA-256 in lowercase hex                        | -       |
-| `args`            | list   | Arguments passed to the script literally: `$VAR` isn't expanded        | -       |
+| `args`            | list   | Arguments passed to the script; `$VAR` isn't expanded                  | -       |
 | `after`           | list   | Shell commands run after the script                                    | -       |
 | `path_dirs`       | list   | Dirs to put on `PATH`, relative to the tool user's home                | -       |
 | `as_user`         | bool   | Run the script as the tool user instead of root                        | `false` |

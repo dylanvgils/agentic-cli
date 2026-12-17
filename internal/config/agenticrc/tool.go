@@ -287,7 +287,7 @@ func validateCredentialPresets(presets []string) error {
 	return nil
 }
 
-// validateState requires unique, safe names and unique, clean paths under the container home.
+// validateState requires unique names and unique paths under the container home.
 func validateState(states []ToolState) error {
 	seen := make(map[string]bool, len(states))
 	seenPaths := make(map[string]bool, len(states))

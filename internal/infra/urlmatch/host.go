@@ -57,7 +57,7 @@ func ValidHostEntry(entry string) bool {
 	return ValidHost(host)
 }
 
-// WildcardSuffix returns the normalized ".example.com" suffix for a wildcard entry, or ok=false for an exact entry.
+// WildcardSuffix returns a wildcard entry's normalized ".example.com" suffix.
 func WildcardSuffix(entry string) (string, bool) {
 	if after, ok := strings.CutPrefix(entry, "*."); ok {
 		return "." + after, true
