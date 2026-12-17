@@ -64,7 +64,25 @@ func TestService_Resolve(t *testing.T) {
 		assert.Equal(t, Plan{Targets: []Target{{Label: "agentic-claude", Tool: "claude", Image: "agentic-claude"}}}, plan)
 	})
 
-	t.Run("unknown tool returns error", func(t *testing.T) {
+	t.Run("unknown tool resolves to its image in the namespace", func(t *testing.T) {
+		// Arrange
+		var filters []docker.ImageFilter
+		d := &dockertest.Fake{ListAllImagesFn: func(f ...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+			filters = f
+			return []*docker.ImageInfo{{Image: "work-removed", Namespace: "work", Tool: "removed"}}, nil
+		}}
+		svc := New(t.TempDir(), d, builtinRegistry(), fakeRuns{})
+
+		// Act
+		plan, err := svc.Resolve(Scope{Tool: "removed", Namespace: "work"})
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, Plan{Targets: []Target{{Label: "work-removed", Tool: "removed", Image: "work-removed"}}}, plan)
+		assert.Equal(t, []docker.ImageFilter{docker.ToolFilter("removed"), docker.NamespaceFilter("work")}, filters)
+	})
+
+	t.Run("unknown tool without an image returns error", func(t *testing.T) {
 		// Act
 		_, err := New(t.TempDir(), &dockertest.Fake{}, builtinRegistry(), fakeRuns{}).Resolve(Scope{Tool: "nonexistent", Namespace: "agentic"})
 
@@ -75,13 +93,21 @@ func TestService_Resolve(t *testing.T) {
 }
 
 func Test_resolveAll(t *testing.T) {
-	t.Run("skips the proxy image since the shared resources step handles it", func(t *testing.T) {
+	t.Run("includes unknown tools, but no sidecar, base or dockerd images", func(t *testing.T) {
 		// Arrange
 		d := &dockertest.Fake{
 			ListAllImagesFn: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
 				return []*docker.ImageInfo{
-					{Image: "agentic-proxy", Namespace: "agentic", Tool: "proxy"},
+					{Image: "agentic-proxy", Tool: "proxy"},
+					{Image: "agentic-base", Namespace: "agentic"},
+					{
+						Image:         "work-claude-dockerd",
+						Namespace:     "work",
+						Tool:          "dockerd",
+						DockerdParent: "sha256:test",
+					},
 					{Image: "work-claude", Namespace: "work", Tool: "claude"},
+					{Image: "work-removed", Namespace: "work", Tool: "removed"},
 				}, nil
 			},
 		}
@@ -91,7 +117,10 @@ func Test_resolveAll(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		assert.Equal(t, []Target{{Label: "work/claude", Tool: "claude", Image: "work-claude"}}, targets)
+		assert.Equal(t, []Target{
+			{Label: "work/claude", Tool: "claude", Image: "work-claude"},
+			{Label: "work/removed", Tool: "removed", Image: "work-removed"},
+		}, targets)
 	})
 
 	t.Run("list error propagates", func(t *testing.T) {

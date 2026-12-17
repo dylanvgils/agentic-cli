@@ -447,3 +447,31 @@ func TestBuiltTools(t *testing.T) {
 	// Assert
 	assert.Equal(t, map[string]bool{"claude": true, "copilot": true}, result)
 }
+
+func TestImageInfo_IsToolImage(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		info ImageInfo
+		want bool
+	}{
+		{
+			name: "a tool image",
+			info: ImageInfo{Namespace: "agentic", Tool: "testtool"},
+			want: true,
+		},
+		{name: "a sidecar has no namespace", info: ImageInfo{Tool: "proxy"}},
+		{name: "a base image has no tool", info: ImageInfo{Namespace: "agentic"}},
+		{
+			name: "a dockerd image inherits the namespace",
+			info: ImageInfo{Namespace: "agentic", Tool: "dockerd", DockerdParent: "sha256:test"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			got := tc.info.IsToolImage()
+
+			// Assert
+			assert.Equal(t, tc.want, got)
+		})
+	}
+}

@@ -194,16 +194,15 @@ func (s *Service) cleanGlobalImages() error {
 	return nil
 }
 
-// resolveImages returns the image plan for scope; with Data, an unknown tool needs only data.
+// resolveImages returns the image plan for scope.
 func (s *Service) resolveImages(scope Scope) (Plan, error) {
 	if scope.All {
 		targets, err := s.resolveAll(scope.Tool)
 		return Plan{Targets: targets, SharedResources: scope.Tool == ""}, err
 	}
 
-	_, known := s.tools.Get(scope.Tool)
-	if scope.Data && !known {
-		return Plan{}, s.requireData(scope.Tool)
+	if _, known := s.tools.Get(scope.Tool); !known {
+		return s.resolveUnknown(scope)
 	}
 	image, err := s.tools.ImageName(scope.Namespace, scope.Tool)
 	if err != nil {
@@ -212,6 +211,31 @@ func (s *Service) resolveImages(scope Scope) (Plan, error) {
 	return Plan{Targets: []Target{{Label: image, Tool: scope.Tool, Image: image}}}, nil
 }
 
+// resolveUnknown returns the plan for a tool only its image labels know; without an image or data it's an error.
+func (s *Service) resolveUnknown(scope Scope) (Plan, error) {
+	toolFilter := docker.ToolFilter(scope.Tool)
+	namespaceFilter := docker.NamespaceFilter(scope.Namespace)
+	images, err := s.docker.ListAllImages(toolFilter, namespaceFilter)
+	if err != nil {
+		return Plan{}, err
+	}
+
+	var targets []Target
+	for _, info := range images {
+		if info.IsToolImage() {
+			targets = append(targets, Target{Label: info.Image, Tool: info.Tool, Image: info.Image})
+		}
+	}
+	if len(targets) > 0 {
+		return Plan{Targets: targets}, nil
+	}
+	if scope.Data {
+		return Plan{}, s.requireData(scope.Tool)
+	}
+	return Plan{}, s.tools.Check(scope.Tool)
+}
+
+// resolveAll returns a target per tool image, or filterTool's, known or not.
 func (s *Service) resolveAll(filterTool string) ([]Target, error) {
 	var filters []docker.ImageFilter
 	if filterTool != "" {
@@ -225,7 +249,7 @@ func (s *Service) resolveAll(filterTool string) ([]Target, error) {
 
 	var targets []Target
 	for _, info := range images {
-		if _, ok := s.tools.Get(info.Tool); !ok {
+		if !info.IsToolImage() {
 			continue
 		}
 		targets = append(targets, Target{
