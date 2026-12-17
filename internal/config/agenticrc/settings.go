@@ -157,8 +157,8 @@ func (c *Config) GuardedSettings() []GuardedSetting { //nolint:funlen // one fla
 		{
 			Key:    "run.allowed_tools",
 			Value:  c.Run.AllowedTools,
-			Phase:  PhaseRun,
-			Effect: "which tools may run in this directory tree",
+			Phase:  PhaseAny,
+			Effect: "which tools may be built and run in this directory tree",
 		},
 		{
 			Key:    "run.runtime",

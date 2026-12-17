@@ -108,7 +108,7 @@
             "type": "string",
             "anyOf": [{ "enum": ["claude", "copilot", "opencode", "pi"] }, { "type": "string" }]
           },
-          "description": "Tools allowed to run in this directory tree. Layers intersect. Empty allows all."
+          "description": "Tools that can be built and run in this directory tree. Layers intersect. Empty allows all."
         },
         "runtime": {
           "type": "string",

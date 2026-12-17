@@ -59,7 +59,7 @@ type runtimeChoice struct {
 // Resolve checks and approves the run req asks for, starting nothing.
 func (s *Service) Resolve(req Request, prompter Prompter) (*Plan, error) {
 	home := req.Flags.ToolHome
-	if err := checkAllowedTool(req); err != nil {
+	if err := agentichome.CheckTool(home, req.Project, req.Target.ToolName); err != nil {
 		return nil, err
 	}
 
@@ -136,15 +136,6 @@ func (s *Service) preflight(req Request) (runtimeChoice, runner, error) {
 		return runtimeChoice{}, nil, err
 	}
 	return choice, r, nil
-}
-
-// checkAllowedTool refuses a tool agentic.json or the project disallows.
-func checkAllowedTool(req Request) error {
-	tool := req.Target.ToolName
-	if err := agentichome.CheckTool(req.Flags.ToolHome, tool); err != nil {
-		return err
-	}
-	return req.Project.CheckTool(tool)
 }
 
 // checkTool offers a due tool update, unless it's a dry run, and creates the tool's host files.

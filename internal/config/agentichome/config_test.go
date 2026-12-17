@@ -1,12 +1,13 @@
 package agentichome
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -39,6 +40,7 @@ func TestCheckTool(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		config  string
+		project agenticrc.ToolList
 		wantErr string
 	}{
 		{
@@ -58,6 +60,11 @@ func TestCheckTool(t *testing.T) {
 			wantErr: "claude is not allowed on this machine: allowed_tools in %s allows only copilot",
 		},
 		{
+			name:    "refuses a tool the project disallows",
+			project: agenticrc.ToolList{"copilot"},
+			wantErr: "claude is not allowed here: run.allowed_tools in /example.test/.agenticrc.toml allows only copilot",
+		},
+		{
 			name:    "an unreadable agentic.json runs nothing",
 			config:  `{"allowed_tools": `,
 			wantErr: "parse %s: unexpected end of JSON input",
@@ -70,13 +77,20 @@ func TestCheckTool(t *testing.T) {
 			if tc.config != "" {
 				require.NoError(t, os.WriteFile(path, []byte(tc.config), 0o600))
 			}
+			rc := &agenticrc.Config{Run: agenticrc.Run{AllowedTools: tc.project}}
+			layer := agenticrc.Layer{Path: "/example.test/.agenticrc.toml", Config: rc}
+			project := agenticrc.Project{
+				Layers: []agenticrc.Layer{layer},
+				Config: rc,
+			}
 
 			// Act
-			err := CheckTool(home, "claude")
+			err := CheckTool(home, project, "claude")
 
 			// Assert
 			if tc.wantErr != "" {
-				require.EqualError(t, err, fmt.Sprintf(tc.wantErr, path))
+				want := strings.ReplaceAll(tc.wantErr, "%s", path)
+				require.EqualError(t, err, want)
 				return
 			}
 			require.NoError(t, err)

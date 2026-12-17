@@ -2,6 +2,7 @@ package build
 
 import (
 	"errors"
+	"os"
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
@@ -203,6 +204,90 @@ func TestService_Resolve(t *testing.T) {
 			}
 			assert.Equal(t, want, plan.Targets)
 			assert.Contains(t, logs.String(), `warning: project tools skipped: tool "claude" is built in and can't be redefined`)
+		})
+	}
+
+	for _, tc := range []struct {
+		name    string
+		machine string
+		project agenticrc.ToolList
+		names   []string
+		all     bool
+		want    []string
+		wantErr string
+	}{
+		{
+			name:    "a tool the project disallows is refused",
+			project: agenticrc.ToolList{"claude"},
+			names:   []string{"copilot"},
+			wantErr: "copilot is not allowed here",
+		},
+		{
+			name:    "a tool agentic.json disallows is refused",
+			machine: `{"allowed_tools": ["claude"]}`,
+			names:   []string{"copilot"},
+			wantErr: "copilot is not allowed on this machine",
+		},
+		{
+			name:    "a build of all tools builds only the allowed ones",
+			machine: `{"allowed_tools": ["claude", "copilot"]}`,
+			project: agenticrc.ToolList{"claude", "pi"},
+			names:   []string{"claude", "copilot", "pi"},
+			all:     true,
+			want:    []string{"agentic-claude"},
+		},
+		{
+			name:    "a build of all tools without an allowed one fails",
+			project: agenticrc.ToolList{"pi"},
+			names:   []string{"claude", "copilot"},
+			all:     true,
+			wantErr: "allowed_tools allows no tool to build",
+		},
+		{
+			name:    "a build of all tools fails on an unreadable agentic.json",
+			machine: `{`,
+			names:   []string{"claude"},
+			all:     true,
+			wantErr: "unexpected end of JSON input",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			home := t.TempDir()
+			if tc.machine != "" {
+				path := agentichome.ConfigFile(home)
+				require.NoError(t, os.WriteFile(path, []byte(tc.machine), 0o600))
+			}
+			rc := &agenticrc.Config{Run: agenticrc.Run{AllowedTools: tc.project}}
+			req := Request{
+				Names: tc.names,
+				All:   tc.all,
+				Project: agenticrc.Project{
+					Layers: []agenticrc.Layer{{Path: "/example.test/.agenticrc.toml", Config: rc}},
+					Config: rc,
+				},
+			}
+			approver := &agentichometest.Approver{}
+			if tc.wantErr != "" {
+				// A prompt would change the error
+				approver = agentichometest.Refusing()
+			}
+			svc := New(&dockertest.Fake{}, builtinRegistry(), layers.Builtin(), home)
+
+			// Act
+			plan, err := svc.Resolve(req, approver)
+
+			// Assert
+			if tc.wantErr != "" {
+				require.ErrorContains(t, err, tc.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			var images []string
+			for _, target := range plan.Targets {
+				images = append(images, target.Image)
+			}
+			assert.Equal(t, tc.want, images)
 		})
 	}
 

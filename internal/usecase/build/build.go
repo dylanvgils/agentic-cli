@@ -61,7 +61,8 @@ func New(d Docker, registry *tools.Registry, set *layers.Set, home string) *Serv
 
 // Resolve returns the plan to build req's tools once approver approved changed build settings.
 func (s *Service) Resolve(req Request, approver agentichome.SettingsApprover) (Plan, error) {
-	if err := s.checkNames(req); err != nil {
+	names, err := s.resolveNames(req)
+	if err != nil {
 		return Plan{}, err
 	}
 
@@ -77,7 +78,7 @@ func (s *Service) Resolve(req Request, approver agentichome.SettingsApprover) (P
 
 	namespace := precedence.Namespace(req.NamespaceFlag, rc)
 	var targets []Target
-	for _, name := range req.Names {
+	for _, name := range names {
 		target, err := s.resolveTarget(name, namespace, rc)
 		if req.All && errors.Is(err, agentichome.ErrNoStoredDefinition) {
 			logging.Warnf("skipping %s: %v", name, err)
@@ -131,21 +132,40 @@ func (s *Service) Apply(plan Plan) error {
 	return nil
 }
 
-// checkNames refuses project definitions that can't be built; All ignores those under a built-in name.
-func (s *Service) checkNames(req Request) error {
+// resolveNames returns the tools req builds, refusing project definitions that can't be built.
+func (s *Service) resolveNames(req Request) ([]string, error) {
+	names, err := s.allowedNames(req)
+	if err != nil {
+		return nil, err
+	}
+
 	rc := req.Project.Config
-	for _, name := range req.Names {
+	for _, name := range names {
+		// All builds the built-in tool instead of the project's
 		if _, builtin := s.tools.Builtin(name); builtin && req.All {
 			continue
 		}
 		if err := s.tools.CheckRedefined(rc, name); err != nil {
-			return err
+			return nil, err
 		}
 		if err := toolimage.CheckBases(s.layers, rc, name); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	return nil
+	return names, nil
+}
+
+// allowedNames returns req's allowed tools; without All a disallowed one is an error.
+func (s *Service) allowedNames(req Request) ([]string, error) {
+	if req.All {
+		return agentichome.AllowedTools(s.home, req.Project.Config, req.Names)
+	}
+	for _, name := range req.Names {
+		if err := agentichome.CheckTool(s.home, req.Project, name); err != nil {
+			return nil, err
+		}
+	}
+	return req.Names, nil
 }
 
 // resolveTarget returns name's target from rc's definition, else the one its image records.
