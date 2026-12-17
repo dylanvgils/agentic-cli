@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
 	"github.com/dylanvgils/agentic-cli/internal/image/versions"
 	"github.com/stretchr/testify/assert"
@@ -52,6 +53,20 @@ func TestBuiltin(t *testing.T) {
 			rendered := renderStage(stage)
 			assert.Contains(t, rendered, versionArg)
 			assert.Contains(t, rendered, "agentic-version-"+name)
+		})
+	}
+}
+
+func TestBuiltin_namesReserved(t *testing.T) {
+	set := Builtin()
+
+	for _, name := range set.Names() {
+		t.Run(name, func(t *testing.T) {
+			// Act
+			err := agenticrc.CheckToolName(name)
+
+			// Assert
+			require.ErrorContains(t, err, "is reserved by agentic", "a tool would overwrite the layer's version script")
 		})
 	}
 }

@@ -63,7 +63,7 @@ The name:
 - Is the command the install script installs.
 - Is a lowercase letter, then up to 31 lowercase letters or digits.
 - Is unique across levels and not a built-in tool's.
-- Isn't `proxy`, `dind`, `aqua`, `dockerd` or `root`, and doesn't start with `base`.
+- Isn't `proxy`, `dind`, `aqua`, `dockerd`, a runtime (`debian`, `docker`, `dotnet`, `go`, `java`, `node`) or one of Debian's default users and groups, such as `root` or `mail`, and doesn't start with `base`.
 
 To add a tool:
 

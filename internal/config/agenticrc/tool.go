@@ -20,14 +20,27 @@ const containerHomePrefix = "$CONTAINER_HOME/"
 const reservedNamePrefix = "base"
 
 var (
-	// reservedToolNames would clash with agentic's own images (agentic-proxy) or the container's root user.
+	// reservedToolNames would clash with agentic's own images (agentic-proxy) or runtime layers (agentic-version-node).
 	reservedToolNames = []string{
 		"aqua",
+		"debian",
 		"dind",
+		"docker",
 		"dockerd",
+		"dotnet",
+		"go",
+		"java",
+		"node",
 		"proxy",
-		"root",
 	}
+
+	// debianNames are the users and groups in debian:13-slim that fit validToolName; the build can't create them again.
+	debianNames = strings.Fields(`
+		adm audio backup bin cdrom daemon dialout dip disk fax floppy games
+		irc kmem list lp mail man news nobody nogroup operator plugdev root
+		sasl shadow src staff sudo sync sys tape tty users utmp uucp
+		video voice
+	`)
 
 	// validToolName fits image and Linux user names; no '-', so image names stay unambiguous.
 	validToolName = regexp.MustCompile(`^[a-z][a-z0-9]{0,31}$`)
@@ -186,6 +199,9 @@ func CheckToolName(name string) error {
 	}
 	if strings.HasPrefix(name, reservedNamePrefix) || slices.Contains(reservedToolNames, name) {
 		return fmt.Errorf("tool name %q is reserved by agentic", name)
+	}
+	if slices.Contains(debianNames, name) {
+		return fmt.Errorf("tool name %q is reserved by Debian", name)
 	}
 	return nil
 }

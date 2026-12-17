@@ -53,8 +53,13 @@ func TestTool_Validate(t *testing.T) {
 		},
 		{
 			name:    "reserved name",
-			change:  func(tool *Tool) { tool.Name = "root" },
-			wantErr: `tool name "root" is reserved by agentic`,
+			change:  func(tool *Tool) { tool.Name = "aqua" },
+			wantErr: `tool name "aqua" is reserved by agentic`,
+		},
+		{
+			name:    "name of a Debian user",
+			change:  func(tool *Tool) { tool.Name = "mail" },
+			wantErr: `tool name "mail" is reserved by Debian`,
 		},
 		{
 			name:    "reserved name prefix",
