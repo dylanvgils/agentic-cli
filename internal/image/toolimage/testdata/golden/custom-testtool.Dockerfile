@@ -116,7 +116,7 @@ RUN \
   fi \
   \
   # Run it
-  && bash /tmp/testtool_install.sh --quiet \
+  && bash /tmp/testtool_install.sh --quiet 'two words' '$HOME' \
   && rm /tmp/testtool_install.sh \
   && rm -rf $HOME/.cache \
   \

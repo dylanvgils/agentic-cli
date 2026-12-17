@@ -26,7 +26,7 @@
         "args": {
           "type": "array",
           "items": { "type": "string" },
-          "description": "Arguments passed to the install script."
+          "description": "Arguments passed to the install script literally, without expanding variables."
         },
         "after": {
           "type": "array",

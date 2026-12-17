@@ -95,8 +95,10 @@ func installArgs(tool string, in tools.Install) []df.Instruction {
 func installScriptRun(tool string, in tools.Install) df.Run {
 	script := "/tmp/" + tool + "_install.sh"
 	checksumArg := installChecksumArg(tool)
-	runArgs := append([]string{"bash", script}, in.Args...)
-	run := strings.Join(runArgs, " ")
+	run := "bash " + script
+	for _, arg := range in.Args {
+		run += " " + sandbox.PosixQuote(arg)
+	}
 
 	blocks := []df.Block{
 		{Comment: "Download install script", Lines: []string{
