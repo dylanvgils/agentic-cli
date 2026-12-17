@@ -112,7 +112,7 @@ agentic remembers the definition each image was built from:
 
 - In the project, `build`, `run` and `update <tool>` use its current file. `run` warns when the image differs.
 - Elsewhere, and with `update --all`, each image keeps its own definition.
-- `agentic clean` forgets a definition with its last image in the current Docker context; rebuild images in other contexts. `--data` also [removes the tool's data](disk-space.md#freeing-space).
+- `agentic clean` forgets a definition with its last image in the current Docker context; outside the project, rebuild images in other contexts. `--data` also [removes the tool's data](disk-space.md#freeing-space).
 
 ### Tool file keys
 

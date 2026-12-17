@@ -39,7 +39,7 @@ func runPs(cmd *cobra.Command, _ []string) error {
 		return err
 	}
 
-	svc := toolruns.New(dockerClient, msbClient, toolRegistry)
+	svc := toolruns.New(dockerClient, msbClient)
 	runs := svc.List(namespace)
 	return writeRuns(namespace, runs)
 }

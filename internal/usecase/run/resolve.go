@@ -211,7 +211,12 @@ func (s *Service) approvedTool(req Request, rc *agenticrc.Config) (tools.Tool, e
 // imageName returns req's tool image in the namespace from --namespace or rc.
 func (s *Service) imageName(req Request, rc *agenticrc.Config) (string, error) {
 	namespace := precedence.Namespace(req.Flags.Namespace, rc)
-	return s.tools.ImageName(namespace, req.Target.ToolName)
+	tool := req.Target.ToolName
+	// The registry may not know a project's tool yet
+	if _, defined := rc.Tool(tool); defined {
+		return tools.ImageName(namespace, tool)
+	}
+	return s.tools.ImageName(namespace, tool)
 }
 
 // builtImage returns req's tool image in rc's namespace, or an error when it isn't built.

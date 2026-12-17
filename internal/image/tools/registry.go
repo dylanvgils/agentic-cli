@@ -70,15 +70,12 @@ func (r *Registry) Check(name string) error {
 	return nil
 }
 
-// ImageName returns the image name for tool name in namespace.
+// ImageName returns the image name for known tool name in namespace.
 func (r *Registry) ImageName(namespace, name string) (string, error) {
 	if err := r.Check(name); err != nil {
 		return "", err
 	}
-	if !validNamespace.MatchString(namespace) {
-		return "", fmt.Errorf("invalid namespace %q: use lowercase letters and digits, separated by '.', '_' or '-'", namespace)
-	}
-	return namespace + "-" + name, nil
+	return ImageName(namespace, name)
 }
 
 // ParseImageName splits "myproject-claude" into ("myproject", "claude"); both empty for an unknown tool.
@@ -90,6 +87,14 @@ func (r *Registry) ParseImageName(image string) (namespace, name string) {
 		}
 	}
 	return "", ""
+}
+
+// ImageName returns the image name for tool name in namespace, without checking name.
+func ImageName(namespace, name string) (string, error) {
+	if !validNamespace.MatchString(namespace) {
+		return "", fmt.Errorf("invalid namespace %q: use lowercase letters and digits, separated by '.', '_' or '-'", namespace)
+	}
+	return namespace + "-" + name, nil
 }
 
 func redefinedError(name string) error {

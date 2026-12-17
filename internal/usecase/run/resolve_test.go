@@ -349,6 +349,24 @@ func TestService_Resolve(t *testing.T) {
 		assert.Empty(t, plan.config.Egress.Credentials)
 	})
 
+	t.Run("a built project tool without a stored definition runs", func(t *testing.T) {
+		// Arrange
+		defined := projectTool()
+		info := &docker.ImageInfo{DefinitionHash: agentichome.CustomToolHash(defined)}
+		req := newResolveRequest(t)
+		req.Target.ToolName = "testtool"
+		req.Project.Config.Tools = []agenticrc.Tool{defined}
+		svc := newTestService(&dockertest.Fake{InspectImageFn: dockertest.InspectReturns(info, nil)}, nil)
+
+		// Act
+		plan, err := svc.Resolve(req, &fakePrompter{})
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, "agentic-testtool", plan.config.Target.ImageName)
+		assert.Equal(t, tools.FromConfig(defined), plan.config.Tool)
+	})
+
 	t.Run("dry run with approved credentials prints no injection notice", func(t *testing.T) {
 		// Arrange
 		stderr := iostreamstest.StubErr(t)

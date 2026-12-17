@@ -32,7 +32,7 @@ func runPrune(cmd *cobra.Command, _ []string) error {
 	}
 
 	logging.Info("pruning unused resources")
-	runs := toolruns.New(dockerClient, msbClient, toolRegistry)
+	runs := toolruns.New(dockerClient, msbClient)
 	svc := clean.New(toolHome, dockerClient, toolRegistry, runs)
 	return svc.Prune(logs, confirmCache)
 }

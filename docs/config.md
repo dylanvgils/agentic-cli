@@ -19,7 +19,7 @@ Stored at `$AGENTIC_HOME/agentic.json`. Edit it with any text editor; agentic on
 | `registry`                 | scalar | Registry prefix for base image pulls. See [Registry proxy](images.md#registry-proxy). | `--registry`       |
 | `docker_context`           | scalar | Machine-wide default Docker context. See [Precedence](#precedence).     | `--docker-context` |
 | `log_retention_days`       | scalar | Days to keep [log dirs](disk-space.md#data-directory). Default: `3`.         | -                  |
-| `allowed_tools`            | list   | Tools you can build and run on this machine. Projects can only narrow it. Default: all. | -                  |
+| `allowed_tools`            | list   | Tools you can build and run on this machine. Projects can only narrow it. `update --all` skips the rest. Default: all. | -                  |
 
 ## `state.json`
 

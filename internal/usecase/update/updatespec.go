@@ -44,6 +44,8 @@ type Target struct {
 // Plan is what Apply rebuilds.
 type Plan struct {
 	Targets []Target
+	// Skipped is set when All skipped an image
+	Skipped bool
 }
 
 // Scope describes which tools/images Resolve should target.
@@ -96,11 +98,7 @@ func (s *Service) Resolve(req Request, approver agentichome.SettingsApprover) (P
 
 	namespace := precedence.Namespace(req.Scope.NamespaceFlag, rc)
 	opts := toolimage.UpdateOptionsFor(req.Flags, req.BaseSet, req.AptSet, rc, s.layers)
-	targets, err := s.resolveTargets(req, namespace, rc, opts)
-	if err != nil {
-		return Plan{}, err
-	}
-	return Plan{Targets: targets}, nil
+	return s.resolveTargets(req, namespace, rc, opts)
 }
 
 // DryRun prints each target's Dockerfile, with its recovered options, instead of building it.
@@ -151,17 +149,17 @@ func (s *Service) checkTool(req Request) error {
 	return toolimage.CheckBases(s.layers, rc, scope.Tool)
 }
 
-// resolveTargets returns every image (All) or the tool's image in namespace.
-func (s *Service) resolveTargets(req Request, namespace string, rc *agenticrc.Config, opts toolimage.BuildOptions) ([]Target, error) {
+// resolveTargets returns the plan for every image (All) or the tool's image in namespace.
+func (s *Service) resolveTargets(req Request, namespace string, rc *agenticrc.Config, opts toolimage.BuildOptions) (Plan, error) {
 	if req.Scope.All {
 		return s.resolveAll(req.Scope.Tool, opts, req.PullExplicit)
 	}
 
 	target, err := s.resolveTool(req.Scope.Tool, namespace, rc, opts, req.PullExplicit)
 	if err != nil {
-		return nil, err
+		return Plan{}, err
 	}
-	return []Target{target}, nil
+	return Plan{Targets: []Target{target}}, nil
 }
 
 // apply rebuilds t's image, reporting version, base/apt and layer changes before the build starts.
@@ -195,8 +193,13 @@ func (s *Service) toolUpToDate(t tools.Tool, info *docker.ImageInfo) bool {
 	return ok && !newer
 }
 
-// resolveAll returns a target per image that has a known definition.
-func (s *Service) resolveAll(filterTool string, opts toolimage.BuildOptions, pullExplicit bool) ([]Target, error) {
+// resolveAll returns the plan for every allowed image with a known definition.
+func (s *Service) resolveAll(filterTool string, opts toolimage.BuildOptions, pullExplicit bool) (Plan, error) {
+	cfg, err := agentichome.LoadConfig(s.home)
+	if err != nil {
+		return Plan{}, err
+	}
+
 	var filters []docker.ImageFilter
 	if filterTool != "" {
 		filters = append(filters, docker.ToolFilter(filterTool))
@@ -204,24 +207,36 @@ func (s *Service) resolveAll(filterTool string, opts toolimage.BuildOptions, pul
 
 	images, err := s.docker.ListAllImages(filters...)
 	if err != nil {
-		return nil, err
+		return Plan{}, err
 	}
 
-	var targets []Target
+	var plan Plan
+	disallowed := make(map[string]bool)
 	for _, info := range images {
 		if !info.IsToolImage() {
+			continue
+		}
+		if !cfg.AllowedTools.Allows(info.Tool) {
+			disallowed[info.Tool] = true
 			continue
 		}
 		t, err := docker.RecordedTool(info.Tool, info, s.tools, s.home)
 		if err != nil {
 			logging.Warnf("skipping %s: %v", info.Image, err)
+			plan.Skipped = true
 			continue
 		}
 		recovered := recoverOpts(s.home, info, opts)
 		toolOpts := applyPullThrottle(recovered, info, pullExplicit)
-		targets = append(targets, Target{Tool: t, Image: info.Image, Opts: toolOpts})
+		plan.Targets = append(plan.Targets, Target{Tool: t, Image: info.Image, Opts: toolOpts})
 	}
-	return targets, nil
+
+	configFile := agentichome.ConfigFile(s.home)
+	for _, tool := range slices.Sorted(maps.Keys(disallowed)) {
+		logging.Warnf("skipping %s: not in allowed_tools of %s", tool, configFile)
+		plan.Skipped = true
+	}
+	return plan, nil
 }
 
 // resolveTool returns name's target in namespace, recovering its build options when the image is built.

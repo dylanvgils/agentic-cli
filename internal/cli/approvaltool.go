@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"slices"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
@@ -21,6 +20,9 @@ const (
 	credentialsGroup = "credentials:"
 	hostFilesGroup   = "host files:"
 )
+
+// otherCredentials is the prompt's line for what Credential.appliesTo gives a tool besides its presets.
+const otherCredentials = "also gets credentials whose tools names it, and without tools: github and those without a preset"
 
 // toolSection is the prompt's lines for one key, or for the scalars when label is empty.
 type toolSection struct {
@@ -119,12 +121,20 @@ func hasToolData(home, name string) bool {
 	return !errors.Is(err, fs.ErrNotExist)
 }
 
-// hasOtherDefinition reports whether stored has another definition of tool's name.
+// hasOtherDefinition reports whether stored has only other definitions of tool's name.
 func hasOtherDefinition(stored []agenticrc.Tool, tool agenticrc.Tool) bool {
 	hash := agentichome.CustomToolHash(tool)
-	return slices.ContainsFunc(stored, func(s agenticrc.Tool) bool {
-		return s.Name == tool.Name && agentichome.CustomToolHash(s) != hash
-	})
+	found := false
+	for _, s := range stored {
+		if s.Name != tool.Name {
+			continue
+		}
+		if agentichome.CustomToolHash(s) == hash {
+			return false
+		}
+		found = true
+	}
+	return found
 }
 
 // describeTool returns tool's name and its sections that have lines.
@@ -132,6 +142,10 @@ func describeTool(tool agenticrc.Tool) []string {
 	lines := []string{showText(tool.Name)}
 	lastGroup := ""
 	for _, section := range toolSections(tool) {
+		// Not in toolSections, so diffs don't count it
+		if section.group == credentialsGroup {
+			section.lines = append(section.lines, otherCredentials)
+		}
 		if len(section.lines) == 0 {
 			continue
 		}

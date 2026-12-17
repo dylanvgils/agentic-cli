@@ -1,8 +1,6 @@
 package cli
 
 import (
-	"fmt"
-
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/run"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/sidecar"
@@ -132,15 +130,12 @@ func parseInvocation(cmd *cobra.Command, args []string) (invocation, error) {
 	if loadErr != nil {
 		return invocation{}, loadErr
 	}
-	if err := requireBuiltTool(project, args[0]); err != nil {
+	toolArg := args[:1]
+	if err := knownToolArg(cmd, toolArg); err != nil {
 		return invocation{}, err
 	}
 
-	parsed, err := parseArgs(args)
-	if err != nil {
-		return invocation{}, err
-	}
-
+	parsed := parseArgs(args)
 	return invocation{
 		parsedArgs: parsed,
 		project:    project,
@@ -172,23 +167,8 @@ func runRequest(cmd *cobra.Command, inv invocation) (run.Request, error) {
 	}, nil
 }
 
-// requireBuiltTool refuses a project tool that isn't built yet.
-func requireBuiltTool(project agenticrc.Project, tool string) error {
-	_, known := toolRegistry.Get(tool)
-	_, defined := project.Config.Tool(tool)
-	if defined && !known {
-		return fmt.Errorf("%s is defined by this project but not built yet: run agentic build %s", tool, tool)
-	}
-	return nil
-}
-
 // parseArgs splits args into the tool and its args; a leading "--" skips the entrypoint.
-func parseArgs(args []string) (parsedArgs, error) {
-	toolName := args[0]
-	if err := toolRegistry.Check(toolName); err != nil {
-		return parsedArgs{}, err
-	}
-
+func parseArgs(args []string) parsedArgs {
 	toolArgs := args[1:]
 	skipEntrypoint := len(toolArgs) > 0 && toolArgs[0] == "--"
 	if skipEntrypoint {
@@ -196,8 +176,8 @@ func parseArgs(args []string) (parsedArgs, error) {
 	}
 
 	return parsedArgs{
-		toolName:       toolName,
+		toolName:       args[0],
 		toolArgs:       toolArgs,
 		skipEntrypoint: skipEntrypoint,
-	}, nil
+	}
 }

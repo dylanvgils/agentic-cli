@@ -96,6 +96,23 @@ func Test_runUpdate(t *testing.T) {
 		assert.Contains(t, logBuf.String(), "agentic: no agentic images found")
 	})
 
+	t.Run("all with only skipped images doesn't say there are none", func(t *testing.T) {
+		// Arrange
+		stubDocker(t, &dockertest.Fake{ListAllImagesFn: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+			return []*docker.ImageInfo{{Image: "agentic-testtool", Namespace: "agentic", Tool: "testtool"}}, nil
+		}})
+		stubFlag(t, updateCmd, allFlagName, "true")
+		logBuf := iostreamstest.StubErr(t)
+
+		// Act
+		err := runUpdate(updateCmd, []string{})
+
+		// Assert
+		require.NoError(t, err)
+		assert.Contains(t, logBuf.String(), "skipping agentic-testtool")
+		assert.NotContains(t, logBuf.String(), "no agentic images found")
+	})
+
 	t.Run("all flag updates all images", func(t *testing.T) {
 		// Arrange
 		logBuf := iostreamstest.StubErr(t)

@@ -94,7 +94,7 @@ func Test_Service_List(t *testing.T) {
 
 	t.Run("joins every runtime's runs in the namespace without sidecars", func(t *testing.T) {
 		// Arrange
-		svc := New(d, msb, builtinRegistry())
+		svc := New(d, msb)
 
 		// Act
 		runs := svc.List("agentic")
@@ -105,7 +105,7 @@ func Test_Service_List(t *testing.T) {
 
 	t.Run("returns every namespace's runs for an empty namespace", func(t *testing.T) {
 		// Arrange
-		svc := New(d, msb, builtinRegistry())
+		svc := New(d, msb)
 
 		// Act
 		runs := svc.List("")
@@ -124,7 +124,7 @@ func Test_Service_RunningTools(t *testing.T) {
 		msb := &microsandboxtest.Fake{ListRunningFn: func() ([]*microsandbox.Sandbox, error) {
 			return []*microsandbox.Sandbox{{Namespace: "other", Tool: "opencode"}}, nil
 		}}
-		svc := New(d, msb, builtinRegistry())
+		svc := New(d, msb)
 
 		// Act
 		running, err := svc.RunningTools()
@@ -154,7 +154,7 @@ func Test_Service_RunningTools(t *testing.T) {
 			msb := &microsandboxtest.Fake{ListRunningFn: func() ([]*microsandbox.Sandbox, error) {
 				return nil, tc.msbErr
 			}}
-			svc := New(d, msb, builtinRegistry())
+			svc := New(d, msb)
 
 			// Act
 			_, err := svc.RunningTools()
@@ -166,7 +166,22 @@ func Test_Service_RunningTools(t *testing.T) {
 }
 
 func Test_Service_Images(t *testing.T) {
-	claude := &docker.ImageInfo{Image: "agentic-claude", Tool: "claude"}
+	claude := &docker.ImageInfo{
+		Image:     "agentic-claude",
+		Namespace: "agentic",
+		Tool:      "claude",
+	}
+	unknown := &docker.ImageInfo{
+		Image:     "agentic-testtool",
+		Namespace: "agentic",
+		Tool:      "testtool",
+	}
+	dockerd := &docker.ImageInfo{
+		Image:         "agentic-claude-dockerd",
+		Namespace:     "agentic",
+		Tool:          "claude",
+		DockerdParent: "sha256:test",
+	}
 	sidecar := &docker.ImageInfo{Image: "agentic-proxy", Tool: "proxy"}
 
 	for _, tc := range []struct {
@@ -188,16 +203,16 @@ func Test_Service_Images(t *testing.T) {
 			var filters []docker.ImageFilter
 			d := &dockertest.Fake{ListAllImagesFn: func(f ...docker.ImageFilter) ([]*docker.ImageInfo, error) {
 				filters = f
-				return []*docker.ImageInfo{claude, sidecar}, nil
+				return []*docker.ImageInfo{claude, unknown, sidecar, dockerd}, nil
 			}}
 
 			// Act
-			images, err := New(d, &microsandboxtest.Fake{}, builtinRegistry()).Images(tc.namespace)
+			images, err := New(d, &microsandboxtest.Fake{}).Images(tc.namespace)
 
 			// Assert
 			require.NoError(t, err)
 			assert.Equal(t, tc.want, filters)
-			assert.Equal(t, []*docker.ImageInfo{claude}, images, "keeps tool images and leaves out sidecar images")
+			assert.Equal(t, []*docker.ImageInfo{claude, unknown}, images, "keeps tool images, known or not")
 		})
 	}
 
@@ -206,7 +221,7 @@ func Test_Service_Images(t *testing.T) {
 		d := &dockertest.Fake{ListAllImagesFn: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
 			return nil, errors.New("docker daemon not running")
 		}}
-		svc := New(d, &microsandboxtest.Fake{}, builtinRegistry())
+		svc := New(d, &microsandboxtest.Fake{})
 
 		// Act
 		_, err := svc.Images("")
@@ -223,7 +238,7 @@ func Test_Service_dockerRuns(t *testing.T) {
 		svc := New(&dockertest.Fake{
 			CheckDaemonFn:           func() error { return docker.ErrDaemonNotRunning },
 			ListRunningContainersFn: func() ([]*docker.ContainerInfo, error) { return nil, errors.New("unexpected docker call") },
-		}, &microsandboxtest.Fake{}, builtinRegistry())
+		}, &microsandboxtest.Fake{})
 
 		// Act
 		runs := svc.dockerRuns()
@@ -238,7 +253,7 @@ func Test_Service_dockerRuns(t *testing.T) {
 		logs := iostreamstest.StubErr(t)
 		svc := New(&dockertest.Fake{ListRunningContainersFn: func() ([]*docker.ContainerInfo, error) {
 			return nil, errors.New("boom")
-		}}, &microsandboxtest.Fake{}, builtinRegistry())
+		}}, &microsandboxtest.Fake{})
 
 		// Act
 		runs := svc.dockerRuns()
@@ -255,7 +270,7 @@ func Test_Service_msbRuns(t *testing.T) {
 		svc := New(&dockertest.Fake{}, &microsandboxtest.Fake{
 			AvailableFn:   func() error { return errors.New("msb not found") },
 			ListRunningFn: func() ([]*microsandbox.Sandbox, error) { return nil, errors.New("unexpected msb call") },
-		}, builtinRegistry())
+		})
 
 		// Act
 		runs := svc.msbRuns()
@@ -269,7 +284,7 @@ func Test_Service_msbRuns(t *testing.T) {
 		logs := iostreamstest.StubErr(t)
 		svc := New(&dockertest.Fake{}, &microsandboxtest.Fake{ListRunningFn: func() ([]*microsandbox.Sandbox, error) {
 			return nil, errors.New("list msb sandboxes: boom")
-		}}, builtinRegistry())
+		}})
 
 		// Act
 		runs := svc.msbRuns()
@@ -289,7 +304,7 @@ func Test_Service_msbRuns(t *testing.T) {
 			PortsFn: func(string) ([]microsandbox.PublishedPort, error) {
 				return nil, errors.New("inspect msb sandbox vm-1: boom")
 			},
-		}, builtinRegistry())
+		})
 
 		// Act
 		runs := svc.msbRuns()
@@ -309,7 +324,7 @@ func Test_Service_msbTools(t *testing.T) {
 				return nil, errors.New("msb error")
 			},
 		}
-		svc := New(&dockertest.Fake{}, msb, builtinRegistry())
+		svc := New(&dockertest.Fake{}, msb)
 
 		// Act
 		vmTools, err := svc.msbTools()
@@ -324,7 +339,7 @@ func Test_Service_msbTools(t *testing.T) {
 		msb := &microsandboxtest.Fake{ListRunningFn: func() ([]*microsandbox.Sandbox, error) {
 			return []*microsandbox.Sandbox{{Name: "vm-1"}}, nil
 		}}
-		svc := New(&dockertest.Fake{}, msb, builtinRegistry())
+		svc := New(&dockertest.Fake{}, msb)
 
 		// Act
 		_, err := svc.msbTools()

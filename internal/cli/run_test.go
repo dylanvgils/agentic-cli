@@ -54,41 +54,18 @@ func Test_runTool(t *testing.T) {
 	})
 }
 
-func Test_requireBuiltTool(t *testing.T) {
-	defines := agenticrc.Project{Config: &agenticrc.Config{Tools: []agenticrc.Tool{{Name: "testtool"}}}}
+func Test_parseInvocation_projectTool(t *testing.T) {
+	// Arrange
+	dir := t.TempDir()
+	writeProjectTool(t, dir, "projecttool")
+	t.Chdir(dir)
 
-	for _, tc := range []struct {
-		name    string
-		tool    string
-		built   bool
-		wantErr string
-	}{
-		{name: "a built-in tool passes", tool: "claude"},
-		{name: "a built project tool passes", tool: "testtool", built: true},
-		{
-			name:    "a project tool not built yet is refused",
-			tool:    "testtool",
-			wantErr: "testtool is defined by this project but not built yet: run agentic build testtool",
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			// Arrange
-			stubToolRegistry(t)
-			if tc.built {
-				require.NoError(t, toolRegistry.Set(tools.Tool{Name: "testtool"}))
-			}
+	// Act
+	inv, err := parseInvocation(runToolCmd, []string{"projecttool"})
 
-			// Act
-			err := requireBuiltTool(defines, tc.tool)
-
-			// Assert
-			if tc.wantErr != "" {
-				require.EqualError(t, err, tc.wantErr)
-			} else {
-				require.NoError(t, err)
-			}
-		})
-	}
+	// Assert
+	require.NoError(t, err)
+	assert.Equal(t, "projecttool", inv.toolName)
 }
 
 func Test_parseArgs(t *testing.T) {
@@ -120,21 +97,12 @@ func Test_parseArgs(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			result, err := parseArgs(tc.args)
+			result := parseArgs(tc.args)
 
 			// Assert
-			require.NoError(t, err)
 			assert.Equal(t, tc.want, result)
 		})
 	}
-
-	t.Run("unknown tool returns error", func(t *testing.T) {
-		// Act
-		_, err := parseArgs([]string{"bogus"})
-
-		// Assert
-		assert.ErrorContains(t, err, "bogus")
-	})
 }
 
 func Test_runRequest(t *testing.T) {
