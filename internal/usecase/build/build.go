@@ -2,6 +2,7 @@
 package build
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
@@ -74,7 +75,7 @@ func (s *Service) Resolve(req Request, approver agentichome.SettingsApprover) (P
 	var targets []Target
 	for _, name := range req.Names {
 		target, err := s.resolveTarget(name, namespace, rc)
-		if err != nil && req.All {
+		if req.All && errors.Is(err, agentichome.ErrNoStoredDefinition) {
 			logging.Warnf("skipping %s: %v", name, err)
 			continue
 		}

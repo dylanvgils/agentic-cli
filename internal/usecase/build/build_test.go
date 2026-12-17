@@ -130,6 +130,23 @@ func TestService_Resolve(t *testing.T) {
 		})
 	}
 
+	t.Run("any other error fails a build of all tools", func(t *testing.T) {
+		// Arrange
+		req := Request{
+			Names:         []string{"claude"},
+			All:           true,
+			NamespaceFlag: "Invalid!",
+			Project:       agenticrc.Project{Config: &agenticrc.Config{}},
+		}
+		svc := New(&dockertest.Fake{}, builtinRegistry(), layers.Builtin(), t.TempDir())
+
+		// Act
+		_, err := svc.Resolve(req, &agentichometest.Approver{})
+
+		// Assert
+		require.ErrorContains(t, err, `invalid namespace "Invalid!"`)
+	})
+
 	t.Run("a project tool under a built-in name is refused", func(t *testing.T) {
 		// Arrange
 		req := Request{

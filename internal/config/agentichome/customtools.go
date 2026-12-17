@@ -21,6 +21,9 @@ const CustomToolsDirName = "custom-tools"
 // customToolExt ends every stored tool's file name.
 const customToolExt = ".json"
 
+// ErrNoStoredDefinition is RecordedTool's error.
+var ErrNoStoredDefinition = errors.New("no stored definition")
+
 // CustomToolHash returns the content hash of t.
 func CustomToolHash(t agenticrc.Tool) string {
 	// A Tool is plain data and always marshals
@@ -82,7 +85,7 @@ func RecordedTool(toolHome, name, hash string) (agenticrc.Tool, error) {
 		}
 	}
 	return agenticrc.Tool{}, fmt.Errorf(
-		"no stored definition of %s for this image: run agentic build %s in the project that defines it", name, name)
+		"%w of %s for this image: run agentic build %s in the project that defines it", ErrNoStoredDefinition, name, name)
 }
 
 // RemoveCustomTool deletes the tool stored under hash, if any.
