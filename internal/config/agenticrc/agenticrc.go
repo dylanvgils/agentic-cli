@@ -140,6 +140,17 @@ func (l ToolList) Allows(tool string) bool {
 	return len(l) == 0 || slices.Contains(l, tool)
 }
 
+// Filter returns the names l allows.
+func (l ToolList) Filter(names []string) []string {
+	var allowed []string
+	for _, name := range names {
+		if l.Allows(name) {
+			allowed = append(allowed, name)
+		}
+	}
+	return allowed
+}
+
 // appliesTo reports whether cred goes to tool, which uses presets.
 func (cred Credential) appliesTo(tool string, presets []string) bool {
 	if len(cred.Tools) > 0 {

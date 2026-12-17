@@ -134,12 +134,16 @@ func (s *Service) Apply(plan Plan) error {
 	return nil
 }
 
-// checkTool refuses a named tool whose project definition can't be built.
+// checkTool refuses a named tool that isn't allowed or whose project definition can't be built.
 func (s *Service) checkTool(req Request) error {
 	scope := req.Scope
 	if scope.All {
 		return nil
 	}
+	if err := agentichome.CheckTool(s.home, req.Project, scope.Tool); err != nil {
+		return err
+	}
+
 	rc := req.Project.Config
 	if err := s.tools.CheckRedefined(rc, scope.Tool); err != nil {
 		return err

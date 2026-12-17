@@ -68,6 +68,17 @@ func TestToolList_Allows(t *testing.T) {
 	}
 }
 
+func TestToolList_Filter(t *testing.T) {
+	// Arrange
+	allowed := ToolList{"claude", "codex"}
+
+	// Act
+	result := allowed.Filter([]string{"codex", "copilot", "claude"})
+
+	// Assert
+	assert.Equal(t, []string{"codex", "claude"}, result)
+}
+
 func TestProject_CheckTool(t *testing.T) {
 	for _, tc := range []struct {
 		name    string

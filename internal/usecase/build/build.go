@@ -89,6 +89,9 @@ func (s *Service) Resolve(req Request, approver agentichome.SettingsApprover) (P
 		}
 		targets = append(targets, target)
 	}
+	if len(targets) == 0 {
+		return Plan{}, errors.New("no tool to build")
+	}
 
 	opts := toolimage.BuildOptionsFor(req.Flags, rc, s.layers)
 	return Plan{Targets: targets, Opts: opts}, nil
@@ -132,27 +135,33 @@ func (s *Service) Apply(plan Plan) error {
 	return nil
 }
 
-// resolveNames returns the tools req builds, refusing project definitions that can't be built.
+// resolveNames returns the allowed tools req builds, after checkDefinition on each.
 func (s *Service) resolveNames(req Request) ([]string, error) {
 	names, err := s.allowedNames(req)
 	if err != nil {
 		return nil, err
 	}
 
-	rc := req.Project.Config
 	for _, name := range names {
-		// All builds the built-in tool instead of the project's
-		if _, builtin := s.tools.Builtin(name); builtin && req.All {
-			continue
-		}
-		if err := s.tools.CheckRedefined(rc, name); err != nil {
-			return nil, err
-		}
-		if err := toolimage.CheckBases(s.layers, rc, name); err != nil {
+		if err := s.checkDefinition(req, name); err != nil {
 			return nil, err
 		}
 	}
 	return names, nil
+}
+
+// checkDefinition refuses tool name when req's project defines it in a way that can't be built.
+func (s *Service) checkDefinition(req Request, name string) error {
+	// All builds the built-in tool instead of the project's
+	if _, builtin := s.tools.Builtin(name); builtin && req.All {
+		return nil
+	}
+
+	rc := req.Project.Config
+	if err := s.tools.CheckRedefined(rc, name); err != nil {
+		return err
+	}
+	return toolimage.CheckBases(s.layers, rc, name)
 }
 
 // allowedNames returns req's allowed tools; without All a disallowed one is an error.

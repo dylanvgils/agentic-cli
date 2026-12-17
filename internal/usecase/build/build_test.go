@@ -131,6 +131,25 @@ func TestService_Resolve(t *testing.T) {
 		})
 	}
 
+	t.Run("a build of all tools fails when every tool is skipped", func(t *testing.T) {
+		// Arrange
+		iostreamstest.StubErr(t)
+		registry := builtinRegistry()
+		require.NoError(t, registry.SetFromConfig(projectTool("testtool")))
+		svc := New(&dockertest.Fake{}, registry, layers.Builtin(), t.TempDir())
+		req := Request{
+			Names:   []string{"testtool"},
+			All:     true,
+			Project: agenticrc.Project{Config: &agenticrc.Config{}},
+		}
+
+		// Act
+		_, err := svc.Resolve(req, &agentichometest.Approver{})
+
+		// Assert
+		require.EqualError(t, err, "no tool to build")
+	})
+
 	t.Run("any other error fails a build of all tools", func(t *testing.T) {
 		// Arrange
 		req := Request{

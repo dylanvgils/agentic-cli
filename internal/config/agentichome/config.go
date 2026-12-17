@@ -64,12 +64,8 @@ func AllowedTools(toolHome string, rc *agenticrc.Config, names []string) ([]stri
 		return nil, err
 	}
 
-	var allowed []string
-	for _, name := range names {
-		if cfg.AllowedTools.Allows(name) && rc.Run.AllowedTools.Allows(name) {
-			allowed = append(allowed, name)
-		}
-	}
+	onMachine := cfg.AllowedTools.Filter(names)
+	allowed := rc.Run.AllowedTools.Filter(onMachine)
 	if len(allowed) == 0 {
 		return nil, errors.New("allowed_tools allows no tool to build")
 	}
