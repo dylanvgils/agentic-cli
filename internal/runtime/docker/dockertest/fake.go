@@ -25,7 +25,7 @@ type Fake struct {
 	CurrentContextFn        func() (string, error)
 	CheckDaemonFn           func() error
 	BuildToolFn             func(tools.Tool, string, toolimage.BuildOptions) error
-	RestampImageFn          func(string, docker.ImageInfo)
+	RestampImageFn          func(string, docker.ImageInfo) error
 	BuildProxyImageFn       func(string, string, string, sidecars.BuildOptions) error
 	BuildDindImageFn        func(string, sidecars.BuildOptions) error
 	BuildAquaImageFn        func(sidecars.BuildOptions) error
@@ -96,11 +96,11 @@ func (f *Fake) BuildTool(t tools.Tool, image string, opts toolimage.BuildOptions
 	return f.BuildToolFn(t, image, opts)
 }
 
-func (f *Fake) RestampImage(image string, info docker.ImageInfo) {
+func (f *Fake) RestampImage(image string, info docker.ImageInfo) error {
 	if f.RestampImageFn == nil {
-		return
+		return nil
 	}
-	f.RestampImageFn(image, info)
+	return f.RestampImageFn(image, info)
 }
 
 func (f *Fake) BuildProxyImage(image, version, sourceDir string, opts sidecars.BuildOptions) error {

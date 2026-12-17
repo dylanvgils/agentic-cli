@@ -413,13 +413,12 @@ func Test_Service_approvedTool(t *testing.T) {
 	recordedHash := agentichome.CustomToolHash(recorded)
 
 	for _, tc := range []struct {
-		name     string
-		tool     string
-		rc       agenticrc.Config
-		hash     string
-		want     tools.Tool
-		wantErr  string
-		wantWarn string
+		name    string
+		tool    string
+		rc      agenticrc.Config
+		hash    string
+		want    tools.Tool
+		wantErr string
 	}{
 		{
 			name: "a built-in tool runs as agentic defines it",
@@ -432,14 +431,6 @@ func Test_Service_approvedTool(t *testing.T) {
 			rc:   agenticrc.Config{Tools: []agenticrc.Tool{defined}},
 			hash: definedHash,
 			want: tools.FromConfig(defined),
-		},
-		{
-			name:     "a project tool whose image has another definition warns",
-			tool:     "testtool",
-			rc:       agenticrc.Config{Tools: []agenticrc.Tool{defined}},
-			hash:     recordedHash,
-			want:     tools.FromConfig(defined),
-			wantWarn: "agentic: warning: testtool changed since it was built: run agentic build testtool\n",
 		},
 		{
 			name: "any other tool runs as its image records it",
@@ -478,7 +469,7 @@ func Test_Service_approvedTool(t *testing.T) {
 			}
 			require.NoError(t, err)
 			assert.Equal(t, tc.want, tool)
-			assert.Equal(t, tc.wantWarn, logs.String())
+			assert.Empty(t, logs.String())
 		})
 	}
 
@@ -500,6 +491,64 @@ func Test_Service_approvedTool(t *testing.T) {
 		want := "agentic: warning: project tools skipped: tool \"copilot\" is built in and can't be redefined\n"
 		assert.Equal(t, want, logs.String())
 	})
+}
+
+func Test_Service_approvedRun_changedDefinition(t *testing.T) {
+	defined := projectTool()
+	project := tools.FromConfig(defined)
+
+	for _, tc := range []struct {
+		name     string
+		tool     tools.Tool
+		hash     string
+		wantWarn string
+	}{
+		{
+			name: "a built-in tool on its own image doesn't warn",
+			tool: toolConfig("claude"),
+		},
+		{
+			name:     "a built-in tool on a custom tool's image warns",
+			tool:     toolConfig("claude"),
+			hash:     "test-hash",
+			wantWarn: "agentic: warning: claude changed since it was built: run agentic build claude\n",
+		},
+		{
+			name: "a project tool on an image of its definition doesn't warn",
+			tool: project,
+			hash: project.DefinitionHash,
+		},
+		{
+			name:     "a project tool whose image has another definition warns",
+			tool:     project,
+			hash:     "test-hash",
+			wantWarn: "agentic: warning: testtool changed since it was built: run agentic build testtool\n",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			logs := iostreamstest.StubErr(t)
+			info := &docker.ImageInfo{DefinitionHash: tc.hash}
+			svc := newTestService(&dockertest.Fake{InspectImageFn: dockertest.InspectReturns(info, nil)}, nil)
+			req := newResolveRequest(t)
+			req.Target = Target{
+				ToolName:  tc.tool.Name,
+				ImageName: "agentic-" + tc.tool.Name,
+			}
+			req.Tool = tc.tool
+			approved := approvedProject(t, req.Project)
+			choice := chooseRuntime(req.Flags, approved.Config())
+			r, err := svc.runner(choice.name, choice.backend)
+			require.NoError(t, err)
+
+			// Act
+			_, err = svc.approvedRun(req, approved, choice, r)
+
+			// Assert
+			require.NoError(t, err)
+			assert.Equal(t, tc.wantWarn, logs.String())
+		})
+	}
 }
 
 func Test_Service_offerToolUpdate(t *testing.T) {

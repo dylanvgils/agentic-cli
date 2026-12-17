@@ -51,6 +51,21 @@ func Test_removeTempDir(t *testing.T) {
 	assert.NoDirExists(t, tmpDir)
 }
 
+func TestClient_BuildTool_labelError(t *testing.T) {
+	// Arrange
+	client := newTestClient()
+	stubRunInteractive(t, client)
+	stubDockerRunFixed(t, client, "1.0.0", nil)
+	stubDockerRunWithStdinCapture(t, client, errors.New("disk full"))
+	tool := tools.Tool{Name: "testtool"}
+
+	// Act
+	err := client.BuildTool(tool, "agentic-testtool", toolimage.BuildOptions{})
+
+	// Assert
+	require.EqualError(t, err, "label agentic-testtool: disk full")
+}
+
 func TestClient_BuildTool(t *testing.T) {
 	// Arrange
 	client := newTestClient()
