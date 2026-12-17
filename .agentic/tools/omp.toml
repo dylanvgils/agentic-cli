@@ -15,7 +15,7 @@ apt_packages = ["openssl"] # the installer checks the release signature
 home_dirs = [".omp"]
 
 [build.env]
-PI_CONFIG_FILES = "/etc/omp/agentic.yml" # no update check: the image is rebuilt to update
+PI_CONFIG_FILES = "/etc/omp/agentic.yml" # turns off the update check
 
 [run]
 allowed_hosts = ["catalog.stencil.so"] # model catalog
