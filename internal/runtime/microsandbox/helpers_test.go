@@ -9,7 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/require"
 )
@@ -47,18 +46,7 @@ func (f *fakeRunner) RunInteractive(env []string, args ...string) error {
 
 // newTestClient returns a Client backed by f.
 func newTestClient(f *fakeRunner) *Client {
-	return &Client{
-		runner: f,
-		tools:  testTools(),
-	}
-}
-
-// testTools returns a registry of tools with only names.
-func testTools() *tools.Registry {
-	return tools.NewRegistry(
-		tools.Tool{Name: "claude"},
-		tools.Tool{Name: "copilot"},
-	)
+	return &Client{runner: f}
 }
 
 // stubMsb writes a shell script named "msb" to a temp dir and prepends it to PATH.

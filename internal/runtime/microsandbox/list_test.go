@@ -12,7 +12,7 @@ func TestClient_ListRunning(t *testing.T) {
 	t.Run("lists running agentic VMs, trimming the image to its tool repo and splitting it into namespace and tool", func(t *testing.T) {
 		// Arrange
 		out := `[
-			{"name": "vm-1", "image": "myproject-claude:sha256-ab12", "status": "running"},
+			{"name": "vm-1", "image": "my-project-testtool:sha256-ab12", "status": "running"},
 			{"name": "vm-2", "image": "agentic-copilot-dockerd:sha256-cd34", "status": "running"}
 		]`
 		c, args := stubRun(out, nil)
@@ -26,9 +26,9 @@ func TestClient_ListRunning(t *testing.T) {
 		assert.Equal(t, []*Sandbox{
 			{
 				Name:      "vm-1",
-				Image:     "myproject-claude",
-				Namespace: "myproject",
-				Tool:      "claude",
+				Image:     "my-project-testtool",
+				Namespace: "my-project",
+				Tool:      "testtool",
 				Status:    "running",
 			},
 			{
