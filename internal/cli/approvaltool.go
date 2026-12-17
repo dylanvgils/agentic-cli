@@ -21,8 +21,8 @@ const (
 	hostFilesGroup   = "host files:"
 )
 
-// otherCredentials is the prompt's line for the credentials every tool gets.
-const otherCredentials = "also gets github and credentials without a preset, unless limited by tools"
+// otherCredentials is the prompt's line for what Credential.appliesTo gives a tool besides its presets.
+const otherCredentials = "also gets credentials whose tools names it, and without tools: github and those without a preset"
 
 // toolSection is the prompt's lines for one key, or for the scalars when label is empty.
 type toolSection struct {

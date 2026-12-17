@@ -31,7 +31,7 @@ func Test_describeTool(t *testing.T) {
 				"    sha256 " + testChecksum,
 				"    version example --version",
 				"  credentials:",
-				"    also gets github and credentials without a preset, unless limited by tools",
+				"    also gets credentials whose tools names it, and without tools: github and those without a preset",
 			},
 		},
 		{
@@ -63,7 +63,7 @@ func Test_describeTool(t *testing.T) {
 				"    api.example.test",
 				"  credentials:",
 				"    openrouter",
-				"    also gets github and credentials without a preset, unless limited by tools",
+				"    also gets credentials whose tools names it, and without tools: github and those without a preset",
 				"  host files:",
 				"    data -> $CONTAINER_HOME/.example",
 				"    instructions:",
@@ -131,7 +131,7 @@ func Test_diffTools(t *testing.T) {
 				{lineAdded, "      sha256 " + testChecksum},
 				{lineAdded, "      version example --version"},
 				{lineAdded, "    credentials:"},
-				{lineAdded, "      also gets github and credentials without a preset, unless limited by tools"},
+				{lineAdded, "      also gets credentials whose tools names it, and without tools: github and those without a preset"},
 			},
 		},
 		{
