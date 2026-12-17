@@ -341,6 +341,25 @@ func TestPreviewInstructions(t *testing.T) {
 		assert.Contains(t, content, "my own global notes")
 	})
 
+	t.Run("previews the project's definition of a tool", func(t *testing.T) {
+		// Arrange
+		defined := projectTool()
+		defined.Run.Instructions = "$CONTAINER_HOME/.testtool/AGENTS.md"
+		defined.Run.State = []agenticrc.ToolState{{Name: "data", Path: "$CONTAINER_HOME/.testtool"}}
+		req := newResolveRequest(t)
+		req.Target = Target{ToolName: "testtool", ImageName: "agentic-testtool"}
+		req.Project.Config.Tools = []agenticrc.Tool{defined}
+		svc := newTestService(&dockertest.Fake{}, nil)
+		require.NoError(t, svc.tools.SetFromConfig(defined))
+
+		// Act
+		content, err := svc.PreviewInstructions(req)
+
+		// Assert
+		require.NoError(t, err)
+		assert.Contains(t, content, "## Filesystem")
+	})
+
 	t.Run("disabled via config returns empty string", func(t *testing.T) {
 		// Arrange
 		req := newResolveRequest(t)

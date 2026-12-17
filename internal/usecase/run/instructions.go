@@ -66,24 +66,23 @@ func (s *Service) buildInstructions(c runConfig) string {
 
 // PreviewInstructions returns the effective content a run of req would write, without prompting or touching any files.
 func (s *Service) PreviewInstructions(req Request) (string, error) {
-	image, err := s.docker.InspectImage(req.Target.ImageName)
+	// Only previews, so the unapproved config is fine
+	rc := req.Project.Config
+	tool, err := s.runTool(req, rc)
 	if err != nil {
 		return "", err
 	}
-	if req.Tool, err = docker.RecordedTool(req.Target.ToolName, image, s.tools, req.Flags.ToolHome); err != nil {
-		return "", err
-	}
+	req.Tool = tool
 	if !req.Tool.Runtime.HasInstructions() {
 		return "", fmt.Errorf("%s has no global instructions file", req.Target.ToolName)
 	}
 
-	// Only previews, so the unapproved config is fine
-	choice := chooseRuntime(req.Flags, req.Project.Config)
+	choice := chooseRuntime(req.Flags, rc)
 	r, err := s.runner(choice.name, choice.backend)
 	if err != nil {
 		return "", err
 	}
-	c, err := s.resolveRun(req, req.Project.Config, choice, r)
+	c, err := s.resolveRun(req, rc, choice, r)
 	if err != nil {
 		return "", err
 	}

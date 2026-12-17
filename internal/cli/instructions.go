@@ -63,6 +63,7 @@ func instructionsRequest(cmd *cobra.Command, toolName string) (run.Request, stri
 	if err != nil {
 		return run.Request{}, "", err
 	}
+	flags.Namespace = namespace
 
 	return run.Request{
 		Target:  run.Target{ToolName: toolName, ImageName: imageName},

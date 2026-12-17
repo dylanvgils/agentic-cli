@@ -47,6 +47,7 @@ func Test_instructionsRequest(t *testing.T) {
 		// Arrange
 		t.Chdir(t.TempDir())
 		stubFlag(t, instructionsCmd, "runtime", "microsandbox")
+		stubFlag(t, instructionsCmd, "namespace", "example")
 
 		// Act
 		req, namespace, err := instructionsRequest(instructionsCmd, "claude")
@@ -54,7 +55,9 @@ func Test_instructionsRequest(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		assert.Equal(t, "claude", req.Target.ToolName)
-		assert.Equal(t, namespace+"-claude", req.Target.ImageName)
+		assert.Equal(t, "example", namespace)
+		assert.Equal(t, "example", req.Flags.Namespace)
+		assert.Equal(t, "example-claude", req.Target.ImageName)
 		assert.Equal(t, sandbox.RuntimeMicrosandbox, req.Flags.Runtime)
 	})
 
