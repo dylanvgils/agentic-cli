@@ -27,6 +27,9 @@ const (
 
 	// netPublic is msb's public-internet-only profile.
 	netPublic = "public"
+
+	// statVirtOff makes modes and symlinks real on the host.
+	statVirtOff = "stat-virt=off"
 )
 
 // hostRe matches a hostname of two or more labels, so msb can't read an entry as a group (public), CIDR, IP or port.
@@ -390,25 +393,28 @@ func credentialEnv(rs sandbox.RunSpec) []string {
 
 // mountArg maps a bind mount to --mount-file or --mount-dir, keeping only the ro option.
 func mountArg(m sandbox.Mount) string {
-	target := m.Source + ":" + m.Target
-	if m.ReadOnly {
-		target += ":ro"
-	}
-
 	flag := "mount-dir"
 	if info, err := os.Stat(m.Source); err == nil && !info.IsDir() {
 		flag = "mount-file"
 	}
-	return arg(flag, target)
+
+	value := mountValue(m, m.Source, statVirtOff)
+	return arg(flag, value)
 }
 
 // namedVolumeArg maps a named volume to --mount-named on its prefixed msb volume, owned by the host user like the image user, keeping only the ro option.
 func namedVolumeArg(m sandbox.Mount) string {
-	options := ownerOptions()
+	owner := ownerOptions()
+	value := mountValue(m, volumePrefix+m.Source, owner)
+	return arg("mount-named", value)
+}
+
+// mountValue returns msb's SOURCE:TARGET:OPTIONS for m.
+func mountValue(m sandbox.Mount, source, options string) string {
 	if m.ReadOnly {
 		options = "ro," + options
 	}
-	return arg("mount-named", volumePrefix+m.Source+":"+m.Target+":"+options)
+	return source + ":" + m.Target + ":" + options
 }
 
 // ownerOptions returns msb's mount owner options for the host uid/gid, which the image user is created with.

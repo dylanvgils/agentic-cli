@@ -302,7 +302,7 @@ func Test_buildRunArgs(t *testing.T) {
 			"--quiet",
 			"--label=project=agentic-cli",
 			"--cpus=2",
-			"--mount-dir=/example.test/data:/data",
+			"--mount-dir=/example.test/data:/data:stat-virt=off",
 			"--net-default-egress=deny",
 			"--port=127.0.0.1:8080:80",
 			"--runtime-conf=/example.test/env.yaml",
@@ -368,7 +368,7 @@ func Test_buildVolumeArgs(t *testing.T) {
 
 	// Assert
 	assert.Equal(t, []string{
-		"--mount-dir=" + dir + ":/workspace",
+		"--mount-dir=" + dir + ":/workspace:stat-virt=off",
 		"--mount-named=agentic-cache-vol:/cache:" + ownerOptions(),
 	}, args)
 }
@@ -693,17 +693,17 @@ func Test_mountArg(t *testing.T) {
 		{
 			name:  "mounts a directory with --mount-dir",
 			mount: sandbox.Mount{Source: dir, Target: "/workspace"},
-			want:  "--mount-dir=" + dir + ":/workspace",
+			want:  "--mount-dir=" + dir + ":/workspace:stat-virt=off",
 		},
 		{
 			name:  "mounts a file with --mount-file",
 			mount: sandbox.Mount{Source: file, Target: "/home/claude/.claude.json"},
-			want:  "--mount-file=" + file + ":/home/claude/.claude.json",
+			want:  "--mount-file=" + file + ":/home/claude/.claude.json:stat-virt=off",
 		},
 		{
 			name:  "adds ro and drops other options",
 			mount: sandbox.Mount{Source: dir, Target: "/workspace", ReadOnly: true, Options: []string{"z"}},
-			want:  "--mount-dir=" + dir + ":/workspace:ro",
+			want:  "--mount-dir=" + dir + ":/workspace:ro,stat-virt=off",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

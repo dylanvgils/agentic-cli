@@ -20,6 +20,12 @@ func writableScript(label, path string) string {
 	return "touch " + path + " 2>/dev/null && rm " + path + " && echo " + label + "=rw || echo " + label + "=ro"
 }
 
+// hostFilesScript creates files and a symlink in dir and checks the host file's owner.
+func hostFilesScript(dir string) string {
+	return "set -e; umask 022; cd " + dir + "; touch plain executable; chmod 755 executable; ln -s plain link; " +
+		`[ "$(stat -c %u host)" = "$(id -u)" ] && echo owner=same || echo owner=other`
+}
+
 // reachableScript prints <label>=ok when a request to url succeeds, <label>=blocked otherwise.
 func reachableScript(label, url string) string {
 	return "curl --fail --silent --show-error --max-time 20 --output /dev/null " + url + " && echo " + label + "=ok || echo " + label + "=blocked"
