@@ -1,6 +1,7 @@
 package agenticrc
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -71,5 +72,20 @@ func loadToolFile(root *os.Root, name string) (Tool, error) {
 	}
 
 	tool.Name = name
+	if tool, err = dropEmpty(tool); err != nil {
+		return Tool{}, err
+	}
 	return tool, tool.Validate()
+}
+
+// dropEmpty returns t with empty lists and maps nil, so they hash like missing keys.
+func dropEmpty(t Tool) (Tool, error) {
+	data, err := json.Marshal(t)
+	if err != nil {
+		return Tool{}, err
+	}
+
+	var dropped Tool
+	err = json.Unmarshal(data, &dropped)
+	return dropped, err
 }

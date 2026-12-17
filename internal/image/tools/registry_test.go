@@ -104,6 +104,35 @@ func TestRegistry_Get_returnsCopy(t *testing.T) {
 	assert.Equal(t, []string{"example-volume:/data"}, second.Runtime.Mounts)
 }
 
+func TestRegistry_Builtin(t *testing.T) {
+	registry := testRegistry()
+	require.NoError(t, registry.Set(Tool{Name: "testtool"}))
+
+	for _, tc := range []struct {
+		name   string
+		tool   string
+		want   Tool
+		wantOK bool
+	}{
+		{
+			name:   "returns a built-in tool",
+			tool:   "claude",
+			want:   Tool{Name: "claude"},
+			wantOK: true,
+		},
+		{name: "leaves out a custom tool", tool: "testtool"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			got, ok := registry.Builtin(tc.tool)
+
+			// Assert
+			assert.Equal(t, tc.wantOK, ok)
+			assert.Equal(t, tc.want, got)
+		})
+	}
+}
+
 func TestRegistry_Check(t *testing.T) {
 	registry := testRegistry()
 
@@ -120,7 +149,7 @@ func TestRegistry_Check(t *testing.T) {
 		err := registry.Check("bogus")
 
 		// Assert
-		require.EqualError(t, err, "unknown tool \"bogus\", available: "+strings.Join(registry.Names(), ", "))
+		require.EqualError(t, err, "unknown tool \"bogus\", available: "+strings.Join(registry.Names(), ", ")+"; build a project's own tool in that project first")
 	})
 }
 
@@ -175,7 +204,7 @@ func TestRegistry_ImageName(t *testing.T) {
 		_, err := registry.ImageName("agentic", "bogus")
 
 		// Assert
-		require.EqualError(t, err, "unknown tool \"bogus\", available: claude, copilot, opencode")
+		require.EqualError(t, err, "unknown tool \"bogus\", available: claude, copilot, opencode; build a project's own tool in that project first")
 	})
 }
 

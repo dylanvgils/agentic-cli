@@ -11,10 +11,10 @@ func TestTarget_Args(t *testing.T) {
 	// Arrange
 	target := Target{
 		RunRef: sandbox.RunRef{
-			ID:       testRunID,
-			Runtime:  sandbox.RuntimeDocker,
-			Tool:     "claude",
-			ToolHome: "/example.test/home",
+			ID:               testRunID,
+			Runtime:          sandbox.RuntimeDocker,
+			ToolHome:         "/example.test/home",
+			InstructionsFile: "claude/data/CLAUDE.md",
 		},
 		DockerContext: "example",
 		PID:           4242,
@@ -27,7 +27,7 @@ func TestTarget_Args(t *testing.T) {
 	assert.Equal(t, []string{
 		"--run=" + string(testRunID),
 		"--runtime=docker",
-		"--tool=claude",
+		"--instructions=claude/data/CLAUDE.md",
 		"--home=/example.test/home",
 		"--docker-context=example",
 		"--pid=4242",

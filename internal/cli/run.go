@@ -4,7 +4,6 @@ import (
 	"fmt"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/run"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/sidecar"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/update"
@@ -35,8 +34,7 @@ type parsedArgs struct {
 // invocation is an `agentic run` call resolved against the working dir's config.
 type invocation struct {
 	parsedArgs
-	project    agenticrc.Project
-	toolConfig tools.Tool
+	project agenticrc.Project
 }
 
 // toolUpdates offers a run's due tool update through update.
@@ -143,12 +141,9 @@ func parseInvocation(cmd *cobra.Command, args []string) (invocation, error) {
 		return invocation{}, err
 	}
 
-	// parseArgs checked the tool
-	toolConfig, _ := toolRegistry.Get(parsed.toolName)
 	return invocation{
 		parsedArgs: parsed,
 		project:    project,
-		toolConfig: toolConfig,
 	}, nil
 }
 
@@ -172,7 +167,6 @@ func runRequest(cmd *cobra.Command, inv invocation) (run.Request, error) {
 			SkipEntrypoint: inv.skipEntrypoint,
 			ToolArgs:       inv.toolArgs,
 		},
-		Tool:    inv.toolConfig,
 		Project: inv.project,
 		Flags:   flags,
 	}, nil

@@ -10,6 +10,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/buildinfo"
 	"github.com/dylanvgils/agentic-cli/internal/infra/cleanup"
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
@@ -17,17 +18,12 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
-// BuildTool generates a multi-stage Dockerfile for the named tool, builds it, and stamps labels with the detected tool version.
-func (c *Client) BuildTool(tool, image string, opts toolimage.BuildOptions) error {
+// BuildTool generates a multi-stage Dockerfile for t, builds it, and stamps labels with the detected tool version.
+func (c *Client) BuildTool(t tools.Tool, image string, opts toolimage.BuildOptions) error {
 	if opts.VerifyApt {
 		if err := c.verifyAptPackages(opts.AptPackages, opts.Registry); err != nil {
 			return err
 		}
-	}
-
-	t, ok := c.tools.Get(tool)
-	if !ok {
-		return fmt.Errorf("unknown tool %q", tool)
 	}
 
 	toolOpts := opts.ForTool(t, c.layers)
@@ -36,11 +32,11 @@ func (c *Client) BuildTool(tool, image string, opts toolimage.BuildOptions) erro
 		return err
 	}
 
-	if err := c.buildFromContent(content, image, tool, toolOpts); err != nil {
+	if err := c.buildFromContent(content, image, t.Name, toolOpts); err != nil {
 		return fmt.Errorf("tool image: %w", err)
 	}
 
-	c.stampImageLabels(image, tool, toolOpts)
+	c.stampImageLabels(image, t, opts)
 
 	return nil
 }

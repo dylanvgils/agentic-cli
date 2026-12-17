@@ -23,12 +23,14 @@ type ImageInfo struct {
 	Image              string
 	Namespace          string // image namespace (e.g. "agentic", "myproject")
 	Tool               string // tool name (e.g. "claude", "copilot")
+	DefinitionHash     string // agentic.tool.definition label
 	ID                 string // 12-char short ID
 	FullID             string // full image ID (e.g. "sha256:a1b2...")
 	User               string // the image's USER
 	ContainerHome      string // the image's TOOL_HOME env var, "/root" when unset
 	Version            string // agentic.tool.version label
 	Base               string // agentic.base label
+	RequestedBases     string // agentic.base.requested label (comma-separated)
 	VersionArgs        string // agentic.version-args label (layer name@version pairs used to build, e.g. "node@24,java@17")
 	VersionPins        string // agentic.version-pins label (pinned versions, e.g. "java@17")
 	Apt                string // agentic.apt label (comma-separated apt packages)
@@ -48,6 +50,11 @@ type ImageInfo struct {
 func (i ImageInfo) BuiltBefore(cutoff time.Time) bool {
 	built, ok := parseLabelTime(i.Built)
 	return !ok || built.Before(cutoff)
+}
+
+// IsToolImage reports whether the image holds a tool; a dockerd image only inherits the labels.
+func (i ImageInfo) IsToolImage() bool {
+	return i.Namespace != "" && i.Tool != "" && i.DockerdParent == ""
 }
 
 // HasLayer reports whether the agentic.base label lists the extra layer name.
@@ -75,12 +82,14 @@ func (c *Client) InspectImage(name string) (*ImageInfo, error) {
 		Image:              name,
 		Namespace:          namespace,
 		Tool:               tool,
+		DefinitionHash:     labels[labelToolDefinition],
 		ID:                 shortID,
 		FullID:             result.ID,
 		User:               result.Config.User,
 		ContainerHome:      home,
 		Version:            labels[labelToolVersion],
 		Base:               labels[labelBase],
+		RequestedBases:     requestedBases(labels),
 		VersionArgs:        labels[labelVersionArgs],
 		VersionPins:        labels[labelVersionPins],
 		Apt:                labels[labelApt],

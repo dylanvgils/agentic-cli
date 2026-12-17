@@ -3,6 +3,7 @@ package tools
 import (
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
@@ -48,7 +49,8 @@ func TestFromConfig(t *testing.T) {
 
 		// Assert
 		want := Tool{
-			Name: "testtool",
+			Name:           "testtool",
+			DefinitionHash: agentichome.CustomToolHash(cfg),
 			Build: Build{
 				Install: Install{
 					URL:      "https://example.test/install.sh",

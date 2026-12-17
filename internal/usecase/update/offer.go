@@ -48,7 +48,9 @@ func (s *Service) fetchIfDue(tool, image string) (installed, latest string, ok b
 		return "", "", false
 	}
 
-	latestVersion, newer, fetchOK := s.latestToolVersion(tool, info.Version)
+	// Only a built-in tool has a version source
+	builtin, _ := s.tools.Builtin(tool)
+	latestVersion, newer, fetchOK := s.latestToolVersion(builtin.Build.LatestVersion, info.Version)
 	if !fetchOK {
 		return "", "", false
 	}
@@ -67,11 +69,21 @@ func (s *Service) applyRecovered(tool, image string, project agenticrc.Project, 
 		return err
 	}
 
-	opts := toolimage.BuildOptions{CustomInstalls: approved.Config().Build.CustomInstalls}
-	if info, err := s.docker.InspectImage(image); err == nil && info != nil {
-		opts = recoverOpts(s.home, info, opts)
+	rc := approved.Config()
+	info, err := s.docker.InspectImage(image)
+	if err != nil {
+		info = nil
 	}
-	return s.apply(tool, image, opts)
+	target, err := s.target(tool, image, info, rc)
+	if err != nil {
+		return err
+	}
+
+	target.Opts = toolimage.BuildOptions{CustomInstalls: rc.Build.CustomInstalls}
+	if info != nil {
+		target.Opts = recoverOpts(s.home, info, target.Opts)
+	}
+	return s.apply(target)
 }
 
 // shouldCheck reports whether tool is due for a check: never checked, or the interval has elapsed.

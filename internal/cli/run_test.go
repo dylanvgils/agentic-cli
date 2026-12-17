@@ -181,8 +181,8 @@ func Test_toolUpdates_Offer(t *testing.T) {
 		InspectImageFn: func(name string) (*docker.ImageInfo, error) {
 			return &docker.ImageInfo{Image: name, Version: "1.0.0"}, nil
 		},
-		BuildToolFn: func(tool, image string, _ toolimage.BuildOptions) error {
-			built = []string{tool, image}
+		BuildToolFn: func(tool tools.Tool, image string, _ toolimage.BuildOptions) error {
+			built = []string{tool.Name, image}
 			return nil
 		},
 	})

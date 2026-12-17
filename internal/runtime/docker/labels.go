@@ -10,6 +10,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/image/buildsteps"
 	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/buildinfo"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
@@ -44,7 +45,16 @@ func RecoverVersionArgs(versionArgsLabel string) map[string]string {
 	return versions
 }
 
-// RecoverList parses a comma-separated label value (agentic.apt, agentic.aqua) into a slice of package names.
+// requestedBases returns the requested bases label, or every base of an image built before that label.
+func requestedBases(labels map[string]string) string {
+	if requested, ok := labels[labelRequestedBases]; ok {
+		return requested
+	}
+	extras := recoverExtras(labels[labelBase])
+	return strings.Join(extras, ",")
+}
+
+// RecoverList parses a comma-separated label value.
 func RecoverList(listLabel string) []string {
 	var pkgs []string
 	for pkg := range strings.SplitSeq(listLabel, ",") {
@@ -55,10 +65,10 @@ func RecoverList(listLabel string) []string {
 	return pkgs
 }
 
-// RecoveredBaseOverride returns opts.BaseOverride, recovering it from info's agentic.base label unless opts.BaseExact or an override is already set.
+// RecoveredBaseOverride returns the bases set in opts, else info's requested ones.
 func RecoveredBaseOverride(info *ImageInfo, opts toolimage.BuildOptions) []string {
-	if !opts.BaseExact && len(opts.BaseOverride) == 0 && info.Base != "" {
-		return recoverExtras(info.Base)
+	if !opts.BaseExact && len(opts.BaseOverride) == 0 {
+		return RecoverList(info.RequestedBases)
 	}
 	return opts.BaseOverride
 }
@@ -70,6 +80,23 @@ func RecoveredAptPackages(info *ImageInfo, opts toolimage.BuildOptions) (merged,
 	}
 	recovered = RecoverList(info.Apt)
 	return toolimage.MergePackages(recovered, opts.AptPackages), recovered
+}
+
+// RecordedTool returns the built-in tool name, else the one info records.
+func RecordedTool(name string, info *ImageInfo, registry *tools.Registry, toolHome string) (tools.Tool, error) {
+	if t, ok := registry.Builtin(name); ok {
+		return t, nil
+	}
+
+	hash := ""
+	if info != nil {
+		hash = info.DefinitionHash
+	}
+	definition, err := agentichome.RecordedTool(toolHome, name, hash)
+	if err != nil {
+		return tools.Tool{}, err
+	}
+	return tools.FromConfig(definition), nil
 }
 
 // PullIsFresh reports whether pulledLabel shows a pull within interval; empty or unparseable is treated as not fresh.
@@ -156,8 +183,10 @@ func imageLabelPairs(info ImageInfo) []struct{ key, value string } {
 	return []struct{ key, value string }{
 		{labelNamespace, info.Namespace},
 		{labelTool, info.Tool},
+		{labelToolDefinition, info.DefinitionHash},
 		{labelToolVersion, info.Version},
 		{labelBase, info.Base},
+		{labelRequestedBases, info.RequestedBases},
 		{labelVersionArgs, info.VersionArgs},
 		{labelVersionPins, info.VersionPins},
 		{labelApt, info.Apt},
@@ -178,12 +207,13 @@ func (c *Client) RestampImage(image string, info ImageInfo) {
 	c.stampLabels(image, info)
 }
 
-// stampLabels relabels image with sandbox.LabelProject plus every non-empty label in info.
+// stampLabels relabels image with sandbox.LabelProject plus info's non-empty labels and requested bases.
 func (c *Client) stampLabels(image string, info ImageInfo) {
 	args := []string{"build", label(sandbox.LabelProject, sandbox.LabelProjectVal)}
 
 	for _, p := range imageLabelPairs(info) {
-		if p.value != "" {
+		// Stamped even when empty, see requestedBases
+		if p.value != "" || p.key == labelRequestedBases {
 			args = append(args, label(p.key, p.value))
 		}
 	}
@@ -192,9 +222,10 @@ func (c *Client) stampLabels(image string, info ImageInfo) {
 	_, _ = c.runWithStdin(strings.NewReader("FROM "+image+"\n"), args...)
 }
 
-// stampImageLabels detects base and tool versions from the built image and stamps them via stampLabels.
-func (c *Client) stampImageLabels(image, tool string, opts toolimage.BuildOptions) {
-	buildLayers := layers.BuildLayers(opts.BaseOverride)
+// stampImageLabels stamps the built image's versions; opts exclude the tool's own bases.
+func (c *Client) stampImageLabels(image string, t tools.Tool, opts toolimage.BuildOptions) {
+	toolOpts := opts.ForTool(t, c.layers)
+	buildLayers := layers.BuildLayers(toolOpts.BaseOverride)
 
 	customInstallNames := make([]string, len(opts.CustomInstalls))
 	for i, install := range opts.CustomInstalls {
@@ -202,9 +233,11 @@ func (c *Client) stampImageLabels(image, tool string, opts toolimage.BuildOption
 	}
 
 	info := ImageInfo{
-		Namespace:          strings.TrimSuffix(image, "-"+tool),
-		Tool:               tool,
-		Base:               c.collectBaseLabel(image, opts.BaseOverride),
+		Namespace:          strings.TrimSuffix(image, "-"+t.Name),
+		Tool:               t.Name,
+		DefinitionHash:     t.DefinitionHash,
+		Base:               c.collectBaseLabel(image, toolOpts.BaseOverride),
+		RequestedBases:     strings.Join(opts.BaseOverride, ","),
 		VersionArgs:        VersionArgsLabel(c.layers, buildLayers, opts.Versions),
 		VersionPins:        buildVersionPinsLabel(opts.Versions),
 		Apt:                strings.Join(opts.AptPackages, ","),
@@ -215,7 +248,7 @@ func (c *Client) stampImageLabels(image, tool string, opts toolimage.BuildOption
 		CLIVersion:         buildinfo.Version,
 		CacheBust:          opts.CacheBust,
 	}
-	info.Version = c.runVersionScript(image, buildsteps.VersionScript(tool))
+	info.Version = c.runVersionScript(image, buildsteps.VersionScript(t.Name))
 
 	c.stampLabels(image, info)
 }

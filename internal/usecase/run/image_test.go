@@ -13,17 +13,18 @@ import (
 func Test_requireImage(t *testing.T) {
 	missing := func(string) (*docker.ImageInfo, error) { return nil, nil }
 
-	t.Run("image exists returns nil", func(t *testing.T) {
+	t.Run("image exists returns its info", func(t *testing.T) {
 		// Arrange
 		svc := newTestService(&dockertest.Fake{InspectImageFn: func(string) (*docker.ImageInfo, error) {
 			return &docker.ImageInfo{Image: "agentic-claude"}, nil
 		}}, nil)
 
 		// Act
-		err := svc.requireImage("agentic-claude", "claude")
+		info, err := svc.requireImage("agentic-claude", "claude")
 
 		// Assert
 		require.NoError(t, err)
+		assert.Equal(t, "agentic-claude", info.Image)
 	})
 
 	t.Run("inspect error propagates", func(t *testing.T) {
@@ -33,7 +34,7 @@ func Test_requireImage(t *testing.T) {
 		}}, nil)
 
 		// Act
-		err := svc.requireImage("agentic-claude", "claude")
+		_, err := svc.requireImage("agentic-claude", "claude")
 
 		// Assert
 		require.Error(t, err)
@@ -75,7 +76,7 @@ func Test_requireImage(t *testing.T) {
 			}, nil)
 
 			// Act
-			err := svc.requireImage("agentic-claude", "claude")
+			_, err := svc.requireImage("agentic-claude", "claude")
 
 			// Assert
 			require.EqualError(t, err, tc.wantErr)

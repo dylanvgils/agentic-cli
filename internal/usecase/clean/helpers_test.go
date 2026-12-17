@@ -1,6 +1,9 @@
 package clean
 
 import (
+	"strings"
+
+	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools/builtin"
 )
@@ -45,4 +48,16 @@ type failingRuns struct {
 
 func (f failingRuns) RunningTools() (map[string]bool, error) {
 	return nil, f.err
+}
+
+// customTool returns a valid tool definition named name, installed from url.
+func customTool(name, url string) agenticrc.Tool {
+	return agenticrc.Tool{
+		Name: name,
+		Install: agenticrc.ToolInstall{
+			URL:            url,
+			Checksum:       strings.Repeat("a", 64),
+			VersionCommand: name + " --version",
+		},
+	}
 }

@@ -78,6 +78,9 @@ const (
 	// (see collectBaseLabel) - what `agentic inspect` shows as "what is this image?".
 	labelBase = "agentic.base"
 
+	// labelRequestedBases records the bases asked for by flag or config.
+	labelRequestedBases = "agentic.base.requested"
+
 	// labelVersionArgs records each layer's resolved version; update rebuilds when it changes.
 	labelVersionArgs = "agentic.version-args"
 
@@ -100,6 +103,9 @@ const (
 
 	// labelToolVersion records the detected tool version, read via its version script (see runVersionScript).
 	labelToolVersion = "agentic.tool.version"
+
+	// labelToolDefinition records a custom tool's DefinitionHash.
+	labelToolDefinition = "agentic.tool.definition"
 
 	// labelProxyTrust marks a tool image whose entrypoint trusts the proxy CA, set by its Dockerfile.
 	labelProxyTrust = toolimage.ProxyTrustLabel

@@ -275,8 +275,12 @@ func Test_saveSnapshot(t *testing.T) {
 	t.Run("saves the run's snapshot to its tool's file and removes it", func(t *testing.T) {
 		// Arrange
 		stubRunTempDir(t)
-		run := sandbox.RunRef{ID: testRunID, Tool: "claude", ToolHome: t.TempDir()}
 		claude := toolConfig("claude")
+		run := sandbox.RunRef{
+			ID:               testRunID,
+			ToolHome:         t.TempDir(),
+			InstructionsFile: claude.Runtime.InstructionsFile,
+		}
 		require.NoError(t, setupToolState(claude, run.ToolHome))
 		c := newTestRunConfig(t)
 		c.Homes.Tool = run.ToolHome
@@ -300,21 +304,15 @@ func Test_saveSnapshot(t *testing.T) {
 
 	for _, tc := range []struct {
 		name string
-		tool string
+		file string
 	}{
-		{
-			name: "without a snapshot there is nothing to save",
-			tool: "claude",
-		},
-		{
-			name: "an unknown tool has nothing to save",
-			tool: "example",
-		},
+		{name: "without a snapshot there is nothing to save", file: "claude/data/CLAUDE.md"},
+		{name: "without an instructions file there is nothing to save"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			stubRunTempDir(t)
-			run := sandbox.RunRef{ID: testRunID, Tool: tc.tool, ToolHome: t.TempDir()}
+			run := sandbox.RunRef{ID: testRunID, ToolHome: t.TempDir(), InstructionsFile: tc.file}
 			svc := newTestService(&dockertest.Fake{}, nil)
 
 			// Act
@@ -324,20 +322,6 @@ func Test_saveSnapshot(t *testing.T) {
 			require.NoError(t, err)
 		})
 	}
-}
-
-func Test_saveSnapshot_noInstructionsFile(t *testing.T) {
-	// Arrange
-	stubRunTempDir(t)
-	run := sandbox.RunRef{ID: testRunID, Tool: "testtool", ToolHome: t.TempDir()}
-	svc := newTestService(&dockertest.Fake{}, nil)
-	svc.tools = tools.NewRegistry(tools.Tool{Name: "testtool"})
-
-	// Act
-	err := svc.saveSnapshot(run)
-
-	// Assert
-	require.NoError(t, err)
 }
 
 func TestPreviewInstructions(t *testing.T) {
@@ -355,6 +339,25 @@ func TestPreviewInstructions(t *testing.T) {
 		require.NoError(t, err)
 		assert.Contains(t, content, "## Precedence")
 		assert.Contains(t, content, "my own global notes")
+	})
+
+	t.Run("previews the project's definition of a tool", func(t *testing.T) {
+		// Arrange
+		defined := projectTool()
+		defined.Run.Instructions = "$CONTAINER_HOME/.testtool/AGENTS.md"
+		defined.Run.State = []agenticrc.ToolState{{Name: "data", Path: "$CONTAINER_HOME/.testtool"}}
+		req := newResolveRequest(t)
+		req.Target = Target{ToolName: "testtool", ImageName: "agentic-testtool"}
+		req.Project.Config.Tools = []agenticrc.Tool{defined}
+		svc := newTestService(&dockertest.Fake{}, nil)
+		require.NoError(t, svc.tools.SetFromConfig(defined))
+
+		// Act
+		content, err := svc.PreviewInstructions(req)
+
+		// Assert
+		require.NoError(t, err)
+		assert.Contains(t, content, "## Filesystem")
 	})
 
 	t.Run("disabled via config returns empty string", func(t *testing.T) {

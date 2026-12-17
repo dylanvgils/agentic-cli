@@ -2,6 +2,7 @@ package docker
 
 import (
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/buildinfo"
 	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -52,12 +54,28 @@ func Test_removeTempDir(t *testing.T) {
 func TestClient_BuildTool(t *testing.T) {
 	// Arrange
 	client := newTestClient()
+	stubRunInteractive(t, client)
+	stubDockerRunFixed(t, client, "1.0.0", nil)
+	var stampArgs []string
+	stubDockerRunWithStdin(t, client, func(_ io.Reader, args ...string) (string, error) {
+		stampArgs = args
+		return "", nil
+	})
+	tool := tools.Tool{
+		Name:           "testtool",
+		DefinitionHash: "test-hash",
+		Build:          tools.Build{Extras: []string{"node"}},
+	}
+	opts := toolimage.BuildOptions{BaseOverride: []string{"java"}}
 
 	// Act
-	err := client.BuildTool("nonexistent", "agentic-nonexistent", toolimage.BuildOptions{})
+	err := client.BuildTool(tool, "agentic-testtool", opts)
 
 	// Assert
-	require.EqualError(t, err, `unknown tool "nonexistent"`, "no docker call runs")
+	require.NoError(t, err, "the registry needn't know the tool")
+	assert.Contains(t, stampArgs, "--label=agentic.tool.definition=test-hash")
+	assert.Contains(t, stampArgs, "--label=agentic.base=java@1.0.0,node@1.0.0")
+	assert.Contains(t, stampArgs, "--label=agentic.base.requested=java")
 }
 
 func TestBuildImage(t *testing.T) {

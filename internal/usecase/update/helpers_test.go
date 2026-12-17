@@ -40,6 +40,7 @@ func storeCustomInstalls(t *testing.T, home string, installs ...agenticrc.Custom
 
 // builds records the BuildTool calls a dockertest.Fake gets.
 type builds struct {
+	tools  []tools.Tool
 	images []string
 	opts   []toolimage.BuildOptions
 }
@@ -53,7 +54,8 @@ func newTestService(t *testing.T, d Docker, u Upstream) *Service {
 // stubBuilds makes d's BuildTool record each build and return err.
 func stubBuilds(d *dockertest.Fake, err error) *builds {
 	b := &builds{}
-	d.BuildToolFn = func(_, image string, opts toolimage.BuildOptions) error {
+	d.BuildToolFn = func(tool tools.Tool, image string, opts toolimage.BuildOptions) error {
+		b.tools = append(b.tools, tool)
 		b.images = append(b.images, image)
 		b.opts = append(b.opts, opts)
 		return err
@@ -79,20 +81,36 @@ func emptyProject() agenticrc.Project {
 	return agenticrc.Project{Config: &agenticrc.Config{}}
 }
 
+// claudeTarget returns the target rebuilding agentic-claude with opts.
+func claudeTarget(opts toolimage.BuildOptions) Target {
+	return Target{
+		Tool:  claudeTool(),
+		Image: "agentic-claude",
+		Opts:  opts,
+	}
+}
+
+// claudeTool returns the built-in claude.
+func claudeTool() tools.Tool {
+	registry := builtinRegistry()
+	t, _ := registry.Builtin("claude")
+	return t
+}
+
 // builtinRegistry returns a registry of the built-in tools.
 func builtinRegistry() *tools.Registry {
 	builtinTools := builtin.Tools()
 	return tools.NewRegistry(builtinTools...)
 }
 
-// projectTool returns a valid project tool definition named name.
-func projectTool(name string) agenticrc.Tool {
+// projectTool returns a valid project tool definition named testtool.
+func projectTool() agenticrc.Tool {
 	return agenticrc.Tool{
-		Name: name,
+		Name: "testtool",
 		Install: agenticrc.ToolInstall{
 			URL:            "https://example.test/install.sh",
 			Checksum:       strings.Repeat("a", 64),
-			VersionCommand: name + " --version",
+			VersionCommand: "testtool --version",
 		},
 	}
 }

@@ -13,6 +13,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore"
 	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore/secretstoretest"
@@ -204,7 +205,7 @@ func stubBuildTool(t *testing.T, info *docker.ImageInfo) *toolimage.BuildOptions
 	t.Helper()
 	var opts toolimage.BuildOptions
 	stubDocker(t, &dockertest.Fake{
-		BuildToolFn: func(_, _ string, o toolimage.BuildOptions) error {
+		BuildToolFn: func(_ tools.Tool, _ string, o toolimage.BuildOptions) error {
 			opts = o
 			return nil
 		},
@@ -272,7 +273,7 @@ func newTestWatchCmd(t *testing.T, args ...string) *cobra.Command {
 	cmd := &cobra.Command{}
 	cmd.Flags().String(watch.FlagRun, "", "")
 	cmd.Flags().String(watch.FlagRuntime, "", "")
-	cmd.Flags().String(watch.FlagTool, "", "")
+	cmd.Flags().String(watch.FlagInstructions, "", "")
 	cmd.Flags().String(dockerContextFlagName, "", "")
 	cmd.Flags().Int(watch.FlagPID, 0, "")
 	require.NoError(t, cmd.ParseFlags(args))
@@ -315,8 +316,8 @@ func stubToolRegistry(t *testing.T) {
 	t.Cleanup(func() { toolRegistry = orig })
 }
 
-// storeCustomTool stores a valid custom tool in a stubbed toolHome and toolRegistry.
-func storeCustomTool(t *testing.T, name string) {
+// storeCustomTool stores a valid custom tool in a stubbed toolHome and returns its hash.
+func storeCustomTool(t *testing.T, name string) string {
 	t.Helper()
 	stubToolRegistry(t)
 	home := t.TempDir()
@@ -330,6 +331,7 @@ func storeCustomTool(t *testing.T, name string) {
 		},
 	}
 	require.NoError(t, agentichome.SaveCustomTool(home, cfg))
+	return agentichome.CustomToolHash(cfg)
 }
 
 // stubToolHome points toolHome at dir.

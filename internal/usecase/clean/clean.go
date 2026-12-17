@@ -19,9 +19,10 @@ type Service struct {
 	home     string         // agentic data dir, for the custom installs store and sidecar state
 }
 
-// Target is one image to remove, with the label to report it under.
+// Target is one tool image to remove, with the label to report it under.
 type Target struct {
 	Label string
+	Tool  string
 	Image string
 }
 
@@ -32,10 +33,10 @@ type Plan struct {
 	Data            []string
 }
 
-// storedRefs are the custom installs hashes and tool names agentic's images record.
+// storedRefs are the custom install and tool definition hashes images record.
 type storedRefs struct {
 	customInstalls map[string]bool
-	tools          map[string]bool
+	definitions    map[string]bool
 }
 
 // Scope describes which tool images Resolve should target.
@@ -115,7 +116,7 @@ func (s *Service) Prune(logs bool, confirmCache func() bool) error {
 	return stepReclaimed("build cache", s.docker.PruneBuildCache)
 }
 
-// removeTargets removes each target's image, then the stored custom installs and tools no image uses anymore.
+// removeTargets removes the targets' images, then the stored entries no image uses.
 func (s *Service) removeTargets(targets []Target) error {
 	inUse, err := s.imagesInUse()
 	if err != nil {
@@ -136,7 +137,7 @@ func (s *Service) removeTargets(targets []Target) error {
 	}
 
 	if beforeErr == nil {
-		s.pruneStore(before)
+		s.pruneStore(before, targets)
 	}
 	return nil
 }
@@ -193,24 +194,48 @@ func (s *Service) cleanGlobalImages() error {
 	return nil
 }
 
-// resolveImages returns the image plan for scope; with Data, an unknown tool needs only data.
+// resolveImages returns the image plan for scope.
 func (s *Service) resolveImages(scope Scope) (Plan, error) {
 	if scope.All {
 		targets, err := s.resolveAll(scope.Tool)
 		return Plan{Targets: targets, SharedResources: scope.Tool == ""}, err
 	}
 
-	_, known := s.tools.Get(scope.Tool)
-	if scope.Data && !known {
-		return Plan{}, s.requireData(scope.Tool)
+	if _, known := s.tools.Get(scope.Tool); !known {
+		return s.resolveUnknown(scope)
 	}
 	image, err := s.tools.ImageName(scope.Namespace, scope.Tool)
 	if err != nil {
 		return Plan{}, err
 	}
-	return Plan{Targets: []Target{{Label: image, Image: image}}}, nil
+	return Plan{Targets: []Target{{Label: image, Tool: scope.Tool, Image: image}}}, nil
 }
 
+// resolveUnknown returns the plan for a tool only its image labels or data know.
+func (s *Service) resolveUnknown(scope Scope) (Plan, error) {
+	toolFilter := docker.ToolFilter(scope.Tool)
+	namespaceFilter := docker.NamespaceFilter(scope.Namespace)
+	images, err := s.docker.ListAllImages(toolFilter, namespaceFilter)
+	if err != nil {
+		return Plan{}, err
+	}
+
+	var targets []Target
+	for _, info := range images {
+		if info.IsToolImage() {
+			targets = append(targets, Target{Label: info.Image, Tool: info.Tool, Image: info.Image})
+		}
+	}
+	if len(targets) > 0 {
+		return Plan{Targets: targets}, nil
+	}
+	if scope.Data {
+		return Plan{}, s.requireData(scope.Tool)
+	}
+	return Plan{}, s.tools.Check(scope.Tool)
+}
+
+// resolveAll returns a target per tool image, or filterTool's, known or not.
 func (s *Service) resolveAll(filterTool string) ([]Target, error) {
 	var filters []docker.ImageFilter
 	if filterTool != "" {
@@ -224,10 +249,14 @@ func (s *Service) resolveAll(filterTool string) ([]Target, error) {
 
 	var targets []Target
 	for _, info := range images {
-		if _, ok := s.tools.Get(info.Tool); !ok {
+		if !info.IsToolImage() {
 			continue
 		}
-		targets = append(targets, Target{Label: info.Namespace + "/" + info.Tool, Image: info.Image})
+		targets = append(targets, Target{
+			Label: info.Namespace + "/" + info.Tool,
+			Tool:  info.Tool,
+			Image: info.Image,
+		})
 	}
 
 	return targets, nil
@@ -247,7 +276,7 @@ func (s *Service) imagesInUse() (map[string]bool, error) {
 	return inUse, nil
 }
 
-// storedRefs returns the custom installs hashes and tool names recorded on agentic's images.
+// storedRefs returns the storedRefs of agentic's images.
 func (s *Service) storedRefs() (storedRefs, error) {
 	images, err := s.docker.ListAllImages()
 	if err != nil {
@@ -256,34 +285,47 @@ func (s *Service) storedRefs() (storedRefs, error) {
 
 	refs := storedRefs{
 		customInstalls: make(map[string]bool),
-		tools:          make(map[string]bool),
+		definitions:    make(map[string]bool),
 	}
 	for _, info := range images {
 		if info.CustomInstallsHash != "" {
 			refs.customInstalls[info.CustomInstallsHash] = true
 		}
-		refs.tools[info.Tool] = true
+		if info.DefinitionHash != "" {
+			refs.definitions[info.DefinitionHash] = true
+		}
 	}
 	return refs, nil
 }
 
-// pruneStore deletes the stored refs in before that no image records anymore. Best-effort, and only for refs seen in
-// this Docker context.
-func (s *Service) pruneStore(before storedRefs) {
+// pruneStore deletes before's installs and targets' definitions no image records.
+func (s *Service) pruneStore(before storedRefs, targets []Target) {
 	after, err := s.storedRefs()
 	if err != nil {
 		return
 	}
 
-	s.removeUnused(before.customInstalls, after.customInstalls, agentichome.RemoveCustomInstalls)
-	s.removeUnused(before.tools, after.tools, agentichome.RemoveCustomTool)
+	for hash := range before.customInstalls {
+		if !after.customInstalls[hash] {
+			_ = agentichome.RemoveCustomInstalls(s.home, hash)
+		}
+	}
+	s.pruneDefinitions(after, targets)
 }
 
-// removeUnused removes each ref in before that after lacks, ignoring errors.
-func (s *Service) removeUnused(before, after map[string]bool, remove func(home, ref string) error) {
-	for ref := range before {
-		if !after[ref] {
-			_ = remove(s.home, ref)
+// pruneDefinitions deletes every stored definition of targets' tools that inUse lacks.
+func (s *Service) pruneDefinitions(inUse storedRefs, targets []Target) {
+	cleaned := make(map[string]bool, len(targets))
+	for _, t := range targets {
+		cleaned[t.Tool] = true
+	}
+
+	// A broken file is already warned about at startup
+	stored, _ := agentichome.LoadCustomTools(s.home)
+	for _, t := range stored {
+		hash := agentichome.CustomToolHash(t)
+		if cleaned[t.Name] && !inUse.definitions[hash] {
+			_ = agentichome.RemoveCustomTool(s.home, hash)
 		}
 	}
 }

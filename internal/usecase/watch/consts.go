@@ -6,7 +6,7 @@ package watch
 const (
 	FlagRun           = "run"
 	FlagRuntime       = "runtime"
-	FlagTool          = "tool"
+	FlagInstructions  = "instructions"
 	FlagHome          = "home"
 	FlagDockerContext = "docker-context"
 	FlagPID           = "pid"

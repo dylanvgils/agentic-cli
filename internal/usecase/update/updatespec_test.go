@@ -10,6 +10,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/image/versions"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
@@ -25,7 +26,7 @@ func TestService_DryRun(t *testing.T) {
 		built := stubBuilds(d, nil)
 		errOut := iostreamstest.StubErr(t)
 		plan := Plan{Targets: []Target{
-			{Name: "claude", Image: "agentic-claude", Opts: toolimage.BuildOptions{BaseOverride: []string{"java"}}},
+			{Tool: claudeTool(), Image: "agentic-claude", Opts: toolimage.BuildOptions{BaseOverride: []string{"java"}}},
 		}}
 
 		// Act
@@ -37,17 +38,6 @@ func TestService_DryRun(t *testing.T) {
 		assert.Contains(t, out, "temurin")
 		assert.Equal(t, "agentic: claude Dockerfile:\n\n", errOut.String())
 		assert.Empty(t, built.images)
-	})
-
-	t.Run("unknown tool returns an error", func(t *testing.T) {
-		// Arrange
-		plan := Plan{Targets: []Target{{Name: "nonexistent", Image: "agentic-nonexistent"}}}
-
-		// Act
-		err := newTestService(t, &dockertest.Fake{}, &fakeUpstream{}).DryRun(plan)
-
-		// Assert
-		assert.ErrorContains(t, err, "unknown tool")
 	})
 }
 
@@ -90,13 +80,13 @@ func TestService_Resolve(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		require.Len(t, plan.Targets, 1)
-		assert.Equal(t, "claude", plan.Targets[0].Name)
+		assert.Equal(t, "claude", plan.Targets[0].Tool.Name)
 		assert.Equal(t, "example-claude", plan.Targets[0].Image)
 	})
 
 	t.Run("a project tool resolves with its definition", func(t *testing.T) {
 		// Arrange
-		defined := projectTool("testtool")
+		defined := projectTool()
 		req := Request{
 			Scope:   Scope{Tool: "testtool"},
 			Project: agenticrc.Project{Config: &agenticrc.Config{Tools: []agenticrc.Tool{defined}}},
@@ -110,6 +100,7 @@ func TestService_Resolve(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, plan.Targets, 1)
 		assert.Equal(t, "agentic-testtool", plan.Targets[0].Image)
+		assert.Equal(t, tools.FromConfig(defined), plan.Targets[0].Tool)
 		assert.Equal(t, &defined, plan.Targets[0].Defined)
 	})
 
@@ -160,11 +151,11 @@ func Test_resolveTool(t *testing.T) {
 		svc := newTestService(t, &dockertest.Fake{}, &fakeUpstream{})
 
 		// Act
-		target, err := svc.resolveTool("claude", "agentic", toolimage.BuildOptions{}, true)
+		target, err := svc.resolveTool("claude", "agentic", &agenticrc.Config{}, toolimage.BuildOptions{}, true)
 
 		// Assert
 		require.NoError(t, err)
-		assert.Equal(t, Target{Name: "claude", Image: "agentic-claude"}, target)
+		assert.Equal(t, Target{Tool: claudeTool(), Image: "agentic-claude"}, target)
 	})
 
 	t.Run("built tool recovers its build options and throttles a recent pull", func(t *testing.T) {
@@ -173,7 +164,7 @@ func Test_resolveTool(t *testing.T) {
 		d := &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(&docker.ImageInfo{Apt: "make", Pulled: fresh}, nil)}
 
 		// Act
-		target, err := newTestService(t, d, &fakeUpstream{}).resolveTool("claude", "agentic", toolimage.BuildOptions{
+		target, err := newTestService(t, d, &fakeUpstream{}).resolveTool("claude", "agentic", &agenticrc.Config{}, toolimage.BuildOptions{
 			Pull: true,
 		}, false)
 
@@ -188,7 +179,7 @@ func Test_resolveTool(t *testing.T) {
 		d := &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(nil, errors.New("daemon not running"))}
 
 		// Act
-		_, err := newTestService(t, d, &fakeUpstream{}).resolveTool("claude", "agentic", toolimage.BuildOptions{}, true)
+		_, err := newTestService(t, d, &fakeUpstream{}).resolveTool("claude", "agentic", &agenticrc.Config{}, toolimage.BuildOptions{}, true)
 
 		// Assert
 		assert.ErrorContains(t, err, "daemon not running")
@@ -199,7 +190,7 @@ func Test_resolveTool(t *testing.T) {
 		svc := newTestService(t, &dockertest.Fake{}, &fakeUpstream{})
 
 		// Act
-		_, err := svc.resolveTool("nonexistent", "agentic", toolimage.BuildOptions{}, true)
+		_, err := svc.resolveTool("nonexistent", "agentic", &agenticrc.Config{}, toolimage.BuildOptions{}, true)
 
 		// Assert
 		assert.ErrorContains(t, err, "unknown tool")
@@ -212,7 +203,7 @@ func Test_resolveAll(t *testing.T) {
 		d := &dockertest.Fake{ListAllImagesFn: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
 			return []*docker.ImageInfo{
 				{Image: "agentic-base", Namespace: "agentic", Tool: ""},
-				{Image: "agentic-proxy", Namespace: "agentic", Tool: "proxy"},
+				{Image: "agentic-proxy", Tool: "proxy"},
 				{Image: "agentic-claude", Namespace: "agentic", Tool: "claude"},
 			}, nil
 		}}
@@ -224,6 +215,47 @@ func Test_resolveAll(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, targets, 1)
 		assert.Equal(t, "agentic-claude", targets[0].Image)
+	})
+
+	t.Run("each image keeps its own definition, and one without a stored one is skipped", func(t *testing.T) {
+		// Arrange
+		home := t.TempDir()
+		first := projectTool()
+		second := projectTool()
+		second.Install.URL = "https://example.test/other.sh"
+		require.NoError(t, agentichome.SaveCustomTool(home, first))
+		require.NoError(t, agentichome.SaveCustomTool(home, second))
+		d := &dockertest.Fake{ListAllImagesFn: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+			return []*docker.ImageInfo{
+				{
+					Image:          "pa-testtool",
+					Namespace:      "pa",
+					Tool:           "testtool",
+					DefinitionHash: agentichome.CustomToolHash(first),
+				},
+				{
+					Image:          "pb-testtool",
+					Namespace:      "pb",
+					Tool:           "testtool",
+					DefinitionHash: agentichome.CustomToolHash(second),
+				},
+				{Image: "old-testtool", Namespace: "old", Tool: "testtool"},
+			}, nil
+		}}
+		svc := New(d, &fakeUpstream{}, builtinRegistry(), layers.Builtin(), home)
+
+		// Act
+		var targets []Target
+		var err error
+		out := iostreamstest.CaptureErr(t, func() { targets, err = svc.resolveAll("", toolimage.BuildOptions{}, true) })
+
+		// Assert
+		require.NoError(t, err)
+		require.Len(t, targets, 2)
+		assert.Equal(t, tools.FromConfig(first), targets[0].Tool)
+		assert.Equal(t, tools.FromConfig(second), targets[1].Tool)
+		assert.Equal(t, "agentic: warning: skipping old-testtool: no stored definition of testtool for this image: "+
+			"run agentic build testtool in the project that defines it\n", out)
 	})
 
 	t.Run("each image keeps its own recovered options", func(t *testing.T) {
@@ -275,8 +307,8 @@ func Test_resolveAll(t *testing.T) {
 
 func TestService_Apply(t *testing.T) {
 	plan := Plan{Targets: []Target{
-		{Name: "claude", Image: "agentic-claude"},
-		{Name: "claude", Image: "work-claude"},
+		{Tool: claudeTool(), Image: "agentic-claude"},
+		{Tool: claudeTool(), Image: "work-claude"},
 	}}
 
 	t.Run("every target builds with one cache bust, then prunes and records the check", func(t *testing.T) {
@@ -304,11 +336,9 @@ func TestService_Apply(t *testing.T) {
 	t.Run("remembers a rebuilt project tool", func(t *testing.T) {
 		// Arrange
 		home := t.TempDir()
-		defined := projectTool("testtool")
-		registry := builtinRegistry()
-		require.NoError(t, registry.SetFromConfig(defined))
-		toolPlan := Plan{Targets: []Target{{Name: "testtool", Image: "agentic-testtool", Defined: &defined}}}
-		svc := New(&dockertest.Fake{}, &fakeUpstream{}, registry, layers.Builtin(), home)
+		defined := projectTool()
+		toolPlan := Plan{Targets: []Target{{Tool: tools.FromConfig(defined), Image: "agentic-testtool", Defined: &defined}}}
+		svc := New(&dockertest.Fake{}, &fakeUpstream{}, builtinRegistry(), layers.Builtin(), home)
 
 		// Act
 		var err error
@@ -381,7 +411,7 @@ func Test_Service_apply(t *testing.T) {
 
 			// Act
 			var err error
-			out := iostreamstest.CaptureErr(t, func() { err = svc.apply("claude", "agentic-claude", tc.opts) })
+			out := iostreamstest.CaptureErr(t, func() { err = svc.apply(claudeTarget(tc.opts)) })
 
 			// Assert
 			require.NoError(t, err)
@@ -440,7 +470,7 @@ func Test_Service_apply(t *testing.T) {
 			// Act
 			var err error
 			iostreamstest.CaptureErr(t, func() {
-				err = newTestService(t, d, &tc.upstream).apply("claude", "agentic-claude", toolimage.BuildOptions{})
+				err = newTestService(t, d, &tc.upstream).apply(claudeTarget(toolimage.BuildOptions{}))
 			})
 
 			// Assert
@@ -451,6 +481,27 @@ func Test_Service_apply(t *testing.T) {
 		})
 	}
 
+	t.Run("a new version of the tool's own base rebuilds", func(t *testing.T) {
+		// Arrange
+		current := docker.VersionArgsLabel(layers.Builtin(), []string{layers.BaseName}, nil)
+		info := &docker.ImageInfo{Version: "1.0.0", VersionArgs: current + ",node@0-old"}
+		d := &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(info, nil)}
+		builds := stubBuilds(d, nil)
+		target := claudeTarget(toolimage.BuildOptions{})
+		target.Tool.Build.Extras = []string{"node"}
+
+		// Act
+		var err error
+		out := iostreamstest.CaptureErr(t, func() {
+			err = newTestService(t, d, &fakeUpstream{latest: "1.0.0"}).apply(target)
+		})
+
+		// Assert
+		require.NoError(t, err)
+		assert.Contains(t, out, "node: 0-old -> ")
+		assert.Len(t, builds.images, 1)
+	})
+
 	t.Run("build error propagates", func(t *testing.T) {
 		// Arrange
 		d := &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(built, nil)}
@@ -459,7 +510,7 @@ func Test_Service_apply(t *testing.T) {
 		// Act
 		var err error
 		iostreamstest.CaptureErr(t, func() {
-			err = newTestService(t, d, &fakeUpstream{}).apply("claude", "agentic-claude", toolimage.BuildOptions{})
+			err = newTestService(t, d, &fakeUpstream{}).apply(claudeTarget(toolimage.BuildOptions{}))
 		})
 
 		// Assert
@@ -504,7 +555,7 @@ func Test_Service_toolUpToDate(t *testing.T) {
 
 			// Act
 			var result bool
-			out := iostreamstest.CaptureErr(t, func() { result = svc.toolUpToDate("claude", tc.info) })
+			out := iostreamstest.CaptureErr(t, func() { result = svc.toolUpToDate(claudeTool(), tc.info) })
 
 			// Assert
 			assert.Equal(t, tc.want, result)
@@ -605,7 +656,7 @@ func Test_rebuild(t *testing.T) {
 		opts := toolimage.BuildOptions{CustomInstalls: installs}
 
 		// Act
-		err := svc.rebuild("claude", "agentic-claude", nil, false, opts)
+		err := svc.rebuild(claudeTarget(opts), nil, false)
 
 		// Assert
 		require.NoError(t, err)
@@ -619,17 +670,18 @@ func Test_rebuild(t *testing.T) {
 		d := &dockertest.Fake{}
 		built := stubBuilds(d, nil)
 		info := &docker.ImageInfo{
-			Base: "node@24.0.0,java@21.0.1",
-			Apt:  "make",
+			Base:           "node@24.0.0,java@21.0.1",
+			RequestedBases: "java",
+			Apt:            "make",
 		}
 
 		// Act
-		err := newTestService(t, d, &fakeUpstream{}).rebuild("claude", "agentic-claude", info, false, toolimage.BuildOptions{})
+		err := newTestService(t, d, &fakeUpstream{}).rebuild(claudeTarget(toolimage.BuildOptions{}), info, false)
 
 		// Assert
 		require.NoError(t, err)
 		require.Len(t, built.opts, 1)
-		assert.Contains(t, built.opts[0].BaseOverride, "java")
+		assert.Equal(t, []string{"java"}, built.opts[0].BaseOverride)
 		assert.Equal(t, []string{"make"}, built.opts[0].AptPackages)
 	})
 
@@ -657,11 +709,10 @@ func Test_rebuild(t *testing.T) {
 			// Arrange
 			d := &dockertest.Fake{}
 			built := stubBuilds(d, nil)
+			target := claudeTarget(toolimage.BuildOptions{AptPackages: tc.userApt})
 
 			// Act
-			err := newTestService(t, d, &fakeUpstream{}).rebuild("claude", "agentic-claude", tc.info, false, toolimage.BuildOptions{
-				AptPackages: tc.userApt,
-			})
+			err := newTestService(t, d, &fakeUpstream{}).rebuild(target, tc.info, false)
 
 			// Assert
 			require.NoError(t, err)
@@ -678,7 +729,7 @@ func Test_rebuild(t *testing.T) {
 		info := &docker.ImageInfo{Version: "1.2.3", Apt: "make,gcc"}
 
 		// Act
-		err := newTestService(t, d, &fakeUpstream{}).rebuild("claude", "agentic-claude", info, true, toolimage.BuildOptions{})
+		err := newTestService(t, d, &fakeUpstream{}).rebuild(claudeTarget(toolimage.BuildOptions{}), info, true)
 
 		// Assert
 		require.NoError(t, err)
@@ -720,7 +771,7 @@ func Test_rebuild(t *testing.T) {
 			built := stubBuilds(d, nil)
 
 			// Act
-			err := newTestService(t, d, &fakeUpstream{}).rebuild("claude", "agentic-claude", tc.info, tc.upToDate, tc.opts)
+			err := newTestService(t, d, &fakeUpstream{}).rebuild(claudeTarget(tc.opts), tc.info, tc.upToDate)
 
 			// Assert
 			require.NoError(t, err)
@@ -740,6 +791,7 @@ func Test_recoverOpts(t *testing.T) {
 	hash := storeCustomInstalls(t, home, agenticrc.CustomInstall{Name: "helm", Run: []string{"echo helm"}})
 	info := &docker.ImageInfo{
 		Base:               "node@24,java@21",
+		RequestedBases:     "java",
 		VersionArgs:        "debian@13-slim,node@24,java@17",
 		VersionPins:        "java@17,node@22",
 		Apt:                "make",
@@ -755,7 +807,7 @@ func Test_recoverOpts(t *testing.T) {
 	})
 
 	// Assert
-	assert.Contains(t, result.BaseOverride, "java")
+	assert.Equal(t, []string{"java"}, result.BaseOverride)
 	assert.Equal(t, map[string]string{
 		"java": "17",
 		"node": "24",
@@ -955,6 +1007,12 @@ func Test_layerChanges(t *testing.T) {
 				Versions:     map[string]string{"java": "17"},
 			},
 			want: []string{"java: 17"},
+		},
+		{
+			name: "a layer no longer asked for",
+			info: &docker.ImageInfo{VersionArgs: current + ",node@24,java@17"},
+			opts: toolimage.BuildOptions{BaseOverride: []string{"java"}, Versions: map[string]string{"java": "17"}},
+			want: []string{"node: 24 -> removed"},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -1,6 +1,7 @@
 package agentichome
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -41,7 +42,7 @@ func TestCustomToolHash(t *testing.T) {
 }
 
 func TestSaveCustomTool(t *testing.T) {
-	t.Run("replaces an earlier definition", func(t *testing.T) {
+	t.Run("keeps both definitions of one name", func(t *testing.T) {
 		// Arrange
 		home := t.TempDir()
 		require.NoError(t, SaveCustomTool(home, testTool("testtool")))
@@ -55,7 +56,43 @@ func TestSaveCustomTool(t *testing.T) {
 		require.NoError(t, err)
 		loaded, err := LoadCustomTools(home)
 		require.NoError(t, err)
-		assert.Equal(t, []agenticrc.Tool{changed}, loaded)
+		assert.ElementsMatch(t, []agenticrc.Tool{testTool("testtool"), changed}, loaded)
+	})
+
+	t.Run("a tool file with empty lists hashes like one without, also once stored", func(t *testing.T) {
+		// Arrange
+		home := t.TempDir()
+		required := `[install]
+url = "https://example.test/install.sh"
+checksum = "` + strings.Repeat("a", 64) + `"
+version_command = "testtool --version"
+`
+		empty := required + `args = []
+after = []
+
+[build]
+bases = []
+apt_packages = []
+home_dirs = []
+env = {}
+
+[run]
+allowed_hosts = []
+credential_presets = []
+state = []
+`
+		loaded := loadToolFile(t, empty)
+
+		// Act
+		err := SaveCustomTool(home, loaded)
+
+		// Assert
+		require.NoError(t, err)
+		stored, err := LoadCustomTools(home)
+		require.NoError(t, err)
+		assert.Equal(t, []agenticrc.Tool{loaded}, stored)
+		without := loadToolFile(t, required)
+		assert.Equal(t, CustomToolHash(without), CustomToolHash(loaded))
 	})
 
 	t.Run("invalid tool is not stored", func(t *testing.T) {
@@ -120,41 +157,47 @@ func TestLoadCustomTools(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		assert.Equal(t, []agenticrc.Tool{testTool("aider"), testTool("zed")}, loaded)
+		assert.ElementsMatch(t, []agenticrc.Tool{testTool("aider"), testTool("zed")}, loaded)
 	})
+
+	invalid := testTool("bad")
+	invalid.Install.Checksum = ""
+	invalidData, err := json.Marshal(invalid)
+	require.NoError(t, err)
+	otherHash := strings.Repeat("0", 64)
 
 	for _, tc := range []struct {
 		name    string
-		file    string
+		hash    string
 		content string
 		wantErr string
 	}{
 		{
 			name:    "corrupt file",
-			file:    "broken.json",
+			hash:    otherHash,
 			content: "{",
-			wantErr: "parse <dir>/broken.json: unexpected end of JSON input",
+			wantErr: "parse <path>: unexpected end of JSON input",
 		},
 		{
-			name:    "file naming another tool",
-			file:    "other.json",
+			name:    "file whose content doesn't match its hash",
+			hash:    otherHash,
 			content: `{"name":"aider"}`,
-			wantErr: `<dir>/other.json: defines tool "aider", not "other"`,
+			wantErr: "<path>: content doesn't match its name",
 		},
 		{
 			name:    "invalid definition",
-			file:    "bad.json",
-			content: `{"name":"bad","install":{"url":"https://example.test/i.sh","version_command":"bad"}}`,
-			wantErr: `<dir>/bad.json: tool "bad": install.checksum must be the script's SHA-256 in lowercase hex`,
+			hash:    CustomToolHash(invalid),
+			content: string(invalidData),
+			wantErr: `<path>: tool "bad": install.checksum must be the script's SHA-256 in lowercase hex`,
 		},
 	} {
 		t.Run(tc.name+" is skipped and named", func(t *testing.T) {
 			// Arrange
 			home := t.TempDir()
 			require.NoError(t, SaveCustomTool(home, testTool("aider")))
-			dir := filepath.Join(home, CustomToolsDirName)
-			require.NoError(t, os.WriteFile(filepath.Join(dir, tc.file), []byte(tc.content), 0o600))
-			wantErr := strings.ReplaceAll(tc.wantErr, "<dir>", dir)
+			path := customToolPath(home, tc.hash)
+			require.NoError(t, os.WriteFile(path, []byte(tc.content), 0o600))
+			wantErr := strings.ReplaceAll(tc.wantErr, "<path>", path)
 
 			// Act
 			loaded, err := LoadCustomTools(home)
@@ -166,59 +209,84 @@ func TestLoadCustomTools(t *testing.T) {
 	}
 }
 
-func TestCustomToolChanged(t *testing.T) {
-	changed := testTool("testtool")
-	changed.Install.VersionCommand = "testtool -v"
+func TestRecordedTool(t *testing.T) {
+	home := t.TempDir()
+	tool := testTool("testtool")
+	other := testTool("testtool")
+	other.Install.VersionCommand = "testtool -v"
+	tampered := testTool("testtool")
+	tampered.Install.VersionCommand = "testtool --tampered"
+	require.NoError(t, SaveCustomTool(home, tool))
+	require.NoError(t, SaveCustomTool(home, other))
+	tamperedHash := CustomToolHash(tampered)
+	toolData, err := json.Marshal(tool)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(customToolPath(home, tamperedHash), toolData, 0o600))
+	const wantErr = "no stored definition of testtool for this image: " +
+		"run agentic build testtool in the project that defines it"
+
+	t.Run("returns the definition stored under the hash, not another of that name", func(t *testing.T) {
+		// Act
+		recorded, err := RecordedTool(home, "testtool", CustomToolHash(tool))
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, tool, recorded)
+	})
 
 	for _, tc := range []struct {
-		name   string
-		stored []agenticrc.Tool
-		want   bool
+		name string
+		hash string
 	}{
-		{name: "the stored definition is unchanged", stored: []agenticrc.Tool{testTool("testtool")}},
-		{name: "another stored definition is changed", stored: []agenticrc.Tool{changed}, want: true},
-		{name: "no stored definition is changed", want: true},
+		{name: "no hash"},
+		{name: "a hash that isn't stored", hash: strings.Repeat("0", 64)},
+		{name: "content that doesn't match its hash", hash: tamperedHash},
+		{name: "a path as hash", hash: "../agentic"},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
-			// Arrange
-			home := t.TempDir()
-			for _, stored := range tc.stored {
-				require.NoError(t, SaveCustomTool(home, stored))
-			}
-
+		t.Run(tc.name+" is refused", func(t *testing.T) {
 			// Act
-			result := CustomToolChanged(home, testTool("testtool"))
+			_, err := RecordedTool(home, "testtool", tc.hash)
 
 			// Assert
-			assert.Equal(t, tc.want, result)
+			require.EqualError(t, err, wantErr)
 		})
 	}
+
+	t.Run("another tool's definition is refused", func(t *testing.T) {
+		// Act
+		_, err := RecordedTool(home, "othertool", CustomToolHash(tool))
+
+		// Assert
+		require.ErrorContains(t, err, "no stored definition of othertool")
+	})
 }
 
 func TestRemoveCustomTool(t *testing.T) {
 	t.Run("deletes the stored tool", func(t *testing.T) {
 		// Arrange
 		home := t.TempDir()
-		require.NoError(t, SaveCustomTool(home, testTool("testtool")))
+		tool := testTool("testtool")
+		hash := CustomToolHash(tool)
+		require.NoError(t, SaveCustomTool(home, tool))
 
 		// Act
-		err := RemoveCustomTool(home, "testtool")
+		err := RemoveCustomTool(home, hash)
 
 		// Assert
 		require.NoError(t, err)
-		assert.NoFileExists(t, filepath.Join(home, CustomToolsDirName, "testtool.json"))
+		assert.NoFileExists(t, customToolPath(home, hash))
 	})
 
 	for _, tc := range []struct {
 		name string
-		tool string
+		hash string
 	}{
-		{name: "missing file is a no-op", tool: "testtool"},
-		{name: "invalid name is a no-op", tool: "../agentic"},
+		{name: "missing file is a no-op", hash: strings.Repeat("a", 64)},
+		{name: "malformed hash is a no-op", hash: "../agentic"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			err := RemoveCustomTool(t.TempDir(), tc.tool)
+			err := RemoveCustomTool(t.TempDir(), tc.hash)
 
 			// Assert
 			require.NoError(t, err)
@@ -226,33 +294,36 @@ func TestRemoveCustomTool(t *testing.T) {
 	}
 }
 
-func Test_customToolNames(t *testing.T) {
-	t.Run("returns only tool files, sorted", func(t *testing.T) {
+func Test_customToolHashes(t *testing.T) {
+	t.Run("returns only files named by a hash, sorted", func(t *testing.T) {
 		// Arrange
 		home := t.TempDir()
 		dir := filepath.Join(home, CustomToolsDirName)
-		require.NoError(t, os.MkdirAll(filepath.Join(dir, "subdir.json"), 0o700))
-		for _, file := range []string{"zed.json", "aider.json", "notes.txt"} {
+		first := strings.Repeat("a", 64)
+		second := strings.Repeat("b", 64)
+		subdir := strings.Repeat("c", 64) + ".json"
+		require.NoError(t, os.MkdirAll(filepath.Join(dir, subdir), 0o700))
+		for _, file := range []string{second + ".json", first + ".json", first + ".txt", "aider.json"} {
 			require.NoError(t, os.WriteFile(filepath.Join(dir, file), nil, 0o600))
 		}
 
 		// Act
-		names, err := customToolNames(home)
+		hashes, err := customToolHashes(home)
 
 		// Assert
 		require.NoError(t, err)
-		assert.Equal(t, []string{"aider", "zed"}, names)
+		assert.Equal(t, []string{first, second}, hashes)
 	})
 
-	t.Run("missing dir has no names", func(t *testing.T) {
+	t.Run("missing dir has no hashes", func(t *testing.T) {
 		// Arrange
 		home := t.TempDir()
 
 		// Act
-		names, err := customToolNames(home)
+		hashes, err := customToolHashes(home)
 
 		// Assert
 		require.NoError(t, err)
-		assert.Empty(t, names)
+		assert.Empty(t, hashes)
 	})
 }

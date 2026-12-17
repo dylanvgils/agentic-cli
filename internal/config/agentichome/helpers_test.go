@@ -2,9 +2,11 @@ package agentichome
 
 import (
 	"os"
+	"path/filepath"
 	"runtime"
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/stretchr/testify/require"
 )
 
@@ -15,4 +17,19 @@ func symlinkOrSkip(t *testing.T, target, link string) {
 		t.Skip("symlinks need privileges on windows")
 	}
 	require.NoError(t, os.Symlink(target, link))
+}
+
+// loadToolFile returns testtool as loaded from a project's tool file with content.
+func loadToolFile(t *testing.T, content string) agenticrc.Tool {
+	t.Helper()
+	project := t.TempDir()
+	dir := filepath.Join(project, ".agentic", "tools")
+	require.NoError(t, os.MkdirAll(dir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "testtool.toml"), []byte(content), 0o644))
+
+	loaded, err := agenticrc.Load(project)
+	require.NoError(t, err)
+	tool, ok := loaded.Config.Tool("testtool")
+	require.True(t, ok)
+	return tool
 }

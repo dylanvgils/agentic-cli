@@ -56,7 +56,8 @@ func runBuild(cmd *cobra.Command, args []string) error {
 	flags := buildInput(cmd)
 	dryRun, _ := cmd.Flags().GetBool(dryRunFlagName)
 	names := args
-	if all, _ := cmd.Flags().GetBool(allFlagName); all {
+	all, _ := cmd.Flags().GetBool(allFlagName)
+	if all {
 		names = allToolNames(project.Config)
 	}
 
@@ -65,6 +66,7 @@ func runBuild(cmd *cobra.Command, args []string) error {
 	svc := build.New(dockerClient, toolRegistry, layerSet, toolHome)
 	req := build.Request{
 		Names:         names,
+		All:           all,
 		NamespaceFlag: namespaceFlag(cmd),
 		Flags:         flags,
 		Project:       project,

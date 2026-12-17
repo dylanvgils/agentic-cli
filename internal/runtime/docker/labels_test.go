@@ -3,6 +3,7 @@ package docker
 import (
 	"fmt"
 	"io"
+	"strings"
 	"testing"
 	"time"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/image/versions"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
@@ -188,30 +190,69 @@ func Test_recoverExtras(t *testing.T) {
 	}
 }
 
+func Test_requestedBases(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		labels map[string]string
+		want   string
+	}{
+		{
+			name:   "label wins over the image's bases",
+			labels: map[string]string{labelBase: "node@24,java@21", labelRequestedBases: "java"},
+			want:   "java",
+		},
+		{
+			name:   "empty label means none",
+			labels: map[string]string{labelBase: "node@24", labelRequestedBases: ""},
+		},
+		{
+			name:   "image without the label keeps its bases",
+			labels: map[string]string{labelBase: "node@24,java@21"},
+			want:   "node,java",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			result := requestedBases(tc.labels)
+
+			// Assert
+			assert.Equal(t, tc.want, result)
+		})
+	}
+}
+
 func TestRecoveredBaseOverride(t *testing.T) {
 	for _, tc := range []struct {
 		name string
-		base string
+		info ImageInfo
 		opts toolimage.BuildOptions
 		want []string
 	}{
-		{name: "recovers from label when override is empty", base: "node@24,java@21", want: []string{"node", "java"}},
+		{
+			name: "recovers the requested bases when override is empty",
+			info: ImageInfo{Base: "node@24,java@21,go@1", RequestedBases: "java,go"},
+			want: []string{"java", "go"},
+		},
+		{
+			name: "the tool's own bases are not recovered",
+			info: ImageInfo{Base: "node@24"},
+		},
 		{
 			name: "explicit override wins over label",
-			base: "node@24",
+			info: ImageInfo{RequestedBases: "node"},
 			opts: toolimage.BuildOptions{BaseOverride: []string{"go"}},
 			want: []string{"go"},
 		},
 		{
 			name: "exact mode skips recovery even when empty",
-			base: "node@24",
+			info: ImageInfo{RequestedBases: "node"},
 			opts: toolimage.BuildOptions{BaseOverride: []string{}, BaseExact: true},
 			want: []string{},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			result := RecoveredBaseOverride(&ImageInfo{Base: tc.base}, tc.opts)
+			result := RecoveredBaseOverride(&tc.info, tc.opts)
 
 			// Assert
 			assert.Equal(t, tc.want, result)
@@ -286,8 +327,10 @@ func TestImageLabelPairs(t *testing.T) {
 	assert.ElementsMatch(t, []string{
 		labelNamespace,
 		labelTool,
+		labelToolDefinition,
 		labelToolVersion,
 		labelBase,
+		labelRequestedBases,
 		labelVersionArgs,
 		labelVersionPins,
 		labelApt,
@@ -326,7 +369,7 @@ func TestStampLabels(t *testing.T) {
 	// Act
 	client.stampLabels("agentic-claude", info)
 
-	// Assert - the project label and every non-empty field, tagged back onto the image without a build context
+	// Assert - the project label and every non-empty field plus the requested bases, tagged back onto the image without a build context
 	assert.Equal(t, []string{
 		"build",
 		"--label=" + sandbox.LabelProject + "=" + sandbox.LabelProjectVal,
@@ -334,6 +377,7 @@ func TestStampLabels(t *testing.T) {
 		"--label=" + labelTool + "=claude",
 		"--label=" + labelToolVersion + "=1.2.3",
 		"--label=" + labelBase + "=node@24.0.0",
+		"--label=" + labelRequestedBases + "=",
 		"--label=" + labelVersionArgs + "=node@24",
 		"--label=" + labelVersionPins + "=node@24",
 		"--label=" + labelApt + "=make,gcc",
@@ -371,11 +415,12 @@ func TestStampImageLabels(t *testing.T) {
 		}
 
 		// Act
-		client.stampImageLabels("myproject-claude", "claude", opts)
+		client.stampImageLabels("myproject-claude", tools.Tool{Name: "claude", DefinitionHash: "test-hash"}, opts)
 
 		// Assert
 		assert.Contains(t, capturedArgs, "--label="+labelNamespace+"=myproject")
 		assert.Contains(t, capturedArgs, "--label="+labelTool+"=claude")
+		assert.Contains(t, capturedArgs, "--label="+labelToolDefinition+"=test-hash")
 		assert.Contains(t, capturedArgs, "--label="+labelToolVersion+"=21.0.1")
 		assert.Contains(t, capturedArgs, "--label="+labelBase+"=java@21.0.1")
 		assert.Contains(t, capturedArgs, "--label="+labelVersionArgs+"="+layers.BaseName+"@"+versions.Defaults().Debian+",java@17")
@@ -393,10 +438,10 @@ func TestStampImageLabels(t *testing.T) {
 		stubDockerRunFixed(t, client, "", fmt.Errorf("version script not found"))
 
 		// Act
-		client.stampImageLabels("agentic-claude", "claude", toolimage.BuildOptions{})
+		client.stampImageLabels("agentic-claude", tools.Tool{Name: "claude"}, toolimage.BuildOptions{})
 
 		// Assert
-		for _, key := range []string{labelToolVersion, labelApt, labelCustomInstalls, labelCacheBust} {
+		for _, key := range []string{labelToolDefinition, labelToolVersion, labelApt, labelCustomInstalls, labelCacheBust} {
 			assert.False(t, hasArgWithPrefix(capturedArgs, "--label="+key+"="), "unexpected %s label in args", key)
 		}
 	})
@@ -411,23 +456,84 @@ func TestRestampImage(t *testing.T) {
 		return "", nil
 	})
 	info := ImageInfo{
-		Namespace:  "agentic",
-		Tool:       "claude",
-		Version:    "1.2.3",
-		Apt:        "make,gcc",
-		Base:       "node@24.0.0",
-		Built:      "2020-01-01T00:00:00Z",
-		CLIVersion: "old",
+		Namespace:      "agentic",
+		Tool:           "testtool",
+		DefinitionHash: "test-hash",
+		Version:        "1.2.3",
+		Apt:            "make,gcc",
+		Base:           "node@24.0.0",
+		Built:          "2020-01-01T00:00:00Z",
+		CLIVersion:     "old",
 	}
 
 	// Act
-	client.RestampImage("agentic-claude", info)
+	client.RestampImage("agentic-testtool", info)
 
 	// Assert
 	require.NotEmpty(t, capturedArgs, "expected a relabel-only build via runWithStdin")
 	assert.Contains(t, capturedArgs, "--label=agentic.base=node@24.0.0", "unchanged labels must be carried forward")
+	assert.Contains(t, capturedArgs, "--label=agentic.tool.definition=test-hash")
 	assert.NotContains(t, capturedArgs, "--label=agentic.built=2020-01-01T00:00:00Z", "expected a fresh agentic.built label")
 	assert.NotContains(t, capturedArgs, "--label=agentic.version=old", "expected the current CLI version label")
 	assert.True(t, hasArgWithPrefix(capturedArgs, "--label=agentic.built="))
 	assert.True(t, hasArgWithPrefix(capturedArgs, "--label=agentic.version="))
+}
+
+func TestRecordedTool(t *testing.T) {
+	builtin := tools.Tool{Name: "claude"}
+	registry := tools.NewRegistry(builtin)
+	home := t.TempDir()
+	defined := agenticrc.Tool{
+		Name: "testtool",
+		Install: agenticrc.ToolInstall{
+			URL:            "https://example.test/install.sh",
+			Checksum:       strings.Repeat("a", 64),
+			VersionCommand: "testtool --version",
+		},
+	}
+	require.NoError(t, agentichome.SaveCustomTool(home, defined))
+
+	for _, tc := range []struct {
+		name    string
+		tool    string
+		info    *ImageInfo
+		want    tools.Tool
+		wantErr string
+	}{
+		{
+			name: "a built-in tool needs no image",
+			tool: "claude",
+			want: builtin,
+		},
+		{
+			name: "a custom tool is the definition its image records",
+			tool: "testtool",
+			info: &ImageInfo{DefinitionHash: agentichome.CustomToolHash(defined)},
+			want: tools.FromConfig(defined),
+		},
+		{
+			name:    "an image without the label is refused",
+			tool:    "testtool",
+			info:    &ImageInfo{},
+			wantErr: "no stored definition of testtool",
+		},
+		{
+			name:    "an image that isn't built is refused",
+			tool:    "testtool",
+			wantErr: "no stored definition of testtool",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			tool, err := RecordedTool(tc.tool, tc.info, registry, home)
+
+			// Assert
+			if tc.wantErr != "" {
+				require.ErrorContains(t, err, tc.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, tool)
+		})
+	}
 }

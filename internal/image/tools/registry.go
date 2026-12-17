@@ -12,6 +12,7 @@ import (
 var validNamespace = regexp.MustCompile(`^[a-z0-9]+([._-][a-z0-9]+)*$`)
 
 // Registry is the set of tools agentic knows, by name.
+// Images can have other custom tool definitions, see docker.RecordedTool.
 type Registry struct {
 	tools map[string]Tool
 	// builtin are the names given to NewRegistry, which Set never replaces
@@ -47,6 +48,14 @@ func (r *Registry) Get(name string) (Tool, bool) {
 	return t.clone(), ok
 }
 
+// Builtin returns a copy of the built-in tool named name.
+func (r *Registry) Builtin(name string) (Tool, bool) {
+	if !r.builtin[name] {
+		return Tool{}, false
+	}
+	return r.Get(name)
+}
+
 // Names returns the sorted tool names.
 func (r *Registry) Names() []string {
 	return slices.Sorted(maps.Keys(r.tools))
@@ -56,7 +65,7 @@ func (r *Registry) Names() []string {
 func (r *Registry) Check(name string) error {
 	if _, ok := r.tools[name]; !ok {
 		available := strings.Join(r.Names(), ", ")
-		return fmt.Errorf("unknown tool %q, available: %s", name, available)
+		return fmt.Errorf("unknown tool %q, available: %s; build a project's own tool in that project first", name, available)
 	}
 	return nil
 }
