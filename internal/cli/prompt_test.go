@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -127,6 +128,30 @@ func Test_ttyPrompter_ApproveSettings(t *testing.T) {
 			"\n" +
 			"agentic: apply these settings? [y/N] "
 		assert.Equal(t, want, logs.String())
+	})
+
+	t.Run("warns about a tool name in use above the settings", func(t *testing.T) {
+		// Arrange
+		iostreamstest.StubIn(t, "y\n")
+		logs := iostreamstest.StubErr(t)
+		home := t.TempDir()
+		require.NoError(t, os.MkdirAll(filepath.Join(home, tools.ToolsDirName, "example"), 0o700))
+		setting := agenticrc.GuardedSetting{
+			Key:    "tools",
+			Value:  []agenticrc.Tool{testTool("example")},
+			Effect: "example effect",
+		}
+		prompter := ttyPrompter{terminal: true, home: home}
+
+		// Act
+		err := prompter.ApproveSettings(layer, []agenticrc.GuardedSetting{setting})
+
+		// Assert
+		require.NoError(t, err)
+		assert.Contains(t, logs.String(), "approve only changes you made.\n"+
+			"agentic: warning: example gets the data saved by the example you used before, logins included\n"+
+			"\n"+
+			"=> tools - example effect\n")
 	})
 
 	t.Run("tty answers n refuses", func(t *testing.T) {

@@ -15,11 +15,15 @@ import (
 // ttyPrompter asks on the terminal; without one it refuses with a hint.
 type ttyPrompter struct {
 	terminal bool
+	home     string // agentic data dir, to warn about a tool name in use
 }
 
 // newTTYPrompter returns a ttyPrompter for the default In.
 func newTTYPrompter() ttyPrompter {
-	return ttyPrompter{terminal: iostreams.IsTerminal()}
+	return ttyPrompter{
+		terminal: iostreams.IsTerminal(),
+		home:     toolHome,
+	}
 }
 
 // TrustDir asks whether to trust dir.
@@ -46,6 +50,12 @@ func (p ttyPrompter) ApproveSettings(layer agenticrc.Layer, changed []agenticrc.
 	log := logging.Default().To(&buf)
 	log.Infof("%s has changed settings that reach outside the container.", showText(layer.Path))
 	log.Info("the agent can edit this file - approve only changes you made.")
+	// Above the settings and unindented, so a tool file can't hide or fake them
+	for _, setting := range changed {
+		for _, warning := range reusedToolWarnings(setting, p.home) {
+			log.Warn(warning)
+		}
+	}
 	for _, setting := range changed {
 		key, effect, lines := describeSetting(setting)
 		log.Blank()

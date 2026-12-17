@@ -1,10 +1,16 @@
 package cli
 
 import (
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"reflect"
+	"slices"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 )
 
 // Headings a tool's keys are grouped under.
@@ -71,6 +77,48 @@ func diffTools(oldTools, newTools []agenticrc.Tool) []valueLine {
 		lines = append(lines, valueLine{lineUnchanged, unchangedCount(unchanged)})
 	}
 	return lines
+}
+
+// reusedToolWarnings warns about setting's tools not approved before whose name already has data or another definition
+// under home.
+func reusedToolWarnings(setting agenticrc.GuardedSetting, home string) []string {
+	defined, ok := setting.Value.([]agenticrc.Tool)
+	if !ok {
+		return nil
+	}
+	approvedTools, _ := setting.Approved.([]agenticrc.Tool)
+	approved := &agenticrc.Config{Tools: approvedTools}
+	// Startup already warned about the files it can't load
+	stored, _ := agentichome.LoadCustomTools(home)
+
+	var warnings []string
+	for _, tool := range defined {
+		if _, known := approved.Tool(tool.Name); known {
+			continue
+		}
+		name := showText(tool.Name)
+		if hasToolData(home, tool.Name) {
+			warnings = append(warnings, name+" gets the data saved by the "+name+" you used before, logins included")
+		}
+		if hasOtherDefinition(stored, tool) {
+			warnings = append(warnings, name+" differs from the "+name+" you built before")
+		}
+	}
+	return warnings
+}
+
+// hasToolData reports whether name has a data dir under home, also when it can't be checked.
+func hasToolData(home, name string) bool {
+	_, err := os.Lstat(filepath.Join(home, tools.ToolsDirName, name))
+	return !errors.Is(err, fs.ErrNotExist)
+}
+
+// hasOtherDefinition reports whether stored has another definition of tool's name.
+func hasOtherDefinition(stored []agenticrc.Tool, tool agenticrc.Tool) bool {
+	hash := agentichome.CustomToolHash(tool)
+	return slices.ContainsFunc(stored, func(s agenticrc.Tool) bool {
+		return s.Name == tool.Name && agentichome.CustomToolHash(s) != hash
+	})
 }
 
 // describeTool returns tool's name and its sections that have lines.

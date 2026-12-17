@@ -1,11 +1,16 @@
 package cli
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc/agenticrctest"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 const testChecksum = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
@@ -200,6 +205,75 @@ func Test_diffTools(t *testing.T) {
 
 			// Assert
 			assert.Equal(t, tc.want, lines)
+		})
+	}
+}
+
+func Test_reusedToolWarnings(t *testing.T) {
+	const (
+		dataWarning  = "example gets the data saved by the example you used before, logins included"
+		otherWarning = "example differs from the example you built before"
+	)
+	example := testTool("example")
+	other := testTool("example")
+	other.Install.URL = "https://example.test/other.sh"
+
+	for _, tc := range []struct {
+		name     string
+		data     bool
+		stored   []agenticrc.Tool
+		approved any
+		want     []string
+	}{
+		{name: "unused name"},
+		{
+			name: "name with saved data",
+			data: true,
+			want: []string{dataWarning},
+		},
+		{
+			name:   "name stored with this definition",
+			stored: []agenticrc.Tool{example},
+		},
+		{
+			name:   "name stored with another definition",
+			data:   true,
+			stored: []agenticrc.Tool{example, other},
+			want:   []string{dataWarning, otherWarning},
+		},
+		{
+			name:     "another tool was approved for this layer",
+			data:     true,
+			approved: []agenticrc.Tool{testTool("second")},
+			want:     []string{dataWarning},
+		},
+		{
+			name:     "already approved for this layer",
+			data:     true,
+			stored:   []agenticrc.Tool{other},
+			approved: []agenticrc.Tool{other},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			home := t.TempDir()
+			if tc.data {
+				require.NoError(t, os.MkdirAll(filepath.Join(home, tools.ToolsDirName, "example"), 0o700))
+			}
+			for _, tool := range tc.stored {
+				require.NoError(t, agentichome.SaveCustomTool(home, tool))
+			}
+			setting := agenticrc.GuardedSetting{
+				Key:      "tools",
+				Value:    []agenticrc.Tool{example},
+				Approved: tc.approved,
+			}
+
+			// Act
+			warnings := reusedToolWarnings(setting, home)
+
+			// Assert
+			assert.Equal(t, tc.want, warnings)
 		})
 	}
 }
