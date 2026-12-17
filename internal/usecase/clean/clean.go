@@ -201,7 +201,7 @@ func (s *Service) resolveImages(scope Scope) (Plan, error) {
 		return Plan{Targets: targets, SharedResources: scope.Tool == ""}, err
 	}
 
-	if _, known := s.tools.Get(scope.Tool); !known {
+	if !s.tools.Knows(scope.Tool) {
 		return s.resolveUnknown(scope)
 	}
 	image, err := s.tools.ImageName(scope.Namespace, scope.Tool)

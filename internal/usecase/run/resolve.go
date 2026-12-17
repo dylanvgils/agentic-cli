@@ -169,23 +169,20 @@ func (s *Service) offerToolUpdate(req Request, approved agentichome.Approved, pr
 // runTool returns req's tool from rc's definition, else the one its image records.
 func (s *Service) runTool(req Request, rc *agenticrc.Config) (tools.Tool, error) {
 	name := req.Target.ToolName
-	if t, ok := s.tools.Builtin(name); ok {
+	if t, _, ok := s.tools.Defined(rc, name); ok {
 		return t, nil
-	}
-	if defined, ok := rc.Tool(name); ok {
-		return tools.FromConfig(defined), nil
 	}
 
 	image, err := s.builtImage(req, rc)
 	if err != nil {
 		return tools.Tool{}, err
 	}
-	return docker.RecordedTool(name, image, s.tools, req.Flags.ToolHome)
+	return docker.RecordedTool(name, image, req.Flags.ToolHome)
 }
 
 // approvedTool returns req's tool from the approved rc, warning about skipped project tools.
 func (s *Service) approvedTool(req Request, rc *agenticrc.Config) (tools.Tool, error) {
-	if err := s.tools.SetFromConfig(rc.Tools...); err != nil {
+	if err := s.tools.CheckAllRedefined(rc); err != nil {
 		logging.Warnf("project tools skipped: %v", err)
 	}
 
@@ -195,12 +192,7 @@ func (s *Service) approvedTool(req Request, rc *agenticrc.Config) (tools.Tool, e
 // imageName returns req's tool image in the namespace from --namespace or rc.
 func (s *Service) imageName(req Request, rc *agenticrc.Config) (string, error) {
 	namespace := precedence.Namespace(req.Flags.Namespace, rc)
-	tool := req.Target.ToolName
-	// The registry may not know a project's tool yet
-	if _, defined := rc.Tool(tool); defined {
-		return tools.ImageName(namespace, tool)
-	}
-	return s.tools.ImageName(namespace, tool)
+	return s.tools.ProjectImageName(rc, namespace, req.Target.ToolName)
 }
 
 // builtImage returns req's tool image in rc's namespace, or an error when it isn't built.

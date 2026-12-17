@@ -127,9 +127,12 @@ func newToolRegistry() *tools.Registry {
 	return tools.NewRegistry(builtinTools...)
 }
 
-// addCustomTools adds the stored tools to toolRegistry, returning why any were skipped.
+// addCustomTools adds the stored tools' names to toolRegistry, returning why any were skipped.
 func addCustomTools() error {
-	stored, loadErr := agentichome.LoadCustomTools(toolHome)
-	setErr := toolRegistry.SetFromConfig(stored...)
-	return errors.Join(loadErr, setErr)
+	stored, err := agentichome.LoadCustomTools(toolHome)
+	for _, t := range stored {
+		knowErr := toolRegistry.Know(t.Name)
+		err = errors.Join(err, knowErr)
+	}
+	return err
 }

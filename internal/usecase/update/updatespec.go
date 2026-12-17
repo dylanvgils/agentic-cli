@@ -92,7 +92,7 @@ func (s *Service) Resolve(req Request, approver agentichome.SettingsApprover) (P
 	}
 
 	rc := approved.Config()
-	if err := s.tools.SetFromConfig(rc.Tools...); err != nil {
+	if err := s.tools.CheckAllRedefined(rc); err != nil {
 		logging.Warnf("project tools skipped: %v", err)
 	}
 
@@ -228,15 +228,16 @@ func (s *Service) resolveAll(filterTool string, opts toolimage.BuildOptions, pul
 			disallowed[info.Tool] = true
 			continue
 		}
-		t, err := docker.RecordedTool(info.Tool, info, s.tools, s.home)
+		// Empty config: the image can be another project's
+		target, err := s.target(info.Tool, info.Image, info, &agenticrc.Config{})
 		if err != nil {
 			logging.Warnf("skipping %s: %v", info.Image, err)
 			plan.Skipped = true
 			continue
 		}
 		recovered := recoverOpts(s.home, info, opts)
-		toolOpts := applyPullThrottle(recovered, info, pullExplicit)
-		plan.Targets = append(plan.Targets, Target{Tool: t, Image: info.Image, Opts: toolOpts})
+		target.Opts = applyPullThrottle(recovered, info, pullExplicit)
+		plan.Targets = append(plan.Targets, target)
 	}
 
 	configFile := agentichome.ConfigFile(s.home)
@@ -251,7 +252,7 @@ func (s *Service) resolveAll(filterTool string, opts toolimage.BuildOptions, pul
 func (s *Service) resolveTool(
 	name, namespace string, rc *agenticrc.Config, opts toolimage.BuildOptions, pullExplicit bool,
 ) (Target, error) {
-	image, err := s.tools.ImageName(namespace, name)
+	image, err := s.tools.ProjectImageName(rc, namespace, name)
 	if err != nil {
 		return Target{}, err
 	}
@@ -276,18 +277,13 @@ func (s *Service) resolveTool(
 // target returns image's target without options, preferring rc's definition.
 func (s *Service) target(name, image string, info *docker.ImageInfo, rc *agenticrc.Config) (Target, error) {
 	target := Target{Image: image}
-	if t, ok := s.tools.Builtin(name); ok {
-		target.Tool = t
-		return target, nil
-	}
-	if defined, ok := rc.Tool(name); ok {
-		target.Tool = tools.FromConfig(defined)
-		target.Defined = &defined
+	var ok bool
+	if target.Tool, target.Defined, ok = s.tools.Defined(rc, name); ok {
 		return target, nil
 	}
 
-	t, err := docker.RecordedTool(name, info, s.tools, s.home)
-	target.Tool = t
+	var err error
+	target.Tool, err = docker.RecordedTool(name, info, s.home)
 	return target, err
 }
 

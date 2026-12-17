@@ -20,47 +20,31 @@ func TestRegistry_Names(t *testing.T) {
 	assert.Equal(t, []string{"claude", "copilot", "opencode"}, names)
 }
 
-func TestRegistry_Set(t *testing.T) {
-	custom := Tool{Name: "testtool"}
-	changed := Tool{
-		Name:  "testtool",
-		Build: Build{VersionCommand: "testtool --version"},
-	}
-
+func TestRegistry_Know(t *testing.T) {
 	for _, tc := range []struct {
-		name    string
-		earlier []Tool
-		tool    Tool
-		wantErr string
-		want    Tool
+		name      string
+		tool      string
+		wantErr   string
+		wantNames []string
 	}{
 		{
-			name: "adds a new tool",
-			tool: custom,
-			want: custom,
+			name:      "adds a custom tool's name",
+			tool:      "testtool",
+			wantNames: []string{"claude", "copilot", "opencode", "testtool"},
 		},
 		{
-			name:    "replaces a tool set before",
-			earlier: []Tool{custom},
-			tool:    changed,
-			want:    changed,
-		},
-		{
-			name:    "never replaces a built-in tool",
-			tool:    Tool{Name: "claude", Build: Build{VersionCommand: "claude --version"}},
-			wantErr: `tool "claude" is built in and can't be redefined`,
-			want:    Tool{Name: "claude"},
+			name:      "refuses a built-in name",
+			tool:      "claude",
+			wantErr:   `tool "claude" is built in and can't be redefined`,
+			wantNames: []string{"claude", "copilot", "opencode"},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			registry := testRegistry()
-			for _, earlier := range tc.earlier {
-				require.NoError(t, registry.Set(earlier))
-			}
 
 			// Act
-			err := registry.Set(tc.tool)
+			err := registry.Know(tc.tool)
 
 			// Assert
 			if tc.wantErr != "" {
@@ -68,25 +52,36 @@ func TestRegistry_Set(t *testing.T) {
 			} else {
 				require.NoError(t, err)
 			}
-			got, _ := registry.Get(tc.tool.Name)
-			assert.Equal(t, tc.want, got)
+			names := registry.Names()
+			assert.Equal(t, tc.wantNames, names)
 		})
 	}
 }
 
-func TestRegistry_Get(t *testing.T) {
-	// Arrange
+func TestRegistry_Knows(t *testing.T) {
 	registry := testRegistry()
+	require.NoError(t, registry.Know("testtool"))
 
-	// Act
-	got, ok := registry.Get("copilot")
+	for _, tc := range []struct {
+		name string
+		tool string
+		want bool
+	}{
+		{name: "a built-in tool", tool: "claude", want: true},
+		{name: "a stored tool", tool: "testtool", want: true},
+		{name: "not an unknown tool", tool: "bogus"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			known := registry.Knows(tc.tool)
 
-	// Assert
-	assert.True(t, ok)
-	assert.Equal(t, "copilot", got.Name)
+			// Assert
+			assert.Equal(t, tc.want, known)
+		})
+	}
 }
 
-func TestRegistry_Get_returnsCopy(t *testing.T) {
+func TestRegistry_Builtin_returnsCopy(t *testing.T) {
 	// Arrange
 	registry := NewRegistry(Tool{
 		Name: "example",
@@ -94,11 +89,11 @@ func TestRegistry_Get_returnsCopy(t *testing.T) {
 			Mounts: []string{"example-volume:/data"},
 		},
 	})
-	first, _ := registry.Get("example")
+	first, _ := registry.Builtin("example")
 
 	// Act
 	first.Runtime.Mounts[0] = "changed:/data"
-	second, _ := registry.Get("example")
+	second, _ := registry.Builtin("example")
 
 	// Assert
 	assert.Equal(t, []string{"example-volume:/data"}, second.Runtime.Mounts)
@@ -106,7 +101,7 @@ func TestRegistry_Get_returnsCopy(t *testing.T) {
 
 func TestRegistry_Builtin(t *testing.T) {
 	registry := testRegistry()
-	require.NoError(t, registry.Set(Tool{Name: "testtool"}))
+	require.NoError(t, registry.Know("testtool"))
 
 	for _, tc := range []struct {
 		name   string

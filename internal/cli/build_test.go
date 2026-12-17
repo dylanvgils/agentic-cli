@@ -94,7 +94,7 @@ func Test_runBuild(t *testing.T) {
 func Test_allToolNames(t *testing.T) {
 	// Arrange
 	stubToolRegistry(t)
-	require.NoError(t, toolRegistry.Set(tools.Tool{Name: "stored"}))
+	require.NoError(t, toolRegistry.Know("stored"))
 	rc := &agenticrc.Config{Tools: []agenticrc.Tool{{Name: "stored"}, {Name: "defined"}}}
 
 	// Act

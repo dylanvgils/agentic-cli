@@ -338,7 +338,7 @@ func TestService_Resolve(t *testing.T) {
 		req.Project.Config.Tools = []agenticrc.Tool{defined}
 		req.Project.Config.Run.Proxy.Credentials[0].Preset = "anthropic"
 		svc := newTestService(&dockertest.Fake{InspectImageFn: inspectImageID()}, nil)
-		require.NoError(t, svc.tools.SetFromConfig(built))
+		require.NoError(t, svc.tools.Know("testtool"))
 
 		// Act
 		plan, err := svc.Resolve(req, &fakePrompter{})
@@ -387,7 +387,6 @@ func TestService_Resolve_imageDefinitionCredentials(t *testing.T) {
 	iostreamstest.StubErr(t)
 	recorded := projectTool()
 	recorded.Run.CredentialPresets = []string{agenticrc.PresetAnthropic}
-	other := projectTool()
 	req := newCredentialRequest(t)
 	req.Target = Target{ToolName: "testtool"}
 	credential := &req.Project.Config.Run.Proxy.Credentials[0]
@@ -395,14 +394,14 @@ func TestService_Resolve_imageDefinitionCredentials(t *testing.T) {
 	require.NoError(t, agentichome.SaveCustomTool(req.Flags.ToolHome, recorded))
 	info := &docker.ImageInfo{DefinitionHash: agentichome.CustomToolHash(recorded), ProxyTrust: true}
 	svc := newTestService(&dockertest.Fake{InspectImageFn: dockertest.InspectReturns(info, nil)}, nil)
-	require.NoError(t, svc.tools.SetFromConfig(other))
+	require.NoError(t, svc.tools.Know("testtool"))
 
 	// Act
 	plan, err := svc.Resolve(req, &fakePrompter{})
 
 	// Assert
 	require.NoError(t, err)
-	assert.Len(t, plan.config.Egress.Credentials, 1, "the registry's definition has no presets")
+	assert.Len(t, plan.config.Egress.Credentials, 1, "the definition the image records has the preset")
 }
 
 func Test_Service_approvedTool(t *testing.T) {
@@ -453,7 +452,7 @@ func Test_Service_approvedTool(t *testing.T) {
 			require.NoError(t, agentichome.SaveCustomTool(home, defined))
 			info := &docker.ImageInfo{DefinitionHash: tc.hash}
 			svc := newTestService(&dockertest.Fake{InspectImageFn: dockertest.InspectReturns(info, nil)}, nil)
-			require.NoError(t, svc.tools.SetFromConfig(defined))
+			require.NoError(t, svc.tools.Know("testtool"))
 			req := Request{
 				Target: Target{ToolName: tc.tool},
 				Flags:  Flags{ToolHome: home},

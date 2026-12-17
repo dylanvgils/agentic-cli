@@ -50,8 +50,7 @@ func TestService_Resolve(t *testing.T) {
 			Names:   []string{"testtool", "claude"},
 			Project: agenticrc.Project{Config: &agenticrc.Config{Tools: []agenticrc.Tool{defined}}},
 		}
-		registry := builtinRegistry()
-		svc := New(&dockertest.Fake{}, registry, layers.Builtin(), t.TempDir())
+		svc := New(&dockertest.Fake{}, builtinRegistry(), layers.Builtin(), t.TempDir())
 
 		// Act
 		plan, err := svc.Resolve(req, &agentichometest.Approver{})
@@ -62,19 +61,15 @@ func TestService_Resolve(t *testing.T) {
 			{Tool: tools.FromConfig(defined), Image: "agentic-testtool", Defined: &defined},
 			{Tool: builtinTool("claude"), Image: "agentic-claude"},
 		}, plan.Targets)
-		_, known := registry.Get("testtool")
-		assert.True(t, known)
 	})
 
 	t.Run("a tool the project doesn't define rebuilds from what its image records", func(t *testing.T) {
 		// Arrange
 		home := t.TempDir()
 		recorded := projectTool("testtool")
-		other := projectTool("testtool")
-		other.Install.URL = "https://example.test/other.sh"
 		registry := builtinRegistry()
 		require.NoError(t, agentichome.SaveCustomTool(home, recorded))
-		require.NoError(t, registry.SetFromConfig(other))
+		require.NoError(t, registry.Know("testtool"))
 		info := &docker.ImageInfo{DefinitionHash: agentichome.CustomToolHash(recorded)}
 		d := &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(info, nil)}
 		svc := New(d, registry, layers.Builtin(), home)
@@ -109,7 +104,7 @@ func TestService_Resolve(t *testing.T) {
 			// Arrange
 			logs := iostreamstest.StubErr(t)
 			registry := builtinRegistry()
-			require.NoError(t, registry.SetFromConfig(projectTool("testtool")))
+			require.NoError(t, registry.Know("testtool"))
 			svc := New(&dockertest.Fake{}, registry, layers.Builtin(), t.TempDir())
 			req := Request{
 				Names:   []string{"claude", "testtool"},
@@ -135,7 +130,7 @@ func TestService_Resolve(t *testing.T) {
 		// Arrange
 		iostreamstest.StubErr(t)
 		registry := builtinRegistry()
-		require.NoError(t, registry.SetFromConfig(projectTool("testtool")))
+		require.NoError(t, registry.Know("testtool"))
 		svc := New(&dockertest.Fake{}, registry, layers.Builtin(), t.TempDir())
 		req := Request{
 			Names:   []string{"testtool"},

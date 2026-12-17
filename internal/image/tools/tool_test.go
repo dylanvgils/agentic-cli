@@ -56,7 +56,7 @@ func TestTool_clone_copiesEverySlice(t *testing.T) {
 	}
 	want := newTool()
 	registry := NewRegistry(newTool())
-	got, _ := registry.Get("example")
+	got, _ := registry.Builtin("example")
 	edited := 0
 
 	// Act
@@ -64,7 +64,7 @@ func TestTool_clone_copiesEverySlice(t *testing.T) {
 		field.Index(0).SetZero()
 		edited++
 	})
-	result, _ := registry.Get("example")
+	result, _ := registry.Builtin("example")
 
 	// Assert
 	require.Positive(t, edited)

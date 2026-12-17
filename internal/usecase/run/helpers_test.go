@@ -87,7 +87,7 @@ func (f *fakeSidecarImages) Ensure(proxy, dind bool, registry string) error {
 // toolConfig returns tool name's config, empty for an unknown tool.
 func toolConfig(name string) tools.Tool {
 	registry := builtinRegistry()
-	cfg, _ := registry.Get(name)
+	cfg, _ := registry.Builtin(name)
 	return cfg
 }
 
