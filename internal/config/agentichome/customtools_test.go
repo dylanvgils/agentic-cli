@@ -59,6 +59,42 @@ func TestSaveCustomTool(t *testing.T) {
 		assert.ElementsMatch(t, []agenticrc.Tool{testTool("testtool"), changed}, loaded)
 	})
 
+	t.Run("a tool file with empty lists hashes like one without, also once stored", func(t *testing.T) {
+		// Arrange
+		home := t.TempDir()
+		required := `[install]
+url = "https://example.test/install.sh"
+checksum = "` + strings.Repeat("a", 64) + `"
+version_command = "testtool --version"
+`
+		empty := required + `args = []
+after = []
+
+[build]
+bases = []
+apt_packages = []
+home_dirs = []
+env = {}
+
+[run]
+allowed_hosts = []
+credential_presets = []
+state = []
+`
+		loaded := loadToolFile(t, empty)
+
+		// Act
+		err := SaveCustomTool(home, loaded)
+
+		// Assert
+		require.NoError(t, err)
+		stored, err := LoadCustomTools(home)
+		require.NoError(t, err)
+		assert.Equal(t, []agenticrc.Tool{loaded}, stored)
+		without := loadToolFile(t, required)
+		assert.Equal(t, CustomToolHash(without), CustomToolHash(loaded))
+	})
+
 	t.Run("invalid tool is not stored", func(t *testing.T) {
 		// Arrange
 		home := t.TempDir()

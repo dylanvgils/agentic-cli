@@ -3,6 +3,7 @@ package agenticrc
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"testing"
 
@@ -98,4 +99,30 @@ func Test_loadToolFiles(t *testing.T) {
 		// Assert
 		require.ErrorContains(t, err, "path escapes from parent")
 	})
+}
+
+func Test_dropEmpty(t *testing.T) {
+	// Arrange - every list and map set but empty
+	want := validTool()
+	want.Build = ToolBuild{}
+	want.Run = ToolRun{}
+	tool := want
+	for _, section := range []any{&tool.Install, &tool.Build, &tool.Run} {
+		fields := reflect.ValueOf(section).Elem()
+		for _, field := range fields.Fields() {
+			switch field.Kind() {
+			case reflect.Slice:
+				field.Set(reflect.MakeSlice(field.Type(), 0, 0))
+			case reflect.Map:
+				field.Set(reflect.MakeMap(field.Type()))
+			}
+		}
+	}
+
+	// Act
+	result, err := dropEmpty(tool)
+
+	// Assert
+	require.NoError(t, err)
+	assert.Equal(t, want, result)
 }
