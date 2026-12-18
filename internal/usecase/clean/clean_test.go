@@ -543,6 +543,58 @@ func TestService_Prune(t *testing.T) {
 		require.ErrorContains(t, err, "sweep failed")
 		assert.False(t, imagesPruned)
 	})
+
+	t.Run("removes definitions no image records and lists their tools", func(t *testing.T) {
+		// Arrange
+		home := t.TempDir()
+		unused := customTool("testtool", "https://example.test/old.sh")
+		used := customTool("testtool", "https://example.test/new.sh")
+		for _, tool := range []agenticrc.Tool{unused, used} {
+			require.NoError(t, agentichome.SaveCustomTool(home, tool))
+		}
+		image := &docker.ImageInfo{DefinitionHash: agentichome.CustomToolHash(used)}
+		d := &dockertest.Fake{
+			ListAllImagesFn: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+				return []*docker.ImageInfo{image}, nil
+			},
+		}
+
+		// Act
+		out := iostreamstest.CaptureErr(t, func() {
+			err := New(home, d, builtinRegistry(), fakeRuns{}).Prune(false, func() bool { return false })
+			require.NoError(t, err)
+		})
+
+		// Assert
+		stored, err := agentichome.LoadCustomTools(home)
+		require.NoError(t, err)
+		assert.Equal(t, []agenticrc.Tool{used}, stored)
+		assert.Contains(t, out, "=> unused tool definitions\n   testtool\n")
+	})
+
+	t.Run("a failed image listing deletes no definition", func(t *testing.T) {
+		// Arrange
+		home := t.TempDir()
+		tool := customTool("testtool", "https://example.test/old.sh")
+		require.NoError(t, agentichome.SaveCustomTool(home, tool))
+		d := &dockertest.Fake{
+			ListAllImagesFn: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+				return nil, fmt.Errorf("list failed")
+			},
+		}
+
+		// Act
+		var err error
+		iostreamstest.CaptureErr(t, func() {
+			err = New(home, d, builtinRegistry(), fakeRuns{}).Prune(false, func() bool { return false })
+		})
+
+		// Assert
+		require.ErrorContains(t, err, "list failed")
+		stored, loadErr := agentichome.LoadCustomTools(home)
+		require.NoError(t, loadErr)
+		assert.Equal(t, []agenticrc.Tool{tool}, stored)
+	})
 }
 
 func Test_cleanGlobalImages(t *testing.T) {

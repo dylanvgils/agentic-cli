@@ -10,7 +10,8 @@ import (
 var pruneCmd = &cobra.Command{
 	Use:   "prune",
 	Short: "Free disk space without removing tool images",
-	Long: "Remove leftover sidecars and run networks, dangling agentic images and, after confirmation, Docker's unused build cache. " +
+	Long: "Remove leftover sidecars and run networks, dangling agentic images, custom tool definitions no image was built from " +
+		"and, after confirmation, Docker's unused build cache. " +
 		"With --logs, also remove every run's logs regardless of age. " +
 		"The build cache can't be limited to agentic's builds, so it includes your other builds too.",
 	Args: cobra.NoArgs,
