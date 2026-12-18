@@ -2,7 +2,10 @@
 package clean
 
 import (
+	"slices"
+
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
+	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
@@ -90,8 +93,8 @@ func (s *Service) Apply(plan Plan) error {
 	return s.removeData(plan.Data)
 }
 
-// Prune removes leftovers of interrupted runs, dangling images, with logs every run's logs and, if confirmCache
-// approves, the build cache.
+// Prune removes leftovers of interrupted runs, dangling images, tool definitions no image records, with logs every
+// run's logs and, if confirmCache approves, the build cache.
 func (s *Service) Prune(logs bool, confirmCache func() bool) error {
 	swept, err := s.docker.SweepRuns(s.home)
 	if err != nil {
@@ -101,6 +104,9 @@ func (s *Service) Prune(logs bool, confirmCache func() bool) error {
 	stepRemoved("leftover run networks", swept.Networks)
 
 	if err := stepReclaimed("dangling agentic images", s.docker.PruneImages); err != nil {
+		return err
+	}
+	if err := s.pruneUnusedDefinitions(); err != nil {
 		return err
 	}
 
@@ -313,21 +319,57 @@ func (s *Service) pruneStore(before storedRefs, targets []Target) {
 	s.pruneDefinitions(after, targets)
 }
 
-// pruneDefinitions deletes every stored definition of targets' tools that inUse lacks.
+// pruneDefinitions deletes the stored definitions of targets' tools that inUse lacks.
 func (s *Service) pruneDefinitions(inUse storedRefs, targets []Target) {
 	cleaned := make(map[string]bool, len(targets))
 	for _, t := range targets {
 		cleaned[t.Tool] = true
 	}
 
-	// A broken file is already warned about at startup
-	stored, _ := agentichome.LoadCustomTools(s.home)
-	for _, t := range stored {
-		hash := agentichome.CustomToolHash(t)
-		if cleaned[t.Name] && !inUse.definitions[hash] {
+	for _, t := range s.unusedDefinitions(inUse) {
+		if cleaned[t.Name] {
+			hash := agentichome.CustomToolHash(t)
 			_ = agentichome.RemoveCustomTool(s.home, hash)
 		}
 	}
+}
+
+// pruneUnusedDefinitions deletes and lists the definitions no image records.
+func (s *Service) pruneUnusedDefinitions() error {
+	refs, err := s.storedRefs()
+	if err != nil {
+		return err
+	}
+
+	var names []string
+	for _, t := range s.unusedDefinitions(refs) {
+		hash := agentichome.CustomToolHash(t)
+		if err := agentichome.RemoveCustomTool(s.home, hash); err != nil {
+			logging.Warnf("kept %s definition: %v", t.Name, err)
+			continue
+		}
+		names = append(names, t.Name)
+	}
+
+	slices.Sort(names)
+	names = slices.Compact(names)
+	stepRemoved("unused tool definitions", names)
+	return nil
+}
+
+// unusedDefinitions returns the stored definitions inUse lacks.
+func (s *Service) unusedDefinitions(inUse storedRefs) []agenticrc.Tool {
+	// A broken file is already warned about at startup
+	stored, _ := agentichome.LoadCustomTools(s.home)
+
+	var unused []agenticrc.Tool
+	for _, t := range stored {
+		hash := agentichome.CustomToolHash(t)
+		if !inUse.definitions[hash] {
+			unused = append(unused, t)
+		}
+	}
+	return unused
 }
 
 // stepKept reports label, marked as kept when an active run uses it; returns inUse.

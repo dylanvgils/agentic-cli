@@ -1,7 +1,7 @@
-// Package cleanup provides a helper for propagating deferred cleanup errors (Close, RemoveAll, etc.) without masking an earlier error.
+// Package cleanup returns deferred cleanup errors without masking an earlier one.
 package cleanup
 
-// Capture runs fn in a defer and, if it errors and *err is not already set, assigns it to *err.
+// Capture runs fn and sets *err to its error, unless *err is already set.
 func Capture(err *error, fn func() error) {
 	if ferr := fn(); ferr != nil && *err == nil {
 		*err = ferr
