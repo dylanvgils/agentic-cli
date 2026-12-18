@@ -1,13 +1,14 @@
 #:schema ../../schemas/agentic-tool.schema.json
 
 [install]
-url = "https://omp.sh/install"
-checksum = "ed28318279ea821196dae73fd03922c458039c9cfabe0829a00adf4206b6d365" # changes with omp's installer
+# https://omp.sh/install, pinned to a release so the checksum stays valid
+url = "https://raw.githubusercontent.com/can1357/oh-my-pi/v19.7.1/scripts/install.sh"
+checksum = "ed28318279ea821196dae73fd03922c458039c9cfabe0829a00adf4206b6d365"
 after = ["mv /root/.local/bin/omp /usr/local/bin/omp"]
 version_command = "omp --version"
 
 [run]
-allowed_hosts = ["catalog.stencil.so"] # model catalog
+allowed_hosts = ["catalog.stencil.so"]                     # model catalog
 credential_presets = ["anthropic", "openai", "openrouter"]
 instructions = "$CONTAINER_HOME/.omp/agent/AGENTS.md"
 
