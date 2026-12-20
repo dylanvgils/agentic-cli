@@ -1,8 +1,8 @@
 {
   "node": "26",
   "nvm": "0.42.0",
-  "aqua": "2.66.3",
-  "aqua_registry": "4.607.0",
+  "aqua": "2.66.6",
+  "aqua_registry": "4.608.0",
   "java": "25",
   "dotnet": "11",
   "go": "1.27.5",
