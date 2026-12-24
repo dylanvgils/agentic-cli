@@ -272,7 +272,7 @@ func Test_sandboxVolumeName(t *testing.T) {
 		again := sandboxVolumeName("/example.test/.my app", "packages/a/node_modules")
 
 		// Assert
-		assert.Regexp(t, `^my-app-packages-a-node_modules-[0-9a-f]{32}$`, name)
+		assert.Regexp(t, `^my-app-packages-a-node_modules-[0-9a-f]{16}$`, name)
 		assert.Equal(t, name, again)
 	})
 
@@ -289,7 +289,7 @@ func Test_sandboxVolumeName(t *testing.T) {
 		name := sandboxVolumeName("/example.test/проект", "кэш")
 
 		// Assert
-		assert.Regexp(t, `^[0-9a-f]{32}$`, name)
+		assert.Regexp(t, `^[0-9a-f]{16}$`, name)
 	})
 
 	t.Run("caps a long path, still differing per dir", func(t *testing.T) {
@@ -301,7 +301,7 @@ func Test_sandboxVolumeName(t *testing.T) {
 		other := sandboxVolumeName("/example.test/app", long+"/other")
 
 		// Assert
-		assert.Len(t, one, maxVolumeLabel+33) // a dash and the hash
+		assert.Len(t, one, maxVolumeLabel+17) // a dash and the hash
 		assert.NotEqual(t, one, other)
 	})
 

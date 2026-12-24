@@ -237,7 +237,7 @@ func sandboxVolumeName(cwd, dir string) string {
 func sandboxDirHash(project, dir string) string {
 	key := project + "\x00" + dir
 	sum := sha256.Sum256([]byte(key))
-	return hex.EncodeToString(sum[:16])
+	return hex.EncodeToString(sum[:8])
 }
 
 // projectPath returns cwd in one form, however it was reached.
