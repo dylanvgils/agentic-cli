@@ -13,17 +13,17 @@ import (
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
+	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
-// nodeModulesDir is the sandbox dir only a Node package gets.
+// nodeModulesDir is only mounted next to a package.json.
 const nodeModulesDir = "node_modules"
 
 // unsafeVolumeChars matches characters a volume name can't have.
 var unsafeVolumeChars = regexp.MustCompile(`[^a-zA-Z0-9_.-]`)
 
-// sandboxDirMounts returns a named volume for each workspace dir that entries match, over the host's copy; a dir that
-// taken already mounts is left out.
+// sandboxDirMounts returns a volume for each dir that entries match, except those taken already mounts.
 func sandboxDirMounts(entries []string, taken []sandbox.Mount) ([]sandbox.Mount, error) {
 	cwd, err := os.Getwd()
 	if err != nil {
@@ -44,7 +44,7 @@ func sandboxDirMounts(entries []string, taken []sandbox.Mount) ([]sandbox.Mount,
 	return mounts, nil
 }
 
-// sandboxDirMount returns the named volume over dir in cwd.
+// sandboxDirMount returns the volume over dir in cwd.
 func sandboxDirMount(cwd, dir string) sandbox.Mount {
 	return sandbox.Mount{
 		Source: sandboxVolumeName(cwd, dir),
@@ -53,13 +53,13 @@ func sandboxDirMount(cwd, dir string) sandbox.Mount {
 	}
 }
 
-// createMountpoints creates the missing workspace dirs that mounts go over, which Docker would create as root.
+// createMountpoints creates the missing dirs under mounts, which Docker would create as root.
 func createMountpoints(mounts []sandbox.Mount) error {
 	if len(mounts) == 0 {
 		return nil
 	}
 
-	// A root, so a link planted after the check can't lead outside the workspace
+	// A root, so a planted link can't lead outside the workspace
 	root, err := os.OpenRoot(".")
 	if err != nil {
 		return err
@@ -90,10 +90,33 @@ func sandboxDirs(entries []string, cwd string) ([]string, error) {
 	return slices.Compact(dirs), nil
 }
 
-// matchSandboxDirs returns the slash-separated dirs in cwd that entry names, existing or not, as long as their parent does.
+// matchSandboxDirs returns the dirs in cwd that entry matches; an unusable one is an error, or skipped if a glob found it.
 func matchSandboxDirs(entry, cwd string) ([]string, error) {
 	slashed := filepath.ToSlash(entry)
 	pattern := path.Clean(slashed)
+	candidates, err := findSandboxDirs(pattern, cwd)
+	if err != nil {
+		return nil, err
+	}
+
+	isGlob := strings.ContainsAny(pattern, `*?[`)
+	var dirs []string
+	for _, dir := range candidates {
+		err := checkSandboxDir(dir, cwd)
+		if err != nil && !isGlob {
+			return nil, err
+		}
+		if err != nil {
+			logging.Warnf("sandbox_dirs %q: skipped, the sandbox uses the host's copy: %v", entry, err)
+			continue
+		}
+		dirs = append(dirs, dir)
+	}
+	return dirs, nil
+}
+
+// findSandboxDirs returns the dirs in cwd that pattern matches; only their parent has to exist.
+func findSandboxDirs(pattern, cwd string) ([]string, error) {
 	name := path.Base(pattern)
 	workspace := os.DirFS(cwd)
 	parents, err := fs.Glob(workspace, path.Dir(pattern))
@@ -103,21 +126,14 @@ func matchSandboxDirs(entry, cwd string) ([]string, error) {
 
 	var dirs []string
 	for _, parent := range parents {
-		if !holdsSandboxDir(workspace, parent, name) {
-			continue
+		if holdsSandboxDir(workspace, parent, name) {
+			dirs = append(dirs, path.Join(parent, name))
 		}
-
-		dir := path.Join(parent, name)
-		if err := checkSandboxDir(dir, cwd); err != nil {
-			return nil, err
-		}
-		dirs = append(dirs, dir)
 	}
 	return dirs, nil
 }
 
-// holdsSandboxDir reports whether parent is a dir that name belongs in: node_modules only goes next to a package.json, so
-// a shared config leaves other projects alone.
+// holdsSandboxDir reports whether parent is a dir that can hold name; for node_modules, a Node package.
 func holdsSandboxDir(workspace fs.FS, parent, name string) bool {
 	info, err := fs.Stat(workspace, parent)
 	if err != nil || !info.IsDir() {
@@ -132,7 +148,7 @@ func holdsSandboxDir(workspace fs.FS, parent, name string) bool {
 	return err == nil
 }
 
-// checkSandboxDir refuses a dir that would change the volume spec or that goes through a symlink in cwd.
+// checkSandboxDir refuses a dir with a colon or through a symlink.
 func checkSandboxDir(dir, cwd string) error {
 	if strings.Contains(dir, ":") {
 		return fmt.Errorf("%s: a path can't contain a colon", dir)
@@ -145,7 +161,7 @@ func checkSandboxDir(dir, cwd string) error {
 	return nil
 }
 
-// sandboxVolumeName names the volume for dir in cwd, with a hash of both so no two projects share one.
+// sandboxVolumeName names the volume for dir in cwd, with a hash so projects never share one.
 func sandboxVolumeName(cwd, dir string) string {
 	project := resolveExisting(cwd)
 	if caseInsensitivePaths {

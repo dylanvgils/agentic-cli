@@ -259,7 +259,7 @@ func (r *ToolRun) Launch() *exec.Cmd {
 	return cmd
 }
 
-// Dir returns the run's work dir on the host, for once every option that adds config is set.
+// Dir returns the run's work dir on the host; call it after every option that adds config.
 func (r *ToolRun) Dir() string {
 	r.t.Helper()
 	return r.workDir()

@@ -272,7 +272,7 @@ func TestClient_RunTool(t *testing.T) {
 		require.NoError(t, err)
 		args := get()
 		assert.Contains(t, args, "--volume=/home/.agentic/data:/data")
-		assert.Contains(t, args, "--tmpfs=/home/user/.cache:exec,size=1g")
+		assert.Contains(t, args, "--tmpfs=/home/user/.cache:exec,size=1g,mode=1777")
 		assert.Empty(t, argAfter(args, "--entrypoint"))
 		assert.Equal(t, []string{"agentic-claude", "--resume"}, args[len(args)-2:])
 	})

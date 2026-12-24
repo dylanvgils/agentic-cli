@@ -74,7 +74,13 @@ func buildTmpfsArgs(rs sandbox.RunSpec) []string {
 	args := make([]string, 0, len(rs.EphemeralDirs))
 	for _, p := range rs.EphemeralDirs {
 		path := sandbox.ExpandTmpfsSpec(p.Path, rs.ContainerHome)
-		args = append(args, arg("tmpfs", sandbox.TmpfsMount(path, sandbox.TmpfsOptions{Exec: true, Size: p.Size})))
+		mount := sandbox.TmpfsMount(path, sandbox.TmpfsOptions{
+			Exec: true,
+			Size: p.Size,
+			// Else it's root's, with the image dir's mode
+			Mode: "1777",
+		})
+		args = append(args, arg("tmpfs", mount))
 	}
 	return args
 }

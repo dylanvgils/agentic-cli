@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -88,8 +89,8 @@ func Test_sandboxDirMounts(t *testing.T) {
 		},
 		{
 			name:  "path that would change the volume spec",
-			entry: "*:b/x",
-			want:  `sandbox_dirs "*:b/x": a:b/x: a path can't contain a colon`,
+			entry: "a:b/x",
+			want:  `sandbox_dirs "a:b/x": a:b/x: a path can't contain a colon`,
 		},
 	} {
 		t.Run(tc.name+" is refused", func(t *testing.T) {
@@ -100,6 +101,22 @@ func Test_sandboxDirMounts(t *testing.T) {
 			assert.EqualError(t, err, tc.want)
 		})
 	}
+}
+
+// Test_matchSandboxDirs checks a glob skips a symlinked match with a warning.
+func Test_matchSandboxDirs(t *testing.T) {
+	// Arrange
+	ws := chdirSymlinkWorkspace(t)
+	writePackageJSON(t, ws.real)
+	stderr := iostreamstest.StubErr(t)
+
+	// Act
+	dirs, err := matchSandboxDirs("*/node_modules", ws.dir)
+
+	// Assert
+	require.NoError(t, err)
+	assert.Equal(t, []string{"real/node_modules"}, dirs)
+	assert.Contains(t, stderr.String(), "link/node_modules goes through workspace symlink")
 }
 
 func Test_createMountpoints(t *testing.T) {

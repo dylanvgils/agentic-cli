@@ -35,9 +35,9 @@ mounts = [
 
 ## Node projects
 
-On a Mac or Windows, `npm` and `vite` can fail in the sandbox because `node_modules` holds binaries for your machine. Give the sandbox its own:
+On a Mac or Windows, give the sandbox its own `node_modules`, as yours holds binaries for your machine:
 
-1. Add [`sandbox_dirs`](volumes-and-ports.md#sandbox-only-directories) to the project, or to a parent directory to cover all your Node projects:
+1. Add [`sandbox_dirs`](volumes-and-ports.md#sandbox-only-directories) to the project, or to a parent directory for all your Node projects:
 
    ```toml
    # .agenticrc.toml
@@ -60,7 +60,7 @@ On a Mac or Windows, `npm` and `vite` can fail in the sandbox because `node_modu
 
 When the agent changes dependencies, run `npm install` on your machine too.
 
-npm's download cache is emptied after each run. To keep it, add `mounts = ["npm:$CONTAINER_HOME/.npm"]` under `[run]`. Projects using the same volume name share the cache.
+npm's cache is emptied after each run. To keep it, shared by every project with this line, add `mounts = ["npm:$CONTAINER_HOME/.npm"]`.
 
 ## Per-project image set
 

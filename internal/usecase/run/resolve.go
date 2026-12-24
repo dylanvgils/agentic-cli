@@ -295,7 +295,7 @@ func (s *Service) resolveRun(req Request, rc *agenticrc.Config, choice runtimeCh
 	}, nil
 }
 
-// resolveMounts resolves the mounts known before the run starts: the tool's, those of req's flags and rc, and rc's sandbox dirs.
+// resolveMounts resolves the tool's, the flags' and rc's mounts, and rc's sandbox dirs.
 func resolveMounts(req Request, rc *agenticrc.Config, containerHome string) (runMounts, error) {
 	flags := req.Flags
 	base, err := precedence.Mounts(req.Tool.Runtime.Mounts, flags.Volumes, rc, flags.ToolHome, containerHome)

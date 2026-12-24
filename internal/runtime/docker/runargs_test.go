@@ -118,8 +118,8 @@ func TestBuildTmpfsArgs(t *testing.T) {
 
 		// Assert
 		assert.Equal(t, []string{
-			"--tmpfs=/tmp:exec,size=1g",
-			"--tmpfs=/home/user/.cache:exec,size=1g",
+			"--tmpfs=/tmp:exec,size=1g,mode=1777",
+			"--tmpfs=/home/user/.cache:exec,size=1g,mode=1777",
 		}, args)
 	})
 }
