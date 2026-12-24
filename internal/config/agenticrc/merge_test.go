@@ -86,10 +86,11 @@ func TestMergeConfigs(t *testing.T) {
 				CustomInstalls: []CustomInstall{{Name: "golangci-lint", Run: []string{"echo inner"}}},
 			},
 			Run: Run{
-				Mounts: []string{"inner-vol:/mnt/i"},
-				Env:    []string{"inner-env=1"},
-				Ports:  []string{"3000"},
-				Args:   map[string][]string{"copilot": {"--inner"}},
+				Mounts:      []string{"inner-vol:/mnt/i"},
+				SandboxDirs: []string{"inner-dir"},
+				Env:         []string{"inner-env=1"},
+				Ports:       []string{"3000"},
+				Args:        map[string][]string{"copilot": {"--inner"}},
 				Proxy: Proxy{
 					AllowedHosts: []string{"inner.example.test"},
 					Credentials:  []Credential{{Preset: "inner-preset", Secret: "/inner"}},
@@ -106,10 +107,11 @@ func TestMergeConfigs(t *testing.T) {
 				CustomInstalls: []CustomInstall{{Name: "helm", Run: []string{"echo outer"}}},
 			},
 			Run: Run{
-				Mounts: []string{"outer-vol:/mnt/o"},
-				Env:    []string{"outer-env=1"},
-				Ports:  []string{"8080:80"},
-				Args:   map[string][]string{"copilot": {"--outer"}, "claude": {"--other"}},
+				Mounts:      []string{"outer-vol:/mnt/o"},
+				SandboxDirs: []string{"outer-dir"},
+				Env:         []string{"outer-env=1"},
+				Ports:       []string{"8080:80"},
+				Args:        map[string][]string{"copilot": {"--outer"}, "claude": {"--other"}},
 				Proxy: Proxy{
 					AllowedHosts: []string{"outer.example.test"},
 					Credentials:  []Credential{{Preset: "outer-preset", Secret: "/outer"}},
@@ -134,6 +136,7 @@ func TestMergeConfigs(t *testing.T) {
 			},
 		}, result.Build)
 		assert.Equal(t, []string{"outer-vol:/mnt/o", "inner-vol:/mnt/i"}, result.Run.Mounts)
+		assert.Equal(t, []string{"outer-dir", "inner-dir"}, result.Run.SandboxDirs)
 		assert.Equal(t, []string{"outer-env=1", "inner-env=1"}, result.Run.Env)
 		assert.Equal(t, []string{"8080:80", "3000"}, result.Run.Ports)
 		assert.Equal(t, map[string][]string{"copilot": {"--outer", "--inner"}, "claude": {"--other"}}, result.Run.Args)

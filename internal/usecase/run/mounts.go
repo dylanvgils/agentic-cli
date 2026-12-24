@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
@@ -57,6 +59,9 @@ func (m mountSet) checkMounts() error {
 	if err := m.checkSymlinks(); err != nil {
 		return err
 	}
+	if err := m.checkSandboxDirs(); err != nil {
+		return err
+	}
 	return m.checkConfigNotMounted()
 }
 
@@ -98,6 +103,24 @@ func (m mountSet) checkSymlinks() error {
 	return nil
 }
 
+// checkSandboxDirs refuses sandbox dirs that became unusable, e.g. swapped for a symlink.
+func (m mountSet) checkSandboxDirs() error {
+	cwd, err := os.Getwd()
+	if err != nil {
+		return err
+	}
+
+	for _, mount := range m.mounts {
+		if !isSandboxDir(mount, cwd) {
+			continue
+		}
+		if err := checkSandboxDir(workspaceDir(mount), cwd); err != nil {
+			return fmt.Errorf("sandbox dir %w", err)
+		}
+	}
+	return nil
+}
+
 // checkConfigNotMounted refuses any mount containing or inside agentic.json, state.json or the secret store, so the agent
 // can't change machine-wide settings, trust dirs, approve settings itself or read file-backed secrets. The $PWD workspace
 // mount makes this refuse a cwd inside them too.
@@ -124,6 +147,25 @@ func recheckMounts(rs sandbox.RunSpec) error {
 		return fmt.Errorf("mounts changed after the run was checked: %w", err)
 	}
 	return nil
+}
+
+// hasTarget reports whether one of mounts is at target.
+func hasTarget(mounts []sandbox.Mount, target string) bool {
+	return slices.ContainsFunc(mounts, func(m sandbox.Mount) bool { return path.Clean(m.Target) == target })
+}
+
+// overlapping returns the mount, besides the workspace, around or inside m: a link in the outer could redirect the inner.
+func overlapping(m sandbox.Mount, used []sandbox.Mount) (sandbox.Mount, bool) {
+	for _, other := range used {
+		target := path.Clean(other.Target)
+		if target == sandbox.WorkspaceContainerPath {
+			continue
+		}
+		if strings.HasPrefix(m.Target, target+"/") || strings.HasPrefix(target, m.Target+"/") {
+			return other, true
+		}
+	}
+	return sandbox.Mount{}, false
 }
 
 // findRoot returns the first root containing path.

@@ -189,6 +189,7 @@ func runSection(layers []agenticrc.Layer, rc *agenticrc.Config, limits sandbox.R
 	fields := limitFields(layers, rcRunLimits, limits)
 	fields = append(fields,
 		listField(layers, "mounts", rcMounts),
+		listField(layers, "sandbox_dirs", rcSandboxDirs),
 		listField(layers, "env", envKeys),
 		listField(layers, "ports", rcPorts),
 		listField(layers, "args", toolArgs),
@@ -441,6 +442,9 @@ func rcRunLimits(rc *agenticrc.Config) agenticrc.Limits { return rc.Run.Limits }
 
 // rcMounts returns rc's [run] mounts.
 func rcMounts(rc *agenticrc.Config) []string { return rc.Run.Mounts }
+
+// rcSandboxDirs returns rc's [run] sandbox_dirs.
+func rcSandboxDirs(rc *agenticrc.Config) []string { return rc.Run.SandboxDirs }
 
 // rcPorts returns rc's [run] ports.
 func rcPorts(rc *agenticrc.Config) []string { return rc.Run.Ports }

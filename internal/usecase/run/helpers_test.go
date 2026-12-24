@@ -437,3 +437,10 @@ func builtinRegistry() *tools.Registry {
 	builtinTools := builtin.Tools()
 	return tools.NewRegistry(builtinTools...)
 }
+
+// writePackageJSON makes dir a Node package, creating it if needed.
+func writePackageJSON(t *testing.T, dir string) {
+	t.Helper()
+	require.NoError(t, os.MkdirAll(dir, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "package.json"), []byte("{}"), 0o600))
+}

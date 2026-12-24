@@ -72,3 +72,34 @@ func TestToolMounts(t *testing.T) {
 		assert.NotContains(t, out, "started")
 	})
 }
+
+// TestSandboxDirs checks a sandbox dir hides the host's copy and keeps the sandbox's own across runs.
+func TestSandboxDirs(t *testing.T) {
+	// Arrange
+	run := platform.NewToolRun(t).WithSandboxDirs("node_modules", "packages/*/node_modules")
+	dir := run.Dir()
+	removeVolumesOf(t, dir)
+	hostModules := filepath.Join(dir, "node_modules")
+	nested := filepath.Join(dir, "packages", "a")
+	require.NoError(t, os.MkdirAll(nested, 0o755))
+	require.NoError(t, os.Mkdir(hostModules, 0o755))
+	for _, file := range []string{
+		filepath.Join(dir, "package.json"),
+		filepath.Join(nested, "package.json"),
+		filepath.Join(hostModules, "host-marker"),
+	} {
+		require.NoError(t, os.WriteFile(file, []byte("{}"), 0o644))
+	}
+
+	// Act
+	first := run.Run("ls node_modules; touch node_modules/marker packages/a/node_modules/marker && echo written")
+	second := run.Run("ls node_modules/marker packages/a/node_modules/marker")
+
+	// Assert
+	assert.Contains(t, first, "written")
+	assert.NotContains(t, first, "host-marker")
+	assert.Contains(t, second, "packages/a/node_modules/marker")
+	assert.FileExists(t, filepath.Join(hostModules, "host-marker"))
+	assert.NoFileExists(t, filepath.Join(hostModules, "marker"))
+	assert.NoFileExists(t, filepath.Join(nested, "node_modules", "marker"))
+}

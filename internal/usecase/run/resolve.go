@@ -259,8 +259,7 @@ func (s *Service) resolveRun(req Request, rc *agenticrc.Config, choice runtimeCh
 		return runConfig{}, err
 	}
 
-	toolMounts := req.Tool.Runtime.Mounts
-	mounts, err := precedence.Mounts(toolMounts, flags.Volumes, rc, flags.ToolHome, containerHome)
+	mounts, err := resolveMounts(req, rc, containerHome)
 	if err != nil {
 		return runConfig{}, err
 	}
@@ -288,11 +287,29 @@ func (s *Service) resolveRun(req Request, rc *agenticrc.Config, choice runtimeCh
 		},
 		Limits:   limits,
 		Dind:     dind,
-		Mounts:   runMounts{Base: mounts},
+		Mounts:   mounts,
 		Env:      flags.Env,
 		Ports:    ports,
 		Registry: flags.Registry,
 		DryRun:   flags.DryRun,
+	}, nil
+}
+
+// resolveMounts resolves the tool's, the flags' and rc's mounts, and rc's sandbox dirs.
+func resolveMounts(req Request, rc *agenticrc.Config, containerHome string) (runMounts, error) {
+	flags := req.Flags
+	base, err := precedence.Mounts(req.Tool.Runtime.Mounts, flags.Volumes, rc, flags.ToolHome, containerHome)
+	if err != nil {
+		return runMounts{}, err
+	}
+
+	dirs, err := sandboxDirMounts(rc.Run.SandboxDirs, base)
+	if err != nil {
+		return runMounts{}, err
+	}
+	return runMounts{
+		Base:        base,
+		SandboxDirs: dirs,
 	}, nil
 }
 

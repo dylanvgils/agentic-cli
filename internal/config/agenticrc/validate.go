@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"path"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -71,11 +73,46 @@ func validateRun(run Run) error {
 	if _, err := sandbox.ParsePorts(run.Ports); err != nil {
 		return fmt.Errorf("[run] ports: %w", err)
 	}
+	if err := validateSandboxDirs(run.SandboxDirs); err != nil {
+		return fmt.Errorf("[run] sandbox_dirs: %w", err)
+	}
 	if err := validateLimits(run.Dind.Limits); err != nil {
 		return fmt.Errorf("[run.dind] %w", err)
 	}
 
 	return validateProxy(run.Proxy)
+}
+
+// validateSandboxDirs checks each sandbox_dirs entry.
+func validateSandboxDirs(dirs []string) error {
+	for _, dir := range dirs {
+		if err := validateSandboxDir(dir); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateSandboxDir refuses a dir outside the workspace, a ** and a glob as the last element.
+func validateSandboxDir(dir string) error {
+	if !isBelowWorkspace(dir) {
+		return fmt.Errorf("%q must be a path below the workspace, e.g. node_modules", dir)
+	}
+
+	slashed := filepath.ToSlash(dir)
+	pattern := path.Clean(slashed)
+	if _, err := path.Match(pattern, ""); err != nil {
+		return fmt.Errorf("%q: %w", dir, err)
+	}
+	if strings.Contains(pattern, "**") {
+		return fmt.Errorf("%q: ** isn't supported; add an entry per level, e.g. */node_modules", dir)
+	}
+
+	name := path.Base(pattern)
+	if strings.ContainsAny(name, `*?[\`) {
+		return fmt.Errorf("%q: the last element can't be a glob", dir)
+	}
+	return nil
 }
 
 // validateProxy checks the [run.proxy] table.
@@ -277,4 +314,10 @@ func isExactHostname(host string) bool {
 	return !strings.HasPrefix(host, ".") &&
 		!strings.ContainsAny(host, "*/:,") &&
 		!strings.ContainsFunc(host, unprintable)
+}
+
+// isBelowWorkspace reports whether dir is a relative path below the workspace.
+func isBelowWorkspace(dir string) bool {
+	slashed := filepath.ToSlash(dir)
+	return filepath.IsLocal(dir) && !path.IsAbs(slashed) && path.Clean(slashed) != "."
 }

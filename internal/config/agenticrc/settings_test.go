@@ -57,6 +57,8 @@ func TestConfig_GuardedSettings(t *testing.T) {
 			"run.check_updates",
 			"run.instructions.enabled",
 			"run.instructions.custom",
+			// Only hides the project's own dirs behind volumes agentic names
+			"run.sandbox_dirs",
 			// Only points tools at agentic's proxy
 			"run.proxy.integrations",
 		}

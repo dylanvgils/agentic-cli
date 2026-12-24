@@ -93,7 +93,7 @@ func aptPackages() []string {
 func ephemeralDirs() []sandbox.EphemeralDir {
 	return []sandbox.EphemeralDir{
 		tools.TmpDir(),
-		{Path: "$CONTAINER_HOME/.npm", Size: "1g"}, // npm cache for Pi packages
+		tools.NpmCacheDir(), // for Pi packages
 	}
 }
 

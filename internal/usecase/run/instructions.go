@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -24,6 +25,7 @@ type instructionsFacts struct {
 	image         *docker.ImageInfo
 	containerHome string
 	mounts        []sandbox.Mount
+	sandboxDirs   []sandbox.Mount
 	ephemeralDirs []sandbox.EphemeralDir
 	limits        sandbox.ResourceLimits
 	dindLimits    sandbox.ResourceLimits
@@ -108,7 +110,8 @@ func (s *Service) instructionsFacts(c runConfig) instructionsFacts {
 		image:         c.Image,
 		containerHome: c.Homes.Container,
 		mounts:        c.Mounts.Base,
-		ephemeralDirs: c.Tool.Runtime.EphemeralDirs,
+		sandboxDirs:   c.Mounts.SandboxDirs,
+		ephemeralDirs: c.ephemeralDirs(),
 		limits:        c.Limits,
 		dindLimits:    c.Dind.Limits,
 		proxyMode:     c.Egress.Mode,
@@ -201,6 +204,9 @@ func writeFilesystemSection(b *strings.Builder, f instructionsFacts) {
 	for _, m := range f.mounts {
 		writeMountLine(b, m)
 	}
+	for _, m := range f.sandboxDirs {
+		writeSandboxDirLine(b, m)
+	}
 
 	if f.caps.ReadOnlyRoot {
 		for _, p := range f.ephemeralDirs {
@@ -224,6 +230,15 @@ func writeMountLine(b *strings.Builder, m sandbox.Mount) {
 		access = "read-only"
 	}
 	fmt.Fprintf(b, "- `%s`: %s, persists across runs.\n", m.Target, access)
+}
+
+// writeSandboxDirLine writes a sandbox dir's path and how to use it.
+func writeSandboxDirLine(b *strings.Builder, m sandbox.Mount) {
+	fmt.Fprintf(b, "- `%s`: writable, persists across runs, separate from the user's copy. Empty it instead of deleting it.", m.Target)
+	if path.Base(m.Target) == nodeModulesDir {
+		b.WriteString(" If it's empty, install the dependencies first (e.g. `npm ci`).")
+	}
+	b.WriteString("\n")
 }
 
 // writeResourceLimitsSection leaves out the pids limit for a runtime without one.

@@ -126,6 +126,7 @@ func appendLists(result, rc *Config) {
 	build := rc.Build
 
 	resRun.Mounts = append(resRun.Mounts, run.Mounts...)
+	resRun.SandboxDirs = append(resRun.SandboxDirs, run.SandboxDirs...)
 	resRun.Env = append(resRun.Env, run.Env...)
 	resRun.Ports = append(resRun.Ports, run.Ports...)
 	for tool, args := range run.Args {

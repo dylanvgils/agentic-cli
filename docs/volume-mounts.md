@@ -4,10 +4,11 @@ The mounts agentic adds for every tool, and the [checks](#mount-safety) every mo
 
 ## All tools
 
-| Type  | Host path | Container path      | Purpose                    |
-| ----- | --------- | ------------------- | -------------------------- |
-| Bind  | `$PWD`    | `/workspace`        | The project you work on    |
-| Tmpfs | -         | `/tmp` (1 GB, exec) | Scratch space              |
+| Type  | Host path | Container path                      | Purpose                           |
+| ----- | --------- | ----------------------------------- | --------------------------------- |
+| Bind  | `$PWD`    | `/workspace`                        | The project you work on           |
+| Tmpfs | -         | `/tmp` (1 GB, exec)                 | Scratch space                     |
+| Tmpfs | -         | `$CONTAINER_HOME/.npm` (1 GB, exec) | npm cache, on images with Node.js |
 
 ## Mount safety
 

@@ -90,6 +90,14 @@ func Test_Service_buildInstructions(t *testing.T) {
 			rc:     agenticrc.Run{Mounts: []string{"go-mod:$CONTAINER_HOME/go"}, Instructions: custom},
 		},
 		{
+			golden: "container-sandbox-dirs",
+			docker: built,
+			tool:   "claude",
+			pin: func(c *runConfig) {
+				c.Mounts.SandboxDirs = parseMounts(t, "", "app-modules:/workspace/node_modules", "app-venv:/workspace/.venv")
+			},
+		},
+		{
 			golden: "container-proxy-dind",
 			docker: built,
 			tool:   "claude",
