@@ -10,6 +10,17 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
+// npmInstallScript packs a package and installs it from the tarball, so it needs no registry.
+const npmInstallScript = `set -e
+mkdir -p /tmp/dep /tmp/app
+cd /tmp/dep
+echo '{"name":"example-dep","version":"1.0.0"}' > package.json
+npm pack --pack-destination /tmp/app
+cd /tmp/app
+echo '{"name":"example-app","version":"1.0.0"}' > package.json
+npm install --no-audit ./example-dep-1.0.0.tgz
+echo "installed=$(ls node_modules)"`
+
 // TestLayerSmoke checks every extra base layer's runtime starts in the hardened container, through the version script
 // the layer installs.
 func TestLayerSmoke(t *testing.T) {
@@ -46,4 +57,18 @@ func TestMavenProxySettings(t *testing.T) {
 
 	// Assert
 	assert.Contains(t, out, "maven=--global-settings /tmp/agentic-maven-settings.xml\n2\n")
+}
+
+// TestNpmInstall checks npm can install in the node image, whose home is read-only but for npm's cache.
+func TestNpmInstall(t *testing.T) {
+	t.Parallel()
+
+	// Act
+	out := platform.NewToolRun(t).
+		InNamespace(platform.LayersNamespace).
+		WithDefaultMemory().
+		Run(npmInstallScript)
+
+	// Assert
+	assert.Contains(t, out, "installed=example-dep")
 }

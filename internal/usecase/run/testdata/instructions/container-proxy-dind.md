@@ -36,6 +36,7 @@ Only the tools above and the standard Debian utilities (coreutils, `grep`, `sed`
 - `/home/agent/.claude`: writable, persists across runs.
 - `/home/agent/.claude.json`: writable, persists across runs.
 - `/tmp`: writable, cleared when the container exits.
+- `/home/agent/.npm`: writable, cleared when the container exits.
 - Every other path is read-only.
 
 ## Resource limits

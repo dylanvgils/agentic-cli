@@ -60,6 +60,8 @@ On a Mac or Windows, `npm` and `vite` can fail in the sandbox because `node_modu
 
 When the agent changes dependencies, run `npm install` on your machine too.
 
+npm's download cache is emptied after each run. To keep it, add `mounts = ["npm:$CONTAINER_HOME/.npm"]` under `[run]`. Projects using the same volume name share the cache.
+
 ## Per-project image set
 
 Separate images for a Java project:

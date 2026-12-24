@@ -38,6 +38,7 @@ Only the tools above and the standard Debian utilities (coreutils, `grep`, `sed`
 - `/workspace/node_modules`: writable, persists across runs, separate from the user's copy. If it's empty, install the dependencies first (e.g. `npm ci`).
 - `/workspace/.venv`: writable, persists across runs, separate from the user's copy.
 - `/tmp`: writable, cleared when the container exits.
+- `/home/agent/.npm`: writable, cleared when the container exits.
 - Every other path is read-only.
 
 ## Resource limits

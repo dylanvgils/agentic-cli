@@ -58,9 +58,10 @@ type runConfig struct {
 	Limits  sandbox.ResourceLimits // the tool's, resolved against the config
 	Dind    sandbox.DindSpec       // Limits resolved against the tool's
 
-	Mounts runMounts
-	Env    []string // extra env from the flags; precedence.Env merges the config's
-	Ports  []sandbox.PortMapping
+	Mounts        runMounts
+	EphemeralDirs []sandbox.EphemeralDir // the tool's, plus the image layers' caches
+	Env           []string               // extra env from the flags; precedence.Env merges the config's
+	Ports         []sandbox.PortMapping
 
 	Registry string
 	DryRun   bool
@@ -257,7 +258,7 @@ func newRunSpec(c runConfig, mounts mountSet, env []string) sandbox.RunSpec {
 		Ports:          c.Ports,
 		SkipEntrypoint: c.Target.SkipEntrypoint,
 		ToolArgs:       precedence.ToolArgs(c.Target.ToolName, c.Target.ToolArgs, c.Target.SkipEntrypoint, c.RC),
-		EphemeralDirs:  c.Tool.Runtime.EphemeralDirs,
+		EphemeralDirs:  c.EphemeralDirs,
 		Limits:         c.Limits,
 		Credentials:    sandboxCredentials(c.Egress.Credentials),
 		Egress: sandbox.EgressPolicy{
