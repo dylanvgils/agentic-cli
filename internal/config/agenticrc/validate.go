@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"path"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -71,11 +73,34 @@ func validateRun(run Run) error {
 	if _, err := sandbox.ParsePorts(run.Ports); err != nil {
 		return fmt.Errorf("[run] ports: %w", err)
 	}
+	if err := validateSandboxDirs(run.SandboxDirs); err != nil {
+		return fmt.Errorf("[run] sandbox_dirs: %w", err)
+	}
 	if err := validateLimits(run.Dind.Limits); err != nil {
 		return fmt.Errorf("[run.dind] %w", err)
 	}
 
 	return validateProxy(run.Proxy)
+}
+
+// validateSandboxDirs refuses entries that aren't a dir below the workspace, with globs only in the dirs above it.
+func validateSandboxDirs(dirs []string) error {
+	for _, dir := range dirs {
+		slashed := filepath.ToSlash(dir)
+		cleaned := path.Clean(slashed)
+		if dir == "" || cleaned == "." || !filepath.IsLocal(dir) || path.IsAbs(slashed) {
+			return fmt.Errorf("%q must be a path below the workspace, e.g. node_modules", dir)
+		}
+		if _, err := path.Match(cleaned, ""); err != nil {
+			return fmt.Errorf("%q: %w", dir, err)
+		}
+
+		name := path.Base(cleaned)
+		if strings.ContainsAny(name, `*?[\`) {
+			return fmt.Errorf("%q: the last element can't be a glob", dir)
+		}
+	}
+	return nil
 }
 
 // validateProxy checks the [run.proxy] table.

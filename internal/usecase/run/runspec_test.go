@@ -261,7 +261,10 @@ func Test_Service_build(t *testing.T) {
 func Test_Service_buildWithInstructions(t *testing.T) {
 	// Arrange
 	stubRunTempDir(t)
+	cwd := t.TempDir()
+	t.Chdir(cwd)
 	c := newTestRunConfig(t)
+	c.Mounts.SandboxDirs = parseMounts(t, "", "app-modules:/workspace/node_modules")
 	require.NoError(t, setupToolState(c.Tool, c.Homes.Tool))
 
 	// Act
@@ -274,6 +277,8 @@ func Test_Service_buildWithInstructions(t *testing.T) {
 	got, err := os.ReadFile(instructions.Source)
 	require.NoError(t, err)
 	assert.Contains(t, string(got), "# Agentic container environment")
+	assert.Contains(t, rs.Mounts, c.Mounts.SandboxDirs[0])
+	assert.DirExists(t, filepath.Join(cwd, "node_modules"))
 }
 
 func TestToolNeedsMarketplaceSync(t *testing.T) {

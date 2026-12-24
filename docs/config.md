@@ -95,17 +95,18 @@ Shell commands that install a tool. See [Extra packages and tools](images.md#ext
 
 Applied by `agentic run`.
 
-| Key             | Type   | Description                                                                                                        | CLI flag       | Default    |
-| --------------- | ------ | ------------------------------------------------------------------------------------------------------------------ | -------------- | ---------- |
-| `mounts`        | list   | Bind mounts or named volumes, with the same syntax as [`--volume`](volumes-and-ports.md#volumes)                         | `--volume`     | -          |
-| `env`           | list   | `KEY=VALUE`, or bare `KEY` to forward the host value. See [Environment variables](volumes-and-ports.md#environment-variables). | `--env`        | -          |
-| `ports`         | list   | `"PORT"` or `"HOST:GUEST"` to forward from `127.0.0.1`. See [Forwarding ports](volumes-and-ports.md#forwarding-ports).         | `--port`       | -          |
-| `allowed_tools` | list   | Tools you can build and run in this directory tree. See [Merge semantics](#merge-semantics). | -              | all tools  |
-| `runtime`       | string | `"docker"`, or `"microsandbox"` to run in a [microVM](microsandbox.md)                                             | `--runtime`    | `"docker"` |
-| `pids_limit`    | string | PID limit (ignored by microsandbox)                                                                                | `--pids-limit` | `1024`     |
-| `cpus`          | string | CPU limit, of the container or the [VM](microsandbox.md#whats-different-from-docker)                               | `--cpus`       | `4`        |
-| `memory`        | string | Memory limit (e.g. `"8g"`), of the container or the VM                                                             | `--memory`     | `4g`       |
-| `check_updates` | bool   | Check for a newer tool version on run. See [Versions and updates](images.md#versions-and-updates).                 | -              | `true`     |
+| Key             | Type   | Description                                                                                                                                           | CLI flag       | Default    |
+| --------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- | ---------- |
+| `mounts`        | list   | Bind mounts or named volumes, with the same syntax as [`--volume`](volumes-and-ports.md#volumes)                                                      | `--volume`     | -          |
+| `sandbox_dirs`  | list   | Workspace dirs the sandbox keeps its own copy of, e.g. `node_modules`. See [Sandbox-only directories](volumes-and-ports.md#sandbox-only-directories). | -              | -          |
+| `env`           | list   | `KEY=VALUE`, or bare `KEY` to forward the host value. See [Environment variables](volumes-and-ports.md#environment-variables).                        | `--env`        | -          |
+| `ports`         | list   | `"PORT"` or `"HOST:GUEST"` to forward from `127.0.0.1`. See [Forwarding ports](volumes-and-ports.md#forwarding-ports).                                | `--port`       | -          |
+| `allowed_tools` | list   | Tools you can build and run in this directory tree. See [Merge semantics](#merge-semantics).                                                          | -              | all tools  |
+| `runtime`       | string | `"docker"`, or `"microsandbox"` to run in a [microVM](microsandbox.md)                                                                                | `--runtime`    | `"docker"` |
+| `pids_limit`    | string | PID limit (ignored by microsandbox)                                                                                                                   | `--pids-limit` | `1024`     |
+| `cpus`          | string | CPU limit, of the container or the [VM](microsandbox.md#whats-different-from-docker)                                                                  | `--cpus`       | `4`        |
+| `memory`        | string | Memory limit (e.g. `"8g"`), of the container or the VM                                                                                                | `--memory`     | `4g`       |
+| `check_updates` | bool   | Check for a newer tool version on run. See [Versions and updates](images.md#versions-and-updates).                                                    | -              | `true`     |
 
 Mount paths support [placeholders](#mount-variable-expansion). Limits in files must be positive, as docker reads zero or below as no limit; only the flags can lift them.
 
@@ -214,7 +215,7 @@ The prompt shows each changed key, what it controls and what was added (`+`) or 
 
 The file closest to the filesystem root is the _outermost_. The file in `$PWD` is the _innermost_.
 
-- **List keys** (`bases`, `apt_packages`, `aqua_packages`, `custom_installs`, `mounts`, `env`, `ports`, `args` per tool, `proxy.allowed_hosts`, `proxy.allowed_paths`, `proxy.credentials`, `proxy.integrations`, `marketplaces`) add up, outermost first.
+- **List keys** (`bases`, `apt_packages`, `aqua_packages`, `custom_installs`, `mounts`, `sandbox_dirs`, `env`, `ports`, `args` per tool, `proxy.allowed_hosts`, `proxy.allowed_paths`, `proxy.credentials`, `proxy.integrations`, `marketplaces`) add up, outermost first.
 - **Scalar keys** take the innermost value. Booleans count as scalars, so `enabled = false` in an inner file overrides an outer `true`.
 - **`versions`** is resolved per key, so a child can pin `java` and still inherit `node`. An empty value counts as unset.
 - **`instructions.custom`** adds up like a list, joined by blank lines.
@@ -262,14 +263,15 @@ For a scalar, the flag wins, then the innermost file, then the default. Exceptio
 
 List settings combine instead:
 
-| Setting                   | How it combines                                                                     |
-| ------------------------- | ----------------------------------------------------------------------------------- |
-| `bases`, `apt_packages`   | Files (outermost first), then `--base`/`--apt`. Duplicates removed.                 |
-| `aqua_packages`           | Files (outermost first). Duplicates removed.                                        |
-| `mounts`                  | Files and `--volume` combined                                                       |
-| `ports`                   | `--port`, then files. A `--port` replaces a file's port with the same host port; otherwise a host port can only appear once. |
-| `env`                     | Files, then `--env`. The last value for a key wins. Some names are [reserved](volumes-and-ports.md#environment-variables). |
-| `args`                    | Files, then the args after the tool name                                            |
+| Setting                 | How it combines                                                                                                              |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `bases`, `apt_packages` | Files (outermost first), then `--base`/`--apt`. Duplicates removed.                                                          |
+| `aqua_packages`         | Files (outermost first). Duplicates removed.                                                                                 |
+| `mounts`                | Files and `--volume` combined                                                                                                |
+| `sandbox_dirs`          | Files. Duplicates removed. A `mounts` or `--volume` entry for the same dir replaces it.                                      |
+| `ports`                 | `--port`, then files. A `--port` replaces a file's port with the same host port; otherwise a host port can only appear once. |
+| `env`                   | Files, then `--env`. The last value for a key wins. Some names are [reserved](volumes-and-ports.md#environment-variables).   |
+| `args`                  | Files, then the args after the tool name                                                                                     |
 
 `--base-exact` and `--apt-exact` replace the list instead of adding to it. They ignore config files and, during `agentic update`, the list the image was built with. `--base-exact=` or `--apt-exact=` (empty) means none at all. Each can't be combined with its non-exact flag.
 

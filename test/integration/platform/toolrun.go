@@ -59,6 +59,7 @@ type ToolRun struct {
 	t          *testing.T
 	tool       string
 	proxy      *proxyTable
+	dirs       []string // sandbox_dirs
 	flags      []string
 	entrypoint bool
 	dir        string
@@ -149,6 +150,12 @@ func (r *ToolRun) InNamespace(namespace string) *ToolRun {
 // WithVolume adds a --volume mount.
 func (r *ToolRun) WithVolume(spec string) *ToolRun {
 	r.flags = append(r.flags, "--volume", spec)
+	return r
+}
+
+// WithSandboxDirs gives the sandbox its own copy of dirs with sandbox_dirs.
+func (r *ToolRun) WithSandboxDirs(dirs ...string) *ToolRun {
+	r.dirs = append(r.dirs, dirs...)
 	return r
 }
 
@@ -252,6 +259,12 @@ func (r *ToolRun) Launch() *exec.Cmd {
 	return cmd
 }
 
+// Dir returns the run's work dir on the host, for once every option that adds config is set.
+func (r *ToolRun) Dir() string {
+	r.t.Helper()
+	return r.workDir()
+}
+
 // Containers returns the names of a started run's tool container and its sidecars, running or not.
 func (r *ToolRun) Containers() []string {
 	r.t.Helper()
@@ -343,7 +356,7 @@ func (r *ToolRun) workDir() string {
 	if r.dir != "" {
 		return r.dir
 	}
-	if r.proxy == nil {
+	if r.proxy == nil && len(r.dirs) == 0 {
 		r.dir = workDir
 		return r.dir
 	}
@@ -356,13 +369,19 @@ func (r *ToolRun) workDir() string {
 	return r.dir
 }
 
-// rc returns rcContents with the run's proxy table added.
+// rc returns rcContents with the run's proxy table and sandbox dirs added.
 func (r *ToolRun) rc() []byte {
 	r.t.Helper()
 	var rc map[string]any
 	_, err := toml.Decode(rcContents, &rc)
 	require.NoError(r.t, err)
-	rc["run"].(map[string]any)["proxy"] = r.proxy
+	run := rc["run"].(map[string]any)
+	if r.proxy != nil {
+		run["proxy"] = r.proxy
+	}
+	if len(r.dirs) > 0 {
+		run["sandbox_dirs"] = r.dirs
+	}
 
 	var out bytes.Buffer
 	require.NoError(r.t, toml.NewEncoder(&out).Encode(rc))

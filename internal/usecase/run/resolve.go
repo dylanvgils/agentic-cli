@@ -3,6 +3,7 @@ package run
 import (
 	"errors"
 	"fmt"
+	"os"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
@@ -260,7 +261,7 @@ func (s *Service) resolveRun(req Request, rc *agenticrc.Config, choice runtimeCh
 	}
 
 	toolMounts := req.Tool.Runtime.Mounts
-	mounts, err := precedence.Mounts(toolMounts, flags.Volumes, rc, flags.ToolHome, containerHome)
+	mounts, err := resolveMounts(toolMounts, flags, rc, containerHome)
 	if err != nil {
 		return runConfig{}, err
 	}
@@ -288,11 +289,33 @@ func (s *Service) resolveRun(req Request, rc *agenticrc.Config, choice runtimeCh
 		},
 		Limits:   limits,
 		Dind:     dind,
-		Mounts:   runMounts{Base: mounts},
+		Mounts:   mounts,
 		Env:      flags.Env,
 		Ports:    ports,
 		Registry: flags.Registry,
 		DryRun:   flags.DryRun,
+	}, nil
+}
+
+// resolveMounts resolves the mounts known before the run starts: toolMounts, those of flags and rc, and rc's sandbox dirs.
+func resolveMounts(toolMounts []string, flags Flags, rc *agenticrc.Config, containerHome string) (runMounts, error) {
+	base, err := precedence.Mounts(toolMounts, flags.Volumes, rc, flags.ToolHome, containerHome)
+	if err != nil {
+		return runMounts{}, err
+	}
+
+	cwd, err := os.Getwd()
+	if err != nil {
+		return runMounts{}, err
+	}
+	sandboxDirs, err := sandboxDirMounts(rc.Run.SandboxDirs, cwd, base)
+	if err != nil {
+		return runMounts{}, err
+	}
+
+	return runMounts{
+		Base:        base,
+		SandboxDirs: sandboxDirs,
 	}, nil
 }
 

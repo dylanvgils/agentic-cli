@@ -113,6 +113,7 @@ func Test_printProjectConfig(t *testing.T) {
     cpus: 4  (default)
     memory: 4g  (default)
     mounts: (none)
+    sandbox_dirs: (none)
     env: (none)
     ports: (none)
     args: (none)

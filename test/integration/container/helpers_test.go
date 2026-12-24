@@ -6,6 +6,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -40,6 +41,18 @@ func skipWithRemoteDaemon(t *testing.T) {
 	if !strings.HasPrefix(host, "unix://") && !strings.HasPrefix(host, "npipe://") {
 		t.Skipf("docker daemon at %s isn't on this machine, so ports can't be forwarded", host)
 	}
+}
+
+// removeVolumesOf removes the sandbox dir volumes of the project at dir when the test ends.
+func removeVolumesOf(t *testing.T, dir string) {
+	t.Helper()
+	filter := "name=" + filepath.Base(dir) + "-"
+	t.Cleanup(func() {
+		names := platform.Docker(t, "volume", "ls", "--quiet", "--filter", filter)
+		for _, name := range strings.Fields(names) {
+			platform.Docker(t, "volume", "rm", name)
+		}
+	})
 }
 
 // writableScript prints <label>=rw when path can be created (and removes it again), <label>=ro otherwise.

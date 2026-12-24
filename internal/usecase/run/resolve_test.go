@@ -587,6 +587,24 @@ func TestCheckProjectDir(t *testing.T) {
 	})
 }
 
+func Test_resolveMounts(t *testing.T) {
+	// Arrange
+	cwd := t.TempDir()
+	t.Chdir(cwd)
+	rc := &agenticrc.Config{Run: agenticrc.Run{SandboxDirs: []string{".venv", ".cache"}}}
+	flags := Flags{Volumes: []string{"mine:/workspace/.cache"}}
+
+	// Act
+	mounts, err := resolveMounts(nil, flags, rc, "/home/agent")
+
+	// Assert
+	require.NoError(t, err)
+	assert.Equal(t, parseMounts(t, "", "mine:/workspace/.cache"), mounts.Base)
+	require.Len(t, mounts.SandboxDirs, 1)
+	assert.Equal(t, "/workspace/.venv", mounts.SandboxDirs[0].Target)
+	assert.NoDirExists(t, filepath.Join(cwd, ".venv"), "resolving writes nothing")
+}
+
 func Test_Service_resolveRun(t *testing.T) {
 	daemonCaps := sandbox.Capabilities{
 		Features: sandbox.Features{

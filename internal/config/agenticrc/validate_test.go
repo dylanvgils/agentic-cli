@@ -114,6 +114,11 @@ func Test_validateRun(t *testing.T) {
 			want: `[run] ports: port "0.0.0.0:8080:80": ports bind to 127.0.0.1; drop the address`,
 		},
 		{
+			name: "sandbox dir outside the workspace",
+			run:  Run{SandboxDirs: []string{"../node_modules"}},
+			want: `[run] sandbox_dirs: "../node_modules" must be a path below the workspace, e.g. node_modules`,
+		},
+		{
 			name: "invalid proxy table",
 			run:  Run{Proxy: Proxy{Mode: "bogus"}},
 			want: `invalid [run.proxy] mode "bogus": must be "enforce" or "monitor"`,
@@ -126,6 +131,38 @@ func Test_validateRun(t *testing.T) {
 
 			// Assert
 			assert.EqualError(t, err, tt.want)
+		})
+	}
+}
+
+func Test_validateSandboxDirs(t *testing.T) {
+	const notBelow = " must be a path below the workspace, e.g. node_modules"
+
+	for _, tc := range []struct {
+		name string
+		dir  string
+		want string // empty when valid
+	}{
+		{name: "dir", dir: "node_modules"},
+		{name: "nested dir with a trailing slash", dir: "./frontend/node_modules/"},
+		{name: "glob above the dir", dir: "packages/*/node_modules"},
+		{name: "empty", dir: "", want: `""` + notBelow},
+		{name: "workspace itself", dir: "a/..", want: `"a/.."` + notBelow},
+		{name: "parent", dir: "../a", want: `"../a"` + notBelow},
+		{name: "absolute", dir: "/etc", want: `"/etc"` + notBelow},
+		{name: "glob as the dir", dir: "packages/*", want: `"packages/*": the last element can't be a glob`},
+		{name: "malformed glob", dir: "[/node_modules", want: `"[/node_modules": syntax error in pattern`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			err := validateSandboxDirs([]string{tc.dir})
+
+			// Assert
+			if tc.want == "" {
+				assert.NoError(t, err)
+			} else {
+				assert.EqualError(t, err, tc.want)
+			}
 		})
 	}
 }

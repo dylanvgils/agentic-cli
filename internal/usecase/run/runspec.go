@@ -81,6 +81,7 @@ type homes struct {
 // runMounts are the mounts a run adds to the tool's own.
 type runMounts struct {
 	Base         []sandbox.Mount // the tool's own, the flags' and the config's
+	SandboxDirs  []sandbox.Mount // the volumes over the workspace dirs in sandbox_dirs
 	Instructions string          // the instructions snapshot, empty when disabled
 	CABundle     string          // the system CA bundle with the proxy CA, empty when the proxy doesn't decrypt
 }
@@ -134,7 +135,8 @@ func (s *Service) build(c runConfig) (sandbox.RunSpec, error) {
 	return newRunSpec(c, mounts, env), nil
 }
 
-// buildWithInstructions wraps build with run id's instructions snapshot and CA bundle; endRun saves the snapshot back.
+// buildWithInstructions wraps build with run id's instructions snapshot, CA bundle and sandbox dir mountpoints; endRun saves
+// the snapshot back.
 func (s *Service) buildWithInstructions(id sandbox.RunID, c runConfig) (sandbox.RunSpec, error) {
 	content := s.buildInstructions(c)
 	instructions, err := s.prepareInstructions(c, id, content)
@@ -149,6 +151,14 @@ func (s *Service) buildWithInstructions(id sandbox.RunID, c runConfig) (sandbox.
 
 	rs, err := s.build(c)
 	if err != nil {
+		return sandbox.RunSpec{}, err
+	}
+
+	cwd, err := os.Getwd()
+	if err != nil {
+		return sandbox.RunSpec{}, err
+	}
+	if err := createMountpoints(cwd, c.Mounts.SandboxDirs); err != nil {
 		return sandbox.RunSpec{}, err
 	}
 
@@ -214,9 +224,9 @@ func runEnv(c runConfig, mounts mountSet, marketplaceNames []string) ([]string, 
 	return env, nil
 }
 
-// runMountList lists the tool's mounts: its own, flag and config mounts, marketplaces, instructions, then the CA bundle.
+// runMountList lists the tool's mounts: its own, flag and config mounts, sandbox dirs, marketplaces, instructions, then the CA bundle.
 func runMountList(c runConfig, marketplaceMounts []string) ([]sandbox.Mount, error) {
-	mounts := slices.Clone(c.Mounts.Base)
+	mounts := slices.Concat(c.Mounts.Base, c.Mounts.SandboxDirs)
 	specs := slices.Clone(marketplaceMounts)
 	for _, spec := range []string{c.Mounts.Instructions, c.Mounts.CABundle} {
 		if spec != "" {

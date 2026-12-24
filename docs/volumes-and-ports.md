@@ -32,6 +32,23 @@ agentic volume remove --all       # remove all agentic volumes
 
 With the microsandbox runtime, msb stores the volume as `agentic-<name>`. `list` and `remove` cover these too; `create` is Docker-only.
 
+## Sandbox-only directories
+
+Some directories only work on the system that created them. A `node_modules` installed on a Mac has macOS binaries that fail in the Linux sandbox. List such directories in `sandbox_dirs` to give the sandbox its own copy:
+
+```toml
+# .agenticrc.toml
+[run]
+sandbox_dirs = ["node_modules", "packages/*/node_modules"]
+```
+
+- The copy starts empty, persists across runs and never changes the one on your machine.
+- Entries are relative to `$PWD`. Directories above the last one can be globs.
+- An entry is skipped if its parent directory doesn't exist. `node_modules` also needs a `package.json` next to it, so you can set it once in a parent directory's config.
+- A package added during a run gets its own copy from the next run.
+
+Each copy is a named volume, such as `myapp-node_modules-1a2b3c4d`. It stays when you delete or move the project. Find it with `agentic volume list` and remove it with `agentic volume remove <name>`.
+
 ## Forwarding ports
 
 `--port` forwards a port on your machine to the tool, for example to open a dev server the agent started. It takes `PORT` or `HOST:GUEST`, optionally with `/tcp`, and can be repeated.

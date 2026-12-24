@@ -33,6 +33,33 @@ mounts = [
 ]
 ```
 
+## Node projects
+
+On a Mac or Windows, `npm` and `vite` can fail in the sandbox because `node_modules` holds binaries for your machine. Give the sandbox its own:
+
+1. Add [`sandbox_dirs`](volumes-and-ports.md#sandbox-only-directories) to the project, or to a parent directory to cover all your Node projects:
+
+   ```toml
+   # .agenticrc.toml
+   [run]
+   sandbox_dirs = ["node_modules"]
+   ```
+
+2. With [`--proxy`](egress-proxy.md), also allow the registry:
+
+   ```toml
+   [run.proxy]
+   allowed_hosts = ["registry.npmjs.org"]
+   ```
+
+3. Install the dependencies once in the sandbox, or let the agent do it:
+
+   ```bash
+   agentic run claude -- npm ci
+   ```
+
+When the agent changes dependencies, run `npm install` on your machine too.
+
 ## Per-project image set
 
 Separate images for a Java project:

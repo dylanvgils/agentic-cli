@@ -84,6 +84,11 @@
           "items": { "type": "string" },
           "description": "Mounts added to the tool container. Bind: host/path:container/path[:rw], read-only unless rw. Named volume: name:container/path. Supports ~, $HOME, $TOOL_HOME, $CONTAINER_HOME, $PWD."
         },
+        "sandbox_dirs": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Workspace dirs the sandbox keeps its own copy of, in a named volume per project, e.g. node_modules. Relative to the working directory; dirs above the last one can be globs (packages/*/node_modules)."
+        },
         "env": {
           "type": "array",
           "items": { "type": "string" },
