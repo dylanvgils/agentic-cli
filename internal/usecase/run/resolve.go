@@ -3,13 +3,10 @@ package run
 import (
 	"errors"
 	"fmt"
-	"os"
-	"slices"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
-	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/network/credentials"
@@ -262,8 +259,7 @@ func (s *Service) resolveRun(req Request, rc *agenticrc.Config, choice runtimeCh
 		return runConfig{}, err
 	}
 
-	toolMounts := req.Tool.Runtime.Mounts
-	mounts, err := resolveMounts(toolMounts, flags, rc, containerHome)
+	mounts, err := resolveMounts(req, rc, containerHome)
 	if err != nil {
 		return runConfig{}, err
 	}
@@ -289,56 +285,32 @@ func (s *Service) resolveRun(req Request, rc *agenticrc.Config, choice runtimeCh
 			Backend:      choice.backend,
 			Integrations: integrations,
 		},
-		Limits:        limits,
-		Dind:          dind,
-		Mounts:        mounts,
-		EphemeralDirs: ephemeralDirs(req.Tool.Runtime.EphemeralDirs, image, mounts.Base, containerHome),
-		Env:           flags.Env,
-		Ports:         ports,
-		Registry:      flags.Registry,
-		DryRun:        flags.DryRun,
+		Limits:   limits,
+		Dind:     dind,
+		Mounts:   mounts,
+		Env:      flags.Env,
+		Ports:    ports,
+		Registry: flags.Registry,
+		DryRun:   flags.DryRun,
 	}, nil
 }
 
-// resolveMounts resolves the mounts known before the run starts: toolMounts, those of flags and rc, and rc's sandbox dirs.
-func resolveMounts(toolMounts []string, flags Flags, rc *agenticrc.Config, containerHome string) (runMounts, error) {
-	base, err := precedence.Mounts(toolMounts, flags.Volumes, rc, flags.ToolHome, containerHome)
+// resolveMounts resolves the mounts known before the run starts: the tool's, those of req's flags and rc, and rc's sandbox dirs.
+func resolveMounts(req Request, rc *agenticrc.Config, containerHome string) (runMounts, error) {
+	flags := req.Flags
+	base, err := precedence.Mounts(req.Tool.Runtime.Mounts, flags.Volumes, rc, flags.ToolHome, containerHome)
 	if err != nil {
 		return runMounts{}, err
 	}
 
-	cwd, err := os.Getwd()
+	dirs, err := sandboxDirMounts(rc.Run.SandboxDirs, base)
 	if err != nil {
 		return runMounts{}, err
 	}
-	sandboxDirs, err := sandboxDirMounts(rc.Run.SandboxDirs, cwd, base)
-	if err != nil {
-		return runMounts{}, err
-	}
-
 	return runMounts{
 		Base:        base,
-		SandboxDirs: sandboxDirs,
+		SandboxDirs: dirs,
 	}, nil
-}
-
-// ephemeralDirs returns toolDirs plus npm's cache when image has Node.js, without those a mount replaces.
-func ephemeralDirs(
-	toolDirs []sandbox.EphemeralDir,
-	image *docker.ImageInfo,
-	mounts []sandbox.Mount,
-	containerHome string,
-) []sandbox.EphemeralDir {
-	dirs := slices.Clone(toolDirs)
-	npmCache := tools.NpmCacheDir()
-	if image != nil && image.HasLayer(layers.NodeName) && !slices.Contains(dirs, npmCache) {
-		dirs = append(dirs, npmCache)
-	}
-
-	return slices.DeleteFunc(dirs, func(dir sandbox.EphemeralDir) bool {
-		target := sandbox.ExpandTmpfsSpec(dir.Path, containerHome)
-		return slices.ContainsFunc(mounts, func(m sandbox.Mount) bool { return m.Target == target })
-	})
 }
 
 // dindSpec resolves the Docker daemon a run with flags and rc gets on a runtime offering caps; toolLimits are the tool's.

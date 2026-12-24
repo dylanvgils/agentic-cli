@@ -112,6 +112,34 @@ func TestService_Apply(t *testing.T) {
 	})
 }
 
+func TestService_sandboxDirMountpoints(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		run     func(*Service, *Plan) error
+		created bool
+	}{
+		{name: "apply creates them", run: (*Service).Apply, created: true},
+		{name: "dry run writes nothing", run: (*Service).DryRun},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			t.Chdir(t.TempDir())
+			svc := newTestService(&dockertest.Fake{}, nil)
+			c := newTestRunConfig(t)
+			c.Mounts.SandboxDirs = parseMounts(t, "", "app-modules:/workspace/node_modules")
+			plan := newPlan(t, svc, c)
+
+			// Act
+			err := tc.run(svc, plan)
+
+			// Assert
+			require.NoError(t, err)
+			_, statErr := os.Stat("node_modules")
+			assert.Equal(t, tc.created, statErr == nil)
+		})
+	}
+}
+
 func TestService_DryRun(t *testing.T) {
 	t.Run("prints the unwatched run's spec through its runner without a log, then ends the run", func(t *testing.T) {
 		// Arrange

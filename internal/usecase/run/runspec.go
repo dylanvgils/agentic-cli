@@ -11,6 +11,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
+	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/marketplace"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/git"
@@ -58,10 +59,9 @@ type runConfig struct {
 	Limits  sandbox.ResourceLimits // the tool's, resolved against the config
 	Dind    sandbox.DindSpec       // Limits resolved against the tool's
 
-	Mounts        runMounts
-	EphemeralDirs []sandbox.EphemeralDir // the tool's, plus the image layers' caches
-	Env           []string               // extra env from the flags; precedence.Env merges the config's
-	Ports         []sandbox.PortMapping
+	Mounts runMounts
+	Env    []string // extra env from the flags; precedence.Env merges the config's
+	Ports  []sandbox.PortMapping
 
 	Registry string
 	DryRun   bool
@@ -94,6 +94,27 @@ type egressConfig struct {
 	Integrations []string
 	Credentials  []credentials.Resolved
 	CA           *sandbox.ProxyCA // set when the proxy decrypts
+}
+
+// ephemeralDirs returns the tool's ephemeral dirs, plus npm's cache on Node.js, without those a mount replaces.
+func (c runConfig) ephemeralDirs() []sandbox.EphemeralDir {
+	dirs := slices.Clone(c.Tool.Runtime.EphemeralDirs)
+	npmCache := tools.NpmCacheDir()
+	if c.hasNode() && !slices.Contains(dirs, npmCache) {
+		dirs = append(dirs, npmCache)
+	}
+	return slices.DeleteFunc(dirs, c.isMounted)
+}
+
+// hasNode reports whether the tool image is built with Node.js.
+func (c runConfig) hasNode() bool {
+	return c.Image != nil && c.Image.HasLayer(layers.NodeName)
+}
+
+// isMounted reports whether one of the run's own mounts takes dir's place.
+func (c runConfig) isMounted(dir sandbox.EphemeralDir) bool {
+	target := sandbox.ExpandTmpfsSpec(dir.Path, c.Homes.Container)
+	return hasTarget(c.Mounts.Base, target)
 }
 
 // New returns a Service running with deps.
@@ -136,8 +157,7 @@ func (s *Service) build(c runConfig) (sandbox.RunSpec, error) {
 	return newRunSpec(c, mounts, env), nil
 }
 
-// buildWithInstructions wraps build with run id's instructions snapshot, CA bundle and sandbox dir mountpoints; endRun saves
-// the snapshot back.
+// buildWithInstructions wraps build with run id's instructions snapshot and CA bundle; endRun saves the snapshot back.
 func (s *Service) buildWithInstructions(id sandbox.RunID, c runConfig) (sandbox.RunSpec, error) {
 	content := s.buildInstructions(c)
 	instructions, err := s.prepareInstructions(c, id, content)
@@ -152,14 +172,6 @@ func (s *Service) buildWithInstructions(id sandbox.RunID, c runConfig) (sandbox.
 
 	rs, err := s.build(c)
 	if err != nil {
-		return sandbox.RunSpec{}, err
-	}
-
-	cwd, err := os.Getwd()
-	if err != nil {
-		return sandbox.RunSpec{}, err
-	}
-	if err := createMountpoints(cwd, c.Mounts.SandboxDirs); err != nil {
 		return sandbox.RunSpec{}, err
 	}
 
@@ -258,7 +270,7 @@ func newRunSpec(c runConfig, mounts mountSet, env []string) sandbox.RunSpec {
 		Ports:          c.Ports,
 		SkipEntrypoint: c.Target.SkipEntrypoint,
 		ToolArgs:       precedence.ToolArgs(c.Target.ToolName, c.Target.ToolArgs, c.Target.SkipEntrypoint, c.RC),
-		EphemeralDirs:  c.EphemeralDirs,
+		EphemeralDirs:  c.ephemeralDirs(),
 		Limits:         c.Limits,
 		Credentials:    sandboxCredentials(c.Egress.Credentials),
 		Egress: sandbox.EgressPolicy{

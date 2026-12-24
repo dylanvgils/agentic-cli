@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
@@ -124,6 +126,11 @@ func recheckMounts(rs sandbox.RunSpec) error {
 		return fmt.Errorf("mounts changed after the run was checked: %w", err)
 	}
 	return nil
+}
+
+// hasTarget reports whether one of mounts is at target.
+func hasTarget(mounts []sandbox.Mount, target string) bool {
+	return slices.ContainsFunc(mounts, func(m sandbox.Mount) bool { return path.Clean(m.Target) == target })
 }
 
 // findRoot returns the first root containing path.

@@ -9,6 +9,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
@@ -21,46 +22,45 @@ const nodeModulesDir = "node_modules"
 // unsafeVolumeChars matches characters a volume name can't have.
 var unsafeVolumeChars = regexp.MustCompile(`[^a-zA-Z0-9_.-]`)
 
-// sandboxDirMounts returns a named volume for each of cwd's dirs that entries match, over the host's copy; a target that
+// sandboxDirMounts returns a named volume for each workspace dir that entries match, over the host's copy; a dir that
 // taken already mounts is left out.
-func sandboxDirMounts(entries []string, cwd string, taken []sandbox.Mount) ([]sandbox.Mount, error) {
-	targets := make(map[string]bool, len(taken))
-	for _, m := range taken {
-		target := path.Clean(m.Target)
-		targets[target] = true
+func sandboxDirMounts(entries []string, taken []sandbox.Mount) ([]sandbox.Mount, error) {
+	cwd, err := os.Getwd()
+	if err != nil {
+		return nil, err
+	}
+	dirs, err := sandboxDirs(entries, cwd)
+	if err != nil {
+		return nil, err
 	}
 
 	var mounts []sandbox.Mount
-	for _, entry := range entries {
-		dirs, err := matchSandboxDirs(entry, cwd)
-		if err != nil {
-			return nil, fmt.Errorf("sandbox_dirs %q: %w", entry, err)
-		}
-
-		for _, dir := range dirs {
-			target := path.Join(sandbox.WorkspaceContainerPath, dir)
-			if targets[target] {
-				continue
-			}
-			targets[target] = true
-			mounts = append(mounts, sandbox.Mount{
-				Source: sandboxVolumeName(cwd, dir),
-				Target: target,
-				Named:  true,
-			})
+	for _, dir := range dirs {
+		m := sandboxDirMount(cwd, dir)
+		if !hasTarget(taken, m.Target) {
+			mounts = append(mounts, m)
 		}
 	}
 	return mounts, nil
 }
 
-// createMountpoints creates the missing dirs in cwd that mounts go over, which Docker would create as root.
-func createMountpoints(cwd string, mounts []sandbox.Mount) error {
+// sandboxDirMount returns the named volume over dir in cwd.
+func sandboxDirMount(cwd, dir string) sandbox.Mount {
+	return sandbox.Mount{
+		Source: sandboxVolumeName(cwd, dir),
+		Target: path.Join(sandbox.WorkspaceContainerPath, dir),
+		Named:  true,
+	}
+}
+
+// createMountpoints creates the missing workspace dirs that mounts go over, which Docker would create as root.
+func createMountpoints(mounts []sandbox.Mount) error {
 	if len(mounts) == 0 {
 		return nil
 	}
 
-	// A root, so a link planted after the check can't lead outside cwd
-	root, err := os.OpenRoot(cwd)
+	// A root, so a link planted after the check can't lead outside the workspace
+	root, err := os.OpenRoot(".")
 	if err != nil {
 		return err
 	}
@@ -73,6 +73,21 @@ func createMountpoints(cwd string, mounts []sandbox.Mount) error {
 		}
 	}
 	return nil
+}
+
+// sandboxDirs returns the dirs in cwd that entries match, each once.
+func sandboxDirs(entries []string, cwd string) ([]string, error) {
+	var dirs []string
+	for _, entry := range entries {
+		matches, err := matchSandboxDirs(entry, cwd)
+		if err != nil {
+			return nil, fmt.Errorf("sandbox_dirs %q: %w", entry, err)
+		}
+		dirs = append(dirs, matches...)
+	}
+
+	slices.Sort(dirs)
+	return slices.Compact(dirs), nil
 }
 
 // matchSandboxDirs returns the slash-separated dirs in cwd that entry names, existing or not, as long as their parent does.

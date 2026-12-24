@@ -111,7 +111,7 @@ func (s *Service) instructionsFacts(c runConfig) instructionsFacts {
 		containerHome: c.Homes.Container,
 		mounts:        c.Mounts.Base,
 		sandboxDirs:   c.Mounts.SandboxDirs,
-		ephemeralDirs: c.EphemeralDirs,
+		ephemeralDirs: c.ephemeralDirs(),
 		limits:        c.Limits,
 		dindLimits:    c.Dind.Limits,
 		proxyMode:     c.Egress.Mode,
