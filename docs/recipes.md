@@ -62,6 +62,49 @@ When the agent changes dependencies, run `npm install` on your machine too.
 
 npm's download cache is emptied after each run. To keep it, add `mounts = ["npm:$CONTAINER_HOME/.npm"]` under `[run]`. Projects using the same volume name share the cache.
 
+### Private npm registry
+
+The sandbox sees the project's `.npmrc`, but not the login in your `~/.npmrc`. Don't mount that file: the agent could read the token. Use [credential injection](credential-injection.md) instead. For an Azure DevOps feed in the organization `acme`:
+
+1. Create a personal access token with only the **Packaging: Read** scope.
+
+2. Store it as `user:token` in base64, which is what npm sends. Azure ignores the user name:
+
+   ```bash
+   read -rs PAT   # paste the token, then press Enter
+   printf 'any:%s' "$PAT" | base64 | tr -d '\n' | agentic secret set azure-npm --yes
+   unset PAT
+   ```
+
+3. Create `~/.agentic-npmrc` on your machine. It holds no secret, only the name of the variable:
+
+   ```ini
+   //pkgs.dev.azure.com/acme/:_auth=${NPM_FEED_AUTH}
+   ```
+
+4. Add the credential and mount the file:
+
+   ```toml
+   # .agenticrc.toml
+   [run]
+   sandbox_dirs = ["node_modules"]
+   mounts = ["~/.agentic-npmrc:$CONTAINER_HOME/.npmrc"]
+
+   [[run.proxy.credentials]]
+   hosts = ["pkgs.dev.azure.com"]
+   header = "Authorization"
+   env = ["NPM_FEED_AUTH"]
+   secret = "store:azure-npm"
+   ```
+
+5. Run `agentic run claude -- npm ci` and approve the settings. This turns the [proxy](egress-proxy.md) on. Azure can redirect downloads to a storage host: if the run reports a blocked one, add that exact host to `allowed_hosts`. Avoid `.blob.core.windows.net`, as anyone can create storage there.
+
+For other registries:
+
+- **Token login** (`_authToken` in your `~/.npmrc`): store the token as is, and use `_authToken` in step 3.
+- **`_password`** doesn't work: npm decodes it, which breaks the placeholder. Use `_auth` as above.
+- **A token in the project's own `.npmrc`** is readable by the agent. Move it to your `~/.npmrc`.
+
 ## Per-project image set
 
 Separate images for a Java project:
