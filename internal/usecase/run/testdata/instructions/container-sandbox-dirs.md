@@ -35,8 +35,8 @@ Only the tools above and the standard Debian utilities (coreutils, `grep`, `sed`
 - `/workspace`: the project on the user's machine. Writable; changes are real.
 - `/home/agent/.claude`: writable, persists across runs.
 - `/home/agent/.claude.json`: writable, persists across runs.
-- `/workspace/node_modules`: writable, persists across runs, separate from the user's copy. If it's empty, install the dependencies first (e.g. `npm ci`).
-- `/workspace/.venv`: writable, persists across runs, separate from the user's copy.
+- `/workspace/node_modules`: writable, persists across runs, separate from the user's copy. Empty it instead of deleting it. If it's empty, install the dependencies first (e.g. `npm ci`).
+- `/workspace/.venv`: writable, persists across runs, separate from the user's copy. Empty it instead of deleting it.
 - `/tmp`: writable, cleared when the container exits.
 - `/home/agent/.npm`: writable, cleared when the container exits.
 - Every other path is read-only.

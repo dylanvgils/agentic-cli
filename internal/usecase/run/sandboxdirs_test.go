@@ -3,6 +3,7 @@ package run
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
@@ -68,7 +69,7 @@ func Test_sandboxDirMounts(t *testing.T) {
 			want:    []string{"/workspace/node_modules"},
 		},
 		{
-			name:    "dir listed by name goes before a glob inside it",
+			name:    "named dir goes before a glob inside it",
 			entries: []string{"packages/*/lib", "packages"},
 			want:    []string{"/workspace/packages"},
 		},
@@ -125,6 +126,11 @@ func Test_sandboxDirMounts(t *testing.T) {
 			name:  "path that would change the volume spec",
 			entry: "a:b/x",
 			want:  `sandbox_dirs "a:b/x": a:b/x: a path can't contain a colon`,
+		},
+		{
+			name:  "path that would add a line to the instructions",
+			entry: "a\nb",
+			want:  `sandbox_dirs "a\nb": "a\nb": a path can't contain unprintable characters`,
 		},
 	} {
 		t.Run(tc.name+" is refused", func(t *testing.T) {
@@ -186,6 +192,49 @@ func Test_matchSandboxDirs(t *testing.T) {
 	}
 }
 
+func Test_findSandboxDirs(t *testing.T) {
+	dir := t.TempDir()
+	for _, pkg := range []string{"apps/web", "node_modules/dep", ".hidden/pkg"} {
+		writePackageJSON(t, filepath.Join(dir, pkg))
+	}
+
+	for _, tc := range []struct {
+		name  string
+		entry string
+		want  []string
+	}{
+		{
+			name:  "glob skips hidden dirs and installed packages",
+			entry: "*/*/node_modules",
+			want:  []string{"apps/web/node_modules"},
+		},
+		{
+			name:  "glob skips them for other dirs too",
+			entry: "*/dist",
+			want:  []string{"apps/dist"},
+		},
+		{
+			name:  "glob starting with a dot matches hidden dirs",
+			entry: ".*/pkg/node_modules",
+			want:  []string{".hidden/pkg/node_modules"},
+		},
+		{
+			name:  "node_modules named in the entry is matched",
+			entry: "node_modules/*/dist",
+			want:  []string{"node_modules/dep/dist"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			dirs, err := findSandboxDirs(tc.entry, dir)
+
+			// Assert
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, dirs)
+		})
+	}
+}
+
 func Test_createMountpoints(t *testing.T) {
 	mounts := []sandbox.Mount{{Source: "example", Target: "/workspace/a/node_modules", Named: true}}
 
@@ -233,6 +282,27 @@ func Test_sandboxVolumeName(t *testing.T) {
 
 		// Assert
 		assert.Regexp(t, `^app-node_modules-`, name)
+	})
+
+	t.Run("is only the hash without any valid character", func(t *testing.T) {
+		// Act
+		name := sandboxVolumeName("/example.test/проект", "кэш")
+
+		// Assert
+		assert.Regexp(t, `^[0-9a-f]{32}$`, name)
+	})
+
+	t.Run("caps a long path, still differing per dir", func(t *testing.T) {
+		// Arrange
+		long := strings.Repeat("a", 300)
+
+		// Act
+		one := sandboxVolumeName("/example.test/app", long+"/one")
+		other := sandboxVolumeName("/example.test/app", long+"/other")
+
+		// Assert
+		assert.Len(t, one, maxVolumeLabel+33) // a dash and the hash
+		assert.NotEqual(t, one, other)
 	})
 
 	t.Run("differs per project and dir", func(t *testing.T) {
