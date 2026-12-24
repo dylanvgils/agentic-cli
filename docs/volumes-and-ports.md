@@ -34,7 +34,7 @@ With the microsandbox runtime, msb stores the volume as `agentic-<name>`. `list`
 
 ## Sandbox-only directories
 
-Some directories only work on the system that created them. A `node_modules` installed on a Mac has macOS binaries that fail in the Linux sandbox. List such directories in `sandbox_dirs` to give the sandbox its own copy:
+A `node_modules` installed on a Mac has binaries that fail in the Linux sandbox. `sandbox_dirs` gives the sandbox its own copy of such directories:
 
 ```toml
 # .agenticrc.toml
@@ -42,12 +42,13 @@ Some directories only work on the system that created them. A `node_modules` ins
 sandbox_dirs = ["node_modules", "packages/*/node_modules"]
 ```
 
-- The copy starts empty, persists across runs and never changes the one on your machine.
+- The copy starts empty and persists across runs.
 - Entries are relative to `$PWD`. Directories above the last one can be globs.
-- An entry is skipped if its parent directory doesn't exist. `node_modules` also needs a `package.json` next to it, so you can set it once in a parent directory's config.
-- A package added during a run gets its own copy from the next run.
+- An entry is skipped without its parent directory, and `node_modules` without a `package.json` next to it.
+- Symlinks are refused, or skipped with a warning when a glob matches them.
+- Directories are matched when the run starts, so a package added later is covered from the next run.
 
-Each copy is a named volume, such as `myapp-node_modules-1a2b3c4d`. It stays when you delete or move the project. Find it with `agentic volume list` and remove it with `agentic volume remove <name>`.
+Each copy is a named volume, such as `myapp-node_modules-1a2b3c4d`. After deleting a project, remove it with `agentic volume remove <name>`.
 
 ## Forwarding ports
 

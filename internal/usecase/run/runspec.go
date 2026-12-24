@@ -82,7 +82,7 @@ type homes struct {
 // runMounts are the mounts a run adds to the tool's own.
 type runMounts struct {
 	Base         []sandbox.Mount // the tool's own, the flags' and the config's
-	SandboxDirs  []sandbox.Mount // the volumes over the workspace dirs in sandbox_dirs
+	SandboxDirs  []sandbox.Mount // the volumes for sandbox_dirs
 	Instructions string          // the instructions snapshot, empty when disabled
 	CABundle     string          // the system CA bundle with the proxy CA, empty when the proxy doesn't decrypt
 }
@@ -96,7 +96,7 @@ type egressConfig struct {
 	CA           *sandbox.ProxyCA // set when the proxy decrypts
 }
 
-// ephemeralDirs returns the tool's ephemeral dirs, plus npm's cache on Node.js, without those a mount replaces.
+// ephemeralDirs returns the tool's ephemeral dirs plus npm's cache, minus those a mount replaces.
 func (c runConfig) ephemeralDirs() []sandbox.EphemeralDir {
 	dirs := slices.Clone(c.Tool.Runtime.EphemeralDirs)
 	npmCache := tools.NpmCacheDir()
@@ -106,7 +106,7 @@ func (c runConfig) ephemeralDirs() []sandbox.EphemeralDir {
 	return slices.DeleteFunc(dirs, c.isMounted)
 }
 
-// hasNode reports whether the tool image is built with Node.js.
+// hasNode reports whether the tool image has Node.js.
 func (c runConfig) hasNode() bool {
 	return c.Image != nil && c.Image.HasLayer(layers.NodeName)
 }

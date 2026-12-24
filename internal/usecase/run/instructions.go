@@ -232,7 +232,7 @@ func writeMountLine(b *strings.Builder, m sandbox.Mount) {
 	fmt.Fprintf(b, "- `%s`: %s, persists across runs.\n", m.Target, access)
 }
 
-// writeSandboxDirLine tells the agent a sandbox dir isn't the user's copy, so it installs into an empty one.
+// writeSandboxDirLine writes a sandbox dir's path, and how to fill an empty node_modules.
 func writeSandboxDirLine(b *strings.Builder, m sandbox.Mount) {
 	fmt.Fprintf(b, "- `%s`: writable, persists across runs, separate from the user's copy.", m.Target)
 	if path.Base(m.Target) == nodeModulesDir {

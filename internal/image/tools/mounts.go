@@ -36,7 +36,7 @@ func TmpDir() sandbox.EphemeralDir {
 	return sandbox.EphemeralDir{Path: "/tmp", Size: "1g"}
 }
 
-// NpmCacheDir returns npm's cache dir, which npm can't install without.
+// NpmCacheDir is npm's cache, which it can't install without.
 func NpmCacheDir() sandbox.EphemeralDir {
 	return sandbox.EphemeralDir{Path: "$CONTAINER_HOME/.npm", Size: "1g"}
 }

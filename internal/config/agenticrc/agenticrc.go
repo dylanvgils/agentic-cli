@@ -87,7 +87,7 @@ type Proxy struct {
 // Run holds runtime settings from a .agenticrc.toml file.
 type Run struct {
 	Mounts []string `toml:"mounts,omitempty"`
-	// SandboxDirs are workspace dirs, as paths or globs, that the sandbox keeps its own copy of
+	// SandboxDirs are workspace dirs the sandbox has its own copy of
 	SandboxDirs []string `toml:"sandbox_dirs,omitempty"`
 	Env         []string `toml:"env,omitempty"`
 	Ports       []string `toml:"ports,omitempty"`

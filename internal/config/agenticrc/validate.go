@@ -93,7 +93,7 @@ func validateSandboxDirs(dirs []string) error {
 	return nil
 }
 
-// validateSandboxDir refuses an entry that isn't a dir below the workspace, with globs only in the dirs above it.
+// validateSandboxDir refuses a dir outside the workspace and a glob as the last element.
 func validateSandboxDir(dir string) error {
 	if !isBelowWorkspace(dir) {
 		return fmt.Errorf("%q must be a path below the workspace, e.g. node_modules", dir)
@@ -313,7 +313,7 @@ func isExactHostname(host string) bool {
 		!strings.ContainsFunc(host, unprintable)
 }
 
-// isBelowWorkspace reports whether dir is a relative path that stays below the workspace, not the workspace itself.
+// isBelowWorkspace reports whether dir is a relative path below the workspace.
 func isBelowWorkspace(dir string) bool {
 	slashed := filepath.ToSlash(dir)
 	return filepath.IsLocal(dir) && !path.IsAbs(slashed) && path.Clean(slashed) != "."

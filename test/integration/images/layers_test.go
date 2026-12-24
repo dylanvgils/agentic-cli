@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// npmInstallScript packs a package and installs it from the tarball, so it needs no registry.
+// npmInstallScript installs a local package, so it needs no registry.
 const npmInstallScript = `set -e
 mkdir -p /tmp/dep /tmp/app
 cd /tmp/dep
@@ -59,7 +59,7 @@ func TestMavenProxySettings(t *testing.T) {
 	assert.Contains(t, out, "maven=--global-settings /tmp/agentic-maven-settings.xml\n2\n")
 }
 
-// TestNpmInstall checks npm can install in the node image, whose home is read-only but for npm's cache.
+// TestNpmInstall checks npm can install despite the read-only home.
 func TestNpmInstall(t *testing.T) {
 	t.Parallel()
 
