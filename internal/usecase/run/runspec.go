@@ -4,6 +4,7 @@ package run
 import (
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -96,11 +97,11 @@ type egressConfig struct {
 	CA           *sandbox.ProxyCA // set when the proxy decrypts
 }
 
-// ephemeralDirs returns the tool's ephemeral dirs plus npm's cache, minus those a mount replaces.
+// ephemeralDirs returns the tool's dirs and npm's cache, minus those a mount replaces.
 func (c runConfig) ephemeralDirs() []sandbox.EphemeralDir {
 	dirs := slices.Clone(c.Tool.Runtime.EphemeralDirs)
 	npmCache := tools.NpmCacheDir()
-	if c.hasNode() && !slices.Contains(dirs, npmCache) {
+	if c.hasNode() && !slices.Contains(dirs, npmCache) && !c.isInMount(npmCache) {
 		dirs = append(dirs, npmCache)
 	}
 	return slices.DeleteFunc(dirs, c.isMounted)
@@ -111,10 +112,18 @@ func (c runConfig) hasNode() bool {
 	return c.Image != nil && c.Image.HasLayer(layers.NodeName)
 }
 
-// isMounted reports whether one of the run's own mounts takes dir's place.
+// isMounted reports whether one of the run's own mounts is at dir.
 func (c runConfig) isMounted(dir sandbox.EphemeralDir) bool {
 	target := sandbox.ExpandTmpfsSpec(dir.Path, c.Homes.Container)
 	return hasTarget(c.Mounts.Base, target)
+}
+
+// isInMount reports whether dir is below one of the run's own mounts.
+func (c runConfig) isInMount(dir sandbox.EphemeralDir) bool {
+	target := sandbox.ExpandTmpfsSpec(dir.Path, c.Homes.Container)
+	return slices.ContainsFunc(c.Mounts.Base, func(m sandbox.Mount) bool {
+		return strings.HasPrefix(target, path.Clean(m.Target)+"/")
+	})
 }
 
 // New returns a Service running with deps.

@@ -93,7 +93,7 @@ func validateSandboxDirs(dirs []string) error {
 	return nil
 }
 
-// validateSandboxDir refuses a dir outside the workspace and a glob as the last element.
+// validateSandboxDir refuses a dir outside the workspace, a ** and a glob as the last element.
 func validateSandboxDir(dir string) error {
 	if !isBelowWorkspace(dir) {
 		return fmt.Errorf("%q must be a path below the workspace, e.g. node_modules", dir)
@@ -103,6 +103,9 @@ func validateSandboxDir(dir string) error {
 	pattern := path.Clean(slashed)
 	if _, err := path.Match(pattern, ""); err != nil {
 		return fmt.Errorf("%q: %w", dir, err)
+	}
+	if strings.Contains(pattern, "**") {
+		return fmt.Errorf("%q: ** isn't supported; add an entry per level, e.g. */node_modules", dir)
 	}
 
 	name := path.Base(pattern)

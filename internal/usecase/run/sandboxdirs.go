@@ -20,10 +20,13 @@ import (
 // nodeModulesDir is only mounted next to a package.json.
 const nodeModulesDir = "node_modules"
 
+// maxVolumeLabel caps the readable part of a volume name.
+const maxVolumeLabel = 64
+
 // unsafeVolumeChars matches characters a volume name can't have.
 var unsafeVolumeChars = regexp.MustCompile(`[^a-zA-Z0-9_.-]`)
 
-// sandboxDirMounts returns a volume for each dir that entries match, except those taken already mounts.
+// sandboxDirMounts returns a volume for each dir entries match that taken doesn't mount.
 func sandboxDirMounts(entries []string, taken []sandbox.Mount) ([]sandbox.Mount, error) {
 	cwd, err := os.Getwd()
 	if err != nil {
@@ -31,7 +34,7 @@ func sandboxDirMounts(entries []string, taken []sandbox.Mount) ([]sandbox.Mount,
 	}
 
 	var mounts []sandbox.Mount
-	for _, entry := range globsLast(entries) {
+	for _, entry := range entries {
 		used := slices.Concat(taken, mounts)
 		matched, err := matchSandboxDirs(entry, cwd, used)
 		if err != nil {
@@ -51,7 +54,7 @@ func sandboxDirMount(cwd, dir string) sandbox.Mount {
 	}
 }
 
-// createMountpoints creates the missing dirs under mounts, which Docker would create as root.
+// createMountpoints creates the missing host dirs, which Docker would create as root.
 func createMountpoints(mounts []sandbox.Mount) error {
 	if len(mounts) == 0 {
 		return nil
@@ -73,40 +76,8 @@ func createMountpoints(mounts []sandbox.Mount) error {
 	return nil
 }
 
-// globsLast returns entries with the globs last, so a glob match never blocks a dir listed by name.
-func globsLast(entries []string) []string {
-	var named, globs []string
-	for _, entry := range entries {
-		if isGlob(entry) {
-			globs = append(globs, entry)
-		} else {
-			named = append(named, entry)
-		}
-	}
-	return append(named, globs...)
-}
-
-// matchSandboxDirs returns a volume for each dir in cwd that entry matches and used doesn't mount; an unusable one is an
-// error, or skipped if a glob found it.
+// matchSandboxDirs returns the volumes for entry; an unusable dir is an error, or skipped for a glob.
 func matchSandboxDirs(entry, cwd string, used []sandbox.Mount) ([]sandbox.Mount, error) {
-	mounts, err := unmountedSandboxDirs(entry, cwd, used)
-	if err != nil {
-		return nil, err
-	}
-
-	if isGlob(entry) {
-		return usableSandboxMounts(entry, cwd, mounts, used), nil
-	}
-	for _, m := range mounts {
-		if err := checkSandboxMount(m, cwd, used); err != nil {
-			return nil, err
-		}
-	}
-	return mounts, nil
-}
-
-// unmountedSandboxDirs returns a volume for each dir in cwd that entry matches and used doesn't mount, unchecked.
-func unmountedSandboxDirs(entry, cwd string, used []sandbox.Mount) ([]sandbox.Mount, error) {
 	dirs, err := findSandboxDirs(entry, cwd)
 	if err != nil {
 		return nil, err
@@ -115,24 +86,21 @@ func unmountedSandboxDirs(entry, cwd string, used []sandbox.Mount) ([]sandbox.Mo
 	var mounts []sandbox.Mount
 	for _, dir := range dirs {
 		m := sandboxDirMount(cwd, dir)
-		if !hasTarget(used, m.Target) {
-			mounts = append(mounts, m)
+		if hasTarget(used, m.Target) {
+			continue
 		}
-	}
-	return mounts, nil
-}
 
-// usableSandboxMounts returns the mounts that pass the checks, warning about the others.
-func usableSandboxMounts(entry, cwd string, mounts, used []sandbox.Mount) []sandbox.Mount {
-	var usable []sandbox.Mount
-	for _, m := range mounts {
-		if err := checkSandboxMount(m, cwd, used); err != nil {
+		err := checkSandboxMount(m, cwd, used)
+		if err != nil && !isGlob(entry) {
+			return nil, err
+		}
+		if err != nil {
 			logging.Warnf("sandbox_dirs %q: skipped, the sandbox uses the host's copy: %v", entry, err)
 			continue
 		}
-		usable = append(usable, m)
+		mounts = append(mounts, m)
 	}
-	return usable
+	return mounts, nil
 }
 
 // isGlob reports whether entry has a glob.
@@ -140,27 +108,45 @@ func isGlob(entry string) bool {
 	return strings.ContainsAny(entry, `*?[`)
 }
 
-// findSandboxDirs returns the dirs in cwd that entry matches; only their parent has to exist.
+// findSandboxDirs returns the dirs entry matches; only their parent has to exist.
 func findSandboxDirs(entry, cwd string) ([]string, error) {
 	slashed := filepath.ToSlash(entry)
 	pattern := path.Clean(slashed)
 	name := path.Base(pattern)
+	above := path.Dir(pattern)
 	workspace := os.DirFS(cwd)
-	parents, err := fs.Glob(workspace, path.Dir(pattern))
+	parents, err := fs.Glob(workspace, above)
 	if err != nil {
 		return nil, err
 	}
 
 	var dirs []string
 	for _, parent := range parents {
-		if holdsSandboxDir(workspace, parent, name) {
+		if !globMatchesSkipped(above, parent) && holdsSandboxDir(workspace, parent, name) {
 			dirs = append(dirs, path.Join(parent, name))
 		}
 	}
 	return dirs, nil
 }
 
-// holdsSandboxDir reports whether parent is a dir that can hold name; for node_modules, a Node package.
+// globMatchesSkipped reports whether a glob in pattern matched a dir globs skip.
+func globMatchesSkipped(pattern, dir string) bool {
+	globs := strings.Split(pattern, "/")
+	for i, name := range strings.Split(dir, "/") {
+		if isGlob(globs[i]) && isSkippedByGlob(globs[i], name) {
+			return true
+		}
+	}
+	return false
+}
+
+// isSkippedByGlob reports whether name is node_modules, or hidden while glob doesn't start with a dot.
+func isSkippedByGlob(glob, name string) bool {
+	hidden := strings.HasPrefix(name, ".") && !strings.HasPrefix(glob, ".")
+	return hidden || name == nodeModulesDir
+}
+
+// holdsSandboxDir reports whether parent is a dir, and a Node package if name is node_modules.
 func holdsSandboxDir(workspace fs.FS, parent, name string) bool {
 	info, err := fs.Stat(workspace, parent)
 	if err != nil || !info.IsDir() {
@@ -175,7 +161,7 @@ func holdsSandboxDir(workspace fs.FS, parent, name string) bool {
 	return err == nil
 }
 
-// checkSandboxMount refuses a sandbox dir m that can't be mounted in cwd next to used.
+// checkSandboxMount refuses an unusable dir or one overlapping used.
 func checkSandboxMount(m sandbox.Mount, cwd string, used []sandbox.Mount) error {
 	dir := workspaceDir(m)
 	if err := checkSandboxDir(dir, cwd); err != nil {
@@ -216,11 +202,16 @@ func isSandboxDir(m sandbox.Mount, cwd string) bool {
 // sandboxVolumeName names the volume for dir in cwd, with a hash so projects never share one.
 func sandboxVolumeName(cwd, dir string) string {
 	project := projectPath(cwd)
-	label := filepath.Base(project) + "-" + dir
-	safe := unsafeVolumeChars.ReplaceAllString(label, "-")
-	name := safe + "-" + sandboxDirHash(project, dir)
+	text := filepath.Base(project) + "-" + dir
+	return volumeLabel(text) + "-" + sandboxDirHash(project, dir)
+}
+
+// volumeLabel makes text valid as the start of a volume name.
+func volumeLabel(text string) string {
+	safe := unsafeVolumeChars.ReplaceAllString(text, "-")
 	// Docker refuses a name starting with one of these
-	return strings.TrimLeft(name, "._-")
+	label := strings.TrimLeft(safe, "._-")
+	return label[:min(len(label), maxVolumeLabel)]
 }
 
 // sandboxDirHash identifies dir in project.

@@ -154,8 +154,7 @@ func hasTarget(mounts []sandbox.Mount, target string) bool {
 	return slices.ContainsFunc(mounts, func(m sandbox.Mount) bool { return path.Clean(m.Target) == target })
 }
 
-// overlapping returns the mount in used that m contains or is inside, other than the workspace: a link in the outer
-// volume could redirect the inner mount.
+// overlapping returns the mount, besides the workspace, around or inside m: a link in the outer could redirect the inner.
 func overlapping(m sandbox.Mount, used []sandbox.Mount) (sandbox.Mount, bool) {
 	for _, other := range used {
 		target := path.Clean(other.Target)

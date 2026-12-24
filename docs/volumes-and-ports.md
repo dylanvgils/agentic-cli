@@ -43,10 +43,11 @@ sandbox_dirs = ["node_modules", "packages/*/node_modules"]
 ```
 
 - The copy starts empty and persists across runs.
-- Entries are relative to `$PWD`. Directories above the last one can be globs.
+- Entries are relative to `$PWD`. Parent directories can be globs, which skip hidden directories and `node_modules`; `**` isn't supported.
 - An entry is skipped without its parent directory, and `node_modules` without a `package.json` next to it.
-- Symlinks, files, and directories inside or around another mount are refused, or skipped with a warning when a glob matches them.
-- Directories are matched when the run starts, so a package added later is covered from the next run.
+- Symlinks, files and directories overlapping another mount are refused; globs skip them with a warning.
+- Matching happens when the run starts, so a package added later is covered from the next run.
+- Don't delete or replace these directories on your machine during a run, or the sandbox switches to yours.
 
 Each copy is a named volume, such as `myapp-node_modules-<hash>`. After deleting a project, find it with `agentic volume list` and remove it with `agentic volume remove <name>`.
 

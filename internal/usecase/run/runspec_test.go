@@ -300,6 +300,13 @@ func Test_runConfig_ephemeralDirs(t *testing.T) {
 			mounts:   []string{"npm:$CONTAINER_HOME/.npm/"},
 			want:     []sandbox.EphemeralDir{tmp},
 		},
+		{
+			name:     "mount over the home holds the npm cache",
+			toolDirs: []sandbox.EphemeralDir{tmp},
+			image:    node,
+			mounts:   []string{"home:$CONTAINER_HOME"},
+			want:     []sandbox.EphemeralDir{tmp},
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange

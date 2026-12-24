@@ -151,6 +151,11 @@ func Test_validateSandboxDirs(t *testing.T) {
 		{name: "parent", dir: "../a", want: `"../a"` + notBelow},
 		{name: "absolute", dir: "/etc", want: `"/etc"` + notBelow},
 		{name: "glob as the dir", dir: "packages/*", want: `"packages/*": the last element can't be a glob`},
+		{
+			name: "recursive glob",
+			dir:  "**/node_modules",
+			want: `"**/node_modules": ** isn't supported; add an entry per level, e.g. */node_modules`,
+		},
 		{name: "malformed glob", dir: "[/node_modules", want: `"[/node_modules": syntax error in pattern`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
