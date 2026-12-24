@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
@@ -34,7 +35,7 @@ func sandboxDirMounts(entries []string, taken []sandbox.Mount) ([]sandbox.Mount,
 	}
 
 	var mounts []sandbox.Mount
-	for _, entry := range entries {
+	for _, entry := range globsLast(entries) {
 		used := slices.Concat(taken, mounts)
 		matched, err := matchSandboxDirs(entry, cwd, used)
 		if err != nil {
@@ -76,6 +77,19 @@ func createMountpoints(mounts []sandbox.Mount) error {
 	return nil
 }
 
+// globsLast moves globs last, so their matches never block a named dir.
+func globsLast(entries []string) []string {
+	var named, globs []string
+	for _, entry := range entries {
+		if isGlob(entry) {
+			globs = append(globs, entry)
+		} else {
+			named = append(named, entry)
+		}
+	}
+	return append(named, globs...)
+}
+
 // matchSandboxDirs returns the volumes for entry; an unusable dir is an error, or skipped for a glob.
 func matchSandboxDirs(entry, cwd string, used []sandbox.Mount) ([]sandbox.Mount, error) {
 	dirs, err := findSandboxDirs(entry, cwd)
@@ -95,7 +109,7 @@ func matchSandboxDirs(entry, cwd string, used []sandbox.Mount) ([]sandbox.Mount,
 			return nil, err
 		}
 		if err != nil {
-			logging.Warnf("sandbox_dirs %q: skipped, the sandbox uses the host's copy: %v", entry, err)
+			logging.Warnf("sandbox_dirs %q: skipped: %v", entry, err)
 			continue
 		}
 		mounts = append(mounts, m)
@@ -173,10 +187,14 @@ func checkSandboxMount(m sandbox.Mount, cwd string, used []sandbox.Mount) error 
 	return nil
 }
 
-// checkSandboxDir refuses a dir with a colon, through a symlink or that is a file.
+// checkSandboxDir refuses a dir with a colon or unprintable character, through a symlink or that is a file.
 func checkSandboxDir(dir, cwd string) error {
 	if strings.Contains(dir, ":") {
 		return fmt.Errorf("%s: a path can't contain a colon", dir)
+	}
+	// It ends up in the agent's instructions
+	if strings.ContainsFunc(dir, isUnprintable) {
+		return fmt.Errorf("%q: a path can't contain unprintable characters", dir)
 	}
 
 	host := filepath.Join(cwd, dir)
@@ -187,6 +205,11 @@ func checkSandboxDir(dir, cwd string) error {
 		return fmt.Errorf("%s is not a directory", dir)
 	}
 	return nil
+}
+
+// isUnprintable reports whether r is a control or other invisible character, e.g. a newline.
+func isUnprintable(r rune) bool {
+	return !unicode.IsPrint(r)
 }
 
 // workspaceDir returns m's target relative to the workspace.
@@ -203,15 +226,11 @@ func isSandboxDir(m sandbox.Mount, cwd string) bool {
 func sandboxVolumeName(cwd, dir string) string {
 	project := projectPath(cwd)
 	text := filepath.Base(project) + "-" + dir
-	return volumeLabel(text) + "-" + sandboxDirHash(project, dir)
-}
-
-// volumeLabel makes text valid as the start of a volume name.
-func volumeLabel(text string) string {
-	safe := unsafeVolumeChars.ReplaceAllString(text, "-")
+	label := unsafeVolumeChars.ReplaceAllString(text, "-")
+	label = label[:min(len(label), maxVolumeLabel)]
+	name := label + "-" + sandboxDirHash(project, dir)
 	// Docker refuses a name starting with one of these
-	label := strings.TrimLeft(safe, "._-")
-	return label[:min(len(label), maxVolumeLabel)]
+	return strings.TrimLeft(name, "._-")
 }
 
 // sandboxDirHash identifies dir in project.

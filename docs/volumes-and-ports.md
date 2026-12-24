@@ -47,7 +47,7 @@ sandbox_dirs = ["node_modules", "packages/*/node_modules"]
 - An entry is skipped without its parent directory, and `node_modules` without a `package.json` next to it.
 - Symlinks, files and directories overlapping another mount are refused; globs skip them with a warning.
 - Matching happens when the run starts, so a package added later is covered from the next run.
-- Don't delete or replace these directories on your machine during a run, or the sandbox switches to yours.
+- Don't run `rm -rf node_modules` on your machine during a run: the sandbox then uses your `node_modules` instead of its own. If you did, restart the run.
 
 Each copy is a named volume, such as `myapp-node_modules-<hash>`. After deleting a project, find it with `agentic volume list` and remove it with `agentic volume remove <name>`.
 

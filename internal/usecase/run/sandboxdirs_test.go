@@ -69,6 +69,11 @@ func Test_sandboxDirMounts(t *testing.T) {
 			want:    []string{"/workspace/node_modules"},
 		},
 		{
+			name:    "named dir goes before a glob inside it",
+			entries: []string{"packages/*/lib", "packages"},
+			want:    []string{"/workspace/packages"},
+		},
+		{
 			name:    "target with a mount already is skipped",
 			entries: []string{"node_modules"},
 			taken:   []sandbox.Mount{{Source: "mine", Target: "/workspace/node_modules/", Named: true}},
@@ -121,6 +126,11 @@ func Test_sandboxDirMounts(t *testing.T) {
 			name:  "path that would change the volume spec",
 			entry: "a:b/x",
 			want:  `sandbox_dirs "a:b/x": a:b/x: a path can't contain a colon`,
+		},
+		{
+			name:  "path that would add a line to the instructions",
+			entry: "a\nb",
+			want:  `sandbox_dirs "a\nb": "a\nb": a path can't contain unprintable characters`,
 		},
 	} {
 		t.Run(tc.name+" is refused", func(t *testing.T) {
@@ -272,6 +282,14 @@ func Test_sandboxVolumeName(t *testing.T) {
 
 		// Assert
 		assert.Regexp(t, `^app-node_modules-`, name)
+	})
+
+	t.Run("is only the hash without any valid character", func(t *testing.T) {
+		// Act
+		name := sandboxVolumeName("/example.test/проект", "кэш")
+
+		// Assert
+		assert.Regexp(t, `^[0-9a-f]{32}$`, name)
 	})
 
 	t.Run("caps a long path, still differing per dir", func(t *testing.T) {
