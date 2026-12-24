@@ -57,6 +57,22 @@ func Test_sandboxDirMounts(t *testing.T) {
 			want:    []string{"/workspace/node_modules"},
 		},
 		{
+			name:    "mount replaces a symlinked dir",
+			entries: []string{"link/node_modules"},
+			taken:   []sandbox.Mount{{Source: "mine", Target: "/workspace/link/node_modules", Named: true}},
+		},
+		{
+			name:    "workspace mount is no overlap",
+			entries: []string{"node_modules"},
+			taken:   []sandbox.Mount{{Source: ws.dir, Target: "/workspace"}},
+			want:    []string{"/workspace/node_modules"},
+		},
+		{
+			name:    "dir listed by name goes before a glob inside it",
+			entries: []string{"packages/*/lib", "packages"},
+			want:    []string{"/workspace/packages"},
+		},
+		{
 			name:    "target with a mount already is skipped",
 			entries: []string{"node_modules"},
 			taken:   []sandbox.Mount{{Source: "mine", Target: "/workspace/node_modules/", Named: true}},
@@ -80,8 +96,26 @@ func Test_sandboxDirMounts(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		entry string
+		taken []sandbox.Mount
 		want  string
 	}{
+		{
+			name:  "file",
+			entry: "package.json",
+			want:  `sandbox_dirs "package.json": package.json is not a directory`,
+		},
+		{
+			name:  "dir inside another mount",
+			entry: "packages/a/node_modules",
+			taken: []sandbox.Mount{{Source: "mine", Target: "/workspace/packages", Named: true}},
+			want:  `sandbox_dirs "packages/a/node_modules": packages/a/node_modules overlaps the mount at /workspace/packages`,
+		},
+		{
+			name:  "dir around another mount",
+			entry: "node_modules",
+			taken: []sandbox.Mount{{Source: "vite", Target: "/workspace/node_modules/.vite", Named: true}},
+			want:  `sandbox_dirs "node_modules": node_modules overlaps the mount at /workspace/node_modules/.vite`,
+		},
 		{
 			name:  "path through a workspace symlink",
 			entry: "link/node_modules",
@@ -95,7 +129,7 @@ func Test_sandboxDirMounts(t *testing.T) {
 	} {
 		t.Run(tc.name+" is refused", func(t *testing.T) {
 			// Act
-			_, err := sandboxDirMounts([]string{tc.entry}, nil)
+			_, err := sandboxDirMounts([]string{tc.entry}, tc.taken)
 
 			// Assert
 			assert.EqualError(t, err, tc.want)
@@ -103,20 +137,53 @@ func Test_sandboxDirMounts(t *testing.T) {
 	}
 }
 
-// Test_matchSandboxDirs checks a glob skips a symlinked match with a warning.
 func Test_matchSandboxDirs(t *testing.T) {
-	// Arrange
 	ws := chdirSymlinkWorkspace(t)
 	writePackageJSON(t, ws.real)
-	stderr := iostreamstest.StubErr(t)
+	require.NoError(t, os.MkdirAll(filepath.Join(ws.dir, "other"), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(ws.dir, "other", "build"), nil, 0o600))
 
-	// Act
-	dirs, err := matchSandboxDirs("*/node_modules", ws.dir)
+	for _, tc := range []struct {
+		name  string
+		entry string
+		used  []sandbox.Mount
+		want  string // the one target left
+		warn  string
+	}{
+		{
+			name:  "symlink",
+			entry: "*/node_modules",
+			want:  "/workspace/real/node_modules",
+			warn:  "link/node_modules goes through workspace symlink",
+		},
+		{
+			name:  "file",
+			entry: "[or]*/build",
+			want:  "/workspace/real/build",
+			warn:  "other/build is not a directory",
+		},
+		{
+			name:  "dir inside another mount",
+			entry: "[or]*/cache",
+			used:  []sandbox.Mount{{Source: "mine", Target: "/workspace/other", Named: true}},
+			want:  "/workspace/real/cache",
+			warn:  "other/cache overlaps the mount at /workspace/other",
+		},
+	} {
+		t.Run("glob skips a "+tc.name+" with a warning", func(t *testing.T) {
+			// Arrange
+			stderr := iostreamstest.StubErr(t)
 
-	// Assert
-	require.NoError(t, err)
-	assert.Equal(t, []string{"real/node_modules"}, dirs)
-	assert.Contains(t, stderr.String(), "link/node_modules goes through workspace symlink")
+			// Act
+			mounts, err := matchSandboxDirs(tc.entry, ws.dir, tc.used)
+
+			// Assert
+			require.NoError(t, err)
+			require.Len(t, mounts, 1)
+			assert.Equal(t, tc.want, mounts[0].Target)
+			assert.Contains(t, stderr.String(), tc.warn)
+		})
+	}
 }
 
 func Test_createMountpoints(t *testing.T) {
@@ -156,8 +223,16 @@ func Test_sandboxVolumeName(t *testing.T) {
 		again := sandboxVolumeName("/example.test/.my app", "packages/a/node_modules")
 
 		// Assert
-		assert.Regexp(t, `^my-app-packages-a-node_modules-[0-9a-f]{8}$`, name)
+		assert.Regexp(t, `^my-app-packages-a-node_modules-[0-9a-f]{32}$`, name)
 		assert.Equal(t, name, again)
+	})
+
+	t.Run("drops a leading underscore, which docker refuses", func(t *testing.T) {
+		// Act
+		name := sandboxVolumeName("/example.test/_app", "node_modules")
+
+		// Assert
+		assert.Regexp(t, `^app-node_modules-`, name)
 	})
 
 	t.Run("differs per project and dir", func(t *testing.T) {

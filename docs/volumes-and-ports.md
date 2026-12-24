@@ -45,10 +45,10 @@ sandbox_dirs = ["node_modules", "packages/*/node_modules"]
 - The copy starts empty and persists across runs.
 - Entries are relative to `$PWD`. Directories above the last one can be globs.
 - An entry is skipped without its parent directory, and `node_modules` without a `package.json` next to it.
-- Symlinks are refused, or skipped with a warning when a glob matches them.
+- Symlinks, files, and directories inside or around another mount are refused, or skipped with a warning when a glob matches them.
 - Directories are matched when the run starts, so a package added later is covered from the next run.
 
-Each copy is a named volume, such as `myapp-node_modules-1a2b3c4d`. After deleting a project, remove it with `agentic volume remove <name>`.
+Each copy is a named volume, such as `myapp-node_modules-<hash>`. After deleting a project, find it with `agentic volume list` and remove it with `agentic volume remove <name>`.
 
 ## Forwarding ports
 

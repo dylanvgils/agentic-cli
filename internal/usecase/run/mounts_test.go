@@ -266,6 +266,21 @@ func Test_recheckMounts(t *testing.T) {
 		// Assert
 		assert.EqualError(t, err, "mounts changed after the run was checked: mount "+data+" goes through workspace symlink "+data+"; mount the real path instead")
 	})
+
+	t.Run("sandbox dir swapped for a symlink after the check is refused", func(t *testing.T) {
+		// Arrange
+		m := sandboxDirMount(ws.dir, "modules")
+		rs := sandbox.RunSpec{ToolHome: t.TempDir(), Mounts: []sandbox.Mount{m}}
+		require.NoError(t, recheckMounts(rs))
+		link := filepath.Join(ws.dir, "modules")
+		require.NoError(t, os.Symlink(ws.outside, link))
+
+		// Act
+		err := recheckMounts(rs)
+
+		// Assert
+		assert.EqualError(t, err, "mounts changed after the run was checked: sandbox dir modules goes through workspace symlink "+link)
+	})
 }
 
 func Test_within(t *testing.T) {
