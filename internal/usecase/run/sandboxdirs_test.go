@@ -63,7 +63,7 @@ func Test_sandboxDirMounts(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			mounts, err := sandboxDirMounts(tc.entries, ws.dir, tc.taken)
+			mounts, err := sandboxDirMounts(tc.entries, tc.taken)
 
 			// Assert
 			require.NoError(t, err)
@@ -94,7 +94,7 @@ func Test_sandboxDirMounts(t *testing.T) {
 	} {
 		t.Run(tc.name+" is refused", func(t *testing.T) {
 			// Act
-			_, err := sandboxDirMounts([]string{tc.entry}, ws.dir, nil)
+			_, err := sandboxDirMounts([]string{tc.entry}, nil)
 
 			// Assert
 			assert.EqualError(t, err, tc.want)
@@ -108,9 +108,10 @@ func Test_createMountpoints(t *testing.T) {
 	t.Run("creates missing dirs", func(t *testing.T) {
 		// Arrange
 		dir := t.TempDir()
+		t.Chdir(dir)
 
 		// Act
-		err := createMountpoints(dir, mounts)
+		err := createMountpoints(mounts)
 
 		// Assert
 		require.NoError(t, err)
@@ -123,7 +124,7 @@ func Test_createMountpoints(t *testing.T) {
 		planted := []sandbox.Mount{{Source: "example", Target: "/workspace/escape/x", Named: true}}
 
 		// Act
-		err := createMountpoints(ws.dir, planted)
+		err := createMountpoints(planted)
 
 		// Assert
 		require.Error(t, err)

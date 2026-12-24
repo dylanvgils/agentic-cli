@@ -33,6 +33,9 @@ func (s *Service) Apply(plan *Plan) error {
 	}
 	defer func() { warnOnEndRunError(s.endRun(run)) }()
 
+	if err := createMountpoints(plan.config.Mounts.SandboxDirs); err != nil {
+		return err
+	}
 	logDir := runLogDir(run, time.Now())
 	if err := s.openRunLog(logDir, run.ToolHome); err != nil {
 		return err

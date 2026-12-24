@@ -83,22 +83,31 @@ func validateRun(run Run) error {
 	return validateProxy(run.Proxy)
 }
 
-// validateSandboxDirs refuses entries that aren't a dir below the workspace, with globs only in the dirs above it.
+// validateSandboxDirs checks each sandbox_dirs entry.
 func validateSandboxDirs(dirs []string) error {
 	for _, dir := range dirs {
-		slashed := filepath.ToSlash(dir)
-		cleaned := path.Clean(slashed)
-		if dir == "" || cleaned == "." || !filepath.IsLocal(dir) || path.IsAbs(slashed) {
-			return fmt.Errorf("%q must be a path below the workspace, e.g. node_modules", dir)
+		if err := validateSandboxDir(dir); err != nil {
+			return err
 		}
-		if _, err := path.Match(cleaned, ""); err != nil {
-			return fmt.Errorf("%q: %w", dir, err)
-		}
+	}
+	return nil
+}
 
-		name := path.Base(cleaned)
-		if strings.ContainsAny(name, `*?[\`) {
-			return fmt.Errorf("%q: the last element can't be a glob", dir)
-		}
+// validateSandboxDir refuses an entry that isn't a dir below the workspace, with globs only in the dirs above it.
+func validateSandboxDir(dir string) error {
+	if !isBelowWorkspace(dir) {
+		return fmt.Errorf("%q must be a path below the workspace, e.g. node_modules", dir)
+	}
+
+	slashed := filepath.ToSlash(dir)
+	pattern := path.Clean(slashed)
+	if _, err := path.Match(pattern, ""); err != nil {
+		return fmt.Errorf("%q: %w", dir, err)
+	}
+
+	name := path.Base(pattern)
+	if strings.ContainsAny(name, `*?[\`) {
+		return fmt.Errorf("%q: the last element can't be a glob", dir)
 	}
 	return nil
 }
@@ -302,4 +311,10 @@ func isExactHostname(host string) bool {
 	return !strings.HasPrefix(host, ".") &&
 		!strings.ContainsAny(host, "*/:,") &&
 		!strings.ContainsFunc(host, unprintable)
+}
+
+// isBelowWorkspace reports whether dir is a relative path that stays below the workspace, not the workspace itself.
+func isBelowWorkspace(dir string) bool {
+	slashed := filepath.ToSlash(dir)
+	return filepath.IsLocal(dir) && !path.IsAbs(slashed) && path.Clean(slashed) != "."
 }
