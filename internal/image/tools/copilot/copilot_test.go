@@ -131,7 +131,7 @@ func TestMarketplacesScript_plugins(t *testing.T) {
 			name:       "warns about an unregistered marketplace and installs the next plugin",
 			entries:    "missing/dev,acme/new",
 			wantCalls:  "plugin install new@acme-manifest\n",
-			wantStderr: "warning: failed to install plugin missing/dev: marketplace not registered\n",
+			wantStderr: "warning: failed to install plugin missing/dev: marketplace not registered, or replaced by one with the same name\n",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
