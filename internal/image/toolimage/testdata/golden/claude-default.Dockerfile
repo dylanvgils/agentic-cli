@@ -109,7 +109,7 @@ install_plugin() {
   marketplace="$(registered_name "$dir")"
 
   if [[ -z "$marketplace" ]]; then
-    warn "failed to install plugin $entry: marketplace not registered"
+    warn "failed to install plugin $entry: marketplace not registered, or replaced by one with the same name"
     return
   fi
 

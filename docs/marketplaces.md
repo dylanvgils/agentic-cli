@@ -18,11 +18,10 @@ url = "git@github.com:acme/plugin-marketplace.git"
 plugins = ["dev"]
 ```
 
-- Run `agentic build` first if your image predates this key.
-- To turn a plugin off, remove it from `plugins`. Disabling it in the tool only lasts until the next start.
-- Removing a name doesn't uninstall the plugin. Removing the whole marketplace does.
-- A failed install only warns.
-- Plugins that install by running a command always fail, as they need your confirmation. Install those by hand.
+- Older images need an `agentic build` first. Not every tool supports this yet.
+- To turn a plugin off, remove it from `plugins` and disable it in the tool.
+- Plugins are shared with other projects using the same marketplace, and uninstalled with it.
+- A failed install only warns. Plugins that install by running a command always fail; install those by hand.
 
 ## Manage clones
 
