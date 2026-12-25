@@ -167,6 +167,19 @@ func Test_GuardedSetting_hash(t *testing.T) {
 		assert.Equal(t, hex.EncodeToString(sum[:]), hash)
 	})
 
+	t.Run("a marketplace without plugins hashes as before plugins existed", func(t *testing.T) {
+		// Arrange
+		marketplaces := []Marketplace{{Name: "acme", URL: "https://example.test/acme.git"}}
+		old := `[{"name":"acme","url":"https://example.test/acme.git"}]`
+		sum := sha256.Sum256([]byte(old))
+
+		// Act
+		hash := GuardedSetting{Key: "marketplaces", Value: marketplaces}.hash()
+
+		// Assert
+		assert.Equal(t, hex.EncodeToString(sum[:]), hash)
+	})
+
 	t.Run("different values hash differently", func(t *testing.T) {
 		// Act
 		first := GuardedSetting{Key: "run.env", Value: []string{"A"}}.hash()
@@ -267,6 +280,12 @@ func TestLayer_ChangedSettings(t *testing.T) {
 	acmeTenant := layerWith(func(rc *Config) { rc.Run.Proxy.Credentials = tenantCreds("acme.ghe.com") })
 	approvedTenant := acmeTenant.Approve(nil, PhaseRun)
 	approvedMounts := mounts.Approve(nil, PhaseRun)
+	acmeWith := func(plugins ...string) []Marketplace {
+		return []Marketplace{{Name: "acme", URL: "https://example.test/acme.git", Plugins: plugins}}
+	}
+	noPlugins := layerWith(func(rc *Config) { rc.Marketplaces = acmeWith() })
+	withPlugin := layerWith(func(rc *Config) { rc.Marketplaces = acmeWith("dev") })
+	approvedNoPlugins := noPlugins.Approve(nil, PhaseRun)
 	otherMount := map[string]ApprovedSetting{
 		"run.mounts": {Hash: "example-hash", Value: json.RawMessage(`["~/.old:/x:ro"]`)},
 	}
@@ -374,6 +393,20 @@ func TestLayer_ChangedSettings(t *testing.T) {
 					Value:    tenantCreds("other.ghe.com"),
 					Phase:    PhaseRun,
 					Approved: tenantCreds("acme.ghe.com"),
+				},
+			},
+		},
+		{
+			name:     "marketplace with an added plugin is changed",
+			layer:    withPlugin,
+			approved: approvedNoPlugins,
+			phase:    PhaseRun,
+			want: []GuardedSetting{
+				{
+					Key:      "marketplaces",
+					Value:    acmeWith("dev"),
+					Phase:    PhaseRun,
+					Approved: acmeWith(),
 				},
 			},
 		},

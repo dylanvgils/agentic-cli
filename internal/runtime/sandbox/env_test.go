@@ -10,7 +10,13 @@ import (
 
 func TestIsReservedEnvName(t *testing.T) {
 	t.Run("config names are reserved in every run", func(t *testing.T) {
-		for _, key := range []string{"TOOL_HOME", "CONTAINER_HOME", "AGENTIC_MARKETPLACES", "AGENTIC_PROXY_CA"} {
+		for _, key := range []string{
+			"TOOL_HOME",
+			"CONTAINER_HOME",
+			"AGENTIC_MARKETPLACES",
+			"AGENTIC_MARKETPLACE_PLUGINS",
+			"AGENTIC_PROXY_CA",
+		} {
 			// Act
 			reserved := IsReservedEnvName(key, false, false)
 

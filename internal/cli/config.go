@@ -387,12 +387,15 @@ func credentialNames(rc *agenticrc.Config) []string {
 	return names
 }
 
-// marketplaceNames returns each of rc's marketplaces as "name (url)", plus the tools it is limited to.
+// marketplaceNames returns each of rc's marketplaces as "name (url)", plus the tools it is limited to and its plugins.
 func marketplaceNames(rc *agenticrc.Config) []string {
 	names := make([]string, len(rc.Marketplaces))
 	for i, m := range rc.Marketplaces {
 		name := fmt.Sprintf("%s (%s)", m.Name, m.URL)
 		names[i] = withTools(name, m.Tools)
+		if len(m.Plugins) > 0 {
+			names[i] += " plugins: " + strings.Join(m.Plugins, ", ")
+		}
 	}
 	return names
 }

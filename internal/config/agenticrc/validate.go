@@ -231,6 +231,20 @@ func validateMarketplace(marketplace Marketplace) error {
 	if !isRemoteGitURL(marketplace.URL) {
 		return fmt.Errorf("marketplace %q: url %q must be https://, ssh:// or user@host:path", marketplace.Name, marketplace.URL)
 	}
+	return validatePlugins(marketplace)
+}
+
+// validatePlugins checks marketplace's plugin names; a leading '-' would reach the tool's CLI as a flag.
+func validatePlugins(marketplace Marketplace) error {
+	kind := fmt.Sprintf("marketplace %q: plugin", marketplace.Name)
+	for _, plugin := range marketplace.Plugins {
+		if err := validateEntryName(kind, plugin); err != nil {
+			return err
+		}
+		if strings.HasPrefix(plugin, "-") {
+			return fmt.Errorf("%s %q: name must not start with \"-\"", kind, plugin)
+		}
+	}
 	return nil
 }
 
@@ -279,7 +293,7 @@ func validateCustomInstall(install CustomInstall) error {
 	return nil
 }
 
-// validateEntryName checks a marketplace or custom install name is set and safe; kind names the entry in the error.
+// validateEntryName checks a marketplace, plugin or custom install name is set and safe; kind names the entry in the error.
 func validateEntryName(kind, name string) error {
 	if name == "" {
 		return fmt.Errorf("%s: name must not be empty", kind)

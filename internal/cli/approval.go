@@ -226,11 +226,14 @@ func describeCredential(cred agenticrc.Credential) []string {
 	return lines
 }
 
-// describeMarketplace renders a marketplace's name, url and tools.
+// describeMarketplace renders a marketplace's name, url, tools and plugins.
 func describeMarketplace(marketplace agenticrc.Marketplace) string {
 	line := showText(marketplace.Name) + " " + showText(marketplace.URL)
 	if len(marketplace.Tools) > 0 {
 		line += " (tools " + showAll(marketplace.Tools) + ")"
+	}
+	if len(marketplace.Plugins) > 0 {
+		line += " (plugins " + showAll(marketplace.Plugins) + ")"
 	}
 	return line
 }

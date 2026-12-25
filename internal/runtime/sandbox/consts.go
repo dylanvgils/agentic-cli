@@ -24,6 +24,9 @@ const (
 	// MarketplacesEnv lists the names of the mounted plugin marketplaces.
 	MarketplacesEnv = "AGENTIC_MARKETPLACES"
 
+	// MarketplacePluginsEnv lists the plugins to install, each as <marketplace>/<plugin>.
+	MarketplacePluginsEnv = "AGENTIC_MARKETPLACE_PLUGINS"
+
 	// DockerHostEnv, DockerTLSVerifyEnv, DockerCertPathEnv and DockerConfigEnv point the docker CLI at the DinD sidecar.
 	DockerHostEnv      = "DOCKER_HOST"
 	DockerTLSVerifyEnv = "DOCKER_TLS_VERIFY"

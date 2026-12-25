@@ -471,6 +471,47 @@ func Test_Service_syncToolMarketplaces(t *testing.T) {
 	})
 }
 
+func Test_runEnv(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		marketplaces []agenticrc.Marketplace
+		names        []string
+		want         []string
+	}{
+		{
+			name: "plugins of the tool's marketplaces are listed",
+			marketplaces: []agenticrc.Marketplace{
+				{Name: "acme", Plugins: []string{"dev", "lint"}},
+				{Name: "other", Plugins: []string{"skipped"}, Tools: []string{"copilot"}},
+				{Name: "team", Plugins: []string{"docs"}},
+			},
+			names: []string{"acme", "team"},
+			want: []string{
+				"AGENTIC_MARKETPLACES=acme,team",
+				"AGENTIC_MARKETPLACE_PLUGINS=acme/dev,acme/lint,team/docs",
+			},
+		},
+		{
+			name:         "no plugins leaves the plugins var out",
+			marketplaces: []agenticrc.Marketplace{{Name: "acme"}},
+			names:        []string{"acme"},
+			want:         []string{"AGENTIC_MARKETPLACES=acme"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			c := marketplaceRun(t.TempDir(), &agenticrc.Config{Marketplaces: tc.marketplaces})
+
+			// Act
+			env, err := runEnv(c, mountSet{}, tc.names)
+
+			// Assert
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, env)
+		})
+	}
+}
+
 func Test_toolMarketplaceMounts(t *testing.T) {
 	t.Run("warns about a stale clone and still mounts it", func(t *testing.T) {
 		// Arrange
