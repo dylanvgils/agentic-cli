@@ -110,7 +110,7 @@ type Marketplace struct {
 	URL  string `toml:"url,omitempty" json:"url"`
 	// Tools restricts which tools this marketplace is mounted into; empty means every tool.
 	Tools ToolList `toml:"tools,omitempty" json:"tools,omitempty"`
-	// Plugins are installed and enabled every time a tool that supports it starts; omitempty keeps older approvals valid.
+	// Plugins are installed and enabled on every start; omitempty keeps older approvals valid.
 	Plugins []string `toml:"plugins,omitempty" json:"plugins,omitempty"`
 }
 

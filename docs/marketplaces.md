@@ -9,7 +9,7 @@ Share git plugin repos (skills, agents, commands, hooks, MCP servers) with your 
 
 ## Install plugins
 
-List plugins under `plugins` to install and enable them every time Claude Code starts. Copilot ignores the key for now:
+List plugins under `plugins` to install and enable them on every start:
 
 ```toml
 [[marketplaces]]
@@ -18,11 +18,11 @@ url = "git@github.com:acme/plugin-marketplace.git"
 plugins = ["dev"]
 ```
 
-- Images built before this key existed ignore it. Run `agentic build` first.
-- A listed plugin you disable in Claude Code is enabled again on the next start. To turn it off, remove it from `plugins`.
-- Removing a name doesn't uninstall the plugin, it only stops agentic from enabling it. Removing the whole marketplace does uninstall its plugins.
-- A failed install only warns: Claude Code still starts and the other plugins are still tried.
-- Plugins that install by running a command fail with a warning, as they need your confirmation. Install those by hand.
+- Run `agentic build` first if your image predates this key.
+- To turn a plugin off, remove it from `plugins`. Disabling it in the tool only lasts until the next start.
+- Removing a name doesn't uninstall the plugin. Removing the whole marketplace does.
+- A failed install only warns.
+- Plugins that install by running a command always fail, as they need your confirmation. Install those by hand.
 
 ## Manage clones
 

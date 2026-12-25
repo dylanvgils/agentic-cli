@@ -186,7 +186,7 @@ Git plugin repos to share with tools. See [Marketplaces](marketplaces.md).
 | `name`    | string | Local name, must match `^[a-zA-Z0-9._-]+$`. Used as the mount path `~/marketplaces/<name>`.                             | -                     |
 | `url`     | string | `https://`, `ssh://` or `user@host:path`. Local paths and other transports are refused, so it can't expose a host path. | -                     |
 | `tools`   | list   | Tools to mount it into (`claude`, `copilot`)                                                                            | every supporting tool |
-| `plugins` | list   | Plugins to [install and enable](marketplaces.md#install-plugins) every time Claude Code starts (`claude` only)          | -                     |
+| `plugins` | list   | Plugins to [install and enable](marketplaces.md#install-plugins) on every start                                         | -                     |
 
 ```toml
 [[marketplaces]]

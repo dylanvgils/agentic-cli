@@ -234,7 +234,7 @@ func validateMarketplace(marketplace Marketplace) error {
 	return validatePlugins(marketplace)
 }
 
-// validatePlugins checks marketplace's plugin names; a leading '-' would reach the tool's CLI as a flag.
+// validatePlugins checks marketplace's plugin names; a leading '-' would read as a flag.
 func validatePlugins(marketplace Marketplace) error {
 	kind := fmt.Sprintf("marketplace %q: plugin", marketplace.Name)
 	for _, plugin := range marketplace.Plugins {
