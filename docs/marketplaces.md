@@ -7,6 +7,24 @@ Share git plugin repos (skills, agents, commands, hooks, MCP servers) with your 
 - Clones live in `$AGENTIC_HOME/marketplaces/<slug>-<hash>/`, one per `url`, shared by every project that uses it.
 - Each clone is mounted read-only at `~/marketplaces/<name>` and registered with the tool. Removing an entry unregisters it on the next run. Copilot only warns when registration fails.
 
+## Install plugins
+
+List plugins under `plugins` to install and enable them on every start:
+
+```toml
+[[marketplaces]]
+name = "acme-plugins"
+url = "git@github.com:acme/plugin-marketplace.git"
+plugins = ["dev"]
+```
+
+- Older images need an `agentic build` first. Not every tool supports this yet.
+- To turn a plugin off, remove it from `plugins` and disable it in the tool.
+- Plugins are shared with other projects using the same marketplace, and uninstalled with it.
+- A failed install only warns. Plugins that install by running a command always fail; install those by hand.
+
+## Manage clones
+
 ```bash
 agentic marketplace list    # one row per clone and name, with the projects using it (alias: ls, or agentic marketplaces)
 agentic marketplace prune   # remove clones no project uses anymore

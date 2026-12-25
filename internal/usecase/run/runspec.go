@@ -241,6 +241,11 @@ func runEnv(c runConfig, mounts mountSet, marketplaceNames []string) ([]string, 
 	if len(marketplaceNames) > 0 {
 		names := strings.Join(marketplaceNames, ",")
 		env = append(env, sandbox.EnvEntry(sandbox.MarketplacesEnv, names))
+
+		if plugins := marketplacePlugins(c.RC, c.Target.ToolName); len(plugins) > 0 {
+			list := strings.Join(plugins, ",")
+			env = append(env, sandbox.EnvEntry(sandbox.MarketplacePluginsEnv, list))
+		}
 	}
 
 	return env, nil
@@ -300,6 +305,17 @@ func marketplaceEntries(rc *agenticrc.Config, tool string) []marketplace.Entry {
 		entries[i] = marketplace.Entry{Name: m.Name, URL: m.URL}
 	}
 	return entries
+}
+
+// marketplacePlugins returns the plugins rc lists for tool, each as <marketplace>/<plugin>.
+func marketplacePlugins(rc *agenticrc.Config, tool string) []string {
+	var plugins []string
+	for _, m := range rc.MarketplacesFor(tool) {
+		for _, plugin := range m.Plugins {
+			plugins = append(plugins, m.Name+"/"+plugin)
+		}
+	}
+	return plugins
 }
 
 // toolMarketplaceMounts returns the mount spec and name for each synced marketplace, warning about stale clones.

@@ -568,6 +568,12 @@ func Test_marketplaceNames(t *testing.T) {
 	rc := &agenticrc.Config{Marketplaces: []agenticrc.Marketplace{
 		{Name: "acme", URL: "https://git.example.test/acme.git"},
 		{Name: "team", URL: "https://git.example.test/team.git", Tools: []string{"claude", "copilot"}},
+		{
+			Name:    "skills",
+			URL:     "https://git.example.test/skills.git",
+			Tools:   []string{"claude"},
+			Plugins: []string{"dev", "lint"},
+		},
 	}}
 
 	// Act
@@ -577,6 +583,7 @@ func Test_marketplaceNames(t *testing.T) {
 	assert.Equal(t, []string{
 		"acme (https://git.example.test/acme.git)",
 		"team (https://git.example.test/team.git) tools: claude, copilot",
+		"skills (https://git.example.test/skills.git) tools: claude plugins: dev, lint",
 	}, result)
 }
 

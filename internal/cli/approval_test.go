@@ -248,6 +248,16 @@ func Test_describeValue(t *testing.T) {
 			want: []string{"example https://example.test/plugins.git (tools claude, codex)"},
 		},
 		{
+			name: "marketplace shows its plugins",
+			value: agenticrc.Marketplace{
+				Name:    "example",
+				URL:     "https://example.test/plugins.git",
+				Tools:   []string{"claude", "codex"},
+				Plugins: []string{"dev", "lint"},
+			},
+			want: []string{"example https://example.test/plugins.git (tools claude, codex) (plugins dev, lint)"},
+		},
+		{
 			name:  "allowed path shows host and paths",
 			value: agenticrc.AllowedPath{Host: "example.test", Paths: []string{"/a/**", "/b"}},
 			want:  []string{"example.test: /a/**, /b"},

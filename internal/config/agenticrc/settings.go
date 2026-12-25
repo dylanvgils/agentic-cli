@@ -92,7 +92,7 @@ func (c *Config) GuardedSettings() []GuardedSetting { //nolint:funlen // one fla
 			Key:    "marketplaces",
 			Value:  c.Marketplaces,
 			Phase:  PhaseRun,
-			Effect: "plugin repos cloned and mounted into the container",
+			Effect: "plugin repos cloned and mounted into the container, with the listed plugins installed",
 		},
 		{
 			Key:    "tools",

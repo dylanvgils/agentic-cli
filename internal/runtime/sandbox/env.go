@@ -17,6 +17,7 @@ var configEnvNames = []string{
 	ToolHomeEnv,
 	"CONTAINER_HOME", // the container user's home
 	MarketplacesEnv,
+	MarketplacePluginsEnv,
 	ProxyCAEnvName,
 }
 

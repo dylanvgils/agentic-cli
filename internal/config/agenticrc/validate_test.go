@@ -416,9 +416,24 @@ func Test_validateAllowedPath(t *testing.T) {
 }
 
 func Test_validateMarketplace(t *testing.T) {
+	withPlugins := func(plugins ...string) Marketplace {
+		return Marketplace{
+			Name:    "acme",
+			URL:     "https://example.test/acme.git",
+			Plugins: plugins,
+		}
+	}
+
 	t.Run("valid marketplace passes", func(t *testing.T) {
+		// Arrange
+		marketplace := Marketplace{
+			Name:    "acme",
+			URL:     "https://example.test/acme.git",
+			Plugins: []string{"dev", "lint-rules_1.0"},
+		}
+
 		// Act
-		err := validateMarketplace(Marketplace{Name: "acme", URL: "https://example.test/acme.git"})
+		err := validateMarketplace(marketplace)
 
 		// Assert
 		assert.NoError(t, err)
@@ -438,6 +453,21 @@ func Test_validateMarketplace(t *testing.T) {
 			name:        "local url",
 			marketplace: Marketplace{Name: "acme", URL: "/srv/repos/acme"},
 			want:        `marketplace "acme": url "/srv/repos/acme" must be https://, ssh:// or user@host:path`,
+		},
+		{
+			name:        "empty plugin name",
+			marketplace: withPlugins(""),
+			want:        `marketplace "acme": plugin: name must not be empty`,
+		},
+		{
+			name:        "plugin name with a slash",
+			marketplace: withPlugins("dev", "a/b"),
+			want:        `marketplace "acme": plugin "a/b": name must match ^[a-zA-Z0-9._-]+$`,
+		},
+		{
+			name:        "plugin name starting with a dash",
+			marketplace: withPlugins("-x"),
+			want:        `marketplace "acme": plugin "-x": name must not start with "-"`,
 		},
 	}
 	for _, tt := range tests {

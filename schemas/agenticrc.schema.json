@@ -312,6 +312,14 @@
               "anyOf": [{ "enum": ["claude", "copilot"] }, { "type": "string" }]
             },
             "description": "Tool names this marketplace is mounted into (currently claude, copilot - opencode has no marketplace support). Omit to mount into every tool that supports marketplaces."
+          },
+          "plugins": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9._][a-zA-Z0-9._-]*$"
+            },
+            "description": "Plugins to install and enable on every start."
           }
         }
       }

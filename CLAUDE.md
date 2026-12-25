@@ -14,7 +14,7 @@ make verify-checksums   # pinned artifact checksums (fix-checksums to update)
 
 CLI changes need `make build`; image stage changes also need `agentic build`.
 
-More rules load per path from `.claude/rules/` (`tools`, `usecase`, `tests`, `docs`). User-facing changes also update `docs/`.
+More rules load per path from `.claude/rules/` (`tools`, `usecase`, `tests`, `docs`, `shell`). User-facing changes also update `docs/`.
 
 ## Import boundaries
 

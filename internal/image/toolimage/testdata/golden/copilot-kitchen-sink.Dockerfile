@@ -162,37 +162,67 @@ set -euo pipefail
 marketplaces_dir="$HOME/marketplaces"
 
 # Functions
-# Prints "NAME<tab>PATH" per local marketplace. copilot plugin marketplace list has no --json output, so this parses
-# its "NAME (Local: PATH)" lines. Fragile: the text format is not a stable contract, so simplify (or drop the
-# path-matching) once copilot ships machine-readable list output.
+warn() {
+  echo "warning: $1" >&2
+}
+
+# Prints "NAME<tab>PATH" per local marketplace, parsed from "NAME (Local: PATH)" lines
 list_local_marketplaces() {
-  copilot plugin marketplace list 2>/dev/null | awk '
-    i = index($0, " (Local: ") {
-      name = substr($0, 1, i - 1); sub(/^.*[ \t]/, "", name)
-      loc = substr($0, i + 9); sub(/\)$/, "", loc)
-      print name "\t" loc
-    }'
+  copilot plugin marketplace list 2>/dev/null |
+    awk '
+      i = index($0, " (Local: ") {
+        name = substr($0, 1, i - 1)
+        sub(/^.*[ \t]/, "", name)
+        path = substr($0, i + 9)
+        sub(/\)$/, "", path)
+        print name "\t" path
+      }'
+}
+
+# Prints the path of each local marketplace
+list_registered_paths() {
+  list_local_marketplaces |
+    cut -f2
+}
+
+# Registers marketplace $1 unless its path already is, as adding isn't idempotent
+register_marketplace() {
+  local name="$1"
+  local dir="$marketplaces_dir/$name"
+
+  if [[ ! -d "$dir" ]]; then
+    return
+  fi
+  if grep -qxF "$dir" <<< "$registered_paths"; then
+    return
+  fi
+  copilot plugin marketplace add "$dir" || warn "failed to register marketplace $name"
+}
+
+# Removes marketplace $1 if its path $2 is ours and no longer mounted
+deregister_if_unmounted() {
+  local name="$1"
+  local path="$2"
+  local parent
+  parent="$(dirname -- "$path")"
+
+  if [[ -z "$name" || "$parent" != "$marketplaces_dir" || -d "$path" ]]; then
+    return
+  fi
+  copilot plugin marketplace remove --force "$name" || warn "failed to deregister marketplace $name"
 }
 
 # Main
-# Register AGENTIC_MARKETPLACES into Copilot
-# Not idempotent, so skip marketplaces already registered (e.g. from a previous run against the same persisted
-# $HOME/.copilot mount). Matched by local path rather than name, since copilot derives its name from the manifest.
 if [[ -n "${AGENTIC_MARKETPLACES:-}" ]]; then
-  registered_locs="$(list_local_marketplaces | cut -f2)"
+  registered_paths="$(list_registered_paths)"
   IFS=',' read -ra marketplace_names <<< "$AGENTIC_MARKETPLACES"
   for name in "${marketplace_names[@]}"; do
-    dir="$marketplaces_dir/$name"
-    [[ -d "$dir" ]] || continue
-    grep -qxF "$dir" <<< "$registered_locs" && continue
-    copilot plugin marketplace add "$dir" || echo "warning: failed to register marketplace $name" >&2
+    register_marketplace "$name"
   done
 fi
 
-# Deregister marketplaces this container no longer mounts, e.g. removed from .agenticrc.toml
-while IFS=$'\t' read -r name loc; do
-  [[ -n "$name" && "$(dirname -- "$loc")" == "$marketplaces_dir" && ! -d "$loc" ]] || continue
-  copilot plugin marketplace remove --force "$name" || echo "warning: failed to deregister marketplace $name" >&2
+while IFS=$'\t' read -r name path; do
+  deregister_if_unmounted "$name" "$path"
 done < <(list_local_marketplaces)
 
 exec copilot "$@"

@@ -181,16 +181,18 @@ See [Credential injection](credential-injection.md) for usage.
 
 Git plugin repos to share with tools. See [Marketplaces](marketplaces.md).
 
-| Key     | Type   | Description                                                                                     | Default               |
-| ------- | ------ | ----------------------------------------------------------------------------------------------- | --------------------- |
-| `name`  | string | Local name, must match `^[a-zA-Z0-9._-]+$`. Used as the mount path `~/marketplaces/<name>`.     | -                     |
-| `url`   | string | `https://`, `ssh://` or `user@host:path`. Local paths and other transports are refused, so it can't expose a host path. | -                     |
-| `tools` | list   | Tools to mount it into (`claude`, `copilot`)                                                    | every supporting tool |
+| Key       | Type   | Description                                                                                                             | Default               |
+| --------- | ------ | ----------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| `name`    | string | Local name, must match `^[a-zA-Z0-9._-]+$`. Used as the mount path `~/marketplaces/<name>`.                             | -                     |
+| `url`     | string | `https://`, `ssh://` or `user@host:path`. Local paths and other transports are refused, so it can't expose a host path. | -                     |
+| `tools`   | list   | Tools to mount it into (`claude`, `copilot`)                                                                            | every supporting tool |
+| `plugins` | list   | Plugins to [install and enable](marketplaces.md#install-plugins) on every start                                         | -                     |
 
 ```toml
 [[marketplaces]]
 name = "acme-plugins"
 url  = "git@github.com:acme/plugin-marketplace.git"
+plugins = ["dev"]
 
 [[marketplaces]]
 name = "claude-only-thing"
