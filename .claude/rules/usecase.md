@@ -16,4 +16,5 @@ Template: `internal/usecase/build`.
   4. `Apply(plan)`.
 - Add `DryRun` only if there is a command or Dockerfile to print.
 - Use another usecase through an interface in `deps.go`, taken in `New`; the cli builds the real one.
+- Only `usecase/clean` removes images.
 - Get user approval through an interface or func the cli implements; never read stdin.

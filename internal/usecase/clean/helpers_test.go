@@ -34,19 +34,35 @@ func builtinRegistry() *tools.Registry {
 	return tools.NewRegistry(builtinTools...)
 }
 
-// fakeRuns implements RunningTools with the tools it holds.
-type fakeRuns map[string]bool
-
-func (f fakeRuns) RunningTools() (map[string]bool, error) {
-	return f, nil
+// fakeRuns implements ActiveRuns with the tools and images it holds.
+type fakeRuns struct {
+	tools  map[string]bool
+	images map[string]bool
+	// onImages, if set, runs on each RunningImages call.
+	onImages func()
 }
 
-// failingRuns implements RunningTools, failing with err.
+func (f fakeRuns) RunningTools() (map[string]bool, error) {
+	return f.tools, nil
+}
+
+func (f fakeRuns) RunningImages() (map[string]bool, error) {
+	if f.onImages != nil {
+		f.onImages()
+	}
+	return f.images, nil
+}
+
+// failingRuns implements ActiveRuns, failing with err.
 type failingRuns struct {
 	err error
 }
 
 func (f failingRuns) RunningTools() (map[string]bool, error) {
+	return nil, f.err
+}
+
+func (f failingRuns) RunningImages() (map[string]bool, error) {
 	return nil, f.err
 }
 

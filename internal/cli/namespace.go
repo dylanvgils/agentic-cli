@@ -1,13 +1,12 @@
 package cli
 
 import (
-	"cmp"
 	"slices"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
+	"github.com/dylanvgils/agentic-cli/internal/usecase/clean"
 	"github.com/spf13/cobra"
 )
 
@@ -57,14 +56,17 @@ func runNamespacePrune(cmd *cobra.Command, _ []string) error {
 		return err
 	}
 
-	filter := docker.NamespaceFilter(namespace)
-	images, err := dockerClient.ListAllImages(filter)
+	svc := newCleanService()
+	plan, err := svc.Resolve(clean.Scope{
+		Namespace:      namespace,
+		WholeNamespace: true,
+	})
 	if err != nil {
 		return err
 	}
 
 	// Only ask when there is something to remove
-	if len(images) == 0 {
+	if len(plan.Targets) == 0 {
 		logging.Infof("no images found in namespace %q", namespace)
 		return nil
 	}
@@ -75,7 +77,8 @@ func runNamespacePrune(cmd *cobra.Command, _ []string) error {
 		return nil
 	}
 
-	return removeNamespaceImages(namespace, images)
+	logCleanSummary(plan)
+	return svc.Apply(plan)
 }
 
 // listNamespaces prints each namespace that has an agentic image, sorted.
@@ -97,34 +100,6 @@ func listNamespaces() error {
 	}
 
 	return nil
-}
-
-// removeNamespaceImages removes images, which all belong to namespace.
-func removeNamespaceImages(namespace string, images []*docker.ImageInfo) error {
-	logging.Infof("removing %d image(s) in namespace %q", len(images), namespace)
-
-	// A dockerd image is built FROM its tool image, so it goes first
-	images = slices.Clone(images)
-	slices.SortStableFunc(images, func(a, b *docker.ImageInfo) int {
-		return cmp.Compare(dockerdFirst(b), dockerdFirst(a))
-	})
-
-	for _, image := range images {
-		logging.Stepf("%s/%s", image.Namespace, image.Tool)
-		if err := dockerClient.CleanImage(image.Image); err != nil {
-			return err
-		}
-	}
-
-	return nil
-}
-
-// dockerdFirst ranks a dockerd image above the tool images.
-func dockerdFirst(image *docker.ImageInfo) int {
-	if image.Tool == toolimage.DockerdImageSuffix {
-		return 1
-	}
-	return 0
 }
 
 // uniqueNamespaces returns the namespaces of images once each, in the order first seen.

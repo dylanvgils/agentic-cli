@@ -5,10 +5,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox/microsandboxtest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -66,6 +67,10 @@ func Test_listNamespaces(t *testing.T) {
 func Test_runNamespacesPrune(t *testing.T) {
 	// Keep the repo's own .agenticrc.toml out of the test
 	t.Chdir(t.TempDir())
+	// Keep the host's data and msb images out of the test
+	home := t.TempDir()
+	stubToolHome(t, home)
+	stubMicrosandbox(t, &microsandboxtest.Fake{})
 
 	stubFlag(t, namespacePruneCmd, "namespace", "agentic")
 	oneImage := func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
@@ -74,32 +79,98 @@ func Test_runNamespacesPrune(t *testing.T) {
 
 	t.Run("confirmed y removes the resolved namespace's images", func(t *testing.T) {
 		// Arrange
-		var capturedFilters []docker.ImageFilter
-		stubDocker(t, &dockertest.Fake{ListAllImagesFn: func(filters ...docker.ImageFilter) ([]*docker.ImageInfo, error) {
-			capturedFilters = filters
-			return oneImage()
-		}})
+		var firstFilters []docker.ImageFilter
 		var cleaned []string
 		stubDocker(t, &dockertest.Fake{
+			ListAllImagesFn: func(filters ...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+				if firstFilters == nil {
+					firstFilters = filters
+				}
+				return oneImage()
+			},
 			CleanImageFn: func(image string) error { cleaned = append(cleaned, image); return nil },
 		})
 		iostreamstest.StubIn(t, "y\n")
-		iostreamstest.StubErr(t)
+		logBuf := iostreamstest.StubErr(t)
 
 		// Act
 		err := runNamespacePrune(namespacePruneCmd, nil)
 
 		// Assert
 		require.NoError(t, err)
-		assert.Equal(t, []docker.ImageFilter{docker.NamespaceFilter("agentic")}, capturedFilters)
-		assert.Equal(t, []string{"agentic-claude"}, cleaned)
+		assert.Equal(t, []docker.ImageFilter{docker.NamespaceFilter("agentic")}, firstFilters)
+		assert.Equal(t, []string{"agentic-claude-dockerd", "agentic-claude"}, cleaned)
+		assert.Contains(t, logBuf.String(), "agentic: removing 1 image(s): agentic/claude\n=> agentic/claude\n")
+	})
+
+	t.Run("keeps an image an active run uses", func(t *testing.T) {
+		// Arrange
+		var cleaned []string
+		stubDocker(t, &dockertest.Fake{
+			ListAllImagesFn: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+				return []*docker.ImageInfo{
+					{
+						Image:     "agentic-claude",
+						Namespace: "agentic",
+						Tool:      "claude",
+					},
+					{
+						Image:     "agentic-copilot",
+						Namespace: "agentic",
+						Tool:      "copilot",
+					},
+				}, nil
+			},
+			ListRunningContainersFn: func() ([]*docker.ContainerInfo, error) {
+				return []*docker.ContainerInfo{{Name: "agentic-claude-abc", Image: "agentic-claude"}}, nil
+			},
+			CleanImageFn: func(image string) error { cleaned = append(cleaned, image); return nil },
+		})
+		iostreamstest.StubIn(t, "y\n")
+		logBuf := iostreamstest.StubErr(t)
+
+		// Act
+		err := runNamespacePrune(namespacePruneCmd, nil)
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, []string{"agentic-copilot-dockerd", "agentic-copilot"}, cleaned)
+		assert.Contains(t, logBuf.String(), "=> agentic/claude (in use, kept)\n=> agentic/copilot\n")
+	})
+
+	t.Run("keeps an image a running VM uses on every runtime", func(t *testing.T) {
+		// Arrange
+		var cleaned []string
+		recordClean := func(image string) error { cleaned = append(cleaned, image); return nil }
+		stubDocker(t, &dockertest.Fake{
+			ListAllImagesFn: oneImage,
+			CleanImageFn:    recordClean,
+		})
+		stubMicrosandbox(t, &microsandboxtest.Fake{
+			ListRunningFn: func() ([]*microsandbox.Sandbox, error) {
+				return []*microsandbox.Sandbox{{Image: "agentic-claude", Tool: "claude"}}, nil
+			},
+			CleanImageFn: recordClean,
+		})
+		iostreamstest.StubIn(t, "y\n")
+		logBuf := iostreamstest.StubErr(t)
+
+		// Act
+		err := runNamespacePrune(namespacePruneCmd, nil)
+
+		// Assert
+		require.NoError(t, err)
+		assert.Empty(t, cleaned)
+		assert.Contains(t, logBuf.String(), "=> agentic/claude (in use, kept)\n")
 	})
 
 	t.Run("declined n removes nothing", func(t *testing.T) {
 		// Arrange
-		stubDocker(t, &dockertest.Fake{ListAllImagesFn: oneImage})
 		var cleanCalled bool
-		stubDocker(t, &dockertest.Fake{CleanImageFn: func(string) error { cleanCalled = true; return nil }})
+		stubDocker(t, &dockertest.Fake{
+			ListAllImagesFn: oneImage,
+			CleanImageFn:    func(string) error { cleanCalled = true; return nil },
+		})
 		iostreamstest.StubIn(t, "n\n")
 		errLog := iostreamstest.StubErr(t)
 
@@ -139,52 +210,6 @@ func Test_runNamespacesPrune(t *testing.T) {
 
 		// Assert
 		require.ErrorContains(t, err, "docker daemon not running")
-	})
-}
-
-func Test_removeNamespaceImages(t *testing.T) {
-	images := []*docker.ImageInfo{
-		{Image: "agentic-claude", Namespace: "agentic", Tool: "claude"},
-		{Image: "agentic-copilot", Namespace: "agentic", Tool: "copilot"},
-	}
-
-	t.Run("removes dockerd images first, after one summary line", func(t *testing.T) {
-		// Arrange
-		logBuf := iostreamstest.StubErr(t)
-		var cleaned []string
-		stubDocker(t, &dockertest.Fake{
-			CleanImageFn: func(image string) error { cleaned = append(cleaned, image); return nil },
-		})
-		withDockerd := append(images, &docker.ImageInfo{
-			Image:     "agentic-claude-dockerd",
-			Namespace: "agentic",
-			Tool:      toolimage.DockerdImageSuffix,
-		})
-
-		// Act
-		err := removeNamespaceImages("agentic", withDockerd)
-
-		// Assert
-		require.NoError(t, err)
-		assert.Equal(t, []string{"agentic-claude-dockerd", "agentic-claude", "agentic-copilot"}, cleaned)
-		assert.Contains(t, logBuf.String(), `agentic: removing 3 image(s) in namespace "agentic"`)
-	})
-
-	t.Run("stops at the first remove error", func(t *testing.T) {
-		// Arrange
-		iostreamstest.StubErr(t)
-		var cleaned []string
-		stubDocker(t, &dockertest.Fake{CleanImageFn: func(image string) error {
-			cleaned = append(cleaned, image)
-			return fmt.Errorf("remove failed")
-		}})
-
-		// Act
-		err := removeNamespaceImages("agentic", images)
-
-		// Assert
-		require.ErrorContains(t, err, "remove failed")
-		assert.Equal(t, []string{"agentic-claude"}, cleaned)
 	})
 }
 

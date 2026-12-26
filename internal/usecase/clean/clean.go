@@ -3,6 +3,7 @@ package clean
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
@@ -17,7 +18,7 @@ import (
 type Service struct {
 	docker   Docker
 	tools    *tools.Registry
-	runs     RunningTools
+	runs     ActiveRuns
 	runtimes []ImageCleaner // other runtimes holding copies of the tool images, cleaned best-effort
 	home     string         // agentic data dir, for the custom installs store and sidecar state
 }
@@ -48,12 +49,14 @@ type Scope struct {
 	Tool      string
 	Namespace string
 	All       bool
+	// WholeNamespace targets every tool in Namespace, so an empty Tool never does by accident.
+	WholeNamespace bool
 	// Data also removes the tools' data dirs, also of unknown tools.
 	Data bool
 }
 
 // New returns a Service cleaning agentic state under home and registry's tool images from every runtime.
-func New(home string, d Docker, registry *tools.Registry, runs RunningTools, runtimes ...ImageCleaner) *Service {
+func New(home string, d Docker, registry *tools.Registry, runs ActiveRuns, runtimes ...ImageCleaner) *Service {
 	return &Service{
 		docker:   d,
 		tools:    registry,
@@ -93,6 +96,12 @@ func (s *Service) Apply(plan Plan) error {
 	return s.removeData(plan.Data)
 }
 
+// CleanProxy removes the proxy image, unless an active run uses it.
+func (s *Service) CleanProxy() error {
+	s.sweepInterrupted()
+	return s.cleanSidecarImages(sidecars.ProxyImage)
+}
+
 // Prune removes leftovers of interrupted runs, dangling images, tool definitions no image records, with logs every
 // run's logs and, if confirmCache approves, the build cache.
 func (s *Service) Prune(logs bool, confirmCache func() bool) error {
@@ -124,7 +133,12 @@ func (s *Service) Prune(logs bool, confirmCache func() bool) error {
 
 // removeTargets removes the targets' images, then the stored entries no image uses.
 func (s *Service) removeTargets(targets []Target) error {
-	inUse, err := s.imagesInUse()
+	if len(targets) == 0 {
+		return nil
+	}
+
+	s.sweepInterrupted()
+	inUse, err := s.runs.RunningImages()
 	if err != nil {
 		return err
 	}
@@ -170,11 +184,11 @@ func (s *Service) removeSharedResources() error {
 		return err
 	}
 
-	// Interrupted runs go first, so only active runs keep the global images
+	// Interrupted runs go first, so only active runs keep an image
 	if _, err := s.docker.SweepRuns(s.home); err != nil {
 		return err
 	}
-	if err := s.cleanGlobalImages(); err != nil {
+	if err := s.cleanSidecarImages(sidecars.ProxyImage, sidecars.DindImage, sidecars.AquaImage); err != nil {
 		return err
 	}
 
@@ -182,14 +196,14 @@ func (s *Service) removeSharedResources() error {
 	return s.docker.RemoveNetwork()
 }
 
-// cleanGlobalImages removes the global proxy, dind and aqua images, keeping those an active run uses.
-func (s *Service) cleanGlobalImages() error {
-	inUse, err := s.imagesInUse()
+// cleanSidecarImages removes the given sidecar images, keeping those an active run uses.
+func (s *Service) cleanSidecarImages(images ...string) error {
+	inUse, err := s.runs.RunningImages()
 	if err != nil {
 		return err
 	}
 
-	for _, image := range []string{sidecars.ProxyImage, sidecars.DindImage, sidecars.AquaImage} {
+	for _, image := range images {
 		if stepKept(image, inUse[image]) {
 			continue
 		}
@@ -200,11 +214,27 @@ func (s *Service) cleanGlobalImages() error {
 	return nil
 }
 
+// sweepInterrupted removes interrupted runs, so only active runs keep an image; a failure only warns.
+func (s *Service) sweepInterrupted() {
+	if _, err := s.docker.SweepRuns(s.home); err != nil {
+		logging.Warnf("could not remove every interrupted run: %v", err)
+	}
+}
+
 // resolveImages returns the image plan for scope.
 func (s *Service) resolveImages(scope Scope) (Plan, error) {
 	if scope.All {
-		targets, err := s.resolveAll(scope.Tool)
+		var filters []docker.ImageFilter
+		if scope.Tool != "" {
+			filters = append(filters, docker.ToolFilter(scope.Tool))
+		}
+		targets, err := s.listTargets(filters...)
 		return Plan{Targets: targets, SharedResources: scope.Tool == ""}, err
+	}
+	if scope.WholeNamespace {
+		namespaceFilter := docker.NamespaceFilter(scope.Namespace)
+		targets, err := s.listTargets(namespaceFilter)
+		return Plan{Targets: targets}, err
 	}
 
 	if !s.tools.Knows(scope.Tool) {
@@ -241,45 +271,40 @@ func (s *Service) resolveUnknown(scope Scope) (Plan, error) {
 	return Plan{}, s.tools.Check(scope.Tool)
 }
 
-// resolveAll returns a target per tool image, or filterTool's, known or not.
-func (s *Service) resolveAll(filterTool string) ([]Target, error) {
-	var filters []docker.ImageFilter
-	if filterTool != "" {
-		filters = append(filters, docker.ToolFilter(filterTool))
-	}
-
+// listTargets returns a target per tool that has an image matching filters, known or not.
+func (s *Service) listTargets(filters ...docker.ImageFilter) ([]Target, error) {
 	images, err := s.docker.ListAllImages(filters...)
 	if err != nil {
 		return nil, err
 	}
 
+	listed := make(map[string]bool, len(images))
+	for _, info := range images {
+		listed[info.Image] = true
+	}
+
 	var targets []Target
 	for _, info := range images {
-		if !info.IsToolImage() {
-			continue
+		toolImage, isDockerd := dockerdToolImage(info)
+		switch {
+		case info.IsToolImage():
+			targets = append(targets, Target{
+				Label: info.Namespace + "/" + info.Tool,
+				Tool:  info.Tool,
+				Image: info.Image,
+			})
+		// Else it goes with its tool image
+		case isDockerd && !listed[toolImage]:
+			tool := strings.TrimPrefix(toolImage, info.Namespace+"-")
+			targets = append(targets, Target{
+				Label: info.Namespace + "/" + tool,
+				Tool:  tool,
+				Image: toolImage,
+			})
 		}
-		targets = append(targets, Target{
-			Label: info.Namespace + "/" + info.Tool,
-			Tool:  info.Tool,
-			Image: info.Image,
-		})
 	}
 
 	return targets, nil
-}
-
-// imagesInUse returns the images of agentic's running containers.
-func (s *Service) imagesInUse() (map[string]bool, error) {
-	containers, err := s.docker.ListRunningContainers()
-	if err != nil {
-		return nil, err
-	}
-
-	inUse := make(map[string]bool, len(containers))
-	for _, c := range containers {
-		inUse[c.Image] = true
-	}
-	return inUse, nil
 }
 
 // storedRefs returns the storedRefs of agentic's images.
@@ -370,6 +395,14 @@ func (s *Service) unusedDefinitions(inUse storedRefs) []agenticrc.Tool {
 		}
 	}
 	return unused
+}
+
+// dockerdToolImage returns the name of the tool image a dockerd image belongs to, or false for any other image.
+func dockerdToolImage(info *docker.ImageInfo) (string, bool) {
+	if info.DockerdParent == "" {
+		return "", false
+	}
+	return strings.CutSuffix(info.Image, "-"+toolimage.DockerdImageSuffix)
 }
 
 // stepKept reports label, marked as kept when an active run uses it; returns inUse.

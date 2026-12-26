@@ -115,6 +115,47 @@ func Test_Service_List(t *testing.T) {
 	})
 }
 
+func Test_Service_RunningImages(t *testing.T) {
+	d := &dockertest.Fake{ListRunningContainersFn: func() ([]*docker.ContainerInfo, error) {
+		return []*docker.ContainerInfo{
+			{Image: "agentic-claude", Tool: "claude"},
+			{Image: "agentic-proxy"},
+		}, nil
+	}}
+
+	t.Run("joins every runtime's images, sidecars included", func(t *testing.T) {
+		// Arrange
+		msb := &microsandboxtest.Fake{ListRunningFn: func() ([]*microsandbox.Sandbox, error) {
+			return []*microsandbox.Sandbox{{Image: "agentic-opencode", Tool: "opencode"}}, nil
+		}}
+		svc := New(d, msb)
+
+		// Act
+		running, err := svc.RunningImages()
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, map[string]bool{
+			"agentic-claude":   true,
+			"agentic-proxy":    true,
+			"agentic-opencode": true,
+		}, running)
+	})
+
+	t.Run("fails when msb can't list its VMs", func(t *testing.T) {
+		// Arrange
+		errList := errors.New("msb error")
+		msb := &microsandboxtest.Fake{ListRunningFn: func() ([]*microsandbox.Sandbox, error) { return nil, errList }}
+		svc := New(d, msb)
+
+		// Act
+		_, err := svc.RunningImages()
+
+		// Assert
+		assert.ErrorIs(t, err, errList)
+	})
+}
+
 func Test_Service_RunningTools(t *testing.T) {
 	t.Run("joins every runtime's tools in any namespace", func(t *testing.T) {
 		// Arrange

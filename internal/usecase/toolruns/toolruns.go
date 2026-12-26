@@ -8,6 +8,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -64,6 +65,27 @@ func (s *Service) RunningTools() (map[string]bool, error) {
 	}
 	for _, tool := range vmTools {
 		running[tool] = true
+	}
+	return running, nil
+}
+
+// RunningImages returns the images of running containers, sidecars included, and VMs, or an error when it can't tell.
+func (s *Service) RunningImages() (map[string]bool, error) {
+	containers, err := s.docker.ListRunningContainers()
+	if err != nil {
+		return nil, err
+	}
+	sandboxes, err := s.runningVMs()
+	if err != nil {
+		return nil, err
+	}
+
+	running := make(map[string]bool)
+	for _, c := range containers {
+		running[c.Image] = true
+	}
+	for _, sb := range sandboxes {
+		running[sb.Image] = true
 	}
 	return running, nil
 }
@@ -140,12 +162,17 @@ func (s *Service) msbRuns() []Run {
 	return runs
 }
 
-// msbTools returns the tool of every running VM, or nothing when msb isn't installed.
-func (s *Service) msbTools() ([]string, error) {
+// runningVMs returns the running VMs, or nothing when msb isn't installed.
+func (s *Service) runningVMs() ([]*microsandbox.Sandbox, error) {
 	if s.msb.Available() != nil {
 		return nil, nil
 	}
-	sandboxes, err := s.msb.ListRunning()
+	return s.msb.ListRunning()
+}
+
+// msbTools returns the tool of every running VM, or nothing when msb isn't installed.
+func (s *Service) msbTools() ([]string, error) {
+	sandboxes, err := s.runningVMs()
 	if err != nil {
 		return nil, err
 	}

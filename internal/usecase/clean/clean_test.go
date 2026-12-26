@@ -24,7 +24,7 @@ import (
 var errFake = errors.New("docker error")
 
 func TestService_Resolve(t *testing.T) {
-	t.Run("all scope with a tool dispatches to resolveAll and keeps the shared resources", func(t *testing.T) {
+	t.Run("all scope with a tool narrows to that tool and keeps the shared resources", func(t *testing.T) {
 		// Arrange
 		var capturedFilters []docker.ImageFilter
 		d := &dockertest.Fake{
@@ -53,6 +53,26 @@ func TestService_Resolve(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		assert.True(t, plan.SharedResources)
+	})
+
+	t.Run("whole namespace scope targets its tool images only", func(t *testing.T) {
+		// Arrange
+		var capturedFilters []docker.ImageFilter
+		d := &dockertest.Fake{
+			ListAllImagesFn: func(filters ...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+				capturedFilters = filters
+				return []*docker.ImageInfo{{Image: "work-claude", Namespace: "work", Tool: "claude"}}, nil
+			},
+		}
+		svc := New(t.TempDir(), d, builtinRegistry(), fakeRuns{})
+
+		// Act
+		plan, err := svc.Resolve(Scope{Namespace: "work", WholeNamespace: true})
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, Plan{Targets: []Target{{Label: "work/claude", Tool: "claude", Image: "work-claude"}}}, plan)
+		assert.Equal(t, []docker.ImageFilter{docker.NamespaceFilter("work")}, capturedFilters)
 	})
 
 	t.Run("single tool resolves to its image in the namespace", func(t *testing.T) {
@@ -92,7 +112,7 @@ func TestService_Resolve(t *testing.T) {
 	})
 }
 
-func Test_resolveAll(t *testing.T) {
+func Test_listTargets(t *testing.T) {
 	t.Run("includes unknown tools, but no sidecar, base or dockerd images", func(t *testing.T) {
 		// Arrange
 		d := &dockertest.Fake{
@@ -113,7 +133,7 @@ func Test_resolveAll(t *testing.T) {
 		}
 
 		// Act
-		targets, err := New(t.TempDir(), d, builtinRegistry(), fakeRuns{}).resolveAll("")
+		targets, err := New(t.TempDir(), d, builtinRegistry(), fakeRuns{}).listTargets()
 
 		// Assert
 		require.NoError(t, err)
@@ -121,6 +141,27 @@ func Test_resolveAll(t *testing.T) {
 			{Label: "work/claude", Tool: "claude", Image: "work-claude"},
 			{Label: "work/removed", Tool: "removed", Image: "work-removed"},
 		}, targets)
+	})
+
+	t.Run("includes a dockerd image whose tool image is gone", func(t *testing.T) {
+		// Arrange
+		dockerd := &docker.ImageInfo{
+			Image:         "work-claude-dockerd",
+			Namespace:     "work",
+			Tool:          "dockerd",
+			DockerdParent: "sha256:test",
+		}
+		d := &dockertest.Fake{ListAllImagesFn: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+			return []*docker.ImageInfo{dockerd}, nil
+		}}
+		svc := New(t.TempDir(), d, builtinRegistry(), fakeRuns{})
+
+		// Act
+		targets, err := svc.listTargets()
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, []Target{{Label: "work/claude", Tool: "claude", Image: "work-claude"}}, targets)
 	})
 
 	t.Run("list error propagates", func(t *testing.T) {
@@ -132,7 +173,7 @@ func Test_resolveAll(t *testing.T) {
 		}
 
 		// Act
-		_, err := New(t.TempDir(), d, builtinRegistry(), fakeRuns{}).resolveAll("")
+		_, err := New(t.TempDir(), d, builtinRegistry(), fakeRuns{}).listTargets()
 
 		// Assert
 		assert.ErrorContains(t, err, "docker error")
@@ -319,16 +360,14 @@ func TestService_Apply(t *testing.T) {
 		// Arrange
 		var cleaned []string
 		d := &dockertest.Fake{
-			ListRunningContainersFn: func() ([]*docker.ContainerInfo, error) {
-				return []*docker.ContainerInfo{{Name: "agentic-claude-abc", Image: "agentic-claude"}}, nil
-			},
 			CleanImageFn: recordCleans(&cleaned, ""),
 		}
 		m := &fakeRuntime{cleanImage: recordCleans(&cleaned, "msb ")}
+		runs := fakeRuns{images: map[string]bool{"agentic-claude": true}}
 
 		// Act
 		iostreamstest.CaptureErr(t, func() {
-			err := New(t.TempDir(), d, builtinRegistry(), fakeRuns{}, m).Apply(plan)
+			err := New(t.TempDir(), d, builtinRegistry(), runs, m).Apply(plan)
 			require.NoError(t, err)
 		})
 
@@ -341,17 +380,42 @@ func TestService_Apply(t *testing.T) {
 		}, cleaned)
 	})
 
-	t.Run("running containers list error propagates", func(t *testing.T) {
+	t.Run("removes nothing when the active runs can't be listed", func(t *testing.T) {
 		// Arrange
-		d := &dockertest.Fake{
-			ListRunningContainersFn: func() ([]*docker.ContainerInfo, error) { return nil, fmt.Errorf("docker error") },
-		}
+		var cleaned []string
+		d := &dockertest.Fake{CleanImageFn: recordCleans(&cleaned, "")}
+		svc := New(t.TempDir(), d, builtinRegistry(), failingRuns{err: errFake})
 
 		// Act
-		err := New(t.TempDir(), d, builtinRegistry(), fakeRuns{}).Apply(plan)
+		err := svc.Apply(plan)
 
 		// Assert
-		assert.ErrorContains(t, err, "docker error")
+		require.ErrorIs(t, err, errFake)
+		assert.Empty(t, cleaned)
+	})
+
+	t.Run("sweeps interrupted runs before the in-use check, warning on failure", func(t *testing.T) {
+		// Arrange
+		errLog := iostreamstest.StubErr(t)
+		var calls []string
+		d := &dockertest.Fake{
+			SweepRunsFn: func(string) (docker.SweptRuns, error) {
+				calls = append(calls, "sweep")
+				return docker.SweptRuns{}, errFake
+			},
+			CleanImageFn: recordCleans(&calls, "clean "),
+		}
+		runs := fakeRuns{onImages: func() { calls = append(calls, "in use") }}
+		claudePlan := Plan{Targets: plan.Targets[:1]}
+		svc := New(t.TempDir(), d, builtinRegistry(), runs)
+
+		// Act
+		err := svc.Apply(claudePlan)
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, []string{"sweep", "in use", "clean agentic-claude-dockerd", "clean agentic-claude"}, calls)
+		assert.Contains(t, errLog.String(), "could not remove every interrupted run: docker error")
 	})
 
 	t.Run("stops on first error", func(t *testing.T) {
@@ -396,18 +460,15 @@ func Test_Service_removeSharedResources(t *testing.T) {
 				swept = append(swept, "runs")
 				return docker.SweptRuns{}, nil
 			},
-			ListRunningContainersFn: func() ([]*docker.ContainerInfo, error) {
-				swept = append(swept, "in use")
-				return nil, nil
-			},
 			RemoveNetworkFn: func() error {
 				networkRemoved = true
 				return nil
 			},
 		}
+		runs := fakeRuns{onImages: func() { swept = append(swept, "in use") }}
 
 		// Act
-		err := New("/agentic-home", d, builtinRegistry(), fakeRuns{}).removeSharedResources()
+		err := New("/agentic-home", d, builtinRegistry(), runs).removeSharedResources()
 
 		// Assert
 		require.NoError(t, err)
@@ -597,37 +658,57 @@ func TestService_Prune(t *testing.T) {
 	})
 }
 
-func Test_cleanGlobalImages(t *testing.T) {
+func TestService_CleanProxy(t *testing.T) {
+	// Arrange
+	errLog := iostreamstest.StubErr(t)
+	var calls []string
+	d := &dockertest.Fake{
+		SweepRunsFn: func(string) (docker.SweptRuns, error) {
+			calls = append(calls, "sweep")
+			return docker.SweptRuns{}, errFake
+		},
+		CleanImageFn: recordCleans(&calls, "clean "),
+	}
+	runs := fakeRuns{onImages: func() { calls = append(calls, "in use") }}
+	svc := New("/agentic-home", d, builtinRegistry(), runs)
+
+	// Act
+	err := svc.CleanProxy()
+
+	// Assert - a leftover proxy goes before the in-use check, and a failed sweep only warns
+	require.NoError(t, err)
+	assert.Equal(t, []string{"sweep", "in use", "clean " + sidecars.ProxyImage}, calls)
+	assert.Contains(t, errLog.String(), "could not remove every interrupted run: docker error")
+}
+
+func Test_cleanSidecarImages(t *testing.T) {
 	t.Run("keeps a sidecar image an active run uses", func(t *testing.T) {
 		// Arrange
 		var cleaned []string
-		d := &dockertest.Fake{
-			ListRunningContainersFn: func() ([]*docker.ContainerInfo, error) {
-				return []*docker.ContainerInfo{{Name: "agentic-proxy-abc", Image: sidecars.ProxyImage}}, nil
-			},
-			CleanImageFn: recordCleans(&cleaned, ""),
-		}
+		d := &dockertest.Fake{CleanImageFn: recordCleans(&cleaned, "")}
+		runs := fakeRuns{images: map[string]bool{sidecars.ProxyImage: true}}
+		svc := New("/agentic-home", d, builtinRegistry(), runs)
 
 		// Act
 		var err error
-		iostreamstest.CaptureErr(t, func() { err = New("/agentic-home", d, builtinRegistry(), fakeRuns{}).cleanGlobalImages() })
+		iostreamstest.CaptureErr(t, func() {
+			err = svc.cleanSidecarImages(sidecars.ProxyImage, sidecars.DindImage)
+		})
 
 		// Assert
 		require.NoError(t, err)
-		assert.Equal(t, []string{sidecars.DindImage, sidecars.AquaImage}, cleaned)
+		assert.Equal(t, []string{sidecars.DindImage}, cleaned)
 	})
 
-	t.Run("running containers list error propagates", func(t *testing.T) {
+	t.Run("active runs list error propagates", func(t *testing.T) {
 		// Arrange
-		d := &dockertest.Fake{
-			ListRunningContainersFn: func() ([]*docker.ContainerInfo, error) { return nil, fmt.Errorf("docker error") },
-		}
+		svc := New("/agentic-home", &dockertest.Fake{}, builtinRegistry(), failingRuns{err: errFake})
 
 		// Act
-		err := New("/agentic-home", d, builtinRegistry(), fakeRuns{}).cleanGlobalImages()
+		err := svc.cleanSidecarImages(sidecars.ProxyImage)
 
 		// Assert
-		assert.ErrorContains(t, err, "docker error")
+		assert.ErrorIs(t, err, errFake)
 	})
 }
 
