@@ -381,7 +381,7 @@ func (h proxyHandle) checkStarted() error {
 
 // loggedReady reports whether the proxy logged that it is listening.
 func (h proxyHandle) loggedReady() bool {
-	logs, err := h.client.run("logs", h.container)
+	logs, err := h.client.logs(h.container)
 	return err == nil && proxy.LoggedReady(logs)
 }
 
@@ -391,7 +391,7 @@ func (h proxyHandle) checkRunning() error {
 	if err == nil && strings.TrimSpace(out) == "true" {
 		return nil
 	}
-	logs, _ := h.client.run("logs", arg("tail", "20"), h.container)
+	logs, _ := h.client.logs(arg("tail", "20"), h.container)
 	return fmt.Errorf("proxy exited on start:\n%s", strings.TrimSpace(logs))
 }
 

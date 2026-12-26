@@ -17,7 +17,7 @@ import (
 var errTestNotFound = errors.New("example-cli not found")
 
 func TestExec_Run(t *testing.T) {
-	t.Run("captures output", func(t *testing.T) {
+	t.Run("returns only stdout", func(t *testing.T) {
 		// Arrange
 		stubBinary(t, `printf '%s\n' "$@"; echo noise >&2`)
 
@@ -26,18 +26,19 @@ func TestExec_Run(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		assert.Equal(t, "images\n--quiet\nnoise\n", out)
+		assert.Equal(t, "images\n--quiet\n", out)
 	})
 
-	t.Run("returns output in the error on failure", func(t *testing.T) {
+	t.Run("returns both streams in the error on failure", func(t *testing.T) {
 		// Arrange
-		stubBinary(t, `echo boom; exit 1`)
+		stubBinary(t, `echo boom >&2; echo step; exit 1`)
 
 		// Act
-		_, err := testExec(cmdlog.New()).Run("load")
+		out, err := testExec(cmdlog.New()).Run("load")
 
 		// Assert
-		assert.ErrorContains(t, err, "boom")
+		require.EqualError(t, err, "example-cli [load]: exit status 1\nstep\nboom\n")
+		assert.Empty(t, out)
 	})
 }
 
@@ -51,6 +52,31 @@ func TestExec_RunWithStdin(t *testing.T) {
 	// Assert
 	require.NoError(t, err)
 	assert.Equal(t, "load\ntar", out)
+}
+
+func TestExec_RunCombined(t *testing.T) {
+	t.Run("returns both streams in order", func(t *testing.T) {
+		// Arrange
+		stubBinary(t, `echo first >&2; echo second; echo third >&2`)
+
+		// Act
+		out, err := testExec(cmdlog.New()).RunCombined("logs", "example")
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, "first\nsecond\nthird\n", out)
+	})
+
+	t.Run("returns both streams in the error on failure", func(t *testing.T) {
+		// Arrange
+		stubBinary(t, `echo boom >&2; echo step; exit 1`)
+
+		// Act
+		_, err := testExec(cmdlog.New()).RunCombined("logs", "example")
+
+		// Assert
+		assert.EqualError(t, err, "example-cli [logs example]: exit status 1\nboom\nstep\n")
+	})
 }
 
 func TestExec_Attached(t *testing.T) {
@@ -104,6 +130,13 @@ func TestExec_missingBinary(t *testing.T) {
 			name: "run",
 			call: func() error {
 				_, err := e.Run("images")
+				return err
+			},
+		},
+		{
+			name: "run combined",
+			call: func() error {
+				_, err := e.RunCombined("logs", "example")
 				return err
 			},
 		},

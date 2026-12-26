@@ -2,7 +2,6 @@ package docker
 
 import (
 	"errors"
-	"io"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -40,12 +39,7 @@ func TestClient_CPUs(t *testing.T) {
 
 	t.Run("returns the daemon's CPU count", func(t *testing.T) {
 		// Arrange
-		get := stubDockerRunCapture(t, client)
-		fakeOf(client).stream = func(w io.Writer, args ...string) error {
-			_, err := io.WriteString(w, "2\n")
-			return err
-		}
-		t.Cleanup(func() { fakeOf(client).stream = nil })
+		stubDockerRunFixed(t, client, "2\n", nil)
 
 		// Act
 		cpus, err := client.CPUs()
@@ -53,7 +47,6 @@ func TestClient_CPUs(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		assert.Equal(t, 2, cpus)
-		assert.Empty(t, get(), "never reads the output mixed with stderr")
 	})
 
 	for _, tc := range []struct {

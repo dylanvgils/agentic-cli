@@ -23,9 +23,9 @@ var versionRe = regexp.MustCompile(`[0-9]+(\.[0-9]+)+`)
 
 // runner executes msb CLI invocations; tests swap in a fake.
 type runner interface {
-	// Run executes `msb <args>` and returns combined stdout+stderr.
+	// Run executes `msb <args>` and returns only stdout.
 	Run(args ...string) (string, error)
-	// RunWithStdin executes `msb <args>` with r piped to stdin and returns combined stdout+stderr.
+	// RunWithStdin executes `msb <args>` with r piped to stdin and returns only stdout.
 	RunWithStdin(r io.Reader, args ...string) (string, error)
 	// RunInteractive executes `msb <args>` attached to the default streams, with env added to its environment.
 	RunInteractive(env []string, args ...string) error

@@ -20,7 +20,7 @@ func (c *Client) CheckDaemon() error {
 
 // CPUs returns the daemon's CPU count, the highest limit it accepts.
 func (c *Client) CPUs() (int, error) {
-	out, err := c.output("info", arg("format", "{{.NCPU}}"))
+	out, err := c.run("info", arg("format", "{{.NCPU}}"))
 	if err != nil {
 		return 0, fmt.Errorf("read Docker's CPU count: %w", err)
 	}

@@ -246,7 +246,7 @@ func (h dindHandle) waitReady(interrupt <-chan os.Signal) error {
 		}
 	}
 
-	logs, _ := h.client.run("logs", arg("tail", dindLogTailOnFail), h.container)
+	logs, _ := h.client.logs(arg("tail", dindLogTailOnFail), h.container)
 	return fmt.Errorf("docker sidecar %s:\n%s", reason, strings.TrimSpace(logs))
 }
 

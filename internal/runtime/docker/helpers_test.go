@@ -47,7 +47,7 @@ type tarFile struct {
 	content []byte
 }
 
-// fakeRunner is the runner of a newTestClient; unset funcs fail, except stream, which falls back to run.
+// fakeRunner is the runner of a newTestClient; unset funcs fail, and RunCombined answers from run.
 type fakeRunner struct {
 	run            func(args ...string) (string, error)
 	runWithStdin   func(r io.Reader, args ...string) (string, error)
@@ -72,6 +72,10 @@ func (f *fakeRunner) RunWithStdin(r io.Reader, args ...string) (string, error) {
 	return f.runWithStdin(r, args...)
 }
 
+func (f *fakeRunner) RunCombined(args ...string) (string, error) {
+	return f.Run(args...)
+}
+
 func (f *fakeRunner) RunInteractive(args ...string) error {
 	f.progress = false
 	return f.interactive(args)
@@ -83,16 +87,10 @@ func (f *fakeRunner) RunProgress(args ...string) error {
 }
 
 func (f *fakeRunner) Stream(w io.Writer, args ...string) error {
-	if f.stream != nil {
-		return f.stream(w, args...)
+	if f.stream == nil {
+		return fmt.Errorf("fake: unexpected docker %v", args)
 	}
-
-	out, err := f.Run(args...)
-	if err != nil {
-		return err
-	}
-	_, err = io.WriteString(w, out)
-	return err
+	return f.stream(w, args...)
 }
 
 // interactive runs the runInteractive stub that RunInteractive and RunProgress share.
@@ -584,4 +582,15 @@ func testTools() *tools.Registry {
 		tools.Tool{Name: "copilot"},
 		tools.Tool{Name: "opencode"},
 	)
+}
+
+// stubDockerBinary puts a docker on PATH that runs script.
+func stubDockerBinary(t *testing.T, script string) {
+	t.Helper()
+	dir := t.TempDir()
+	path := filepath.Join(dir, "docker")
+	content := "#!/bin/sh\n" + script + "\n"
+	err := os.WriteFile(path, []byte(content), 0o700)
+	require.NoError(t, err)
+	t.Setenv("PATH", dir)
 }
