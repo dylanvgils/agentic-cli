@@ -61,9 +61,9 @@ func PrepareSnapshot(toolsDir, hostPath, block, snapshotPath string) error {
 	}
 
 	merged := mergeInstructions(existing, block)
-	base := stripManaged(merged)
-	basePath := snapshotBasePath(snapshotPath)
-	if err := hostfs.Private.WriteFile(basePath, []byte(base)); err != nil {
+	startNotes := stripManaged(merged)
+	startFile := startNotesFile(snapshotPath)
+	if err := hostfs.Private.WriteFile(startFile, []byte(startNotes)); err != nil {
 		return err
 	}
 	return hostfs.Private.WriteFile(snapshotPath, []byte(merged))
@@ -71,10 +71,10 @@ func PrepareSnapshot(toolsDir, hostPath, block, snapshotPath string) error {
 
 // FinalizeSnapshot merges snapshotPath's notes into hostPath, then removes the snapshot.
 func FinalizeSnapshot(toolsDir, hostPath, snapshotPath string) error {
-	basePath := snapshotBasePath(snapshotPath)
+	startFile := startNotesFile(snapshotPath)
 	defer func() {
 		_ = os.Remove(snapshotPath)
-		_ = os.Remove(basePath)
+		_ = os.Remove(startFile)
 	}()
 
 	f, err := os.Open(snapshotPath)
@@ -99,22 +99,22 @@ func FinalizeSnapshot(toolsDir, hostPath, snapshotPath string) error {
 	}
 
 	notes := stripManaged(content)
-	base, baseErr := os.ReadFile(basePath)
+	startNotes, startErr := os.ReadFile(startFile)
 	host, hostErr := readInstructions(root, name)
-	if baseErr == nil && hostErr == nil {
-		notes = mergeNotes(string(base), notes, host)
+	if startErr == nil && hostErr == nil {
+		notes = mergeNotes(string(startNotes), notes, host)
 	}
 	return writeInstructions(root, name, notes)
 }
 
-// snapshotBasePath returns the file next to snapshotPath with the notes the run started from.
-func snapshotBasePath(snapshotPath string) string {
-	return snapshotPath + ".base"
+// startNotesFile returns the file next to snapshotPath with the notes the run started from.
+func startNotesFile(snapshotPath string) string {
+	return snapshotPath + ".start"
 }
 
-// mergeNotes adds what a run appended to base to host; other edits replace host.
-func mergeNotes(base, notes, host string) string {
-	added, appended := strings.CutPrefix(notes, base)
+// mergeNotes adds what a run appended to startNotes to host; other edits replace host.
+func mergeNotes(startNotes, notes, host string) string {
+	added, appended := strings.CutPrefix(notes, startNotes)
 	if !appended {
 		return notes
 	}
