@@ -29,13 +29,8 @@ func (c *Client) EnsureNamedVolumes(rs sandbox.RunSpec, chownImage string) error
 
 // CreateVolume creates volume name for owner, or gives an existing agentic one to owner.
 func (c *Client) CreateVolume(name, chownImage string, owner platform.User) error {
-	inspectArgs := []string{
-		"volume",
-		"inspect",
-		arg("format", projectLabelFormat),
-		name,
-	}
-	out, err := c.run(inspectArgs...)
+	projectArgs := volumeProjectArgs(name)
+	out, err := c.run(projectArgs...)
 	if err == nil && strings.TrimSpace(out) != sandbox.LabelProjectVal {
 		return fmt.Errorf("volume %s already exists and is not agentic-managed", name)
 	}
@@ -53,7 +48,8 @@ func (c *Client) ListVolumeNames() ([]string, error) {
 
 // RemoveVolume validates that the named volume is agentic-managed, then removes it.
 func (c *Client) RemoveVolume(name string) error {
-	out, err := c.run("volume", "inspect", arg("format", projectLabelFormat), name)
+	projectArgs := volumeProjectArgs(name)
+	out, err := c.run(projectArgs...)
 	if err != nil || strings.TrimSpace(out) != sandbox.LabelProjectVal {
 		return fmt.Errorf("'%s' is not an agentic-managed volume", name)
 	}
@@ -71,13 +67,7 @@ func (c *Client) ensureVolume(name, chownImage string, owner platform.User) erro
 
 // createOwnedVolume creates the labeled volume name if missing, then gives it to owner.
 func (c *Client) createOwnedVolume(name, chownImage string, owner platform.User) error {
-	projectLabel := label(sandbox.LabelProject, sandbox.LabelProjectVal)
-	createArgs := []string{
-		"volume",
-		"create",
-		projectLabel,
-		name,
-	}
+	createArgs := volumeCreateArgs(name)
 	if _, err := c.run(createArgs...); err != nil {
 		return fmt.Errorf("create volume %s: %w", name, err)
 	}
@@ -88,6 +78,26 @@ func (c *Client) createOwnedVolume(name, chownImage string, owner platform.User)
 	}
 
 	return nil
+}
+
+// volumeProjectArgs returns the `docker volume inspect` args printing name's project label.
+func volumeProjectArgs(name string) []string {
+	return []string{
+		"volume",
+		"inspect",
+		arg("format", projectLabelFormat),
+		name,
+	}
+}
+
+// volumeCreateArgs returns the `docker volume create` args for name, labeled as agentic's.
+func volumeCreateArgs(name string) []string {
+	return []string{
+		"volume",
+		"create",
+		label(sandbox.LabelProject, sandbox.LabelProjectVal),
+		name,
+	}
 }
 
 // volumeChownArgs returns the `docker run` args that give owner the volume name.
