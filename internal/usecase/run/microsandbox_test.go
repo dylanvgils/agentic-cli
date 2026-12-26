@@ -511,7 +511,7 @@ func Test_proxyRoute(t *testing.T) {
 			// Assert
 			assert.Equal(t, tc.wantCA, route.CAPEM)
 			assert.Equal(t, "40000", route.Port)
-			assert.Equal(t, "test-token", route.Token)
+			assert.Equal(t, published.Token, route.Token)
 		})
 	}
 }

@@ -5,6 +5,8 @@ import (
 	"maps"
 	"slices"
 	"strings"
+
+	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
 )
 
 // ProxyEndpoint is the proxy as a tool reaches it; no User means no auth.
@@ -12,7 +14,7 @@ type ProxyEndpoint struct {
 	Host     string
 	Port     string
 	User     string
-	Password string
+	Password redact.String
 }
 
 // integrationEnv maps each egress integration to its tool env.
@@ -27,7 +29,8 @@ func (e ProxyEndpoint) URL() string {
 	if e.User == "" {
 		return "http://" + e.Host + ":" + e.Port // NOSONAR - private proxy, see above
 	}
-	return "http://" + e.User + ":" + e.Password + "@" + e.Host + ":" + e.Port // NOSONAR - private proxy, see above
+	password := e.Password.Reveal()
+	return "http://" + e.User + ":" + password + "@" + e.Host + ":" + e.Port // NOSONAR - private proxy, see above
 }
 
 // EgressIntegrations returns the known egress integration names, sorted.
@@ -68,6 +71,7 @@ func IntegrationEnvNames(names []string) []string {
 
 // gradleEnv sets GRADLE_OPTS; with auth it re-enables Basic for tunnels, which the JDK turns off.
 func gradleEnv(ep ProxyEndpoint) []string {
+	password := ep.Password.Reveal()
 	var opts []string
 	for _, scheme := range []string{"http", "https"} {
 		opts = append(opts,
@@ -77,7 +81,7 @@ func gradleEnv(ep ProxyEndpoint) []string {
 		if ep.User != "" {
 			opts = append(opts,
 				"-D"+scheme+".proxyUser="+ep.User,
-				"-D"+scheme+".proxyPassword="+ep.Password,
+				"-D"+scheme+".proxyPassword="+password,
 			)
 		}
 	}
@@ -89,10 +93,11 @@ func gradleEnv(ep ProxyEndpoint) []string {
 
 // mavenEnv passes the endpoint to the image's Maven settings.
 func mavenEnv(ep ProxyEndpoint) []string {
+	password := ep.Password.Reveal()
 	return []string{
 		EnvEntry(MavenProxyHostEnv, ep.Host),
 		EnvEntry(MavenProxyPortEnv, ep.Port),
 		EnvEntry(MavenProxyUserEnv, ep.User),
-		EnvEntry(MavenProxyPasswordEnv, ep.Password),
+		EnvEntry(MavenProxyPasswordEnv, password),
 	}
 }

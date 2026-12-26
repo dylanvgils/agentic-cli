@@ -47,7 +47,7 @@ type tarFile struct {
 	content []byte
 }
 
-// fakeRunner is the runner of a newTestClient; unset funcs fail like a missing docker binary.
+// fakeRunner is the runner of a newTestClient; unset funcs fail, except stream, which falls back to run.
 type fakeRunner struct {
 	run            func(args ...string) (string, error)
 	runWithStdin   func(r io.Reader, args ...string) (string, error)
@@ -83,10 +83,16 @@ func (f *fakeRunner) RunProgress(args ...string) error {
 }
 
 func (f *fakeRunner) Stream(w io.Writer, args ...string) error {
-	if f.stream == nil {
-		return fmt.Errorf("fake: unexpected docker %v", args)
+	if f.stream != nil {
+		return f.stream(w, args...)
 	}
-	return f.stream(w, args...)
+
+	out, err := f.Run(args...)
+	if err != nil {
+		return err
+	}
+	_, err = io.WriteString(w, out)
+	return err
 }
 
 // interactive runs the runInteractive stub that RunInteractive and RunProgress share.

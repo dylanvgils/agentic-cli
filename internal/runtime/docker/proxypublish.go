@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
+	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
 	"github.com/dylanvgils/agentic-cli/internal/network/proxy"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
@@ -29,7 +30,7 @@ type PublishedProxy struct {
 	// Port is the host port on 127.0.0.1 the proxy listens on.
 	Port string
 	// Token is the password clients send as proxy.AuthUser.
-	Token string
+	Token redact.String
 	// Env is the tool's KEY=VALUE credential placeholders and host env.
 	Env []string
 
@@ -142,7 +143,8 @@ func (h proxyHandle) writeTokenFile() (path string, remove func(), err error) {
 		return "", noCleanup, nil
 	}
 
-	content := sandbox.EnvEntry(proxy.EnvAuthToken, h.token) + "\n"
+	token := h.token.Reveal()
+	content := sandbox.EnvEntry(proxy.EnvAuthToken, token) + "\n"
 	path, err = sandbox.WriteRunFile(h.id, tokenFileName, content)
 	if err != nil {
 		return "", nil, fmt.Errorf("write proxy token file: %w", err)
@@ -163,10 +165,11 @@ func parsePublishedPort(out string) (string, error) {
 }
 
 // authToken returns a random hex token for a published proxy's clients.
-func authToken() (string, error) {
+func authToken() (redact.String, error) {
 	buf := make([]byte, 32)
 	if _, err := rand.Read(buf); err != nil {
 		return "", fmt.Errorf("generate proxy auth token: %w", err)
 	}
-	return hex.EncodeToString(buf), nil
+	token := hex.EncodeToString(buf)
+	return redact.String(token), nil
 }

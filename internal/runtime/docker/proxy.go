@@ -15,6 +15,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
+	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
 	"github.com/dylanvgils/agentic-cli/internal/network/proxy"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
@@ -51,7 +52,7 @@ type proxyHandle struct {
 	integrationEnv []string
 	clientNets     []string
 	// token is the auth token clients of a published proxy send; empty for a sidecar on the run network
-	token string
+	token redact.String
 	// ca is the run's CA, set when the proxy decrypts
 	ca *sandbox.ProxyCA
 	// user runs the proxy and owns its credential files, the same as the tool

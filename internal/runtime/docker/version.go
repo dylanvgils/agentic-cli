@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/image/buildsteps"
+	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
 )
 
 var versionRe = regexp.MustCompile(`[0-9]+(\.[0-9]+)*`)
@@ -49,7 +50,8 @@ func (c *Client) ServerVersion() (engine, version string, err error) {
 
 // runVersionScript runs script network-less so a self-updating tool can't change its reported version mid-detection.
 func (c *Client) runVersionScript(image, script string) string {
-	out, err := c.run("run", arg("rm"), arg("network", "none"), arg("entrypoint", ""), image, script)
+	args := versionScriptArgs(image, script)
+	out, err := c.output(args...)
 	if err != nil {
 		return ""
 	}
@@ -69,6 +71,21 @@ func (c *Client) collectExtraVersions(image string, extras []string) map[string]
 func (c *Client) collectBaseLabel(image string, extras []string) string {
 	extraVersions := c.collectExtraVersions(image, extras)
 	return buildBaseLabel(extras, extraVersions)
+}
+
+// versionScriptArgs returns the `docker run` args for script; tools may write at startup.
+func versionScriptArgs(image, script string) []string {
+	user := platform.HostUser()
+	args := helperRunArgs(user)
+	return append(args,
+		arg("network", "none"),
+		arg("entrypoint", ""),
+		image,
+		"sh",
+		"-c",
+		// Some tools print their version to stderr
+		script+" 2>&1",
+	)
 }
 
 func extractVersion(out string) string {

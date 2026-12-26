@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -68,15 +69,7 @@ func TestEnsureNamedVolumes(t *testing.T) {
 		require.Len(t, calls, 3)
 		assert.Equal(t, []string{"volume", "inspect", "maven"}, calls[0].args)
 		assert.Equal(t, []string{"volume", "create", "--label=project=agentic-cli", "maven"}, calls[1].args)
-		assert.Equal(t, "run", calls[2].args[0])
-		assert.Contains(t, calls[2].args, "--volume=maven:/vol")
-		assert.Contains(t, calls[2].args, "--user=root")
-		assert.Contains(t, calls[2].args, "busybox")
-		assert.Equal(t, []string{
-			"chown",
-			testUser.String(),
-			"/vol",
-		}, calls[2].args[len(calls[2].args)-3:], "owned by the run's user")
+		assert.Equal(t, volumeChownArgs("maven", "busybox", testUser), calls[2].args)
 	})
 
 	for _, tc := range []struct {
@@ -131,6 +124,26 @@ func TestEnsureNamedVolumes(t *testing.T) {
 		}
 		assert.Equal(t, []string{"maven", "gradle"}, inspects)
 	})
+}
+
+func Test_volumeChownArgs(t *testing.T) {
+	// Arrange
+	root := platform.User{}
+	want := hardenedRunArgs(root)
+	want = append(want,
+		"--cap-add=CHOWN",
+		"--volume=maven:/vol",
+		"busybox",
+		"chown",
+		"1000:1000",
+		"/vol",
+	)
+
+	// Act
+	args := volumeChownArgs("maven", "busybox", testUser)
+
+	// Assert
+	assert.Equal(t, want, args)
 }
 
 func TestCreateVolume(t *testing.T) {

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -179,6 +180,26 @@ func TestRunVersionScript(t *testing.T) {
 		assert.Empty(t, result)
 	})
 
+}
+
+func Test_versionScriptArgs(t *testing.T) {
+	// Arrange
+	user := platform.HostUser()
+	want := helperRunArgs(user)
+	want = append(want,
+		"--network=none",
+		"--entrypoint=",
+		"agentic-claude",
+		"sh",
+		"-c",
+		"agentic-version-claude 2>&1",
+	)
+
+	// Act
+	args := versionScriptArgs("agentic-claude", "agentic-version-claude")
+
+	// Assert
+	assert.Equal(t, want, args)
 }
 
 func TestCollectExtraVersions(t *testing.T) {

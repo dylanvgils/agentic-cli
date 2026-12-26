@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
+	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
 	"github.com/dylanvgils/agentic-cli/internal/network/certs"
 )
 
@@ -36,21 +37,21 @@ func ConfigFromEnv() (Config, error) {
 		CADir:           os.Getenv(EnvCADir),
 		CredentialsPath: os.Getenv(EnvCredentials),
 		ClientNets:      clientNets,
-		AuthToken:       os.Getenv(EnvAuthToken),
+		AuthToken:       redact.String(os.Getenv(EnvAuthToken)),
 	}, nil
 }
 
 // Config controls a proxy run.
 type Config struct {
-	Addr            string   // listen address, required
-	Rules           []Rule   // allow rules; none blocks everything unless Monitor; hosts with paths need CADir
-	LogPath         string   // JSON-lines access log file; entries are always logged too
-	TZOffsetSeconds int      // host UTC offset for log times; the JSON log always stays UTC
-	Monitor         bool     // log the allowlist verdict without enforcing it
-	CADir           string   // per-run CA dir; set with CredentialsPath, which may list no credentials
-	CredentialsPath string   // JSON credential list; empty disables injection
-	ClientNets      []string // CIDRs allowed to use the proxy; empty allows any client
-	AuthToken       string   // token every client must send; empty asks for none
+	Addr            string        // listen address, required
+	Rules           []Rule        // allow rules; none blocks everything unless Monitor; hosts with paths need CADir
+	LogPath         string        // JSON-lines access log file; entries are always logged too
+	TZOffsetSeconds int           // host UTC offset for log times; the JSON log always stays UTC
+	Monitor         bool          // log the allowlist verdict without enforcing it
+	CADir           string        // per-run CA dir; set with CredentialsPath, which may list no credentials
+	CredentialsPath string        // JSON credential list; empty disables injection
+	ClientNets      []string      // CIDRs allowed to use the proxy; empty allows any client
+	AuthToken       redact.String // token every client must send; empty asks for none
 }
 
 // Location returns the host's time zone from TZOffsetSeconds, for log times.

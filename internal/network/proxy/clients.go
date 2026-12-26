@@ -7,6 +7,8 @@ import (
 	"net"
 	"net/http"
 	"slices"
+
+	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
 )
 
 // restrictClients refuses requests from outside nets, so only containers on the proxy's per-run network can use it.
@@ -21,8 +23,9 @@ func restrictClients(next http.Handler, nets []*net.IPNet) http.Handler {
 }
 
 // requireToken refuses requests without the Basic token for AuthUser and strips the header before the upstream.
-func requireToken(next http.Handler, token string) http.Handler {
-	encoded := base64.StdEncoding.EncodeToString([]byte(AuthUser + ":" + token))
+func requireToken(next http.Handler, token redact.String) http.Handler {
+	userinfo := AuthUser + ":" + token.Reveal()
+	encoded := base64.StdEncoding.EncodeToString([]byte(userinfo))
 	want := []byte("Basic " + encoded)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		header := proxyAuthHeader(r)
@@ -46,7 +49,7 @@ func proxyAuthHeader(r *http.Request) string {
 }
 
 // clientHandler wraps next with the client checks that are set; required refuses none, so credentials never leak across runs.
-func clientHandler(next http.Handler, cidrs []string, token string, required bool) (http.Handler, error) {
+func clientHandler(next http.Handler, cidrs []string, token redact.String, required bool) (http.Handler, error) {
 	if len(cidrs) == 0 && token == "" && required {
 		return nil, fmt.Errorf("%s or %s must be set when credentials are injected", EnvClientNets, EnvAuthToken)
 	}
