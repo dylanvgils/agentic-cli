@@ -51,7 +51,7 @@ func (c *Client) ServerVersion() (engine, version string, err error) {
 // runVersionScript runs script network-less so a self-updating tool can't change its reported version mid-detection.
 func (c *Client) runVersionScript(image, script string) string {
 	args := versionScriptArgs(image, script)
-	out, err := c.run(args...)
+	out, err := c.output(args...)
 	if err != nil {
 		return ""
 	}
@@ -81,7 +81,10 @@ func versionScriptArgs(image, script string) []string {
 		arg("network", "none"),
 		arg("entrypoint", ""),
 		image,
-		script,
+		"sh",
+		"-c",
+		// Some tools print their version to stderr
+		script+" 2>&1",
 	)
 }
 

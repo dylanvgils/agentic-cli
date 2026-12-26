@@ -52,7 +52,7 @@ func (c *Client) verifyAptPackages(packages []string, registry string) error {
 // missingAptPackages returns names from packages absent from the debian apt index; image must already be pulled.
 func (c *Client) missingAptPackages(packages []string, image string) ([]string, error) {
 	args := aptCheckArgs(packages, image)
-	out, err := c.run(args...)
+	out, err := c.output(args...)
 	if err != nil {
 		return nil, fmt.Errorf("apt package verification failed: %w", err)
 	}

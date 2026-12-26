@@ -190,7 +190,9 @@ func Test_versionScriptArgs(t *testing.T) {
 		"--network=none",
 		"--entrypoint=",
 		"agentic-claude",
-		"agentic-version-claude",
+		"sh",
+		"-c",
+		"agentic-version-claude 2>&1",
 	)
 
 	// Act

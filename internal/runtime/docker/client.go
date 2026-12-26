@@ -4,6 +4,7 @@ package docker
 import (
 	"errors"
 	"io"
+	"strings"
 	"time"
 
 	"github.com/dylanvgils/agentic-cli/internal/image/layers"
@@ -130,6 +131,15 @@ func (c *Client) runProgress(args ...string) error {
 // stream executes `docker <args>` with stdout written to w.
 func (c *Client) stream(w io.Writer, args ...string) error {
 	return c.runner.Stream(w, c.withContext(args)...)
+}
+
+// output executes `docker <args>` and returns only stdout, without Docker's own warnings.
+func (c *Client) output(args ...string) (string, error) {
+	var out strings.Builder
+	if err := c.stream(&out, args...); err != nil {
+		return "", err
+	}
+	return out.String(), nil
 }
 
 // withContext prepends "--context <name>" to args when a context is set.
