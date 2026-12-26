@@ -72,7 +72,9 @@ func runProxyBuildOrUpdate(cmd *cobra.Command, noCache bool) error {
 
 func runProxyClean(_ *cobra.Command, _ []string) error {
 	logging.Infof("removing %s", sidecars.ProxyImage)
-	return dockerClient.CleanImage(sidecars.ProxyImage)
+
+	svc := newCleanService()
+	return svc.CleanProxy()
 }
 
 // printProxyDockerfile prints the proxy image's generated Dockerfile for --dry-run.

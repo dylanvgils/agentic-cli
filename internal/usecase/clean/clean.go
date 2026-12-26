@@ -48,6 +48,8 @@ type Scope struct {
 	Tool      string
 	Namespace string
 	All       bool
+	// WholeNamespace targets every tool in Namespace, so an empty Tool never does by accident.
+	WholeNamespace bool
 	// Data also removes the tools' data dirs, also of unknown tools.
 	Data bool
 }
@@ -91,6 +93,11 @@ func (s *Service) Apply(plan Plan) error {
 
 	logging.Separate()
 	return s.removeData(plan.Data)
+}
+
+// CleanProxy removes the proxy image, unless an active run uses it.
+func (s *Service) CleanProxy() error {
+	return s.cleanSidecarImages(sidecars.ProxyImage)
 }
 
 // Prune removes leftovers of interrupted runs, dangling images, tool definitions no image records, with logs every
@@ -170,11 +177,7 @@ func (s *Service) removeSharedResources() error {
 		return err
 	}
 
-	// Interrupted runs go first, so only active runs keep the global images
-	if _, err := s.docker.SweepRuns(s.home); err != nil {
-		return err
-	}
-	if err := s.cleanGlobalImages(); err != nil {
+	if err := s.cleanSidecarImages(sidecars.ProxyImage, sidecars.DindImage, sidecars.AquaImage); err != nil {
 		return err
 	}
 
@@ -182,14 +185,18 @@ func (s *Service) removeSharedResources() error {
 	return s.docker.RemoveNetwork()
 }
 
-// cleanGlobalImages removes the global proxy, dind and aqua images, keeping those an active run uses.
-func (s *Service) cleanGlobalImages() error {
+// cleanSidecarImages removes the given sidecar images, keeping those an active run uses.
+func (s *Service) cleanSidecarImages(images ...string) error {
+	// Interrupted runs go first, so only active runs keep an image
+	if _, err := s.docker.SweepRuns(s.home); err != nil {
+		return err
+	}
 	inUse, err := s.imagesInUse()
 	if err != nil {
 		return err
 	}
 
-	for _, image := range []string{sidecars.ProxyImage, sidecars.DindImage, sidecars.AquaImage} {
+	for _, image := range images {
 		if stepKept(image, inUse[image]) {
 			continue
 		}
@@ -203,8 +210,17 @@ func (s *Service) cleanGlobalImages() error {
 // resolveImages returns the image plan for scope.
 func (s *Service) resolveImages(scope Scope) (Plan, error) {
 	if scope.All {
-		targets, err := s.resolveAll(scope.Tool)
+		var filters []docker.ImageFilter
+		if scope.Tool != "" {
+			filters = append(filters, docker.ToolFilter(scope.Tool))
+		}
+		targets, err := s.listTargets(filters...)
 		return Plan{Targets: targets, SharedResources: scope.Tool == ""}, err
+	}
+	if scope.WholeNamespace {
+		namespaceFilter := docker.NamespaceFilter(scope.Namespace)
+		targets, err := s.listTargets(namespaceFilter)
+		return Plan{Targets: targets}, err
 	}
 
 	if !s.tools.Knows(scope.Tool) {
@@ -241,13 +257,8 @@ func (s *Service) resolveUnknown(scope Scope) (Plan, error) {
 	return Plan{}, s.tools.Check(scope.Tool)
 }
 
-// resolveAll returns a target per tool image, or filterTool's, known or not.
-func (s *Service) resolveAll(filterTool string) ([]Target, error) {
-	var filters []docker.ImageFilter
-	if filterTool != "" {
-		filters = append(filters, docker.ToolFilter(filterTool))
-	}
-
+// listTargets returns a target per tool image that matches filters, known or not.
+func (s *Service) listTargets(filters ...docker.ImageFilter) ([]Target, error) {
 	images, err := s.docker.ListAllImages(filters...)
 	if err != nil {
 		return nil, err

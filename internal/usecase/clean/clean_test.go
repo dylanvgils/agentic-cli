@@ -24,7 +24,7 @@ import (
 var errFake = errors.New("docker error")
 
 func TestService_Resolve(t *testing.T) {
-	t.Run("all scope with a tool dispatches to resolveAll and keeps the shared resources", func(t *testing.T) {
+	t.Run("all scope with a tool narrows to that tool and keeps the shared resources", func(t *testing.T) {
 		// Arrange
 		var capturedFilters []docker.ImageFilter
 		d := &dockertest.Fake{
@@ -53,6 +53,26 @@ func TestService_Resolve(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		assert.True(t, plan.SharedResources)
+	})
+
+	t.Run("whole namespace scope targets its tool images only", func(t *testing.T) {
+		// Arrange
+		var capturedFilters []docker.ImageFilter
+		d := &dockertest.Fake{
+			ListAllImagesFn: func(filters ...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+				capturedFilters = filters
+				return []*docker.ImageInfo{{Image: "work-claude", Namespace: "work", Tool: "claude"}}, nil
+			},
+		}
+		svc := New(t.TempDir(), d, builtinRegistry(), fakeRuns{})
+
+		// Act
+		plan, err := svc.Resolve(Scope{Namespace: "work", WholeNamespace: true})
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, Plan{Targets: []Target{{Label: "work/claude", Tool: "claude", Image: "work-claude"}}}, plan)
+		assert.Equal(t, []docker.ImageFilter{docker.NamespaceFilter("work")}, capturedFilters)
 	})
 
 	t.Run("single tool resolves to its image in the namespace", func(t *testing.T) {
@@ -92,7 +112,7 @@ func TestService_Resolve(t *testing.T) {
 	})
 }
 
-func Test_resolveAll(t *testing.T) {
+func Test_listTargets(t *testing.T) {
 	t.Run("includes unknown tools, but no sidecar, base or dockerd images", func(t *testing.T) {
 		// Arrange
 		d := &dockertest.Fake{
@@ -113,7 +133,7 @@ func Test_resolveAll(t *testing.T) {
 		}
 
 		// Act
-		targets, err := New(t.TempDir(), d, builtinRegistry(), fakeRuns{}).resolveAll("")
+		targets, err := New(t.TempDir(), d, builtinRegistry(), fakeRuns{}).listTargets()
 
 		// Assert
 		require.NoError(t, err)
@@ -132,7 +152,7 @@ func Test_resolveAll(t *testing.T) {
 		}
 
 		// Act
-		_, err := New(t.TempDir(), d, builtinRegistry(), fakeRuns{}).resolveAll("")
+		_, err := New(t.TempDir(), d, builtinRegistry(), fakeRuns{}).listTargets()
 
 		// Assert
 		assert.ErrorContains(t, err, "docker error")
@@ -597,7 +617,32 @@ func TestService_Prune(t *testing.T) {
 	})
 }
 
-func Test_cleanGlobalImages(t *testing.T) {
+func TestService_CleanProxy(t *testing.T) {
+	// Arrange
+	var calls []string
+	d := &dockertest.Fake{
+		SweepRunsFn: func(string) (docker.SweptRuns, error) {
+			calls = append(calls, "sweep")
+			return docker.SweptRuns{}, nil
+		},
+		ListRunningContainersFn: func() ([]*docker.ContainerInfo, error) {
+			calls = append(calls, "list")
+			return nil, nil
+		},
+		CleanImageFn: recordCleans(&calls, "clean "),
+	}
+	svc := New("/agentic-home", d, builtinRegistry(), fakeRuns{})
+
+	// Act
+	var err error
+	iostreamstest.CaptureErr(t, func() { err = svc.CleanProxy() })
+
+	// Assert - a leftover proxy is swept before the in-use check
+	require.NoError(t, err)
+	assert.Equal(t, []string{"sweep", "list", "clean " + sidecars.ProxyImage}, calls)
+}
+
+func Test_cleanSidecarImages(t *testing.T) {
 	t.Run("keeps a sidecar image an active run uses", func(t *testing.T) {
 		// Arrange
 		var cleaned []string
@@ -610,11 +655,13 @@ func Test_cleanGlobalImages(t *testing.T) {
 
 		// Act
 		var err error
-		iostreamstest.CaptureErr(t, func() { err = New("/agentic-home", d, builtinRegistry(), fakeRuns{}).cleanGlobalImages() })
+		iostreamstest.CaptureErr(t, func() {
+			err = New("/agentic-home", d, builtinRegistry(), fakeRuns{}).cleanSidecarImages(sidecars.ProxyImage, sidecars.DindImage)
+		})
 
 		// Assert
 		require.NoError(t, err)
-		assert.Equal(t, []string{sidecars.DindImage, sidecars.AquaImage}, cleaned)
+		assert.Equal(t, []string{sidecars.DindImage}, cleaned)
 	})
 
 	t.Run("running containers list error propagates", func(t *testing.T) {
@@ -624,7 +671,7 @@ func Test_cleanGlobalImages(t *testing.T) {
 		}
 
 		// Act
-		err := New("/agentic-home", d, builtinRegistry(), fakeRuns{}).cleanGlobalImages()
+		err := New("/agentic-home", d, builtinRegistry(), fakeRuns{}).cleanSidecarImages(sidecars.ProxyImage, sidecars.DindImage)
 
 		// Assert
 		assert.ErrorContains(t, err, "docker error")
