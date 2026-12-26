@@ -60,7 +60,7 @@ A pattern matches the whole path, not the query: a literal segment exactly, `*` 
 The proxy checks the IP an allowed host resolves to, also in monitor mode, so a DNS record can't point it at your machine or network. A refused attempt gets a 403 and is logged as `blocked-address`.
 
 - **Always refused**: loopback, link-local (incl. the `169.254.169.254` cloud metadata address), unspecified, multicast and reserved (`240/4`) addresses, Teredo, SIIT and local-use NAT64 addresses, and the AWS, Azure and Alibaba metadata endpoints.
-- **Refused unless the host is listed exactly**: private ranges (`10/8`, `172.16/12`, `192.168/16`, `100.64/10`, `198.18/15`, `fc00::/7`). A wildcard isn't enough, so list e.g. `"artifactory.corp.example"`.
+- **Refused unless the host is listed exactly**: private ranges (`10/8`, `172.16/12`, `192.168/16`, `100.64/10`, `192.0.0/24`, `198.18/15`, `fc00::/7`). A wildcard isn't enough, so list e.g. `"artifactory.corp.example"`.
 
 ## Tools that ignore proxy env vars
 

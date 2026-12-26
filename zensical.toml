@@ -83,7 +83,6 @@ full_output = "llms-full.txt"
   "overview.md",
   "installation.md",
   "first-run.md",
-  "comparison.md",
 ]
 "Guides" = [
   "shell-setup.md",

@@ -160,7 +160,7 @@ RUN apt-get update -yq \
 Each extra layer (`internal/image/layers/<name>.go`) has a `Stage` func that returns a `df.Stage` built FROM the previous one:
 
 ```go
-func nodeStage(prevStage, ver string) df.Stage {
+func nodeStage(prevStage, ver, nvmVersion, nvmChecksum string) df.Stage {
     return df.NewStage(df.From{Image: prevStage, As: NodeName}).
         // ...
         Build()

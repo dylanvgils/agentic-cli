@@ -7,7 +7,7 @@ paths:
 # Docs rules
 
 - Change `README.md` only when something it mentions changes, or to index a new page.
-- A new page gets a line in `docs/README.md`, the `README.md` index and the `nav` in `zensical.toml`. A user page also goes in `llmstxt.sections` there.
+- A new page gets a line in `docs/README.md`, the `README.md` index and the `nav` in `zensical.toml`. A user page, except `comparison.md`, also goes in `llmstxt.sections` there.
 - Each fact lives on one page, others link to it. Grep `docs/` before adding one.
 - When behavior changes, edit the text that describes it; never append a bullet.
 - Give a reason only if the user acts on it.
