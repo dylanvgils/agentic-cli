@@ -156,16 +156,9 @@ COPY --chmod=0755 <<'EOF' /usr/local/bin/entrypoint.sh
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Sync AGENTIC_MARKETPLACES with Claude's registered marketplaces
-
-# Variables
-marketplaces_dir="$HOME/marketplaces"
+# Claude's marketplace commands
 
 # Functions
-warn() {
-  echo "warning: $1" >&2
-}
-
 # Prints "NAME<tab>PATH" per local marketplace
 list_local_marketplaces() {
   claude plugin marketplace list --json 2>/dev/null |
@@ -178,6 +171,32 @@ list_enabled_plugins() {
     jq -r '.[] | select(.enabled) | .id' 2>/dev/null
 }
 
+tool_add_marketplace() {
+  local dir="$1"
+  claude plugin marketplace add "$dir" --scope user
+}
+
+tool_remove_marketplace() {
+  local name="$1"
+  claude plugin marketplace remove "$name" --scope user
+}
+
+tool_install_plugin() {
+  local id="$1"
+  claude plugin install "$id" --scope user
+}
+
+# Sync AGENTIC_MARKETPLACES and AGENTIC_MARKETPLACE_PLUGINS with the tool, using its commands above
+
+# Variables
+marketplaces_dir="$HOME/marketplaces"
+
+# Functions
+warn() {
+  local message="$1"
+  echo "warning: $message" >&2
+}
+
 register_marketplace() {
   local name="$1"
   local dir="$marketplaces_dir/$name"
@@ -185,7 +204,7 @@ register_marketplace() {
   if [[ ! -d "$dir" ]]; then
     return
   fi
-  claude plugin marketplace add "$dir" --scope user || warn "failed to register marketplace $name"
+  tool_add_marketplace "$dir" || warn "failed to register marketplace $name"
 }
 
 # Removes marketplace $1 if its path $2 is ours and no longer mounted
@@ -198,12 +217,20 @@ deregister_if_unmounted() {
   if [[ -z "$name" || "$parent" != "$marketplaces_dir" || -d "$path" ]]; then
     return
   fi
-  claude plugin marketplace remove "$name" --scope user || warn "failed to deregister marketplace $name"
+  tool_remove_marketplace "$name" || warn "failed to deregister marketplace $name"
 }
 
 # Prints the manifest name of the marketplace at path $1
 registered_name() {
-  awk -F'\t' -v path="$1" '$2 == path { print $1; exit }' <<< "$local_marketplaces"
+  local wanted="$1"
+  local name path
+
+  while IFS=$'\t' read -r name path; do
+    if [[ "$path" == "$wanted" ]]; then
+      echo "$name"
+      return
+    fi
+  done <<< "$local_marketplaces"
 }
 
 # Installs $1, a <marketplace>/<plugin>, unless already enabled
@@ -223,7 +250,7 @@ install_plugin() {
   if grep -qxF -- "$id" <<< "$enabled_plugins"; then
     return
   fi
-  claude plugin install "$id" --scope user < /dev/null >&2 || warn "failed to install plugin $entry"
+  tool_install_plugin "$id" < /dev/null >&2 || warn "failed to install plugin $entry"
 }
 
 # Main
