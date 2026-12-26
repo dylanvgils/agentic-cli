@@ -16,7 +16,7 @@ Go CLI (`agentic`) that runs agentic coding tools in hardened containers. Docker
 ## Where code goes
 
 - Layers, lowest first: `infra` < `runtime/sandbox` < `config` < `image`, `network` < `runtime` < `usecase` < `cli`.
-- `depguard` in `.golangci.yml` holds the import rules: fix the import, never the rule. A new package gets a rule.
+- `depguard` in `.golangci.yml` holds the import rules: fix the import, never the rule. A new layer or import restriction gets a rule there.
 - `internal/cli` only parses flags, asks for approval, calls packages and prints.
 - Logic combining 2+ domain packages goes in `internal/usecase/<action>`, other logic in its domain package.
 - Before adding a helper, grep `internal/`. If one does the same job, extend it; never add a second variant.

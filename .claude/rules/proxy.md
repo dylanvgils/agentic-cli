@@ -1,6 +1,6 @@
 ---
 paths:
-  - "internal/network/**"
+  - "internal/network/proxy/**"
   - "cmd/proxy/**"
 ---
 # Proxy rules

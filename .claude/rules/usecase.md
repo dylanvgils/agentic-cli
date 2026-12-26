@@ -8,7 +8,7 @@ Template: `internal/usecase/build`.
 
 - `deps.go` declares one interface per client with only the methods used; `deps_test.go` checks each with `var _`.
 - `Service` gets its clients from `New`, plus `home string` if it touches the data dir.
-- Exported entry points are `Service` methods. An unexported helper is a method only if it calls a client.
+- Exported entry points that need a client are `Service` methods. An unexported helper is a method only if it calls a client.
 - An action command, except `prune` and `volume rm`, runs in three steps:
   1. `Resolve(...) (Plan, error)`.
   2. The cli prints the summary.

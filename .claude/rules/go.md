@@ -14,7 +14,9 @@ paths:
   5. Standalone funcs.
 - A func goes in the file about its subject, not next to its caller. Move it and its tests only when its subject changes.
 - A constant used by 2+ files or another package goes in `consts.go`; a typed enum stays with its type.
-- Comments are one line, max 90 characters: what the code does, no rationale. Rewrite an existing comment instead of extending it.
+- A comment you add or change is one line, max 90 characters:
+  - Say what the code does. Give a reason only for a constraint the code doesn't show.
+  - Rewrite an existing comment instead of extending it.
 - Package comments: `// Command x ...` for `main`, else `// Package x ...`.
 
 ## Statements
@@ -28,7 +30,7 @@ paths:
 - Code lines stay under 120 characters, except string literals.
 - A condition with 3+ operands becomes a named bool or predicate func.
 - A field chain of 3+ hops (`rc.Run.Proxy.Credentials`) used twice in a func gets a local variable. Used in several files, it gets a method (`RunSpec.ProxyEnabled()`).
-- Never reassign a param; bind a new local.
+- Never reassign a param that a later line still reads as the original; bind a new local.
 - Command args with 3+ flags go one flag per line. Start from a variable, never `append([]string{...}, f()...)`.
 - Loop over a collection once per func: use one loop with a branch, never two that skip each other's items.
 - When a format changes, delete the checks and comments for the old one.
@@ -37,7 +39,7 @@ paths:
 
 - Package-level state is only the clients in `internal/cli/deps.go` and the `iostreams`/`logging` defaults.
 - Never use a package-level func var as a test seam, and remove an existing one when you change its code. Instead:
-  - Call the func directly if its only effect is on files.
+  - Call the func directly if it only touches temp files.
   - Otherwise inject it as a `Service` field, interface or param.
 - Create host files and dirs through a `hostfs` class (`Data`, `Private`, `Shared`); pass its `Dir()`/`File()` mode to `OpenFile` and `os.Root`.
 - Ignored `Close` errors: `//nolint:errcheck` in tests, `defer func() { _ = x.Close() }()` elsewhere.
