@@ -51,6 +51,7 @@ generator = false
 [project.theme]
 language = "en"
 features = [
+  "content.action.copy",
   "content.code.copy",
   "navigation.sections",
   "search.highlight",
@@ -72,6 +73,39 @@ media = "(prefers-color-scheme: dark)"
 scheme = "slate"
 toggle.icon = "lucide/moon"
 toggle.name = "Switch to system preference"
+
+# Pages in llms.txt and llms-full.txt: the nav without Contributing
+[project.plugins.llmstxt]
+full_output = "llms-full.txt"
+
+[project.plugins.llmstxt.sections]
+"Get started" = [
+  "overview.md",
+  "installation.md",
+  "first-run.md",
+]
+"Guides" = [
+  "shell-setup.md",
+  "volumes-and-ports.md",
+  "images.md",
+  "egress-proxy.md",
+  "credential-injection.md",
+  "docker-in-docker.md",
+  "microsandbox.md",
+  "marketplaces.md",
+  "disk-space.md",
+  "recipes.md",
+]
+"Reference" = [
+  "commands.md",
+  "config.md",
+  "tools.md",
+  "volume-mounts.md",
+  "environment-instructions.md",
+]
+"Explanation" = [
+  "security-model.md",
+]
 
 [project.markdown_extensions]
 admonition = {}

@@ -39,24 +39,24 @@ On a Mac or Windows, give the sandbox its own `node_modules`, as yours holds bin
 
 1. Add [`sandbox_dirs`](volumes-and-ports.md#sandbox-only-directories) to the project, or to a parent directory for all your Node projects:
 
-   ```toml
-   # .agenticrc.toml
-   [run]
-   sandbox_dirs = ["node_modules"]
-   ```
+    ```toml
+    # .agenticrc.toml
+    [run]
+    sandbox_dirs = ["node_modules"]
+    ```
 
 2. With [`--proxy`](egress-proxy.md), also allow the registry:
 
-   ```toml
-   [run.proxy]
-   allowed_hosts = ["registry.npmjs.org"]
-   ```
+    ```toml
+    [run.proxy]
+    allowed_hosts = ["registry.npmjs.org"]
+    ```
 
 3. Install the dependencies once in the sandbox, or let the agent do it:
 
-   ```bash
-   agentic run claude -- npm ci
-   ```
+    ```bash
+    agentic run claude -- npm ci
+    ```
 
 When the agent changes dependencies, run `npm install` on your machine too.
 
@@ -70,32 +70,32 @@ The sandbox doesn't get the login in your `~/.npmrc`. Don't mount that file, as 
 
 2. Store it as `user:token` in base64. Any user name works:
 
-   ```bash
-   read -rs PAT   # paste the token, then press Enter
-   printf 'any:%s' "$PAT" | base64 | tr -d '\n' | agentic secret set azure-npm --yes
-   unset PAT
-   ```
+    ```bash
+    read -rs PAT   # paste the token, then press Enter
+    printf 'any:%s' "$PAT" | base64 | tr -d '\n' | agentic secret set azure-npm --yes
+    unset PAT
+    ```
 
 3. Create `~/.agentic-npmrc` on your machine, without the secret itself:
 
-   ```ini
-   //pkgs.dev.azure.com/acme/:_auth=${NPM_FEED_AUTH}
-   ```
+    ```ini
+    //pkgs.dev.azure.com/acme/:_auth=${NPM_FEED_AUTH}
+    ```
 
 4. Add the credential and mount the file:
 
-   ```toml
-   # .agenticrc.toml
-   [run]
-   sandbox_dirs = ["node_modules"]
-   mounts = ["~/.agentic-npmrc:$CONTAINER_HOME/.npmrc"]
+    ```toml
+    # .agenticrc.toml
+    [run]
+    sandbox_dirs = ["node_modules"]
+    mounts = ["~/.agentic-npmrc:$CONTAINER_HOME/.npmrc"]
 
-   [[run.proxy.credentials]]
-   hosts = ["pkgs.dev.azure.com"]
-   header = "Authorization"
-   env = ["NPM_FEED_AUTH"]
-   secret = "store:azure-npm"
-   ```
+    [[run.proxy.credentials]]
+    hosts = ["pkgs.dev.azure.com"]
+    header = "Authorization"
+    env = ["NPM_FEED_AUTH"]
+    secret = "store:azure-npm"
+    ```
 
 5. Run `agentic run claude -- npm ci` and approve the settings. This turns the [proxy](egress-proxy.md) on.
 

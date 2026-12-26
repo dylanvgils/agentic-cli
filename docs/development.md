@@ -37,11 +37,23 @@ make docker-dist    # same via Docker using build/Dockerfile (no local Go needed
 Install `golangci-lint` at the version CI uses:
 
 ```bash
-curl -sSfL https://golangci-lint.run/install.sh | sh -s -- -b $(go env GOPATH)/bin v2.15.0
+curl -sSfL https://golangci-lint.run/install.sh | sh -s -- \
+  -b "$(go env GOPATH)/bin" \
+  v2.16.0
 # or: brew install golangci-lint
 ```
 
-- **Integration tests** build the binary and the images they need (slow the first time, cached after), then drive `agentic` like a user. They skip without Docker, without msb unless `MSB=1`, and without direct internet for the few that reach a public host. This repo's `.agenticrc.toml` enables DinD, so they also run inside an agentic container. `make test-integration` runs packages in parallel, prints failures at the end and cleans up; for one package's live log: `go test -tags integration -count=1 -v ./test/integration/proxy`.
+- **Integration tests** build the binary and the images they need (slow the first time, cached after), then drive `agentic` like a user. They skip without Docker, without msb unless `MSB=1`, and without direct internet for the few that reach a public host.
+- **Integration test output**: `make test-integration` runs packages in parallel, prints failures at the end and cleans up. For one package's live log:
+
+    ```bash
+    go test \
+      -tags integration \
+      -count=1 \
+      -v \
+      ./test/integration/proxy
+    ```
+
 - **Proxy performance**: unit tests pin what keeps the proxy fast (no tunnel waits on the log, h2 to decrypted tunnels, upstream connections reused), so CI fails on those regressions. `make bench-proxy-e2e` prints latency tables; run it before and after a proxy change, and on macOS to see the Docker Desktop overhead, as CI's Linux Docker has none.
 - **Environment instructions** are pinned by golden files in `internal/usecase/run/testdata/instructions/`. After changing the wording, regenerate and review the diff: `go test ./internal/usecase/run -run Test_Service_buildInstructions -update`.
 - **CI** runs `make audit` on every PR and push to main, and nightly to catch new advisories; the nightly opens or comments on a `security-audit` issue and closes it once it passes. Run the CI checks on a branch without a PR via **Actions -> Validate (reusable) -> Run workflow**. The smoke job sets `AGENTIC_ITEST_BUILD_CACHE` (`read`, or `write` on `main`) to reuse the GitHub Actions build cache, scoped per ISO week.
@@ -52,12 +64,12 @@ See [tools.md](https://github.com/dylanvgils/agentic-cli/blob/main/.claude/rules
 
 ## Sidecar and derived images
 
-| Image | Built | Rebuilt | Removed by |
-| --- | --- | --- | --- |
-| `agentic-dind` | On the first `--dind` run, always with `--pull` (`usecase/sidecar`) | When missing, built by another CLI version, or older than 7 days | `agentic clean --all` |
-| `<image>-dockerd` | On the first `--runtime microsandbox --dind` run, FROM the tool image (`usecase/run`) | When the tool image changes | `agentic clean`, `agentic namespace prune` (first, as it depends on the tool image) |
-| `agentic-proxy` | On the first `--proxy` run (`usecase/sidecar`); never by `agentic build` | Only by `agentic proxy update` (always `--no-cache`) | `agentic proxy clean`, `agentic clean --all` |
-| `agentic-aqua` | By every `agentic aqua` command (`usecase/aqua`), cached | When the pinned aqua version or Debian base changes | `agentic clean --all` |
+| Image             | Built                                                                                 | Rebuilt                                                                               | Removed by                                                                          |
+| ----------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `agentic-dind`    | On the first `--dind` run, always with `--pull` (`usecase/sidecar`)                   | When missing, built by another CLI version, or older than 7 days                      | `agentic clean --all`                                                               |
+| `<image>-dockerd` | On the first `--runtime microsandbox --dind` run, FROM the tool image (`usecase/run`) | When the tool image changes                                                           | `agentic clean`, `agentic namespace prune` (first, as it depends on the tool image) |
+| `agentic-proxy`   | On the first `--proxy` run or by `agentic proxy build` (`usecase/sidecar`)            | When built by another CLI version, or by `agentic proxy update` (always `--no-cache`) | `agentic proxy clean`, `agentic clean --all`                                        |
+| `agentic-aqua`    | By every `agentic aqua` command (`usecase/aqua`), cached                              | When the pinned aqua version or Debian base changes                                   | `agentic clean --all`                                                               |
 
 **DinD seccomp:** the sidecar's profile is derived at run time from Docker's default profile, vendored verbatim in `internal/runtime/dind/seccomp_default.json`. To refresh it, re-copy `seccomp/default.json` from [moby/profiles](https://github.com/moby/profiles), update the commit noted next to it, and run the `runtime/dind` tests, which check the derived rules still hold.
 
@@ -71,7 +83,7 @@ make build
 
 ## Docs site
 
-`docs/` is published to GitHub Pages with [Zensical](https://zensical.org) on every push to main (`.github/workflows/docs.yml`). Preview locally:
+`docs/` is published to GitHub Pages with [Zensical](https://zensical.org) on pushes to main that change it (`.github/workflows/docs.yml`). Preview locally:
 
 ```bash
 docker run --rm -it \
@@ -83,7 +95,7 @@ docker run --rm -it \
 
 ## Releasing
 
-When a PR merges to `main` and CI passes, `.github/scripts/next-tag.sh` tags a release if any commit since the last tag needs one, following [Conventional Commits](https://www.conventionalcommits.org/). Scoped variants (`feat(tool):`) count the same.
+The nightly release workflow (`.github/workflows/nightly-release.yml`, also runnable by hand) validates `main` and tags a release if any commit since the last tag needs one, following [Conventional Commits](https://www.conventionalcommits.org/). Scoped variants (`feat(tool):`) count the same.
 
 | Commit type                                                         | Bump       |
 | ------------------------------------------------------------------- | ---------- |

@@ -6,7 +6,7 @@ The egress proxy limits which hosts a tool can reach and logs every attempt. Use
 
 ```bash
 agentic run --proxy claude           # block hosts not on the allowlist
-agentic run --proxy-monitor claude   # log only, block nothing
+agentic run --proxy-monitor claude   # log only, don't enforce the allowlist
 agentic run --no-proxy claude        # turn off a proxy enabled in config
 ```
 
@@ -24,9 +24,11 @@ With the proxy on, the tool has no direct internet access. agentic sets `HTTP_PR
 
 Each tool allows its baseline hosts by default (see [Tools](tools.md)), and `allowed_hosts` adds to them. `agentic config` shows the resolved settings, apart from this baseline.
 
+Only ports 80 and 443 are allowed. Git over SSH fails, so use HTTPS remotes.
+
 ### Monitor mode
 
-`--proxy-monitor` (or `mode = "monitor"`) never blocks. To find what a tool needs:
+`--proxy-monitor` (or `mode = "monitor"`) blocks only [local and private addresses](#local-and-private-addresses). To find what a tool needs:
 
 1. Run with `--proxy-monitor` and use the tool as usual.
 2. At the end, the run lists the hosts and paths that _would_ have been blocked.
@@ -50,8 +52,7 @@ A pattern matches the whole path, not the query: a literal segment exactly, `*` 
 
 - A rule limits its host even when `allowed_hosts`, a wildcard or the tool's baseline allows it whole. A rule for a baseline host like `api.anthropic.com` limits the tool too.
 - The proxy decrypts the host's HTTPS to read the path, with the same [CA trust](credential-injection.md#how-it-works) as credential hosts. Tools that pin certificates fail.
-- Other paths get a 403, logged as `path-blocked`. So do paths an upstream may read differently: `%2F`, `%5C`, `%2E`, `%25`, `%3B`, `;`, `\`, non-printable ASCII, or a segment that is `.`, `..` or ends in a dot or space. This also blocks npm's scoped packages (`/@scope%2Fname`).
-- Only WebSocket upgrades reach the host; others, such as `h2c`, are dropped.
+- Other paths get a 403, logged as `path-blocked`. So do paths an upstream may read differently: `%2F`, `%5C`, `%2E`, `%25`, `%3B`, `;`, `\`, anything outside printable ASCII (such as `é`), or a segment that is `.`, `..` or ends in a dot or space. This also blocks npm's scoped packages (`/@scope%2Fname`).
 - [Credentials](credential-injection.md) are only injected on the allowed paths.
 
 ## Local and private addresses
@@ -59,8 +60,7 @@ A pattern matches the whole path, not the query: a literal segment exactly, `*` 
 The proxy checks the IP an allowed host resolves to, also in monitor mode, so a DNS record can't point it at your machine or network. A refused attempt gets a 403 and is logged as `blocked-address`.
 
 - **Always refused**: loopback, link-local (incl. the `169.254.169.254` cloud metadata address), unspecified, multicast and reserved (`240/4`) addresses, Teredo, SIIT and local-use NAT64 addresses, and the AWS, Azure and Alibaba metadata endpoints.
-- **Refused for wildcard entries**: private ranges (`10/8`, `172.16/12`, `192.168/16`, `100.64/10`, `198.18/15`, `fc00::/7`). List internal hosts exactly, e.g. `"artifactory.corp.example"`.
-- NAT64 and 6to4 addresses are checked by the IPv4 address inside them.
+- **Refused unless the host is listed exactly**: private ranges (`10/8`, `172.16/12`, `192.168/16`, `100.64/10`, `192.0.0/24`, `198.18/15`, `fc00::/7`). A wildcard isn't enough, so list e.g. `"artifactory.corp.example"`.
 
 ## Tools that ignore proxy env vars
 
@@ -84,13 +84,14 @@ Also allow the other hosts your build downloads from, such as the Gradle wrapper
 
 With the [microsandbox runtime](microsandbox.md), msb's own network rules enforce the allowlist by default. Set `backend = "agentic"` (or `--proxy-backend agentic`) to use agentic-proxy instead. Docker runs always use agentic-proxy.
 
-| | msb rules (default) | agentic-proxy |
-| --- | --- | --- |
-| Access log, summary, monitor mode | No | Yes |
-| [Path rules](#path-rules) | Not enforced: the host, and its credentials, are allowed on every path, with a warning | Yes |
-| [Credentials](credential-injection.md) | Injected by msb | Injected by the proxy |
-| Proxy env vars, [integrations](#tools-that-ignore-proxy-env-vars) | Not set, not needed | Yes, with a per-run token |
-| Reachable | DNS and allowed hosts on ports 80 and 443 | Only the proxy, no DNS |
+|                                                                   | msb rules (default)                                                                    | agentic-proxy             |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------- |
+| Access log, summary                                               | No                                                                                     | Yes                       |
+| Monitor mode                                                      | Refused                                                                                | Yes                       |
+| [Path rules](#path-rules)                                         | Not enforced: the host, and its credentials, are allowed on every path, with a warning | Yes                       |
+| [Credentials](credential-injection.md)                            | Injected by msb                                                                        | Injected by the proxy     |
+| Proxy env vars, [integrations](#tools-that-ignore-proxy-env-vars) | Not set, not needed                                                                    | Yes, with a per-run token |
+| Reachable                                                         | DNS and allowed hosts on ports 80 and 443                                              | Only the proxy, no DNS    |
 
 - **msb rules** inspect all HTTPS, so the tool must trust msb's CA (curl, git, Bun and Java do) and tools that pin certificates fail. Internal hosts that resolve to a private address aren't reachable. `allowed_hosts` entries must be hostnames.
 - **agentic-proxy** runs on your local Docker (the Docker context must be on this machine) on a random `127.0.0.1` port. Anyone who can read the run's environment can use the proxy token while the run lasts. With `--dind`, pulls, builds and containers in the VM go through the proxy, except under [`run -- <cmd>`](commands.md#running-a-command).
@@ -102,18 +103,19 @@ Blocked hosts are printed at the end of the run. Every attempt is logged as JSON
 - `"upstream_connect_ms"` and `"dns_ms"`: a tunnel's connect and DNS time, to tell a slow upstream from a slow tool.
 - `"handshake_ms"`: a decrypted tunnel's TLS handshake time with the tool.
 - `"event": "close"`: a tunnel's closing line, with `"duration_ms"`, and for an undecrypted tunnel `"bytes_sent"`, `"bytes_received"` and `"closed_by"`.
-- Decrypted hosts log `"intercepted": true`. With credentials, a tunnel is logged allowed first, then each refused request gets its own deny line.
+- `"intercepted": true`: a decrypted host. Its tunnel is logged allowed first, then each refused request gets its own deny line.
 
-Failed requests get a `"reason"`, with the cause in `"error"`:
+A host that isn't on the allowlist gets a 403 and `deny`, without a reason. Other failed requests get a `"reason"`, with the cause in `"error"`:
 
-| Reason | Tool sees | When |
-| --- | --- | --- |
-| `upstream-failed` | 502 | The upstream host fails. `"error"` can name resolved IPs the tool shouldn't see. |
-| `proxy-failed` | 500 | The proxy itself fails, e.g. on a TLS handshake the tool rejects. |
-| `client-closed` | - | The tool hung up before the response. Harmless when it races connections. |
-| `path-blocked` | 403 | No [path rule](#path-rules) allows the `"path"`. |
-| `blocked-address` | 403 | The host resolves to a [refused address](#local-and-private-addresses). |
-| `sni-mismatch` | Closed tunnel | The tunnel's TLS server name isn't the host it asked for, or it isn't TLS (e.g. SSH through `CONNECT`). Plain HTTP works through `HTTP_PROXY`. |
+| Reason            | Tool sees               | When                                                                                                    |
+| ----------------- | ----------------------- | ------------------------------------------------------------------------------------------------------- |
+| `upstream-failed` | 502                     | The upstream host fails; `"error"` can name resolved IPs the tool shouldn't see.                        |
+| `proxy-failed`    | 500, or a closed tunnel | The proxy itself fails, e.g. on a TLS handshake the tool rejects.                                       |
+| `client-closed`   | -                       | The tool hung up before the response, harmless when it races connections.                               |
+| `no-placeholder`  | The host's 401 or 403   | The tool never sent the [placeholder](credential-injection.md#how-it-works).                            |
+| `path-blocked`    | 403                     | No [path rule](#path-rules) allows the `"path"`.                                                        |
+| `blocked-address` | 403                     | The host resolves to a [refused address](#local-and-private-addresses).                                 |
+| `sni-mismatch`    | Closed tunnel           | The tunnel's TLS server name isn't the host it asked for, or it isn't TLS (e.g. SSH through `CONNECT`). |
 
 ## Limits
 

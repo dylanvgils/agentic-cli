@@ -49,10 +49,9 @@ What each tool gets on top of the [mounts every tool gets](volume-mounts.md#all-
 - **Instructions file**: `~/.pi/agent/AGENTS.md`
 - **Image**: always includes Node.js, ripgrep and fd
 
-| Host path      | Container path | Purpose                             |
-| -------------- | -------------- | ----------------------------------- |
-| `pi/data`      | `.pi/agent`    | Login, settings, sessions, packages |
-| tmpfs (1 GB)   | `.npm`         | npm cache                           |
+| Host path | Container path | Purpose                             |
+| --------- | -------------- | ----------------------------------- |
+| `pi/data` | `.pi/agent`    | Login, settings, sessions, packages |
 
 ## Your own tool
 
@@ -69,49 +68,48 @@ To add a tool:
 
 1. Get the SHA-256 of the tool's install script:
 
-   ```bash
-   curl -fsSL https://example.test/install.sh | sha256sum
-   ```
+    ```bash
+    curl -fsSL https://example.test/install.sh | sha256sum
+    ```
 
 2. Create `.agentic/tools/mytool.toml`:
 
-   ```toml
-   #:schema https://raw.githubusercontent.com/dylanvgils/agentic-cli/main/schemas/agentic-tool.schema.json
+    ```toml
+    #:schema https://raw.githubusercontent.com/dylanvgils/agentic-cli/main/schemas/agentic-tool.schema.json
 
-   [install]
-   url = "https://example.test/install.sh"
-   checksum = "<sha256 from step 1>"
-   version_command = "mytool --version"
+    [install]
+    url = "https://example.test/install.sh"
+    checksum = "<sha256 from step 1>"
+    version_command = "mytool --version"
 
-   [run]
-   allowed_hosts = ["api.example.test"]
-   instructions = "$CONTAINER_HOME/.mytool/AGENTS.md"
+    [run]
+    allowed_hosts = ["api.example.test"]
+    instructions = "$CONTAINER_HOME/.mytool/AGENTS.md"
 
-   [[run.state]]
-   name = "data"
-   path = "$CONTAINER_HOME/.mytool"
-   ```
+    [[run.state]]
+    name = "data"
+    path = "$CONTAINER_HOME/.mytool"
+    ```
 
-   If the script installs into the home dir, add to `[install]`:
+    If the script installs into the home dir, add to `[install]`:
 
-   ```toml
-   as_user = true
-   path_dirs = [".local/bin"]
-   ```
+    ```toml
+    as_user = true
+    path_dirs = [".local/bin"]
+    ```
 
 3. Build it, [approve](config.md#setting-approval) it when asked, and run it:
 
-   ```bash
-   agentic build mytool
-   agentic run mytool
-   ```
-
-The tool gets the [mounts every tool gets](volume-mounts.md#all-tools) plus its `run.state` dirs.
+    ```bash
+    agentic build mytool
+    agentic run mytool
+    ```
 
 agentic remembers the definition each image was built from:
 
 - In the project, `build`, `run` and `update <tool>` use its current file. `run` warns when the image differs.
 - Elsewhere, and with `update --all`, each image keeps its own definition.
+- `agentic run` doesn't offer updates for your own tool, so run `agentic update <tool>` yourself.
 - `agentic clean` forgets a definition with its last image. `--data` also [removes the tool's data](disk-space.md#freeing-space).
 - `agentic prune` forgets every definition no image was built from.
 - Both only see the current Docker context: an image in another may need a rebuild in its project.

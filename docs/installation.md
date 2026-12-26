@@ -1,6 +1,6 @@
 # Installation
 
-Requires Git and Docker Engine 26+ (or Rancher Desktop); other engines are untested. The microVM runtime has its own [requirements](microsandbox.md#requirements).
+Runs on Linux and macOS (x86_64, arm64) and Windows (x86_64), with Docker Engine 26+ or Rancher Desktop; other engines are untested. [Marketplaces](marketplaces.md) also need Git. The microVM runtime has its own [requirements](microsandbox.md#requirements).
 
 ```bash
 # Linux / macOS
@@ -48,19 +48,19 @@ Releases from v0.53.0 on sign `checksums.txt` (covering the archives and SBOMs) 
 1. Download `checksums.txt` and `checksums.txt.sigstore.json` from the release, plus the archive you want.
 2. Verify the signature:
 
-   ```bash
-   cosign verify-blob \
-     --bundle checksums.txt.sigstore.json \
-     --certificate-identity https://github.com/dylanvgils/agentic-cli/.github/workflows/nightly-release.yml@refs/heads/main \
-     --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-     checksums.txt
-   ```
+    ```bash
+    cosign verify-blob \
+      --bundle checksums.txt.sigstore.json \
+      --certificate-identity https://github.com/dylanvgils/agentic-cli/.github/workflows/nightly-release.yml@refs/heads/main \
+      --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+      checksums.txt
+    ```
 
 3. Check the archive against the signed checksums:
 
-   ```bash
-   sha256sum --check --ignore-missing checksums.txt
-   ```
+    ```bash
+    sha256sum --check --ignore-missing checksums.txt    # or: shasum -a 256 --check ...
+    ```
 
 ## Uninstalling
 
@@ -100,6 +100,8 @@ agentic upgrade --version v1.2.0   # install a specific release
 agentic also checks for a new release once a day and offers to upgrade. A [GitHub token](credential-injection.md#github-tokens) avoids rate limits.
 
 ## Building from source
+
+From a clone, built with Docker. On an Intel Mac, use `make install` instead.
 
 ```bash
 ./install.sh --from-source    # Linux / macOS

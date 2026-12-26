@@ -2,14 +2,15 @@
 
 ## Setup
 
-Go and Make are required. Run `make build` to compile and `make test` to run the tests.
+Go and Make are required.
 
 ```bash
 make build   # compile to bin/agentic
 make test    # run unit tests
+make lint    # run golangci-lint
 ```
 
-If you don't have Go installed, `make docker-dist` builds everything via Docker.
+If you don't have Go installed, `make docker-dist` builds everything via Docker. See [Development](../docs/development.md) for integration tests and the rest of the workflow.
 
 ## Making changes
 

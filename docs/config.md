@@ -6,42 +6,44 @@ Agentic reads settings from three places:
 - `.agenticrc.toml` files hold per-directory settings, and `.agentic/tools` dirs beside them hold [your own tools](tools.md#your-own-tool).
 - CLI flags hold per-run settings.
 
-For a scalar setting, the most specific value wins. List settings add up across all three (see [Precedence](#precedence)). Run `agentic config` to see the merged result for the current directory and which file set each value, or `agentic config --format toml` to [export it](#merge-semantics).
+For a scalar setting, the most specific value wins. Most list settings add up across files and flags (see [Precedence](#precedence)).
 
-`AGENTIC_HOME` ([data directory](disk-space.md#data-directory)) is a plain environment variable, as it has to be known before any config file can be found.
+Run `agentic config` to see the merged result for the current directory and which file set each value, or `agentic config --format toml` to [export it](#merge-semantics).
+
+Set the [data directory](disk-space.md#data-directory) with `AGENTIC_HOME` or `--home`, not in a config file.
 
 ## `agentic.json`
 
 Stored at `$AGENTIC_HOME/agentic.json`. Edit it with any text editor; agentic only reads it.
 
-| Key                        | Type   | Description                                                             | CLI flag           |
-| -------------------------- | ------ | ----------------------------------------------------------------------- | ------------------ |
-| `registry`                 | scalar | Registry prefix for base image pulls. See [Registry proxy](images.md#registry-proxy). | `--registry`       |
-| `docker_context`           | scalar | Machine-wide default Docker context. See [Precedence](#precedence).     | `--docker-context` |
-| `log_retention_days`       | scalar | Days to keep [log dirs](disk-space.md#data-directory). Default: `3`.         | -                  |
-| `allowed_tools`            | list   | Tools you can build and run on this machine. Projects can only narrow it. `update --all` skips the rest. Default: all. | -                  |
+| Key                  | Type   | Description                                                                                                                | CLI flag           |
+| -------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `registry`           | scalar | Registry prefix for base image pulls. See [Registry proxy](images.md#registry-proxy).                                      | `--registry`       |
+| `docker_context`     | scalar | Machine-wide default Docker context. See [Precedence](#precedence).                                                        | `--docker-context` |
+| `log_retention_days` | scalar | Days to keep [log dirs](disk-space.md#data-directory). Default: `3`.                                                       | -                  |
+| `allowed_tools`      | list   | Tools you can build and run on this machine; projects can only narrow it, and `update --all` skips the rest. Default: all. | -                  |
 
 ## `state.json`
 
 Agentic records what it learns at `$AGENTIC_HOME/state.json`, apart from your settings. Delete an entry to revoke it, or the whole file to reset all trust and approvals.
 
-| Key                       | Description                                                               |
-| ------------------------- | ------------------------------------------------------------------------- |
-| `trusted_dirs`            | Directories you trusted, by prompt or `--trust-dir`, stored as real paths |
+| Key                       | Description                                                                               |
+| ------------------------- | ----------------------------------------------------------------------------------------- |
+| `trusted_dirs`            | Directories you trusted, by prompt or `--trust-dir`, stored as real paths                 |
 | `setting_approvals`       | Your [setting approvals](#setting-approval) per `.agenticrc.toml` or `.agentic/tools` dir |
-| `last_update_check`       | When agentic last checked for a new release                               |
-| `last_tool_version_check` | When agentic last checked each tool for an update                         |
+| `last_update_check`       | When agentic last checked for a new release                                               |
+| `last_tool_version_check` | When agentic last checked each tool for an update                                         |
 
 ## `.agenticrc.toml`
 
-A `.agenticrc.toml` applies to its directory and all subdirectories. `agentic` walks up from `$PWD` and collects every file it finds, and every `.agentic/tools` dir. The walk stops at a file with `root = true`, or at the filesystem root. See [Merge semantics](#merge-semantics) for how the files combine.
+A `.agenticrc.toml` applies to its directory and all subdirectories. `agentic` walks up from `$PWD` and [combines](#merge-semantics) every file and `.agentic/tools` dir it finds. The walk stops at a file with `root = true`, or at the filesystem root.
 
 ```toml
 # .agenticrc.toml
 root = true
 
 [build]
-bases = ["java"]
+bases = ["java", "node"]
 apt_packages = ["make", "gcc", "ripgrep"]
 
 [build.versions]
@@ -64,32 +66,32 @@ Add a `#:schema` comment on the first line to get validation and autocomplete fr
 
 ### Top-level keys
 
-| Key              | Type   | Description                                                                                  | Default   |
-| ---------------- | ------ | -------------------------------------------------------------------------------------------- | --------- |
-| `root`           | bool   | Stop the upward directory walk at this file                                                  | -         |
-| `namespace`      | string | Image namespace: lowercase letters and digits, separated by `.`, `_` or `-`. Images are named `<namespace>-<tool>`. See [Per-project image set](recipes.md#per-project-image-set). | `agentic` |
-| `docker_context` | string | [Docker context](commands.md#global-flags) to use for this project                            | -         |
+| Key              | Type   | Description                                                                                                                                 | Default   |
+| ---------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| `root`           | bool   | Stop the upward directory walk at this file                                                                                                 | -         |
+| `namespace`      | string | Image namespace: lowercase letters and digits, separated by `.`, `_` or `-`. See [Per-project image set](recipes.md#per-project-image-set). | `agentic` |
+| `docker_context` | string | [Docker context](commands.md#global-flags) to use for this project                                                                          | -         |
 
 ### `[build]`
 
 Applied by `agentic build`. See [Images](images.md) for what each does.
 
-| Key               | Type           | Description                                                                 | CLI flag                  |
-| ----------------- | -------------- | --------------------------------------------------------------------------- | ------------------------- |
-| `bases`           | list           | Extra runtime layers (e.g. `["java", "dotnet"]`)                            | `--base` / `--base-exact` |
-| `apt_packages`    | list           | Extra Debian packages                                                       | `--apt` / `--apt-exact`   |
+| Key               | Type           | Description                                                                                                        | CLI flag                  |
+| ----------------- | -------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------- |
+| `bases`           | list           | Extra runtime layers (e.g. `["java", "dotnet"]`)                                                                   | `--base` / `--base-exact` |
+| `apt_packages`    | list           | Extra Debian packages                                                                                              | `--apt` / `--apt-exact`   |
 | `aqua_packages`   | list           | CLI tools from the aqua registry, as `<owner>/<name>@<version>`. See [updating](images.md#updating-aqua-packages). | -                         |
-| `versions`        | table          | `[build.versions]` pins for `node`, `java`, `dotnet`, `go` or `docker`      | `--<layer>`               |
-| `custom_installs` | list of tables | Tools installed with shell commands. See below.                             | -                         |
+| `versions`        | table          | `[build.versions]` pins for `node`, `java`, `dotnet`, `go` or `docker`; a pin doesn't add the runtime              | `--<layer>`               |
+| `custom_installs` | list of tables | Tools installed with shell commands. See below.                                                                    | -                         |
 
 ### `[[build.custom_installs]]`
 
 Shell commands that install a tool. See [Extra packages and tools](images.md#extra-packages-and-tools).
 
-| Key    | Type   | Description                                                                                        |
-| ------ | ------ | -------------------------------------------------------------------------------------------------- |
-| `name` | string | Identifier, must match `^[a-zA-Z0-9._-]+$` and be unique across all merged files. Shown in the generated `RUN` and in `agentic config`. |
-| `run`  | list   | Shell commands, each its own `RUN` layer, run as root as-is.                                       |
+| Key    | Type   | Description                                                                       |
+| ------ | ------ | --------------------------------------------------------------------------------- |
+| `name` | string | Identifier, must match `^[a-zA-Z0-9._-]+$` and be unique across all merged files. |
+| `run`  | list   | Shell commands, run in order as root in one `RUN` layer per entry.                |
 
 ### `[run]`
 
@@ -123,10 +125,10 @@ claude = ["--verbose"]
 
 Controls the [environment instructions](environment-instructions.md) each run writes into the tool's global instructions file.
 
-| Key       | Type   | Description                                                   | Default |
-| --------- | ------ | ------------------------------------------------------------- | ------- |
-| `enabled` | bool   | Write the block                                               | `true`  |
-| `custom`  | string | Text appended after the generated sections                    | -       |
+| Key       | Type   | Description                                | Default |
+| --------- | ------ | ------------------------------------------ | ------- |
+| `enabled` | bool   | Write the block                            | `true`  |
+| `custom`  | string | Text appended after the generated sections | -       |
 
 ```toml
 [run.instructions]
@@ -137,56 +139,56 @@ Always run `go test ./...` before considering a task finished.
 
 ### `[run.proxy]`
 
-| Key             | Type   | Description                                                                                       | CLI flag                 | Default     |
-| --------------- | ------ | ------------------------------------------------------------------------------------------------- | ------------------------ | ----------- |
-| `enabled`       | bool   | Route egress through the allowlist proxy                                                          | `--proxy` / `--no-proxy` | `false`     |
-| `mode`          | string | `"enforce"` blocks hosts not on the allowlist, `"monitor"` only logs them. `"monitor"` turns the proxy on unless `enabled = false`. | `--proxy-monitor`        | `"enforce"` |
-| `backend`       | string | What enforces the allowlist on microsandbox: `"native"` msb rules or `"agentic"` agentic-proxy. See [With microsandbox](egress-proxy.md#with-microsandbox). | `--proxy-backend`        | `"native"`  |
-| `allowed_hosts` | list   | Hosts added to the tool's baseline. Exact (`"api.github.com"`), or `.`/`*.` prefix for a domain and its subdomains (`".github.com"`). | -                        | -           |
-| `integrations`  | list   | Tools that ignore the proxy env vars, routed through the proxy with their own config. `"maven"` or `"gradle"`. See [Tools that ignore proxy env vars](egress-proxy.md#tools-that-ignore-proxy-env-vars). | `--proxy-integration`    | -           |
+| Key             | Type   | Description                                                                                                                                                                          | CLI flag                 | Default     |
+| --------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------ | ----------- |
+| `enabled`       | bool   | Route egress through the allowlist proxy                                                                                                                                             | `--proxy` / `--no-proxy` | `false`     |
+| `mode`          | string | `"enforce"` blocks hosts not on the allowlist; `"monitor"` only logs them, and turns the proxy on unless `enabled = false`.                                                          | `--proxy-monitor`        | `"enforce"` |
+| `backend`       | string | What enforces the allowlist on microsandbox: `"native"` msb rules or `"agentic"` agentic-proxy. See [With microsandbox](egress-proxy.md#with-microsandbox).                          | `--proxy-backend`        | `"native"`  |
+| `allowed_hosts` | list   | Hosts added to the tool's baseline. Exact (`"api.github.com"`), or `.`/`*.` prefix for a domain and its subdomains (`".github.com"`).                                                | -                        | -           |
+| `integrations`  | list   | Tools that ignore the proxy env vars, to route through the proxy: `"maven"` or `"gradle"`. See [Tools that ignore proxy env vars](egress-proxy.md#tools-that-ignore-proxy-env-vars). | `--proxy-integration`    | -           |
 
 ### `[[run.proxy.allowed_paths]]`
 
-| Key     | Type   | Description                                                                                     |
-| ------- | ------ | ----------------------------------------------------------------------------------------------- |
-| `host`  | string | Required. Exact hostname or IP, no wildcards, port or path.                                     |
-| `paths` | list   | Required. Path patterns starting with `/`.                                                      |
+| Key     | Type   | Description                                                 |
+| ------- | ------ | ----------------------------------------------------------- |
+| `host`  | string | Required. Exact hostname or IP, no wildcards, port or path. |
+| `paths` | list   | Required. Path patterns starting with `/`.                  |
 
 See [Path rules](egress-proxy.md#path-rules) for the pattern syntax and what's refused.
 
 ### `[[run.proxy.credentials]]`
 
-| Key      | Type   | Description                                                                                              |
-| -------- | ------ | -------------------------------------------------------------------------------------------------------- |
-| `preset` | string | One of the [presets](credential-injection.md#presets). Can't be combined with `hosts` or `header`. |
-| `hosts`  | list   | Exact hostnames or IPs, no wildcards. Required without `preset`. A host may appear in only one entry per tool.    |
-| `header` | string | Header the tool sends the placeholder in, e.g. `"Authorization"`. Required without `preset`. Hop-by-hop, `Host` and `Content-Length` are refused. |
-| `host`   | string | `ghe.com` tenant, e.g. `"acme.ghe.com"`, only with `preset = "github"` or `"copilot"`, and once per tool. |
-| `env`    | list   | Tool env vars set to the placeholder. Required without `preset`; replaces a preset's own list. A name may appear in only one entry per tool. |
+| Key      | Type   | Description                                                                                                                                                                                         |
+| -------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `preset` | string | One of the [presets](credential-injection.md#presets). Can't be combined with `hosts` or `header`.                                                                                                  |
+| `hosts`  | list   | Exact hostnames or IPs, no wildcards. Required without `preset`. A host may appear in only one entry per tool.                                                                                      |
+| `header` | string | Header the tool sends the placeholder in, e.g. `"Authorization"`. Required without `preset`. Hop-by-hop, `Host` and `Content-Length` are refused.                                                   |
+| `host`   | string | `ghe.com` tenant, e.g. `"acme.ghe.com"`, only with `preset = "github"` or `"copilot"`, and once per tool.                                                                                           |
+| `env`    | list   | Tool env vars set to the placeholder. Required without `preset`; replaces a preset's own list. A name may appear in only one entry per tool.                                                        |
 | `secret` | string | Required. Host file with the secret: an absolute path, or one starting with `~`/`$HOME`. One line, at most 64 KiB. Or `store:<name>` for a [stored secret](credential-injection.md#stored-secrets). |
-| `tools`  | list   | Tools the entry goes to, replacing the [default](credential-injection.md#presets). |
+| `tools`  | list   | Tools the entry goes to, replacing the [default](credential-injection.md#presets).                                                                                                                  |
 
 See [Credential injection](credential-injection.md) for usage.
 
 ### `[run.dind]`
 
-| Key          | Type   | Description                                                             | CLI flag               | Default      |
-| ------------ | ------ | ----------------------------------------------------------------------- | ---------------------- | ------------ |
+| Key          | Type   | Description                                                                                                                      | CLI flag               | Default      |
+| ------------ | ------ | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | ------------ |
 | `enabled`    | bool   | Start a Docker daemon: a [sidecar](docker-in-docker.md) or [in the VM](microsandbox.md#docker-in-the-vm). Needs `--base docker`. | `--dind` / `--no-dind` | `false`      |
-| `pids_limit` | string | Sidecar PID limit (Docker runtime only)                                 | `--dind-pids-limit`    | tool's value |
-| `cpus`       | string | Sidecar CPU limit (Docker runtime only)                                 | `--dind-cpus`          | tool's value |
-| `memory`     | string | Sidecar memory limit (e.g. `"8g"`, Docker runtime only)                 | `--dind-memory`        | tool's value |
+| `pids_limit` | string | Sidecar PID limit (Docker runtime only)                                                                                          | `--dind-pids-limit`    | tool's value |
+| `cpus`       | string | Sidecar CPU limit (Docker runtime only)                                                                                          | `--dind-cpus`          | tool's value |
+| `memory`     | string | Sidecar memory limit (e.g. `"8g"`, Docker runtime only)                                                                          | `--dind-memory`        | tool's value |
 
 ### `[[marketplaces]]`
 
 Git plugin repos to share with tools. See [Marketplaces](marketplaces.md).
 
-| Key       | Type   | Description                                                                                                             | Default               |
-| --------- | ------ | ----------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `name`    | string | Local name, must match `^[a-zA-Z0-9._-]+$`. Used as the mount path `~/marketplaces/<name>`.                             | -                     |
-| `url`     | string | `https://`, `ssh://` or `user@host:path`. Local paths and other transports are refused, so it can't expose a host path. | -                     |
-| `tools`   | list   | Tools to mount it into (`claude`, `copilot`)                                                                            | every supporting tool |
-| `plugins` | list   | Plugins to [install and enable](marketplaces.md#install-plugins) on every start                                         | -                     |
+| Key       | Type   | Description                                                                                                                                   | Default               |
+| --------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| `name`    | string | Local name, must match `^[a-zA-Z0-9._-]+$`. The mount path is `~/marketplaces/<name>`, so it must be unique per tool across all merged files. | -                     |
+| `url`     | string | `https://`, `ssh://` or `user@host:path`. Local paths and other transports are refused.                                                       | -                     |
+| `tools`   | list   | Tools to mount it into (`claude`, `copilot`)                                                                                                  | every supporting tool |
+| `plugins` | list   | Plugins to [install and enable](marketplaces.md#install-plugins) on every start                                                               | -                     |
 
 ```toml
 [[marketplaces]]
@@ -206,12 +208,13 @@ The agent can edit `.agenticrc.toml` and tool files, so a changed key below need
 
 The prompt shows each changed key, what it controls and what was added (`+`) or removed (`-`), a screen at a time. It warns when a new [tool](tools.md#your-own-tool) reuses a name.
 
-| Keys | Asked by |
-| ---- | -------- |
-| `root`, `namespace`, `docker_context` | run, build and update; any command if `docker_context` is set |
-| `build.*` | `agentic build`, `agentic update`, the update `agentic run` offers |
-| `marketplaces`, `run.*` (except limits, `check_updates`, `instructions`, `proxy.integrations`) | `agentic run` |
-| [`.agentic/tools`](tools.md#your-own-tool) files | run, build and update |
+| Keys                                                                                                                 | Asked by                                                           |
+| -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `root`, `namespace`, `docker_context`                                                                                | run, build and update; any command if `docker_context` is set      |
+| `build.*`                                                                                                            | `agentic build`, `agentic update`, the update `agentic run` offers |
+| `run.allowed_tools`                                                                                                  | run, build and update                                              |
+| `marketplaces`, other `run.*` (except limits, `sandbox_dirs`, `check_updates`, `instructions`, `proxy.integrations`) | `agentic run`                                                      |
+| [`.agentic/tools`](tools.md#your-own-tool) files                                                                     | run, build and update                                              |
 
 ## Merge semantics
 
@@ -247,7 +250,7 @@ cpus = "8"
 
 Result: `apt_packages = ["make", "gcc"]` and `cpus = "8"`.
 
-To share or back up the merged result, export it as one standalone file. It holds only the keys your files set, with `root = true` so parent files don't merge in again:
+To share or back up the merged result, export it as one standalone file. It holds only the keys your files set, with `root = true` so parent files don't merge in again. Your own tools aren't included, so copy `.agentic/tools` too:
 
 ```bash
 agentic config --format toml > agenticrc-backup.toml
@@ -257,10 +260,10 @@ agentic config --format toml > agenticrc-backup.toml
 
 For a scalar, the flag wins, then the innermost file, then the default. Exceptions:
 
-| Setting             | Resolution order                                                                         |
-| ------------------- | ---------------------------------------------------------------------------------------- |
-| `versions`          | `--<layer>` (e.g. `--java 17`), then `[build.versions]` per key, then the bundled default |
-| `[run.dind]` limits | `--dind-*` flag, then `[run.dind]`, then the tool's resolved value                       |
+| Setting             | Resolution order                                                                                                                |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `versions`          | `--<layer>` (e.g. `--java 17`), then `[build.versions]` per key, then the bundled default                                       |
+| `[run.dind]` limits | `--dind-*` flag, then `[run.dind]`, then the tool's resolved value                                                              |
 | `docker_context`    | `--docker-context`, then the innermost file, then `agentic.json`, then the Docker CLI's own choice (including `DOCKER_CONTEXT`) |
 
 List settings combine instead:
@@ -275,7 +278,9 @@ List settings combine instead:
 | `env`                   | Files, then `--env`. The last value for a key wins. Some names are [reserved](volumes-and-ports.md#environment-variables).   |
 | `args`                  | Files, then the args after the tool name                                                                                     |
 
-`--base-exact` and `--apt-exact` replace the list instead of adding to it. They ignore config files and, during `agentic update`, the list the image was built with. `--base-exact=` or `--apt-exact=` (empty) means none at all. Each can't be combined with its non-exact flag.
+`--base-exact` and `--apt-exact` replace the list instead of adding to it. They ignore config files and, during `agentic update`, the list the image was built with.
+
+`--base-exact=` or `--apt-exact=` (empty) means none at all. Each can't be combined with its non-exact flag.
 
 ## Mount variable expansion
 
