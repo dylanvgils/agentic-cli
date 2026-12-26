@@ -28,7 +28,8 @@ If a task needs to weaken one of these, stop and ask.
 
 - The tool container keeps `--read-only`, `--cap-drop=ALL`, `no-new-privileges`, the host uid/gid and its isolated network. A path it must write gets its own tmpfs or volume.
 - Only the DinD sidecar gets extra capabilities, unconfined AppArmor and no `no-new-privileges`; its seccomp profile is never `unconfined`.
-- A new helper container starts from `hardenedRunArgs`.
+- The volume `chown` helper gets only `CHOWN`.
+- A helper container starts from `hardenedRunArgs`. Only version detection uses `helperRunArgs`, as tools may write at startup.
 - Never use `--privileged` or mount the host's Docker socket.
 - With the proxy on, the tool's Docker network is `--internal`.
 - Hold secrets as `redact.String`; call `Reveal()` only where the value is validated or sent.
