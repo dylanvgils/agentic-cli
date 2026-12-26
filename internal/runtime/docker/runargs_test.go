@@ -188,17 +188,27 @@ func Test_buildPortArgs(t *testing.T) {
 }
 
 func Test_hardenedRunArgs(t *testing.T) {
+	// Arrange
+	helper := helperRunArgs(testUser)
+	want := append(helper, "--read-only")
+
 	// Act
 	args := hardenedRunArgs(testUser)
+
+	// Assert
+	assert.Equal(t, want, args)
+}
+
+func Test_helperRunArgs(t *testing.T) {
+	// Act
+	args := helperRunArgs(testUser)
 
 	// Assert
 	assert.Equal(t, []string{
 		"run",
 		"--rm",
-		"--read-only",
 		"--label=" + sandbox.LabelProject + "=" + sandbox.LabelProjectVal,
 		"--pids-limit=" + sandbox.DefaultLimits.PidsLimit,
-		"--cpus=" + sandbox.DefaultLimits.CPUs,
 		"--memory=" + sandbox.DefaultLimits.Memory,
 		"--cap-drop=ALL",
 		"--security-opt=no-new-privileges:true",

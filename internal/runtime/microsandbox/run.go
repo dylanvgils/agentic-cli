@@ -13,6 +13,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
+	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
 	"github.com/dylanvgils/agentic-cli/internal/infra/urlmatch"
 	"github.com/dylanvgils/agentic-cli/internal/network/proxy"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -40,7 +41,7 @@ type ProxyRoute struct {
 	// Port is the proxy's host loopback port.
 	Port string
 	// Token is proxy.AuthUser's password.
-	Token string
+	Token redact.String
 	// CAPEM is the proxy CA, nil when it doesn't decrypt.
 	CAPEM []byte
 	// Env is the guest's credential placeholders and host env.

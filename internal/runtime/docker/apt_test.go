@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/image/versions"
+	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -133,4 +134,28 @@ func Test_missingAptPackages(t *testing.T) {
 		assert.Contains(t, err.Error(), "apt package verification failed")
 		assert.Nil(t, missing)
 	})
+}
+
+func Test_aptCheckArgs(t *testing.T) {
+	// Arrange
+	user := platform.HostUser()
+	want := hardenedRunArgs(user)
+	want = append(want,
+		"--tmpfs=/tmp:mode=1777",
+		"--tmpfs=/var/cache/apt:mode=1777",
+		"--tmpfs=/var/lib/apt/lists:mode=1777",
+		"debian:example",
+		"sh",
+		"-c",
+		aptCheckScript,
+		"--",
+		"make",
+		"gcc",
+	)
+
+	// Act
+	args := aptCheckArgs([]string{"make", "gcc"}, "debian:example")
+
+	// Assert
+	assert.Equal(t, want, args)
 }

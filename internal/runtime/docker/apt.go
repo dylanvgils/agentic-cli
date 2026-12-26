@@ -6,12 +6,22 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/image/buildsteps"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
+	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
-const aptCheckScript = `apt-get update -qq >/dev/null 2>&1
+// aptCheckScript prints the packages apt doesn't know, without apt's user switch.
+const aptCheckScript = `apt-get -o APT::Sandbox::User=root update -qq >/dev/null 2>&1
 for pkg in "$@"; do
   apt-cache show "$pkg" >/dev/null 2>&1 || echo "$pkg"
 done`
+
+// aptWriteDirs are the dirs apt writes its index and temp files to.
+var aptWriteDirs = []string{
+	"/tmp",
+	"/var/cache/apt",
+	"/var/lib/apt/lists",
+}
 
 // verifyAptPackages checks that all named packages exist in the debian apt index before the
 // Docker build starts, so a missing package fails fast with a clear error.
@@ -41,7 +51,7 @@ func (c *Client) verifyAptPackages(packages []string, registry string) error {
 
 // missingAptPackages returns names from packages absent from the debian apt index; image must already be pulled.
 func (c *Client) missingAptPackages(packages []string, image string) ([]string, error) {
-	args := append([]string{"run", arg("rm"), image, "sh", "-c", aptCheckScript, "--"}, packages...)
+	args := aptCheckArgs(packages, image)
 	out, err := c.run(args...)
 	if err != nil {
 		return nil, fmt.Errorf("apt package verification failed: %w", err)
@@ -55,4 +65,17 @@ func (c *Client) missingAptPackages(packages []string, image string) ([]string, 
 	}
 
 	return missing, nil
+}
+
+// aptCheckArgs returns the `docker run` args that check packages in image as the host user.
+func aptCheckArgs(packages []string, image string) []string {
+	user := platform.HostUser()
+	args := hardenedRunArgs(user)
+	for _, dir := range aptWriteDirs {
+		mount := sandbox.TmpfsMount(dir, sandbox.TmpfsOptions{Mode: "1777"})
+		args = append(args, arg("tmpfs", mount))
+	}
+
+	args = append(args, image, "sh", "-c", aptCheckScript, "--")
+	return append(args, packages...)
 }

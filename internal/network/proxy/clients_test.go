@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -16,7 +17,7 @@ func Test_clientHandler(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
 		nets       []string
-		token      string
+		token      redact.String
 		required   bool
 		remoteAddr string
 		auth       string

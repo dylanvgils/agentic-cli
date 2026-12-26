@@ -64,18 +64,27 @@ func (c *Client) ensureVolume(name, chownImage string, owner platform.User) erro
 		return err
 	}
 
-	chownArgs := []string{
-		"run", rmFlag,
-		arg("volume", fmt.Sprintf("%s:/vol", name)),
-		arg("user", "root"),
-		chownImage, "chown", owner.String(), "/vol",
-	}
-
+	chownArgs := volumeChownArgs(name, chownImage, owner)
 	if _, err := c.run(chownArgs...); err != nil {
 		return fmt.Errorf("chown volume %s: %w", name, err)
 	}
 
 	return nil
+}
+
+// volumeChownArgs returns the `docker run` args that give owner the volume name.
+func volumeChownArgs(name, image string, owner platform.User) []string {
+	root := platform.User{}
+	args := hardenedRunArgs(root)
+	return append(args,
+		// Root can't change an owner without it
+		arg("cap-add", "CHOWN"),
+		arg("volume", name+":/vol"),
+		image,
+		"chown",
+		owner.String(),
+		"/vol",
+	)
 }
 
 // volumeSpec renders m as a --volume value: source:target[:options], with ro last.

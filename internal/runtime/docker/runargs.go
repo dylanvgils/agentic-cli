@@ -103,28 +103,31 @@ func buildPortArgs(rs sandbox.RunSpec) []string {
 	return args
 }
 
-// hardenedRunArgs returns `docker run` with the flags a throwaway helper container gets.
+// hardenedRunArgs returns helperRunArgs with a read-only root filesystem.
 func hardenedRunArgs(user platform.User) []string {
+	args := helperRunArgs(user)
+	return append(args, readOnlyFlag)
+}
+
+// helperRunArgs returns `docker run` with the flags every throwaway helper container gets.
+func helperRunArgs(user platform.User) []string {
+	// No CPU limit: Docker refuses one above the host's CPU count
 	limits := sandbox.DefaultLimits
 	return []string{
 		"run",
 		// Removed on exit
 		rmFlag,
-		// No writes to the image's filesystem
-		readOnlyFlag,
 		// Found by the orphan sweeps if left behind
 		label(sandbox.LabelProject, sandbox.LabelProjectVal),
 		// No fork bombs
 		arg("pids-limit", limits.PidsLimit),
-		// Bounded CPU
-		arg("cpus", limits.CPUs),
 		// Bounded memory
 		arg("memory", limits.Memory),
 		// No Linux capabilities
 		arg("cap-drop", "ALL"),
 		// Setuid binaries can't gain privileges
 		arg("security-opt", "no-new-privileges:true"),
-		// The host user, not the image's (often root)
+		// Never the image's default user, often root
 		arg("user", user.String()),
 	}
 }

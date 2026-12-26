@@ -1,6 +1,7 @@
 package docker
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -39,7 +40,8 @@ func TestClient_StartPublishedProxy(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		assert.Equal(t, "49153", published.Port)
-		assert.Regexp(t, `^[0-9a-f]{64}$`, published.Token)
+		token := published.Token.Reveal()
+		assert.Regexp(t, `^[0-9a-f]{64}$`, token)
 		create := findCall(calls(), "create")
 		assert.Contains(t, create, "--network="+networkName)
 		assert.Contains(t, create, "--publish=127.0.0.1::3128")
@@ -47,10 +49,10 @@ func TestClient_StartPublishedProxy(t *testing.T) {
 		assert.Contains(t, create, "--label="+sandbox.LabelRun+"="+string(testRunID))
 		assert.False(t, hasArgWithPrefix(create, "--network-alias"), "no run network to alias on")
 		assert.False(t, hasArgWithPrefix(create, "--env="+proxy.EnvClientNets), "the token admits clients instead")
-		assert.NotContains(t, strings.Join(create, " "), published.Token)
+		assert.NotContains(t, strings.Join(create, " "), token)
 		path, content := tokenFile()
 		assert.Equal(t, filepath.Join(sandbox.RunTempDir(testRunID), tokenFileName), path)
-		assert.Equal(t, proxy.EnvAuthToken+"="+published.Token+"\n", content)
+		assert.Equal(t, proxy.EnvAuthToken+"="+token+"\n", content)
 		assert.NoFileExists(t, path, "removed once the container is created")
 		assert.Nil(t, findCall(calls(), "network", "connect"), "already on the egress network")
 	})
@@ -205,4 +207,15 @@ func Test_parsePublishedPort(t *testing.T) {
 			assert.ErrorContains(t, err, "unexpected docker port output", out)
 		}
 	})
+}
+
+func TestPublishedProxy_printsRedacted(t *testing.T) {
+	// Arrange
+	published := PublishedProxy{Token: "test-token"}
+
+	// Act
+	printed := fmt.Sprintf("%+v", published)
+
+	// Assert
+	assert.NotContains(t, printed, "test-token")
 }
