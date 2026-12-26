@@ -29,6 +29,7 @@ type Docker interface {
 	StartPublishedProxy(rs sandbox.RunSpec, proxyLog string, owner sandbox.Runtime) (docker.PublishedProxy, error)
 	Capabilities() sandbox.Capabilities
 	ServerVersion() (engine, version string, err error)
+	CPUs() (int, error)
 	RequireLocalContext(reason string) error
 }
 

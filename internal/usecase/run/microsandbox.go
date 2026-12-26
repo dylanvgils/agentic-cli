@@ -33,6 +33,11 @@ func (r microsandboxRunner) Capabilities() sandbox.Capabilities {
 	return r.microsandbox.Capabilities(r.agenticProxy)
 }
 
+// CPUs returns 0: msb reports no count.
+func (r microsandboxRunner) CPUs() (int, error) {
+	return 0, nil
+}
+
 // Check refuses a missing or too old msb; a dry run skips it.
 func (r microsandboxRunner) Check(req Request) error {
 	if req.Flags.DryRun {

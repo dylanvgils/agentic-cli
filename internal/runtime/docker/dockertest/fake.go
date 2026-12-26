@@ -56,6 +56,7 @@ type Fake struct {
 	RequireLocalContextFn   func(string) error
 	VersionFn               func() (string, error)
 	ServerVersionFn         func() (string, string, error)
+	CPUsFn                  func() (int, error)
 	CapabilitiesFn          func() sandbox.Capabilities
 
 	// RunAqua answers through these by command: the update script, aqua list or aqua generate --detail
@@ -305,6 +306,13 @@ func (f *Fake) Version() (string, error) {
 		return "", nil
 	}
 	return f.VersionFn()
+}
+
+func (f *Fake) CPUs() (int, error) {
+	if f.CPUsFn == nil {
+		return 0, nil
+	}
+	return f.CPUsFn()
 }
 
 // ServerVersion reports a recent Docker Engine unless stubbed.

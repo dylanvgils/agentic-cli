@@ -25,6 +25,11 @@ func (r dockerRunner) Capabilities() sandbox.Capabilities {
 	return r.docker.Capabilities()
 }
 
+// CPUs returns the Docker daemon's CPU count.
+func (r dockerRunner) CPUs() (int, error) {
+	return r.docker.CPUs()
+}
+
 // Check refuses a dind run on an image without the docker layer, ports on a remote daemon and a Docker Engine older than
 // minDockerEngine, and warns that other engines can't be checked and that the native proxy backend is ignored; a dry run
 // starts nothing, so it skips the daemon checks.

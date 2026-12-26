@@ -14,6 +14,8 @@ import (
 type runner interface {
 	// Capabilities reports what runs on the runtime offer and how they isolate the tool.
 	Capabilities() sandbox.Capabilities
+	// CPUs returns the runtime's CPU count, 0 when unknown.
+	CPUs() (int, error)
 	// Check refuses a run the runtime can't do for its own reasons, before any prompt.
 	Check(req Request) error
 	// Run readies the runtime's host resources for rs, building missing sidecar images from registry, then runs it,

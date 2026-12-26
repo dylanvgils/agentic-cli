@@ -108,7 +108,7 @@ Applied by `agentic run`.
 | `memory`        | string | Memory limit (e.g. `"8g"`), of the container or the VM                                                                                                | `--memory`     | `4g`       |
 | `check_updates` | bool   | Check for a newer tool version on run. See [Versions and updates](images.md#versions-and-updates).                                                    | -              | `true`     |
 
-Mount paths support [placeholders](#mount-variable-expansion). Limits in files must be positive, as docker reads zero or below as no limit; only the flags can lift them.
+Mount paths support [placeholders](#mount-variable-expansion). Limits in files must be positive, as docker reads zero or below as no limit; only the flags can lift them. Docker runs lower `cpus` to the number Docker has.
 
 ### `[run.args]`
 
