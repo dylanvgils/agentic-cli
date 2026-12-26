@@ -1,6 +1,6 @@
 # Development
 
-Working on the CLI needs Go and Make. Architecture, import boundaries, code style and test rules are in [CLAUDE.md](https://github.com/dylanvgils/agentic-cli/blob/main/CLAUDE.md) and `.claude/rules/`; this page covers the workflow.
+Working on the CLI needs Go and Make. Architecture and security rules are in [CLAUDE.md](https://github.com/dylanvgils/agentic-cli/blob/main/CLAUDE.md), code style and test rules in `.claude/rules/`, import boundaries in `.golangci.yml`; this page covers the workflow.
 
 ## Repository layout
 

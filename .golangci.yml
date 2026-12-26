@@ -59,6 +59,15 @@ linters:
             - github.com/dylanvgils/agentic-cli/internal/infra/iostreams
             - github.com/dylanvgils/agentic-cli/internal/network/proxy
 
+        # certs is shared by the proxy and the CLI: only the stdlib
+        network-certs:
+          list-mode: strict
+          files:
+            - "**/internal/network/certs/**"
+            - "!$test"
+          allow:
+            - $gostd
+
         # ---- Layer order ----
         # infra < runtime/sandbox < config < image, network < runtime < usecase < cli. Each layer denies every higher one.
         # infra is the lowest layer: it imports no other internal layer
@@ -361,7 +370,7 @@ linters:
       ignore-string-values:
         - ^(aliases|bash|build|completion|create|esac|fish|list|migrate|network|powershell|prune|run|upgrade|zsh)$
     funcorder:
-      # CLAUDE.md file order: constructor right after its type, exported methods before unexported ones
+      # .claude/rules/go.md file order: constructor right after its type, exported methods before unexported ones
       constructor: true
       struct-method: true
       alphabetical: false

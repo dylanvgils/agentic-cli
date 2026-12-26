@@ -6,16 +6,14 @@ paths:
 ---
 # Docs rules
 
-- User-facing changes update the matching `docs/` page. Touch `README.md` only for what it covers.
-- A new page gets a line in:
-  - `docs/README.md`.
-  - The `README.md` index.
-  - The `nav` in `zensical.toml`.
-- Each fact lives on one page; others link in one line. Grep `docs/` first.
-- Paragraphs about 3 sentences, table cells one; bullets for conditions and steps.
-- Align table columns: pad cells so the pipes line up, and realign the whole table when a row changes.
-- No internals users can't act on; contributor details go in `docs/development.md` or the root `CLAUDE.md`.
-- Never condense or rewrite personal sections such as Motivation in `docs/overview.md`.
-- Keep docs short and to the point: state the rule, drop the why unless the user acts on it.
-- Edit the existing text when behavior changes; don't append a new bullet. If a page passes ~1200 words, split it by task.
-- User pages never name Go functions or `internal/` paths.
+- Change `README.md` only when something it mentions changes.
+- A new page gets a line in `docs/README.md`, the `README.md` index and the `nav` in `zensical.toml`.
+- Each fact lives on one page, others link to it. Grep `docs/` before adding one.
+- When behavior changes, edit the text that describes it; never append a bullet.
+- Give a reason only if the user acts on it.
+- Max 3 sentences per paragraph, 1 per table cell. Conditions and steps are bullets.
+- Split pages over 1200 words by task.
+- Align table pipes; realign the whole table when a row changes.
+- Only `development.md`, `dockerfile-dsl.md` and `lifecycle.md` name Go funcs or `internal/` paths.
+- Single-quote mount strings in shell examples.
+- Never edit the Motivation section in `docs/overview.md` unless asked.
