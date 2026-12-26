@@ -2,7 +2,7 @@
 package copilot
 
 import (
-	_ "embed" // for marketplacesScript
+	_ "embed" // for marketplaceCommands
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
@@ -24,10 +24,10 @@ const (
 	instructionsFile = "copilot/data/copilot-instructions.md"
 )
 
-// marketplacesScript registers mounted marketplaces.
+// marketplaceCommands are the commands tools.MarketplacesScript calls.
 //
 //go:embed marketplaces.sh
-var marketplacesScript string
+var marketplaceCommands string
 
 // New returns GitHub Copilot CLI; installChecksum pins its install script.
 func New(installChecksum string) tools.Tool {
@@ -55,7 +55,7 @@ func build(installChecksum string) tools.Build {
 		Env:                []tools.Env{{Key: "COPILOT_AUTO_UPDATE", Value: "false"}},
 		HomeDirs:           []string{".copilot"},
 		VersionCommand:     "copilot --version",
-		MarketplacesScript: marketplacesScript,
+		MarketplacesScript: tools.MarketplacesScript(marketplaceCommands),
 		LatestVersion: version.Source{
 			Format:   version.FormatGitHub,
 			Location: releaseRepo,

@@ -50,27 +50,13 @@ COPY --chmod=0755 <<'EOF' /usr/local/bin/entrypoint.sh
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Sync AGENTIC_MARKETPLACES with Copilot's registered marketplaces
-
-# Variables
-marketplaces_dir="$HOME/marketplaces"
+# Copilot's marketplace commands
 
 # Functions
-warn() {
-  echo "warning: $1" >&2
-}
-
-# Prints "NAME<tab>PATH" per local marketplace, parsed from "NAME (Local: PATH)" lines
+# Prints "NAME<tab>PATH" per local marketplace, whose source is "Local: PATH"
 list_local_marketplaces() {
-  copilot plugin marketplace list 2>/dev/null |
-    awk '
-      i = index($0, " (Local: ") {
-        name = substr($0, 1, i - 1)
-        sub(/^.*[ \t]/, "", name)
-        path = substr($0, i + 9)
-        sub(/\)$/, "", path)
-        print name "\t" path
-      }'
+  copilot plugin marketplace list --json 2>/dev/null |
+    jq -r '.[] | select(.source | startswith("Local: ")) | [.name, (.source | ltrimstr("Local: "))] | @tsv' 2>/dev/null
 }
 
 # Prints the path of each local marketplace
@@ -79,7 +65,48 @@ list_registered_paths() {
     cut -f2
 }
 
-# Registers marketplace $1 unless its path already is, as adding isn't idempotent
+# Prints <plugin>@<marketplace> per enabled plugin
+list_enabled_plugins() {
+  copilot plugin list --json 2>/dev/null |
+    jq -r '.[] | select(.enabled) | "\(.name)@\(.marketplace)"' 2>/dev/null
+}
+
+# Adds the marketplace at $1 unless it already is, as adding isn't idempotent
+tool_add_marketplace() {
+  local dir="$1"
+
+  if grep -qxF "$dir" <<< "$registered_paths"; then
+    return
+  fi
+  copilot plugin marketplace add "$dir"
+}
+
+tool_remove_marketplace() {
+  local name="$1"
+  copilot plugin marketplace remove --force "$name"
+}
+
+tool_install_plugin() {
+  local id="$1"
+  copilot plugin install "$id"
+}
+
+# Main
+if [[ -n "${AGENTIC_MARKETPLACES:-}" ]]; then
+  registered_paths="$(list_registered_paths || true)"
+fi
+
+# Sync AGENTIC_MARKETPLACES and AGENTIC_MARKETPLACE_PLUGINS with the tool, using its commands above
+
+# Variables
+marketplaces_dir="$HOME/marketplaces"
+
+# Functions
+warn() {
+  local message="$1"
+  echo "warning: $message" >&2
+}
+
 register_marketplace() {
   local name="$1"
   local dir="$marketplaces_dir/$name"
@@ -87,10 +114,7 @@ register_marketplace() {
   if [[ ! -d "$dir" ]]; then
     return
   fi
-  if grep -qxF "$dir" <<< "$registered_paths"; then
-    return
-  fi
-  copilot plugin marketplace add "$dir" || warn "failed to register marketplace $name"
+  tool_add_marketplace "$dir" || warn "failed to register marketplace $name"
 }
 
 # Removes marketplace $1 if its path $2 is ours and no longer mounted
@@ -103,12 +127,44 @@ deregister_if_unmounted() {
   if [[ -z "$name" || "$parent" != "$marketplaces_dir" || -d "$path" ]]; then
     return
   fi
-  copilot plugin marketplace remove --force "$name" || warn "failed to deregister marketplace $name"
+  tool_remove_marketplace "$name" || warn "failed to deregister marketplace $name"
+}
+
+# Prints the manifest name of the marketplace at path $1
+registered_name() {
+  local wanted="$1"
+  local name path
+
+  while IFS=$'\t' read -r name path; do
+    if [[ "$path" == "$wanted" ]]; then
+      echo "$name"
+      return
+    fi
+  done <<< "$local_marketplaces"
+}
+
+# Installs $1, a <marketplace>/<plugin>, unless already enabled
+install_plugin() {
+  local entry="$1"
+  local dir="$marketplaces_dir/${entry%%/*}"
+  local plugin="${entry#*/}"
+  local marketplace
+  marketplace="$(registered_name "$dir")"
+
+  if [[ -z "$marketplace" ]]; then
+    warn "failed to install plugin $entry: marketplace not registered, or replaced by one with the same name"
+    return
+  fi
+
+  local id="$plugin@$marketplace"
+  if grep -qxF -- "$id" <<< "$enabled_plugins"; then
+    return
+  fi
+  tool_install_plugin "$id" < /dev/null >&2 || warn "failed to install plugin $entry"
 }
 
 # Main
 if [[ -n "${AGENTIC_MARKETPLACES:-}" ]]; then
-  registered_paths="$(list_registered_paths)"
   IFS=',' read -ra marketplace_names <<< "$AGENTIC_MARKETPLACES"
   for name in "${marketplace_names[@]}"; do
     register_marketplace "$name"
@@ -118,6 +174,15 @@ fi
 while IFS=$'\t' read -r name path; do
   deregister_if_unmounted "$name" "$path"
 done < <(list_local_marketplaces)
+
+if [[ -n "${AGENTIC_MARKETPLACE_PLUGINS:-}" ]]; then
+  local_marketplaces="$(list_local_marketplaces || true)"
+  enabled_plugins="$(list_enabled_plugins || true)"
+  IFS=',' read -ra plugin_entries <<< "$AGENTIC_MARKETPLACE_PLUGINS"
+  for entry in "${plugin_entries[@]}"; do
+    install_plugin "$entry"
+  done
+fi
 
 exec copilot "$@"
 EOF

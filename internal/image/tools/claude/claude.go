@@ -2,7 +2,7 @@
 package claude
 
 import (
-	_ "embed" // for marketplacesScript
+	_ "embed" // for marketplaceCommands
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
@@ -24,10 +24,10 @@ const (
 	instructionsFile = "claude/data/CLAUDE.md"
 )
 
-// marketplacesScript registers mounted marketplaces.
+// marketplaceCommands are the commands tools.MarketplacesScript calls.
 //
 //go:embed marketplaces.sh
-var marketplacesScript string
+var marketplaceCommands string
 
 // New returns Claude Code; installChecksum pins its install script.
 func New(installChecksum string) tools.Tool {
@@ -59,7 +59,7 @@ func build(installChecksum string) tools.Build {
 		Env:                []tools.Env{{Key: "DISABLE_AUTOUPDATER", Value: "1"}},
 		HomeDirs:           []string{".claude"},
 		VersionCommand:     "claude --version",
-		MarketplacesScript: marketplacesScript,
+		MarketplacesScript: tools.MarketplacesScript(marketplaceCommands),
 		LatestVersion: version.Source{
 			Format:   version.FormatText,
 			Location: latestVersionURL,

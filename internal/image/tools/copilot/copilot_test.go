@@ -2,6 +2,7 @@ package copilot
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -49,35 +50,51 @@ func TestNew(t *testing.T) {
 	})
 }
 
-func TestMarketplacesScript(t *testing.T) {
+func Test_marketplaceCommands(t *testing.T) {
 	// Arrange
+	jq, err := exec.LookPath("jq")
+	if err != nil {
+		t.Skip("needs jq")
+	}
 	home := t.TempDir()
 	marketplaces := filepath.Join(home, "marketplaces")
 	require.NoError(t, os.MkdirAll(filepath.Join(marketplaces, "test-kept"), 0o755))
 	require.NoError(t, os.MkdirAll(filepath.Join(marketplaces, "test-new"), 0o755))
 	log := filepath.Join(home, "copilot.log")
-	list := strings.Join([]string{
-		"Marketplaces:",
-		"  test-kept (Local: " + marketplaces + "/test-kept)",
-		"  test-gone (Local: " + marketplaces + "/test-gone)",
-		"  test-other (Local: /test-elsewhere/test-other)",
-	}, "\n")
-
-	// Act
-	scripttest.Run(t, scripttest.Script{
-		Text: marketplacesScript,
+	list := `[
+		{"name": "test-kept", "source": "Local: ` + marketplaces + `/test-kept", "isDefault": false},
+		{"name": "test-gone", "source": "Local: ` + marketplaces + `/test-gone", "isDefault": false},
+		{"name": "test-git", "source": "GitHub: example/test-git", "isDefault": true}
+	]`
+	plugins := `[
+		{"name": "enabled", "marketplace": "test-kept", "enabled": true},
+		{"name": "disabled", "marketplace": "test-kept", "enabled": false}
+	]`
+	path := scripttest.StubCommand(t, t.TempDir(), "copilot") + ":" + filepath.Dir(jq)
+	script := scripttest.Script{
+		Text: tools.MarketplacesScript(marketplaceCommands),
 		Vars: tools.MarketplacesVars(),
 		Env: []string{
-			scripttest.StubCommand(t, t.TempDir(), "copilot"),
+			path,
 			"HOME=" + home,
 			"TEST_LOG=" + log,
 			"TEST_LIST=" + list,
-			"AGENTIC_MARKETPLACES=test-kept,test-new,test-missing",
+			"TEST_PLUGINS=" + plugins,
+			"AGENTIC_MARKETPLACES=test-kept,test-new",
+			"AGENTIC_MARKETPLACE_PLUGINS=test-kept/enabled,test-kept/disabled",
 		},
-	})
+	}
+
+	// Act
+	scripttest.Run(t, script)
 
 	// Assert
 	got, err := os.ReadFile(log)
 	require.NoError(t, err)
-	assert.Equal(t, "plugin marketplace add "+marketplaces+"/test-new\nplugin marketplace remove --force test-gone\n", string(got))
+	want := strings.Join([]string{
+		"plugin marketplace add " + marketplaces + "/test-new",
+		"plugin marketplace remove --force test-gone",
+		"plugin install disabled@test-kept",
+	}, "\n") + "\n"
+	assert.Equal(t, want, string(got))
 }

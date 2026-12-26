@@ -57,7 +57,7 @@ func TestNew(t *testing.T) {
 	})
 }
 
-func TestMarketplacesScript(t *testing.T) {
+func Test_marketplaceCommands(t *testing.T) {
 	// Arrange
 	jq, err := exec.LookPath("jq")
 	if err != nil {
@@ -71,23 +71,29 @@ func TestMarketplacesScript(t *testing.T) {
 	list := `[
 		{"name": "test-kept", "source": "directory", "installLocation": "` + marketplaces + `/test-kept"},
 		{"name": "test-gone", "source": "directory", "installLocation": "` + marketplaces + `/test-gone"},
-		{"name": "test-other", "source": "directory", "installLocation": "/test-elsewhere/test-other"},
 		{"name": "test-git", "source": "github", "installLocation": "` + marketplaces + `/test-git"}
 	]`
+	plugins := `[
+		{"id": "enabled@test-kept", "enabled": true},
+		{"id": "disabled@test-kept", "enabled": false}
+	]`
 	path := scripttest.StubCommand(t, t.TempDir(), "claude") + ":" + filepath.Dir(jq)
-
-	// Act
-	scripttest.Run(t, scripttest.Script{
-		Text: marketplacesScript,
+	script := scripttest.Script{
+		Text: tools.MarketplacesScript(marketplaceCommands),
 		Vars: tools.MarketplacesVars(),
 		Env: []string{
 			path,
 			"HOME=" + home,
 			"TEST_LOG=" + log,
 			"TEST_LIST=" + list,
-			"AGENTIC_MARKETPLACES=test-kept,test-new,test-missing",
+			"TEST_PLUGINS=" + plugins,
+			"AGENTIC_MARKETPLACES=test-kept,test-new",
+			"AGENTIC_MARKETPLACE_PLUGINS=test-kept/enabled,test-kept/disabled",
 		},
-	})
+	}
+
+	// Act
+	scripttest.Run(t, script)
 
 	// Assert
 	got, err := os.ReadFile(log)
@@ -96,85 +102,7 @@ func TestMarketplacesScript(t *testing.T) {
 		"plugin marketplace add " + marketplaces + "/test-kept --scope user",
 		"plugin marketplace add " + marketplaces + "/test-new --scope user",
 		"plugin marketplace remove test-gone --scope user",
+		"plugin install disabled@test-kept --scope user",
 	}, "\n") + "\n"
 	assert.Equal(t, want, string(got))
-}
-
-func TestMarketplacesScript_plugins(t *testing.T) {
-	jq, err := exec.LookPath("jq")
-	if err != nil {
-		t.Skip("needs jq")
-	}
-	home := t.TempDir()
-	marketplaces := filepath.Join(home, "marketplaces")
-	require.NoError(t, os.MkdirAll(filepath.Join(marketplaces, "acme"), 0o755))
-	require.NoError(t, os.MkdirAll(filepath.Join(marketplaces, "team"), 0o755))
-	list := `[
-		{"name": "acme-manifest", "source": "directory", "installLocation": "` + marketplaces + `/acme"},
-		{"name": "team-manifest", "source": "directory", "installLocation": "` + marketplaces + `/team"}
-	]`
-	plugins := `[
-		{"id": "enabled@acme-manifest", "enabled": true},
-		{"id": "disabled@acme-manifest", "enabled": false}
-	]`
-	path := scripttest.StubCommand(t, t.TempDir(), "claude") + ":" + filepath.Dir(jq)
-
-	for _, tc := range []struct {
-		name       string
-		entries    string
-		fail       string
-		wantCalls  string
-		wantStderr string
-	}{
-		{
-			name:      "installs a plugin that isn't enabled by its manifest name",
-			entries:   "acme/new,acme/disabled,team/lint",
-			wantCalls: "plugin install new@acme-manifest --scope user\nplugin install disabled@acme-manifest --scope user\nplugin install lint@team-manifest --scope user\n",
-		},
-		{
-			name:      "skips an enabled plugin",
-			entries:   "acme/enabled,acme/new",
-			wantCalls: "plugin install new@acme-manifest --scope user\n",
-		},
-		{
-			name:       "warns about a failed install and installs the next plugin",
-			entries:    "acme/broken,acme/new",
-			fail:       "broken@acme-manifest",
-			wantCalls:  "plugin install broken@acme-manifest --scope user\nplugin install new@acme-manifest --scope user\n",
-			wantStderr: "warning: failed to install plugin acme/broken\n",
-		},
-		{
-			name:       "warns about an unregistered marketplace and installs the next plugin",
-			entries:    "missing/dev,acme/new",
-			wantCalls:  "plugin install new@acme-manifest --scope user\n",
-			wantStderr: "warning: failed to install plugin missing/dev: marketplace not registered, or replaced by one with the same name\n",
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			// Arrange
-			log := filepath.Join(t.TempDir(), "claude.log")
-			script := scripttest.Script{
-				Text: marketplacesScript,
-				Vars: tools.MarketplacesVars(),
-				Env: []string{
-					path,
-					"HOME=" + home,
-					"TEST_LOG=" + log,
-					"TEST_LIST=" + list,
-					"TEST_PLUGINS=" + plugins,
-					"TEST_FAIL_INSTALL=" + tc.fail,
-					"AGENTIC_MARKETPLACE_PLUGINS=" + tc.entries,
-				},
-			}
-
-			// Act
-			_, stderr := scripttest.Run(t, script)
-
-			// Assert
-			calls, err := os.ReadFile(log)
-			require.NoError(t, err)
-			assert.Equal(t, tc.wantCalls, string(calls))
-			assert.Equal(t, tc.wantStderr, stderr)
-		})
-	}
 }

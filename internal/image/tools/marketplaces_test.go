@@ -1,0 +1,118 @@
+package tools
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/dylanvgils/agentic-cli/internal/image/buildsteps/scripttest"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// fakeCommands log each call to TEST_LOG; installing the plugin TEST_FAIL_INSTALL fails.
+const fakeCommands = `
+list_local_marketplaces() {
+  printf '%s\n' "$TEST_LIST"
+}
+list_enabled_plugins() {
+  echo "enabled@acme-manifest"
+}
+tool_add_marketplace() {
+  echo "add $1" >> "$TEST_LOG"
+}
+tool_remove_marketplace() {
+  echo "remove $1" >> "$TEST_LOG"
+}
+tool_install_plugin() {
+  echo "install $1" >> "$TEST_LOG"
+  [[ "$1" != "$TEST_FAIL_INSTALL" ]]
+}
+`
+
+func TestMarketplacesScript(t *testing.T) {
+	home := t.TempDir()
+	marketplaces := filepath.Join(home, "marketplaces")
+	require.NoError(t, os.MkdirAll(filepath.Join(marketplaces, "acme"), 0o755))
+	require.NoError(t, os.MkdirAll(filepath.Join(marketplaces, "team"), 0o755))
+	registered := strings.Join([]string{
+		"acme-manifest\t" + marketplaces + "/acme",
+		"team-manifest\t" + marketplaces + "/team",
+	}, "\n")
+	unmounted := strings.Join([]string{
+		"test-gone\t" + marketplaces + "/test-gone",
+		"test-other\t/test-elsewhere/test-other",
+	}, "\n")
+
+	for _, tc := range []struct {
+		name         string
+		list         string
+		marketplaces string
+		plugins      string
+		fail         string
+		wantCalls    string
+		wantStderr   string
+	}{
+		{
+			name:         "adds mounted marketplaces and removes our unmounted ones",
+			list:         unmounted,
+			marketplaces: "acme,test-missing,team",
+			wantCalls:    "add " + marketplaces + "/acme\nadd " + marketplaces + "/team\nremove test-gone\n",
+		},
+		{
+			name:      "installs plugins by their manifest name",
+			list:      registered,
+			plugins:   "acme/new,team/lint",
+			wantCalls: "install new@acme-manifest\ninstall lint@team-manifest\n",
+		},
+		{
+			name:      "skips an enabled plugin",
+			list:      registered,
+			plugins:   "acme/enabled,acme/new",
+			wantCalls: "install new@acme-manifest\n",
+		},
+		{
+			name:       "warns about a failed install and installs the next plugin",
+			list:       registered,
+			plugins:    "acme/broken,acme/new",
+			fail:       "broken@acme-manifest",
+			wantCalls:  "install broken@acme-manifest\ninstall new@acme-manifest\n",
+			wantStderr: "warning: failed to install plugin acme/broken\n",
+		},
+		{
+			name:       "warns about an unregistered marketplace and installs the next plugin",
+			list:       registered,
+			plugins:    "missing/dev,acme/new",
+			wantCalls:  "install new@acme-manifest\n",
+			wantStderr: "warning: failed to install plugin missing/dev: marketplace not registered, or replaced by one with the same name\n",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			log := filepath.Join(t.TempDir(), "calls.log")
+			script := scripttest.Script{
+				Text: MarketplacesScript(fakeCommands),
+				Vars: MarketplacesVars(),
+				Env: []string{
+					"PATH=/usr/bin:/bin",
+					"HOME=" + home,
+					"TEST_LOG=" + log,
+					"TEST_LIST=" + tc.list,
+					"TEST_FAIL_INSTALL=" + tc.fail,
+					"AGENTIC_MARKETPLACES=" + tc.marketplaces,
+					"AGENTIC_MARKETPLACE_PLUGINS=" + tc.plugins,
+				},
+			}
+
+			// Act
+			_, stderr := scripttest.Run(t, script)
+
+			// Assert
+			calls, err := os.ReadFile(log)
+			require.NoError(t, err)
+			assert.Equal(t, tc.wantCalls, string(calls))
+			assert.Equal(t, tc.wantStderr, stderr)
+		})
+	}
+}
