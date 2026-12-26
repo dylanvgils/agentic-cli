@@ -172,7 +172,7 @@ See [Credential injection](credential-injection.md) for usage.
 
 | Key          | Type   | Description                                                             | CLI flag               | Default      |
 | ------------ | ------ | ----------------------------------------------------------------------- | ---------------------- | ------------ |
-| `enabled`    | bool   | Start a Docker daemon: a [sidecar](docker-in-docker.md) (needs `--base docker`) or [in the VM](microsandbox.md#docker-in-the-vm). | `--dind` / `--no-dind` | `false`      |
+| `enabled`    | bool   | Start a Docker daemon: a [sidecar](docker-in-docker.md) or [in the VM](microsandbox.md#docker-in-the-vm). Needs `--base docker`. | `--dind` / `--no-dind` | `false`      |
 | `pids_limit` | string | Sidecar PID limit (Docker runtime only)                                 | `--dind-pids-limit`    | tool's value |
 | `cpus`       | string | Sidecar CPU limit (Docker runtime only)                                 | `--dind-cpus`          | tool's value |
 | `memory`     | string | Sidecar memory limit (e.g. `"8g"`, Docker runtime only)                 | `--dind-memory`        | tool's value |

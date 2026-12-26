@@ -255,7 +255,7 @@
           "properties": {
             "enabled": {
               "type": "boolean",
-              "description": "Start a Docker daemon the tool can use: a per-run rootless sidecar reached via DOCKER_HOST (the Docker runtime needs the docker base layer) or, with microsandbox, dockerd in the VM. Default: false."
+              "description": "Start a Docker daemon the tool can use: a per-run rootless sidecar reached via DOCKER_HOST or, with microsandbox, dockerd in the VM. Needs the docker base layer. Default: false."
             },
             "pids_limit": {
               "type": "string",

@@ -44,10 +44,11 @@ The first run of an image copies it into msb, which takes a while. Later runs re
 ## Docker in the VM
 
 ```bash
+agentic build claude --base docker   # once: add the Docker layer
 agentic run --runtime microsandbox --dind claude
 ```
 
-`--dind` starts a Docker daemon inside the tool's VM. It needs no `--base docker`: the first such run builds `<image>-dockerd`, the tool image plus Docker, and uses that instead. It's rebuilt after the tool image changes and removed with it.
+`--dind` starts a Docker daemon inside the tool's VM. The first such run builds `<image>-dockerd`, the tool image plus the daemon, and uses that instead. It's rebuilt after the tool image changes and removed with it.
 
 - **Root in the VM**: dockerd runs as root, so the tool can reach root in the VM. The VM stays the boundary: msb enforces the allowlist, read-only mounts and credentials from the host side.
 - **Storage**: images, containers and volumes live on a private 20G disk, deleted when the VM exits.

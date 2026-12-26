@@ -27,13 +27,13 @@ func (c *Client) EnsureNamedVolumes(rs sandbox.RunSpec, chownImage string) error
 	return nil
 }
 
-// CreateVolume creates a named Docker volume with the project=agentic-cli label; unlike ensureVolume, it does not chown.
-func (c *Client) CreateVolume(name string) error {
-	_, err := c.run("volume", "create", label(sandbox.LabelProject, sandbox.LabelProjectVal), name)
-	if err != nil {
-		return fmt.Errorf("create volume %s: %w", name, err)
+// CreateVolume creates agentic-managed volume name owned by owner, or gives an existing one to owner.
+func (c *Client) CreateVolume(name, chownImage string, owner platform.User) error {
+	out, err := c.run("volume", "inspect", arg("format", projectLabelFormat), name)
+	if err == nil && strings.TrimSpace(out) != sandbox.LabelProjectVal {
+		return fmt.Errorf("volume %s already exists and is not agentic-managed", name)
 	}
-	return nil
+	return c.createOwnedVolume(name, chownImage, owner)
 }
 
 // ListVolumeNames returns only the names of agentic-managed volumes (no header row).
@@ -60,8 +60,14 @@ func (c *Client) ensureVolume(name, chownImage string, owner platform.User) erro
 		return nil
 	}
 
-	if err := c.CreateVolume(name); err != nil {
-		return err
+	return c.createOwnedVolume(name, chownImage, owner)
+}
+
+// createOwnedVolume creates volume name with the project label if it's missing, then gives it to owner.
+func (c *Client) createOwnedVolume(name, chownImage string, owner platform.User) error {
+	projectLabel := label(sandbox.LabelProject, sandbox.LabelProjectVal)
+	if _, err := c.run("volume", "create", projectLabel, name); err != nil {
+		return fmt.Errorf("create volume %s: %w", name, err)
 	}
 
 	chownArgs := volumeChownArgs(name, chownImage, owner)

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
@@ -38,8 +39,14 @@ func (r microsandboxRunner) CPUs() (int, error) {
 	return 0, nil
 }
 
-// Check refuses a missing or too old msb; a dry run skips it.
+// Check refuses a dind run on an image without the docker layer and a missing or too old msb; a dry run skips the msb checks.
 func (r microsandboxRunner) Check(req Request) error {
+	if precedence.DindEnabled(req.Flags.Dind, req.Project.Config) {
+		if err := requireDockerLayer(r.docker, req); err != nil {
+			return err
+		}
+	}
+
 	if req.Flags.DryRun {
 		return nil
 	}

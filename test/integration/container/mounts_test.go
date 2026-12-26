@@ -3,8 +3,10 @@
 package container
 
 import (
+	"crypto/rand"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/test/integration/platform"
@@ -102,4 +104,20 @@ func TestSandboxDirs(t *testing.T) {
 	assert.FileExists(t, filepath.Join(hostModules, "host-marker"))
 	assert.NoFileExists(t, filepath.Join(hostModules, "marker"))
 	assert.NoFileExists(t, filepath.Join(nested, "node_modules", "marker"))
+}
+
+// TestVolumeCreateIsWritable checks the tool can write to a volume made by agentic volume create before the first run.
+func TestVolumeCreateIsWritable(t *testing.T) {
+	// Arrange
+	name := "agentic-itest-" + strings.ToLower(rand.Text())
+	t.Cleanup(func() { platform.Docker(t, "volume", "rm", "--force", name) })
+	out, err := platform.AgenticCmd("volume", "create", name).CombinedOutput()
+	require.NoError(t, err, string(out))
+	run := platform.NewToolRun(t).WithVolume(name + ":$CONTAINER_HOME/.itest-cache")
+
+	// Act
+	got := run.Run(writableScript("volume", "$HOME/.itest-cache/file"))
+
+	// Assert
+	assert.Contains(t, got, "volume=rw")
 }
