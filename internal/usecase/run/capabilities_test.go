@@ -273,7 +273,7 @@ func Test_checkCapabilities(t *testing.T) {
 			req: msbRequest(Flags{Proxy: precedence.ProxyInput{ProxyFlag: true}}, func(rc *agenticrc.Config) {
 				rc.Run.Proxy.AllowedPaths = []agenticrc.AllowedPath{{Host: "raw.example.test", Paths: []string{"/a"}}}
 			}),
-			wantWarn: "--runtime microsandbox can't limit hosts to paths, so it allows the hosts of [[run.proxy.allowed_paths]] in /example.test/project/.agenticrc.toml on every path; use --runtime docker to limit them",
+			wantWarn: "msb's network rules can't limit hosts to paths, so they allow the hosts of [[run.proxy.allowed_paths]] in /example.test/project/.agenticrc.toml on every path; use --proxy-backend agentic to limit them",
 		},
 		{
 			name: "missing proxy integrations only warn, naming the layer",
