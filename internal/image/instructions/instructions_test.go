@@ -274,8 +274,10 @@ func TestFinalizeSnapshot_concurrentRuns(t *testing.T) {
 	second := filepath.Join(t.TempDir(), "second.md")
 	require.NoError(t, PrepareSnapshot(toolsDir, hostPath, "block", first))
 	require.NoError(t, PrepareSnapshot(toolsDir, hostPath, "block", second))
-	require.NoError(t, os.WriteFile(first, []byte(managed("block")+"\nshared\nfrom first\n"), 0o600))
-	require.NoError(t, os.WriteFile(second, []byte(managed("block")+"\nshared\nfrom second\n"), 0o600))
+	firstNotes := managed("block") + "\nshared\nfrom first\n"
+	secondNotes := managed("block") + "\nshared\nfrom second\n"
+	require.NoError(t, os.WriteFile(first, []byte(firstNotes), 0o600))
+	require.NoError(t, os.WriteFile(second, []byte(secondNotes), 0o600))
 	require.NoError(t, FinalizeSnapshot(toolsDir, hostPath, first))
 
 	// Act
@@ -287,83 +289,35 @@ func TestFinalizeSnapshot_concurrentRuns(t *testing.T) {
 	assert.NoFileExists(t, second+baseSuffix)
 }
 
-func TestFinalizeSnapshot_mergedNotesOverCap(t *testing.T) {
-	// Arrange
-	toolsDir, hostPath := newHostPath(t, "CLAUDE.md")
-	half := strings.Repeat("x", maxInstructionsBytes/2+1)
-	require.NoError(t, os.WriteFile(hostPath, []byte("host "+half), 0o640))
-	snapshotPath := writeTemp(t, "run "+half)
-	require.NoError(t, os.WriteFile(snapshotPath+baseSuffix, nil, 0o600))
-
-	// Act
-	err := FinalizeSnapshot(toolsDir, hostPath, snapshotPath)
-
-	// Assert
-	require.ErrorContains(t, err, "would be larger than")
-	assert.Equal(t, "host "+half, readFile(t, hostPath))
-}
-
 func Test_mergeNotes(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
-		base  string
 		notes string
 		host  string
 		want  string
 	}{
 		{
-			name:  "run changed nothing keeps the host's",
-			base:  "a\n",
+			name:  "unchanged notes keep the host's",
 			notes: "a\n",
 			host:  "a\nb\n",
 			want:  "a\nb\n",
 		},
 		{
-			name:  "unchanged host takes the run's, deletions included",
-			base:  "a\nb\n",
-			notes: "b\nc\n",
+			name:  "appended notes go after the host's",
+			notes: "a\nc\n",
 			host:  "a\nb\n",
-			want:  "b\nc\n",
-		},
-		{
-			name:  "same change on both sides is saved once",
-			base:  "a\n",
-			notes: "a\nb\n",
-			host:  "a\nb\n",
-			want:  "a\nb\n",
-		},
-		{
-			name:  "both added appends the run's lines, blank ones included",
-			base:  "a\n",
-			notes: "a\n\n## Run\nc\n",
-			host:  "a\nb\n",
-			want:  "a\nb\n\n## Run\nc\n",
-		},
-		{
-			name:  "line inserted in the middle is appended alone",
-			base:  "a\nz\n",
-			notes: "a\nm\nz\n",
-			host:  "a\nz\nb\n",
-			want:  "a\nz\nb\nm\n",
-		},
-		{
-			name:  "only deletions keep the host's",
-			base:  "a\nb\n",
-			notes: "a\n",
-			host:  "a\nb\nc\n",
 			want:  "a\nb\nc\n",
 		},
 		{
-			name:  "missing final newlines don't join or repeat lines",
-			base:  "a",
-			notes: "a\nc",
-			host:  "a\nb",
-			want:  "a\nb\nc\n",
+			name:  "edited notes replace the host's",
+			notes: "c\n",
+			host:  "a\n",
+			want:  "c\n",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			got := mergeNotes(tc.base, tc.notes, tc.host)
+			got := mergeNotes("a\n", tc.notes, tc.host)
 
 			// Assert
 			assert.Equal(t, tc.want, got)

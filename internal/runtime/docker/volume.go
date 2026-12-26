@@ -27,9 +27,15 @@ func (c *Client) EnsureNamedVolumes(rs sandbox.RunSpec, chownImage string) error
 	return nil
 }
 
-// CreateVolume creates agentic-managed volume name owned by owner, or gives an existing one to owner.
+// CreateVolume creates volume name for owner, or gives an existing agentic one to owner.
 func (c *Client) CreateVolume(name, chownImage string, owner platform.User) error {
-	out, err := c.run("volume", "inspect", arg("format", projectLabelFormat), name)
+	inspectArgs := []string{
+		"volume",
+		"inspect",
+		arg("format", projectLabelFormat),
+		name,
+	}
+	out, err := c.run(inspectArgs...)
 	if err == nil && strings.TrimSpace(out) != sandbox.LabelProjectVal {
 		return fmt.Errorf("volume %s already exists and is not agentic-managed", name)
 	}
@@ -63,10 +69,16 @@ func (c *Client) ensureVolume(name, chownImage string, owner platform.User) erro
 	return c.createOwnedVolume(name, chownImage, owner)
 }
 
-// createOwnedVolume creates volume name with the project label if it's missing, then gives it to owner.
+// createOwnedVolume creates the labeled volume name if missing, then gives it to owner.
 func (c *Client) createOwnedVolume(name, chownImage string, owner platform.User) error {
 	projectLabel := label(sandbox.LabelProject, sandbox.LabelProjectVal)
-	if _, err := c.run("volume", "create", projectLabel, name); err != nil {
+	createArgs := []string{
+		"volume",
+		"create",
+		projectLabel,
+		name,
+	}
+	if _, err := c.run(createArgs...); err != nil {
 		return fmt.Errorf("create volume %s: %w", name, err)
 	}
 

@@ -71,15 +71,25 @@ func Test_microsandboxRunner_Check(t *testing.T) {
 	t.Run("dind refuses an image without the docker layer, also on a dry run", func(t *testing.T) {
 		// Arrange
 		req := newResolveRequest(t)
-		req.Target = Target{ToolName: "claude", ImageName: "agentic-claude"}
+		req.Target = Target{
+			ToolName:  "claude",
+			ImageName: "agentic-claude",
+		}
 		req.Flags.DryRun = true
 		req.Flags.Dind = precedence.DindInput{DindFlag: true}
 		d := &dockertest.Fake{InspectImageFn: func(string) (*docker.ImageInfo, error) {
-			return &docker.ImageInfo{Image: "agentic-claude", Base: "node@24.1.0"}, nil
+			return &docker.ImageInfo{
+				Image: "agentic-claude",
+				Base:  "node@24.1.0",
+			}, nil
 		}}
+		runner := microsandboxRunner{
+			docker:       d,
+			microsandbox: &microsandboxtest.Fake{},
+		}
 
 		// Act
-		err := microsandboxRunner{docker: d, microsandbox: &microsandboxtest.Fake{}}.Check(req)
+		err := runner.Check(req)
 
 		// Assert
 		assert.EqualError(t, err, `--dind needs the docker CLI in "agentic-claude"; rebuild with "agentic build claude --base docker"`)

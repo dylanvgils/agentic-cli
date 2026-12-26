@@ -64,7 +64,8 @@ func runVolumeCreate(cmd *cobra.Command, args []string) error {
 	name := args[0]
 	registry := collectRegistry(cmd)
 	busybox := buildsteps.BusyboxImageFor(registry)
-	if err := dockerClient.CreateVolume(name, busybox, platform.HostUser()); err != nil {
+	owner := platform.HostUser()
+	if err := dockerClient.CreateVolume(name, busybox, owner); err != nil {
 		return err
 	}
 	logging.Infof("created volume %s", name)

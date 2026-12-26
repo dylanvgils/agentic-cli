@@ -160,8 +160,15 @@ func TestCreateVolume(t *testing.T) {
 		require.NoError(t, err)
 		calls := get()
 		require.Len(t, calls, 3)
-		assert.Equal(t, []string{"volume", "create", "--label=project=agentic-cli", "maven"}, calls[1].args)
-		assert.Equal(t, volumeChownArgs("maven", "busybox", testUser), calls[2].args)
+		wantCreate := []string{
+			"volume",
+			"create",
+			"--label=project=agentic-cli",
+			"maven",
+		}
+		wantChown := volumeChownArgs("maven", "busybox", testUser)
+		assert.Equal(t, wantCreate, calls[1].args)
+		assert.Equal(t, wantChown, calls[2].args)
 	})
 
 	for _, tc := range []struct {

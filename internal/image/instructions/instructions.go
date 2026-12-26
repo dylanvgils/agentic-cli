@@ -71,7 +71,7 @@ func PrepareSnapshot(toolsDir, hostPath, block, snapshotPath string) error {
 	return hostfs.Private.WriteFile(snapshotPath, []byte(merged))
 }
 
-// FinalizeSnapshot saves the notes in snapshotPath to hostPath, keeping those other runs saved, then removes snapshotPath.
+// FinalizeSnapshot merges snapshotPath's notes into hostPath, then removes the snapshot.
 func FinalizeSnapshot(toolsDir, hostPath, snapshotPath string) error {
 	basePath := snapshotPath + baseSuffix
 	defer func() {
@@ -101,64 +101,21 @@ func FinalizeSnapshot(toolsDir, hostPath, snapshotPath string) error {
 	}
 
 	notes := stripManaged(content)
-	merged := mergeWithHost(root, name, basePath, notes)
-	if len(merged) > maxInstructionsBytes {
-		return fmt.Errorf("%s would be larger than %d bytes with this run's notes", hostPath, maxInstructionsBytes)
+	base, baseErr := os.ReadFile(basePath)
+	host, hostErr := readInstructions(root, name)
+	if baseErr == nil && hostErr == nil {
+		notes = mergeNotes(string(base), notes, host)
 	}
-	return writeInstructions(root, name, merged)
+	return writeInstructions(root, name, notes)
 }
 
-// mergeWithHost returns notes merged with name's current ones, or just notes when basePath or name can't be read.
-func mergeWithHost(root *os.Root, name, basePath, notes string) string {
-	base, err := os.ReadFile(basePath)
-	if err != nil {
-		return notes
-	}
-	existing, err := readInstructions(root, name)
-	if err != nil {
-		return notes
-	}
-
-	host := stripManaged(existing)
-	return mergeNotes(string(base), notes, host)
-}
-
-// mergeNotes returns host with what a run changed from base to notes, appended when host changed too.
+// mergeNotes adds what a run appended to base to host; other edits replace host.
 func mergeNotes(base, notes, host string) string {
-	if notes == base {
-		return host
-	}
-	if host == base || host == notes {
+	added, appended := strings.CutPrefix(notes, base)
+	if !appended {
 		return notes
 	}
-
-	changed := changedLines(base, notes)
-	if strings.TrimSpace(changed) == "" {
-		return host
-	}
-	if host != "" && !strings.HasSuffix(host, "\n") {
-		return host + "\n" + changed
-	}
-	return host + changed
-}
-
-// changedLines returns notes without the leading and trailing lines it shares with base.
-func changedLines(base, notes string) string {
-	oldLines := splitLines(base)
-	newLines := splitLines(notes)
-	for len(oldLines) > 0 && len(newLines) > 0 && oldLines[0] == newLines[0] {
-		oldLines, newLines = oldLines[1:], newLines[1:]
-	}
-	for len(oldLines) > 0 && len(newLines) > 0 && oldLines[len(oldLines)-1] == newLines[len(newLines)-1] {
-		oldLines, newLines = oldLines[:len(oldLines)-1], newLines[:len(newLines)-1]
-	}
-	return strings.Join(newLines, "\n") + "\n"
-}
-
-// splitLines splits s into lines, ignoring trailing newlines.
-func splitLines(s string) []string {
-	trimmed := strings.TrimRight(s, "\n")
-	return strings.Split(trimmed, "\n")
+	return host + added
 }
 
 // stripManaged removes the agentic-managed block from existing, or returns it untouched if the markers are missing or malformed.

@@ -106,17 +106,28 @@ func TestSandboxDirs(t *testing.T) {
 	assert.NoFileExists(t, filepath.Join(nested, "node_modules", "marker"))
 }
 
-// TestVolumeCreateIsWritable checks the tool can write to a volume made by agentic volume create before the first run.
+// TestVolumeCreateIsWritable checks the tool can write to a volume from agentic volume create.
 func TestVolumeCreateIsWritable(t *testing.T) {
 	// Arrange
 	name := "agentic-itest-" + strings.ToLower(rand.Text())
-	t.Cleanup(func() { platform.Docker(t, "volume", "rm", "--force", name) })
-	out, err := platform.AgenticCmd("volume", "create", name).CombinedOutput()
+	t.Cleanup(func() {
+		platform.Docker(
+			t,
+			"volume",
+			"rm",
+			"--force",
+			name,
+		)
+	})
+	create := platform.AgenticCmd("volume", "create", name)
+	out, err := create.CombinedOutput()
 	require.NoError(t, err, string(out))
-	run := platform.NewToolRun(t).WithVolume(name + ":$CONTAINER_HOME/.itest-cache")
+	run := platform.NewToolRun(t).
+		WithVolume(name + ":$CONTAINER_HOME/.itest-cache")
+	script := writableScript("volume", "$HOME/.itest-cache/file")
 
 	// Act
-	got := run.Run(writableScript("volume", "$HOME/.itest-cache/file"))
+	got := run.Run(script)
 
 	// Assert
 	assert.Contains(t, got, "volume=rw")

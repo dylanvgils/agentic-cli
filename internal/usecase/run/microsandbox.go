@@ -39,7 +39,7 @@ func (r microsandboxRunner) CPUs() (int, error) {
 	return 0, nil
 }
 
-// Check refuses a dind run on an image without the docker layer and a missing or too old msb; a dry run skips the msb checks.
+// Check refuses dind without the docker layer and, except on a dry run, a missing or old msb.
 func (r microsandboxRunner) Check(req Request) error {
 	if precedence.DindEnabled(req.Flags.Dind, req.Project.Config) {
 		if err := requireDockerLayer(r.docker, req); err != nil {
