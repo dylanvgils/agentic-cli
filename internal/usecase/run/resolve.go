@@ -265,7 +265,7 @@ func (s *Service) resolveRun(req Request, rc *agenticrc.Config, choice runtimeCh
 	}
 
 	integrations := proxyIntegrations(flags.Proxy, rc, proxyMode, caps)
-	limits, dind := resolveLimits(req, rc, r)
+	limits, dind := resolveLimits(flags, rc, r)
 	return runConfig{
 		Target: req.Target,
 		Tool:   req.Tool,

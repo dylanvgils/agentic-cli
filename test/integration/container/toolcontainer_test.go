@@ -74,7 +74,7 @@ func TestToolContainer(t *testing.T) {
 			Run(`echo "started=yes"`)
 
 		// Assert
-		assert.Contains(t, out, "--cpus 100000 is more than")
+		assert.Contains(t, out, "warning: cpus 100000 is more than")
 		assert.Contains(t, out, "started=yes")
 	})
 

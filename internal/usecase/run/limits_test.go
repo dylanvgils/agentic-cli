@@ -62,7 +62,7 @@ func Test_resolveLimits(t *testing.T) {
 			cpus:     2,
 			want:     "2",
 			wantDind: "2",
-			wantWarn: "agentic: warning: --cpus 8 is more than the 2 available CPUs; using 2\n",
+			wantWarn: "agentic: warning: cpus 8 is more than the 2 available CPUs; using 2\n",
 		},
 		{
 			name:     "a config value is lowered with a warning",
@@ -71,7 +71,7 @@ func Test_resolveLimits(t *testing.T) {
 			cpus:     2,
 			want:     "2",
 			wantDind: "2",
-			wantWarn: "agentic: warning: [run] cpus = \"8\" is more than the 2 available CPUs; using 2\n",
+			wantWarn: "agentic: warning: cpus 8 is more than the 2 available CPUs; using 2\n",
 		},
 		{
 			name: "the daemon's flag is lowered with a warning",
@@ -82,7 +82,7 @@ func Test_resolveLimits(t *testing.T) {
 			cpus:     4,
 			want:     "4",
 			wantDind: "4",
-			wantWarn: "agentic: warning: --dind-cpus 6 is more than the 4 available CPUs; using 4\n",
+			wantWarn: "agentic: warning: dind cpus 6 is more than the 4 available CPUs; using 4\n",
 		},
 		{
 			name:     "the daemon's config value is lowered with a warning",
@@ -91,7 +91,7 @@ func Test_resolveLimits(t *testing.T) {
 			cpus:     4,
 			want:     "4",
 			wantDind: "4",
-			wantWarn: "agentic: warning: [run.dind] cpus = \"6\" is more than the 4 available CPUs; using 4\n",
+			wantWarn: "agentic: warning: dind cpus 6 is more than the 4 available CPUs; using 4\n",
 		},
 		{
 			name:     "a daemon that is off gives no warning",
@@ -128,10 +128,9 @@ func Test_resolveLimits(t *testing.T) {
 			}
 			r := dockerRunner{docker: d}
 			rc := &agenticrc.Config{Run: tc.run}
-			req := Request{Flags: tc.flags}
 
 			// Act
-			limits, dind := resolveLimits(req, rc, r)
+			limits, dind := resolveLimits(tc.flags, rc, r)
 
 			// Assert
 			assert.Equal(t, tc.want, limits.CPUs)
