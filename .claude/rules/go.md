@@ -25,7 +25,7 @@ paths:
   - Struct literals with 2+ fields.
   - Slice and map literals with 2+ entries.
   - Calls that wrap.
-  - Exempt: a table row that fits in 120 characters.
+  - Exempt: a table row with at most 2 fields that fits in 120 characters.
 - Never nest or chain calls (`f(g(x))`, `a.B().C()`): assign each step to a variable. Exempt:
   - Type conversions.
   - Args of `append`.
