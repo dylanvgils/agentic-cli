@@ -149,30 +149,67 @@ func Test_volumeChownArgs(t *testing.T) {
 func TestCreateVolume(t *testing.T) {
 	client := newTestClient()
 
-	t.Run("calls docker with label", func(t *testing.T) {
+	t.Run("creates and chowns a missing volume", func(t *testing.T) {
 		// Arrange
-		get := stubDockerRunCapture(t, client)
+		get := stubDockerRunCapture(t, client, "volume inspect")
 
 		// Act
-		err := client.CreateVolume("maven")
+		err := client.CreateVolume("maven", "busybox", testUser)
 
 		// Assert
 		require.NoError(t, err)
 		calls := get()
-		require.Len(t, calls, 1)
-		assert.Equal(t, []string{"volume", "create", "--label=project=agentic-cli", "maven"}, calls[0].args)
+		require.Len(t, calls, 3)
+		wantCreate := []string{
+			"volume",
+			"create",
+			"--label=project=agentic-cli",
+			"maven",
+		}
+		wantChown := volumeChownArgs("maven", "busybox", testUser)
+		assert.Equal(t, wantCreate, calls[1].args)
+		assert.Equal(t, wantChown, calls[2].args)
 	})
 
-	t.Run("wraps error", func(t *testing.T) {
-		// Arrange
-		stubDockerRunCapture(t, client, "volume create")
+	for _, tc := range []struct {
+		name    string
+		label   string
+		wantRun bool
+		wantErr string
+	}{
+		{
+			name:    "chowns an existing agentic volume",
+			label:   "agentic-cli\n",
+			wantRun: true,
+		},
+		{
+			name:    "refuses a volume agentic doesn't manage, leaving its owner alone",
+			label:   "other-project\n",
+			wantErr: "volume maven already exists and is not agentic-managed",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			ran := false
+			stubDockerRun(t, client, func(args ...string) (string, error) {
+				if args[0] == "run" {
+					ran = true
+				}
+				return tc.label, nil
+			})
 
-		// Act
-		err := client.CreateVolume("maven")
+			// Act
+			err := client.CreateVolume("maven", "busybox", testUser)
 
-		// Assert
-		assert.ErrorContains(t, err, "create volume maven")
-	})
+			// Assert
+			if tc.wantErr == "" {
+				require.NoError(t, err)
+			} else {
+				require.EqualError(t, err, tc.wantErr)
+			}
+			assert.Equal(t, tc.wantRun, ran)
+		})
+	}
 }
 
 func TestListVolumeNames(t *testing.T) {

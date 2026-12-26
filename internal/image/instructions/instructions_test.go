@@ -266,6 +266,65 @@ func TestFinalizeSnapshot(t *testing.T) {
 	})
 }
 
+func TestFinalizeSnapshot_concurrentRuns(t *testing.T) {
+	// Arrange
+	toolsDir, hostPath := newHostPath(t, "CLAUDE.md")
+	require.NoError(t, os.WriteFile(hostPath, []byte("shared\n"), 0o640))
+	first := filepath.Join(t.TempDir(), "first.md")
+	second := filepath.Join(t.TempDir(), "second.md")
+	require.NoError(t, PrepareSnapshot(toolsDir, hostPath, "block", first))
+	require.NoError(t, PrepareSnapshot(toolsDir, hostPath, "block", second))
+	firstNotes := managed("block") + "\nshared\nfrom first\n"
+	secondNotes := managed("block") + "\nshared\nfrom second\n"
+	require.NoError(t, os.WriteFile(first, []byte(firstNotes), 0o600))
+	require.NoError(t, os.WriteFile(second, []byte(secondNotes), 0o600))
+	require.NoError(t, FinalizeSnapshot(toolsDir, hostPath, first))
+
+	// Act
+	err := FinalizeSnapshot(toolsDir, hostPath, second)
+
+	// Assert
+	require.NoError(t, err)
+	assert.Equal(t, "shared\nfrom first\nfrom second\n", readFile(t, hostPath))
+	assert.NoFileExists(t, second+baseSuffix)
+}
+
+func Test_mergeNotes(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		notes string
+		host  string
+		want  string
+	}{
+		{
+			name:  "unchanged notes keep the host's",
+			notes: "a\n",
+			host:  "a\nb\n",
+			want:  "a\nb\n",
+		},
+		{
+			name:  "appended notes go after the host's",
+			notes: "a\nc\n",
+			host:  "a\nb\n",
+			want:  "a\nb\nc\n",
+		},
+		{
+			name:  "edited notes replace the host's",
+			notes: "c\n",
+			host:  "a\n",
+			want:  "c\n",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			got := mergeNotes("a\n", tc.notes, tc.host)
+
+			// Assert
+			assert.Equal(t, tc.want, got)
+		})
+	}
+}
+
 func Test_stripManaged(t *testing.T) {
 	for _, tc := range []struct {
 		name     string

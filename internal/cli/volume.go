@@ -1,8 +1,10 @@
 package cli
 
 import (
+	"github.com/dylanvgils/agentic-cli/internal/image/buildsteps"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
+	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/volumes"
 	"github.com/spf13/cobra"
@@ -58,9 +60,12 @@ func init() {
 	addAllFlag(volumeRemoveCmd, "remove every agentic-managed volume")
 }
 
-func runVolumeCreate(_ *cobra.Command, args []string) error {
+func runVolumeCreate(cmd *cobra.Command, args []string) error {
 	name := args[0]
-	if err := dockerClient.CreateVolume(name); err != nil {
+	registry := collectRegistry(cmd)
+	busybox := buildsteps.BusyboxImageFor(registry)
+	owner := platform.HostUser()
+	if err := dockerClient.CreateVolume(name, busybox, owner); err != nil {
 		return err
 	}
 	logging.Infof("created volume %s", name)

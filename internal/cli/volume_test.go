@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
+	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox/microsandboxtest"
 	"github.com/stretchr/testify/assert"
@@ -17,7 +18,10 @@ func Test_runVolumeCreate(t *testing.T) {
 	t.Run("creates the volume and says so", func(t *testing.T) {
 		// Arrange
 		var got string
-		stubDocker(t, &dockertest.Fake{CreateVolumeFn: func(name string) error { got = name; return nil }})
+		stubDocker(t, &dockertest.Fake{CreateVolumeFn: func(name, _ string, _ platform.User) error {
+			got = name
+			return nil
+		}})
 		logBuf := iostreamstest.StubErr(t)
 
 		// Act
@@ -31,7 +35,9 @@ func Test_runVolumeCreate(t *testing.T) {
 
 	t.Run("error propagates", func(t *testing.T) {
 		// Arrange
-		stubDocker(t, &dockertest.Fake{CreateVolumeFn: func(string) error { return fmt.Errorf("docker daemon not running") }})
+		stubDocker(t, &dockertest.Fake{CreateVolumeFn: func(string, string, platform.User) error {
+			return fmt.Errorf("docker daemon not running")
+		}})
 
 		// Act
 		err := runVolumeCreate(volumeCreateCmd, []string{"maven"})

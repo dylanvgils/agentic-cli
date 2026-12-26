@@ -10,6 +10,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/image/tools/builtin"
 	"github.com/dylanvgils/agentic-cli/internal/infra/cmdlog"
 	"github.com/dylanvgils/agentic-cli/internal/infra/github"
+	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
 	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore"
 	"github.com/dylanvgils/agentic-cli/internal/infra/selfupdate"
 	"github.com/dylanvgils/agentic-cli/internal/infra/version/fetch"
@@ -86,7 +87,7 @@ type dockerAPI interface {
 	UseContext(context string)
 	CurrentContext() (string, error)
 	CheckDaemon() error
-	CreateVolume(name string) error
+	CreateVolume(name, chownImage string, owner platform.User) error
 	ListRunningContainers() ([]*docker.ContainerInfo, error)
 	ListContexts() ([]string, error)
 	Version() (string, error)
