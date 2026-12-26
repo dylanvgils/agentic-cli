@@ -27,13 +27,15 @@ func (c *Client) EnsureNamedVolumes(rs sandbox.RunSpec, chownImage string) error
 	return nil
 }
 
-// CreateVolume creates a named Docker volume with the project=agentic-cli label; unlike ensureVolume, it does not chown.
-func (c *Client) CreateVolume(name string) error {
-	_, err := c.run("volume", "create", label(sandbox.LabelProject, sandbox.LabelProjectVal), name)
-	if err != nil {
-		return fmt.Errorf("create volume %s: %w", name, err)
+// CreateVolume creates volume name for owner, or gives an existing agentic one to owner.
+func (c *Client) CreateVolume(name, chownImage string, owner platform.User) error {
+	projectArgs := volumeProjectArgs(name)
+	out, err := c.output(projectArgs...)
+	if err == nil && strings.TrimSpace(out) != sandbox.LabelProjectVal {
+		return fmt.Errorf("volume %s already exists and is not agentic-managed", name)
 	}
-	return nil
+
+	return c.createOwnedVolume(name, chownImage, owner)
 }
 
 // ListVolumeNames returns only the names of agentic-managed volumes (no header row).
@@ -47,10 +49,12 @@ func (c *Client) ListVolumeNames() ([]string, error) {
 
 // RemoveVolume validates that the named volume is agentic-managed, then removes it.
 func (c *Client) RemoveVolume(name string) error {
-	out, err := c.run("volume", "inspect", arg("format", projectLabelFormat), name)
+	projectArgs := volumeProjectArgs(name)
+	out, err := c.output(projectArgs...)
 	if err != nil || strings.TrimSpace(out) != sandbox.LabelProjectVal {
 		return fmt.Errorf("'%s' is not an agentic-managed volume", name)
 	}
+
 	_, err = c.run("volume", "rm", name)
 	return err
 }
@@ -60,8 +64,14 @@ func (c *Client) ensureVolume(name, chownImage string, owner platform.User) erro
 		return nil
 	}
 
-	if err := c.CreateVolume(name); err != nil {
-		return err
+	return c.createOwnedVolume(name, chownImage, owner)
+}
+
+// createOwnedVolume creates the labeled volume name if missing, then gives it to owner.
+func (c *Client) createOwnedVolume(name, chownImage string, owner platform.User) error {
+	createArgs := volumeCreateArgs(name)
+	if _, err := c.run(createArgs...); err != nil {
+		return fmt.Errorf("create volume %s: %w", name, err)
 	}
 
 	chownArgs := volumeChownArgs(name, chownImage, owner)
@@ -70,6 +80,26 @@ func (c *Client) ensureVolume(name, chownImage string, owner platform.User) erro
 	}
 
 	return nil
+}
+
+// volumeProjectArgs returns the `docker volume inspect` args printing name's project label.
+func volumeProjectArgs(name string) []string {
+	return []string{
+		"volume",
+		"inspect",
+		arg("format", projectLabelFormat),
+		name,
+	}
+}
+
+// volumeCreateArgs returns the `docker volume create` args for name, labeled as agentic's.
+func volumeCreateArgs(name string) []string {
+	return []string{
+		"volume",
+		"create",
+		label(sandbox.LabelProject, sandbox.LabelProjectVal),
+		name,
+	}
 }
 
 // volumeChownArgs returns the `docker run` args that give owner the volume name.

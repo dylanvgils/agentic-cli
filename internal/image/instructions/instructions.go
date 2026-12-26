@@ -61,12 +61,23 @@ func PrepareSnapshot(toolsDir, hostPath, block, snapshotPath string) error {
 	}
 
 	merged := mergeInstructions(existing, block)
+
+	startNotes := stripManaged(merged)
+	startFile := startNotesFile(snapshotPath)
+	if err := hostfs.Private.WriteFile(startFile, []byte(startNotes)); err != nil {
+		return err
+	}
+
 	return hostfs.Private.WriteFile(snapshotPath, []byte(merged))
 }
 
-// FinalizeSnapshot strips the managed block from snapshotPath and persists the rest back to hostPath, then removes snapshotPath.
+// FinalizeSnapshot merges snapshotPath's notes into hostPath, then removes the snapshot.
 func FinalizeSnapshot(toolsDir, hostPath, snapshotPath string) error {
-	defer func() { _ = os.Remove(snapshotPath) }()
+	startFile := startNotesFile(snapshotPath)
+	defer func() {
+		_ = os.Remove(snapshotPath)
+		_ = os.Remove(startFile)
+	}()
 
 	f, err := os.Open(snapshotPath)
 	if err != nil {
@@ -89,8 +100,35 @@ func FinalizeSnapshot(toolsDir, hostPath, snapshotPath string) error {
 		return err
 	}
 
-	stripped := stripManaged(content)
-	return writeInstructions(root, name, stripped)
+	notes := stripManaged(content)
+	startNotes, startErr := os.ReadFile(startFile)
+	existing, hostErr := readInstructions(root, name)
+	if startErr == nil && hostErr == nil {
+		host := stripManaged(existing)
+		notes = mergeNotes(string(startNotes), notes, host)
+	}
+
+	return writeInstructions(root, name, notes)
+}
+
+// startNotesFile returns the file next to snapshotPath with the notes the run started from.
+func startNotesFile(snapshotPath string) string {
+	return snapshotPath + ".start"
+}
+
+// mergeNotes adds what a run appended to startNotes to host; other edits replace host.
+func mergeNotes(startNotes, notes, host string) string {
+	added, appended := strings.CutPrefix(notes, startNotes)
+	if !appended || host == startNotes {
+		return notes
+	}
+
+	endsLine := host == "" || strings.HasSuffix(host, "\n")
+	if added == "" || endsLine {
+		return host + added
+	}
+
+	return host + "\n" + added
 }
 
 // stripManaged removes the agentic-managed block from existing, or returns it untouched if the markers are missing or malformed.
