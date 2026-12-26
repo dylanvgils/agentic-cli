@@ -153,6 +153,12 @@ func (r *ToolRun) WithVolume(spec string) *ToolRun {
 	return r
 }
 
+// WithCPUs sets the --cpus limit.
+func (r *ToolRun) WithCPUs(cpus string) *ToolRun {
+	r.flags = append(r.flags, "--cpus", cpus)
+	return r
+}
+
 // WithSandboxDirs gives the sandbox its own copy of dirs with sandbox_dirs.
 func (r *ToolRun) WithSandboxDirs(dirs ...string) *ToolRun {
 	r.dirs = append(r.dirs, dirs...)

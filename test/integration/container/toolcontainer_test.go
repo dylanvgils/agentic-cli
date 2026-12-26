@@ -67,6 +67,17 @@ func TestToolContainer(t *testing.T) {
 		assert.Contains(t, out, "cpu=150000 100000") // platform.CPUs as quota per 100ms period
 	})
 
+	t.Run("cpu limit above docker's count is lowered", func(t *testing.T) {
+		// Act
+		out := platform.NewToolRun(t).
+			WithCPUs("100000").
+			Run(`echo "started=yes"`)
+
+		// Assert
+		assert.Contains(t, out, "warning: cpus 100000 is more than")
+		assert.Contains(t, out, "started=yes")
+	})
+
 	t.Run("memory limit applied", func(t *testing.T) {
 		// Arrange
 		skipWithoutCgroups(t)

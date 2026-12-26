@@ -264,9 +264,8 @@ func (s *Service) resolveRun(req Request, rc *agenticrc.Config, choice runtimeCh
 		return runConfig{}, err
 	}
 
-	limits := precedence.ResourceLimitsFor(flags.Limits, rc)
 	integrations := proxyIntegrations(flags.Proxy, rc, proxyMode, caps)
-	dind := dindSpec(flags, rc, caps, limits)
+	limits, dind := resolveLimits(flags, rc, r)
 	return runConfig{
 		Target: req.Target,
 		Tool:   req.Tool,
@@ -311,17 +310,6 @@ func resolveMounts(req Request, rc *agenticrc.Config, containerHome string) (run
 		Base:        base,
 		SandboxDirs: dirs,
 	}, nil
-}
-
-// dindSpec resolves the Docker daemon a run with flags and rc gets on a runtime offering caps; toolLimits are the tool's.
-func dindSpec(flags Flags, rc *agenticrc.Config, caps sandbox.Capabilities, toolLimits sandbox.ResourceLimits) sandbox.DindSpec {
-	// A runtime without a daemon ignores dind, so its env names and registry hosts stay free
-	enabled := caps.Dind && precedence.DindEnabled(flags.Dind, rc)
-	limits := precedence.DindResourceLimitsFor(flags.DindLimits, rc, toolLimits)
-	return sandbox.DindSpec{
-		Enabled: enabled,
-		Limits:  limits,
-	}
 }
 
 // inspectToolImage returns the tool image and its container home, "/root" when the image isn't built.
