@@ -2,15 +2,28 @@
 paths:
   - "internal/config/**"
   - "schemas/**"
+  - "internal/cli/config.go"
+  - "internal/cli/approval*.go"
 ---
 # Config rules
 
-- Add a new `.agenticrc.toml` key to:
-  - The merge in `internal/config/agenticrc`.
-  - `schemas/agenticrc.schema.json`.
-  - `agentic config` (`internal/cli/config.go`).
-  - `docs/config.md`.
-  - `Config.GuardedSettings` with an `Effect` if it can reach the host, the network or another project, else the unguarded list in `TestConfig_GuardedSettings`.
-- A flag wins over config. Resolve that in a pure func that takes no clients:
-  - For a run: `internal/config/precedence`.
-  - For a build: `toolimage.BuildOptionsFor`.
+## New `.agenticrc.toml` key
+
+Add it to:
+
+- The `Config` struct, the merge and `validate.go` in `internal/config/agenticrc`.
+- `schemas/agenticrc.schema.json`.
+- `agentic config` (`internal/cli/config.go`).
+- The key table, "Merge semantics" and "Precedence" in `docs/config.md`.
+- `Config.GuardedSettings`, with an `Effect`. Only a key that gives a run no new access goes in the unguarded list of `TestConfig_GuardedSettings` instead.
+- For a field inside a guarded struct: its `describe...` func in `internal/cli/approval.go`, so the user sees what they approve. No test catches a miss.
+
+## New `.agentic/tools` file key
+
+Add it to:
+
+- `agenticrc.Tool` and its `Validate`.
+- `FromConfig` in `internal/image/tools/custom.go`.
+- `schemas/agentic-tool.schema.json`. No test catches a miss.
+- `toolSections` in `internal/cli/approvaltool.go`.
+- "Tool file keys" in `docs/tools.md`.

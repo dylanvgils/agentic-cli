@@ -375,8 +375,11 @@ linters:
       struct-method: true
       alphabetical: false
     nolintlint:
-      # no bare //nolint, no stale ones; tests may skip the reason on //nolint:errcheck
+      # no bare //nolint, no stale ones; only //nolint:errcheck may skip the reason
       require-specific: true
+      require-explanation: true
+      allow-no-explanation:
+        - errcheck
       allow-unused: false
     forbidigo:
       # all IO goes through internal/infra/iostreams and logging; only iostreams.System names the streams

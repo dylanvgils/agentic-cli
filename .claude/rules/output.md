@@ -11,17 +11,18 @@ paths:
 - Data goes to stdout with `iostreams.Print`/`Printf`/`Println`, messages to stderr with `logging`.
 - What a command prints depends on its kind:
   - An action on several items: one `Info` summary, then `Step`/`Detail` per item.
-  - An action on a single object: only the `Info`.
-  - A display command: no `Info`.
-  - `agentic run`, or anything before another command's output: only `Info`, `Warn` and `Prompt`.
-- Use the `f` variant only with format args. For a blank line use `iostreams.Println()` or `logging.Blank()`, never `\n`.
+  - An action on a single object: one `Info`; `Detail` only for progress.
+  - A display command: `Info` only when there is nothing to show.
+  - `agentic run`, or anything before another command's output: only `Info`, `Warn` and `Prompt`, each with at most one `Detail` hint.
+- Use the `f` variant only with format args.
+- Never put `\n` in text for `iostreams` or `logging`; print a blank line with `iostreams.Println()` or `logging.Blank()`.
 - Call the package funcs where the IO happens. The only exceptions:
   - Take a `*logging.Logger` or `*iostreams.Streams` for separate streams (a TUI, concurrent runs).
-  - Take an `io.Writer` for a buffer or pipe.
+  - Take an `io.Writer` for a buffer, pipe or table.
 - Use `iostreams.Default().Out`/`.Err` only for tables, subprocesses and Cobra.
 - Color comes only from `Streams.OutStyle`/`ErrStyle`.
-- Dry runs print with `sandbox.PrintDryRun`/`PrintDryRunText` in the client's `DryRun` path, never in an `if dryRun`.
+- Dry runs print with `sandbox.PrintDryRun`/`PrintDryRunText` from a separate `DryRun` func. Only the cli checks the flag.
 - If an error stops the operation, return it and don't log it.
-- If the operation continues after an error, log it with `Warn` and don't return it.
+- If the operation continues after an error, log it with `Warn` and don't return it. Exempt: best-effort cleanup, which ignores it with `_ =`.
 - Log files go in a dir from `logging.Dir`; a run passes its ID.
 - Cobra `init()` order: `AddCommand`, own flags, shared flag helpers.
