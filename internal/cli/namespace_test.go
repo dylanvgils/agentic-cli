@@ -8,6 +8,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox/microsandboxtest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -135,6 +136,32 @@ func Test_runNamespacesPrune(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, []string{"agentic-copilot-dockerd", "agentic-copilot"}, cleaned)
 		assert.Contains(t, logBuf.String(), "=> agentic/claude (in use, kept)\n=> agentic/copilot\n")
+	})
+
+	t.Run("keeps an image a running VM uses on every runtime", func(t *testing.T) {
+		// Arrange
+		var cleaned []string
+		recordClean := func(image string) error { cleaned = append(cleaned, image); return nil }
+		stubDocker(t, &dockertest.Fake{
+			ListAllImagesFn: oneImage,
+			CleanImageFn:    recordClean,
+		})
+		stubMicrosandbox(t, &microsandboxtest.Fake{
+			ListRunningFn: func() ([]*microsandbox.Sandbox, error) {
+				return []*microsandbox.Sandbox{{Image: "agentic-claude", Tool: "claude"}}, nil
+			},
+			CleanImageFn: recordClean,
+		})
+		iostreamstest.StubIn(t, "y\n")
+		logBuf := iostreamstest.StubErr(t)
+
+		// Act
+		err := runNamespacePrune(namespacePruneCmd, nil)
+
+		// Assert
+		require.NoError(t, err)
+		assert.Empty(t, cleaned)
+		assert.Contains(t, logBuf.String(), "=> agentic/claude (in use, kept)\n")
 	})
 
 	t.Run("declined n removes nothing", func(t *testing.T) {

@@ -137,7 +137,7 @@ func TestService_Apply_data(t *testing.T) {
 		home := t.TempDir()
 		writeDataFile(t, home, "claude")
 		writeDataFile(t, home, "removed")
-		svc := New(home, &dockertest.Fake{}, builtinRegistry(), fakeRuns{"claude": true})
+		svc := New(home, &dockertest.Fake{}, builtinRegistry(), fakeRuns{tools: map[string]bool{"claude": true}})
 		plan := Plan{Data: []string{"claude", "removed"}}
 
 		// Act
