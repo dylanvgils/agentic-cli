@@ -67,7 +67,7 @@ func (c *Client) missingAptPackages(packages []string, image string) ([]string, 
 	return missing, nil
 }
 
-// aptCheckArgs returns the `docker run` args that check packages in image as the host user.
+// aptCheckArgs returns the `docker run` args that check packages as the host user.
 func aptCheckArgs(packages []string, image string) []string {
 	user := platform.HostUser()
 	args := hardenedRunArgs(user)

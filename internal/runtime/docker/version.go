@@ -73,7 +73,7 @@ func (c *Client) collectBaseLabel(image string, extras []string) string {
 	return buildBaseLabel(extras, extraVersions)
 }
 
-// versionScriptArgs returns the `docker run` args for script; tools may write files at startup.
+// versionScriptArgs returns the `docker run` args for script; tools may write at startup.
 func versionScriptArgs(image, script string) []string {
 	user := platform.HostUser()
 	args := helperRunArgs(user)

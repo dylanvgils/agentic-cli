@@ -109,7 +109,7 @@ func hardenedRunArgs(user platform.User) []string {
 	return append(args, readOnlyFlag)
 }
 
-// helperRunArgs returns `docker run` with the flags every throwaway helper container gets.
+// helperRunArgs returns `docker run` with the flags every helper container gets.
 func helperRunArgs(user platform.User) []string {
 	// No CPU limit: Docker refuses one above the host's CPU count
 	limits := sandbox.DefaultLimits
