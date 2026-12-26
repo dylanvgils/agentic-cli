@@ -4,7 +4,6 @@ package docker
 import (
 	"errors"
 	"io"
-	"strings"
 	"time"
 
 	"github.com/dylanvgils/agentic-cli/internal/image/layers"
@@ -19,10 +18,12 @@ var errNotInstalled = errors.New("docker not found on PATH")
 
 // runner executes docker CLI invocations; tests swap in a fake.
 type runner interface {
-	// Run executes `docker <args>` and returns combined stdout+stderr.
+	// Run executes `docker <args>` and returns only stdout.
 	Run(args ...string) (string, error)
-	// RunWithStdin executes `docker <args>` with r piped to stdin and returns combined stdout+stderr.
+	// RunWithStdin executes `docker <args>` with r piped to stdin and returns only stdout.
 	RunWithStdin(r io.Reader, args ...string) (string, error)
+	// RunCombined executes `docker <args>` and returns stdout and stderr mixed.
+	RunCombined(args ...string) (string, error)
 	// RunInteractive executes `docker <args>` attached to the default streams, for the tool container.
 	RunInteractive(args ...string) error
 	// RunProgress executes `docker <args>` like RunInteractive but with stdout on Err too, for progress.
@@ -108,12 +109,12 @@ func (c *Client) Capabilities() sandbox.Capabilities {
 	}
 }
 
-// run executes `docker <args>` and returns combined stdout+stderr.
+// run executes `docker <args>` and returns only stdout.
 func (c *Client) run(args ...string) (string, error) {
 	return c.runner.Run(c.withContext(args)...)
 }
 
-// runWithStdin executes `docker <args>` with r piped to stdin and returns combined stdout+stderr.
+// runWithStdin executes `docker <args>` with r piped to stdin and returns only stdout.
 func (c *Client) runWithStdin(r io.Reader, args ...string) (string, error) {
 	return c.runner.RunWithStdin(r, c.withContext(args)...)
 }
@@ -133,13 +134,10 @@ func (c *Client) stream(w io.Writer, args ...string) error {
 	return c.runner.Stream(w, c.withContext(args)...)
 }
 
-// output executes `docker <args>` and returns only stdout, without Docker's own warnings.
-func (c *Client) output(args ...string) (string, error) {
-	var out strings.Builder
-	if err := c.stream(&out, args...); err != nil {
-		return "", err
-	}
-	return out.String(), nil
+// logs executes `docker logs <args>` and returns what the container wrote to both streams.
+func (c *Client) logs(args ...string) (string, error) {
+	logsArgs := append([]string{"logs"}, args...)
+	return c.runner.RunCombined(c.withContext(logsArgs)...)
 }
 
 // withContext prepends "--context <name>" to args when a context is set.

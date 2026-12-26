@@ -30,7 +30,7 @@ func (c *Client) EnsureNamedVolumes(rs sandbox.RunSpec, chownImage string) error
 // CreateVolume creates volume name for owner, or gives an existing agentic one to owner.
 func (c *Client) CreateVolume(name, chownImage string, owner platform.User) error {
 	projectArgs := volumeProjectArgs(name)
-	out, err := c.output(projectArgs...)
+	out, err := c.run(projectArgs...)
 	if err == nil && strings.TrimSpace(out) != sandbox.LabelProjectVal {
 		return fmt.Errorf("volume %s already exists and is not agentic-managed", name)
 	}
@@ -50,7 +50,7 @@ func (c *Client) ListVolumeNames() ([]string, error) {
 // RemoveVolume validates that the named volume is agentic-managed, then removes it.
 func (c *Client) RemoveVolume(name string) error {
 	projectArgs := volumeProjectArgs(name)
-	out, err := c.output(projectArgs...)
+	out, err := c.run(projectArgs...)
 	if err != nil || strings.TrimSpace(out) != sandbox.LabelProjectVal {
 		return fmt.Errorf("'%s' is not an agentic-managed volume", name)
 	}

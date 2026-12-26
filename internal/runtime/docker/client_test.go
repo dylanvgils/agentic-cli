@@ -2,8 +2,6 @@ package docker
 
 import (
 	"io"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -156,55 +154,29 @@ func TestClient_stream(t *testing.T) {
 	assert.Equal(t, []string{"--context", "prod", "save", "img"}, got)
 }
 
+func TestClient_logs(t *testing.T) {
+	// Arrange
+	client := newTestClient()
+	var got []string
+	stubDockerRun(t, client, func(args ...string) (string, error) {
+		got = args
+		return "ready\n", nil
+	})
+	client.context = "prod"
+
+	// Act
+	out, err := client.logs("--tail=20", "agentic-proxy-abc")
+
+	// Assert
+	require.NoError(t, err)
+	assert.Equal(t, "ready\n", out)
+	assert.Equal(t, []string{"--context", "prod", "logs", "--tail=20", "agentic-proxy-abc"}, got)
+}
+
 func Test_defaultTiming(t *testing.T) {
 	// Act
 	timing := defaultTiming()
 
 	// Assert
 	assert.Greater(t, timing.sidecarOrphanGrace, timing.dindReadyTimeout, "a starting run's sidecars must outlast its readiness wait")
-}
-
-func TestClient_output(t *testing.T) {
-	t.Run("returns stdout without docker's own warnings", func(t *testing.T) {
-		// Arrange
-		stubDockerBinary(t, "echo 'WARNING: no swap limit' >&2; echo make")
-		log := cmdlog.New()
-		tools := testTools()
-		set := layers.Builtin()
-		client := New("", log, tools, set)
-
-		// Act
-		out, err := client.output("run", "example")
-
-		// Assert
-		require.NoError(t, err)
-		assert.Equal(t, "make\n", out)
-	})
-
-	t.Run("failure returns stderr in the error", func(t *testing.T) {
-		// Arrange
-		stubDockerBinary(t, "echo 'no such image' >&2; exit 1")
-		log := cmdlog.New()
-		tools := testTools()
-		set := layers.Builtin()
-		client := New("", log, tools, set)
-
-		// Act
-		out, err := client.output("run", "example")
-
-		// Assert
-		require.ErrorContains(t, err, "no such image")
-		assert.Empty(t, out)
-	})
-}
-
-// stubDockerBinary puts a docker on PATH that runs script.
-func stubDockerBinary(t *testing.T, script string) {
-	t.Helper()
-	dir := t.TempDir()
-	path := filepath.Join(dir, "docker")
-	content := "#!/bin/sh\n" + script + "\n"
-	err := os.WriteFile(path, []byte(content), 0o700)
-	require.NoError(t, err)
-	t.Setenv("PATH", dir)
 }

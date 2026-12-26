@@ -20,7 +20,7 @@ type Exec struct {
 	Log      *cmdlog.Log
 }
 
-// Run executes `<bin> <args>` and returns combined stdout+stderr, which the error includes on failure.
+// Run executes `<bin> <args>` and returns only stdout; a failure's error holds both streams.
 func (e Exec) Run(args ...string) (string, error) {
 	return e.RunWithStdin(nil, args...)
 }
@@ -32,6 +32,21 @@ func (e Exec) RunWithStdin(in io.Reader, args ...string) (string, error) {
 		return "", err
 	}
 	cmd.Stdin = in
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	if err := e.run(cmd, args); err != nil {
+		return "", fmt.Errorf("%s %v: %w\n%s%s", e.Bin, args, err, stdout.String(), stderr.String())
+	}
+	return stdout.String(), nil
+}
+
+// RunCombined is Run returning stdout and stderr mixed, in the order they were written.
+func (e Exec) RunCombined(args ...string) (string, error) {
+	cmd, err := e.command(args)
+	if err != nil {
+		return "", err
+	}
 	var buf bytes.Buffer
 	cmd.Stdout = &buf
 	cmd.Stderr = &buf

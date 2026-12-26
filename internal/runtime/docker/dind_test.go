@@ -6,7 +6,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
+	"github.com/dylanvgils/agentic-cli/internal/infra/cmdlog"
 	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/dind"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -175,6 +177,26 @@ func Test_dindHandle_waitReady(t *testing.T) {
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "did not become ready")
 		assert.Contains(t, err.Error(), "failed to setup UID/GID map")
+	})
+
+	t.Run("shows log lines the container wrote to stderr", func(t *testing.T) {
+		// Arrange
+		stubDockerBinary(t, `case "$1" in
+exec) exit 1 ;;
+inspect) echo false ;;
+logs) echo 'rootlesskit: no subuid' >&2 ;;
+esac`)
+		log := cmdlog.New()
+		registry := testTools()
+		set := layers.Builtin()
+		realClient := New("", log, registry, set)
+		handle := dindHandle{client: realClient, container: "agentic-docker-abc"}
+
+		// Act
+		err := handle.waitReady(nil)
+
+		// Assert
+		assert.EqualError(t, err, "docker sidecar exited before becoming ready:\nrootlesskit: no subuid")
 	})
 
 	t.Run("fails fast when the sidecar exits", func(t *testing.T) {
