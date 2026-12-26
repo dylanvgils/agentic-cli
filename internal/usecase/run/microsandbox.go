@@ -50,6 +50,7 @@ func (r microsandboxRunner) Check(req Request) error {
 	if req.Flags.DryRun {
 		return nil
 	}
+
 	if err := r.microsandbox.Available(); err != nil {
 		return err
 	}

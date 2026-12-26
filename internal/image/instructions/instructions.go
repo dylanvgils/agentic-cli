@@ -61,11 +61,13 @@ func PrepareSnapshot(toolsDir, hostPath, block, snapshotPath string) error {
 	}
 
 	merged := mergeInstructions(existing, block)
+
 	startNotes := stripManaged(merged)
 	startFile := startNotesFile(snapshotPath)
 	if err := hostfs.Private.WriteFile(startFile, []byte(startNotes)); err != nil {
 		return err
 	}
+
 	return hostfs.Private.WriteFile(snapshotPath, []byte(merged))
 }
 
@@ -104,6 +106,7 @@ func FinalizeSnapshot(toolsDir, hostPath, snapshotPath string) error {
 	if startErr == nil && hostErr == nil {
 		notes = mergeNotes(string(startNotes), notes, host)
 	}
+
 	return writeInstructions(root, name, notes)
 }
 
@@ -118,6 +121,7 @@ func mergeNotes(startNotes, notes, host string) string {
 	if !appended {
 		return notes
 	}
+
 	return host + added
 }
 
