@@ -102,8 +102,9 @@ func FinalizeSnapshot(toolsDir, hostPath, snapshotPath string) error {
 
 	notes := stripManaged(content)
 	startNotes, startErr := os.ReadFile(startFile)
-	host, hostErr := readInstructions(root, name)
+	existing, hostErr := readInstructions(root, name)
 	if startErr == nil && hostErr == nil {
+		host := stripManaged(existing)
 		notes = mergeNotes(string(startNotes), notes, host)
 	}
 
@@ -118,11 +119,16 @@ func startNotesFile(snapshotPath string) string {
 // mergeNotes adds what a run appended to startNotes to host; other edits replace host.
 func mergeNotes(startNotes, notes, host string) string {
 	added, appended := strings.CutPrefix(notes, startNotes)
-	if !appended {
+	if !appended || host == startNotes {
 		return notes
 	}
 
-	return host + added
+	endsLine := host == "" || strings.HasSuffix(host, "\n")
+	if added == "" || endsLine {
+		return host + added
+	}
+
+	return host + "\n" + added
 }
 
 // stripManaged removes the agentic-managed block from existing, or returns it untouched if the markers are missing or malformed.

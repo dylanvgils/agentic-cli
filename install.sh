@@ -20,15 +20,20 @@ remove_binary() {
   fi
 }
 
-# remove_data_dir asks on the terminal, as stdin holds the script under "curl | bash".
+# remove_data_dir asks on stdin, or on the terminal when stdin holds the script ("curl | bash").
 remove_data_dir() {
-  if ! { : </dev/tty; } 2>/dev/null; then
+  local answers=/dev/stdin
+  if [[ ! -f "$0" ]]; then
+    answers=/dev/tty
+  fi
+
+  if ! { : <"${answers}"; } 2>/dev/null; then
     echo "Kept ${DATA_DIR}: no terminal to ask on. Delete it yourself to remove agentic's data."
     return
   fi
 
   local confirm
-  read -r -p "Remove data directory ${DATA_DIR}? [y/N] " confirm </dev/tty
+  read -r -p "Remove data directory ${DATA_DIR}? [y/N] " confirm <"${answers}" || confirm=""
   if [[ "${confirm}" =~ ^[Yy]$ ]]; then
     rm -rf "${DATA_DIR}"
     echo "Removed ${DATA_DIR}"

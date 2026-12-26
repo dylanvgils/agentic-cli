@@ -289,6 +289,21 @@ func TestFinalizeSnapshot_concurrentRuns(t *testing.T) {
 	assert.NoFileExists(t, startNotesFile(second))
 }
 
+func TestFinalizeSnapshot_staleBlock(t *testing.T) {
+	// Arrange
+	toolsDir, hostPath := newHostPath(t, "CLAUDE.md")
+	require.NoError(t, os.WriteFile(hostPath, []byte(managed("old block")+"\nnote\n"), 0o640))
+	snapshotPath := filepath.Join(t.TempDir(), "snapshot.md")
+	require.NoError(t, PrepareSnapshot(toolsDir, hostPath, "block", snapshotPath))
+
+	// Act
+	err := FinalizeSnapshot(toolsDir, hostPath, snapshotPath)
+
+	// Assert
+	require.NoError(t, err)
+	assert.Equal(t, "note\n", readFile(t, hostPath))
+}
+
 func Test_mergeNotes(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
@@ -307,6 +322,18 @@ func Test_mergeNotes(t *testing.T) {
 			notes: "a\nc\n",
 			host:  "a\nb\n",
 			want:  "a\nb\nc\n",
+		},
+		{
+			name:  "appended notes start on their own line",
+			notes: "a\nc\n",
+			host:  "a\nb",
+			want:  "a\nb\nc\n",
+		},
+		{
+			name:  "unchanged notes add no newline to the host's",
+			notes: "a\n",
+			host:  "a\nb",
+			want:  "a\nb",
 		},
 		{
 			name:  "edited notes replace the host's",

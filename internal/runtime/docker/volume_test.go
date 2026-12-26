@@ -2,6 +2,7 @@ package docker
 
 import (
 	"fmt"
+	"io"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -210,6 +211,22 @@ func TestCreateVolume(t *testing.T) {
 			assert.Equal(t, tc.wantRun, ran)
 		})
 	}
+}
+
+func TestCreateVolume_readsLabelFromStdoutOnly(t *testing.T) {
+	// Arrange
+	client := newTestClient()
+	stubDockerRunFixed(t, client, "WARNING: broken config\nagentic-cli\n", nil)
+	fakeOf(client).stream = func(w io.Writer, _ ...string) error {
+		_, err := io.WriteString(w, "agentic-cli\n")
+		return err
+	}
+
+	// Act
+	err := client.CreateVolume("maven", "busybox", testUser)
+
+	// Assert
+	require.NoError(t, err)
 }
 
 func TestListVolumeNames(t *testing.T) {
