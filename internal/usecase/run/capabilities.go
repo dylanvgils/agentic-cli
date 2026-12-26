@@ -74,9 +74,8 @@ var featureRules = []featureRule{
 		has:    func(f sandbox.Features) bool { return f.PathRules },
 		policy: policyWarn,
 		warn: func(req Request) string {
-			runtime := runtimeSource(req)
 			rules := pathRulesSource(req)
-			return fmt.Sprintf("%s can't limit hosts to paths, so it allows the hosts of %s on every path; use --runtime docker to limit them", runtime, rules)
+			return fmt.Sprintf("msb's network rules can't limit hosts to paths, so they allow the hosts of %s on every path; use --proxy-backend agentic to limit them", rules)
 		},
 		spec: "path rules",
 	},
