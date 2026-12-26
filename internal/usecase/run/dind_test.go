@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func Test_dockerRunner_requireDockerLayer(t *testing.T) {
+func Test_requireDockerLayer(t *testing.T) {
 	req := Request{
 		Target: Target{ToolName: "claude", ImageName: "agentic-claude"},
 		Flags:  Flags{Dind: precedence.DindInput{DindFlag: true}},
@@ -26,7 +26,7 @@ func Test_dockerRunner_requireDockerLayer(t *testing.T) {
 		}
 
 		// Act
-		err := newTestDockerRunner(d).requireDockerLayer(req)
+		err := requireDockerLayer(d, req)
 
 		// Assert
 		require.NoError(t, err)
@@ -41,7 +41,7 @@ func Test_dockerRunner_requireDockerLayer(t *testing.T) {
 		}
 
 		// Act
-		err := newTestDockerRunner(d).requireDockerLayer(req)
+		err := requireDockerLayer(d, req)
 
 		// Assert
 		assert.EqualError(t, err, `--dind needs the docker CLI in "agentic-claude"; rebuild with "agentic build claude --base docker"`)
@@ -52,7 +52,7 @@ func Test_dockerRunner_requireDockerLayer(t *testing.T) {
 		d := &dockertest.Fake{InspectImageFn: func(string) (*docker.ImageInfo, error) { return nil, nil }}
 
 		// Act
-		err := newTestDockerRunner(d).requireDockerLayer(req)
+		err := requireDockerLayer(d, req)
 
 		// Assert
 		require.NoError(t, err)
@@ -67,7 +67,7 @@ func Test_dockerRunner_requireDockerLayer(t *testing.T) {
 		}
 
 		// Act
-		err := newTestDockerRunner(d).requireDockerLayer(req)
+		err := requireDockerLayer(d, req)
 
 		// Assert
 		require.ErrorContains(t, err, "docker daemon not running")

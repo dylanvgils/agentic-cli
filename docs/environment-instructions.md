@@ -24,5 +24,5 @@ It takes the same `--proxy`, `--dind`, `--port`, `--runtime` and limit flags as 
 ## How the file is handled
 
 - The rest of the file is left alone, including notes the tool saves there, even with `enabled = false`.
-- Each run works on a private copy and copies changes back when the tool exits (or the [watchdog](security-model.md#leftover-risk) does), so concurrent runs don't clash.
+- Each run works on a private copy and saves its notes when the tool exits (or the [watchdog](security-model.md#leftover-risk) does). Notes that concurrent runs add at the end are combined; if one edits existing notes, the last to exit wins.
 - The file must be a regular file inside `$AGENTIC_HOME/tools`; a symlink is refused.

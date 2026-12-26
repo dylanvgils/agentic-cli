@@ -13,6 +13,33 @@ VERIFY_DOCS="https://github.com/dylanvgils/agentic-cli/blob/main/docs/installati
 
 # --- Functions ---
 
+remove_binary() {
+  if [[ -f "${INSTALL_PATH}" ]]; then
+    rm -f "${INSTALL_PATH}"
+    echo "Removed ${INSTALL_PATH}"
+  fi
+}
+
+# remove_data_dir asks on stdin, or on the terminal when stdin holds the script ("curl | bash").
+remove_data_dir() {
+  local answers=/dev/stdin
+  if [[ ! -f "$0" ]]; then
+    answers=/dev/tty
+  fi
+
+  if ! { : <"${answers}"; } 2>/dev/null; then
+    echo "Kept ${DATA_DIR}: no terminal to ask on. Delete it yourself to remove agentic's data."
+    return
+  fi
+
+  local confirm
+  read -r -p "Remove data directory ${DATA_DIR}? [y/N] " confirm <"${answers}" || confirm=""
+  if [[ "${confirm}" =~ ^[Yy]$ ]]; then
+    rm -rf "${DATA_DIR}"
+    echo "Removed ${DATA_DIR}"
+  fi
+}
+
 # version_at_least succeeds when dotted version $1 is at least $2; a "-suffix" is ignored.
 version_at_least() {
   local -a have want
@@ -180,17 +207,9 @@ main() {
   done
 
   if [[ "${remove}" -eq 1 ]]; then
-    if [[ -f "${INSTALL_PATH}" ]]; then
-      rm -f "${INSTALL_PATH}"
-      echo "Removed ${INSTALL_PATH}"
-    fi
-
+    remove_binary
     if [[ -d "${DATA_DIR}" ]]; then
-      read -r -p "Remove data directory ${DATA_DIR}? [y/N] " confirm
-      if [[ "${confirm}" =~ ^[Yy]$ ]]; then
-        rm -rf "${DATA_DIR}"
-        echo "Removed ${DATA_DIR}"
-      fi
+      remove_data_dir
     fi
 
     exit 0

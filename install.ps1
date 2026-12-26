@@ -154,6 +154,21 @@ function Test-Checksum {
   }
 }
 
+# Asks first; a non-interactive session can't be asked, so it keeps the data.
+function Remove-DataDir {
+  try {
+    $confirm = Read-Host "Remove data directory ${DataDir}? [y/N]"
+  } catch {
+    Write-Host "Kept ${DataDir}: no terminal to ask on. Delete it yourself to remove agentic's data."
+    return
+  }
+
+  if ($confirm -match '^[Yy]$') {
+    Remove-Item -Force -Recurse $DataDir
+    Write-Host "Removed $DataDir"
+  }
+}
+
 function Uninstall {
   if (Test-Path $InstallPath) {
     Remove-Item -Force $InstallPath
@@ -165,11 +180,7 @@ function Uninstall {
   }
 
   if (Test-Path $DataDir) {
-    $confirm = Read-Host "Remove data directory $DataDir? [y/N]"
-    if ($confirm -match '^[Yy]$') {
-      Remove-Item -Force -Recurse $DataDir
-      Write-Host "Removed $DataDir"
-    }
+    Remove-DataDir
   }
 
   $userPath = [Environment]::GetEnvironmentVariable("Path", "User")

@@ -64,22 +64,30 @@ Releases from v0.53.0 on sign `checksums.txt` (covering the archives and SBOMs) 
 
 ## Uninstalling
 
-To uninstall and remove all agentic data:
+1. Remove the images, named volumes and stored secrets, as the installer doesn't:
 
-```bash
-# Linux / macOS
-curl -fsSL https://raw.githubusercontent.com/dylanvgils/agentic-cli/main/install.sh | bash -s -- --remove
+    ```bash
+    agentic clean --all
+    agentic volume remove --all
+    agentic secret prune
+    ```
 
-# Windows (PowerShell)
-& ([scriptblock]::Create((Invoke-RestMethod https://raw.githubusercontent.com/dylanvgils/agentic-cli/main/install.ps1))) -Remove
-```
+2. Remove the binary, and answer `y` to remove the [data directory](disk-space.md#data-directory) too:
 
-Or from a clone:
+    ```bash
+    # Linux / macOS
+    curl -fsSL https://raw.githubusercontent.com/dylanvgils/agentic-cli/main/install.sh | bash -s -- --remove
 
-```bash
-./install.sh --remove
-.\install.ps1 -Remove
-```
+    # Windows (PowerShell)
+    & ([scriptblock]::Create((Invoke-RestMethod https://raw.githubusercontent.com/dylanvgils/agentic-cli/main/install.ps1))) -Remove
+    ```
+
+    Or from a clone:
+
+    ```bash
+    ./install.sh --remove    # Linux / macOS
+    .\install.ps1 -Remove    # Windows (PowerShell)
+    ```
 
 ## Updating
 

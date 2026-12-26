@@ -42,7 +42,7 @@ func (r dockerRunner) Check(req Request) error {
 	}
 
 	if precedence.DindEnabled(flags.Dind, rc) {
-		if err := r.requireDockerLayer(req); err != nil {
+		if err := requireDockerLayer(r.docker, req); err != nil {
 			return err
 		}
 	}

@@ -9,6 +9,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
 	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -49,7 +50,7 @@ type Fake struct {
 	ListRunningContainersFn func() ([]*docker.ContainerInfo, error)
 	RemoveNetworkFn         func() error
 	EnsureNamedVolumesFn    func(sandbox.RunSpec, string) error
-	CreateVolumeFn          func(string) error
+	CreateVolumeFn          func(name, chownImage string, owner platform.User) error
 	ListVolumeNamesFn       func() ([]string, error)
 	RemoveVolumeFn          func(string) error
 	ListContextsFn          func() ([]string, error)
@@ -266,11 +267,11 @@ func (f *Fake) EnsureNamedVolumes(rs sandbox.RunSpec, chownImage string) error {
 	return f.EnsureNamedVolumesFn(rs, chownImage)
 }
 
-func (f *Fake) CreateVolume(name string) error {
+func (f *Fake) CreateVolume(name, chownImage string, owner platform.User) error {
 	if f.CreateVolumeFn == nil {
 		return nil
 	}
-	return f.CreateVolumeFn(name)
+	return f.CreateVolumeFn(name, chownImage, owner)
 }
 
 func (f *Fake) ListVolumeNames() ([]string, error) {
