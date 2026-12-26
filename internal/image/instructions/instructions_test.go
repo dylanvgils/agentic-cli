@@ -286,7 +286,7 @@ func TestFinalizeSnapshot_concurrentRuns(t *testing.T) {
 	// Assert
 	require.NoError(t, err)
 	assert.Equal(t, "shared\nfrom first\nfrom second\n", readFile(t, hostPath))
-	assert.NoFileExists(t, second+baseSuffix)
+	assert.NoFileExists(t, snapshotBasePath(second))
 }
 
 func Test_mergeNotes(t *testing.T) {
