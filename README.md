@@ -24,7 +24,7 @@ Runs agentic coding tools in isolated, read-only Docker containers, or optionall
 ## 📋 Requirements
 
 - Docker Engine 26+ (or Rancher Desktop)
-- Git
+- Optional: Git, for [marketplaces](docs/marketplaces.md)
 - Optional: [msb](docs/microsandbox.md#requirements) 0.7.12+ for the microVM runtime
 
 ## 🚀 Installation

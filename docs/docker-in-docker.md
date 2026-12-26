@@ -28,13 +28,12 @@ With `--proxy`, pulls, builds and containers go through the allowlist. Docker Hu
 - **Tool container**: keeps all its [restrictions](security-model.md#layers), and only gains a client cert and the [reserved](volumes-and-ports.md#environment-variables) `DOCKER_*` env vars.
 - **Rootless daemon**: runs as your user in a user namespace, never `--privileged`. Running agentic as root with `--dind` is refused.
 - **Id mapping**: files inner containers write to `/workspace` as root are owned by you. Other inner ids map to a range from 2,000,000,000 that no host account owns.
-- **Sidecar privileges**: only the sidecar gets namespace-scoped capabilities, unconfined AppArmor and `/dev/net/tun`, to create the user namespace.
+- **Sidecar privileges**: only the sidecar gets namespace-scoped capabilities, unconfined AppArmor, an unmasked `/proc` and `/dev/net/tun`, and runs without `no-new-privileges`. It needs these to create the user namespace.
 - **Seccomp**: Docker's default profile, minus kernel interfaces nested containers don't need (`bpf`, `perf_event_open`, `syslog`, ...). Keyring syscalls stay blocked.
-- **Image**: `agentic-dind`, built locally from `docker:<version>-dind-rootless` without setuid/setgid bits, rebuilt with a fresh pull at least weekly.
+- **Image**: `agentic-dind`, built locally from `docker:<version>-dind-rootless` without setuid/setgid bits. A `--dind` run rebuilds it with a fresh pull once it's over a week old; if that fails, the run warns and uses the old one.
 - **Mutual TLS**: per-run throwaway certs; the CA key never touches disk. Inner containers can't drive the daemon unless they mount its socket or certs.
 - **Filesystem**: the daemon sees only `/workspace`, and read-only mounts under it stay read-only.
 - **Cleanup**: images, containers, volumes, certs and Docker config (including `docker login` credentials) are removed when the run ends, also after a [crash](security-model.md#leftover-risk).
-- **Network**: the sidecar shares the tool's run network: direct internet without `--proxy`, only the proxy with it.
 
 ## Limitations
 

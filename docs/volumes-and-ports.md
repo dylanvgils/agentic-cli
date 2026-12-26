@@ -13,7 +13,8 @@ agentic run -v '~/.m2:$CONTAINER_HOME/.m2:rw' claude # bind mount, writable
 ```
 
 - Bind mounts are **read-only unless you add `:rw`**. Other Docker options can follow it (`:rw,z`).
-- Named volumes, `/workspace` and the tool's own state directories are always writable.
+- Named volumes are writable unless you add `:ro`.
+- `/workspace` and the tool's own state directories are always writable.
 
 To keep part of the workspace read-only, mount it over itself:
 
@@ -64,7 +65,7 @@ agentic run --port 8080:5173 --port 4200 claude
 - The server in the tool must listen on `0.0.0.0`, not `localhost`. For Vite, that's `vite --host`.
 - Pages you open from a forwarded port run in your browser. See [Leftover risk](security-model.md#leftover-risk).
 - A run refuses a host port that's already in use, and Docker refuses ports on a remote [Docker context](commands.md#global-flags).
-- Docker can't forward ports with [`--proxy`](egress-proxy.md). Pass `--no-proxy` or use the [microsandbox runtime](microsandbox.md).
+- Docker can't forward ports with [`--proxy`](egress-proxy.md) or [injected credentials](credential-injection.md). Use the [microsandbox runtime](microsandbox.md), or `--no-proxy` if the run has no credentials.
 - On Docker, ports that [`--dind`](docker-in-docker.md) containers publish stay inside the run. To open one, the agent relays a forwarded port to it; the [environment instructions](environment-instructions.md) tell it how.
 - `agentic ps` lists each run's forwarded ports.
 

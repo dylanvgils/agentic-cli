@@ -60,9 +60,11 @@ Add a `Comment` to a block to insert a shell comment before its lines:
 {Comment: "Create container user", Lines: []string{"useradd -m claude"}}
 ```
 
+Set `Chain: true` on a block to join its lines with `&&`.
+
 ### Heredoc
 
-`Heredoc` (`heredoc.go`) writes a script with BuildKit's `COPY --chmod=0755 <<'EOF'`, executable whatever the active `USER`:
+`Heredoc` (`heredoc.go`) writes a file with BuildKit's `COPY --chmod=<mode> <<'EOF'`. `Mode` defaults to `0755`; use `Blocks` instead of `Lines` for commented sections:
 
 ```go
 Heredoc{
@@ -115,14 +117,14 @@ Add(df.Env{Key: "DEBIAN_FRONTEND", Value: "noninteractive"})
 Add(df.Arg{Key: "HOST_UID", Default: "1000"}, df.Arg{Key: "HOST_GID", Default: "1000"})
 
 // Spread a slice returned by a helper
-Add(CreateContainerUser("claude")...)
+Add(createContainerUser("claude")...)
 ```
 
 Full example:
 
 ```go
 stage := df.NewStage(df.From{Image: "debian:${DEBIAN_VERSION}", As: "base"}).
-    AddGlobalArg(df.Arg{Key: "DEBIAN_VERSION", Default: "bookworm-slim"}).
+    AddGlobalArg(df.Arg{Key: "DEBIAN_VERSION", Default: "13-slim"}).
     Add(df.Env{Key: "DEBIAN_FRONTEND", Value: "noninteractive"}).
     Add(df.Run{Blocks: []df.Block{
         {Lines: []string{"apt-get update -yq"}},
@@ -138,14 +140,13 @@ Partial rendered output:
 ##############################
 # base
 ##############################
-ARG DEBIAN_VERSION=bookworm-slim
-
+ARG DEBIAN_VERSION=13-slim
 FROM debian:${DEBIAN_VERSION} AS base
 
-# internal/image/layers/base.go:52
+# internal/image/layers/base.go:40
 ENV DEBIAN_FRONTEND=noninteractive
 
-# internal/image/layers/base.go:53
+# internal/image/layers/base.go:41
 RUN apt-get update -yq \
   && apt-get install -yq --no-install-recommends \
   curl \
@@ -166,4 +167,4 @@ func nodeStage(prevStage, ver string) df.Stage {
 }
 ```
 
-A tool doesn't build its own stage: its `tools.Build` (set in `internal/image/tools/<name>`) lists its install script, packages, env and home dirs, and `buildToolStage` (`internal/image/toolimage/stage.go`) renders the shared stage from it. `internal/image/toolimage/generate.go` chains the stages (base, extras from `layers.Builtin()`, tool) and renders the `File`.
+A tool doesn't build its own stage: its `tools.Build` (set in `internal/image/tools/<name>`) lists its install script, packages, env and home dirs, and `buildToolStage` (`internal/image/toolimage/stage.go`) renders the shared stage from it. `internal/image/toolimage/generate.go` chains the stages (base, extras from `layers.Builtin()`, aqua packages, custom installs, tool) and renders the `File`.

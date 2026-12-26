@@ -4,7 +4,7 @@ Each run writes a block into the tool's global instructions file (see [Tools](to
 
 ## What it covers
 
-- **What's installed**: the base toolchain, runtimes, apt packages and custom installs, read from the built image. The base toolchain is listed even before the first build.
+- **What's installed**: the base toolchain, runtimes, apt and aqua packages and custom installs, read from the built image.
 - **What's restricted**: writable paths, resource limits and privileges. In a container that's a read-only root and dropped capabilities; with the [microsandbox runtime](microsandbox.md), a writable root that's discarded when the VM exits.
 - **Network**, with `--proxy`: no direct internet access, the allowlist, and a note to tell you about blocked hosts so you can allow them.
 - **Forwarded ports**, with [`--port`](volumes-and-ports.md#forwarding-ports): which ports you open on your machine, and how to show a `--dind` container on one.
@@ -15,11 +15,11 @@ Each run writes a block into the tool's global instructions file (see [Tools](to
 
 ```bash
 agentic instructions claude
-agentic instructions claude --proxy --dind --runtime microsandbox
+agentic instructions claude --proxy --runtime microsandbox
 agentic instructions claude --dind --port 3000
 ```
 
-It takes the same `--proxy`, `--dind`, `--port`, `--runtime` and limit flags as `agentic run`, so you see the block that run would write.
+It takes the same `--proxy`, `--dind`, `--port`, `--runtime` and limit flags as `agentic run`, and prints the whole file as that run would see it, except mounts you add with `--volume`.
 
 ## How the file is handled
 

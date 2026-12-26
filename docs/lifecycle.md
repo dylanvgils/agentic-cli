@@ -15,16 +15,16 @@ flowchart LR
 
 The root pre-run (`internal/cli/root.go`) runs before every subcommand. Commands like `completion` skip the steps they don't need.
 
-| Step | Why |
-| --- | --- |
-| Config | Loads `.agenticrc.toml` once for every later step. |
-| Docker context | Picks the context; one from a config file needs approval first. |
-| Migrate | Updates the `$AGENTIC_HOME` layout (`usecase/migrate`). |
-| Docker | Fails early when the daemon is unreachable. |
-| git | Only for `run`, when the tool syncs marketplaces. |
-| Upgrade | Offers a due upgrade, then reruns on the new binary (`usecase/upgradecheck`). |
+| Step           | Why                                                                           |
+| -------------- | ----------------------------------------------------------------------------- |
+| Config         | Loads `.agenticrc.toml` once for every later step.                            |
+| Docker context | Picks the context; one from a config file needs approval first.               |
+| Migrate        | Updates the `$AGENTIC_HOME` layout (`usecase/migrate`).                       |
+| Docker         | Fails early when the daemon is unreachable.                                   |
+| git            | Only for `run`, when the tool syncs marketplaces.                             |
+| Upgrade        | Offers a due upgrade, then reruns on the new binary (`usecase/upgradecheck`). |
 
-Action commands (`build`, `update`, `clean`, `run`) then call their usecase in two steps: `Resolve` checks, asks for approvals and returns a plan without changing anything; `DryRun` prints the plan, or `Apply` carries it out.
+Action commands (`build`, `update`, `clean`, `run`) then call their usecase in two steps: `Resolve` checks, asks for approvals and returns a plan; for `run` it also applies an accepted tool update. `Apply` carries the plan out, and `DryRun` (not for `clean`) prints it.
 
 ## agentic run
 
@@ -80,23 +80,23 @@ sequenceDiagram
 
 ### Steps
 
-| Phase | Step | Where | Why |
-| --- | --- | --- | --- |
-| Parse | Project dir | `usecase/run` | Refuses a working dir Docker can't bind-mount, before its config is read. |
-| Resolve | Tool definition | `resolve.go` | Takes a custom tool from the project, else from what its image records. |
-| Resolve | Runtime | `runtime.go` | Picks the runner and refuses a run it can't do safely. |
-| Resolve | Credentials | `network/credentials` | Refuses a bad `[[run.proxy.credentials]]` entry before any prompt. |
-| Resolve | Image | `image.go` | Fails early when the tool image isn't built. |
-| Resolve | Trust, settings | `trust.go` | Asks to trust the dir and approve changed settings; the approved config is the only one a run reads. |
-| Resolve | Tool | `resolve.go` | Offers a due tool update and creates the tool's host files. |
-| Resolve | Config | `resolve.go` | Resolves flags against the approved config and inspects the image once. |
-| Apply | Start | `runtime.go` | Creates the RunID, watchdog and run temp dir before anything the run can leave behind. |
-| Apply | Instructions | `instructions.go` | Writes the [environment instructions](environment-instructions.md) snapshot. |
-| Apply | RunSpec | `runspec.go`, `mounts.go` | Syncs marketplaces, checks mounts, resolves env and builds the `sandbox.RunSpec`. |
-| Apply | Spec check | `capabilities.go` | Refuses a RunSpec needing a feature the runtime lacks. |
-| Apply | Run log | `runlog.go` | Opens the run's log dir and `commands.jsonl`, which logs every docker and msb command. |
-| Apply | Runner | `docker.go`, `microsandbox.go` | See below. |
-| End | Cleanup | `runtime.go` | Saves the instructions snapshot back and removes the temp dir, also when the runner failed. |
+| Phase   | Step            | Where                          | Why                                                                                                  |
+| ------- | --------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| Parse   | Project dir     | `usecase/run`                  | Refuses a working dir Docker can't bind-mount, before its config is read.                            |
+| Resolve | Tool definition | `resolve.go`                   | Takes a custom tool from the project, else from what its image records.                              |
+| Resolve | Runtime         | `runtime.go`                   | Picks the runner and refuses a run it can't do safely.                                               |
+| Resolve | Credentials     | `network/credentials`          | Refuses a bad `[[run.proxy.credentials]]` entry before any prompt.                                   |
+| Resolve | Image           | `image.go`                     | Fails early when the tool image isn't built.                                                         |
+| Resolve | Trust, settings | `config/agentichome`           | Asks to trust the dir and approve changed settings; the approved config is the only one a run reads. |
+| Resolve | Tool            | `resolve.go`                   | Offers a due tool update and creates the tool's host files.                                          |
+| Resolve | Config          | `resolve.go`                   | Resolves flags against the approved config and inspects the image once.                              |
+| Apply   | Start           | `runtime.go`                   | Creates the RunID, watchdog and run temp dir before anything the run can leave behind.               |
+| Apply   | Instructions    | `instructions.go`              | Writes the [environment instructions](environment-instructions.md) snapshot.                         |
+| Apply   | RunSpec         | `runspec.go`, `mounts.go`      | Syncs marketplaces, checks mounts, resolves env and builds the `sandbox.RunSpec`.                    |
+| Apply   | Spec check      | `capabilities.go`              | Refuses a RunSpec needing a feature the runtime lacks.                                               |
+| Apply   | Run log         | `runlog.go`                    | Opens the run's log dir and `commands.jsonl`, which logs every docker and msb command.               |
+| Apply   | Runner          | `docker.go`, `microsandbox.go` | See below.                                                                                           |
+| End     | Cleanup         | `runtime.go`                   | Saves the instructions snapshot back and removes the temp dir, also when the runner failed.          |
 
 The **docker runner** creates named volumes and missing sidecar images, then `runtime/docker` sweeps orphans, creates the run network, starts the proxy and dind sidecars, runs the tool attached to the terminal, and stops the sidecars. It prints the proxy summary from the log last.
 
@@ -119,13 +119,13 @@ Every per-run resource derives from one `sandbox.RunID`. Containers and networks
 
 Each runtime's `Teardown(runID)` removes one run, best-effort and idempotent; every exit path, the sweep and `clean`/`prune` use it. `run.Service.Teardown` also saves a leftover instructions snapshot and removes the temp dir.
 
-| Layer | Covers | Where |
-| --- | --- | --- |
-| Run guard | Normal exit, Ctrl-C, `SIGTERM`, `SIGHUP` | `runtime/docker/guard.go` |
-| Tool attach | A closed terminal detaching `docker run` | `runtime/docker/run.go` |
-| Watchdog | `SIGKILL` or a crash | `usecase/watch`, `cli/watch.go` |
-| Orphan sweep | The watchdog killed too, after 5 minutes; Docker only | `runtime/docker/sweep.go` |
-| Stale run dir sweep | A run that left only its dind run dir, after 10 minutes | `runtime/docker/sweep.go` |
+| Layer               | Covers                                                  | Where                           |
+| ------------------- | ------------------------------------------------------- | ------------------------------- |
+| Run guard           | Normal exit, Ctrl-C, `SIGTERM`, `SIGHUP`                | `runtime/docker/guard.go`       |
+| Tool attach         | A closed terminal detaching `docker run`                | `runtime/docker/run.go`         |
+| Watchdog            | `SIGKILL` or a crash                                    | `usecase/watch`, `cli/watch.go` |
+| Orphan sweep        | The watchdog killed too, after 5 minutes; Docker only   | `runtime/docker/sweep.go`       |
+| Stale run dir sweep | A run that left only its dind run dir, after 10 minutes | `runtime/docker/sweep.go`       |
 
 - The run guard tears the run down before it stops catching signals, so a second Ctrl-C can't cut the teardown short.
-- The watchdog is a hidden `agentic __watch`. It waits 5 seconds after agentic exits, as a `docker` call in flight at the kill can still create a container.
+- The watchdog is a hidden `agentic __watch`. It waits after agentic exits, as a `docker` call in flight at the kill can still create a container.

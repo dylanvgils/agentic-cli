@@ -23,24 +23,26 @@ debian
   ├── dotnet ← --base dotnet
   ├── go     ← --base go
   ├── java   ← --base java
-  └── node   ← --base node (installed with NVM)
-        └── tool
+  ├── node   ← --base node (installed with NVM)
+  └── tool   (on top of the runtimes you pick)
 ```
 
-| Flag                         | Result                         |
-| ---------------------------- | ------------------------------ |
-| _(none)_                     | debian only                    |
-| `--base node,java`           | debian + Node.js + Java        |
-| `--base node,java --java 17` | debian + Node.js + Java 17     |
-| `--node 22`                  | debian + Node.js v22           |
+| Flag                         | Result                     |
+| ---------------------------- | -------------------------- |
+| _(none)_                     | debian only                |
+| `--base node,java`           | debian + Node.js + Java    |
+| `--base node,java --java 17` | debian + Node.js + Java 17 |
+| `--base node --node 22`      | debian + Node.js 22        |
+
+A version flag only pins a runtime that `--base`, `bases` or the tool itself adds.
 
 ## Extra packages and tools
 
-| Need | Use |
-| --- | --- |
-| A Debian package | `--apt make,gcc` or `apt_packages`. Checked with `apt-cache show` before the build. |
+| Need                                                                         | Use                                                                                               |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| A Debian package                                                             | `--apt make,gcc` or `apt_packages`, checked with `apt-cache show` before the build                |
 | A CLI tool in the [aqua registry](https://github.com/aquaproj/aqua-registry) | `aqua_packages`, pinned as `<owner>/<name>@<version>`; find one with `agentic aqua search <term>` |
-| Anything else | `[[build.custom_installs]]` shell commands |
+| Anything else                                                                | `[[build.custom_installs]]` shell commands                                                        |
 
 `--base` and `--apt` add to the config's lists; `--base-exact` and `--apt-exact` replace them (see [Precedence](config.md#precedence)).
 
@@ -56,17 +58,20 @@ run = [
 ]
 ```
 
-- **aqua packages** are verified by whatever their registry entry declares (checksums, attestations, cosign, SLSA); an entry declaring none installs unverified. Only the binaries are copied to `/usr/local/bin`. The build needs access to GitHub. `agentic aqua search` shows the latest version and description of up to 10 matches, ready to paste.
-- **Custom installs** run as root, as-is, with the trust of a Dockerfile in the repo: no sandbox, checksum or allowlist. Install into `/usr/local/bin` or `/opt`, not `$HOME`. Each command is its own layer, rebuilt when you edit it.
+- **aqua packages** are verified by whatever their registry entry declares (checksums, attestations, cosign, SLSA); an entry declaring none installs unverified. Only the binaries are copied to `/usr/local/bin`. The build needs access to GitHub.
+- **`agentic aqua search`** shows each match's latest version and description, ready to paste. With more than 10 matches it lists only names.
+- **Custom installs** run as root, as-is, with the trust of a Dockerfile in the repo: no sandbox, checksum or allowlist. Install into `/usr/local/bin` or `/opt`, not `$HOME`. Each entry is its own layer, rebuilt when you edit it.
 - Order: runtimes, then aqua packages, then custom installs, then the tool, so each step can use the ones before (e.g. `go install` with `--base go`).
 
 ## Versions and updates
 
-- Default versions are built in (see `agentic build --help`). Pin one per build with `--debian`, `--node`, `--java`, `--dotnet`, `--go` or `--docker`, or per project with `[build.versions]`.
-- `agentic update` keeps what the image was built with (the runtimes you asked for, pinned versions, packages, custom installs) and ignores `[build]`. Pass `--base`, `--apt`, `--<layer>` or a `--*-exact` flag to change it, or use `agentic build` to pick up config edits. It prints `version: X -> Y` (or `X (up to date)`) first. With `--all`, an image that fails doesn't stop the others.
+- Default versions are built in (see `agentic build --help`). Pin one per build with `--debian`, `--node`, `--java`, `--dotnet`, `--go` or `--docker`. Pin the runtimes per project with `[build.versions]`.
+- `agentic update` keeps what the image was built with (the runtimes you asked for, pinned versions, packages, custom installs) and ignores `[build]`. To pick up config edits, use `agentic build`.
+- To change an image during `agentic update`, pass `--apt` or `--<layer>` to add packages or pins, or a `--*-exact` flag. `--base` replaces the image's runtimes with the config's plus the ones you pass.
+- `agentic update` prints `version: X -> Y` (or `X (up to date)`) first. With `--all`, an image that fails doesn't stop the others.
 - Unpinned runtimes follow agentic's defaults: `agentic update` rebuilds when one changes and lists each change under `layers:`.
 - If an image's custom installs are missing from the [data directory](disk-space.md#data-directory), `agentic update` takes them from `.agenticrc.toml` and warns about any it can't find.
-- Base images use floating tags. `agentic update` pulls them at most once every 24h per image; `--pull` forces it and `--pull=false` turns it off. `agentic build` only pulls with `--pull`.
+- Base images use floating tags. `agentic update` pulls them at most once every 24h per image; `--pull` forces it and `--pull=false` turns it off. `agentic build` pulls with `--pull` or `--no-cache`, and always pulls Debian when you add apt packages.
 - `agentic run` checks for a newer tool version at most every 6 hours and, in a terminal, offers to update first. Turn it off with `check_updates = false` under `[run]`.
 
 ### Updating aqua packages
@@ -111,4 +116,7 @@ To pull base images through a registry proxy (Harbor, Nexus, Artifactory, an ECR
 
 ## Install script checksums
 
-Each tool's install script is checked against a pinned SHA256 before it runs. A daily job updates the pins. If a build fails on a stale checksum before that lands, `--skip-install-checksum` skips the check for that build.
+Each tool's install script is checked against a pinned SHA256 before it runs. If a build fails on a stale checksum:
+
+1. Run `agentic upgrade` to get the current pins, and build again.
+2. If it still fails, build with `--skip-install-checksum` to skip the check once.

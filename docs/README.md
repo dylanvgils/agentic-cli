@@ -1,5 +1,7 @@
 # Docs
 
+For LLMs: [llms.txt](https://dylanvgils.github.io/agentic-cli/llms.txt) indexes the user pages, [llms-full.txt](https://dylanvgils.github.io/agentic-cli/llms-full.txt) has them in one file.
+
 ## Get started
 
 - [Overview](overview.md) - what agentic is, its features, and why
