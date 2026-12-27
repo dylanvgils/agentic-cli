@@ -32,6 +32,8 @@ Run `agentic help <command>` for all flags. See [Tools](tools.md) for the tools.
 | `completion <bash\|zsh\|fish\|powershell>`     | Print a [shell completion](shell-setup.md) script                                                                                                               |
 | `aliases`                                      | Print [shell aliases](shell-setup.md) for installed tools                                                                                                       |
 
+When `build`, `update`, `clean`, `namespace prune` or `volume remove` handles several items, one that fails doesn't stop the others. The command then exits with code 1 and names the failed ones.
+
 ## Run arguments
 
 agentic's flags go before the tool name. Everything after it goes to the tool:

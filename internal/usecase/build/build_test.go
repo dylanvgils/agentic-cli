@@ -2,7 +2,9 @@ package build
 
 import (
 	"errors"
+	"maps"
 	"os"
+	"slices"
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
@@ -480,24 +482,51 @@ func TestService_Apply(t *testing.T) {
 		})
 	}
 
-	t.Run("a failed build stops the rest, skips the prune and records no check", func(t *testing.T) {
+	t.Run("a failed target is named in the error, and the others still build", func(t *testing.T) {
 		// Arrange
-		iostreamstest.StubErr(t)
+		logs := iostreamstest.StubErr(t)
 		home := t.TempDir()
 		pruned := false
-		d := &dockertest.Fake{PruneImagesFn: func() (string, error) { pruned = true; return "", nil }}
-		built := stubBuilds(d, errors.New("build failed"))
+		d := &dockertest.Fake{
+			PruneImagesFn: func() (string, error) { pruned = true; return "", nil },
+			BuildToolFn: func(tool tools.Tool, _ string, _ toolimage.BuildOptions) error {
+				if tool.Name == "copilot" {
+					return errors.New("no space")
+				}
+				return nil
+			},
+		}
+		plan := newPlan(toolimage.BuildOptions{}, "claude", "copilot", "opencode")
+		svc := New(d, builtinRegistry(), layers.Builtin(), home)
 
 		// Act
-		err := New(d, builtinRegistry(), layers.Builtin(), home).Apply(newPlan(toolimage.BuildOptions{}, "claude", "copilot", "opencode"))
+		err := svc.Apply(plan)
 
 		// Assert
-		require.ErrorContains(t, err, "build failed")
-		assert.Equal(t, []string{"claude"}, *built)
-		assert.False(t, pruned)
+		require.EqualError(t, err, "build failed for agentic-copilot")
+		wantLogs := "=> agentic-claude\n=> agentic-copilot\nagentic: warning: agentic-copilot: no space\n=> agentic-opencode\n"
+		assert.Equal(t, wantLogs, logs.String())
+		assert.True(t, pruned)
 		state, err := agentichome.LoadState(home)
 		require.NoError(t, err)
-		assert.NotContains(t, state.LastToolVersionCheck, "claude")
+		recorded := slices.Sorted(maps.Keys(state.LastToolVersionCheck))
+		assert.Equal(t, []string{"claude", "opencode"}, recorded)
+	})
+
+	t.Run("a lone failed target returns its own error", func(t *testing.T) {
+		// Arrange
+		iostreamstest.StubErr(t)
+		errBuild := errors.New("no space")
+		d := &dockertest.Fake{}
+		stubBuilds(d, errBuild)
+		plan := newPlan(toolimage.BuildOptions{}, "claude")
+		svc := New(d, builtinRegistry(), layers.Builtin(), t.TempDir())
+
+		// Act
+		err := svc.Apply(plan)
+
+		// Assert
+		assert.Equal(t, errBuild, err)
 	})
 
 	t.Run("a failed prune does not fail the build", func(t *testing.T) {

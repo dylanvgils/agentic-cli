@@ -14,6 +14,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/infra/batch"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/infra/version"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
@@ -113,16 +114,15 @@ func (s *Service) DryRun(plan Plan) error {
 	return nil
 }
 
-// Apply rebuilds each target, then prunes; it returns an error naming the failed ones.
+// Apply rebuilds each target, then prunes; a failed target never stops the others.
 func (s *Service) Apply(plan Plan) error {
 	// Shared, so namespaces reuse layers
 	cacheBust := docker.NewCacheBust()
-	var failed []string
+	b := batch.New("update", len(plan.Targets))
 	for _, t := range plan.Targets {
 		t.Opts.CacheBust = cacheBust
 		if err := s.apply(t); err != nil {
-			logging.Warnf("%s: %v", t.Image, err)
-			failed = append(failed, t.Image)
+			b.Fail(t.Image, err)
 			continue
 		}
 		if err := agentichome.RecordToolBuilt(s.home, t.Tool.Name, t.Defined); err != nil {
@@ -132,11 +132,7 @@ func (s *Service) Apply(plan Plan) error {
 
 	// Best effort: a failed cleanup never fails the update
 	_, _ = s.docker.PruneImages()
-
-	if len(failed) > 0 {
-		return fmt.Errorf("update failed for %s", strings.Join(failed, ", "))
-	}
-	return nil
+	return b.Err()
 }
 
 // checkTool refuses a named tool that isn't allowed or whose project definition can't be built.

@@ -68,7 +68,7 @@ run = [
 - Default versions are built in (see `agentic build --help`). Pin one per build with `--debian`, `--node`, `--java`, `--dotnet`, `--go` or `--docker`. Pin the runtimes per project with `[build.versions]`.
 - `agentic update` keeps what the image was built with (the runtimes you asked for, pinned versions, packages, custom installs) and ignores `[build]`. To pick up config edits, use `agentic build`.
 - To change an image during `agentic update`, pass `--apt` or `--<layer>` to add packages or pins, or a `--*-exact` flag. `--base` replaces the image's runtimes with the config's plus the ones you pass.
-- `agentic update` prints `version: X -> Y` (or `X (up to date)`) first. With `--all`, an image that fails doesn't stop the others.
+- `agentic update` prints `version: X -> Y` (or `X (up to date)`) first.
 - Unpinned runtimes follow agentic's defaults: `agentic update` rebuilds when one changes and lists each change under `layers:`.
 - If an image's custom installs are missing from the [data directory](disk-space.md#data-directory), `agentic update` takes them from `.agenticrc.toml` and warns about any it can't find.
 - Base images use floating tags. `agentic update` pulls them at most once every 24h per image; `--pull` forces it and `--pull=false` turns it off. `agentic build` pulls with `--pull` or `--no-cache`, and always pulls Debian when you add apt packages.

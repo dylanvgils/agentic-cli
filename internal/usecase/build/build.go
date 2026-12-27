@@ -11,6 +11,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/infra/batch"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -109,13 +110,14 @@ func (s *Service) DryRun(plan Plan) error {
 	return nil
 }
 
-// Apply builds each target, then prunes what the builds left behind; a build resets `agentic run`'s update check.
+// Apply builds each target, then prunes; a failed target never stops the others.
 func (s *Service) Apply(plan Plan) error {
 	opts := plan.Opts
 	if err := agentichome.SaveCustomInstalls(s.home, opts.CustomInstalls); err != nil {
 		return fmt.Errorf("saving custom installs: %w", err)
 	}
 
+	b := batch.New("build", len(plan.Targets))
 	for _, t := range plan.Targets {
 		logging.Step(t.Image)
 		for _, line := range opts.Overrides() {
@@ -123,7 +125,8 @@ func (s *Service) Apply(plan Plan) error {
 		}
 
 		if err := s.docker.BuildTool(t.Tool, t.Image, opts); err != nil {
-			return err
+			b.Fail(t.Image, err)
+			continue
 		}
 		if err := agentichome.RecordToolBuilt(s.home, t.Tool.Name, t.Defined); err != nil {
 			logging.Warnf("could not record the build of %s: %v", t.Tool.Name, err)
@@ -132,7 +135,7 @@ func (s *Service) Apply(plan Plan) error {
 
 	// Best effort: a failed cleanup never fails the build
 	_, _ = s.docker.PruneImages()
-	return nil
+	return b.Err()
 }
 
 // resolveNames returns the allowed tools req builds, after checkDefinition on each.
