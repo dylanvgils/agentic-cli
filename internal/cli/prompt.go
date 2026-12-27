@@ -13,6 +13,9 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// removeAction names what --yes does in the error of a remove question without a terminal.
+const removeAction = "remove them"
+
 // ttyPrompter asks on the terminal; without one it refuses with a hint.
 type ttyPrompter struct {
 	terminal bool
@@ -110,14 +113,14 @@ func (p ttyPrompter) ConfirmCachePrune() bool {
 // ConfirmDataRemove asks before removing toolNames' data along with their images.
 func (p ttyPrompter) ConfirmDataRemove(toolNames []string) (bool, error) {
 	question := fmt.Sprintf("remove the data of %s, including logins and sessions?", strings.Join(toolNames, ", "))
-	return p.confirm(question, "kept the images and data", "remove them")
+	return p.confirm(question, "kept the images and data", removeAction)
 }
 
 // ConfirmNamespacePrune asks before removing every image in namespace.
 func (p ttyPrompter) ConfirmNamespacePrune(namespace string) (bool, error) {
 	question := fmt.Sprintf("remove all images in namespace %q?", namespace)
 	kept := fmt.Sprintf("kept the images in namespace %q", namespace)
-	return p.confirm(question, kept, "remove them")
+	return p.confirm(question, kept, removeAction)
 }
 
 // ConfirmSecretReplace asks before replacing secret name.
@@ -128,7 +131,7 @@ func (p ttyPrompter) ConfirmSecretReplace(name string) (bool, error) {
 
 // ConfirmSecretPrune asks before removing every stored secret.
 func (p ttyPrompter) ConfirmSecretPrune() (bool, error) {
-	return p.confirm("remove every stored secret?", "kept the stored secrets", "remove them")
+	return p.confirm("remove every stored secret?", "kept the stored secrets", removeAction)
 }
 
 // ConfirmVolumeRemove asks before removing every volume, listing their labels above the question.
@@ -140,7 +143,7 @@ func (p ttyPrompter) ConfirmVolumeRemove(labels []string) (bool, error) {
 		}
 	}
 
-	return p.confirm("remove all agentic-managed volumes?", "kept the volumes", "remove them")
+	return p.confirm("remove all agentic-managed volumes?", "kept the volumes", removeAction)
 }
 
 // confirm asks question unless --yes: a no logs kept, no terminal is an error naming action.
