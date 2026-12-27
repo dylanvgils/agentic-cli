@@ -250,11 +250,11 @@ func approveSettings(t *testing.T, layer agenticrc.Layer, toolHome string) {
 	require.NoError(t, cfg.ApproveSettings(layer.Path, layer.Approve(nil, agenticrc.PhaseRun), toolHome))
 }
 
-// newResolveRequest returns a Request for claude in a fresh home and cwd.
+// newResolveRequest returns a Request for claude in a fresh home and cwd, without an image name.
 func newResolveRequest(t *testing.T) Request {
 	t.Helper()
 	return Request{
-		Target:  Target{ToolName: "claude", ImageName: "agentic-claude"},
+		Target:  Target{ToolName: "claude"},
 		Tool:    toolConfig("claude"),
 		Project: agenticrc.Project{WorkDir: t.TempDir(), Config: &agenticrc.Config{}},
 		Flags:   Flags{ToolHome: t.TempDir()},

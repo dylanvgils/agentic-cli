@@ -78,6 +78,17 @@ func TestService_Resolve(t *testing.T) {
 			wantErr: "agentic build claude",
 		},
 		{
+			name: "dind on an image without the docker layer stops before any prompt",
+			request: func(t *testing.T) Request {
+				req := newResolveRequest(t)
+				req.Project.Config.Namespace = "example"
+				req.Flags.Dind = precedence.DindInput{DindFlag: true}
+				return req
+			},
+			docker:  &dockertest.Fake{InspectImageFn: built},
+			wantErr: `--dind needs the docker CLI in "example-claude"`,
+		},
+		{
 			name: "a port in use stops before any prompt",
 			request: func(t *testing.T) Request {
 				req := newResolveRequest(t)

@@ -74,6 +74,11 @@ func (s *Service) Resolve(req Request, prompter Prompter) (*Plan, error) {
 	// Only the tool's credentials; approval still covers every entry
 	req.Project.Config = project.WithCredentialsFor(req.Target.ToolName, unapproved.Runtime.CredentialPresets)
 
+	// Preflight reads the image
+	if req.Target.ImageName, err = s.imageName(req, project); err != nil {
+		return nil, err
+	}
+
 	// Before any prompt, so a run the runtime can't do doesn't waste the user's approvals
 	choice, r, err := s.preflight(req)
 	if err != nil {
