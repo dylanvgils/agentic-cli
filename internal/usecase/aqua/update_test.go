@@ -85,9 +85,10 @@ func TestService_Apply(t *testing.T) {
 		}}}}
 
 		// Act
-		err := New(&dockertest.Fake{}, fakeToken("")).Apply(plan)
+		updated, err := New(&dockertest.Fake{}, fakeToken("")).Apply(plan)
 
 		// Assert
+		assert.Equal(t, 1, updated)
 		require.NoError(t, err)
 		assert.Equal(t, "[build]\naqua_packages = [\"example/one@v1.2.0\", \"example/two@2.0.0\"]\n", readFile(t, path))
 	})
@@ -100,9 +101,10 @@ func TestService_Apply(t *testing.T) {
 		}}}}
 
 		// Act
-		err := New(&dockertest.Fake{}, fakeToken("")).Apply(plan)
+		updated, err := New(&dockertest.Fake{}, fakeToken("")).Apply(plan)
 
 		// Assert
+		assert.Zero(t, updated)
 		require.EqualError(t, err, "not writing the update: "+path+`: invalid [build] aqua_packages entry "example/one@v1 2": must be <owner>/<name>@<version>`)
 		assert.Equal(t, original, readFile(t, path))
 	})
@@ -111,7 +113,7 @@ func TestService_Apply(t *testing.T) {
 		// Arrange
 		iostreamstest.StubErr(t)
 		const content = "[build]\naqua_packages = [\"example/one@v1.0.0\"]\n"
-		const updated = "[build]\naqua_packages = [\"example/one@v1.2.0\"]\n"
+		const want = "[build]\naqua_packages = [\"example/one@v1.2.0\"]\n"
 		bumps := []Bump{{Package: "example/one", Current: "v1.0.0", Latest: "v1.2.0"}}
 		first := writeRC(t, t.TempDir(), content)
 		missing := filepath.Join(t.TempDir(), ".agenticrc.toml")
@@ -123,12 +125,13 @@ func TestService_Apply(t *testing.T) {
 		}}
 
 		// Act
-		err := New(&dockertest.Fake{}, fakeToken("")).Apply(plan)
+		updated, err := New(&dockertest.Fake{}, fakeToken("")).Apply(plan)
 
 		// Assert
+		assert.Equal(t, 2, updated)
 		require.EqualError(t, err, "update failed for "+missing)
-		assert.Equal(t, updated, readFile(t, first))
-		assert.Equal(t, updated, readFile(t, last))
+		assert.Equal(t, want, readFile(t, first))
+		assert.Equal(t, want, readFile(t, last))
 	})
 
 	t.Run("a file without changes isn't read or written", func(t *testing.T) {
@@ -139,9 +142,10 @@ func TestService_Apply(t *testing.T) {
 		}}}}
 
 		// Act
-		err := New(&dockertest.Fake{}, fakeToken("")).Apply(plan)
+		updated, err := New(&dockertest.Fake{}, fakeToken("")).Apply(plan)
 
 		// Assert
+		assert.Zero(t, updated)
 		require.NoError(t, err)
 		assert.NoFileExists(t, missing)
 	})

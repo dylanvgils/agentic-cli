@@ -63,8 +63,8 @@ func (s *Service) Resolve(project agenticrc.Project, filter []string, registry s
 	return Plan{Files: files, Warnings: warnings}, nil
 }
 
-// Apply writes plan's changed versions back into their files; a failed file never stops the others.
-func (s *Service) Apply(plan Plan) error {
+// Apply writes plan's updates and returns how many files it updated, also when others fail.
+func (s *Service) Apply(plan Plan) (updated int, err error) {
 	var changed []FileBumps
 	for _, file := range plan.Files {
 		if file.Changed() {
@@ -76,9 +76,11 @@ func (s *Service) Apply(plan Plan) error {
 	for _, file := range changed {
 		if err := applyFile(file); err != nil {
 			failures.Fail(file.Path, err)
+			continue
 		}
+		updated++
 	}
-	return failures.Err()
+	return updated, failures.Err()
 }
 
 // latestVersions returns each package's latest version and aqua's warnings, running aqua once.
