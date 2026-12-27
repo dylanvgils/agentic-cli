@@ -10,6 +10,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
+	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 )
 
 // Bump is one aqua_packages entry: its package, the pinned version and the latest one.
@@ -36,14 +37,14 @@ func (b Bump) Changed() bool {
 	return b.Current != b.Latest
 }
 
+// Changed reports whether any entry in f moves to another version.
+func (f FileBumps) Changed() bool {
+	return slices.ContainsFunc(f.Bumps, Bump.Changed)
+}
+
 // Changed reports whether any entry in p moves to another version.
 func (p Plan) Changed() bool {
-	for _, file := range p.Files {
-		if slices.ContainsFunc(file.Bumps, Bump.Changed) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(p.Files, FileBumps.Changed)
 }
 
 // Resolve finds the latest version of each aqua package in project, only those in filter when set.
@@ -62,14 +63,22 @@ func (s *Service) Resolve(project agenticrc.Project, filter []string, registry s
 	return Plan{Files: files, Warnings: warnings}, nil
 }
 
-// Apply writes plan's changed versions back into their files.
+// Apply writes plan's changed versions back into their files; a failed file never stops the others.
 func (s *Service) Apply(plan Plan) error {
+	var changed []FileBumps
 	for _, file := range plan.Files {
-		if err := applyFile(file); err != nil {
-			return err
+		if file.Changed() {
+			changed = append(changed, file)
 		}
 	}
-	return nil
+
+	failures := logging.NewFailures("update", len(changed))
+	for _, file := range changed {
+		if err := applyFile(file); err != nil {
+			failures.Fail(file.Path, err)
+		}
+	}
+	return failures.Err()
 }
 
 // latestVersions returns each package's latest version and aqua's warnings, running aqua once.
@@ -189,10 +198,6 @@ func setLatest(files []FileBumps, latest map[string]string) {
 
 // applyFile rewrites file's changed entries, checks it still loads, and writes it.
 func applyFile(file FileBumps) error {
-	if !slices.ContainsFunc(file.Bumps, Bump.Changed) {
-		return nil
-	}
-
 	data, err := os.ReadFile(file.Path)
 	if err != nil {
 		return err

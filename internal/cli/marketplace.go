@@ -96,6 +96,7 @@ func runMarketplacePrune(_ *cobra.Command, _ []string) error {
 	if len(report) > 0 {
 		logging.Infof("pruning %d marketplace(s)", len(report))
 	}
+	failures := logging.NewFailures("removal", len(report))
 	for _, a := range report {
 		switch a.Kind {
 		case marketplace.PruneNoRecord:
@@ -106,10 +107,13 @@ func runMarketplacePrune(_ *cobra.Command, _ []string) error {
 			logging.Stepf("%s (no project references it; clone dir kept for other name(s))", a.Name)
 		case marketplace.PruneKept:
 			logging.Stepf("%s (used by %s, kept)", a.Name, strings.Join(a.Projects, ", "))
+		case marketplace.PruneFailed:
+			failures.Fail(a.Name, a.Err)
 		}
 	}
 
-	return marketplace.SaveRegistry(baseDir, updated)
+	saveErr := marketplace.SaveRegistry(baseDir, updated)
+	return errors.Join(failures.Err(), saveErr)
 }
 
 // marketplaceRows returns one tab-separated row per registry entry of each clone dir, or an untracked row for a dir with none.

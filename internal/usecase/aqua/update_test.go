@@ -7,6 +7,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
+	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/stretchr/testify/assert"
@@ -104,6 +105,30 @@ func TestService_Apply(t *testing.T) {
 		// Assert
 		require.EqualError(t, err, "not writing the update: "+path+`: invalid [build] aqua_packages entry "example/one@v1 2": must be <owner>/<name>@<version>`)
 		assert.Equal(t, original, readFile(t, path))
+	})
+
+	t.Run("a failed file doesn't stop the others", func(t *testing.T) {
+		// Arrange
+		iostreamstest.StubErr(t)
+		const content = "[build]\naqua_packages = [\"example/one@v1.0.0\"]\n"
+		const updated = "[build]\naqua_packages = [\"example/one@v1.2.0\"]\n"
+		bumps := []Bump{{Package: "example/one", Current: "v1.0.0", Latest: "v1.2.0"}}
+		first := writeRC(t, t.TempDir(), content)
+		missing := filepath.Join(t.TempDir(), ".agenticrc.toml")
+		last := writeRC(t, t.TempDir(), content)
+		plan := Plan{Files: []FileBumps{
+			{Path: first, Bumps: bumps},
+			{Path: missing, Bumps: bumps},
+			{Path: last, Bumps: bumps},
+		}}
+
+		// Act
+		err := New(&dockertest.Fake{}, fakeToken("")).Apply(plan)
+
+		// Assert
+		require.EqualError(t, err, "update failed for "+missing)
+		assert.Equal(t, updated, readFile(t, first))
+		assert.Equal(t, updated, readFile(t, last))
 	})
 
 	t.Run("a file without changes isn't read or written", func(t *testing.T) {

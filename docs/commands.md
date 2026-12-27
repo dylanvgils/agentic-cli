@@ -32,7 +32,7 @@ Run `agentic help <command>` for all flags. See [Tools](tools.md) for the tools.
 | `completion <bash\|zsh\|fish\|powershell>`     | Print a [shell completion](shell-setup.md) script                                                                                                               |
 | `aliases`                                      | Print [shell aliases](shell-setup.md) for installed tools                                                                                                       |
 
-When `build`, `update`, `clean`, `namespace prune` or `volume remove` handles several items, one that fails doesn't stop the others. The command then exits with code 1 and names the failed ones.
+When `build`, `update`, `clean`, `namespace prune`, `volume remove`, `marketplace prune` or `aqua update` handles several items, one that fails doesn't stop the others. The command then exits with code 1 and names the failed ones.
 
 Commands that ask before removing or overwriting something take `--yes` to skip the question. Without a terminal, such as in a script, they fail unless you pass it. Only `prune` goes on, and keeps the build cache.
 

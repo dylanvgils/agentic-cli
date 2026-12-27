@@ -1,8 +1,10 @@
 package marketplace
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -162,5 +164,37 @@ func TestPrune(t *testing.T) {
 		assert.Contains(t, report, PruneResult{Kind: PruneRemoved, DirName: dirName, Name: "foo"})
 		assert.Contains(t, report, PruneResult{Kind: PruneRemoved, DirName: dirName, Name: "bar"})
 		assert.NotContains(t, updated.Marketplaces, dirName)
+	})
+
+	t.Run("a clone it can't remove keeps its entry and doesn't stop the others", func(t *testing.T) {
+		// Arrange
+		if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+			t.Skip("needs unix permissions that bind the current user")
+		}
+		baseDir := t.TempDir()
+		for _, dir := range []string{"a", "b", "c"} {
+			require.NoError(t, os.MkdirAll(filepath.Join(baseDir, dir, "sub"), 0o755))
+		}
+		locked := filepath.Join(baseDir, "b")
+		require.NoError(t, os.Chmod(locked, 0o500))
+		t.Cleanup(func() { _ = os.Chmod(locked, 0o700) })
+		reg := &Registry{Marketplaces: map[string][]RegistryEntry{
+			"a": {{Name: "one"}},
+			"b": {{Name: "two"}},
+			"c": {{Name: "three"}},
+		}}
+
+		// Act
+		updated, report, err := Prune(baseDir, reg)
+
+		// Assert
+		require.NoError(t, err)
+		assert.NoDirExists(t, filepath.Join(baseDir, "a"))
+		assert.DirExists(t, locked)
+		assert.NoDirExists(t, filepath.Join(baseDir, "c"))
+		assert.Equal(t, map[string][]RegistryEntry{"b": {{Name: "two"}}}, updated.Marketplaces)
+		require.Len(t, report, 3)
+		assert.Equal(t, PruneFailed, report[1].Kind)
+		assert.ErrorIs(t, report[1].Err, fs.ErrPermission)
 	})
 }
