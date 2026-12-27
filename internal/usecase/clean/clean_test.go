@@ -424,7 +424,8 @@ func TestService_Apply(t *testing.T) {
 		// Arrange
 		logs := iostreamstest.StubErr(t)
 		home := t.TempDir()
-		writeDataFile(t, home, "claude")
+		writeDataFile(t, home, "copilot")
+		writeDataFile(t, home, "pi")
 		var cleaned []string
 		networkRemoved := false
 		d := &dockertest.Fake{
@@ -442,12 +443,27 @@ func TestService_Apply(t *testing.T) {
 		}
 		failing := Plan{
 			Targets: []Target{
-				{Label: "agentic/claude", Image: "agentic-claude"},
-				{Label: "agentic/copilot", Image: "agentic-copilot"},
-				{Label: "agentic/pi", Image: "agentic-pi"},
+				{
+					Label: "agentic/claude",
+					Tool:  "claude",
+					Image: "agentic-claude",
+				},
+				{
+					Label: "agentic/copilot",
+					Tool:  "copilot",
+					Image: "agentic-copilot",
+				},
+				{
+					Label: "agentic/pi",
+					Tool:  "pi",
+					Image: "agentic-pi",
+				},
 			},
 			SharedResources: true,
-			Data:            []string{"claude"},
+			Data: []string{
+				"copilot",
+				"pi",
+			},
 		}
 		runs := fakeRuns{images: map[string]bool{"agentic-claude": true}}
 		svc := New(home, d, builtinRegistry(), runs)
@@ -466,21 +482,34 @@ func TestService_Apply(t *testing.T) {
 			sidecars.AquaImage,
 		}, cleaned)
 		assert.True(t, networkRemoved)
-		assert.NoDirExists(t, filepath.Join(home, tools.ToolsDirName, "claude"))
+		assert.Contains(t, logs.String(), "=> copilot (image not removed, kept)\n=> pi\n")
+		assert.DirExists(t, filepath.Join(home, tools.ToolsDirName, "copilot"))
+		assert.NoDirExists(t, filepath.Join(home, tools.ToolsDirName, "pi"))
 	})
 
-	t.Run("a lone failed target returns its own error", func(t *testing.T) {
+	t.Run("a lone failed target returns its own error and keeps its data", func(t *testing.T) {
 		// Arrange
 		iostreamstest.StubErr(t)
+		home := t.TempDir()
+		writeDataFile(t, home, "claude")
 		d := &dockertest.Fake{CleanImageFn: func(string) error { return errFake }}
-		lone := Plan{Targets: plan.Targets[:1]}
-		svc := New(t.TempDir(), d, builtinRegistry(), fakeRuns{})
+		target := Target{
+			Label: "agentic-claude",
+			Tool:  "claude",
+			Image: "agentic-claude",
+		}
+		lone := Plan{
+			Targets: []Target{target},
+			Data:    []string{"claude"},
+		}
+		svc := New(home, d, builtinRegistry(), fakeRuns{})
 
 		// Act
 		err := svc.Apply(lone)
 
 		// Assert
 		assert.Equal(t, errFake, err)
+		assert.DirExists(t, filepath.Join(home, tools.ToolsDirName, "claude"))
 	})
 }
 
@@ -596,6 +625,14 @@ func Test_Plan_size(t *testing.T) {
 	}{
 		{name: "one image", plan: Plan{Targets: []Target{{Image: "agentic-claude"}}}, want: 1},
 		{name: "one data dir", plan: Plan{Data: []string{"claude"}}, want: 1},
+		{
+			name: "an image and its tool's data",
+			plan: Plan{
+				Targets: []Target{{Tool: "claude"}},
+				Data:    []string{"claude"},
+			},
+			want: 1,
+		},
 		{name: "the shared resources", plan: Plan{SharedResources: true}, want: 5},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

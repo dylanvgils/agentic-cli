@@ -59,8 +59,8 @@ func (s *Service) hasData(tool string) (bool, error) {
 	return slices.Contains(names, tool), err
 }
 
-// removeData removes each tool's data dir, keeping those of tools with an active run.
-func (s *Service) removeData(failures *logging.Failures, toolNames []string) {
+// removeData removes the tools' data dirs, except of tools with an active run or in failedTools.
+func (s *Service) removeData(failures *logging.Failures, toolNames []string, failedTools map[string]bool) {
 	logging.Info("removing tool data")
 
 	running, err := s.runs.RunningTools()
@@ -69,6 +69,10 @@ func (s *Service) removeData(failures *logging.Failures, toolNames []string) {
 		return
 	}
 	for _, tool := range toolNames {
+		if failedTools[tool] {
+			logging.Stepf("%s (image not removed, kept)", tool)
+			continue
+		}
 		if stepKept(tool, running[tool]) {
 			continue
 		}

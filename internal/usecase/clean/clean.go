@@ -46,9 +46,15 @@ type Plan struct {
 	Data            []string
 }
 
-// size is how many things p removes.
+// size is how many things p removes; an image and its tool's data count as one.
 func (p Plan) size() int {
-	size := len(p.Targets) + len(p.Data)
+	size := len(p.Targets)
+	for _, tool := range p.Data {
+		isTool := func(t Target) bool { return t.Tool == tool }
+		if !slices.ContainsFunc(p.Targets, isTool) {
+			size++
+		}
+	}
 	if p.SharedResources {
 		size += len(sharedResources())
 	}
@@ -95,11 +101,12 @@ func (s *Service) Resolve(scope Scope) (Plan, error) {
 	return plan, err
 }
 
-// Apply removes all of plan, except what active runs use; a failure never stops the rest.
+// Apply removes plan, except what active runs use; it only stops if those are unknown.
 func (s *Service) Apply(plan Plan) error {
 	size := plan.size()
 	failures := logging.NewFailures(removalAction, size)
-	if err := s.removeTargets(failures, plan.Targets); err != nil {
+	failedTools, err := s.removeTargets(failures, plan.Targets)
+	if err != nil {
 		return err
 	}
 
@@ -109,7 +116,7 @@ func (s *Service) Apply(plan Plan) error {
 	}
 	if len(plan.Data) > 0 {
 		logging.Separate()
-		s.removeData(failures, plan.Data)
+		s.removeData(failures, plan.Data, failedTools)
 	}
 	return failures.Err()
 }
@@ -152,32 +159,34 @@ func (s *Service) Prune(logs bool, confirmCache func() bool) error {
 	return stepReclaimed("build cache", s.docker.PruneBuildCache)
 }
 
-// removeTargets removes the targets' images and unused stored entries; an error means it removed nothing.
-func (s *Service) removeTargets(failures *logging.Failures, targets []Target) error {
+// removeTargets removes the targets' images and unused stored entries, and returns the tools it failed for.
+func (s *Service) removeTargets(failures *logging.Failures, targets []Target) (map[string]bool, error) {
 	if len(targets) == 0 {
-		return nil
+		return nil, nil
 	}
 
 	s.sweepInterrupted()
 	inUse, err := s.runs.RunningImages()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	before, beforeErr := s.storedRefs()
 
+	failedTools := make(map[string]bool)
 	for _, t := range targets {
 		if stepKept(t.Label, inUse[t.Image]) {
 			continue
 		}
 		if err := s.removeTarget(t); err != nil {
 			failures.Fail(t.Label, err)
+			failedTools[t.Tool] = true
 		}
 	}
 
 	if beforeErr == nil {
 		s.pruneStore(before, targets)
 	}
-	return nil
+	return failedTools, nil
 }
 
 // removeTarget removes t's dockerd image, then the tool image it's built from.
