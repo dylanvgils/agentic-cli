@@ -34,19 +34,19 @@ aqua_update() {
 
 # shim_docker builds stub images, fakes aqua and tool runs, and hides build progress and random list order.
 shim_docker() {
-  local call="$*" context="${*: -1}"
-  if [[ "$1" == build ]]; then
+  local subcommand=$1 call="$*" context="${*: -1}"
+  if [[ "$subcommand" == build ]]; then
     # Only tool image builds pass the host user; the aqua image downloads from GitHub
     if [[ "$call" == *HOST_UID* || "$call" == *agentic-aqua* ]]; then
       echo "FROM busybox" >"$context/Dockerfile"
     fi
     real docker build --quiet "${@:2}"
-  elif [[ "$1" == run && "$call" == *" agentic-aqua "* ]]; then
+  elif [[ "$subcommand" == run && "$call" == *" agentic-aqua "* ]]; then
     aqua_update
-  elif [[ "$1" == run && "$call" == *" --tty "* ]]; then
+  elif [[ "$subcommand" == run && "$call" == *" --tty "* ]]; then
     # The stub image has no tool, only a shell that waits for input
     echo "tool ran"
-  elif [[ "$1" == images && "$call" == *Repository* ]]; then
+  elif [[ "$subcommand" == images && "$call" == *Repository* ]]; then
     real docker "$@" | sort
   else
     real docker "$@"
