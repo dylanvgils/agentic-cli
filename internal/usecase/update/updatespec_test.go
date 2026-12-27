@@ -513,6 +513,22 @@ func TestService_Apply(t *testing.T) {
 		require.NoError(t, err)
 		assert.Empty(t, stored)
 	})
+
+	t.Run("a lone failed target returns its own error", func(t *testing.T) {
+		// Arrange
+		iostreamstest.StubErr(t)
+		errBuild := errors.New("no space")
+		d := &dockertest.Fake{}
+		stubBuilds(d, errBuild)
+		lone := Plan{Targets: plan.Targets[:1]}
+		svc := New(d, &fakeUpstream{}, builtinRegistry(), layers.Builtin(), t.TempDir())
+
+		// Act
+		err := svc.Apply(lone)
+
+		// Assert
+		assert.Equal(t, errBuild, err)
+	})
 }
 
 func Test_Service_apply(t *testing.T) {

@@ -17,4 +17,5 @@ Template: `internal/usecase/build`.
 - Add `DryRun` only if there is a command or Dockerfile to print.
 - Use another usecase through an interface in `deps.go`, taken in `New`; the cli builds the real one.
 - Only `usecase/clean` removes images.
+- An action on several targets carries on after a failure and returns an error naming the failed ones: use `logging.Failures`. A single target returns its own error.
 - Get user approval through an interface or func the cli implements; never read stdin.

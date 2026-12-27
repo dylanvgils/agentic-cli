@@ -59,24 +59,43 @@ func (s *Service) hasData(tool string) (bool, error) {
 	return slices.Contains(names, tool), err
 }
 
-// removeData removes each tool's data dir, keeping those of tools with an active run.
-func (s *Service) removeData(toolNames []string) error {
+// removeData removes the tools' data dirs, except of tools with an active run or in failedTools.
+func (s *Service) removeData(failures *logging.Failures, toolNames []string, failedTools map[string]bool) {
 	logging.Info("removing tool data")
+
+	removable := skipFailed(toolNames, failedTools)
+	// Else a failed check would replace a lone tool's image error
+	if len(removable) == 0 {
+		return
+	}
 
 	running, err := s.runs.RunningTools()
 	if err != nil {
-		return fmt.Errorf("kept all tool data: %w", err)
+		failures.Fail("tool data", fmt.Errorf("kept all tool data: %w", err))
+		return
 	}
-	for _, tool := range toolNames {
+	for _, tool := range removable {
 		if stepKept(tool, running[tool]) {
 			continue
 		}
 		dir := filepath.Join(s.toolsDir(), tool)
 		if err := os.RemoveAll(dir); err != nil {
-			return err
+			failures.Fail(tool+" data", err)
 		}
 	}
-	return nil
+}
+
+// skipFailed returns toolNames without those in failedTools, which it reports as kept.
+func skipFailed(toolNames []string, failedTools map[string]bool) []string {
+	var removable []string
+	for _, tool := range toolNames {
+		if failedTools[tool] {
+			logging.Stepf("%s (image not removed, kept)", tool)
+			continue
+		}
+		removable = append(removable, tool)
+	}
+	return removable
 }
 
 // toolsDir is the dir holding each tool's data dir.

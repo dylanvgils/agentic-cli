@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
@@ -418,22 +420,96 @@ func TestService_Apply(t *testing.T) {
 		assert.Contains(t, errLog.String(), "could not remove every interrupted run: docker error")
 	})
 
-	t.Run("stops on first error", func(t *testing.T) {
+	t.Run("a failed target is named in the error, and everything else is still removed", func(t *testing.T) {
 		// Arrange
+		logs := iostreamstest.StubErr(t)
+		home := t.TempDir()
+		writeDataFile(t, home, "copilot")
+		writeDataFile(t, home, "pi")
 		var cleaned []string
+		networkRemoved := false
 		d := &dockertest.Fake{
 			CleanImageFn: func(image string) error {
+				if image == "agentic-copilot-dockerd" {
+					return errFake
+				}
 				cleaned = append(cleaned, image)
-				return fmt.Errorf("fail on %s", image)
+				return nil
+			},
+			RemoveNetworkFn: func() error {
+				networkRemoved = true
+				return nil
 			},
 		}
+		failing := Plan{
+			Targets: []Target{
+				{
+					Label: "agentic/claude",
+					Tool:  "claude",
+					Image: "agentic-claude",
+				},
+				{
+					Label: "agentic/copilot",
+					Tool:  "copilot",
+					Image: "agentic-copilot",
+				},
+				{
+					Label: "agentic/pi",
+					Tool:  "pi",
+					Image: "agentic-pi",
+				},
+			},
+			SharedResources: true,
+			Data: []string{
+				"copilot",
+				"pi",
+			},
+		}
+		runs := fakeRuns{images: map[string]bool{"agentic-claude": true}}
+		svc := New(home, d, builtinRegistry(), runs)
 
 		// Act
-		err := New(t.TempDir(), d, builtinRegistry(), fakeRuns{}).Apply(plan)
+		err := svc.Apply(failing)
+
+		// Assert - the kept agentic/claude is no failure
+		require.EqualError(t, err, "removal failed for agentic/copilot")
+		assert.Contains(t, logs.String(), "agentic: warning: agentic/copilot: docker error\n")
+		assert.Equal(t, []string{
+			"agentic-pi-dockerd",
+			"agentic-pi",
+			sidecars.ProxyImage,
+			sidecars.DindImage,
+			sidecars.AquaImage,
+		}, cleaned)
+		assert.True(t, networkRemoved)
+		assert.Contains(t, logs.String(), "=> copilot (image not removed, kept)\n=> pi\n")
+		assert.DirExists(t, filepath.Join(home, tools.ToolsDirName, "copilot"))
+		assert.NoDirExists(t, filepath.Join(home, tools.ToolsDirName, "pi"))
+	})
+
+	t.Run("a lone failed target returns its own error and keeps its data", func(t *testing.T) {
+		// Arrange
+		iostreamstest.StubErr(t)
+		home := t.TempDir()
+		writeDataFile(t, home, "claude")
+		d := &dockertest.Fake{CleanImageFn: func(string) error { return errFake }}
+		target := Target{
+			Label: "agentic-claude",
+			Tool:  "claude",
+			Image: "agentic-claude",
+		}
+		lone := Plan{
+			Targets: []Target{target},
+			Data:    []string{"claude"},
+		}
+		svc := New(home, d, builtinRegistry(), fakeRuns{})
+
+		// Act
+		err := svc.Apply(lone)
 
 		// Assert
-		require.Error(t, err)
-		assert.Len(t, cleaned, 1)
+		assert.Equal(t, errFake, err)
+		assert.DirExists(t, filepath.Join(home, tools.ToolsDirName, "claude"))
 	})
 }
 
@@ -466,12 +542,14 @@ func Test_Service_removeSharedResources(t *testing.T) {
 			},
 		}
 		runs := fakeRuns{onImages: func() { swept = append(swept, "in use") }}
+		failures := logging.NewFailures(removalAction, 5)
+		svc := New("/agentic-home", d, builtinRegistry(), runs)
 
 		// Act
-		err := New("/agentic-home", d, builtinRegistry(), runs).removeSharedResources()
+		svc.removeSharedResources(failures)
 
 		// Assert
-		require.NoError(t, err)
+		require.NoError(t, failures.Err())
 		out := logBuf.String()
 		assert.True(t, basesCleaned)
 		assert.Contains(t, cleaned, sidecars.ProxyImage)
@@ -486,26 +564,83 @@ func Test_Service_removeSharedResources(t *testing.T) {
 	})
 
 	for _, tc := range []struct {
-		name string
-		d    *dockertest.Fake
+		failed string
+		d      *dockertest.Fake
+		runs   ActiveRuns
 	}{
-		{name: "base images", d: &dockertest.Fake{CleanBaseImagesFn: func() error { return errFake }}},
-		{name: "sidecar image", d: &dockertest.Fake{CleanImageFn: func(string) error { return errFake }}},
 		{
-			name: "run sweep",
+			failed: "base",
+			d:      &dockertest.Fake{CleanBaseImagesFn: func() error { return errFake }},
+			runs:   fakeRuns{},
+		},
+		{
+			failed: "interrupted runs",
 			d: &dockertest.Fake{SweepRunsFn: func(string) (docker.SweptRuns, error) {
 				return docker.SweptRuns{}, errFake
 			}},
+			runs: fakeRuns{},
 		},
-		{name: "network removal", d: &dockertest.Fake{RemoveNetworkFn: func() error { return errFake }}},
+		{
+			failed: "sidecar images",
+			d:      &dockertest.Fake{},
+			runs:   failingRuns{err: errFake},
+		},
+		{
+			failed: sidecars.DindImage,
+			d: &dockertest.Fake{CleanImageFn: func(image string) error {
+				if image == sidecars.DindImage {
+					return errFake
+				}
+				return nil
+			}},
+			runs: fakeRuns{},
+		},
 	} {
-		t.Run(tc.name+" error propagates", func(t *testing.T) {
+		t.Run("goes on after a failure of "+tc.failed, func(t *testing.T) {
+			// Arrange
+			iostreamstest.StubErr(t)
+			networkRemoved := false
+			tc.d.RemoveNetworkFn = func() error {
+				networkRemoved = true
+				return nil
+			}
+			failures := logging.NewFailures(removalAction, 5)
+			svc := New("/agentic-home", tc.d, builtinRegistry(), tc.runs)
+
 			// Act
-			var err error
-			iostreamstest.CaptureErr(t, func() { err = New("/agentic-home", tc.d, builtinRegistry(), fakeRuns{}).removeSharedResources() })
+			svc.removeSharedResources(failures)
 
 			// Assert
-			assert.ErrorIs(t, err, errFake)
+			require.EqualError(t, failures.Err(), "removal failed for "+tc.failed)
+			assert.True(t, networkRemoved)
+		})
+	}
+}
+
+func Test_Plan_size(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		plan Plan
+		want int
+	}{
+		{name: "one image", plan: Plan{Targets: []Target{{Image: "agentic-claude"}}}, want: 1},
+		{name: "one data dir", plan: Plan{Data: []string{"claude"}}, want: 1},
+		{
+			name: "an image and its tool's data",
+			plan: Plan{
+				Targets: []Target{{Tool: "claude"}},
+				Data:    []string{"claude"},
+			},
+			want: 1,
+		},
+		{name: "the shared resources", plan: Plan{SharedResources: true}, want: 5},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			size := tc.plan.size()
+
+			// Assert
+			assert.Equal(t, tc.want, size)
 		})
 	}
 }
@@ -689,26 +824,27 @@ func Test_cleanSidecarImages(t *testing.T) {
 		runs := fakeRuns{images: map[string]bool{sidecars.ProxyImage: true}}
 		svc := New("/agentic-home", d, builtinRegistry(), runs)
 
+		iostreamstest.StubErr(t)
+		failures := logging.NewFailures(removalAction, 2)
+
 		// Act
-		var err error
-		iostreamstest.CaptureErr(t, func() {
-			err = svc.cleanSidecarImages(sidecars.ProxyImage, sidecars.DindImage)
-		})
+		svc.cleanSidecarImages(failures, sidecars.ProxyImage, sidecars.DindImage)
 
 		// Assert
-		require.NoError(t, err)
+		require.NoError(t, failures.Err())
 		assert.Equal(t, []string{sidecars.DindImage}, cleaned)
 	})
 
 	t.Run("active runs list error propagates", func(t *testing.T) {
 		// Arrange
 		svc := New("/agentic-home", &dockertest.Fake{}, builtinRegistry(), failingRuns{err: errFake})
+		failures := logging.NewFailures(removalAction, 1)
 
 		// Act
-		err := svc.cleanSidecarImages(sidecars.ProxyImage)
+		svc.cleanSidecarImages(failures, sidecars.ProxyImage)
 
 		// Assert
-		assert.ErrorIs(t, err, errFake)
+		assert.ErrorIs(t, failures.Err(), errFake)
 	})
 }
 

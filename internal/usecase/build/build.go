@@ -109,13 +109,14 @@ func (s *Service) DryRun(plan Plan) error {
 	return nil
 }
 
-// Apply builds each target, then prunes what the builds left behind; a build resets `agentic run`'s update check.
+// Apply builds each target, then prunes; a failed target never stops the others.
 func (s *Service) Apply(plan Plan) error {
 	opts := plan.Opts
 	if err := agentichome.SaveCustomInstalls(s.home, opts.CustomInstalls); err != nil {
 		return fmt.Errorf("saving custom installs: %w", err)
 	}
 
+	failures := logging.NewFailures("build", len(plan.Targets))
 	for _, t := range plan.Targets {
 		logging.Step(t.Image)
 		for _, line := range opts.Overrides() {
@@ -123,7 +124,8 @@ func (s *Service) Apply(plan Plan) error {
 		}
 
 		if err := s.docker.BuildTool(t.Tool, t.Image, opts); err != nil {
-			return err
+			failures.Fail(t.Image, err)
+			continue
 		}
 		if err := agentichome.RecordToolBuilt(s.home, t.Tool.Name, t.Defined); err != nil {
 			logging.Warnf("could not record the build of %s: %v", t.Tool.Name, err)
@@ -132,7 +134,7 @@ func (s *Service) Apply(plan Plan) error {
 
 	// Best effort: a failed cleanup never fails the build
 	_, _ = s.docker.PruneImages()
-	return nil
+	return failures.Err()
 }
 
 // resolveNames returns the allowed tools req builds, after checkDefinition on each.

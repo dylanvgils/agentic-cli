@@ -84,19 +84,27 @@ func Test_Service_RemoveAll(t *testing.T) {
 		assert.Equal(t, "=> deleted: maven\n=> deleted: gradle (microsandbox)\n", logs.String())
 	})
 
-	t.Run("stops at the first error", func(t *testing.T) {
+	t.Run("a failed volume is named in the error, and the others are still removed", func(t *testing.T) {
 		// Arrange
-		iostreamstest.StubErr(t)
-		calls := 0
-		d := &dockertest.Fake{RemoveVolumeFn: func(string) error { calls++; return errors.New("in use") }}
-		vols := []Volume{{Name: "maven", Runtime: sandbox.RuntimeDocker}, {Name: "npm", Runtime: sandbox.RuntimeDocker}}
+		logs := iostreamstest.StubErr(t)
+		d := &dockertest.Fake{RemoveVolumeFn: func(name string) error {
+			if name == "maven" {
+				return errors.New("in use")
+			}
+			return nil
+		}}
+		vols := []Volume{
+			{Name: "gradle", Runtime: sandbox.RuntimeDocker},
+			{Name: "maven", Runtime: sandbox.RuntimeDocker},
+			{Name: "npm", Runtime: sandbox.RuntimeDocker},
+		}
 
 		// Act
 		err := New(d, msbRuntime(&fakeStore{})).RemoveAll(vols)
 
 		// Assert
-		require.ErrorContains(t, err, "in use")
-		assert.Equal(t, 1, calls)
+		require.EqualError(t, err, "removal failed for maven")
+		assert.Equal(t, "=> deleted: gradle\nagentic: warning: maven: in use\n=> deleted: npm\n", logs.String())
 	})
 }
 
@@ -127,6 +135,28 @@ func Test_Service_RemoveNamed(t *testing.T) {
 
 		// Assert
 		assert.EqualError(t, err, "'maven' is not an agentic-managed volume")
+	})
+
+	t.Run("a runtime that fails doesn't stop the others", func(t *testing.T) {
+		// Arrange
+		iostreamstest.StubErr(t)
+		var removed []string
+		d := &dockertest.Fake{
+			ListVolumeNamesFn: namesFunc("maven"),
+			RemoveVolumeFn:    func(string) error { return errors.New("in use") },
+		}
+		m := msbRuntime(&fakeStore{
+			listVolumeNames: namesFunc("maven"),
+			removeVolume:    func(n string) error { removed = append(removed, n); return nil },
+		})
+		svc := New(d, m)
+
+		// Act
+		err := svc.RemoveNamed("maven")
+
+		// Assert
+		require.EqualError(t, err, "removal failed for maven")
+		assert.Equal(t, []string{"maven"}, removed)
 	})
 
 	t.Run("returns a remove error", func(t *testing.T) {

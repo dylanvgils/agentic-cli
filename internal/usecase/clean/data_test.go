@@ -8,6 +8,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
+	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -169,6 +170,23 @@ func TestService_Apply_data(t *testing.T) {
 		require.EqualError(t, err, "kept all tool data: msb error")
 		assert.DirExists(t, filepath.Join(home, tools.ToolsDirName, "claude"))
 	})
+}
+
+func Test_Service_removeData(t *testing.T) {
+	// Arrange - unknown active runs only matter with data left to remove
+	runs := failingRuns{err: errors.New("daemon is down")}
+	svc := New(t.TempDir(), &dockertest.Fake{}, builtinRegistry(), runs)
+	failures := logging.NewFailures(removalAction, 1)
+	failedTools := map[string]bool{"claude": true}
+
+	// Act
+	out := iostreamstest.CaptureErr(t, func() {
+		svc.removeData(failures, []string{"claude"}, failedTools)
+	})
+
+	// Assert
+	require.NoError(t, failures.Err())
+	assert.Equal(t, "agentic: removing tool data\n=> claude (image not removed, kept)\n", out)
 }
 
 // writeDataFile writes a file in tool's data dir under home.

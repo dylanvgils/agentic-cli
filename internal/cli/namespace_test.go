@@ -103,6 +103,46 @@ func Test_runNamespacesPrune(t *testing.T) {
 		assert.Contains(t, logBuf.String(), "agentic: removing 1 image(s): agentic/claude\n=> agentic/claude\n")
 	})
 
+	t.Run("goes on after an image that can't be removed", func(t *testing.T) {
+		// Arrange
+		var cleaned []string
+		stubDocker(t, &dockertest.Fake{
+			ListAllImagesFn: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+				var images []*docker.ImageInfo
+				for _, tool := range []string{"claude", "copilot", "pi"} {
+					images = append(images, &docker.ImageInfo{
+						Image:     "agentic-" + tool,
+						Namespace: "agentic",
+						Tool:      tool,
+					})
+				}
+				return images, nil
+			},
+			CleanImageFn: func(image string) error {
+				if image == "agentic-copilot" {
+					return fmt.Errorf("remove failed")
+				}
+				cleaned = append(cleaned, image)
+				return nil
+			},
+		})
+		iostreamstest.StubIn(t, "y\n")
+		iostreamstest.StubErr(t)
+
+		// Act
+		err := runNamespacePrune(namespacePruneCmd, nil)
+
+		// Assert
+		require.EqualError(t, err, "removal failed for agentic/copilot")
+		assert.Equal(t, []string{
+			"agentic-claude-dockerd",
+			"agentic-claude",
+			"agentic-copilot-dockerd",
+			"agentic-pi-dockerd",
+			"agentic-pi",
+		}, cleaned)
+	})
+
 	t.Run("keeps an image an active run uses", func(t *testing.T) {
 		// Arrange
 		var cleaned []string

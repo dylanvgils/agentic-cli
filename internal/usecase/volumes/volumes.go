@@ -9,6 +9,9 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
+// removalAction names the action in a removal error.
+const removalAction = "removal"
+
 // Service manages agentic's named volumes in every runtime.
 type Service struct {
 	docker Docker
@@ -60,15 +63,18 @@ func (s *Service) List() ([]Volume, error) {
 	return volumes, nil
 }
 
-// RemoveAll removes each of vols from its runtime, reporting progress; it stops at the first error.
+// RemoveAll removes each of vols from its runtime, reporting progress; a failed one never stops the others.
 func (s *Service) RemoveAll(vols []Volume) error {
+	failures := logging.NewFailures(removalAction, len(vols))
 	for _, v := range vols {
+		label := v.Label()
 		if err := s.remove(v); err != nil {
-			return err
+			failures.Fail(label, err)
+			continue
 		}
-		logging.Stepf("deleted: %s", v.Label())
+		logging.Stepf("deleted: %s", label)
 	}
-	return nil
+	return failures.Err()
 }
 
 // RemoveNamed removes name from every runtime that holds it.
@@ -82,12 +88,15 @@ func (s *Service) RemoveNamed(name string) error {
 	if len(matches) == 0 {
 		return fmt.Errorf("'%s' is not an agentic-managed volume", name)
 	}
+
+	failures := logging.NewFailures(removalAction, len(matches))
 	for _, v := range matches {
 		if err := s.remove(v); err != nil {
-			return err
+			label := v.Label()
+			failures.Fail(label, err)
 		}
 	}
-	return nil
+	return failures.Err()
 }
 
 // remove removes v from its runtime.
