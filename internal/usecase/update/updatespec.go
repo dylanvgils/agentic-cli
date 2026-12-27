@@ -299,7 +299,14 @@ func (s *Service) rebuild(t Target, info *docker.ImageInfo, upToDate bool) error
 		return fmt.Errorf("saving custom installs: %w", err)
 	}
 
-	return s.docker.BuildTool(t.Tool, t.Image, opts)
+	if err := s.docker.BuildTool(t.Tool, t.Image, opts); err != nil {
+		return err
+	}
+	// A prune during the build may have removed them
+	if err := agentichome.SaveCustomInstalls(s.home, opts.CustomInstalls); err != nil {
+		logging.Warnf("could not store the custom installs of %s: %v", t.Image, err)
+	}
+	return nil
 }
 
 // recoverRebuildOpts fills opts with the base and apt packages info was built with; it verifies apt only when

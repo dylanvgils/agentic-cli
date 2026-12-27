@@ -82,15 +82,27 @@ func TestInspectImage(t *testing.T) {
 		assert.Equal(t, "sha256:0f0f0f0f0f0f", info.DockerdParent)
 	})
 
-	t.Run("docker error returns nil", func(t *testing.T) {
+	t.Run("missing image returns nil", func(t *testing.T) {
 		// Arrange
-		stubDockerRunFixed(t, client, "", fmt.Errorf("No such image: agentic-missing"))
+		stubDockerRunFixed(t, client, "", fmt.Errorf("error: no such object: agentic-missing"))
 
 		// Act
 		info, err := client.InspectImage("agentic-missing")
 
 		// Assert
 		require.NoError(t, err)
+		assert.Nil(t, info)
+	})
+
+	t.Run("any other docker error is returned", func(t *testing.T) {
+		// Arrange
+		stubDockerRunFixed(t, client, "", fmt.Errorf("connection reset"))
+
+		// Act
+		info, err := client.InspectImage("agentic-claude")
+
+		// Assert
+		require.EqualError(t, err, "connection reset")
 		assert.Nil(t, info)
 	})
 

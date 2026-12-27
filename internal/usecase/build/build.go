@@ -127,6 +127,10 @@ func (s *Service) Apply(plan Plan) error {
 			failures.Fail(t.Image, err)
 			continue
 		}
+		// A prune during the build may have removed them
+		if err := agentichome.SaveCustomInstalls(s.home, opts.CustomInstalls); err != nil {
+			logging.Warnf("could not store the custom installs of %s: %v", t.Image, err)
+		}
 		if err := agentichome.RecordToolBuilt(s.home, t.Tool.Name, t.Defined); err != nil {
 			logging.Warnf("could not record the build of %s: %v", t.Tool.Name, err)
 		}

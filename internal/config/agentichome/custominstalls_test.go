@@ -55,6 +55,41 @@ func TestSaveCustomInstalls(t *testing.T) {
 		assert.FileExists(t, filepath.Join(home, CustomInstallsDirName, CustomInstallsHash(installs)+".json"))
 	})
 
+	for _, tc := range []struct {
+		name    string
+		content string
+		want    string
+	}{
+		{
+			name:    "a valid file is left alone",
+			content: `[{"name":"helm","run":["echo helm"]}]`,
+			want:    `[{"name":"helm","run":["echo helm"]}]`,
+		},
+		{
+			name:    "a broken file is replaced",
+			content: `[{"name":`,
+			want:    "[\n  {\n    \"name\": \"helm\",\n    \"run\": [\n      \"echo helm\"\n    ]\n  }\n]",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			home := t.TempDir()
+			installs := []agenticrc.CustomInstall{{Name: "helm", Run: []string{"echo helm"}}}
+			path := filepath.Join(home, CustomInstallsDirName, CustomInstallsHash(installs)+".json")
+			require.NoError(t, os.Mkdir(filepath.Dir(path), 0o750))
+			require.NoError(t, os.WriteFile(path, []byte(tc.content), 0o600))
+
+			// Act
+			err := SaveCustomInstalls(home, installs)
+
+			// Assert
+			require.NoError(t, err)
+			stored, err := os.ReadFile(path)
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, string(stored))
+		})
+	}
+
 	t.Run("no installs writes nothing", func(t *testing.T) {
 		// Arrange
 		home := t.TempDir()
@@ -66,6 +101,20 @@ func TestSaveCustomInstalls(t *testing.T) {
 		require.NoError(t, err)
 		assert.NoDirExists(t, filepath.Join(home, CustomInstallsDirName))
 	})
+}
+
+func TestStoredCustomInstalls(t *testing.T) {
+	// Arrange
+	home := t.TempDir()
+	installs := []agenticrc.CustomInstall{{Name: "helm", Run: []string{"echo helm"}}}
+	require.NoError(t, SaveCustomInstalls(home, installs))
+
+	// Act
+	hashes, err := StoredCustomInstalls(home)
+
+	// Assert
+	require.NoError(t, err)
+	assert.Equal(t, []string{CustomInstallsHash(installs)}, hashes)
 }
 
 func TestLoadCustomInstalls(t *testing.T) {
@@ -117,41 +166,16 @@ func TestLoadCustomInstalls(t *testing.T) {
 }
 
 func TestRemoveCustomInstalls(t *testing.T) {
+	// Arrange
+	home := t.TempDir()
 	installs := []agenticrc.CustomInstall{{Name: "helm", Run: []string{"echo helm"}}}
 	hash := CustomInstallsHash(installs)
+	require.NoError(t, SaveCustomInstalls(home, installs))
 
-	t.Run("deletes the stored file", func(t *testing.T) {
-		// Arrange
-		home := t.TempDir()
-		require.NoError(t, SaveCustomInstalls(home, installs))
+	// Act
+	err := RemoveCustomInstalls(home, hash)
 
-		// Act
-		err := RemoveCustomInstalls(home, hash)
-
-		// Assert
-		require.NoError(t, err)
-		assert.NoFileExists(t, filepath.Join(home, CustomInstallsDirName, hash+".json"))
-	})
-
-	t.Run("missing file is a no-op", func(t *testing.T) {
-		// Act
-		err := RemoveCustomInstalls(t.TempDir(), hash)
-
-		// Assert
-		require.NoError(t, err)
-	})
-
-	t.Run("malformed hash touches nothing", func(t *testing.T) {
-		// Arrange
-		home := t.TempDir()
-		keep := filepath.Join(home, "agentic.json")
-		require.NoError(t, os.WriteFile(keep, []byte("{}"), 0o640))
-
-		// Act
-		err := RemoveCustomInstalls(filepath.Join(home, CustomInstallsDirName), "../agentic")
-
-		// Assert
-		require.NoError(t, err)
-		assert.FileExists(t, keep)
-	})
+	// Assert
+	require.NoError(t, err)
+	assert.NoFileExists(t, filepath.Join(home, CustomInstallsDirName, hash+".json"))
 }

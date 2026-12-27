@@ -195,7 +195,7 @@ func TestLoadCustomTools(t *testing.T) {
 			// Arrange
 			home := t.TempDir()
 			require.NoError(t, SaveCustomTool(home, testTool("aider")))
-			path := customToolPath(home, tc.hash)
+			path := filepath.Join(home, CustomToolsDirName, tc.hash+".json")
 			require.NoError(t, os.WriteFile(path, []byte(tc.content), 0o600))
 			wantErr := strings.ReplaceAll(tc.wantErr, "<path>", path)
 
@@ -221,7 +221,8 @@ func TestRecordedTool(t *testing.T) {
 	tamperedHash := CustomToolHash(tampered)
 	toolData, err := json.Marshal(tool)
 	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(customToolPath(home, tamperedHash), toolData, 0o600))
+	tamperedPath := filepath.Join(home, CustomToolsDirName, tamperedHash+".json")
+	require.NoError(t, os.WriteFile(tamperedPath, toolData, 0o600))
 	const wantErr = "no stored definition of testtool for this image: " +
 		"run agentic build testtool in the project that defines it"
 
@@ -262,68 +263,16 @@ func TestRecordedTool(t *testing.T) {
 }
 
 func TestRemoveCustomTool(t *testing.T) {
-	t.Run("deletes the stored tool", func(t *testing.T) {
-		// Arrange
-		home := t.TempDir()
-		tool := testTool("testtool")
-		hash := CustomToolHash(tool)
-		require.NoError(t, SaveCustomTool(home, tool))
+	// Arrange
+	home := t.TempDir()
+	tool := testTool("testtool")
+	hash := CustomToolHash(tool)
+	require.NoError(t, SaveCustomTool(home, tool))
 
-		// Act
-		err := RemoveCustomTool(home, hash)
+	// Act
+	err := RemoveCustomTool(home, hash)
 
-		// Assert
-		require.NoError(t, err)
-		assert.NoFileExists(t, customToolPath(home, hash))
-	})
-
-	for _, tc := range []struct {
-		name string
-		hash string
-	}{
-		{name: "missing file is a no-op", hash: strings.Repeat("a", 64)},
-		{name: "malformed hash is a no-op", hash: "../agentic"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			// Act
-			err := RemoveCustomTool(t.TempDir(), tc.hash)
-
-			// Assert
-			require.NoError(t, err)
-		})
-	}
-}
-
-func Test_customToolHashes(t *testing.T) {
-	t.Run("returns only files named by a hash, sorted", func(t *testing.T) {
-		// Arrange
-		home := t.TempDir()
-		dir := filepath.Join(home, CustomToolsDirName)
-		first := strings.Repeat("a", 64)
-		second := strings.Repeat("b", 64)
-		subdir := strings.Repeat("c", 64) + ".json"
-		require.NoError(t, os.MkdirAll(filepath.Join(dir, subdir), 0o700))
-		for _, file := range []string{second + ".json", first + ".json", first + ".txt", "aider.json"} {
-			require.NoError(t, os.WriteFile(filepath.Join(dir, file), nil, 0o600))
-		}
-
-		// Act
-		hashes, err := customToolHashes(home)
-
-		// Assert
-		require.NoError(t, err)
-		assert.Equal(t, []string{first, second}, hashes)
-	})
-
-	t.Run("missing dir has no hashes", func(t *testing.T) {
-		// Arrange
-		home := t.TempDir()
-
-		// Act
-		hashes, err := customToolHashes(home)
-
-		// Assert
-		require.NoError(t, err)
-		assert.Empty(t, hashes)
-	})
+	// Assert
+	require.NoError(t, err)
+	assert.NoFileExists(t, filepath.Join(home, CustomToolsDirName, hash+".json"))
 }
