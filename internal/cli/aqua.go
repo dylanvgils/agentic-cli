@@ -14,6 +14,7 @@ var aquaCmd = &cobra.Command{
 	Use:   "aqua",
 	Short: "Manage the aqua packages pinned in .agenticrc.toml",
 	Args:  cobra.NoArgs,
+	RunE:  showHelp,
 }
 
 var aquaSearchCmd = &cobra.Command{
@@ -38,6 +39,7 @@ var aquaUpdateCmd = &cobra.Command{
   agentic aqua update helm/helm
   agentic aqua update --dry-run
   agentic aqua update --yes`,
+	Args: cobra.ArbitraryArgs,
 	RunE: runAquaUpdate,
 }
 

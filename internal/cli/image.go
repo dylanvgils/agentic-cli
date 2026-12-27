@@ -17,6 +17,8 @@ var imageCmd = &cobra.Command{
 	Use:   "image",
 	Short: "Manage tool images",
 	Long:  "Manage the tool images agentic built.",
+	Args:  cobra.NoArgs,
+	RunE:  showHelp,
 }
 
 var imageListCmd = &cobra.Command{

@@ -15,6 +15,7 @@ var aliasesCmd = &cobra.Command{
 	Use:   "aliases",
 	Short: "Print shell alias definitions for installed tools and agt",
 	Long:  "Print shell alias definitions for installed tools, plus agt as shorthand for agentic.\nSource the output to activate aliases: source <(agentic aliases)",
+	Args:  cobra.NoArgs,
 	RunE:  runAliases,
 }
 

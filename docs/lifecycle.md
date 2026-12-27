@@ -13,7 +13,7 @@ flowchart LR
     apply --> exit["cli.Execute<br/>prints a returned error once"]
 ```
 
-The root pre-run (`internal/cli/root.go`) runs before every subcommand. Commands like `completion` skip the steps they don't need.
+The root pre-run (`internal/cli/root.go`) runs before every subcommand, except a bare command group such as `agentic volume`. Commands like `completion` skip the steps they don't need.
 
 | Step           | Why                                                                           |
 | -------------- | ----------------------------------------------------------------------------- |

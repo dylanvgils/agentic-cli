@@ -44,7 +44,7 @@ isolated Docker containers with read-only filesystems and dropped capabilities.`
 	Version:           buildinfo.Version,
 	SilenceUsage:      true,
 	SilenceErrors:     true,
-	RunE:              rootRun,
+	RunE:              showHelp,
 	PersistentPreRunE: persistentPreRunE,
 }
 
@@ -77,8 +77,13 @@ func Execute() {
 	}
 }
 
-// persistentPreRunE is rootCmd's PersistentPreRunE: loads the project config, resolves the Docker context, migrates TOOL_HOME if needed, checks Docker/git, and offers an upgrade if available.
+// persistentPreRunE prepares and checks what a command needs, and offers an upgrade.
 func persistentPreRunE(cmd *cobra.Command, args []string) error {
+	// A bare command group only shows its help
+	if cmd.HasParent() && cmd.HasSubCommands() {
+		return nil
+	}
+
 	withProject(cmd)
 
 	if err := resolveContext(cmd); err != nil {
@@ -198,7 +203,8 @@ func inCommandChain(cmd *cobra.Command, names []string) bool {
 	return false
 }
 
-func rootRun(cmd *cobra.Command, _ []string) error {
+// showHelp is the RunE of a command that only groups subcommands.
+func showHelp(cmd *cobra.Command, _ []string) error {
 	return cmd.Help()
 }
 
