@@ -63,14 +63,7 @@ func (s *Service) hasData(tool string) (bool, error) {
 func (s *Service) removeData(failures *logging.Failures, toolNames []string, failedTools map[string]bool) {
 	logging.Info("removing tool data")
 
-	var removable []string
-	for _, tool := range toolNames {
-		if failedTools[tool] {
-			logging.Stepf("%s (image not removed, kept)", tool)
-			continue
-		}
-		removable = append(removable, tool)
-	}
+	removable := skipFailed(toolNames, failedTools)
 	// Else a failed check would replace a lone tool's image error
 	if len(removable) == 0 {
 		return
@@ -90,6 +83,19 @@ func (s *Service) removeData(failures *logging.Failures, toolNames []string, fai
 			failures.Fail(tool+" data", err)
 		}
 	}
+}
+
+// skipFailed returns toolNames without those in failedTools, which it reports as kept.
+func skipFailed(toolNames []string, failedTools map[string]bool) []string {
+	var removable []string
+	for _, tool := range toolNames {
+		if failedTools[tool] {
+			logging.Stepf("%s (image not removed, kept)", tool)
+			continue
+		}
+		removable = append(removable, tool)
+	}
+	return removable
 }
 
 // toolsDir is the dir holding each tool's data dir.

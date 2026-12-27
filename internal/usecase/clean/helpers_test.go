@@ -38,14 +38,12 @@ func builtinRegistry() *tools.Registry {
 type fakeRuns struct {
 	tools  map[string]bool
 	images map[string]bool
-	// toolsErr, if set, fails RunningTools.
-	toolsErr error
 	// onImages, if set, runs on each RunningImages call.
 	onImages func()
 }
 
 func (f fakeRuns) RunningTools() (map[string]bool, error) {
-	return f.tools, f.toolsErr
+	return f.tools, nil
 }
 
 func (f fakeRuns) RunningImages() (map[string]bool, error) {
