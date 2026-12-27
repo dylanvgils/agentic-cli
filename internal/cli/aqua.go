@@ -115,11 +115,11 @@ func runAquaUpdate(cmd *cobra.Command, args []string) error {
 
 // applyAquaPlan writes plan's updates and says how to install them.
 func applyAquaPlan(service *aqua.Service, plan aqua.Plan) error {
-	if err := service.Apply(plan); err != nil {
-		return err
+	updated, err := service.Apply(plan)
+	if updated > 0 {
+		logging.Info("updated - run: agentic build <tool> to install the new versions (agentic update keeps the image's packages)")
 	}
-	logging.Info("updated - run: agentic build <tool> to install the new versions (agentic update keeps the image's packages)")
-	return nil
+	return err
 }
 
 // confirmAquaUpdate reports whether to write the updates: never on --dry-run, else once confirmed.

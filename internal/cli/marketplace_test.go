@@ -3,6 +3,7 @@ package cli
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/image/marketplace"
@@ -159,4 +160,35 @@ func Test_marketplaceRows(t *testing.T) {
 			},
 		}, rows)
 	})
+}
+
+func Test_runMarketplacesPrune_failedClone(t *testing.T) {
+	// Arrange
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs unix permissions that bind the current user")
+	}
+	withTempToolHome(t)
+	logBuf := iostreamstest.StubErr(t)
+	baseDir := filepath.Join(toolHome, "marketplaces")
+	locked := filepath.Join(baseDir, "a")
+	require.NoError(t, os.MkdirAll(filepath.Join(locked, "sub"), 0o755))
+	require.NoError(t, os.MkdirAll(filepath.Join(baseDir, "b"), 0o755))
+	require.NoError(t, os.Chmod(locked, 0o500))
+	t.Cleanup(func() { _ = os.Chmod(locked, 0o700) })
+	reg := &marketplace.Registry{Marketplaces: map[string][]marketplace.RegistryEntry{
+		"a": {{Name: "stuck"}},
+		"b": {{Name: "gone"}},
+	}}
+	require.NoError(t, marketplace.SaveRegistry(baseDir, reg))
+
+	// Act
+	err := runMarketplacePrune(marketplacePruneCmd, nil)
+
+	// Assert
+	require.EqualError(t, err, "removal failed for stuck")
+	assert.Contains(t, logBuf.String(), "agentic: warning: stuck: ")
+	assert.Contains(t, logBuf.String(), "=> gone (no project references it)\n")
+	saved, err := marketplace.LoadRegistry(baseDir)
+	require.NoError(t, err)
+	assert.Equal(t, map[string][]marketplace.RegistryEntry{"a": {{Name: "stuck"}}}, saved.Marketplaces)
 }

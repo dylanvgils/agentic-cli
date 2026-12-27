@@ -16,6 +16,7 @@ const (
 	PruneRemoved
 	PruneDropped
 	PruneKept
+	PruneFailed
 )
 
 // PruneResult is one message-worthy outcome from Prune.
@@ -24,6 +25,7 @@ type PruneResult struct {
 	DirName  string
 	Name     string   // empty for PruneNoRecord
 	Projects []string // populated for PruneKept
+	Err      error    // why the clone dir couldn't be removed, for PruneFailed
 }
 
 // liveProjects re-checks each project's config, dropping any that no longer declare name/dirName.
@@ -45,6 +47,7 @@ func liveProjects(dirName, name string, projects []string) []string {
 }
 
 // Prune drops reg entries no live project still references, removes clone dirs left empty, and reports the outcome per entry.
+// A clone dir it can't remove keeps its entries, so the next prune tries again.
 func Prune(baseDir string, reg *Registry) (*Registry, []PruneResult, error) {
 	dirNames, err := hostfs.Subdirs(baseDir)
 	if err != nil {
@@ -61,11 +64,7 @@ func Prune(baseDir string, reg *Registry) (*Registry, []PruneResult, error) {
 			continue
 		}
 
-		survivors, results, err := pruneDir(baseDir, dirName, entries)
-		if err != nil {
-			return nil, nil, err
-		}
-
+		survivors, results := pruneDir(baseDir, dirName, entries)
 		report = append(report, results...)
 		if len(survivors) > 0 {
 			updated.Marketplaces[dirName] = survivors
@@ -75,16 +74,16 @@ func Prune(baseDir string, reg *Registry) (*Registry, []PruneResult, error) {
 	return updated, report, nil
 }
 
-// pruneDir splits dirName's entries into survivors and dead ones, removing the clone dir once nothing survives.
-func pruneDir(baseDir, dirName string, entries []RegistryEntry) ([]RegistryEntry, []PruneResult, error) {
+// pruneDir returns the entries of dirName to keep, removing the clone dir once nothing survives.
+func pruneDir(baseDir, dirName string, entries []RegistryEntry) ([]RegistryEntry, []PruneResult) {
 	survivors, dead := splitLiveEntries(dirName, entries)
 
 	if len(survivors) == 0 {
 		dir := filepath.Join(baseDir, dirName)
 		if err := os.RemoveAll(dir); err != nil {
-			return nil, nil, err
+			return entries, failedResults(dirName, dead, err)
 		}
-		return nil, pruneResults(dirName, PruneRemoved, dead), nil
+		return nil, pruneResults(dirName, PruneRemoved, dead)
 	}
 
 	report := pruneResults(dirName, PruneDropped, dead)
@@ -92,7 +91,7 @@ func pruneDir(baseDir, dirName string, entries []RegistryEntry) ([]RegistryEntry
 		report = append(report, PruneResult{Kind: PruneKept, DirName: dirName, Name: entry.Name, Projects: entry.Projects})
 	}
 
-	return survivors, report, nil
+	return survivors, report
 }
 
 // splitLiveEntries partitions entries by whether any project still references them, trimming survivors' Projects to the live ones.
@@ -115,6 +114,16 @@ func pruneResults(dirName string, kind PruneKind, entries []RegistryEntry) []Pru
 	results := make([]PruneResult, len(entries))
 	for i, entry := range entries {
 		results[i] = PruneResult{Kind: kind, DirName: dirName, Name: entry.Name}
+	}
+
+	return results
+}
+
+// failedResults builds one PruneFailed entry with err per entry.
+func failedResults(dirName string, entries []RegistryEntry, err error) []PruneResult {
+	results := pruneResults(dirName, PruneFailed, entries)
+	for i := range results {
+		results[i].Err = err
 	}
 
 	return results

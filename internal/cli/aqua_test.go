@@ -71,6 +71,41 @@ func Test_runAquaUpdate(t *testing.T) {
 	}
 }
 
+func Test_applyAquaPlan(t *testing.T) {
+	bumps := []aqua.Bump{{Package: "example/tool", Current: "v1.0.0", Latest: "v1.1.0"}}
+	missing := aqua.FileBumps{Path: filepath.Join(t.TempDir(), "missing.toml"), Bumps: bumps}
+
+	t.Run("a partly failed update still says to rebuild", func(t *testing.T) {
+		// Arrange
+		logBuf := iostreamstest.StubErr(t)
+		path := filepath.Join(t.TempDir(), ".agenticrc.toml")
+		require.NoError(t, os.WriteFile(path, []byte("[build]\naqua_packages = [\"example/tool@v1.0.0\"]\n"), 0o600))
+		service := aqua.New(&dockertest.Fake{}, githubToken)
+		plan := aqua.Plan{Files: []aqua.FileBumps{missing, {Path: path, Bumps: bumps}}}
+
+		// Act
+		err := applyAquaPlan(service, plan)
+
+		// Assert
+		require.EqualError(t, err, "update failed for "+missing.Path)
+		assert.Contains(t, logBuf.String(), "agentic: updated - run: agentic build <tool>")
+	})
+
+	t.Run("a failed update says nothing about rebuilding", func(t *testing.T) {
+		// Arrange
+		logBuf := iostreamstest.StubErr(t)
+		service := aqua.New(&dockertest.Fake{}, githubToken)
+		plan := aqua.Plan{Files: []aqua.FileBumps{missing}}
+
+		// Act
+		err := applyAquaPlan(service, plan)
+
+		// Assert
+		require.Error(t, err)
+		assert.Empty(t, logBuf.String())
+	})
+}
+
 func Test_confirmAquaUpdate(t *testing.T) {
 	// Arrange
 	cmd := newTestAquaUpdateCmd(true, true)
