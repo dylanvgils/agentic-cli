@@ -36,7 +36,8 @@ func (c *Client) removeRunContainers(id sandbox.RunID) error {
 	slices.SortStableFunc(rows, pidOwnedFirst)
 	var errs []error
 	for _, r := range rows {
-		errs = append(errs, c.removeContainer(r.name))
+		err := c.removeContainer(r.name)
+		errs = append(errs, err)
 	}
 	return errors.Join(errs...)
 }

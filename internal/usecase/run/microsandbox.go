@@ -120,7 +120,9 @@ func (r microsandboxRunner) DryRun(rs sandbox.RunSpec, logDir string) error {
 
 // Teardown stops run id's VM and removes its published proxy.
 func (r microsandboxRunner) Teardown(toolHome string, id sandbox.RunID) error {
-	return errors.Join(r.microsandbox.Teardown(id), r.docker.Teardown(toolHome, id))
+	vmErr := r.microsandbox.Teardown(id)
+	proxyErr := r.docker.Teardown(toolHome, id)
+	return errors.Join(vmErr, proxyErr)
 }
 
 // runThroughProxy runs rs behind a published agentic-proxy, then prints its summary.

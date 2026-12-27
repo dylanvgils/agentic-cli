@@ -26,10 +26,10 @@ paths:
   - Slice and map literals with 2+ entries.
   - Calls that wrap.
   - Exempt: a table row with at most 2 fields that fits in 120 characters.
-- Never nest or chain calls (`f(g(x))`, `a.B().C()`): assign each step to a variable. Exempt:
-  - Type conversions.
-  - Args of `append`.
-  - `cmd.Flags().X(...)` and `iostreams.Default().Out`/`.Err`.
+- Never nest or chain a call that can fail or has side effects: assign it to a variable first. A call that only
+  reads or converts a value may be an argument or receiver, at most two levels deep
+  (`conn.SetReadDeadline(time.Now().Add(timeout))`). Exempt:
+  - `template.Must(...)` in a package-level var.
   - Builder chains: the Dockerfile DSL, `platform.ToolRun`, `platform.FakeContainer` and `platform.FakeNetwork`.
 - Code lines stay under 120 characters, except string literals.
 - A condition with 3+ operands becomes a named bool or predicate func.

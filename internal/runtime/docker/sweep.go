@@ -113,13 +113,16 @@ func (c *Client) sweepRuns(toolHome string, scope sweepScope) (SweptRuns, error)
 func (c *Client) removeTargets(toolHome string, t sweepTargets) error {
 	var errs []error
 	for _, id := range t.runs {
-		errs = append(errs, c.Teardown(toolHome, id))
+		err := c.Teardown(toolHome, id)
+		errs = append(errs, err)
 	}
 	for _, name := range t.containers {
-		errs = append(errs, c.removeContainer(name))
+		err := c.removeContainer(name)
+		errs = append(errs, err)
 	}
 	for _, name := range t.networks {
-		errs = append(errs, c.removeNetwork(name))
+		err := c.removeNetwork(name)
+		errs = append(errs, err)
 	}
 	return errors.Join(errs...)
 }
@@ -139,7 +142,8 @@ func (c *Client) sweepDindRunDirs(toolHome string, resources []ownedResource) er
 	var errs []error
 	for _, entry := range entries {
 		if id, ok := staleRunDir(entry, live, c.timing.dindRunDirGrace); ok {
-			errs = append(errs, c.Teardown(toolHome, id))
+			err := c.Teardown(toolHome, id)
+			errs = append(errs, err)
 		}
 	}
 	return errors.Join(errs...)

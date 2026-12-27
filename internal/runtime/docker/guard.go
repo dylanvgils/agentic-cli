@@ -39,7 +39,8 @@ func (g *runGuard) release() {
 	if g == nil {
 		return
 	}
-	warnOnTeardownError(g.client.Teardown(g.toolHome, g.id))
+	err := g.client.Teardown(g.toolHome, g.id)
+	warnOnTeardownError(err)
 	g.stop()
 }
 
