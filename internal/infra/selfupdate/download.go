@@ -44,7 +44,7 @@ func downloadFile(client *http.Client, url, destPath string) (err error) {
 func verifyChecksum(archivePath, archiveName, checksumsPath string) error {
 	data, err := os.ReadFile(checksumsPath)
 	if err != nil {
-		return fmt.Errorf("reading checksums: %w", err)
+		return fmt.Errorf("read checksums: %w", err)
 	}
 
 	expected, err := parseChecksum(data, archiveName)

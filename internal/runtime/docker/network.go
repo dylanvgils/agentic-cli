@@ -25,7 +25,7 @@ func (c *Client) RemoveNetwork() error {
 	}
 
 	if project != sandbox.LabelProjectVal {
-		return fmt.Errorf("'%s' is not an agentic-managed network", networkName)
+		return fmt.Errorf("%q is not an agentic-managed network", networkName)
 	}
 
 	attached, err := c.run("network", "inspect", arg("format", "{{len .Containers}}"), networkName)
@@ -126,7 +126,7 @@ func runNetworkName(id sandbox.RunID) string {
 // checkEgressProject refuses an agentic-net agentic didn't create, given its project label.
 func checkEgressProject(project string) error {
 	if project != sandbox.LabelProjectVal {
-		return fmt.Errorf("'%s' is not an agentic-managed network; remove it or run 'agentic clean'", networkName)
+		return fmt.Errorf("%q is not an agentic-managed network; remove it or run 'agentic clean'", networkName)
 	}
 	return nil
 }

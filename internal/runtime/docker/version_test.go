@@ -187,6 +187,7 @@ func Test_versionScriptArgs(t *testing.T) {
 	user := platform.HostUser()
 	want := helperRunArgs(user)
 	want = append(want,
+		"--pull=never",
 		"--network=none",
 		"--entrypoint=",
 		"agentic-claude",

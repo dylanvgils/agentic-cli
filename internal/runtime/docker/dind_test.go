@@ -108,6 +108,7 @@ func Test_dindHandle_runArgs(t *testing.T) {
 		assert.Contains(t, args, "--detach")
 		assert.NotContains(t, args, "--rm", "a crashed sidecar must keep its logs")
 		assert.Contains(t, args, "--read-only")
+		assert.Contains(t, args, "--pull=never")
 		assert.Contains(t, args, "--network=agentic-run-abc")
 		assert.Contains(t, args, "--network-alias=agentic-docker")
 		assert.Contains(t, args, "--cap-drop=ALL")

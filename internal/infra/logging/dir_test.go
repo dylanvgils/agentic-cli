@@ -1,6 +1,8 @@
 package logging
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
@@ -95,7 +97,7 @@ func TestPrune(t *testing.T) {
 
 			// Assert
 			_, err := os.Stat(path)
-			assert.Equal(t, tc.removed, os.IsNotExist(err), "removed")
+			assert.Equal(t, tc.removed, errors.Is(err, fs.ErrNotExist), "removed")
 		})
 	}
 

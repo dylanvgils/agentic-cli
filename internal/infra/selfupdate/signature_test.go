@@ -88,7 +88,7 @@ func Test_updater_checkSignature(t *testing.T) {
 		err := u.checkSignature(newReleaseFiles(srv.URL, "v1.5.0"), checksumsPath)
 
 		// Assert
-		assert.ErrorContains(t, err, "downloading signature")
+		assert.ErrorContains(t, err, "download signature")
 	})
 
 	t.Run("verifies a signed release", func(t *testing.T) {

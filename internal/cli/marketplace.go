@@ -1,12 +1,15 @@
 package cli
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/image/marketplace"
+	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/spf13/cobra"
@@ -64,7 +67,7 @@ func runMarketplaceList(_ *cobra.Command, _ []string) error {
 		return err
 	}
 
-	dirNames, err := marketplace.CloneDirs(baseDir)
+	dirNames, err := hostfs.Subdirs(baseDir)
 	if err != nil {
 		return err
 	}
@@ -98,11 +101,11 @@ func runMarketplacePrune(_ *cobra.Command, _ []string) error {
 		case marketplace.PruneNoRecord:
 			logging.Warnf("%s: no usage record, skipping (run `agentic run` from a project that uses it, or remove manually)", a.DirName)
 		case marketplace.PruneRemoved:
-			logging.Stepf("removed: %s (no project references it)", a.Name)
+			logging.Stepf("%s (no project references it)", a.Name)
 		case marketplace.PruneDropped:
-			logging.Stepf("dropped: %s (no project references it; clone dir kept for other name(s))", a.Name)
+			logging.Stepf("%s (no project references it; clone dir kept for other name(s))", a.Name)
 		case marketplace.PruneKept:
-			logging.Stepf("kept: %s (used by %s)", a.Name, strings.Join(a.Projects, ", "))
+			logging.Stepf("%s (used by %s, kept)", a.Name, strings.Join(a.Projects, ", "))
 		}
 	}
 
@@ -142,7 +145,7 @@ func formatProjects(projects []string) string {
 
 	labeled := make([]string, len(projects))
 	for i, dir := range projects {
-		if _, err := os.Stat(dir); os.IsNotExist(err) {
+		if _, err := os.Stat(dir); errors.Is(err, fs.ErrNotExist) {
 			labeled[i] = dir + " (missing)"
 		} else {
 			labeled[i] = dir

@@ -179,7 +179,7 @@ func BuiltTools(images []*ImageInfo) map[string]bool {
 func readImageFileArgs(image, path string) []string {
 	args := hardenedRunArgs(platform.HostUser())
 	return append(args,
-		arg("pull", "never"),
+		pullNeverFlag,
 		arg("network", "none"),
 		arg("entrypoint", "head"),
 		image,

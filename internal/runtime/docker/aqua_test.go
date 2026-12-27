@@ -110,6 +110,7 @@ func Test_aquaRunArgs(t *testing.T) {
 	// Assert
 	hardened := hardenedRunArgs(testUser)
 	assert.Equal(t, hardened, args[:len(hardened)])
+	assert.Contains(t, args, "--pull=never")
 	assert.Contains(t, args, "--interactive")
 	assert.Contains(t, args, "--tmpfs="+sidecars.AquaWorkDir+":mode=1777")
 	assert.Equal(t, []string{sidecars.AquaImage, sidecars.AquaRun, "list"}, args[len(args)-3:])

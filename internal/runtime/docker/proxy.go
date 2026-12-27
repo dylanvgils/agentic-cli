@@ -235,7 +235,12 @@ func (c *Client) launchProxy(rs toolRun, interrupt <-chan os.Signal) (proxyEnv [
 // directly with its port on host loopback, reading its token from tokenFile so the token never shows in process args.
 func (h proxyHandle) createArgs(rs toolRun, tokenFile string) []string {
 	// No --rm, so a proxy that exits on start keeps its logs for checkStarted
-	args := []string{"create", readOnlyFlag, arg("name", h.container)}
+	args := []string{
+		"create",
+		readOnlyFlag,
+		pullNeverFlag,
+		arg("name", h.container),
+	}
 	args = append(args, h.networkArgs(rs)...)
 	args = append(args, h.hardeningArgs()...)
 	args = append(args, h.settingsArgs()...)
@@ -259,12 +264,15 @@ func (h proxyHandle) networkArgs(rs toolRun) []string {
 	}
 }
 
-// hardeningArgs drops privileges, runs as the tool's user and labels the container as the run's.
+// hardeningArgs returns the limit, privilege, user and label args.
 func (h proxyHandle) hardeningArgs() []string {
+	limits := sandbox.DefaultLimits
 	args := []string{
 		// Go waits 5s per lost DNS query by default
 		arg("dns-option", "timeout:1"),
 		arg("dns-option", "attempts:3"),
+		arg("pids-limit", limits.PidsLimit),
+		arg("memory", limits.Memory),
 		arg("cap-drop", "ALL"),
 		arg("security-opt", "no-new-privileges:true"),
 		arg("user", h.user.String()),

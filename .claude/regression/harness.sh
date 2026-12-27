@@ -3,7 +3,7 @@
 
 # --- Variables ---
 # shellcheck disable=SC2034 # read by compare.sh
-SHIMS=(docker)
+SHIMS=(docker git)
 project_label="project=agentic-cli"
 
 # --- Functions ---
@@ -32,7 +32,7 @@ aqua_update() {
   echo "--- agentic: aqua log ---"
 }
 
-# shim_docker builds stub images, fakes aqua and hides build progress and random list order.
+# shim_docker builds stub images, fakes aqua and tool runs, and hides build progress and random list order.
 shim_docker() {
   local call="$*" context="${*: -1}"
   if [[ "$1" == build ]]; then
@@ -43,10 +43,20 @@ shim_docker() {
     real docker build --quiet "${@:2}"
   elif [[ "$1" == run && "$call" == *" agentic-aqua "* ]]; then
     aqua_update
+  elif [[ "$1" == run && "$call" == *" --tty "* ]]; then
+    # The stub image has no tool, only a shell that waits for input
+    echo "tool ran"
   elif [[ "$1" == images && "$call" == *Repository* ]]; then
     real docker "$@" | sort
   else
     real docker "$@"
+  fi
+}
+
+# shim_git fakes a clone; a fetch and reset do nothing.
+shim_git() {
+  if [[ "$*" == *clone* ]]; then
+    mkdir -p "${*: -1}"
   fi
 }
 

@@ -9,7 +9,8 @@ import (
 	"github.com/spf13/cobra"
 )
 
-var builtToolNamesFunc = func(cmd *cobra.Command, args []string, _ string) ([]string, cobra.ShellCompDirective) {
+// builtToolNamesFunc completes the first arg with the built tools.
+func builtToolNamesFunc(cmd *cobra.Command, args []string, _ string) ([]string, cobra.ShellCompDirective) {
 	if len(args) > 0 {
 		return nil, cobra.ShellCompDirectiveNoFileComp
 	}
@@ -32,7 +33,7 @@ var builtToolNamesFunc = func(cmd *cobra.Command, args []string, _ string) ([]st
 }
 
 // toolNamesFunc completes the first arg with every known tool, built or not.
-var toolNamesFunc = func(_ *cobra.Command, args []string, _ string) ([]string, cobra.ShellCompDirective) {
+func toolNamesFunc(_ *cobra.Command, args []string, _ string) ([]string, cobra.ShellCompDirective) {
 	if len(args) > 0 {
 		return nil, cobra.ShellCompDirectiveNoFileComp
 	}
@@ -57,7 +58,8 @@ func buildToolNamesFunc(cmd *cobra.Command, args []string, toComplete string) ([
 	return names, directive
 }
 
-var namespacesFunc = func(_ *cobra.Command, _ []string, _ string) ([]string, cobra.ShellCompDirective) {
+// namespacesFunc completes --namespace with the namespaces in use.
+func namespacesFunc(_ *cobra.Command, _ []string, _ string) ([]string, cobra.ShellCompDirective) {
 	images, err := dockerClient.ListAllImages()
 	if err != nil {
 		return nil, cobra.ShellCompDirectiveNoFileComp
@@ -66,7 +68,8 @@ var namespacesFunc = func(_ *cobra.Command, _ []string, _ string) ([]string, cob
 	return uniqueNamespaces(images), cobra.ShellCompDirectiveNoFileComp
 }
 
-var volumeNamesFunc = func(_ *cobra.Command, args []string, _ string) ([]string, cobra.ShellCompDirective) {
+// volumeNamesFunc completes the first arg with the volume names.
+func volumeNamesFunc(_ *cobra.Command, args []string, _ string) ([]string, cobra.ShellCompDirective) {
 	if len(args) > 0 {
 		return nil, cobra.ShellCompDirectiveNoFileComp
 	}
@@ -85,7 +88,8 @@ var volumeNamesFunc = func(_ *cobra.Command, args []string, _ string) ([]string,
 	return names, cobra.ShellCompDirectiveNoFileComp
 }
 
-var dockerContextsFunc = func(_ *cobra.Command, _ []string, _ string) ([]string, cobra.ShellCompDirective) {
+// dockerContextsFunc completes --docker-context with the Docker contexts.
+func dockerContextsFunc(_ *cobra.Command, _ []string, _ string) ([]string, cobra.ShellCompDirective) {
 	names, err := dockerClient.ListContexts()
 	if err != nil {
 		return nil, cobra.ShellCompDirectiveNoFileComp
@@ -95,7 +99,7 @@ var dockerContextsFunc = func(_ *cobra.Command, _ []string, _ string) ([]string,
 
 // baseLayersFunc completes --base and --base-exact with the known extra layers, after any already listed comma-separated;
 // it adds no trailing space so another ",layer" can follow.
-var baseLayersFunc = func(_ *cobra.Command, _ []string, toComplete string) ([]string, cobra.ShellCompDirective) {
+func baseLayersFunc(_ *cobra.Command, _ []string, toComplete string) ([]string, cobra.ShellCompDirective) {
 	prefix := ""
 	listed := map[string]bool{}
 	if i := strings.LastIndex(toComplete, ","); i >= 0 {

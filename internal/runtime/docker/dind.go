@@ -108,7 +108,10 @@ func (c *Client) newDindHandle(rs toolRun) (dindHandle, error) {
 func (h dindHandle) runArgs(rs toolRun) []string {
 	args := []string{
 		// No --rm, so a crashed sidecar keeps its logs for waitReady
-		"run", "--detach", readOnlyFlag,
+		"run",
+		"--detach",
+		readOnlyFlag,
+		pullNeverFlag,
 		arg("name", h.container),
 		arg("network", rs.network),
 		arg("network-alias", dindHostAlias),

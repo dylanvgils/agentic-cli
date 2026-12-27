@@ -1,6 +1,7 @@
 package instructions
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -73,7 +74,7 @@ func TestWriteManaged(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		_, statErr := os.Stat(path)
-		assert.True(t, os.IsNotExist(statErr))
+		assert.ErrorIs(t, statErr, fs.ErrNotExist)
 	})
 }
 
@@ -235,7 +236,7 @@ func TestFinalizeSnapshot(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, "user note\n", readFile(t, hostPath))
 		_, statErr := os.Stat(snapshotPath)
-		assert.True(t, os.IsNotExist(statErr))
+		assert.ErrorIs(t, statErr, fs.ErrNotExist)
 	})
 
 	t.Run("writes an empty host file rather than removing it when nothing but the managed block remains", func(t *testing.T) {

@@ -4,14 +4,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"regexp"
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/image/buildsteps"
 	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
+	"github.com/dylanvgils/agentic-cli/internal/infra/version"
 )
-
-var versionRe = regexp.MustCompile(`[0-9]+(\.[0-9]+)*`)
 
 // serverComponent is one of the parts docker version lists for the daemon, such as its engine or containerd.
 type serverComponent struct {
@@ -78,6 +76,7 @@ func versionScriptArgs(image, script string) []string {
 	user := platform.HostUser()
 	args := helperRunArgs(user)
 	return append(args,
+		pullNeverFlag,
 		arg("network", "none"),
 		arg("entrypoint", ""),
 		image,
@@ -91,7 +90,7 @@ func versionScriptArgs(image, script string) []string {
 func extractVersion(out string) string {
 	line, _, _ := strings.Cut(out, "\n")
 	line = strings.TrimRight(line, "\r")
-	return versionRe.FindString(line)
+	return version.Parse(line)
 }
 
 // engineComponent returns the component named like an engine, e.g. "Engine" or "Podman Engine", else the first one.

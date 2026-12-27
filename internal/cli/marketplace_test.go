@@ -100,9 +100,9 @@ func Test_runMarketplacesPrune(t *testing.T) {
 	// Assert: each PruneKind's message text is wired correctly
 	require.NoError(t, err)
 	out := logBuf.String()
-	assert.Contains(t, out, "kept: foo (used by "+projFoo+")")
-	assert.Contains(t, out, "dropped: bar (no project references it")
-	assert.Contains(t, out, "removed: gone (no project references it)")
+	assert.Contains(t, out, "=> foo (used by "+projFoo+", kept)")
+	assert.Contains(t, out, "=> bar (no project references it; clone dir kept for other name(s))")
+	assert.Contains(t, out, "=> gone (no project references it)")
 	assert.Contains(t, out, "agentic: warning: dirUntracked: no usage record")
 	assert.Contains(t, out, "agentic: pruning 4 marketplace(s)")
 

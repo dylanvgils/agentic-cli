@@ -11,6 +11,7 @@ paths:
 - Data goes to stdout with `iostreams.Print`/`Printf`/`Println`, messages to stderr with `logging`.
 - What a command prints depends on its kind:
   - An action on several items: one `Info` summary, then `Step`/`Detail` per item.
+    A `Step` is the item's name, plus a note in parentheses if needed: `claude (in use, kept)`.
   - An action on a single object: one `Info`; `Detail` only for progress.
   - A display command: `Info` only when there is nothing to show.
   - `agentic run`, or anything before another command's output: only `Info`, `Warn` and `Prompt`, each with at most one `Detail` hint.

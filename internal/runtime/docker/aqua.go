@@ -53,6 +53,7 @@ func aquaRunArgs(user platform.User, command ...string) []string {
 	tmpfs := sandbox.TmpfsMount(sidecars.AquaWorkDir, sandbox.TmpfsOptions{Mode: "1777"})
 	runArgs := hardenedRunArgs(user)
 	runArgs = append(runArgs,
+		pullNeverFlag,
 		"--interactive",
 		arg("tmpfs", tmpfs),
 		sidecars.AquaImage,

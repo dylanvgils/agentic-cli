@@ -36,7 +36,7 @@ func buildBaseArgs(rs toolRun, owner []string) []string {
 		// Read-only root filesystem
 		readOnlyFlag,
 		// Security: run only the locally built image, never one pulled from a registry
-		arg("pull", "never"),
+		pullNeverFlag,
 		// Identify the container in `docker ps`/logs; randomized per run
 		arg("name", rs.container),
 		label(sandbox.LabelProject, sandbox.LabelProjectVal),

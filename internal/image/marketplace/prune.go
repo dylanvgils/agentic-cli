@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
 )
 
 // PruneKind categorizes the outcome Prune reached for one registry entry or clone dir.
@@ -45,7 +46,7 @@ func liveProjects(dirName, name string, projects []string) []string {
 
 // Prune drops reg entries no live project still references, removes clone dirs left empty, and reports the outcome per entry.
 func Prune(baseDir string, reg *Registry) (*Registry, []PruneResult, error) {
-	dirNames, err := CloneDirs(baseDir)
+	dirNames, err := hostfs.Subdirs(baseDir)
 	if err != nil {
 		return nil, nil, err
 	}

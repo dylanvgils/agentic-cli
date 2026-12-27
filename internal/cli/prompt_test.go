@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -418,7 +420,7 @@ func setupCleanData(t *testing.T) func() bool {
 
 	return func() bool {
 		_, err := os.Stat(dataDir)
-		dataRemoved := os.IsNotExist(err)
+		dataRemoved := errors.Is(err, fs.ErrNotExist)
 		assert.Equal(t, dataRemoved, imageCleaned, "images and data go together")
 		return dataRemoved
 	}

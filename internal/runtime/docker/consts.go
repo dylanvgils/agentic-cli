@@ -22,6 +22,9 @@ const (
 
 // Container flags.
 const (
+	// pullNeverFlag runs only a local image.
+	pullNeverFlag = "--pull=never"
+
 	// readOnlyFlag gives a container a read-only root filesystem.
 	readOnlyFlag = "--read-only"
 

@@ -32,7 +32,7 @@ func (c *Client) CreateVolume(name, chownImage string, owner platform.User) erro
 	projectArgs := volumeProjectArgs(name)
 	out, err := c.run(projectArgs...)
 	if err == nil && strings.TrimSpace(out) != sandbox.LabelProjectVal {
-		return fmt.Errorf("volume %s already exists and is not agentic-managed", name)
+		return fmt.Errorf("volume %q already exists and is not agentic-managed", name)
 	}
 
 	return c.createOwnedVolume(name, chownImage, owner)
@@ -52,7 +52,7 @@ func (c *Client) RemoveVolume(name string) error {
 	projectArgs := volumeProjectArgs(name)
 	out, err := c.run(projectArgs...)
 	if err != nil || strings.TrimSpace(out) != sandbox.LabelProjectVal {
-		return fmt.Errorf("'%s' is not an agentic-managed volume", name)
+		return fmt.Errorf("%q is not an agentic-managed volume", name)
 	}
 
 	_, err = c.run("volume", "rm", name)
