@@ -35,6 +35,11 @@ func addAllFlag(cmd *cobra.Command, usage string) {
 	cmd.Flags().BoolP(allFlagName, "a", false, usage)
 }
 
+// addYesFlag registers the --yes flag, which skips the command's question, with usage.
+func addYesFlag(cmd *cobra.Command, usage string) {
+	cmd.Flags().Bool(yesFlagName, false, usage)
+}
+
 // addVersionFlags registers a --<layer> version flag for every known layer on the given command.
 func addVersionFlags(cmd *cobra.Command) {
 	for _, layer := range layerSet.All() {

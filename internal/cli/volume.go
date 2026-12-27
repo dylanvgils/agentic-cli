@@ -57,6 +57,7 @@ func init() {
 	rootCmd.AddCommand(volumeCmd, volumesCmd)
 	volumeCmd.AddCommand(volumeCreateCmd, volumeListCmd, volumeRemoveCmd)
 
+	addYesFlag(volumeRemoveCmd, "with --all, remove the volumes without asking")
 	addAllFlag(volumeRemoveCmd, "remove every agentic-managed volume")
 }
 
@@ -95,7 +96,7 @@ func runVolumeList(_ *cobra.Command, _ []string) error {
 	return writeTable(iostreams.Default().Out, rows)
 }
 
-func runVolumeRemove(_ *cobra.Command, args []string) error {
+func runVolumeRemove(cmd *cobra.Command, args []string) error {
 	svc := newVolumeService()
 	if len(args) == 1 {
 		if err := svc.RemoveNamed(args[0]); err != nil {
@@ -105,7 +106,7 @@ func runVolumeRemove(_ *cobra.Command, args []string) error {
 		return nil
 	}
 
-	return removeAllVolumes(svc)
+	return removeAllVolumes(cmd, svc)
 }
 
 // newVolumeService returns a volumes Service over Docker and, when installed, microsandbox.
@@ -118,7 +119,7 @@ func newVolumeService() *volumes.Service {
 }
 
 // removeAllVolumes lists every agentic-managed volume and removes them once the user confirms.
-func removeAllVolumes(svc *volumes.Service) error {
+func removeAllVolumes(cmd *cobra.Command, svc *volumes.Service) error {
 	all, err := svc.List()
 	if err != nil {
 		return err
@@ -128,22 +129,16 @@ func removeAllVolumes(svc *volumes.Service) error {
 		return nil
 	}
 
-	if !confirmVolumeRemoval(all) {
-		logging.Info("nothing removed")
-		return nil
+	labels := make([]string, len(all))
+	for i, v := range all {
+		labels[i] = v.Label()
+	}
+	prompter := newConfirmPrompter(cmd)
+	ok, err := prompter.ConfirmVolumeRemove(labels)
+	if err != nil || !ok {
+		return err
 	}
 
 	logging.Infof("removing %d volume(s)", len(all))
 	return svc.RemoveAll(all)
-}
-
-// confirmVolumeRemoval lists all and asks the user to confirm removing them.
-func confirmVolumeRemoval(all []volumes.Volume) bool {
-	logging.Info("volumes to remove:")
-	for _, v := range all {
-		logging.Detail(v.Label())
-	}
-
-	logging.Prompt("remove all agentic-managed volumes? [y/N] ")
-	return confirmed()
 }

@@ -4,11 +4,19 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
+	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox/microsandboxtest"
+	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -197,59 +205,6 @@ func Test_ttyPrompter_yesNo(t *testing.T) {
 			ask:     func(p ttyPrompter) bool { return p.OfferUpgrade("v1.0.0", "v1.1.0") },
 			wantLog: "agentic: new release available: v1.1.0 (current: v1.0.0) - run: agentic upgrade\n",
 		},
-		{
-			name:     "aqua update asks on a tty",
-			terminal: true,
-			ask:      ttyPrompter.ConfirmAquaUpdate,
-			wantLog:  "agentic: write these updates? [y/N] ",
-		},
-		{
-			name:    "aqua update suggests --yes without a tty",
-			ask:     ttyPrompter.ConfirmAquaUpdate,
-			wantLog: "agentic: wrote nothing - run: agentic aqua update --yes to write the updates\n",
-		},
-		{
-			name:     "cache prune asks on a tty",
-			terminal: true,
-			ask:      ttyPrompter.ConfirmCachePrune,
-			wantLog:  "agentic: clear Docker's unused build cache, including builds outside agentic? [y/N] ",
-		},
-		{
-			name:    "cache prune suggests --force without a tty",
-			ask:     ttyPrompter.ConfirmCachePrune,
-			wantLog: "agentic: kept the build cache - run: agentic prune --force to clear it\n",
-		},
-		{
-			name:     "data remove asks on a tty",
-			terminal: true,
-			ask:      func(p ttyPrompter) bool { return p.ConfirmDataRemove([]string{"claude", "example"}) },
-			wantLog:  "agentic: remove the data of claude, example, including logins and sessions? [y/N] ",
-		},
-		{
-			name:    "data remove suggests --force without a tty",
-			ask:     func(p ttyPrompter) bool { return p.ConfirmDataRemove([]string{"claude"}) },
-			wantLog: "agentic: removed nothing - run with --force to remove the data\n",
-		},
-		{
-			name:     "secret replace asks on a tty",
-			terminal: true,
-			ask:      func(p ttyPrompter) bool { return p.ConfirmSecretReplace("EXAMPLE_TOKEN") },
-			wantLog:  "agentic: secret EXAMPLE_TOKEN exists - replace it? [y/N] ",
-		},
-		{
-			name: "secret replace refuses silently without a tty",
-			ask:  func(p ttyPrompter) bool { return p.ConfirmSecretReplace("EXAMPLE_TOKEN") },
-		},
-		{
-			name:     "secret prune asks on a tty",
-			terminal: true,
-			ask:      ttyPrompter.ConfirmSecretPrune,
-			wantLog:  "agentic: remove every stored secret? [y/N] ",
-		},
-		{
-			name: "secret prune refuses silently without a tty",
-			ask:  ttyPrompter.ConfirmSecretPrune,
-		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
@@ -262,6 +217,150 @@ func Test_ttyPrompter_yesNo(t *testing.T) {
 			// Assert
 			assert.Equal(t, tc.terminal, result, "only a tty answer of y accepts")
 			assert.Equal(t, tc.wantLog, logs.String())
+		})
+	}
+}
+
+// Test_confirmation runs every command that asks for each way to answer.
+func Test_confirmation(t *testing.T) {
+	// Keep the repo's own .agenticrc.toml out of the test
+	t.Chdir(t.TempDir())
+	stubMicrosandbox(t, &microsandboxtest.Fake{})
+
+	for _, tc := range []struct {
+		name       string
+		setup      func(*testing.T) (done func() bool)
+		cmd        *cobra.Command
+		args       []string
+		question   string
+		kept       string
+		noTerminal string // error without a terminal
+		hint       string // log without a terminal, when that's no error
+	}{
+		{
+			name:       "clean --data",
+			setup:      setupCleanData,
+			cmd:        cleanCmd,
+			args:       []string{"claude"},
+			question:   "agentic: remove the data of claude, including logins and sessions? [y/N] ",
+			kept:       "agentic: kept the images and data\n",
+			noTerminal: "kept the images and data; pass --yes to remove them",
+		},
+		{
+			name:     "prune",
+			setup:    setupPrune,
+			cmd:      pruneCmd,
+			question: "agentic: clear Docker's unused build cache, including builds outside agentic? [y/N] ",
+			kept:     "=> build cache (kept)\n",
+			hint:     "agentic: kept the build cache - run: agentic prune --yes to clear it\n=> build cache (kept)\n",
+		},
+		{
+			name:       "namespace prune",
+			setup:      setupNamespacePrune,
+			cmd:        namespacePruneCmd,
+			question:   "agentic: remove all images in namespace \"example\"? [y/N] ",
+			kept:       "agentic: kept the images in namespace \"example\"\n",
+			noTerminal: "kept the images in namespace \"example\"; pass --yes to remove them",
+		},
+		{
+			name:  "volume remove --all",
+			setup: setupVolumeRemoveAll,
+			cmd:   volumeRemoveCmd,
+			question: "agentic: volumes to remove:\n   gradle\n   maven\n" +
+				"agentic: remove all agentic-managed volumes? [y/N] ",
+			kept:       "agentic: kept the volumes\n",
+			noTerminal: "kept the volumes; pass --yes to remove them",
+		},
+		{
+			name:       "secret set",
+			setup:      setupSecretSet,
+			cmd:        secretSetCmd,
+			args:       []string{"github"},
+			question:   "agentic: secret github exists - replace it? [y/N] ",
+			kept:       "agentic: kept secret github\n",
+			noTerminal: "kept secret github; pass --yes to replace it",
+		},
+		{
+			name:       "secret prune",
+			setup:      setupSecretPrune,
+			cmd:        secretPruneCmd,
+			question:   "agentic: remove every stored secret? [y/N] ",
+			kept:       "agentic: kept the stored secrets\n",
+			noTerminal: "kept the stored secrets; pass --yes to remove them",
+		},
+		{
+			name:       "aqua update",
+			setup:      setupAquaUpdate,
+			cmd:        aquaUpdateCmd,
+			question:   "agentic: write these updates? [y/N] ",
+			kept:       "agentic: kept the pinned versions\n",
+			noTerminal: "kept the pinned versions; pass --yes to update them",
+		},
+	} {
+		t.Run(tc.name+" with --yes acts without asking", func(t *testing.T) {
+			// Arrange
+			done := tc.setup(t)
+			stubFlag(t, tc.cmd, yesFlagName, "true")
+			iostreamstest.StubIn(t, "new-secret\n")
+			logs := iostreamstest.StubErr(t)
+
+			// Act
+			err := tc.cmd.RunE(tc.cmd, tc.args)
+
+			// Assert
+			require.NoError(t, err)
+			assert.True(t, done())
+			assert.NotContains(t, logs.String(), tc.question)
+		})
+
+		t.Run(tc.name+" acts on y", func(t *testing.T) {
+			// Arrange
+			done := tc.setup(t)
+			iostreamstest.StubTerminal(t, "y\nnew-secret\n")
+			logs := iostreamstest.StubErr(t)
+
+			// Act
+			err := tc.cmd.RunE(tc.cmd, tc.args)
+
+			// Assert
+			require.NoError(t, err)
+			assert.True(t, done())
+			assert.Contains(t, logs.String(), tc.question)
+		})
+
+		t.Run(tc.name+" says what it kept on n", func(t *testing.T) {
+			// Arrange
+			done := tc.setup(t)
+			iostreamstest.StubTerminal(t, "n\nnew-secret\n")
+			logs := iostreamstest.StubErr(t)
+
+			// Act
+			err := tc.cmd.RunE(tc.cmd, tc.args)
+
+			// Assert
+			require.NoError(t, err)
+			assert.False(t, done())
+			assert.True(t, strings.HasSuffix(logs.String(), tc.question+tc.kept), logs.String())
+		})
+
+		t.Run(tc.name+" keeps everything without a terminal", func(t *testing.T) {
+			// Arrange
+			done := tc.setup(t)
+			iostreamstest.StubIn(t, "y\nnew-secret\n")
+			logs := iostreamstest.StubErr(t)
+
+			// Act
+			err := tc.cmd.RunE(tc.cmd, tc.args)
+
+			// Assert
+			if tc.noTerminal == "" {
+				require.NoError(t, err)
+			} else {
+				require.EqualError(t, err, tc.noTerminal)
+			}
+			assert.False(t, done())
+			assert.True(t, strings.HasSuffix(logs.String(), tc.hint), logs.String())
+			assert.NotContains(t, logs.String(), "[y/N]")
 		})
 	}
 }
@@ -299,5 +398,121 @@ func Test_confirmed(t *testing.T) {
 			// Assert
 			assert.Equal(t, tc.want, result)
 		})
+	}
+}
+
+// setupCleanData gives claude an image and data; done reports whether both are removed.
+func setupCleanData(t *testing.T) func() bool {
+	t.Helper()
+	home := t.TempDir()
+	stubToolHome(t, home)
+	dataDir := filepath.Join(home, tools.ToolsDirName, "claude", "data")
+	require.NoError(t, os.MkdirAll(dataDir, 0o700))
+	stubFlag(t, cleanCmd, dataFlagName, "true")
+
+	imageCleaned := false
+	stubDocker(t, &dockertest.Fake{CleanImageFn: func(string) error {
+		imageCleaned = true
+		return nil
+	}})
+
+	return func() bool {
+		_, err := os.Stat(dataDir)
+		dataRemoved := os.IsNotExist(err)
+		assert.Equal(t, dataRemoved, imageCleaned, "images and data go together")
+		return dataRemoved
+	}
+}
+
+// setupPrune stubs Docker; done reports whether the build cache is cleared.
+func setupPrune(t *testing.T) func() bool {
+	t.Helper()
+	withTempToolHome(t)
+	cachePruned := false
+	stubDocker(t, &dockertest.Fake{PruneBuildCacheFn: func() (string, error) {
+		cachePruned = true
+		return "", nil
+	}})
+	return func() bool { return cachePruned }
+}
+
+// setupNamespacePrune puts an image in namespace example; done reports whether it's removed.
+func setupNamespacePrune(t *testing.T) func() bool {
+	t.Helper()
+	withTempToolHome(t)
+	stubFlag(t, namespacePruneCmd, "namespace", "example")
+	image := &docker.ImageInfo{
+		Image:     "example-claude",
+		Namespace: "example",
+		Tool:      "claude",
+	}
+
+	cleaned := false
+	stubDocker(t, &dockertest.Fake{
+		ListAllImagesFn: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+			return []*docker.ImageInfo{image}, nil
+		},
+		CleanImageFn: func(string) error { cleaned = true; return nil },
+	})
+	return func() bool { return cleaned }
+}
+
+// setupVolumeRemoveAll creates two volumes; done reports whether any is removed.
+func setupVolumeRemoveAll(t *testing.T) func() bool {
+	t.Helper()
+	stubFlag(t, volumeRemoveCmd, allFlagName, "true")
+	removed := false
+	stubDocker(t, &dockertest.Fake{
+		ListVolumeNamesFn: func() ([]string, error) { return []string{"gradle", "maven"}, nil },
+		RemoveVolumeFn:    func(string) error { removed = true; return nil },
+	})
+	return func() bool { return removed }
+}
+
+// setupSecretSet stores secret github; done reports whether it's now new-secret.
+func setupSecretSet(t *testing.T) func() bool {
+	t.Helper()
+	stubSecretStore(t)
+	_, err := secretStore.Set("github", []byte("old-secret"), secretstore.SetOptions{})
+	require.NoError(t, err)
+
+	return func() bool {
+		value, _, err := secretStore.Get("github")
+		require.NoError(t, err)
+		return string(value) == "new-secret"
+	}
+}
+
+// setupSecretPrune stores a secret; done reports whether none is left.
+func setupSecretPrune(t *testing.T) func() bool {
+	t.Helper()
+	stubSecretStore(t)
+	_, err := secretStore.Set("github", []byte("test-secret"), secretstore.SetOptions{})
+	require.NoError(t, err)
+
+	return func() bool {
+		entries, err := secretStore.List()
+		require.NoError(t, err)
+		return len(entries) == 0
+	}
+}
+
+// setupAquaUpdate pins an outdated package; done reports whether the pin is updated.
+func setupAquaUpdate(t *testing.T) func() bool {
+	t.Helper()
+	stubSecretStore(t)
+	withTempToolHome(t)
+	dir := t.TempDir()
+	t.Chdir(dir)
+	writeRC(t, dir, "root = true\n[build]\naqua_packages = [\"example/tool@v1.0.0\"]\n")
+	stubDocker(t, &dockertest.Fake{AquaUpdateFn: func(string) (string, error) {
+		config := toolimage.AquaConfig([]string{"example/tool@v1.1.0"})
+		return config + sidecars.AquaLogMarker + "\n", nil
+	}})
+
+	return func() bool {
+		data, err := os.ReadFile(filepath.Join(dir, ".agenticrc.toml"))
+		require.NoError(t, err)
+		return strings.Contains(string(data), "example/tool@v1.1.0")
 	}
 }

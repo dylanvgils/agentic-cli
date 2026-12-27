@@ -28,7 +28,7 @@ Manage volumes with `agentic volume`:
 agentic volume create maven
 agentic volume list               # alias: ls, or agentic volumes
 agentic volume remove maven       # alias: rm
-agentic volume remove --all       # remove all agentic volumes
+agentic volume remove --all       # every agentic volume; asks first, --yes skips the question
 ```
 
 With the microsandbox runtime, msb stores the volume as `agentic-<name>`. `list` and `remove` cover these too; `create` is Docker-only.

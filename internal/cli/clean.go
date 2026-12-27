@@ -23,7 +23,7 @@ var cleanCmd = &cobra.Command{
   agentic clean --all
   agentic clean claude --all
   agentic clean claude --data
-  agentic clean --all --data --force`,
+  agentic clean --all --data --yes`,
 	Args:              cobra.MatchAll(cobra.MaximumNArgs(1), requireArgOrAll("tool")),
 	ValidArgsFunction: cleanToolNamesFunc,
 	RunE:              runClean,
@@ -33,7 +33,7 @@ func init() {
 	rootCmd.AddCommand(cleanCmd)
 
 	cleanCmd.Flags().Bool(dataFlagName, false, "also remove the tools' data, such as logins and sessions")
-	cleanCmd.Flags().Bool("force", false, "remove the data without asking")
+	addYesFlag(cleanCmd, "remove the data without asking")
 	addNamespaceFlag(cleanCmd)
 	addAllFlag(cleanCmd, "remove every image in every namespace and the shared images, or the tool's image in every namespace")
 }
@@ -46,7 +46,6 @@ func runClean(cmd *cobra.Command, args []string) error {
 
 	all, _ := cmd.Flags().GetBool(allFlagName)
 	data, _ := cmd.Flags().GetBool(dataFlagName)
-	force, _ := cmd.Flags().GetBool("force")
 	scope := clean.Scope{
 		Tool:      firstArg(args),
 		Namespace: namespace,
@@ -60,9 +59,12 @@ func runClean(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	confirmed := len(plan.Data) == 0 || force || newTTYPrompter().ConfirmDataRemove(plan.Data)
-	if !confirmed {
-		return nil
+	if len(plan.Data) > 0 {
+		prompter := newConfirmPrompter(cmd)
+		ok, err := prompter.ConfirmDataRemove(plan.Data)
+		if err != nil || !ok {
+			return err
+		}
 	}
 
 	logCleanSummary(plan)

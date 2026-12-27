@@ -34,6 +34,8 @@ Run `agentic help <command>` for all flags. See [Tools](tools.md) for the tools.
 
 When `build`, `update`, `clean`, `namespace prune` or `volume remove` handles several items, one that fails doesn't stop the others. The command then exits with code 1 and names the failed ones.
 
+Commands that ask before removing or overwriting something take `--yes` to skip the question. Without a terminal, such as in a script, they fail unless you pass it. Only `prune` goes on, and keeps the build cache.
+
 ## Run arguments
 
 agentic's flags go before the tool name. Everything after it goes to the tool:

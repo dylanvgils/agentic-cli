@@ -10,11 +10,13 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/infra/pager"
+	"github.com/spf13/cobra"
 )
 
 // ttyPrompter asks on the terminal; without one it refuses with a hint.
 type ttyPrompter struct {
 	terminal bool
+	yes      bool   // answers yes to every Confirm question
 	home     string // agentic data dir, to warn about a tool name in use
 }
 
@@ -24,6 +26,13 @@ func newTTYPrompter() ttyPrompter {
 		terminal: iostreams.IsTerminal(),
 		home:     toolHome,
 	}
+}
+
+// newConfirmPrompter returns a ttyPrompter that doesn't ask when cmd has --yes.
+func newConfirmPrompter(cmd *cobra.Command) ttyPrompter {
+	prompter := newTTYPrompter()
+	prompter.yes, _ = cmd.Flags().GetBool(yesFlagName)
+	return prompter
 }
 
 // TrustDir asks whether to trust dir.
@@ -85,42 +94,77 @@ func (p ttyPrompter) OfferUpgrade(installed, latest string) bool {
 	return p.ask(question, hint)
 }
 
-// ConfirmAquaUpdate asks before writing aqua package updates; without a terminal it writes nothing.
-func (p ttyPrompter) ConfirmAquaUpdate() bool {
-	return p.ask("write these updates?", "wrote nothing - run: agentic aqua update --yes to write the updates")
+// ConfirmAquaUpdate asks before writing aqua package updates.
+func (p ttyPrompter) ConfirmAquaUpdate() (bool, error) {
+	return p.confirm("write these updates?", "kept the pinned versions", "update them")
 }
 
 // ConfirmCachePrune asks before clearing Docker's build cache; without a terminal it keeps it.
 func (p ttyPrompter) ConfirmCachePrune() bool {
-	return p.ask(
+	return p.yes || p.ask(
 		"clear Docker's unused build cache, including builds outside agentic?",
-		"kept the build cache - run: agentic prune --force to clear it",
+		"kept the build cache - run: agentic prune --"+yesFlagName+" to clear it",
 	)
 }
 
-// ConfirmDataRemove asks before removing toolNames' data; without a terminal it removes nothing.
-func (p ttyPrompter) ConfirmDataRemove(toolNames []string) bool {
+// ConfirmDataRemove asks before removing toolNames' data along with their images.
+func (p ttyPrompter) ConfirmDataRemove(toolNames []string) (bool, error) {
 	question := fmt.Sprintf("remove the data of %s, including logins and sessions?", strings.Join(toolNames, ", "))
-	return p.ask(question, "removed nothing - run with --force to remove the data")
+	return p.confirm(question, "kept the images and data", "remove them")
 }
 
-// ConfirmSecretReplace asks before replacing secret name; without a terminal it refuses.
-func (p ttyPrompter) ConfirmSecretReplace(name string) bool {
+// ConfirmNamespacePrune asks before removing every image in namespace.
+func (p ttyPrompter) ConfirmNamespacePrune(namespace string) (bool, error) {
+	question := fmt.Sprintf("remove all images in namespace %q?", namespace)
+	kept := fmt.Sprintf("kept the images in namespace %q", namespace)
+	return p.confirm(question, kept, "remove them")
+}
+
+// ConfirmSecretReplace asks before replacing secret name.
+func (p ttyPrompter) ConfirmSecretReplace(name string) (bool, error) {
 	question := fmt.Sprintf("secret %s exists - replace it?", name)
-	return p.ask(question, "")
+	return p.confirm(question, "kept secret "+name, "replace it")
 }
 
-// ConfirmSecretPrune asks before removing every stored secret; without a terminal it refuses.
-func (p ttyPrompter) ConfirmSecretPrune() bool {
-	return p.ask("remove every stored secret?", "")
+// ConfirmSecretPrune asks before removing every stored secret.
+func (p ttyPrompter) ConfirmSecretPrune() (bool, error) {
+	return p.confirm("remove every stored secret?", "kept the stored secrets", "remove them")
 }
 
-// ask prompts question with a y/N choice; without a terminal it logs hint, if any, and declines.
+// ConfirmVolumeRemove asks before removing every volume, listing their labels above the question.
+func (p ttyPrompter) ConfirmVolumeRemove(labels []string) (bool, error) {
+	if p.terminal && !p.yes {
+		logging.Info("volumes to remove:")
+		for _, label := range labels {
+			logging.Detail(label)
+		}
+	}
+
+	return p.confirm("remove all agentic-managed volumes?", "kept the volumes", "remove them")
+}
+
+// confirm asks question unless --yes: a no logs kept, no terminal is an error naming action.
+func (p ttyPrompter) confirm(question, kept, action string) (bool, error) {
+	if p.yes {
+		return true, nil
+	}
+	if !p.terminal {
+		return false, fmt.Errorf("%s; pass --%s to %s", kept, yesFlagName, action)
+	}
+
+	logging.Prompt(question + " [y/N] ")
+	if !confirmed() {
+		logging.Info(kept)
+		return false, nil
+	}
+
+	return true, nil
+}
+
+// ask prompts question with a y/N choice; without a terminal it logs hint and declines.
 func (p ttyPrompter) ask(question, hint string) bool {
 	if !p.terminal {
-		if hint != "" {
-			logging.Info(hint)
-		}
+		logging.Info(hint)
 		return false
 	}
 

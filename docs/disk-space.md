@@ -22,7 +22,7 @@
 
 ```bash
 agentic prune           # asks before clearing the build cache
-agentic prune --force   # clears it without asking
+agentic prune --yes     # clears it without asking
 agentic prune --logs    # also removes every run's logs
 ```
 
@@ -37,7 +37,7 @@ To remove tool images, see `agentic clean` in [Commands](commands.md). To also r
 
 ```bash
 agentic clean claude --data          # asks first
-agentic clean --all --data           # every image and every tool's data; --force skips the question
+agentic clean --all --data           # every image and every tool's data; --yes skips the question
 ```
 
 `prune` and `clean` keep [named volumes](volumes-and-ports.md#volumes) and [marketplace clones](marketplaces.md#manage-clones):

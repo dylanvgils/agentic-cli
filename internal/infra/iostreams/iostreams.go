@@ -71,6 +71,11 @@ func (s *Streams) ErrStyle() Style {
 
 // IsTerminal reports whether In is an interactive terminal.
 func (s *Streams) IsTerminal() bool {
+	// A test's fake terminal is no file
+	if in, ok := s.In.(interface{ IsTerminal() bool }); ok {
+		return in.IsTerminal()
+	}
+
 	_, ok := TerminalFile(s.In)
 	return ok
 }

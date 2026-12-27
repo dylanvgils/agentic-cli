@@ -26,15 +26,23 @@ invoke() {
   echo y | AGENTIC_HOME="$STATE_DIR" "$bin/agentic" "$@"
 }
 
-# shim_docker builds stub tool images and hides build progress and random list order.
+# aqua_update stands in for the aqua helper container: every v1.0.0 becomes v1.1.0.
+aqua_update() {
+  sed --expression 1d --expression 's/@v1\.0\.0/@v1.1.0/'
+  echo "--- agentic: aqua log ---"
+}
+
+# shim_docker builds stub images, fakes aqua and hides build progress and random list order.
 shim_docker() {
   local call="$*" context="${*: -1}"
   if [[ "$1" == build ]]; then
-    # Only tool image builds pass the host user
-    if [[ "$call" == *HOST_UID* ]]; then
+    # Only tool image builds pass the host user; the aqua image downloads from GitHub
+    if [[ "$call" == *HOST_UID* || "$call" == *agentic-aqua* ]]; then
       echo "FROM busybox" >"$context/Dockerfile"
     fi
     real docker build --quiet "${@:2}"
+  elif [[ "$1" == run && "$call" == *" agentic-aqua "* ]]; then
+    aqua_update
   elif [[ "$1" == images && "$call" == *Repository* ]]; then
     real docker "$@" | sort
   else

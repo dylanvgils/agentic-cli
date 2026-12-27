@@ -171,7 +171,7 @@ func sliceDefault(defValue string) []string {
 func newTestCleanCmd() *cobra.Command {
 	cmd := &cobra.Command{}
 	cmd.Flags().Bool(dataFlagName, false, "")
-	cmd.Flags().Bool("force", false, "")
+	addYesFlag(cmd, "")
 	addNamespaceFlag(cmd)
 	addAllFlag(cmd, "")
 	return cmd
@@ -187,15 +187,15 @@ func newTestAquaSearchCmd() *cobra.Command {
 // newTestAquaUpdateCmd returns a command with aqua update's flags set.
 func newTestAquaUpdateCmd(yes, dryRun bool) *cobra.Command {
 	cmd := &cobra.Command{}
-	cmd.Flags().Bool("yes", yes, "")
+	cmd.Flags().Bool(yesFlagName, yes, "")
 	cmd.Flags().Bool(dryRunFlagName, dryRun, "")
 	addRegistryFlag(cmd)
 	return cmd
 }
 
-func newTestPruneCmd(force, logs bool) *cobra.Command {
+func newTestPruneCmd(yes, logs bool) *cobra.Command {
 	cmd := &cobra.Command{}
-	cmd.Flags().Bool("force", force, "")
+	cmd.Flags().Bool(yesFlagName, yes, "")
 	cmd.Flags().Bool("logs", logs, "")
 	return cmd
 }

@@ -60,8 +60,7 @@ func init() {
 
 	addRegistryFlag(aquaSearchCmd)
 
-	aquaUpdateCmd.Flags().Bool("yes", false, "write the updates without asking")
-
+	addYesFlag(aquaUpdateCmd, "write the updates without asking")
 	addDryRunFlag(aquaUpdateCmd, "only show the available updates")
 	addRegistryFlag(aquaUpdateCmd)
 }
@@ -102,8 +101,13 @@ func runAquaUpdate(cmd *cobra.Command, args []string) error {
 	if err := printAquaPlan(plan); err != nil {
 		return err
 	}
-	if !plan.Changed() || !confirmAquaUpdate(cmd) {
+	if !plan.Changed() {
 		return nil
+	}
+
+	ok, err := confirmAquaUpdate(cmd)
+	if err != nil || !ok {
+		return err
 	}
 
 	return applyAquaPlan(service, plan)
@@ -118,15 +122,15 @@ func applyAquaPlan(service *aqua.Service, plan aqua.Plan) error {
 	return nil
 }
 
-// confirmAquaUpdate reports whether to write the updates: never on --dry-run, always on --yes, else asks.
-func confirmAquaUpdate(cmd *cobra.Command) bool {
+// confirmAquaUpdate reports whether to write the updates: never on --dry-run, else once confirmed.
+func confirmAquaUpdate(cmd *cobra.Command) (bool, error) {
 	dryRun, _ := cmd.Flags().GetBool(dryRunFlagName)
 	if dryRun {
-		return false
+		return false, nil
 	}
 
-	yes, _ := cmd.Flags().GetBool("yes")
-	return yes || newTTYPrompter().ConfirmAquaUpdate()
+	prompter := newConfirmPrompter(cmd)
+	return prompter.ConfirmAquaUpdate()
 }
 
 // printAquaNames prints the match count, then one package name per line.
