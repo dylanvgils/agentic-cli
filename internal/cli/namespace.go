@@ -15,6 +15,8 @@ var namespaceCmd = &cobra.Command{
 	Aliases: []string{"ns"},
 	Short:   "Manage namespaces",
 	Long:    "Manage namespaces derived from built agentic images.",
+	Args:    cobra.NoArgs,
+	RunE:    showHelp,
 }
 
 var namespaceListCmd = &cobra.Command{

@@ -14,6 +14,8 @@ var volumeCmd = &cobra.Command{
 	Use:   "volume",
 	Short: "Manage named volumes",
 	Long:  "Manage named volumes created by agentic, in Docker and microsandbox.",
+	Args:  cobra.NoArgs,
+	RunE:  showHelp,
 }
 
 var volumeCreateCmd = &cobra.Command{

@@ -22,6 +22,8 @@ var marketplaceCmd = &cobra.Command{
 	Use:   "marketplace",
 	Short: "Manage synced marketplace clones",
 	Long:  "Manage marketplace clones downloaded by `agentic run` under $AGENTIC_HOME/marketplaces.",
+	Args:  cobra.NoArgs,
+	RunE:  showHelp,
 }
 
 var marketplaceListCmd = &cobra.Command{

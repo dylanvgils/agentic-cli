@@ -15,6 +15,7 @@ var secretCmd = &cobra.Command{
 	Short: "Manage stored secrets, such as fine-grained GitHub tokens",
 	Long:  "Manage named secrets, referred to as store:<name> in config, in the OS keychain or a private file where none works.",
 	Args:  cobra.NoArgs,
+	RunE:  showHelp,
 }
 
 var secretSetCmd = &cobra.Command{

@@ -13,6 +13,8 @@ import (
 var proxyCmd = &cobra.Command{
 	Use:   "proxy",
 	Short: "Manage the egress proxy image",
+	Args:  cobra.NoArgs,
+	RunE:  showHelp,
 }
 
 var proxyBuildCmd = &cobra.Command{

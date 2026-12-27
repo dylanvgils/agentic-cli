@@ -2,6 +2,7 @@ package cli
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -171,6 +172,21 @@ func Test_persistentPreRunE(t *testing.T) {
 		assert.True(t, ok)
 	})
 
+	t.Run("bare command group skips the Docker check", func(t *testing.T) {
+		// Arrange
+		restoreDockerContext(t)
+		stubToolHome(t, filepath.Join(t.TempDir(), "home"))
+		stubDocker(t, &dockertest.Fake{CheckDaemonFn: func() error {
+			return docker.ErrDaemonNotRunning
+		}})
+
+		// Act
+		err := persistentPreRunE(volumeCmd, nil)
+
+		// Assert
+		require.NoError(t, err)
+	})
+
 	t.Run("migration failure aborts the command", func(t *testing.T) {
 		// Arrange
 		home := t.TempDir()
@@ -296,6 +312,61 @@ func TestHomeFlag(t *testing.T) {
 	// Assert
 	require.NotNil(t, rootCmd.PersistentFlags().Lookup("home"))
 	assert.Empty(t, own)
+}
+
+// TestCommandArgs checks that Cobra validates the args of every command.
+func TestCommandArgs(t *testing.T) {
+	// Arrange
+	var missing []string
+	var walk func(cmd *cobra.Command)
+	walk = func(cmd *cobra.Command) {
+		for _, sub := range cmd.Commands() {
+			// Cobra's own commands
+			if sub.Name() == "help" || sub.Name() == "completion" {
+				continue
+			}
+
+			if sub.Args == nil {
+				missing = append(missing, sub.CommandPath()+": Args")
+			}
+			if sub.HasSubCommands() && sub.RunE == nil {
+				missing = append(missing, sub.CommandPath()+": RunE")
+			}
+			walk(sub)
+		}
+	}
+
+	// Act
+	walk(rootCmd)
+
+	// Assert
+	assert.Empty(t, missing)
+}
+
+func TestUnknownArgs(t *testing.T) {
+	for _, cmd := range []*cobra.Command{
+		aliasesCmd,
+		statusCmd,
+		versionCmd,
+		aquaCmd,
+		imageCmd,
+		marketplaceCmd,
+		namespaceCmd,
+		proxyCmd,
+		secretCmd,
+		volumeCmd,
+	} {
+		t.Run(cmd.Name(), func(t *testing.T) {
+			// Arrange
+			want := fmt.Sprintf(`unknown command "foo" for "agentic %s"`, cmd.Name())
+
+			// Act
+			err := cmd.ValidateArgs([]string{"foo"})
+
+			// Assert
+			assert.EqualError(t, err, want)
+		})
+	}
 }
 
 func Test_failUnknownHelpTopic(t *testing.T) {
