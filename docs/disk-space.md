@@ -30,7 +30,7 @@ agentic prune --logs    # also removes every run's logs
 
 - Sidecars and run networks that interrupted runs left behind.
 - Untagged agentic images.
-- Stored [custom installs](config.md#buildcustom_installs) and [custom tool](tools.md#your-own-tool) definitions that no image was built with. Only images in the active [Docker context](commands.md#global-flags) count. `agentic update` of an image in another one then [handles its custom installs as missing](images.md#versions-and-updates).
+- Stored [custom installs](config.md#buildcustom_installs) and [custom tool](tools.md#your-own-tool) definitions that no image in the active [Docker context](commands.md#global-flags) was built with.
 - Docker's unused build cache, including that of your other builds, so the next build may be slower.
 
 To remove tool images, see `agentic clean` in [Commands](commands.md). To also remove a tool's data, such as its login:

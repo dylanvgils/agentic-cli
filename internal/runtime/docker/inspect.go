@@ -16,10 +16,14 @@ type imageInspectResult struct {
 	} `json:"Config"`
 }
 
+// inspectImage returns nil, nil only when Docker says name does not exist.
 func (c *Client) inspectImage(name string) (*imageInspectResult, error) {
 	out, err := c.run("inspect", arg("format", "{{json .}}"), name)
-	if err != nil {
+	if isMissingImage(err) {
 		return nil, nil
+	}
+	if err != nil {
+		return nil, err
 	}
 
 	out = strings.TrimSpace(out)
@@ -28,6 +32,15 @@ func (c *Client) inspectImage(name string) (*imageInspectResult, error) {
 		return nil, err
 	}
 	return &result, nil
+}
+
+// isMissingImage reports whether err means no such image; case differs per version.
+func isMissingImage(err error) bool {
+	if err == nil {
+		return false
+	}
+	text := strings.ToLower(err.Error())
+	return strings.Contains(text, "no such object") || strings.Contains(text, "no such image")
 }
 
 // containerHome returns the sandbox.ToolHomeEnv entry of env, the first one when several, else "/root".

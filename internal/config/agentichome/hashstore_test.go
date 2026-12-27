@@ -12,19 +12,16 @@ import (
 
 func Test_hashStore_save(t *testing.T) {
 	// Arrange
-	store := newHashStore(t.TempDir(), "store")
+	home := t.TempDir()
+	store := newHashStore(home, "store")
 	hash := strings.Repeat("a", 64)
-	path := store.path(hash)
-	require.NoError(t, store.save(hash, []string{"old"}))
 
 	// Act
-	err := store.save(hash, []string{"new"})
+	err := store.save(hash, "value")
 
 	// Assert
 	require.NoError(t, err)
-	data, err := os.ReadFile(path)
-	require.NoError(t, err)
-	assert.Equal(t, "[\n  \"new\"\n]", string(data))
+	assert.FileExists(t, filepath.Join(home, "store", hash+".json"))
 }
 
 func Test_hashStore_hashes(t *testing.T) {

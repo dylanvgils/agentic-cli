@@ -26,10 +26,13 @@ func CustomInstallsHash(installs []agenticrc.CustomInstall) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// SaveCustomInstalls stores installs under toolHome by CustomInstallsHash, so `agentic update` can rebuild them later; a no-op without installs.
+// SaveCustomInstalls stores installs by CustomInstallsHash, unless already stored.
 func SaveCustomInstalls(toolHome string, installs []agenticrc.CustomInstall) error {
 	hash := CustomInstallsHash(installs)
 	if hash == "" {
+		return nil
+	}
+	if _, ok := LoadCustomInstalls(toolHome, hash); ok {
 		return nil
 	}
 

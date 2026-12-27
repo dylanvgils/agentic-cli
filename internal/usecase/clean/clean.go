@@ -130,8 +130,7 @@ func (s *Service) CleanProxy() error {
 	return failures.Err()
 }
 
-// Prune removes leftovers of interrupted runs, dangling images, custom installs and tool definitions no image records,
-// with logs every run's logs and, if confirmCache approves, the build cache.
+// Prune removes what nothing uses, all run logs with logs, and the confirmed build cache.
 func (s *Service) Prune(logs bool, confirmCache func() bool) error {
 	swept, err := s.docker.SweepRuns(s.home)
 	if err != nil {
@@ -396,7 +395,7 @@ func (s *Service) pruneDefinitions(inUse storedRefs, targets []Target) {
 	}
 }
 
-// pruneUnusedStored deletes and lists the custom installs and definitions no image records.
+// pruneUnusedStored deletes the custom installs and definitions no image records.
 func (s *Service) pruneUnusedStored() error {
 	refs, err := s.storedRefs()
 	if err != nil {
@@ -410,19 +409,15 @@ func (s *Service) pruneUnusedStored() error {
 	return nil
 }
 
-// pruneUnusedInstalls deletes and lists the custom installs inUse lacks, broken files too.
+// pruneUnusedInstalls deletes and lists the custom installs inUse lacks.
 func (s *Service) pruneUnusedInstalls(inUse storedRefs) error {
-	hashes, err := agentichome.StoredCustomInstalls(s.home)
+	unused, err := s.unusedInstalls(inUse)
 	if err != nil {
 		return err
 	}
 
 	var removed []string
-	for _, hash := range hashes {
-		if inUse.customInstalls[hash] {
-			continue
-		}
-
+	for _, hash := range unused {
 		label := s.installsLabel(hash)
 		if err := agentichome.RemoveCustomInstalls(s.home, hash); err != nil {
 			logging.Warnf("kept custom installs %s: %v", label, err)
@@ -437,7 +432,18 @@ func (s *Service) pruneUnusedInstalls(inUse storedRefs) error {
 	return nil
 }
 
-// installsLabel returns the names of the installs stored under hash, or hash if the file is broken.
+// unusedInstalls returns the hashes of the stored custom installs inUse lacks.
+func (s *Service) unusedInstalls(inUse storedRefs) ([]string, error) {
+	hashes, err := agentichome.StoredCustomInstalls(s.home)
+	if err != nil {
+		return nil, err
+	}
+
+	isUsed := func(hash string) bool { return inUse.customInstalls[hash] }
+	return slices.DeleteFunc(hashes, isUsed), nil
+}
+
+// installsLabel returns the install names stored under hash, or hash if broken.
 func (s *Service) installsLabel(hash string) string {
 	installs, ok := agentichome.LoadCustomInstalls(s.home, hash)
 	if !ok {

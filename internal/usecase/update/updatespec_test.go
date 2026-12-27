@@ -818,6 +818,26 @@ func Test_Service_applyRecovered(t *testing.T) {
 }
 
 func Test_rebuild(t *testing.T) {
+	t.Run("stores custom installs again when a prune removed them during the build", func(t *testing.T) {
+		// Arrange
+		home := t.TempDir()
+		installs := []agenticrc.CustomInstall{{Name: "helm", Run: []string{"echo helm"}}}
+		hash := agentichome.CustomInstallsHash(installs)
+		d := &dockertest.Fake{BuildToolFn: func(tools.Tool, string, toolimage.BuildOptions) error {
+			return agentichome.RemoveCustomInstalls(home, hash)
+		}}
+		svc := New(d, &fakeUpstream{}, builtinRegistry(), layers.Builtin(), home)
+		opts := toolimage.BuildOptions{CustomInstalls: installs}
+
+		// Act
+		err := svc.rebuild(claudeTarget(opts), nil, false)
+
+		// Assert
+		require.NoError(t, err)
+		_, ok := agentichome.LoadCustomInstalls(home, hash)
+		assert.True(t, ok)
+	})
+
 	t.Run("stores custom installs before building", func(t *testing.T) {
 		// Arrange
 		home := t.TempDir()

@@ -436,6 +436,26 @@ func TestService_Apply(t *testing.T) {
 		assert.Equal(t, []agenticrc.Tool{defined}, stored)
 	})
 
+	t.Run("stores custom installs again when a prune removed them during the build", func(t *testing.T) {
+		// Arrange
+		iostreamstest.StubErr(t)
+		home := t.TempDir()
+		installs := []agenticrc.CustomInstall{{Name: "helm", Run: []string{"echo helm"}}}
+		hash := agentichome.CustomInstallsHash(installs)
+		d := &dockertest.Fake{BuildToolFn: func(tools.Tool, string, toolimage.BuildOptions) error {
+			return agentichome.RemoveCustomInstalls(home, hash)
+		}}
+		plan := newPlan(toolimage.BuildOptions{CustomInstalls: installs}, "claude")
+
+		// Act
+		err := New(d, builtinRegistry(), layers.Builtin(), home).Apply(plan)
+
+		// Assert
+		require.NoError(t, err)
+		_, ok := agentichome.LoadCustomInstalls(home, hash)
+		assert.True(t, ok)
+	})
+
 	t.Run("stores custom installs before building", func(t *testing.T) {
 		// Arrange
 		iostreamstest.StubErr(t)
