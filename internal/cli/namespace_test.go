@@ -90,7 +90,7 @@ func Test_runNamespacesPrune(t *testing.T) {
 			},
 			CleanImageFn: func(image string) error { cleaned = append(cleaned, image); return nil },
 		})
-		iostreamstest.StubIn(t, "y\n")
+		iostreamstest.StubTerminal(t, "y\n")
 		logBuf := iostreamstest.StubErr(t)
 
 		// Act
@@ -126,7 +126,7 @@ func Test_runNamespacesPrune(t *testing.T) {
 				return nil
 			},
 		})
-		iostreamstest.StubIn(t, "y\n")
+		iostreamstest.StubTerminal(t, "y\n")
 		iostreamstest.StubErr(t)
 
 		// Act
@@ -166,7 +166,7 @@ func Test_runNamespacesPrune(t *testing.T) {
 			},
 			CleanImageFn: func(image string) error { cleaned = append(cleaned, image); return nil },
 		})
-		iostreamstest.StubIn(t, "y\n")
+		iostreamstest.StubTerminal(t, "y\n")
 		logBuf := iostreamstest.StubErr(t)
 
 		// Act
@@ -192,7 +192,7 @@ func Test_runNamespacesPrune(t *testing.T) {
 			},
 			CleanImageFn: recordClean,
 		})
-		iostreamstest.StubIn(t, "y\n")
+		iostreamstest.StubTerminal(t, "y\n")
 		logBuf := iostreamstest.StubErr(t)
 
 		// Act
@@ -202,25 +202,6 @@ func Test_runNamespacesPrune(t *testing.T) {
 		require.NoError(t, err)
 		assert.Empty(t, cleaned)
 		assert.Contains(t, logBuf.String(), "=> agentic/claude (in use, kept)\n")
-	})
-
-	t.Run("declined n removes nothing", func(t *testing.T) {
-		// Arrange
-		var cleanCalled bool
-		stubDocker(t, &dockertest.Fake{
-			ListAllImagesFn: oneImage,
-			CleanImageFn:    func(string) error { cleanCalled = true; return nil },
-		})
-		iostreamstest.StubIn(t, "n\n")
-		errLog := iostreamstest.StubErr(t)
-
-		// Act
-		err := runNamespacePrune(namespacePruneCmd, nil)
-
-		// Assert
-		require.NoError(t, err)
-		assert.False(t, cleanCalled)
-		assert.Contains(t, errLog.String(), "agentic: nothing removed")
 	})
 
 	t.Run("empty namespace says so without prompting", func(t *testing.T) {

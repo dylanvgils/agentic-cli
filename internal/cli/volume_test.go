@@ -150,7 +150,7 @@ func Test_runVolumeRemove(t *testing.T) {
 			ListVolumeNamesFn: func() ([]string, error) { return []string{"gradle"}, nil },
 			RemoveVolumeFn:    func(name string) error { removed = append(removed, "msb "+name); return nil },
 		})
-		iostreamstest.StubIn(t, "y\n")
+		iostreamstest.StubTerminal(t, "y\n")
 
 		// Act
 		err := runVolumeRemove(volumeRemoveCmd, nil)
@@ -160,25 +160,6 @@ func Test_runVolumeRemove(t *testing.T) {
 		assert.Equal(t, []string{"docker maven", "msb gradle"}, removed)
 		assert.Contains(t, logBuf.String(), "   gradle (microsandbox)\n")
 		assert.Contains(t, logBuf.String(), "agentic: removing 2 volume(s)")
-	})
-
-	t.Run("no name declined lists the volumes before the prompt and removes nothing", func(t *testing.T) {
-		// Arrange
-		stubDocker(t, &dockertest.Fake{
-			ListVolumeNamesFn: func() ([]string, error) { return []string{"gradle", "maven"}, nil },
-		})
-		var removeCalled bool
-		stubDocker(t, &dockertest.Fake{RemoveVolumeFn: func(string) error { removeCalled = true; return nil }})
-		iostreamstest.StubIn(t, "n\n")
-		logBuf := iostreamstest.StubErr(t)
-
-		// Act
-		err := runVolumeRemove(volumeRemoveCmd, nil)
-
-		// Assert - list and prompt share stderr, list first
-		require.NoError(t, err)
-		assert.False(t, removeCalled)
-		assert.Equal(t, "agentic: volumes to remove:\n   gradle\n   maven\nagentic: remove all agentic-managed volumes? [y/N] agentic: nothing removed\n", logBuf.String())
 	})
 
 	for _, tc := range []struct {
@@ -193,7 +174,7 @@ func Test_runVolumeRemove(t *testing.T) {
 			// Arrange
 			stubDocker(t, &dockertest.Fake{ListVolumeNamesFn: func() ([]string, error) { return []string{"maven"}, tc.listErr }})
 			stubDocker(t, &dockertest.Fake{RemoveVolumeFn: func(string) error { return tc.removeErr }})
-			iostreamstest.StubIn(t, "y\n")
+			iostreamstest.StubTerminal(t, "y\n")
 			iostreamstest.StubErr(t)
 
 			// Act

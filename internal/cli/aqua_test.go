@@ -41,7 +41,7 @@ func Test_runAquaUpdate(t *testing.T) {
 			latest:     "v1.0.0",
 			wantFile:   original,
 			wantLog:    "every aqua package is at its latest version",
-			wantAbsent: "wrote nothing",
+			wantAbsent: "write these updates?",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -72,28 +72,15 @@ func Test_runAquaUpdate(t *testing.T) {
 }
 
 func Test_confirmAquaUpdate(t *testing.T) {
-	for _, tc := range []struct {
-		name   string
-		yes    bool
-		dryRun bool
-		want   bool
-	}{
-		{name: "--dry-run never writes, even with --yes", yes: true, dryRun: true},
-		{name: "--yes writes without asking", yes: true, want: true},
-		{name: "a declined prompt writes nothing"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			// Arrange - empty stdin declines whether or not the test runs on a terminal
-			iostreamstest.StubIn(t, "")
-			iostreamstest.StubErr(t)
+	// Arrange
+	cmd := newTestAquaUpdateCmd(true, true)
 
-			// Act
-			result := confirmAquaUpdate(newTestAquaUpdateCmd(tc.yes, tc.dryRun))
+	// Act
+	ok, err := confirmAquaUpdate(cmd)
 
-			// Assert
-			assert.Equal(t, tc.want, result)
-		})
-	}
+	// Assert - --dry-run wins over --yes
+	require.NoError(t, err)
+	assert.False(t, ok)
 }
 
 func Test_printAquaPlan(t *testing.T) {

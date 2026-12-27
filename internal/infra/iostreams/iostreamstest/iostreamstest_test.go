@@ -21,6 +21,19 @@ func TestStubIn(t *testing.T) {
 	assert.Equal(t, "y\n", string(got))
 }
 
+func TestStubTerminal(t *testing.T) {
+	// Arrange
+	StubTerminal(t, "y\n")
+
+	// Act
+	got, err := io.ReadAll(iostreams.Default().In)
+
+	// Assert
+	require.NoError(t, err)
+	assert.Equal(t, "y\n", string(got))
+	assert.True(t, iostreams.IsTerminal())
+}
+
 func TestStubOut(t *testing.T) {
 	// Arrange
 	buf := StubOut(t)

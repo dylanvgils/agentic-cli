@@ -21,6 +21,12 @@ paths:
   - Take an `io.Writer` for a buffer, pipe or table.
 - Use `iostreams.Default().Out`/`.Err` only for tables, subprocesses and Cobra.
 - Color comes only from `Streams.OutStyle`/`ErrStyle`.
+- A command that asks before it removes or overwrites something:
+  - Gets its skip flag, always `--yes`, from `addYesFlag`.
+  - Asks through a `ttyPrompter` method from `newConfirmPrompter`, only when there is something to do.
+  - On "n", prints one `Info` saying what was kept and exits 0.
+  - Without a terminal or `--yes`, returns an error that names `--yes`.
+  - If the question covers only a part of the work, does the rest and marks that part's step `(kept)`.
 - Dry runs print with `sandbox.PrintDryRun`/`PrintDryRunText` from a separate `DryRun` func. Only the cli checks the flag.
 - If an error stops the operation, return it and don't log it.
 - If the operation continues after an error, log it with `Warn` and don't return it. Exempt: best-effort cleanup, which ignores it with `_ =`.

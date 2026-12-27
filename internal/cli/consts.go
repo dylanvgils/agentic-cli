@@ -15,6 +15,7 @@ const (
 	noDindFlagName       = "no-dind"
 	dryRunFlagName       = "dry-run"
 	allFlagName          = "all"
+	yesFlagName          = "yes"
 	formatFlagName       = "format"
 	noCacheFlagName      = "no-cache"
 	pullFlagName         = "pull"

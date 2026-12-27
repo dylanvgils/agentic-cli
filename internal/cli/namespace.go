@@ -43,6 +43,7 @@ func init() {
 	rootCmd.AddCommand(namespaceCmd, namespacesCmd)
 	namespaceCmd.AddCommand(namespaceListCmd, namespacePruneCmd)
 
+	addYesFlag(namespacePruneCmd, "remove the images without asking")
 	addNamespaceFlag(namespacePruneCmd)
 }
 
@@ -71,10 +72,10 @@ func runNamespacePrune(cmd *cobra.Command, _ []string) error {
 		return nil
 	}
 
-	logging.Promptf("remove all images in namespace %q? [y/N] ", namespace)
-	if !confirmed() {
-		logging.Info("nothing removed")
-		return nil
+	prompter := newConfirmPrompter(cmd)
+	ok, err := prompter.ConfirmNamespacePrune(namespace)
+	if err != nil || !ok {
+		return err
 	}
 
 	logCleanSummary(plan)

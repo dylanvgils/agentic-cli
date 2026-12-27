@@ -73,8 +73,8 @@ func init() {
 
 	secretSetCmd.Flags().String("expires", "", "the secret's expiry date (YYYY-MM-DD), to warn before it expires")
 	secretSetCmd.Flags().Bool("file", false, "store in a private file in agentic home even where a keychain works")
-	secretSetCmd.Flags().Bool("yes", false, "replace an existing secret without asking")
-	secretPruneCmd.Flags().Bool("yes", false, "remove every secret without asking")
+	addYesFlag(secretSetCmd, "replace an existing secret without asking")
+	addYesFlag(secretPruneCmd, "remove every secret without asking")
 }
 
 func runSecretSet(cmd *cobra.Command, args []string) error {
@@ -87,7 +87,8 @@ func runSecretSet(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	if err := confirmSecretReplace(cmd, name); err != nil {
+	ok, err := confirmSecretReplace(cmd, name)
+	if err != nil || !ok {
 		return err
 	}
 
@@ -127,8 +128,10 @@ func runSecretRemove(_ *cobra.Command, args []string) error {
 }
 
 func runSecretPrune(cmd *cobra.Command, _ []string) error {
-	if yes, _ := cmd.Flags().GetBool("yes"); !yes && !newTTYPrompter().ConfirmSecretPrune() {
-		return fmt.Errorf("kept the stored secrets; pass --yes to remove them")
+	prompter := newConfirmPrompter(cmd)
+	ok, err := prompter.ConfirmSecretPrune()
+	if err != nil || !ok {
+		return err
 	}
 
 	logging.Info("pruning stored secrets")
@@ -175,20 +178,22 @@ func readSecretValue(name string) ([]byte, error) {
 	return value, nil
 }
 
-// confirmSecretReplace asks before replacing an existing secret unless --yes; without a terminal it refuses.
-func confirmSecretReplace(cmd *cobra.Command, name string) error {
-	if yes, _ := cmd.Flags().GetBool("yes"); yes {
-		return nil
+// confirmSecretReplace reports whether to store name, asking when it already exists.
+func confirmSecretReplace(cmd *cobra.Command, name string) (bool, error) {
+	prompter := newConfirmPrompter(cmd)
+	// With --yes, don't let a failing lookup stop the set
+	if prompter.yes {
+		return true, nil
 	}
 
 	_, exists, err := secretStore.Lookup(name)
-	if err != nil || !exists {
-		return err
+	if err != nil {
+		return false, err
 	}
-	if !newTTYPrompter().ConfirmSecretReplace(name) {
-		return fmt.Errorf("secret %s exists; pass --yes to replace it", name)
+	if !exists {
+		return true, nil
 	}
-	return nil
+	return prompter.ConfirmSecretReplace(name)
 }
 
 // secretRows returns the list table's rows for entries.

@@ -21,19 +21,16 @@ var pruneCmd = &cobra.Command{
 func init() {
 	rootCmd.AddCommand(pruneCmd)
 
-	pruneCmd.Flags().Bool("force", false, "clear the build cache without asking")
 	pruneCmd.Flags().Bool("logs", false, "also remove every run's logs, regardless of age")
+	addYesFlag(pruneCmd, "clear the build cache without asking")
 }
 
 func runPrune(cmd *cobra.Command, _ []string) error {
-	force, _ := cmd.Flags().GetBool("force")
 	logs, _ := cmd.Flags().GetBool("logs")
-	confirmCache := func() bool {
-		return force || newTTYPrompter().ConfirmCachePrune()
-	}
+	prompter := newConfirmPrompter(cmd)
 
 	logging.Info("pruning unused resources")
 	runs := toolruns.New(dockerClient, msbClient)
 	svc := clean.New(toolHome, dockerClient, toolRegistry, runs)
-	return svc.Prune(logs, confirmCache)
+	return svc.Prune(logs, prompter.ConfirmCachePrune)
 }

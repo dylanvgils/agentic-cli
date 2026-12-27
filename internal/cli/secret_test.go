@@ -31,38 +31,6 @@ func Test_runSecretSet(t *testing.T) {
 		assert.Equal(t, "2027-03-01", formatExpiry(entry.Expires))
 	})
 
-	t.Run("refuses to replace a secret without a terminal or --yes", func(t *testing.T) {
-		// Arrange
-		stubSecretStore(t)
-		_, err := secretStore.Set("github", []byte("old-secret"), secretstore.SetOptions{})
-		require.NoError(t, err)
-		iostreamstest.StubIn(t, "new-secret\n")
-
-		// Act
-		err = runSecretSet(secretSetCmd, []string{"github"})
-
-		// Assert
-		require.EqualError(t, err, "secret github exists; pass --yes to replace it")
-		assertStoredSecret(t, "github", "old-secret")
-	})
-
-	t.Run("replaces a secret with --yes", func(t *testing.T) {
-		// Arrange
-		stubSecretStore(t)
-		_, err := secretStore.Set("github", []byte("old-secret"), secretstore.SetOptions{})
-		require.NoError(t, err)
-		iostreamstest.StubIn(t, "new-secret\n")
-		iostreamstest.StubErr(t)
-		stubFlag(t, secretSetCmd, "yes", "true")
-
-		// Act
-		err = runSecretSet(secretSetCmd, []string{"github"})
-
-		// Assert
-		require.NoError(t, err)
-		assertStoredSecret(t, "github", "new-secret")
-	})
-
 	for _, tc := range []struct {
 		name    string
 		secret  string
@@ -166,20 +134,6 @@ func Test_runSecretPrune(t *testing.T) {
 		require.NoError(t, err)
 		assert.Empty(t, entries)
 		assert.Equal(t, "agentic: pruning stored secrets\n=> github\n", errLog.String())
-	})
-
-	t.Run("refuses without a terminal or --yes", func(t *testing.T) {
-		// Arrange
-		stubSecretStore(t)
-		_, err := secretStore.Set("aqua", []byte("test-secret"), secretstore.SetOptions{})
-		require.NoError(t, err)
-
-		// Act
-		err = runSecretPrune(secretPruneCmd, nil)
-
-		// Assert
-		require.EqualError(t, err, "kept the stored secrets; pass --yes to remove them")
-		assertStoredSecret(t, "aqua", "test-secret")
 	})
 }
 

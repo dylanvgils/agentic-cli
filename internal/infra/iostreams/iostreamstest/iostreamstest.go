@@ -9,12 +9,30 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams"
 )
 
+// terminal is an In that counts as a terminal.
+type terminal struct {
+	*strings.Reader
+}
+
+// IsTerminal makes Streams.IsTerminal report true.
+func (terminal) IsTerminal() bool { return true }
+
 // StubIn makes the default In read input for the duration of the test.
 func StubIn(t testing.TB, input string) {
 	t.Helper()
 
 	swap(t, func(s *iostreams.Streams) *iostreams.Streams {
 		return iostreams.New(strings.NewReader(input), s.Out, s.Err)
+	})
+}
+
+// StubTerminal makes the default In a terminal where the user types input for the duration of the test.
+func StubTerminal(t testing.TB, input string) {
+	t.Helper()
+
+	in := terminal{Reader: strings.NewReader(input)}
+	swap(t, func(s *iostreams.Streams) *iostreams.Streams {
+		return iostreams.New(in, s.Out, s.Err)
 	})
 }
 
