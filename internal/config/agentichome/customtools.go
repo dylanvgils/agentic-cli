@@ -6,9 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
@@ -17,9 +14,6 @@ import (
 
 // CustomToolsDirName is the $AGENTIC_HOME subdirectory of the custom tools.
 const CustomToolsDirName = "custom-tools"
-
-// customToolExt ends every stored tool's file name.
-const customToolExt = ".json"
 
 // ErrNoStoredDefinition is RecordedTool's error.
 var ErrNoStoredDefinition = errors.New("no stored definition")
@@ -38,8 +32,8 @@ func SaveCustomTool(toolHome string, t agenticrc.Tool) error {
 		return err
 	}
 	hash := CustomToolHash(t)
-	path := customToolPath(toolHome, hash)
-	return hostfs.Data.SaveJSON(path, t)
+	store := customToolsStore(toolHome)
+	return store.save(hash, t)
 }
 
 // RecordToolBuilt resets name's update check and stores defined, nil unless it's a project tool.
@@ -58,7 +52,8 @@ func RecordToolBuilt(toolHome, name string, defined *agenticrc.Tool) error {
 
 // LoadCustomTools returns the stored tools and an error naming the broken files.
 func LoadCustomTools(toolHome string) ([]agenticrc.Tool, error) {
-	hashes, err := customToolHashes(toolHome)
+	store := customToolsStore(toolHome)
+	hashes, err := store.hashes()
 	if err != nil {
 		return nil, err
 	}
@@ -90,42 +85,14 @@ func RecordedTool(toolHome, name, hash string) (agenticrc.Tool, error) {
 
 // RemoveCustomTool deletes the tool stored under hash, if any.
 func RemoveCustomTool(toolHome, hash string) error {
-	if !validContentHash.MatchString(hash) {
-		return nil
-	}
-
-	path := customToolPath(toolHome, hash)
-	err := os.Remove(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-	return err
-}
-
-// customToolHashes returns the sorted hashes of the stored tools.
-func customToolHashes(toolHome string) ([]string, error) {
-	dir := filepath.Join(toolHome, CustomToolsDirName)
-	entries, err := os.ReadDir(dir)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-
-	var hashes []string
-	for _, entry := range entries {
-		hash, isTool := strings.CutSuffix(entry.Name(), customToolExt)
-		if isTool && !entry.IsDir() && validContentHash.MatchString(hash) {
-			hashes = append(hashes, hash)
-		}
-	}
-	return hashes, nil
+	store := customToolsStore(toolHome)
+	return store.remove(hash)
 }
 
 // loadCustomTool reads the tool stored under hash and checks its content.
 func loadCustomTool(toolHome, hash string) (agenticrc.Tool, error) {
-	path := customToolPath(toolHome, hash)
+	store := customToolsStore(toolHome)
+	path := store.path(hash)
 	t, err := hostfs.LoadJSON[agenticrc.Tool](path)
 	if err != nil {
 		return agenticrc.Tool{}, err
@@ -139,6 +106,6 @@ func loadCustomTool(toolHome, hash string) (agenticrc.Tool, error) {
 	return t, nil
 }
 
-func customToolPath(toolHome, hash string) string {
-	return filepath.Join(toolHome, CustomToolsDirName, hash+customToolExt)
+func customToolsStore(toolHome string) hashStore {
+	return newHashStore(toolHome, CustomToolsDirName)
 }

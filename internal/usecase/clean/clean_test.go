@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -768,9 +769,46 @@ func TestService_Prune(t *testing.T) {
 		assert.Contains(t, out, "=> unused tool definitions\n   testtool\n")
 	})
 
-	t.Run("a failed image listing deletes no definition", func(t *testing.T) {
+	t.Run("removes custom installs no image records and lists their names", func(t *testing.T) {
 		// Arrange
 		home := t.TempDir()
+		unused := []agenticrc.CustomInstall{
+			{Name: "helm", Run: []string{"echo old"}},
+			{Name: "golangci-lint", Run: []string{"echo lint"}},
+		}
+		used := []agenticrc.CustomInstall{{Name: "helm", Run: []string{"echo new"}}}
+		for _, installs := range [][]agenticrc.CustomInstall{unused, used} {
+			require.NoError(t, agentichome.SaveCustomInstalls(home, installs))
+		}
+		brokenHash := strings.Repeat("0", 64)
+		brokenPath := filepath.Join(home, agentichome.CustomInstallsDirName, brokenHash+".json")
+		require.NoError(t, os.WriteFile(brokenPath, []byte("{"), 0o600))
+		usedHash := agentichome.CustomInstallsHash(used)
+		image := &docker.ImageInfo{CustomInstallsHash: usedHash}
+		d := &dockertest.Fake{
+			ListAllImagesFn: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
+				return []*docker.ImageInfo{image}, nil
+			},
+		}
+
+		// Act
+		out := iostreamstest.CaptureErr(t, func() {
+			err := New(home, d, builtinRegistry(), fakeRuns{}).Prune(false, func() bool { return false })
+			require.NoError(t, err)
+		})
+
+		// Assert
+		stored, err := agentichome.StoredCustomInstalls(home)
+		require.NoError(t, err)
+		assert.Equal(t, []string{usedHash}, stored)
+		assert.Contains(t, out, "=> unused custom installs\n   "+brokenHash+"\n   helm, golangci-lint\n")
+	})
+
+	t.Run("a failed image listing deletes nothing stored", func(t *testing.T) {
+		// Arrange
+		home := t.TempDir()
+		installs := []agenticrc.CustomInstall{{Name: "helm", Run: []string{"echo helm"}}}
+		require.NoError(t, agentichome.SaveCustomInstalls(home, installs))
 		tool := customTool("testtool", "https://example.test/old.sh")
 		require.NoError(t, agentichome.SaveCustomTool(home, tool))
 		d := &dockertest.Fake{
@@ -790,6 +828,8 @@ func TestService_Prune(t *testing.T) {
 		stored, loadErr := agentichome.LoadCustomTools(home)
 		require.NoError(t, loadErr)
 		assert.Equal(t, []agenticrc.Tool{tool}, stored)
+		_, installsStored := agentichome.LoadCustomInstalls(home, agentichome.CustomInstallsHash(installs))
+		assert.True(t, installsStored)
 	})
 }
 

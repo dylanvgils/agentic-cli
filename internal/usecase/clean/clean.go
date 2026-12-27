@@ -130,8 +130,8 @@ func (s *Service) CleanProxy() error {
 	return failures.Err()
 }
 
-// Prune removes leftovers of interrupted runs, dangling images, tool definitions no image records, with logs every
-// run's logs and, if confirmCache approves, the build cache.
+// Prune removes leftovers of interrupted runs, dangling images, custom installs and tool definitions no image records,
+// with logs every run's logs and, if confirmCache approves, the build cache.
 func (s *Service) Prune(logs bool, confirmCache func() bool) error {
 	swept, err := s.docker.SweepRuns(s.home)
 	if err != nil {
@@ -143,7 +143,7 @@ func (s *Service) Prune(logs bool, confirmCache func() bool) error {
 	if err := stepReclaimed("dangling agentic images", s.docker.PruneImages); err != nil {
 		return err
 	}
-	if err := s.pruneUnusedDefinitions(); err != nil {
+	if err := s.pruneUnusedStored(); err != nil {
 		return err
 	}
 
@@ -396,15 +396,65 @@ func (s *Service) pruneDefinitions(inUse storedRefs, targets []Target) {
 	}
 }
 
-// pruneUnusedDefinitions deletes and lists the definitions no image records.
-func (s *Service) pruneUnusedDefinitions() error {
+// pruneUnusedStored deletes and lists the custom installs and definitions no image records.
+func (s *Service) pruneUnusedStored() error {
 	refs, err := s.storedRefs()
 	if err != nil {
 		return err
 	}
 
+	if err := s.pruneUnusedInstalls(refs); err != nil {
+		return err
+	}
+	s.pruneUnusedDefinitions(refs)
+	return nil
+}
+
+// pruneUnusedInstalls deletes and lists the custom installs inUse lacks, broken files too.
+func (s *Service) pruneUnusedInstalls(inUse storedRefs) error {
+	hashes, err := agentichome.StoredCustomInstalls(s.home)
+	if err != nil {
+		return err
+	}
+
+	var removed []string
+	for _, hash := range hashes {
+		if inUse.customInstalls[hash] {
+			continue
+		}
+
+		label := s.installsLabel(hash)
+		if err := agentichome.RemoveCustomInstalls(s.home, hash); err != nil {
+			logging.Warnf("kept custom installs %s: %v", label, err)
+			continue
+		}
+		removed = append(removed, label)
+	}
+
+	slices.Sort(removed)
+	removed = slices.Compact(removed)
+	stepRemoved("unused custom installs", removed)
+	return nil
+}
+
+// installsLabel returns the names of the installs stored under hash, or hash if the file is broken.
+func (s *Service) installsLabel(hash string) string {
+	installs, ok := agentichome.LoadCustomInstalls(s.home, hash)
+	if !ok {
+		return hash
+	}
+
+	names := make([]string, 0, len(installs))
+	for _, install := range installs {
+		names = append(names, install.Name)
+	}
+	return strings.Join(names, ", ")
+}
+
+// pruneUnusedDefinitions deletes and lists the definitions inUse lacks.
+func (s *Service) pruneUnusedDefinitions(inUse storedRefs) {
 	var names []string
-	for _, t := range s.unusedDefinitions(refs) {
+	for _, t := range s.unusedDefinitions(inUse) {
 		hash := agentichome.CustomToolHash(t)
 		if err := agentichome.RemoveCustomTool(s.home, hash); err != nil {
 			logging.Warnf("kept %s definition: %v", t.Name, err)
@@ -416,7 +466,6 @@ func (s *Service) pruneUnusedDefinitions() error {
 	slices.Sort(names)
 	names = slices.Compact(names)
 	stepRemoved("unused tool definitions", names)
-	return nil
 }
 
 // unusedDefinitions returns the stored definitions inUse lacks.

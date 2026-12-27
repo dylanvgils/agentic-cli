@@ -1,4 +1,4 @@
-// Package agentichome owns the files agentic keeps in $AGENTIC_HOME: agentic.json, state.json and the custom-installs store.
+// Package agentichome owns the files agentic keeps in $AGENTIC_HOME: agentic.json, state.json and the stores of custom installs and tools.
 package agentichome
 
 import (

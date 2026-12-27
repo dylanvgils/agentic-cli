@@ -11,7 +11,7 @@
 - `logs/<YYYYMMDD>-<HHMMSS>-<id>/` - one dir per run, kept for [`log_retention_days`](config.md#agenticjson):
     - `commands.jsonl` - every `docker` and `msb` command of the run, with start time, exit code and duration. `--env` values show as `***`.
     - `proxy.jsonl` - the proxy's [access log](egress-proxy.md#access-log), with the proxy on.
-- `custom-installs/` - the [custom installs](config.md#buildcustom_installs) each image was built with, for `agentic update`. `agentic clean` removes unused ones.
+- `custom-installs/` - the [custom installs](config.md#buildcustom_installs) each image was built with, for `agentic update`. `agentic prune` removes unused ones.
 - `custom-tools/` - the [custom tool](tools.md#your-own-tool) definitions each image was built from. `agentic prune` removes unused ones.
 
 `--home` overrides it for one command: `agentic --home /opt/agentic run claude`.
@@ -30,7 +30,7 @@ agentic prune --logs    # also removes every run's logs
 
 - Sidecars and run networks that interrupted runs left behind.
 - Untagged agentic images.
-- Stored [custom tool](tools.md#your-own-tool) definitions that no image was built from.
+- Stored [custom installs](config.md#buildcustom_installs) and [custom tool](tools.md#your-own-tool) definitions that no image was built with. Only images in the active [Docker context](commands.md#global-flags) count. `agentic update` of an image in another one then [handles its custom installs as missing](images.md#versions-and-updates).
 - Docker's unused build cache, including that of your other builds, so the next build may be slower.
 
 To remove tool images, see `agentic clean` in [Commands](commands.md). To also remove a tool's data, such as its login:
