@@ -14,7 +14,6 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
-	"github.com/dylanvgils/agentic-cli/internal/infra/batch"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/infra/version"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
@@ -118,11 +117,11 @@ func (s *Service) DryRun(plan Plan) error {
 func (s *Service) Apply(plan Plan) error {
 	// Shared, so namespaces reuse layers
 	cacheBust := docker.NewCacheBust()
-	b := batch.New("update", len(plan.Targets))
+	failures := logging.NewFailures("update", len(plan.Targets))
 	for _, t := range plan.Targets {
 		t.Opts.CacheBust = cacheBust
 		if err := s.apply(t); err != nil {
-			b.Fail(t.Image, err)
+			failures.Fail(t.Image, err)
 			continue
 		}
 		if err := agentichome.RecordToolBuilt(s.home, t.Tool.Name, t.Defined); err != nil {
@@ -132,7 +131,7 @@ func (s *Service) Apply(plan Plan) error {
 
 	// Best effort: a failed cleanup never fails the update
 	_, _ = s.docker.PruneImages()
-	return b.Err()
+	return failures.Err()
 }
 
 // checkTool refuses a named tool that isn't allowed or whose project definition can't be built.

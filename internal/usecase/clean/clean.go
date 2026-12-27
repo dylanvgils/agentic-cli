@@ -10,13 +10,18 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
-	"github.com/dylanvgils/agentic-cli/internal/infra/batch"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 )
 
 // removalAction names the action in a removal error.
 const removalAction = "removal"
+
+// Labels of the shared resources that aren't a sidecar image.
+const (
+	baseLabel    = "base"
+	networkLabel = "network"
+)
 
 // Service removes agentic-owned images from every runtime and shared Docker resources.
 type Service struct {
@@ -45,8 +50,7 @@ type Plan struct {
 func (p Plan) size() int {
 	size := len(p.Targets) + len(p.Data)
 	if p.SharedResources {
-		// The base images and the network
-		size += len(sharedSidecars()) + 2
+		size += len(sharedResources())
 	}
 	return size
 }
@@ -94,29 +98,29 @@ func (s *Service) Resolve(scope Scope) (Plan, error) {
 // Apply removes all of plan, except what active runs use; a failure never stops the rest.
 func (s *Service) Apply(plan Plan) error {
 	size := plan.size()
-	b := batch.New(removalAction, size)
-	if err := s.removeTargets(b, plan.Targets); err != nil {
+	failures := logging.NewFailures(removalAction, size)
+	if err := s.removeTargets(failures, plan.Targets); err != nil {
 		return err
 	}
 
 	if plan.SharedResources {
 		logging.Separate()
-		s.removeSharedResources(b)
+		s.removeSharedResources(failures)
 	}
 	if len(plan.Data) > 0 {
 		logging.Separate()
-		s.removeData(b, plan.Data)
+		s.removeData(failures, plan.Data)
 	}
-	return b.Err()
+	return failures.Err()
 }
 
 // CleanProxy removes the proxy image, unless an active run uses it.
 func (s *Service) CleanProxy() error {
 	s.sweepInterrupted()
 
-	b := batch.New(removalAction, 1)
-	s.cleanSidecarImages(b, sidecars.ProxyImage)
-	return b.Err()
+	failures := logging.NewFailures(removalAction, 1)
+	s.cleanSidecarImages(failures, sidecars.ProxyImage)
+	return failures.Err()
 }
 
 // Prune removes leftovers of interrupted runs, dangling images, tool definitions no image records, with logs every
@@ -149,7 +153,7 @@ func (s *Service) Prune(logs bool, confirmCache func() bool) error {
 }
 
 // removeTargets removes the targets' images and unused stored entries; an error means it removed nothing.
-func (s *Service) removeTargets(b *batch.Batch, targets []Target) error {
+func (s *Service) removeTargets(failures *logging.Failures, targets []Target) error {
 	if len(targets) == 0 {
 		return nil
 	}
@@ -166,7 +170,7 @@ func (s *Service) removeTargets(b *batch.Batch, targets []Target) error {
 			continue
 		}
 		if err := s.removeTarget(t); err != nil {
-			b.Fail(t.Label, err)
+			failures.Fail(t.Label, err)
 		}
 	}
 
@@ -199,32 +203,32 @@ func (s *Service) removeImage(image string) error {
 }
 
 // removeSharedResources removes the base and sidecar images, leftover runs and agentic-net; active runs keep theirs.
-func (s *Service) removeSharedResources(b *batch.Batch) {
+func (s *Service) removeSharedResources(failures *logging.Failures) {
 	logging.Info("removing shared resources")
 
-	logging.Step("base")
+	logging.Step(baseLabel)
 	if err := s.docker.CleanBaseImages(); err != nil {
-		b.Fail("base", err)
+		failures.Fail(baseLabel, err)
 	}
 
 	// Interrupted runs go first, so only active runs keep an image
 	if _, err := s.docker.SweepRuns(s.home); err != nil {
-		b.Fail("interrupted runs", err)
+		failures.Fail("interrupted runs", err)
 	}
 	images := sharedSidecars()
-	s.cleanSidecarImages(b, images...)
+	s.cleanSidecarImages(failures, images...)
 
-	logging.Step("network")
+	logging.Step(networkLabel)
 	if err := s.docker.RemoveNetwork(); err != nil {
-		b.Fail("network", err)
+		failures.Fail(networkLabel, err)
 	}
 }
 
 // cleanSidecarImages removes the given sidecar images, keeping those an active run uses.
-func (s *Service) cleanSidecarImages(b *batch.Batch, images ...string) {
+func (s *Service) cleanSidecarImages(failures *logging.Failures, images ...string) {
 	inUse, err := s.runs.RunningImages()
 	if err != nil {
-		b.Fail("sidecar images", err)
+		failures.Fail("sidecar images", err)
 		return
 	}
 
@@ -233,7 +237,7 @@ func (s *Service) cleanSidecarImages(b *batch.Batch, images ...string) {
 			continue
 		}
 		if err := s.docker.CleanImage(image); err != nil {
-			b.Fail(image, err)
+			failures.Fail(image, err)
 		}
 	}
 }
@@ -419,6 +423,12 @@ func (s *Service) unusedDefinitions(inUse storedRefs) []agenticrc.Tool {
 		}
 	}
 	return unused
+}
+
+// sharedResources returns the label of each shared resource.
+func sharedResources() []string {
+	labels := sharedSidecars()
+	return append(labels, baseLabel, networkLabel)
 }
 
 // sharedSidecars returns the sidecar images among the shared resources.

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/dylanvgils/agentic-cli/internal/infra/batch"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
@@ -66,16 +65,16 @@ func (s *Service) List() ([]Volume, error) {
 
 // RemoveAll removes each of vols from its runtime, reporting progress; a failed one never stops the others.
 func (s *Service) RemoveAll(vols []Volume) error {
-	b := batch.New(removalAction, len(vols))
+	failures := logging.NewFailures(removalAction, len(vols))
 	for _, v := range vols {
 		label := v.Label()
 		if err := s.remove(v); err != nil {
-			b.Fail(label, err)
+			failures.Fail(label, err)
 			continue
 		}
 		logging.Stepf("deleted: %s", label)
 	}
-	return b.Err()
+	return failures.Err()
 }
 
 // RemoveNamed removes name from every runtime that holds it.
@@ -90,14 +89,14 @@ func (s *Service) RemoveNamed(name string) error {
 		return fmt.Errorf("'%s' is not an agentic-managed volume", name)
 	}
 
-	b := batch.New(removalAction, len(matches))
+	failures := logging.NewFailures(removalAction, len(matches))
 	for _, v := range matches {
 		if err := s.remove(v); err != nil {
 			label := v.Label()
-			b.Fail(label, err)
+			failures.Fail(label, err)
 		}
 	}
-	return b.Err()
+	return failures.Err()
 }
 
 // remove removes v from its runtime.

@@ -1,4 +1,4 @@
-package batch
+package logging
 
 import (
 	"errors"
@@ -9,16 +9,16 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestBatch(t *testing.T) {
+func TestFailures(t *testing.T) {
 	t.Run("several targets warn per failure and are named in the error", func(t *testing.T) {
 		// Arrange
 		logs := iostreamstest.StubErr(t)
-		b := New("build", 3)
-		b.Fail("agentic-claude", errors.New("no space"))
-		b.Fail("agentic-pi", errors.New("timeout"))
+		failures := NewFailures("build", 3)
+		failures.Fail("agentic-claude", errors.New("no space"))
+		failures.Fail("agentic-pi", errors.New("timeout"))
 
 		// Act
-		err := b.Err()
+		err := failures.Err()
 
 		// Assert
 		require.EqualError(t, err, "build failed for agentic-claude, agentic-pi")
@@ -28,11 +28,11 @@ func TestBatch(t *testing.T) {
 	t.Run("a lone target returns its own error without a warning", func(t *testing.T) {
 		// Arrange
 		logs := iostreamstest.StubErr(t)
-		b := New("build", 1)
-		b.Fail("agentic-claude", errors.New("no space"))
+		failures := NewFailures("build", 1)
+		failures.Fail("agentic-claude", errors.New("no space"))
 
 		// Act
-		err := b.Err()
+		err := failures.Err()
 
 		// Assert
 		require.EqualError(t, err, "no space")
@@ -41,10 +41,10 @@ func TestBatch(t *testing.T) {
 
 	t.Run("no failure returns nil", func(t *testing.T) {
 		// Arrange
-		b := New("build", 2)
+		failures := NewFailures("build", 2)
 
 		// Act
-		err := b.Err()
+		err := failures.Err()
 
 		// Assert
 		assert.NoError(t, err)

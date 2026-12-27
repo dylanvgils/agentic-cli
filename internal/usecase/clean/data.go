@@ -9,7 +9,6 @@ import (
 	"slices"
 
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
-	"github.com/dylanvgils/agentic-cli/internal/infra/batch"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 )
 
@@ -61,12 +60,12 @@ func (s *Service) hasData(tool string) (bool, error) {
 }
 
 // removeData removes each tool's data dir, keeping those of tools with an active run.
-func (s *Service) removeData(b *batch.Batch, toolNames []string) {
+func (s *Service) removeData(failures *logging.Failures, toolNames []string) {
 	logging.Info("removing tool data")
 
 	running, err := s.runs.RunningTools()
 	if err != nil {
-		b.Fail("tool data", fmt.Errorf("kept all tool data: %w", err))
+		failures.Fail("tool data", fmt.Errorf("kept all tool data: %w", err))
 		return
 	}
 	for _, tool := range toolNames {
@@ -75,7 +74,7 @@ func (s *Service) removeData(b *batch.Batch, toolNames []string) {
 		}
 		dir := filepath.Join(s.toolsDir(), tool)
 		if err := os.RemoveAll(dir); err != nil {
-			b.Fail(tool+" data", err)
+			failures.Fail(tool+" data", err)
 		}
 	}
 }

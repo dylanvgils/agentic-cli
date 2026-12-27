@@ -14,7 +14,6 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
-	"github.com/dylanvgils/agentic-cli/internal/infra/batch"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
@@ -514,14 +513,14 @@ func Test_Service_removeSharedResources(t *testing.T) {
 			},
 		}
 		runs := fakeRuns{onImages: func() { swept = append(swept, "in use") }}
-		b := batch.New(removalAction, 5)
+		failures := logging.NewFailures(removalAction, 5)
 		svc := New("/agentic-home", d, builtinRegistry(), runs)
 
 		// Act
-		svc.removeSharedResources(b)
+		svc.removeSharedResources(failures)
 
 		// Assert
-		require.NoError(t, b.Err())
+		require.NoError(t, failures.Err())
 		out := logBuf.String()
 		assert.True(t, basesCleaned)
 		assert.Contains(t, cleaned, sidecars.ProxyImage)
@@ -576,14 +575,14 @@ func Test_Service_removeSharedResources(t *testing.T) {
 				networkRemoved = true
 				return nil
 			}
-			b := batch.New(removalAction, 5)
+			failures := logging.NewFailures(removalAction, 5)
 			svc := New("/agentic-home", tc.d, builtinRegistry(), tc.runs)
 
 			// Act
-			svc.removeSharedResources(b)
+			svc.removeSharedResources(failures)
 
 			// Assert
-			require.EqualError(t, b.Err(), "removal failed for "+tc.failed)
+			require.EqualError(t, failures.Err(), "removal failed for "+tc.failed)
 			assert.True(t, networkRemoved)
 		})
 	}
@@ -789,26 +788,26 @@ func Test_cleanSidecarImages(t *testing.T) {
 		svc := New("/agentic-home", d, builtinRegistry(), runs)
 
 		iostreamstest.StubErr(t)
-		b := batch.New(removalAction, 2)
+		failures := logging.NewFailures(removalAction, 2)
 
 		// Act
-		svc.cleanSidecarImages(b, sidecars.ProxyImage, sidecars.DindImage)
+		svc.cleanSidecarImages(failures, sidecars.ProxyImage, sidecars.DindImage)
 
 		// Assert
-		require.NoError(t, b.Err())
+		require.NoError(t, failures.Err())
 		assert.Equal(t, []string{sidecars.DindImage}, cleaned)
 	})
 
 	t.Run("active runs list error propagates", func(t *testing.T) {
 		// Arrange
 		svc := New("/agentic-home", &dockertest.Fake{}, builtinRegistry(), failingRuns{err: errFake})
-		b := batch.New(removalAction, 1)
+		failures := logging.NewFailures(removalAction, 1)
 
 		// Act
-		svc.cleanSidecarImages(b, sidecars.ProxyImage)
+		svc.cleanSidecarImages(failures, sidecars.ProxyImage)
 
 		// Assert
-		assert.ErrorIs(t, b.Err(), errFake)
+		assert.ErrorIs(t, failures.Err(), errFake)
 	})
 }
 
