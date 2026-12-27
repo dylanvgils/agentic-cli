@@ -1,7 +1,9 @@
 package migrations
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 
@@ -42,7 +44,7 @@ func moveProxyLogs(toolHome string) error {
 
 	proxyDir := filepath.Join(toolHome, "proxy")
 	entries, err := os.ReadDir(proxyDir)
-	if os.IsNotExist(err) {
+	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	} else if err != nil {
 		return err
@@ -67,11 +69,11 @@ func moveProxyLogs(toolHome string) error {
 func moveIfNeeded(src, dst string) error {
 	if _, err := os.Stat(dst); err == nil {
 		return nil
-	} else if !os.IsNotExist(err) {
+	} else if !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
 
-	if _, err := os.Stat(src); os.IsNotExist(err) {
+	if _, err := os.Stat(src); errors.Is(err, fs.ErrNotExist) {
 		return nil
 	} else if err != nil {
 		return err
@@ -83,7 +85,7 @@ func moveIfNeeded(src, dst string) error {
 // removeIfEmpty removes dir only if it exists and is empty.
 func removeIfEmpty(dir string) error {
 	entries, err := os.ReadDir(dir)
-	if os.IsNotExist(err) {
+	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	} else if err != nil {
 		return err

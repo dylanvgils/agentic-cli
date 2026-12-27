@@ -296,7 +296,7 @@ func (s *Service) rebuild(t Target, info *docker.ImageInfo, upToDate bool) error
 	opts.CacheBust = rebuildCacheBust(opts, info, upToDate)
 
 	if err := agentichome.SaveCustomInstalls(s.home, opts.CustomInstalls); err != nil {
-		return fmt.Errorf("saving custom installs: %w", err)
+		return fmt.Errorf("save custom installs: %w", err)
 	}
 
 	if err := s.docker.BuildTool(t.Tool, t.Image, opts); err != nil {

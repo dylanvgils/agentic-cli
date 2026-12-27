@@ -100,7 +100,7 @@ func (r Releases) client() *http.Client {
 func (u updater) update(rel releaseFiles, targetPath string) (err error) {
 	tmpDir, err := os.MkdirTemp("", "agentic-update-*")
 	if err != nil {
-		return fmt.Errorf("creating temp dir: %w", err)
+		return fmt.Errorf("create temp dir: %w", err)
 	}
 	defer cleanup.Capture(&err, func() error { return os.RemoveAll(tmpDir) })
 
@@ -120,11 +120,11 @@ func (u updater) download(rel releaseFiles, tmpDir, binaryPath string) error {
 	checksumsPath := filepath.Join(tmpDir, checksumFile)
 
 	if err := downloadFile(u.client, rel.archiveURL, archivePath); err != nil {
-		return fmt.Errorf("downloading archive: %w", err)
+		return fmt.Errorf("download archive: %w", err)
 	}
 
 	if err := downloadFile(u.client, rel.checksumsURL, checksumsPath); err != nil {
-		return fmt.Errorf("downloading checksums: %w", err)
+		return fmt.Errorf("download checksums: %w", err)
 	}
 
 	if err := u.checkSignature(rel, checksumsPath); err != nil {
@@ -137,7 +137,7 @@ func (u updater) download(rel releaseFiles, tmpDir, binaryPath string) error {
 	}
 
 	if err := extractBinary(archivePath, rel.ext, binaryPath); err != nil {
-		return fmt.Errorf("extracting binary: %w", err)
+		return fmt.Errorf("extract binary: %w", err)
 	}
 
 	return nil
@@ -162,12 +162,12 @@ func newReleaseFiles(baseURL, version string) releaseFiles {
 func executablePath() (string, error) {
 	execPath, err := os.Executable()
 	if err != nil {
-		return "", fmt.Errorf("resolving executable path: %w", err)
+		return "", fmt.Errorf("resolve executable path: %w", err)
 	}
 
 	execPath, err = filepath.EvalSymlinks(execPath)
 	if err != nil {
-		return "", fmt.Errorf("resolving executable symlinks: %w", err)
+		return "", fmt.Errorf("resolve executable symlinks: %w", err)
 	}
 
 	return execPath, nil
@@ -182,12 +182,12 @@ func installBinary(stagingPath, targetPath string) error {
 
 	if err := os.Chmod(stagingPath, mode); err != nil {
 		_ = os.Remove(stagingPath)
-		return fmt.Errorf("setting permissions on new binary: %w", err)
+		return fmt.Errorf("set permissions on new binary: %w", err)
 	}
 
 	if err := os.Rename(stagingPath, targetPath); err != nil {
 		_ = os.Remove(stagingPath)
-		return fmt.Errorf("replacing binary: %w", err)
+		return fmt.Errorf("replace binary: %w", err)
 	}
 
 	return nil

@@ -36,7 +36,7 @@ func runUpgrade(_ *cobra.Command, _ []string) error {
 
 		latest, err := releasesClient.LatestVersion()
 		if err != nil {
-			return fmt.Errorf("checking for updates: %w", err)
+			return fmt.Errorf("check for updates: %w", err)
 		}
 
 		target = latest

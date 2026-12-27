@@ -81,7 +81,7 @@ func Test_Service_RemoveAll(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		assert.Equal(t, []string{"docker maven", "msb gradle"}, removed)
-		assert.Equal(t, "=> deleted: maven\n=> deleted: gradle (microsandbox)\n", logs.String())
+		assert.Equal(t, "=> maven\n=> gradle (microsandbox)\n", logs.String())
 	})
 
 	t.Run("a failed volume is named in the error, and the others are still removed", func(t *testing.T) {
@@ -104,7 +104,7 @@ func Test_Service_RemoveAll(t *testing.T) {
 
 		// Assert
 		require.EqualError(t, err, "removal failed for maven")
-		assert.Equal(t, "=> deleted: gradle\nagentic: warning: maven: in use\n=> deleted: npm\n", logs.String())
+		assert.Equal(t, "=> gradle\nagentic: warning: maven: in use\n=> npm\n", logs.String())
 	})
 }
 
@@ -134,7 +134,7 @@ func Test_Service_RemoveNamed(t *testing.T) {
 		err := New(&dockertest.Fake{}, msbRuntime(&fakeStore{})).RemoveNamed("maven")
 
 		// Assert
-		assert.EqualError(t, err, "'maven' is not an agentic-managed volume")
+		assert.EqualError(t, err, `"maven" is not an agentic-managed volume`)
 	})
 
 	t.Run("a runtime that fails doesn't stop the others", func(t *testing.T) {

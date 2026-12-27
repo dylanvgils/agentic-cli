@@ -91,18 +91,24 @@ func Test_runStatus(t *testing.T) {
 		})
 	}
 
-	t.Run("listRunningContainers error propagates", func(t *testing.T) {
+	t.Run("container list error leaves out the count with a warning", func(t *testing.T) {
 		// Arrange
 		stubMicrosandbox(t, &microsandboxtest.Fake{})
-		stubDocker(t, &dockertest.Fake{ListRunningContainersFn: func() ([]*docker.ContainerInfo, error) {
-			return nil, fmt.Errorf("docker error")
-		}})
+		stubDocker(t, &dockertest.Fake{
+			ContextName: "prod",
+			ListRunningContainersFn: func() ([]*docker.ContainerInfo, error) {
+				return nil, fmt.Errorf("docker error")
+			},
+		})
+		logBuf := iostreamstest.StubErr(t)
 
 		// Act
 		var err error
-		iostreamstest.CaptureOut(t, func() { err = runStatus(statusCmd, nil) })
+		out := iostreamstest.CaptureOut(t, func() { err = runStatus(statusCmd, nil) })
 
 		// Assert
-		assert.ErrorContains(t, err, "docker error")
+		require.NoError(t, err)
+		assert.Equal(t, "Docker:          running\nDocker context:  prod\nMicrosandbox:    installed\nVMs running:     0\n", out)
+		assert.Equal(t, "agentic: warning: list Docker containers: docker error\n", logBuf.String())
 	})
 }

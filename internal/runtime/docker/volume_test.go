@@ -185,7 +185,7 @@ func TestCreateVolume(t *testing.T) {
 		{
 			name:    "refuses a volume agentic doesn't manage, leaving its owner alone",
 			label:   "other-project\n",
-			wantErr: "volume maven already exists and is not agentic-managed",
+			wantErr: `volume "maven" already exists and is not agentic-managed`,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -304,7 +304,7 @@ func TestRemoveVolume(t *testing.T) {
 			err := client.RemoveVolume("maven")
 
 			// Assert
-			assert.EqualError(t, err, "'maven' is not an agentic-managed volume")
+			assert.EqualError(t, err, `"maven" is not an agentic-managed volume`)
 		})
 	}
 

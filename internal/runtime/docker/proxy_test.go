@@ -92,6 +92,9 @@ func TestClient_createProxy(t *testing.T) {
 
 		assert.Contains(t, createArgs, "--network=agentic-run-abc")
 		assert.Contains(t, createArgs, "--read-only")
+		assert.Contains(t, createArgs, "--pull=never")
+		assert.Contains(t, createArgs, "--pids-limit="+sandbox.DefaultLimits.PidsLimit)
+		assert.Contains(t, createArgs, "--memory="+sandbox.DefaultLimits.Memory)
 		assert.Contains(t, createArgs, "--network-alias=agentic-proxy")
 		assert.Contains(t, createArgs, "--dns-option=timeout:1")
 		assert.Contains(t, createArgs, "--dns-option=attempts:3")

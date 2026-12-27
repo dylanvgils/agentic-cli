@@ -16,7 +16,7 @@ func Restart() error {
 	}
 
 	if err := syscall.Exec(execPath, os.Args, os.Environ()); err != nil {
-		return fmt.Errorf("restarting agentic: %w", err)
+		return fmt.Errorf("restart agentic: %w", err)
 	}
 	return nil
 }

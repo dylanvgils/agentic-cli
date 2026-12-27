@@ -196,3 +196,32 @@ func assertMode(t *testing.T, path string, want os.FileMode) {
 	require.NoError(t, err)
 	assert.Equal(t, want, info.Mode().Perm())
 }
+
+func TestSubdirs(t *testing.T) {
+	t.Run("missing dir is not an error", func(t *testing.T) {
+		// Arrange
+		dir := filepath.Join(t.TempDir(), "does-not-exist")
+
+		// Act
+		names, err := Subdirs(dir)
+
+		// Assert
+		require.NoError(t, err)
+		assert.Empty(t, names)
+	})
+
+	t.Run("returns sorted directory names, skipping files", func(t *testing.T) {
+		// Arrange
+		dir := t.TempDir()
+		require.NoError(t, os.Mkdir(filepath.Join(dir, "zeta"), 0o755))
+		require.NoError(t, os.Mkdir(filepath.Join(dir, "acme"), 0o755))
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "file.json"), []byte("{}"), 0o644))
+
+		// Act
+		names, err := Subdirs(dir)
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, []string{"acme", "zeta"}, names)
+	})
+}

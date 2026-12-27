@@ -4,7 +4,9 @@ package marketplace
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -123,7 +125,7 @@ func checkDuplicateNames(entries []Entry) error {
 
 func dirExists(dir string) (bool, error) {
 	info, err := os.Stat(dir)
-	if os.IsNotExist(err) {
+	if errors.Is(err, fs.ErrNotExist) {
 		return false, nil
 	}
 	if err != nil {

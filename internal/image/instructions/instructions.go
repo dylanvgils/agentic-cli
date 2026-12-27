@@ -236,7 +236,7 @@ func ensureHostFile(root *os.Root, name string) error {
 	if info, err := root.Lstat(name); err == nil {
 		fullPath := filepath.Join(root.Name(), name)
 		return checkRegular(fullPath, info)
-	} else if !os.IsNotExist(err) {
+	} else if !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
 
@@ -255,7 +255,7 @@ func ensureHostFile(root *os.Root, name string) error {
 // readInstructions reads name, empty when missing; the instructions file sits in the agent-writable tool home, so only a regular file is read.
 func readInstructions(root *os.Root, name string) (string, error) {
 	info, err := root.Lstat(name)
-	if os.IsNotExist(err) {
+	if errors.Is(err, fs.ErrNotExist) {
 		return "", nil
 	}
 	if err != nil {

@@ -40,7 +40,7 @@ func (u updater) checkSignature(rel releaseFiles, checksumsPath string) error {
 		return missingBundle(rel.version)
 	}
 	if err != nil {
-		return fmt.Errorf("downloading signature: %w", err)
+		return fmt.Errorf("download signature: %w", err)
 	}
 
 	logging.Detail("verifying signature...")

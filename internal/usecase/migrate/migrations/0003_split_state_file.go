@@ -3,6 +3,7 @@ package migrations
 import (
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 
@@ -70,7 +71,7 @@ func mergeState(path string, moved map[string]json.RawMessage) error {
 // readJSONObject reads the JSON object at path, or an empty one if the file does not exist.
 func readJSONObject(path string) (map[string]json.RawMessage, error) {
 	data, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
+	if errors.Is(err, fs.ErrNotExist) {
 		return map[string]json.RawMessage{}, nil
 	}
 	if err != nil {

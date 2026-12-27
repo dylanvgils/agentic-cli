@@ -27,7 +27,7 @@ func Restart() error {
 		os.Exit(exitErr.ExitCode())
 	}
 	if err != nil {
-		return fmt.Errorf("restarting agentic: %w", err)
+		return fmt.Errorf("restart agentic: %w", err)
 	}
 
 	os.Exit(0)

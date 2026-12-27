@@ -391,6 +391,9 @@ linters:
         # host files and dirs get their mode from a permission class
         - pattern: ^os\.(Mkdir|MkdirAll|WriteFile)$
           msg: use internal/infra/hostfs
+        # one way to detect a missing file
+        - pattern: ^os\.(IsNotExist|ErrNotExist)$
+          msg: use errors.Is(err, fs.ErrNotExist)
     gosec:
       # only the permission checks; hostfs sets the modes, these catch literal ones (OpenFile, os.Root)
       includes:

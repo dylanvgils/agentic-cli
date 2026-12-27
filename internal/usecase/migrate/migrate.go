@@ -4,6 +4,7 @@ package migrate
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 
@@ -25,7 +26,7 @@ func Run(toolHome string) ([]Migration, error) {
 
 // run is Run's implementation; takes the migration list so tests can use a fixture instead of the real changelog.
 func run(toolHome string, pending []Migration) ([]Migration, error) {
-	if _, err := os.Stat(toolHome); errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(toolHome); errors.Is(err, fs.ErrNotExist) {
 		return nil, baseline(toolHome, pending)
 	} else if err != nil {
 		return nil, err

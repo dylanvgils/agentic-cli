@@ -1,7 +1,9 @@
 package migrations
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 
@@ -29,7 +31,7 @@ func moveCopilotState(toolsDir string) error {
 		return err
 	}
 
-	if _, err := os.Stat(staging); os.IsNotExist(err) {
+	if _, err := os.Stat(staging); errors.Is(err, fs.ErrNotExist) {
 		return nil
 	} else if err != nil {
 		return err

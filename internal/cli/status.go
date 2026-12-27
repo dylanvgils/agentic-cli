@@ -45,11 +45,11 @@ func runStatus(_ *cobra.Command, _ []string) error {
 	}
 
 	if daemonErr == nil {
-		containers, err := dockerClient.ListRunningContainers()
-		if err != nil {
-			return err
+		if containers, err := dockerClient.ListRunningContainers(); err != nil {
+			logging.Warnf("list Docker containers: %v", err)
+		} else {
+			detail.containers = strconv.Itoa(len(containers))
 		}
-		detail.containers = strconv.Itoa(len(containers))
 	}
 
 	if msbClient.Available() == nil {

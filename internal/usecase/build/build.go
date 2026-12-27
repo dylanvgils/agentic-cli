@@ -113,7 +113,7 @@ func (s *Service) DryRun(plan Plan) error {
 func (s *Service) Apply(plan Plan) error {
 	opts := plan.Opts
 	if err := agentichome.SaveCustomInstalls(s.home, opts.CustomInstalls); err != nil {
-		return fmt.Errorf("saving custom installs: %w", err)
+		return fmt.Errorf("save custom installs: %w", err)
 	}
 
 	failures := logging.NewFailures("build", len(plan.Targets))

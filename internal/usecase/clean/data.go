@@ -1,34 +1,20 @@
 package clean
 
 import (
-	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
 
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 )
 
 // DataTools returns the tools that have a data dir, unknown ones included.
 func (s *Service) DataTools() ([]string, error) {
-	entries, err := os.ReadDir(s.toolsDir())
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-
-	var names []string
-	for _, e := range entries {
-		if e.IsDir() {
-			names = append(names, e.Name())
-		}
-	}
-	return names, nil
+	toolsDir := s.toolsDir()
+	return hostfs.Subdirs(toolsDir)
 }
 
 // resolveData returns the tools in scope that have a data dir.

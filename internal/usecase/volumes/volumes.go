@@ -72,7 +72,7 @@ func (s *Service) RemoveAll(vols []Volume) error {
 			failures.Fail(label, err)
 			continue
 		}
-		logging.Stepf("deleted: %s", label)
+		logging.Step(label)
 	}
 	return failures.Err()
 }
@@ -86,7 +86,7 @@ func (s *Service) RemoveNamed(name string) error {
 
 	matches := slices.DeleteFunc(all, func(v Volume) bool { return v.Name != name })
 	if len(matches) == 0 {
-		return fmt.Errorf("'%s' is not an agentic-managed volume", name)
+		return fmt.Errorf("%q is not an agentic-managed volume", name)
 	}
 
 	failures := logging.NewFailures(removalAction, len(matches))

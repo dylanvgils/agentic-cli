@@ -116,3 +116,22 @@ func LoadJSON[T any](path string) (T, error) {
 	}
 	return v, nil
 }
+
+// Subdirs returns dir's subdirectory names, sorted; none when dir is missing.
+func Subdirs(dir string) ([]string, error) {
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	var names []string
+	for _, e := range entries {
+		if e.IsDir() {
+			names = append(names, e.Name())
+		}
+	}
+	return names, nil
+}
