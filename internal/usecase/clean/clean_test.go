@@ -502,7 +502,9 @@ func TestService_Apply(t *testing.T) {
 			Targets: []Target{target},
 			Data:    []string{"claude"},
 		}
-		svc := New(home, d, builtinRegistry(), fakeRuns{})
+		// Docker stops responding after the failed removal
+		runs := fakeRuns{toolsErr: errors.New("daemon is down")}
+		svc := New(home, d, builtinRegistry(), runs)
 
 		// Act
 		err := svc.Apply(lone)

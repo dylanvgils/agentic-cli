@@ -63,16 +63,25 @@ func (s *Service) hasData(tool string) (bool, error) {
 func (s *Service) removeData(failures *logging.Failures, toolNames []string, failedTools map[string]bool) {
 	logging.Info("removing tool data")
 
-	running, err := s.runs.RunningTools()
-	if err != nil {
-		failures.Fail("tool data", fmt.Errorf("kept all tool data: %w", err))
-		return
-	}
+	var removable []string
 	for _, tool := range toolNames {
 		if failedTools[tool] {
 			logging.Stepf("%s (image not removed, kept)", tool)
 			continue
 		}
+		removable = append(removable, tool)
+	}
+	// Else a failed check would replace a lone tool's image error
+	if len(removable) == 0 {
+		return
+	}
+
+	running, err := s.runs.RunningTools()
+	if err != nil {
+		failures.Fail("tool data", fmt.Errorf("kept all tool data: %w", err))
+		return
+	}
+	for _, tool := range removable {
 		if stepKept(tool, running[tool]) {
 			continue
 		}
