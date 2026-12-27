@@ -77,7 +77,8 @@ func (c *Client) StartSidecars(spec sandbox.RunSpec, proxyLog string) (Sidecars,
 		return Sidecars{}, err
 	}
 
-	warnOnSweepError(c.sweepOrphanedSidecars(rs.ToolHome))
+	sweepErr := c.sweepOrphanedSidecars(rs.ToolHome)
+	warnOnSweepError(sweepErr)
 
 	// Only sidecars have a startup to interrupt
 	guard := c.guardRun(rs.ToolHome, rs.RunID, rs.HasSidecars())

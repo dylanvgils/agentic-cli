@@ -65,7 +65,8 @@ func (c *Client) StartPublishedProxy(spec sandbox.RunSpec, proxyLog string, owne
 	if err := c.RequireLocalContext("microsandbox can't reach a proxy published on it"); err != nil {
 		return PublishedProxy{}, err
 	}
-	warnOnSweepError(c.sweepOrphanedSidecars(spec.ToolHome))
+	sweepErr := c.sweepOrphanedSidecars(spec.ToolHome)
+	warnOnSweepError(sweepErr)
 
 	// Guard first, so Ctrl-C during startup still tears it down
 	guard := c.guardRun(spec.ToolHome, spec.RunID, true)

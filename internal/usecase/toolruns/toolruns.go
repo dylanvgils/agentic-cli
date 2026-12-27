@@ -41,7 +41,9 @@ func New(d Docker, msb Microsandbox) *Service {
 // List returns the tools running in namespace, or in every namespace when it is empty, leaving out sidecars; a runtime
 // it can't list gets a warning.
 func (s *Service) List(namespace string) []Run {
-	runs := append(s.dockerRuns(), s.msbRuns()...)
+	dockerRuns := s.dockerRuns()
+	msbRuns := s.msbRuns()
+	runs := append(dockerRuns, msbRuns...)
 	return slices.DeleteFunc(runs, func(r Run) bool {
 		// Sidecars have no tool
 		return r.Tool == "" || (namespace != "" && r.Namespace != namespace)

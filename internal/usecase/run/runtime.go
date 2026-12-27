@@ -33,7 +33,10 @@ func (s *Service) Apply(plan *Plan) error {
 	if err != nil {
 		return err
 	}
-	defer func() { warnOnEndRunError(s.endRun(run)) }()
+	defer func() {
+		endErr := s.endRun(run)
+		warnOnEndRunError(endErr)
+	}()
 
 	if err := createMountpoints(plan.config.Mounts.SandboxDirs); err != nil {
 		return err
@@ -52,7 +55,10 @@ func (s *Service) DryRun(plan *Plan) error {
 	if err != nil {
 		return err
 	}
-	defer func() { warnOnEndRunError(s.endRun(run)) }()
+	defer func() {
+		endErr := s.endRun(run)
+		warnOnEndRunError(endErr)
+	}()
 	logDir := runLogDir(run, time.Now())
 	return plan.runner.DryRun(rs, logDir)
 }
