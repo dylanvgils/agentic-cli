@@ -218,6 +218,28 @@ func TestService_Resolve(t *testing.T) {
 		assert.Equal(t, []string{"claude"}, p.updatesOffered)
 	})
 
+	t.Run("machine-wide marketplaces reach the run config", func(t *testing.T) {
+		// Arrange
+		req := newResolveRequest(t)
+		iostreamstest.StubOut(t)
+		configFile := agentichome.ConfigFile(req.Flags.ToolHome)
+		content := `{"marketplaces": [{"name": "acme", "url": "https://git.example.test/acme.git"}]}`
+		require.NoError(t, os.WriteFile(configFile, []byte(content), 0o600))
+
+		// Act
+		plan, err := newTestService(&dockertest.Fake{InspectImageFn: built}, nil).Resolve(req, &fakePrompter{})
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, []precedence.Marketplace{{
+			Marketplace: agenticrc.Marketplace{
+				Name: "acme",
+				URL:  "https://git.example.test/acme.git",
+			},
+			MachineWide: true,
+		}}, plan.config.Marketplaces)
+	})
+
 	t.Run("a failed tool update stops the run", func(t *testing.T) {
 		// Arrange
 		req := newResolveRequest(t)

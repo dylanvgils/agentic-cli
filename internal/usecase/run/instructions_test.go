@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
@@ -370,6 +371,19 @@ func TestPreviewInstructions(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, "agentic-testtool", inspected)
 		assert.Contains(t, content, "## Filesystem")
+	})
+
+	t.Run("ignores an invalid machine-wide marketplace", func(t *testing.T) {
+		// Arrange
+		req := newResolveRequest(t)
+		configFile := agentichome.ConfigFile(req.Flags.ToolHome)
+		require.NoError(t, os.WriteFile(configFile, []byte(`{"marketplaces": [{"name": "acme"}]}`), 0o600))
+
+		// Act
+		_, err := newTestService(&dockertest.Fake{}, nil).PreviewInstructions(req)
+
+		// Assert
+		require.NoError(t, err)
 	})
 
 	t.Run("disabled via config returns empty string", func(t *testing.T) {

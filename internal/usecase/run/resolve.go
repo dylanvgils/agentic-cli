@@ -224,6 +224,11 @@ func (s *Service) approvedRun(req Request, approved agentichome.Approved, choice
 		return runConfig{}, err
 	}
 
+	c.Marketplaces, err = toolMarketplaces(c.Tool, c.RC, c.Homes.Tool)
+	if err != nil {
+		return runConfig{}, err
+	}
+
 	warnChangedTool(c)
 
 	creds, err := s.resolveCredentials(approved, c.Homes.Tool)
@@ -239,7 +244,7 @@ func (s *Service) approvedRun(req Request, approved agentichome.Approved, choice
 	return c, nil
 }
 
-// resolveRun resolves req against rc on choice's runner r, minus the credentials only a run reads.
+// resolveRun resolves req against rc on r, minus what only a run reads.
 func (s *Service) resolveRun(req Request, rc *agenticrc.Config, choice runtimeChoice, r runner) (runConfig, error) {
 	flags := req.Flags
 	caps := r.Capabilities()
@@ -264,11 +269,6 @@ func (s *Service) resolveRun(req Request, rc *agenticrc.Config, choice runtimeCh
 		return runConfig{}, err
 	}
 
-	marketplaces, err := toolMarketplaces(req.Tool, rc, flags.ToolHome)
-	if err != nil {
-		return runConfig{}, err
-	}
-
 	limits, dind := resolveLimits(flags, rc, r)
 	return runConfig{
 		Target: req.Target,
@@ -283,15 +283,14 @@ func (s *Service) resolveRun(req Request, rc *agenticrc.Config, choice runtimeCh
 			Tool:      flags.ToolHome,
 			Container: containerHome,
 		},
-		Egress:       egress,
-		Limits:       limits,
-		Dind:         dind,
-		Mounts:       mounts,
-		Marketplaces: marketplaces,
-		Env:          flags.Env,
-		Ports:        ports,
-		Registry:     flags.Registry,
-		DryRun:       flags.DryRun,
+		Egress:   egress,
+		Limits:   limits,
+		Dind:     dind,
+		Mounts:   mounts,
+		Env:      flags.Env,
+		Ports:    ports,
+		Registry: flags.Registry,
+		DryRun:   flags.DryRun,
 	}, nil
 }
 
