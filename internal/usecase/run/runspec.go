@@ -143,8 +143,8 @@ func New(deps Deps) *Service {
 }
 
 // ToolNeedsMarketplaceSync reports whether a run of tool syncs marketplaces.
-func (s *Service) ToolNeedsMarketplaceSync(toolConfig tools.Tool, rc *agenticrc.Config, tool, toolHome string) bool {
-	marketplaces, err := toolMarketplaces(toolConfig, rc, tool, toolHome)
+func (s *Service) ToolNeedsMarketplaceSync(tool tools.Tool, rc *agenticrc.Config, toolHome string) bool {
+	marketplaces, err := toolMarketplaces(tool, rc, toolHome)
 	return err == nil && len(marketplaces) > 0
 }
 
@@ -213,12 +213,8 @@ func (s *Service) syncToolMarketplaces(c runConfig) (mounts, names []string, err
 }
 
 // toolMarketplaces returns tool's marketplaces, none if it doesn't support them.
-func toolMarketplaces(
-	toolConfig tools.Tool,
-	rc *agenticrc.Config,
-	tool, toolHome string,
-) ([]precedence.Marketplace, error) {
-	if !toolConfig.SupportsMarketplaces() {
+func toolMarketplaces(tool tools.Tool, rc *agenticrc.Config, toolHome string) ([]precedence.Marketplace, error) {
+	if !tool.SupportsMarketplaces() {
 		return nil, nil
 	}
 
@@ -226,7 +222,7 @@ func toolMarketplaces(
 	if err != nil {
 		return nil, err
 	}
-	return precedence.Marketplaces(cfg.Marketplaces, rc, tool)
+	return precedence.Marketplaces(cfg.Marketplaces, rc, tool.Name)
 }
 
 // runEnv resolves the tool's env, refusing managed names, checks the credentials and adds the trust and marketplace vars.

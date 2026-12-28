@@ -394,7 +394,7 @@ func TestToolNeedsMarketplaceSync(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			needs := newTestService(&dockertest.Fake{}, nil).ToolNeedsMarketplaceSync(toolConfig(tc.tool), tc.rc, tc.tool, t.TempDir())
+			needs := newTestService(&dockertest.Fake{}, nil).ToolNeedsMarketplaceSync(toolConfig(tc.tool), tc.rc, t.TempDir())
 
 			// Assert
 			assert.Equal(t, tc.want, needs)

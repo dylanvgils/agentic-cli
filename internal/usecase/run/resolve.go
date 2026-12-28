@@ -264,7 +264,7 @@ func (s *Service) resolveRun(req Request, rc *agenticrc.Config, choice runtimeCh
 		return runConfig{}, err
 	}
 
-	marketplaces, err := toolMarketplaces(req.Tool, rc, req.Target.ToolName, flags.ToolHome)
+	marketplaces, err := toolMarketplaces(req.Tool, rc, flags.ToolHome)
 	if err != nil {
 		return runConfig{}, err
 	}
