@@ -43,7 +43,7 @@ func validateRC(rc *Config) error {
 	}
 
 	for _, marketplace := range rc.Marketplaces {
-		if err := validateMarketplace(marketplace); err != nil {
+		if err := ValidateMarketplace(marketplace); err != nil {
 			return err
 		}
 	}
@@ -234,7 +234,8 @@ func validateLimits(limits Limits) error {
 	return nil
 }
 
-func validateMarketplace(marketplace Marketplace) error {
+// ValidateMarketplace checks marketplace's name, url and plugins.
+func ValidateMarketplace(marketplace Marketplace) error {
 	if err := validateEntryName("marketplace", marketplace.Name); err != nil {
 		return err
 	}

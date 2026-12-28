@@ -91,6 +91,20 @@ func Test_checkGit(t *testing.T) {
 		})
 	}
 
+	t.Run("machine-wide marketplace calls check", func(t *testing.T) {
+		// Arrange
+		withTempToolHome(t)
+		content := `{"marketplaces": [{"name": "acme", "url": "https://git.example.test/acme.git"}]}`
+		require.NoError(t, os.WriteFile(filepath.Join(toolHome, "agentic.json"), []byte(content), 0o600))
+		t.Chdir(t.TempDir())
+
+		// Act
+		err := checkGit(runCmd, []string{"claude"})
+
+		// Assert
+		assert.ErrorContains(t, err, "git not found on PATH")
+	})
+
 	t.Run("marketplace-capable tool with marketplaces configured calls check", func(t *testing.T) {
 		// Arrange
 		dir := t.TempDir()

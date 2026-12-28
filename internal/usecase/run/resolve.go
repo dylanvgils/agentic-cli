@@ -242,13 +242,8 @@ func (s *Service) approvedRun(req Request, approved agentichome.Approved, choice
 // resolveRun resolves req against rc on choice's runner r, minus the credentials only a run reads.
 func (s *Service) resolveRun(req Request, rc *agenticrc.Config, choice runtimeChoice, r runner) (runConfig, error) {
 	flags := req.Flags
-	if err := sandbox.CheckEgressIntegrations(flags.Proxy.Integrations); err != nil {
-		return runConfig{}, fmt.Errorf("--proxy-integration: %w", err)
-	}
-
 	caps := r.Capabilities()
-
-	proxyMode, err := precedence.ProxyMode(flags.Proxy, rc, caps.CredentialsViaProxy)
+	egress, err := resolveEgress(flags.Proxy, rc, choice.backend, caps)
 	if err != nil {
 		return runConfig{}, err
 	}
@@ -269,7 +264,11 @@ func (s *Service) resolveRun(req Request, rc *agenticrc.Config, choice runtimeCh
 		return runConfig{}, err
 	}
 
-	integrations := proxyIntegrations(flags.Proxy, rc, proxyMode, caps)
+	marketplaces, err := toolMarketplaces(req.Tool, rc, req.Target.ToolName, flags.ToolHome)
+	if err != nil {
+		return runConfig{}, err
+	}
+
 	limits, dind := resolveLimits(flags, rc, r)
 	return runConfig{
 		Target: req.Target,
@@ -284,18 +283,38 @@ func (s *Service) resolveRun(req Request, rc *agenticrc.Config, choice runtimeCh
 			Tool:      flags.ToolHome,
 			Container: containerHome,
 		},
-		Egress: egressConfig{
-			Mode:         proxyMode,
-			Backend:      choice.backend,
-			Integrations: integrations,
-		},
-		Limits:   limits,
-		Dind:     dind,
-		Mounts:   mounts,
-		Env:      flags.Env,
-		Ports:    ports,
-		Registry: flags.Registry,
-		DryRun:   flags.DryRun,
+		Egress:       egress,
+		Limits:       limits,
+		Dind:         dind,
+		Mounts:       mounts,
+		Marketplaces: marketplaces,
+		Env:          flags.Env,
+		Ports:        ports,
+		Registry:     flags.Registry,
+		DryRun:       flags.DryRun,
+	}, nil
+}
+
+// resolveEgress resolves the proxy flags against rc on a runtime offering caps.
+func resolveEgress(
+	flags precedence.ProxyInput,
+	rc *agenticrc.Config,
+	backend string,
+	caps sandbox.Capabilities,
+) (egressConfig, error) {
+	if err := sandbox.CheckEgressIntegrations(flags.Integrations); err != nil {
+		return egressConfig{}, fmt.Errorf("--proxy-integration: %w", err)
+	}
+
+	mode, err := precedence.ProxyMode(flags, rc, caps.CredentialsViaProxy)
+	if err != nil {
+		return egressConfig{}, err
+	}
+
+	return egressConfig{
+		Mode:         mode,
+		Backend:      backend,
+		Integrations: proxyIntegrations(flags, rc, mode, caps),
 	}, nil
 }
 

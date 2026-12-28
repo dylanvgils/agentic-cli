@@ -90,7 +90,16 @@ func runMarketplacePrune(_ *cobra.Command, _ []string) error {
 		return err
 	}
 
-	updated, report, err := marketplace.Prune(baseDir, reg)
+	cfg, err := agentichome.LoadConfig(toolHome)
+	if err != nil {
+		return err
+	}
+
+	machine := marketplace.MachineWide{
+		ConfigFile:   agentichome.ConfigFile(toolHome),
+		Marketplaces: cfg.Marketplaces,
+	}
+	updated, report, err := marketplace.Prune(baseDir, reg, machine)
 	if err != nil {
 		return err
 	}

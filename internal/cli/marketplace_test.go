@@ -113,6 +113,27 @@ func Test_runMarketplacesPrune(t *testing.T) {
 	assert.NotContains(t, updated.Marketplaces, dirRemoved)
 }
 
+func Test_runMarketplacesPrune_unreadableConfig(t *testing.T) {
+	// Arrange
+	withTempToolHome(t)
+	baseDir := filepath.Join(toolHome, "marketplaces")
+	clone := filepath.Join(baseDir, "a")
+	require.NoError(t, os.MkdirAll(clone, 0o755))
+	reg := &marketplace.Registry{Marketplaces: map[string][]marketplace.RegistryEntry{
+		"a": {{Name: "acme"}},
+	}}
+	require.NoError(t, marketplace.SaveRegistry(baseDir, reg))
+	configFile := filepath.Join(toolHome, "agentic.json")
+	require.NoError(t, os.WriteFile(configFile, []byte("{not json"), 0o600))
+
+	// Act
+	err := runMarketplacePrune(marketplacePruneCmd, nil)
+
+	// Assert
+	require.ErrorContains(t, err, "parse "+configFile+": ")
+	assert.DirExists(t, clone)
+}
+
 func Test_marketplaceRows(t *testing.T) {
 	t.Run("tracked dir lists one row per entry", func(t *testing.T) {
 		// Arrange

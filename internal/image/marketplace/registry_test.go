@@ -65,16 +65,17 @@ func TestLoadRegistry(t *testing.T) {
 }
 
 func TestRecordUsage(t *testing.T) {
-	t.Run("records projectDir against each result and persists it", func(t *testing.T) {
+	t.Run("records and persists who uses each result", func(t *testing.T) {
 		// Arrange
 		baseDir := t.TempDir()
 		results := []Result{
 			{Entry: Entry{Name: "acme", URL: "git@example.com:acme.git"}},
 			{Entry: Entry{Name: "beta", URL: "git@example.com:beta.git"}, Stale: true},
+			{Entry: Entry{Name: "team", URL: "git@example.com:team.git", MachineWide: true}},
 		}
 
 		// Act
-		err := RecordUsage(baseDir, results, "/home/user/proj")
+		err := RecordUsage(baseDir, results, "/home/user/proj", "/home/user/.agentic/agentic.json")
 
 		// Assert
 		require.NoError(t, err)
@@ -86,6 +87,9 @@ func TestRecordUsage(t *testing.T) {
 		betaKey := CloneDirName("git@example.com:beta.git")
 		require.Contains(t, reg.Marketplaces, betaKey)
 		assert.True(t, reg.Marketplaces[betaKey][0].Stale)
+		teamKey := CloneDirName("git@example.com:team.git")
+		require.Contains(t, reg.Marketplaces, teamKey)
+		assert.Equal(t, []string{"/home/user/.agentic/agentic.json"}, reg.Marketplaces[teamKey][0].Projects)
 	})
 }
 
@@ -97,7 +101,7 @@ func TestRecordUsage_corruptRegistryFails(t *testing.T) {
 	results := []Result{{Entry: Entry{Name: "acme", URL: "git@example.com:acme.git"}}}
 
 	// Act
-	err := RecordUsage(baseDir, results, "/home/user/proj")
+	err := RecordUsage(baseDir, results, "/home/user/proj", "/home/user/.agentic/agentic.json")
 
 	// Assert
 	require.ErrorContains(t, err, "parse "+path+": ")

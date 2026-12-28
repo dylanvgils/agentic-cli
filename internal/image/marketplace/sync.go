@@ -33,6 +33,8 @@ type Syncer struct {
 type Entry struct {
 	Name string
 	URL  string
+	// MachineWide is true when agentic.json lists it.
+	MachineWide bool
 }
 
 // Result is the outcome of syncing one Entry.

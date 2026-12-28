@@ -15,7 +15,7 @@ const registryFileName = "index.json"
 type RegistryEntry struct {
 	Name     string   `json:"name"`
 	URL      string   `json:"url"`
-	Projects []string `json:"projects"` // absolute dirs `agentic run` was invoked from
+	Projects []string `json:"projects"` // project dirs, or agentic.json if machine-wide
 	Stale    bool     `json:"stale"`    // true if the most recent sync fell back to an existing clone
 }
 
@@ -44,8 +44,8 @@ func SaveRegistry(baseDir string, reg *Registry) error {
 	return hostfs.Data.SaveJSON(path, reg)
 }
 
-// RecordUsage loads baseDir's registry, records projectDir against each result, and saves it back.
-func RecordUsage(baseDir string, results []Result, projectDir string) error {
+// RecordUsage records configFile as a machine-wide result's user, else projectDir.
+func RecordUsage(baseDir string, results []Result, projectDir, configFile string) error {
 	reg, err := LoadRegistry(baseDir)
 	if err != nil {
 		return err
@@ -53,7 +53,11 @@ func RecordUsage(baseDir string, results []Result, projectDir string) error {
 
 	for _, r := range results {
 		key := CloneDirName(r.Entry.URL)
-		reg.Record(key, RegistryEntry{Name: r.Entry.Name, URL: r.Entry.URL, Stale: r.Stale}, projectDir)
+		user := projectDir
+		if r.Entry.MachineWide {
+			user = configFile
+		}
+		reg.Record(key, RegistryEntry{Name: r.Entry.Name, URL: r.Entry.URL, Stale: r.Stale}, user)
 	}
 
 	return SaveRegistry(baseDir, reg)

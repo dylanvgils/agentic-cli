@@ -108,6 +108,7 @@ func printGlobalConfig(home string, cfg *agentichome.Config, state *agentichome.
 	fmt.Fprintf(&b, "  registry: %s\n", cmp.Or(cfg.Registry, "(not set)"))
 	fmt.Fprintf(&b, "  docker_context: %s\n", cmp.Or(cfg.DockerContext, "(not set)"))
 	fmt.Fprintf(&b, "  allowed_tools: %s\n", allowedTools(cfg.AllowedTools))
+	writeGlobalMarketplaces(&b, cfg.Marketplaces)
 
 	stateFile := agentichome.StateFile(home)
 	if len(state.TrustedDirs) == 0 {
@@ -120,6 +121,19 @@ func printGlobalConfig(home string, cfg *agentichome.Config, state *agentichome.
 	}
 
 	iostreams.Print(b.String())
+}
+
+// writeGlobalMarketplaces writes agentic.json's marketplaces, one per line.
+func writeGlobalMarketplaces(b *strings.Builder, marketplaces []agenticrc.Marketplace) {
+	if len(marketplaces) == 0 {
+		b.WriteString("  marketplaces: (none)\n")
+		return
+	}
+
+	b.WriteString("  marketplaces:\n")
+	for _, name := range marketplaceNames(marketplaces) {
+		fmt.Fprintf(b, "    - %s\n", name)
+	}
 }
 
 // printProjectConfig prints project's layers with the values a run on caps uses.
@@ -165,7 +179,7 @@ func rootSection(layers []agenticrc.Layer, rc *agenticrc.Config) section {
 	return section{fields: []field{
 		scalarField(layers, "namespace", rcNamespace, namespace),
 		scalarField(layers, "docker_context", rcDockerContext, rc.DockerContext),
-		listField(layers, "marketplaces", marketplaceNames),
+		listField(layers, "marketplaces", rcMarketplaces),
 		listField(layers, "tools", definedToolNames),
 	}}
 }
@@ -389,10 +403,13 @@ func credentialNames(rc *agenticrc.Config) []string {
 	return names
 }
 
-// marketplaceNames returns each of rc's marketplaces as "name (url)", plus the tools it is limited to and its plugins.
-func marketplaceNames(rc *agenticrc.Config) []string {
-	names := make([]string, len(rc.Marketplaces))
-	for i, m := range rc.Marketplaces {
+// rcMarketplaces returns rc's marketplaces as marketplaceNames lists them.
+func rcMarketplaces(rc *agenticrc.Config) []string { return marketplaceNames(rc.Marketplaces) }
+
+// marketplaceNames returns each marketplace as "name (url)", plus its tools and plugins.
+func marketplaceNames(marketplaces []agenticrc.Marketplace) []string {
+	names := make([]string, len(marketplaces))
+	for i, m := range marketplaces {
 		name := fmt.Sprintf("%s (%s)", m.Name, m.URL)
 		names[i] = withTools(name, m.Tools)
 		if len(m.Plugins) > 0 {

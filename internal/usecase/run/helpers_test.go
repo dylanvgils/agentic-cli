@@ -12,6 +12,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome/agentichometest"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
 	"github.com/dylanvgils/agentic-cli/internal/image/marketplace"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools/builtin"
@@ -423,12 +424,16 @@ func parseMounts(t *testing.T, toolHome string, specs ...string) []sandbox.Mount
 }
 
 // marketplaceRun returns a claude run in toolHome reading rc, for syncToolMarketplaces.
-func marketplaceRun(toolHome string, rc *agenticrc.Config) runConfig {
+func marketplaceRun(t *testing.T, toolHome string, rc *agenticrc.Config) runConfig {
+	t.Helper()
+	marketplaces, err := precedence.Marketplaces(nil, rc, "claude")
+	require.NoError(t, err)
 	return runConfig{
-		Target: Target{ToolName: "claude"},
-		Tool:   toolConfig("claude"),
-		RC:     rc,
-		Homes:  homes{Tool: toolHome},
+		Target:       Target{ToolName: "claude"},
+		Tool:         toolConfig("claude"),
+		RC:           rc,
+		Homes:        homes{Tool: toolHome},
+		Marketplaces: marketplaces,
 	}
 }
 

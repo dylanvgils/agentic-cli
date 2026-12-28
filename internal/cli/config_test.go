@@ -38,6 +38,7 @@ func Test_printGlobalConfig(t *testing.T) {
 				"  registry: (not set)\n" +
 				"  docker_context: (not set)\n" +
 				"  allowed_tools: all tools\n" +
+				"  marketplaces: (none)\n" +
 				"  trusted_dirs: (none)  [" + stateFile + "]\n",
 		},
 		{
@@ -46,12 +47,17 @@ func Test_printGlobalConfig(t *testing.T) {
 				Registry:      "myregistry.example.com",
 				DockerContext: "prod",
 				AllowedTools:  []string{"claude", "copilot"},
+				Marketplaces: []agenticrc.Marketplace{
+					{Name: "acme", URL: "https://git.example.test/acme.git"},
+				},
 			},
 			state: &agentichome.State{TrustedDirs: []string{"/home/user/projects", "/home/user/work"}},
 			want: "Global (" + configFile + ")\n" +
 				"  registry: myregistry.example.com\n" +
 				"  docker_context: prod\n" +
 				"  allowed_tools: claude, copilot\n" +
+				"  marketplaces:\n" +
+				"    - acme (https://git.example.test/acme.git)\n" +
 				"  trusted_dirs:  [" + stateFile + "]\n" +
 				"    - /home/user/projects\n" +
 				"    - /home/user/work\n",
@@ -566,7 +572,7 @@ func Test_credentialNames(t *testing.T) {
 
 func Test_marketplaceNames(t *testing.T) {
 	// Arrange
-	rc := &agenticrc.Config{Marketplaces: []agenticrc.Marketplace{
+	marketplaces := []agenticrc.Marketplace{
 		{Name: "acme", URL: "https://git.example.test/acme.git"},
 		{Name: "team", URL: "https://git.example.test/team.git", Tools: []string{"claude", "copilot"}},
 		{
@@ -575,10 +581,10 @@ func Test_marketplaceNames(t *testing.T) {
 			Tools:   []string{"claude"},
 			Plugins: []string{"dev", "lint"},
 		},
-	}}
+	}
 
 	// Act
-	result := marketplaceNames(rc)
+	result := marketplaceNames(marketplaces)
 
 	// Assert
 	assert.Equal(t, []string{

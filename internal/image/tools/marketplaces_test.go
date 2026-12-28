@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// fakeCommands log each call to TEST_LOG; installing the plugin TEST_FAIL_INSTALL fails.
+// fakeCommands log each call to TEST_LOG; installing TEST_FAIL_INSTALL and removing TEST_FAIL_REMOVE fail.
 const fakeCommands = `
 list_local_marketplaces() {
   printf '%s\n' "$TEST_LIST"
@@ -24,6 +24,8 @@ tool_add_marketplace() {
 }
 tool_remove_marketplace() {
   echo "remove $1" >> "$TEST_LOG"
+  echo "tool output"
+  [[ "$1" != "$TEST_FAIL_REMOVE" ]]
 }
 tool_install_plugin() {
   echo "install $1" >> "$TEST_LOG"
@@ -41,7 +43,7 @@ func TestMarketplacesScript(t *testing.T) {
 		"team-manifest\t" + marketplaces + "/team",
 	}, "\n")
 	unmounted := strings.Join([]string{
-		"test-gone\t" + marketplaces + "/test-gone",
+		"gone-manifest\t" + marketplaces + "/test-gone",
 		"test-other\t/test-elsewhere/test-other",
 	}, "\n")
 
@@ -51,6 +53,7 @@ func TestMarketplacesScript(t *testing.T) {
 		marketplaces string
 		plugins      string
 		fail         string
+		failRemove   string
 		wantCalls    string
 		wantStderr   string
 	}{
@@ -58,7 +61,15 @@ func TestMarketplacesScript(t *testing.T) {
 			name:         "adds mounted marketplaces and removes our unmounted ones",
 			list:         unmounted,
 			marketplaces: "acme,test-missing,team",
-			wantCalls:    "add " + marketplaces + "/acme\nadd " + marketplaces + "/team\nremove test-gone\n",
+			wantCalls:    "add " + marketplaces + "/acme\nadd " + marketplaces + "/team\nremove gone-manifest\n",
+			wantStderr:   "removed marketplace test-gone and its plugins: not configured for this project\n",
+		},
+		{
+			name:       "warns about a failed removal",
+			list:       unmounted,
+			failRemove: "gone-manifest",
+			wantCalls:  "remove gone-manifest\n",
+			wantStderr: "warning: failed to deregister marketplace gone-manifest\n",
 		},
 		{
 			name:      "installs plugins by their manifest name",
@@ -100,18 +111,20 @@ func TestMarketplacesScript(t *testing.T) {
 					"TEST_LOG=" + log,
 					"TEST_LIST=" + tc.list,
 					"TEST_FAIL_INSTALL=" + tc.fail,
+					"TEST_FAIL_REMOVE=" + tc.failRemove,
 					"AGENTIC_MARKETPLACES=" + tc.marketplaces,
 					"AGENTIC_MARKETPLACE_PLUGINS=" + tc.plugins,
 				},
 			}
 
 			// Act
-			_, stderr := scripttest.Run(t, script)
+			stdout, stderr := scripttest.Run(t, script)
 
 			// Assert
 			calls, err := os.ReadFile(log)
 			require.NoError(t, err)
 			assert.Equal(t, tc.wantCalls, string(calls))
+			assert.Empty(t, stdout)
 			assert.Equal(t, tc.wantStderr, stderr)
 		})
 	}

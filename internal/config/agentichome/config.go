@@ -21,6 +21,8 @@ type Config struct {
 	DockerContext    string             `json:"docker_context,omitempty"`
 	LogRetentionDays int                `json:"log_retention_days,omitempty"`
 	AllowedTools     agenticrc.ToolList `json:"allowed_tools,omitempty"`
+	// Marketplaces are unchecked; precedence.Marketplaces validates them.
+	Marketplaces []agenticrc.Marketplace `json:"marketplaces,omitempty"`
 }
 
 // LoadConfig reads $AGENTIC_HOME/agentic.json, returning an empty Config if the file does not exist.

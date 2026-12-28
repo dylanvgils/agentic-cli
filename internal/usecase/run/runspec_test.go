@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
@@ -256,6 +257,36 @@ func Test_Service_build(t *testing.T) {
 		require.NoError(t, err)
 		assert.Contains(t, rs.Env, "AGENTIC_MARKETPLACES=acme")
 	})
+
+	t.Run("machine-wide marketplace is used in a root project and recorded under agentic.json", func(t *testing.T) {
+		// Arrange
+		home := t.TempDir()
+		configFile := filepath.Join(home, "agentic.json")
+		content := `{"marketplaces": [{"name": "acme", "url": "https://git.example.test/acme.git", "plugins": ["dev"]}]}`
+		require.NoError(t, os.WriteFile(configFile, []byte(content), 0o600))
+		svc := newSyncingService(d, func(entries []marketplace.Entry, dirFor func(marketplace.Entry) string) ([]marketplace.Result, error) {
+			return []marketplace.Result{{Entry: entries[0], Dir: dirFor(entries[0])}}, nil
+		})
+		target := Target{ToolName: "claude", ImageName: "agentic-claude"}
+		c := resolvedConfig(t, svc, target, Flags{ToolHome: home}, &agenticrc.Config{Root: true})
+
+		// Act
+		rs, err := svc.build(c)
+
+		// Assert
+		require.NoError(t, err)
+		assert.Contains(t, rs.Env, "AGENTIC_MARKETPLACES=acme")
+		assert.Contains(t, rs.Env, "AGENTIC_MARKETPLACE_PLUGINS=acme/dev")
+		cloneDir := marketplace.CloneDirName("https://git.example.test/acme.git")
+		mounted := slices.ContainsFunc(rs.Mounts, func(m sandbox.Mount) bool {
+			return m.Source == filepath.Join(home, "marketplaces", cloneDir)
+		})
+		assert.True(t, mounted, "the clone is mounted")
+		reg, err := marketplace.LoadRegistry(filepath.Join(home, "marketplaces"))
+		require.NoError(t, err)
+		require.Len(t, reg.Marketplaces[cloneDir], 1)
+		assert.Equal(t, []string{configFile}, reg.Marketplaces[cloneDir][0].Projects)
+	})
 }
 
 func Test_runConfig_ephemeralDirs(t *testing.T) {
@@ -363,7 +394,7 @@ func TestToolNeedsMarketplaceSync(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			needs := newTestService(&dockertest.Fake{}, nil).ToolNeedsMarketplaceSync(toolConfig(tc.tool), tc.rc, tc.tool)
+			needs := newTestService(&dockertest.Fake{}, nil).ToolNeedsMarketplaceSync(toolConfig(tc.tool), tc.rc, tc.tool, t.TempDir())
 
 			// Assert
 			assert.Equal(t, tc.want, needs)
@@ -380,7 +411,7 @@ func Test_Service_syncToolMarketplaces(t *testing.T) {
 	t.Run("tool that doesn't need marketplace sync returns nil", func(t *testing.T) {
 		// Arrange
 		svc := newTestService(&dockertest.Fake{}, nil)
-		c := marketplaceRun("/home", &agenticrc.Config{})
+		c := marketplaceRun(t, "/home", &agenticrc.Config{})
 
 		// Act
 		mounts, names, err := svc.syncToolMarketplaces(c)
@@ -402,7 +433,7 @@ func Test_Service_syncToolMarketplaces(t *testing.T) {
 			return []marketplace.Result{{Entry: entries[0], Dir: dirFor(entries[0])}}, nil
 		})
 
-		c := marketplaceRun(home, acme)
+		c := marketplaceRun(t, home, acme)
 
 		// Act
 		mounts, names, err := svc.syncToolMarketplaces(c)
@@ -424,7 +455,7 @@ func Test_Service_syncToolMarketplaces(t *testing.T) {
 			return nil, fmt.Errorf("clone failed")
 		})
 
-		c := marketplaceRun(t.TempDir(), acme)
+		c := marketplaceRun(t, t.TempDir(), acme)
 
 		// Act
 		_, _, err := svc.syncToolMarketplaces(c)
@@ -440,7 +471,7 @@ func Test_Service_syncToolMarketplaces(t *testing.T) {
 		cwd, err := os.Getwd()
 		require.NoError(t, err)
 		svc := newSyncingService(&dockertest.Fake{}, synced)
-		c := marketplaceRun(home, acme)
+		c := marketplaceRun(t, home, acme)
 
 		// Act
 		_, _, err = svc.syncToolMarketplaces(c)
@@ -459,7 +490,7 @@ func Test_Service_syncToolMarketplaces(t *testing.T) {
 		home := t.TempDir()
 		require.NoError(t, os.WriteFile(filepath.Join(home, "marketplaces"), nil, 0o600), "a file where the dir should be")
 		svc := newSyncingService(&dockertest.Fake{}, synced)
-		c := marketplaceRun(home, acme)
+		c := marketplaceRun(t, home, acme)
 
 		// Act
 		mounts, names, err := svc.syncToolMarketplaces(c)
@@ -500,7 +531,7 @@ func Test_runEnv(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
-			c := marketplaceRun(t.TempDir(), &agenticrc.Config{Marketplaces: tc.marketplaces})
+			c := marketplaceRun(t, t.TempDir(), &agenticrc.Config{Marketplaces: tc.marketplaces})
 
 			// Act
 			env, err := runEnv(c, mountSet{}, tc.names)

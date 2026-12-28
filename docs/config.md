@@ -22,6 +22,7 @@ Stored at `$AGENTIC_HOME/agentic.json`. Edit it with any text editor; agentic on
 | `docker_context`     | scalar | Machine-wide default Docker context. See [Precedence](#precedence).                                                        | `--docker-context` |
 | `log_retention_days` | scalar | Days to keep [log dirs](disk-space.md#data-directory). Default: `3`.                                                       | -                  |
 | `allowed_tools`      | list   | Tools you can build and run on this machine; projects can only narrow it, and `update --all` skips the rest. Default: all. | -                  |
+| `marketplaces`       | list   | [Marketplaces](#marketplaces) to [use in every project](marketplaces.md#use-in-every-project).                             | -                  |
 
 ## `state.json`
 
@@ -194,12 +195,12 @@ Git plugin repos to share with tools. See [Marketplaces](marketplaces.md).
 ```toml
 [[marketplaces]]
 name = "acme-plugins"
-url  = "git@github.com:acme/plugin-marketplace.git"
+url  = "https://github.com/acme/plugin-marketplace.git"
 plugins = ["dev"]
 
 [[marketplaces]]
 name = "claude-only-thing"
-url  = "git@github.com:acme/claude-extras.git"
+url  = "https://github.com/acme/claude-extras.git"
 tools = ["claude"]
 ```
 
@@ -278,6 +279,7 @@ List settings combine instead:
 | `ports`                 | `--port`, then files. A `--port` replaces a file's port with the same host port; otherwise a host port can only appear once. |
 | `env`                   | Files, then `--env`. The last value for a key wins. Some names are [reserved](volumes-and-ports.md#environment-variables).   |
 | `args`                  | Files, then the args after the tool name                                                                                     |
+| `marketplaces`          | `agentic.json`, then files. The same `url` counts once, with all plugins; the same name with another `url` fails.            |
 
 `--base-exact` and `--apt-exact` replace the list instead of adding to it. They ignore config files and, during `agentic update`, the list the image was built with.
 

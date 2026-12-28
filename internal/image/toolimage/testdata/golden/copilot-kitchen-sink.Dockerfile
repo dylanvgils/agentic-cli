@@ -233,7 +233,14 @@ deregister_if_unmounted() {
   if [[ -z "$name" || "$parent" != "$marketplaces_dir" || -d "$path" ]]; then
     return
   fi
-  tool_remove_marketplace "$name" || warn "failed to deregister marketplace $name"
+  if ! tool_remove_marketplace "$name" > /dev/null; then
+    warn "failed to deregister marketplace $name"
+    return
+  fi
+
+  local configured_name
+  configured_name="$(basename -- "$path")"
+  echo "removed marketplace $configured_name and its plugins: not configured for this project" >&2
 }
 
 # Prints the manifest name of the marketplace at path $1
