@@ -97,18 +97,19 @@ Shell commands that install a tool. See [Extra packages and tools](images.md#ext
 
 Applied by `agentic run`.
 
-| Key             | Type   | Description                                                                                                                                           | CLI flag       | Default    |
-| --------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- | ---------- |
-| `mounts`        | list   | Bind mounts or named volumes, with the same syntax as [`--volume`](volumes-and-ports.md#volumes)                                                      | `--volume`     | -          |
-| `sandbox_dirs`  | list   | Workspace dirs the sandbox keeps its own copy of, e.g. `node_modules`. See [Sandbox-only directories](volumes-and-ports.md#sandbox-only-directories). | -              | -          |
-| `env`           | list   | `KEY=VALUE`, or bare `KEY` to forward the host value. See [Environment variables](volumes-and-ports.md#environment-variables).                        | `--env`        | -          |
-| `ports`         | list   | `"PORT"` or `"HOST:GUEST"` to forward from `127.0.0.1`. See [Forwarding ports](volumes-and-ports.md#forwarding-ports).                                | `--port`       | -          |
-| `allowed_tools` | list   | Tools you can build and run in this directory tree. See [Merge semantics](#merge-semantics).                                                          | -              | all tools  |
-| `runtime`       | string | `"docker"`, or `"microsandbox"` to run in a [microVM](microsandbox.md)                                                                                | `--runtime`    | `"docker"` |
-| `pids_limit`    | string | PID limit (ignored by microsandbox)                                                                                                                   | `--pids-limit` | `1024`     |
-| `cpus`          | string | CPU limit, of the container or the [VM](microsandbox.md#whats-different-from-docker)                                                                  | `--cpus`       | `4`        |
-| `memory`        | string | Memory limit (e.g. `"8g"`), of the container or the VM                                                                                                | `--memory`     | `4g`       |
-| `check_updates` | bool   | Check for a newer tool version on run. See [Versions and updates](images.md#versions-and-updates).                                                    | -              | `true`     |
+| Key                    | Type   | Description                                                                                                                                           | CLI flag       | Default       |
+| ---------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- | ------------- |
+| `mounts`               | list   | Bind mounts or named volumes, with the same syntax as [`--volume`](volumes-and-ports.md#volumes)                                                      | `--volume`     | -             |
+| `sandbox_dirs`         | list   | Workspace dirs the sandbox keeps its own copy of, e.g. `node_modules`. See [Sandbox-only directories](volumes-and-ports.md#sandbox-only-directories). | -              | -             |
+| `sandbox_dirs_storage` | string | `"directory"`, or `"disk"` for [faster small files](volumes-and-ports.md#sandbox-only-directories) on microsandbox                                    | -              | `"directory"` |
+| `env`                  | list   | `KEY=VALUE`, or bare `KEY` to forward the host value. See [Environment variables](volumes-and-ports.md#environment-variables).                        | `--env`        | -             |
+| `ports`                | list   | `"PORT"` or `"HOST:GUEST"` to forward from `127.0.0.1`. See [Forwarding ports](volumes-and-ports.md#forwarding-ports).                                | `--port`       | -             |
+| `allowed_tools`        | list   | Tools you can build and run in this directory tree. See [Merge semantics](#merge-semantics).                                                          | -              | all tools     |
+| `runtime`              | string | `"docker"`, or `"microsandbox"` to run in a [microVM](microsandbox.md)                                                                                | `--runtime`    | `"docker"`    |
+| `pids_limit`           | string | PID limit (ignored by microsandbox)                                                                                                                   | `--pids-limit` | `1024`        |
+| `cpus`                 | string | CPU limit, of the container or the [VM](microsandbox.md#whats-different-from-docker)                                                                  | `--cpus`       | `4`           |
+| `memory`               | string | Memory limit (e.g. `"8g"`), of the container or the VM                                                                                                | `--memory`     | `4g`          |
+| `check_updates`        | bool   | Check for a newer tool version on run. See [Versions and updates](images.md#versions-and-updates).                                                    | -              | `true`        |
 
 Mount paths support [placeholders](#mount-variable-expansion). Limits in files must be positive, as docker reads zero or below as no limit; only the flags can lift them. Docker runs lower `cpus` to the number Docker has.
 
@@ -208,13 +209,13 @@ The agent can edit `.agenticrc.toml` and tool files, so a changed key below need
 
 The prompt shows each changed key, what it controls and what was added (`+`) or removed (`-`), a screen at a time. It warns when a new [tool](tools.md#your-own-tool) reuses a name.
 
-| Keys                                                                                                                 | Asked by                                                           |
-| -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `root`, `namespace`, `docker_context`                                                                                | run, build and update; any command if `docker_context` is set      |
-| `build.*`                                                                                                            | `agentic build`, `agentic update`, the update `agentic run` offers |
-| `run.allowed_tools`                                                                                                  | run, build and update                                              |
-| `marketplaces`, other `run.*` (except limits, `sandbox_dirs`, `check_updates`, `instructions`, `proxy.integrations`) | `agentic run`                                                      |
-| [`.agentic/tools`](tools.md#your-own-tool) files                                                                     | run, build and update                                              |
+| Keys                                                                                                                                         | Asked by                                                           |
+| -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `root`, `namespace`, `docker_context`                                                                                                        | run, build and update; any command if `docker_context` is set      |
+| `build.*`                                                                                                                                    | `agentic build`, `agentic update`, the update `agentic run` offers |
+| `run.allowed_tools`                                                                                                                          | run, build and update                                              |
+| `marketplaces`, other `run.*` (except limits, `sandbox_dirs`, `sandbox_dirs_storage`, `check_updates`, `instructions`, `proxy.integrations`) | `agentic run`                                                      |
+| [`.agentic/tools`](tools.md#your-own-tool) files                                                                                             | run, build and update                                              |
 
 ## Merge semantics
 

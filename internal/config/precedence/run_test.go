@@ -286,3 +286,25 @@ func TestInstructionsEnabled(t *testing.T) {
 		})
 	}
 }
+
+func TestSandboxDirsStorage(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		rc   string
+		want string
+	}{
+		{name: "uses rc's storage", rc: agenticrc.StorageDisk, want: agenticrc.StorageDisk},
+		{name: "defaults to a directory", want: agenticrc.StorageDirectory},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			rc := &agenticrc.Config{Run: agenticrc.Run{SandboxDirsStorage: tc.rc}}
+
+			// Act
+			storage := SandboxDirsStorage(rc)
+
+			// Assert
+			assert.Equal(t, tc.want, storage)
+		})
+	}
+}

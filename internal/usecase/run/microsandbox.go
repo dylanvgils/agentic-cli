@@ -62,7 +62,7 @@ func (r microsandboxRunner) Check(req Request) error {
 	return requireVersion("msb", version, minMicrosandbox)
 }
 
-// Run loads rs's image into msb when needed and runs it, rechecking the mounts right before the VM starts.
+// Run readies rs's image and disks, then runs it with rechecked mounts.
 func (r microsandboxRunner) Run(rs sandbox.RunSpec, registry, logDir string) error {
 	image := rs.Image
 	if rs.Dind.Enabled {
@@ -78,6 +78,10 @@ func (r microsandboxRunner) Run(rs sandbox.RunSpec, registry, logDir string) err
 	}
 
 	rs.Image = ref
+	if err := r.microsandbox.EnsureDisks(rs); err != nil {
+		return err
+	}
+
 	if r.agenticProxy && rs.ProxyEnabled() {
 		return r.runThroughProxy(rs, registry, logDir)
 	}

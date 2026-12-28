@@ -89,6 +89,11 @@
           "items": { "type": "string" },
           "description": "Workspace dirs the sandbox keeps its own copy of, e.g. node_modules or packages/*/node_modules."
         },
+        "sandbox_dirs_storage": {
+          "type": "string",
+          "enum": ["directory", "disk"],
+          "description": "Where microsandbox keeps sandbox_dirs. A disk is faster with small files, but one run at a time can use it. Default: directory."
+        },
         "env": {
           "type": "array",
           "items": { "type": "string" },

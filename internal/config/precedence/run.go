@@ -95,3 +95,12 @@ func Runtime(flag sandbox.Runtime, rc *agenticrc.Config) sandbox.Runtime {
 	}
 	return sandbox.RuntimeDocker
 }
+
+// SandboxDirsStorage returns rc's sandbox_dirs storage, a directory unless set.
+func SandboxDirsStorage(rc *agenticrc.Config) string {
+	if rc.Run.SandboxDirsStorage != "" {
+		return rc.Run.SandboxDirsStorage
+	}
+
+	return agenticrc.StorageDirectory
+}

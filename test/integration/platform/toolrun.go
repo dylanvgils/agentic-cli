@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/BurntSushi/toml"
+	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -60,6 +61,7 @@ type ToolRun struct {
 	tool       string
 	proxy      *proxyTable
 	dirs       []string // sandbox_dirs
+	storage    string   // sandbox_dirs_storage
 	flags      []string
 	entrypoint bool
 	dir        string
@@ -162,6 +164,12 @@ func (r *ToolRun) WithCPUs(cpus string) *ToolRun {
 // WithSandboxDirs gives the sandbox its own copy of dirs with sandbox_dirs.
 func (r *ToolRun) WithSandboxDirs(dirs ...string) *ToolRun {
 	r.dirs = append(r.dirs, dirs...)
+	return r
+}
+
+// OnDisk keeps the sandbox dirs on disks.
+func (r *ToolRun) OnDisk() *ToolRun {
+	r.storage = agenticrc.StorageDisk
 	return r
 }
 
@@ -387,6 +395,9 @@ func (r *ToolRun) rc() []byte {
 	}
 	if len(r.dirs) > 0 {
 		run["sandbox_dirs"] = r.dirs
+	}
+	if r.storage != "" {
+		run["sandbox_dirs_storage"] = r.storage
 	}
 
 	var out bytes.Buffer

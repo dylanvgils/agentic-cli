@@ -19,6 +19,7 @@ func (c *Client) ListVolumeNames() ([]string, error) {
 			names = append(names, name)
 		}
 	}
+
 	return names, nil
 }
 
@@ -27,5 +28,6 @@ func (c *Client) RemoveVolume(name string) error {
 	if _, err := c.runner.Run("volume", "rm", volumePrefix+name); err != nil {
 		return fmt.Errorf("remove msb volume %s: %w", name, err)
 	}
+
 	return nil
 }

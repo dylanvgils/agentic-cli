@@ -100,7 +100,7 @@ sequenceDiagram
 
 The **docker runner** creates named volumes and missing sidecar images, then `runtime/docker` sweeps orphans, creates the run network, starts the proxy and dind sidecars, runs the tool attached to the terminal, and stops the sidecars. It prints the proxy summary from the log last.
 
-The **microsandbox runner** builds the dockerd image with `--dind`, loads the image into msb unless it's there, starts agentic-proxy on host loopback with `backend = "agentic"`, and runs the tool VM (`runtime/microsandbox`).
+The **microsandbox runner** builds the dockerd image with `--dind`, loads the image into msb unless it's there, sets up new or half-made `sandbox_dirs` disks in a VM, starts agentic-proxy on host loopback with `backend = "agentic"`, and runs the tool VM (`runtime/microsandbox`).
 
 Each runner checks the mounts again right before a process that mounts them starts (Docker before the sidecars and the tool, msb before the VM), as image builds and sidecar starts give a path time to turn into a symlink.
 

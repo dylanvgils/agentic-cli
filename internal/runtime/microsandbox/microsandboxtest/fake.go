@@ -13,6 +13,7 @@ type Fake struct {
 	VersionFn            func() (string, error)
 	RefFn                func(microsandbox.ImageSource, string) (string, bool, error)
 	EnsureImageFn        func(microsandbox.ImageSource, string) (string, error)
+	EnsureDisksFn        func(sandbox.RunSpec) error
 	CleanImageFn         func(string) error
 	ListRunningFn        func() ([]*microsandbox.Sandbox, error)
 	PortsFn              func(string) ([]microsandbox.PublishedPort, error)
@@ -55,6 +56,13 @@ func (f *Fake) EnsureImage(src microsandbox.ImageSource, image string) (string, 
 		return image, nil
 	}
 	return f.EnsureImageFn(src, image)
+}
+
+func (f *Fake) EnsureDisks(rs sandbox.RunSpec) error {
+	if f.EnsureDisksFn == nil {
+		return nil
+	}
+	return f.EnsureDisksFn(rs)
 }
 
 func (f *Fake) CleanImage(image string) error {

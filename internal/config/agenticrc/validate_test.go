@@ -119,6 +119,11 @@ func Test_validateRun(t *testing.T) {
 			want: `[run] sandbox_dirs: "../node_modules" must be a path below the workspace, e.g. node_modules`,
 		},
 		{
+			name: "unknown sandbox dirs storage",
+			run:  Run{SandboxDirsStorage: "tmpfs"},
+			want: `[run] sandbox_dirs_storage: unknown storage "tmpfs": must be "directory" or "disk"`,
+		},
+		{
 			name: "invalid proxy table",
 			run:  Run{Proxy: Proxy{Mode: "bogus"}},
 			want: `invalid [run.proxy] mode "bogus": must be "enforce" or "monitor"`,

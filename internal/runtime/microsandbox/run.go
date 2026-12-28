@@ -182,6 +182,7 @@ func buildRunArgs(rs sandbox.RunSpec, envArgs, credArgs []string, route *ProxyRo
 		arg("label", projectLabel),
 		arg("label", runLabel(rs.RunID)),
 	}
+	args = append(args, diskLabelArgs(rs.Mounts)...)
 	args = append(args, limitArgs...)
 	args = append(args, envArgs...)
 	args = append(args, buildVolumeArgs(rs)...)
@@ -403,8 +404,13 @@ func mountArg(m sandbox.Mount) string {
 	return arg(flag, value)
 }
 
-// namedVolumeArg maps a named volume to --mount-named on its prefixed msb volume, owned by the host user like the image user, keeping only the ro option.
+// namedVolumeArg maps m to --mount-named, on its disk or owned by the host user.
 func namedVolumeArg(m sandbox.Mount) string {
+	if m.Disk {
+		disk := diskVolumeName(m)
+		return diskMountArg(disk, m.Target)
+	}
+
 	owner := ownerOptions()
 	value := mountValue(m, volumePrefix+m.Source, owner)
 	return arg("mount-named", value)

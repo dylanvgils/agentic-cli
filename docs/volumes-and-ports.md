@@ -52,6 +52,8 @@ sandbox_dirs = ["node_modules", "packages/*/node_modules"]
 
 Each copy is a named volume, such as `myapp-node_modules-<hash>`. After deleting a project, find it with `agentic volume list` and remove it with `agentic volume remove <name>`.
 
+On microsandbox, `sandbox_dirs_storage = "disk"` is faster with many small files. Each copy is then a new disk of up to 20G, for one run at a time.
+
 ## Forwarding ports
 
 `--port` forwards a port on your machine to the tool, for example to open a dev server the agent started. It takes `PORT` or `HOST:GUEST`, optionally with `/tcp`, and can be repeated.

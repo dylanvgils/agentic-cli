@@ -102,6 +102,7 @@ func mergeScalars(result, rc *Config) {
 	fillUnset(&result.DockerContext, rc.DockerContext)
 	resRun.Limits = mergeLimits(resRun.Limits, run.Limits)
 	fillUnset(&resRun.Runtime, run.Runtime)
+	fillUnset(&resRun.SandboxDirsStorage, run.SandboxDirsStorage)
 	fillUnset(&resRun.Proxy.Enabled, run.Proxy.Enabled)
 	fillUnset(&resRun.Proxy.Mode, run.Proxy.Mode)
 	fillUnset(&resRun.Proxy.Backend, run.Proxy.Backend)

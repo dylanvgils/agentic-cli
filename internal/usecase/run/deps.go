@@ -40,6 +40,7 @@ type Microsandbox interface {
 	Version() (string, error)
 	Ref(src microsandbox.ImageSource, image string) (ref string, found bool, err error)
 	EnsureImage(src microsandbox.ImageSource, image string) (ref string, err error)
+	EnsureDisks(rs sandbox.RunSpec) error
 	Run(rs sandbox.RunSpec) error
 	RunThroughProxy(rs sandbox.RunSpec, route microsandbox.ProxyRoute) error
 	DryRun(rs sandbox.RunSpec) error

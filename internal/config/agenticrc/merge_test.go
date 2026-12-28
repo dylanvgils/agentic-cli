@@ -14,12 +14,13 @@ func TestMergeConfigs(t *testing.T) {
 		Namespace:     "outer",
 		DockerContext: "outer-context",
 		Run: Run{
-			Runtime:      "microsandbox",
-			Proxy:        Proxy{Enabled: &enabled, Mode: ModeMonitor, Backend: BackendAgentic},
-			Dind:         Dind{Enabled: &enabled, Limits: Limits{PidsLimit: "512", CPUs: "8", Memory: "8g"}},
-			Instructions: Instructions{Enabled: &enabled},
-			Limits:       Limits{PidsLimit: "512", CPUs: "2", Memory: "2g"},
-			CheckUpdates: &enabled,
+			Runtime:            "microsandbox",
+			Proxy:              Proxy{Enabled: &enabled, Mode: ModeMonitor, Backend: BackendAgentic},
+			Dind:               Dind{Enabled: &enabled, Limits: Limits{PidsLimit: "512", CPUs: "8", Memory: "8g"}},
+			Instructions:       Instructions{Enabled: &enabled},
+			Limits:             Limits{PidsLimit: "512", CPUs: "2", Memory: "2g"},
+			CheckUpdates:       &enabled,
+			SandboxDirsStorage: StorageDisk,
 		},
 	}
 
@@ -38,12 +39,13 @@ func TestMergeConfigs(t *testing.T) {
 			Namespace:     "inner",
 			DockerContext: "inner-context",
 			Run: Run{
-				Runtime:      "docker",
-				Proxy:        Proxy{Enabled: &disabled, Mode: ModeEnforce, Backend: BackendNative},
-				Dind:         Dind{Enabled: &disabled, Limits: Limits{PidsLimit: "100", CPUs: "1", Memory: "1g"}},
-				Instructions: Instructions{Enabled: &disabled},
-				Limits:       Limits{PidsLimit: "200", CPUs: "4", Memory: "4g"},
-				CheckUpdates: &disabled,
+				Runtime:            "docker",
+				Proxy:              Proxy{Enabled: &disabled, Mode: ModeEnforce, Backend: BackendNative},
+				Dind:               Dind{Enabled: &disabled, Limits: Limits{PidsLimit: "100", CPUs: "1", Memory: "1g"}},
+				Instructions:       Instructions{Enabled: &disabled},
+				Limits:             Limits{PidsLimit: "200", CPUs: "4", Memory: "4g"},
+				CheckUpdates:       &disabled,
+				SandboxDirsStorage: StorageDirectory,
 			},
 		}
 
