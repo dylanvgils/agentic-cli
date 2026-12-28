@@ -1,5 +1,9 @@
 # Claude's marketplace commands
 
+# Variables
+# Adding replaces a marketplace with the same name and keeps its plugins
+deregister_first=false
+
 # Functions
 # Prints "NAME<tab>PATH" per local marketplace
 list_local_marketplaces() {

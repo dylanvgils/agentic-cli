@@ -158,6 +158,10 @@ set -euo pipefail
 
 # Copilot's marketplace commands
 
+# Variables
+# Adding fails while a marketplace with the same name is registered
+deregister_first=true
+
 # Functions
 # Prints "NAME<tab>PATH" per local marketplace, whose source is "Local: PATH"
 list_local_marketplaces() {
@@ -243,6 +247,26 @@ deregister_if_unmounted() {
   echo "removed marketplace $configured_name and its plugins: not configured for this project" >&2
 }
 
+register_marketplaces() {
+  local names name
+
+  if [[ -z "${AGENTIC_MARKETPLACES:-}" ]]; then
+    return
+  fi
+  IFS=',' read -ra names <<< "$AGENTIC_MARKETPLACES"
+  for name in "${names[@]}"; do
+    register_marketplace "$name"
+  done
+}
+
+deregister_unmounted() {
+  local name path
+
+  while IFS=$'\t' read -r name path; do
+    deregister_if_unmounted "$name" "$path"
+  done < <(list_local_marketplaces)
+}
+
 # Prints the manifest name of the marketplace at path $1
 registered_name() {
   local wanted="$1"
@@ -277,16 +301,13 @@ install_plugin() {
 }
 
 # Main
-if [[ -n "${AGENTIC_MARKETPLACES:-}" ]]; then
-  IFS=',' read -ra marketplace_names <<< "$AGENTIC_MARKETPLACES"
-  for name in "${marketplace_names[@]}"; do
-    register_marketplace "$name"
-  done
+if [[ "$deregister_first" == true ]]; then
+  deregister_unmounted
+  register_marketplaces
+else
+  register_marketplaces
+  deregister_unmounted
 fi
-
-while IFS=$'\t' read -r name path; do
-  deregister_if_unmounted "$name" "$path"
-done < <(list_local_marketplaces)
 
 if [[ -n "${AGENTIC_MARKETPLACE_PLUGINS:-}" ]]; then
   local_marketplaces="$(list_local_marketplaces || true)"

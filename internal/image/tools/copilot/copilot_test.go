@@ -92,8 +92,8 @@ func Test_marketplaceCommands(t *testing.T) {
 	got, err := os.ReadFile(log)
 	require.NoError(t, err)
 	want := strings.Join([]string{
-		"plugin marketplace add " + marketplaces + "/test-new",
 		"plugin marketplace remove --force test-gone",
+		"plugin marketplace add " + marketplaces + "/test-new",
 		"plugin install disabled@test-kept",
 	}, "\n") + "\n"
 	assert.Equal(t, want, string(got))

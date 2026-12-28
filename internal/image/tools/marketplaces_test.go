@@ -3,6 +3,7 @@ package tools
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -13,6 +14,7 @@ import (
 
 // fakeCommands log each call to TEST_LOG; installing TEST_FAIL_INSTALL and removing TEST_FAIL_REMOVE fail.
 const fakeCommands = `
+deregister_first="$TEST_DEREGISTER_FIRST"
 list_local_marketplaces() {
   printf '%s\n' "$TEST_LIST"
 }
@@ -54,6 +56,7 @@ func TestMarketplacesScript(t *testing.T) {
 		plugins      string
 		fail         string
 		failRemove   string
+		removeFirst  bool
 		wantCalls    string
 		wantStderr   string
 	}{
@@ -62,6 +65,14 @@ func TestMarketplacesScript(t *testing.T) {
 			list:         unmounted,
 			marketplaces: "acme,test-missing,team",
 			wantCalls:    "add " + marketplaces + "/acme\nadd " + marketplaces + "/team\nremove gone-manifest\n",
+			wantStderr:   "removed marketplace test-gone and its plugins: not configured for this project\n",
+		},
+		{
+			name:         "removes unmounted marketplaces first for a tool that needs it",
+			list:         unmounted,
+			marketplaces: "acme",
+			removeFirst:  true,
+			wantCalls:    "remove gone-manifest\nadd " + marketplaces + "/acme\n",
 			wantStderr:   "removed marketplace test-gone and its plugins: not configured for this project\n",
 		},
 		{
@@ -112,6 +123,7 @@ func TestMarketplacesScript(t *testing.T) {
 					"TEST_LIST=" + tc.list,
 					"TEST_FAIL_INSTALL=" + tc.fail,
 					"TEST_FAIL_REMOVE=" + tc.failRemove,
+					"TEST_DEREGISTER_FIRST=" + strconv.FormatBool(tc.removeFirst),
 					"AGENTIC_MARKETPLACES=" + tc.marketplaces,
 					"AGENTIC_MARKETPLACE_PLUGINS=" + tc.plugins,
 				},

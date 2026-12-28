@@ -1,5 +1,9 @@
 # Copilot's marketplace commands
 
+# Variables
+# Adding fails while a marketplace with the same name is registered
+deregister_first=true
+
 # Functions
 # Prints "NAME<tab>PATH" per local marketplace, whose source is "Local: PATH"
 list_local_marketplaces() {
