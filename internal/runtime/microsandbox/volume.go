@@ -66,19 +66,35 @@ func (c *Client) ensureDisk(rs sandbox.RunSpec, disk string, existing []string) 
 	exists := slices.Contains(existing, disk)
 	pending := slices.Contains(existing, disk+diskPendingSuffix)
 
-	if exists {
-		if err := c.checkDiskFree(disk); err != nil || !pending {
-			return err
-		}
-		if err := c.RemoveVolume(disk); err != nil {
-			return err
-		}
+	switch {
+	case exists && pending:
+		return c.recreateDisk(rs, disk)
+	case exists:
+		return c.checkDiskFree(disk)
+	case pending:
+		return c.createDisk(rs, disk)
+	default:
+		return c.createNewDisk(rs, disk)
+	}
+}
+
+// recreateDisk replaces a disk whose setup was interrupted, unless it's in use.
+func (c *Client) recreateDisk(rs sandbox.RunSpec, disk string) error {
+	if err := c.checkDiskFree(disk); err != nil {
+		return err
 	}
 
-	if !pending {
-		if err := c.markDiskPending(disk); err != nil {
-			return err
-		}
+	if err := c.RemoveVolume(disk); err != nil {
+		return err
+	}
+
+	return c.createDisk(rs, disk)
+}
+
+// createNewDisk marks disk as pending, then creates it.
+func (c *Client) createNewDisk(rs sandbox.RunSpec, disk string) error {
+	if err := c.markDiskPending(disk); err != nil {
+		return err
 	}
 
 	return c.createDisk(rs, disk)
@@ -121,6 +137,16 @@ func (c *Client) createDisk(rs sandbox.RunSpec, disk string) error {
 		return errors.Join(createErr, removeErr)
 	}
 
+	if err := c.setUpDisk(rs, disk); err != nil {
+		return err
+	}
+
+	// The run must stop if this fails, as the next run would delete the disk
+	return c.RemoveVolume(pending)
+}
+
+// setUpDisk gives disk to the host user, and removes it if that fails.
+func (c *Client) setUpDisk(rs sandbox.RunSpec, disk string) error {
 	setupArgs := diskSetupArgs(rs, disk)
 	if _, err := c.runner.Run(setupArgs...); err != nil {
 		setupErr := fmt.Errorf("set up msb disk %s: %w", disk, err)
@@ -128,8 +154,7 @@ func (c *Client) createDisk(rs sandbox.RunSpec, disk string) error {
 		return errors.Join(setupErr, removeErr)
 	}
 
-	// The run must stop if this fails, as the next run would delete the disk
-	return c.RemoveVolume(pending)
+	return nil
 }
 
 // diskVolumes returns the disk names of mounts, without the volume prefix.
