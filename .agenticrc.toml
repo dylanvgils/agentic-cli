@@ -1,4 +1,4 @@
-#:schema ./schemas/agenticrc.schema.json
+#:schema https://dylanvgils.github.io/agentic-cli/schemas/agenticrc.schema.json
 namespace = "agenticgo"
 
 [build]

@@ -1,4 +1,4 @@
-#:schema ../../schemas/agentic-tool.schema.json
+#:schema https://dylanvgils.github.io/agentic-cli/schemas/agentic-tool.schema.json
 
 [install]
 # https://omp.sh/install, pinned to a release so the checksum stays valid
