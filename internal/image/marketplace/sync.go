@@ -35,6 +35,8 @@ type Entry struct {
 	URL  string
 	// MachineWide is true when agentic.json lists it.
 	MachineWide bool
+	// ProjectName is its name in the project's config, empty if not listed there.
+	ProjectName string
 }
 
 // Result is the outcome of syncing one Entry.

@@ -316,6 +316,7 @@ func marketplaceEntries(configured []precedence.Marketplace) []marketplace.Entry
 			Name:        m.Name,
 			URL:         m.URL,
 			MachineWide: m.MachineWide,
+			ProjectName: m.ProjectName,
 		}
 	}
 	return entries

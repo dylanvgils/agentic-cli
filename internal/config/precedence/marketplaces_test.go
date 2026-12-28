@@ -32,7 +32,7 @@ func TestMarketplaces(t *testing.T) {
 			project:     []agenticrc.Marketplace{team},
 			want: []Marketplace{
 				{Marketplace: acme, MachineWide: true},
-				{Marketplace: team},
+				{Marketplace: team, ProjectName: "team"},
 			},
 		},
 		{
@@ -43,7 +43,17 @@ func TestMarketplaces(t *testing.T) {
 				{
 					Marketplace: agenticrc.Marketplace{Name: "acme", URL: acmeURL, Plugins: []string{"dev", "lint"}},
 					MachineWide: true,
+					ProjectName: "other",
 				},
+			},
+		},
+		{
+			name:        "same url wins over an earlier entry with the same name",
+			machineWide: []agenticrc.Marketplace{team, acme},
+			project:     []agenticrc.Marketplace{{Name: "team", URL: acmeURL}},
+			want: []Marketplace{
+				{Marketplace: team, MachineWide: true},
+				{Marketplace: acme, MachineWide: true, ProjectName: "team"},
 			},
 		},
 		{
@@ -56,7 +66,7 @@ func TestMarketplaces(t *testing.T) {
 			name:        "a machine-wide one for another tool doesn't count",
 			machineWide: []agenticrc.Marketplace{{Name: "acme", URL: teamURL, Tools: []string{"copilot"}}},
 			project:     []agenticrc.Marketplace{acme},
-			want:        []Marketplace{{Marketplace: acme}},
+			want:        []Marketplace{{Marketplace: acme, ProjectName: "acme"}},
 		},
 		{
 			name:        "invalid machine-wide one",

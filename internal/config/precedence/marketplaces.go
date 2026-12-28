@@ -12,6 +12,8 @@ type Marketplace struct {
 	agenticrc.Marketplace
 	// MachineWide is true when agentic.json lists it.
 	MachineWide bool
+	// ProjectName is its name in .agenticrc.toml, empty if not listed there.
+	ProjectName string
 }
 
 // Marketplaces returns tool's marketplaces: agentic.json's machineWide ones, then rc's.
@@ -30,18 +32,25 @@ func Marketplaces(machineWide []agenticrc.Marketplace, rc *agenticrc.Config, too
 	}
 
 	for _, m := range rc.MarketplacesFor(tool) {
-		i := slices.IndexFunc(merged, func(other Marketplace) bool {
-			return other.MachineWide && (other.URL == m.URL || other.Name == m.Name)
+		sameURL := slices.IndexFunc(merged, func(other Marketplace) bool {
+			return other.MachineWide && other.URL == m.URL
 		})
-		if i == -1 {
-			merged = append(merged, Marketplace{Marketplace: m})
+		if sameURL != -1 {
+			merged[sameURL].Plugins = combine(merged[sameURL].Plugins, m.Plugins)
+			merged[sameURL].ProjectName = m.Name
 			continue
 		}
 
-		if merged[i].URL != m.URL {
+		nameTaken := slices.ContainsFunc(merged, func(other Marketplace) bool {
+			return other.MachineWide && other.Name == m.Name
+		})
+		if nameTaken {
 			return nil, fmt.Errorf("marketplace %q: .agenticrc.toml and agentic.json list different urls", m.Name)
 		}
-		merged[i].Plugins = combine(merged[i].Plugins, m.Plugins)
+		merged = append(merged, Marketplace{
+			Marketplace: m,
+			ProjectName: m.Name,
+		})
 	}
 	return merged, nil
 }

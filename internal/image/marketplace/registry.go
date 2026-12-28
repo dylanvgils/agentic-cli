@@ -44,7 +44,7 @@ func SaveRegistry(baseDir string, reg *Registry) error {
 	return hostfs.Data.SaveJSON(path, reg)
 }
 
-// RecordUsage records configFile as a machine-wide result's user, else projectDir.
+// RecordUsage records configFile and projectDir against each result they list.
 func RecordUsage(baseDir string, results []Result, projectDir, configFile string) error {
 	reg, err := LoadRegistry(baseDir)
 	if err != nil {
@@ -53,11 +53,14 @@ func RecordUsage(baseDir string, results []Result, projectDir, configFile string
 
 	for _, r := range results {
 		key := CloneDirName(r.Entry.URL)
-		user := projectDir
+		entry := RegistryEntry{Name: r.Entry.Name, URL: r.Entry.URL, Stale: r.Stale}
 		if r.Entry.MachineWide {
-			user = configFile
+			reg.Record(key, entry, configFile)
 		}
-		reg.Record(key, RegistryEntry{Name: r.Entry.Name, URL: r.Entry.URL, Stale: r.Stale}, user)
+		if r.Entry.ProjectName != "" {
+			entry.Name = r.Entry.ProjectName
+			reg.Record(key, entry, projectDir)
+		}
 	}
 
 	return SaveRegistry(baseDir, reg)

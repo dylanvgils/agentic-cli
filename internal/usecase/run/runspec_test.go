@@ -440,7 +440,9 @@ func Test_Service_syncToolMarketplaces(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		assert.Equal(t, []marketplace.Entry{{Name: "acme", URL: "git@example.com:acme.git"}}, gotEntries)
+		assert.Equal(t, []marketplace.Entry{
+			{Name: "acme", URL: "git@example.com:acme.git", ProjectName: "acme"},
+		}, gotEntries)
 		wantDirName := marketplace.CloneDirName("git@example.com:acme.git")
 		assert.Equal(t, filepath.Join(home, "marketplaces", wantDirName), gotDir)
 		assert.Equal(t, []string{
