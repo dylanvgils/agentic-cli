@@ -5,12 +5,14 @@ on:
     branches: [main]
     paths:
       - docs/**
+      - schemas/**
       - zensical.toml
       - .github/docs-requirements.*
       - .github/workflows/docs.yml
   pull_request:
     paths:
       - docs/**
+      - schemas/**
       - zensical.toml
       - .github/docs-requirements.*
       - .github/workflows/docs.yml
@@ -37,6 +39,7 @@ jobs:
         run: |
           pip install --require-hashes --only-binary :all: --requirement .github/docs-requirements.txt
           zensical build --strict
+          cp -r schemas site/schemas
 
       - if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5

@@ -61,7 +61,7 @@ pids_limit = "2048"
 Add a `#:schema` comment on the first line to get validation and autocomplete from [`taplo`](https://taplo.tamasfe.dev/)-based editors, such as VS Code's "Even Better TOML" extension or Neovim's `taplo` server:
 
 ```toml
-#:schema https://raw.githubusercontent.com/dylanvgils/agentic-cli/main/schemas/agenticrc.schema.json
+#:schema https://dylanvgils.github.io/agentic-cli/schemas/agenticrc.schema.json
 ```
 
 ### Top-level keys

@@ -83,7 +83,7 @@ make build
 
 ## Docs site
 
-`docs/` is published to GitHub Pages with [Zensical](https://zensical.org) on pushes to main that change it (`.github/workflows/docs.yml`). Preview locally:
+`docs/` is published to GitHub Pages with [Zensical](https://zensical.org), and `schemas/` is copied to `/schemas/` on the site. Pushes to main that change either one deploy it (`.github/workflows/docs.yml`). Preview the pages locally, without the schemas:
 
 ```bash
 docker run --rm -it \

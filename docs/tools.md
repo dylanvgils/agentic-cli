@@ -75,7 +75,7 @@ To add a tool:
 2. Create `.agentic/tools/mytool.toml`:
 
     ```toml
-    #:schema https://raw.githubusercontent.com/dylanvgils/agentic-cli/main/schemas/agentic-tool.schema.json
+    #:schema https://dylanvgils.github.io/agentic-cli/schemas/agentic-tool.schema.json
 
     [install]
     url = "https://example.test/install.sh"
