@@ -17,6 +17,9 @@ const (
 	// diskSuffix keeps a volume's disk apart from a directory volume of the same name.
 	diskSuffix = "-disk"
 
+	// diskPendingSuffix names the empty volume that marks a disk whose setup isn't done.
+	diskPendingSuffix = "-setup"
+
 	// diskLabelPrefix starts the label of the VMs that mount a disk.
 	diskLabelPrefix = "agentic.disk."
 

@@ -26,8 +26,7 @@ func (c *Client) EnsureDisks(rs sandbox.RunSpec) error {
 	}
 
 	for _, disk := range disks {
-		exists := slices.Contains(existing, disk)
-		if err := c.ensureDisk(rs, disk, exists); err != nil {
+		if err := c.ensureDisk(rs, disk, existing); err != nil {
 			return err
 		}
 	}
@@ -62,10 +61,24 @@ func (c *Client) RemoveVolume(name string) error {
 	return nil
 }
 
-// ensureDisk creates disk, or refuses an existing one in use.
-func (c *Client) ensureDisk(rs sandbox.RunSpec, disk string, exists bool) error {
+// ensureDisk creates disk unless existing has it, recreating one whose setup was interrupted.
+func (c *Client) ensureDisk(rs sandbox.RunSpec, disk string, existing []string) error {
+	exists := slices.Contains(existing, disk)
+	pending := slices.Contains(existing, disk+diskPendingSuffix)
+
 	if exists {
-		return c.checkDiskFree(disk)
+		if err := c.checkDiskFree(disk); err != nil || !pending {
+			return err
+		}
+		if err := c.RemoveVolume(disk); err != nil {
+			return err
+		}
+	}
+
+	if !pending {
+		if err := c.markDiskPending(disk); err != nil {
+			return err
+		}
 	}
 
 	return c.createDisk(rs, disk)
@@ -86,12 +99,26 @@ func (c *Client) checkDiskFree(disk string) error {
 	return nil
 }
 
-// createDisk creates and sets up disk, and removes it if the setup fails.
+// markDiskPending creates the volume that marks disk as not set up yet.
+func (c *Client) markDiskPending(disk string) error {
+	if _, err := c.runner.Run("volume", "create", arg("quiet"), volumePrefix+disk+diskPendingSuffix); err != nil {
+		return fmt.Errorf("mark msb disk %s as pending: %w", disk, err)
+	}
+
+	return nil
+}
+
+// createDisk creates and sets up a disk marked as pending, then removes the mark.
 func (c *Client) createDisk(rs sandbox.RunSpec, disk string) error {
+	pending := disk + diskPendingSuffix
+
 	// Fails on a parallel run's disk, so only an own disk is ever removed
 	createArgs := diskCreateArgs(disk)
 	if _, err := c.runner.Run(createArgs...); err != nil {
-		return fmt.Errorf("create msb disk %s: %w", disk, err)
+		createErr := fmt.Errorf("create msb disk %s: %w", disk, err)
+		// A mark left on a parallel run's disk would have the next run delete it
+		removeErr := c.RemoveVolume(pending)
+		return errors.Join(createErr, removeErr)
 	}
 
 	setupArgs := diskSetupArgs(rs, disk)
@@ -101,7 +128,8 @@ func (c *Client) createDisk(rs sandbox.RunSpec, disk string) error {
 		return errors.Join(setupErr, removeErr)
 	}
 
-	return nil
+	// The run must stop if this fails, as the next run would delete the disk
+	return c.RemoveVolume(pending)
 }
 
 // diskVolumes returns the disk names of mounts, without the volume prefix.

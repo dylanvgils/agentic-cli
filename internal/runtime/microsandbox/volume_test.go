@@ -39,8 +39,10 @@ func TestClient_EnsureDisks(t *testing.T) {
 			want: [][]string{
 				list,
 				diskUsersArgs("old-disk"),
+				{"volume", "create", "--quiet", "agentic-new-disk-setup"},
 				diskCreateArgs("new-disk"),
 				diskSetupArgs(rs, "new-disk"),
+				{"volume", "rm", "agentic-new-disk-setup"},
 			},
 		},
 		{
@@ -129,6 +131,70 @@ func TestRemoveVolume(t *testing.T) {
 	})
 }
 
+func Test_Client_ensureDisk(t *testing.T) {
+	rs := sandbox.RunSpec{RunID: testRunID, Image: "agentic-claude"}
+	users := diskUsersArgs("app-disk")
+	remove := []string{"volume", "rm", "agentic-app-disk"}
+	create := diskCreateArgs("app-disk")
+	setup := diskSetupArgs(rs, "app-disk")
+	unmark := []string{"volume", "rm", "agentic-app-disk-setup"}
+
+	for _, tc := range []struct {
+		name     string
+		existing []string
+		vms      string
+		fail     map[string]error
+		want     [][]string
+		wantErr  string
+	}{
+		{
+			name:     "recreates a disk whose setup was interrupted",
+			existing: []string{"app-disk", "app-disk-setup"},
+			vms:      "[]",
+			want:     [][]string{users, remove, create, setup, unmark},
+		},
+		{
+			name:     "keeps a disk another run is setting up",
+			existing: []string{"app-disk", "app-disk-setup"},
+			vms:      `[{"name": "vm-1"}]`,
+			want:     [][]string{users},
+			wantErr: "disk app-disk is in use by another run; wait until it ends, " +
+				`or set sandbox_dirs_storage = "directory" to run in parallel`,
+		},
+		{
+			name:     "reuses the mark of a disk that was never created",
+			existing: []string{"app-disk-setup"},
+			want:     [][]string{create, setup, unmark},
+		},
+		{
+			name:     "returns an error removing the interrupted disk",
+			existing: []string{"app-disk", "app-disk-setup"},
+			vms:      "[]",
+			fail:     map[string]error{"volume rm": errors.New("boom")},
+			want:     [][]string{users, remove},
+			wantErr:  "remove msb volume app-disk: boom",
+		},
+		{
+			name:    "creates no disk it can't mark",
+			fail:    map[string]error{"volume create": errors.New("boom")},
+			want:    [][]string{{"volume", "create", "--quiet", "agentic-app-disk-setup"}},
+			wantErr: "mark msb disk app-disk as pending: boom",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			client, calls := stubCommands(map[string]string{"ls": tc.vms}, tc.fail)
+
+			// Act
+			err := client.ensureDisk(rs, "app-disk", tc.existing)
+
+			// Assert
+			assertError(t, tc.wantErr, err)
+			assert.Equal(t, tc.want, *calls)
+		})
+	}
+}
+
 func Test_Client_checkDiskFree(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
@@ -168,6 +234,7 @@ func Test_Client_createDisk(t *testing.T) {
 	create := []string{"volume", "create", "--quiet", "--kind=disk", "--size=20G", "agentic-app-disk"}
 	setup := diskSetupArgs(rs, "app-disk")
 	remove := []string{"volume", "rm", "agentic-app-disk"}
+	unmark := []string{"volume", "rm", "agentic-app-disk-setup"}
 
 	for _, tc := range []struct {
 		name    string
@@ -177,16 +244,22 @@ func Test_Client_createDisk(t *testing.T) {
 	}{
 		{
 			name: "creates and sets up the disk",
-			want: [][]string{create, setup},
+			want: [][]string{create, setup, unmark},
 		},
 		{
-			name:    "a failed create removes nothing",
+			name:    "a failed create removes only the mark",
 			fail:    map[string]error{"volume create": errors.New("already exists")},
-			want:    [][]string{create},
+			want:    [][]string{create, unmark},
 			wantErr: "create msb disk app-disk: already exists",
 		},
 		{
-			name:    "a failed setup removes the disk",
+			name:    "returns an error removing the mark",
+			fail:    map[string]error{"volume rm": errors.New("boom")},
+			want:    [][]string{create, setup, unmark},
+			wantErr: "remove msb volume app-disk-setup: boom",
+		},
+		{
+			name:    "a failed setup removes the disk and keeps the mark",
 			fail:    map[string]error{"run": errors.New("boom")},
 			want:    [][]string{create, setup, remove},
 			wantErr: "set up msb disk app-disk: boom",
