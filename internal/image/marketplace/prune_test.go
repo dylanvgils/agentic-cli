@@ -68,15 +68,21 @@ func Test_liveProjects_machineWide(t *testing.T) {
 		want         []string
 	}{
 		{
-			name:         "agentic.json lists it",
-			marketplaces: []agenticrc.Marketplace{{Name: "acme", URL: "git@example.com:acme.git"}},
-			projects:     []string{configFile},
-			want:         []string{configFile},
+			name: "agentic.json lists it",
+			marketplaces: []agenticrc.Marketplace{{
+				Name: "acme",
+				URL:  "git@example.com:acme.git",
+			}},
+			projects: []string{configFile},
+			want:     []string{configFile},
 		},
 		{
-			name:         "agentic.json lists it but no run recorded that yet",
-			marketplaces: []agenticrc.Marketplace{{Name: "acme", URL: "git@example.com:acme.git"}},
-			want:         []string{configFile},
+			name: "agentic.json lists it but no run recorded that yet",
+			marketplaces: []agenticrc.Marketplace{{
+				Name: "acme",
+				URL:  "git@example.com:acme.git",
+			}},
+			want: []string{configFile},
 		},
 		{
 			name:     "agentic.json no longer lists it",

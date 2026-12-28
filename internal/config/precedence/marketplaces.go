@@ -29,6 +29,7 @@ func Marketplaces(machineWide []agenticrc.Marketplace, rc *agenticrc.Config, too
 			return nil, err
 		}
 	}
+
 	return merged, nil
 }
 
@@ -39,6 +40,7 @@ func machineWideFor(marketplaces []agenticrc.Marketplace, tool string) ([]Market
 		if err := agenticrc.ValidateMarketplace(m); err != nil {
 			return nil, fmt.Errorf("agentic.json: %w", err)
 		}
+
 		if m.Tools.Allows(tool) {
 			result = append(result, Marketplace{
 				Marketplace: m,
@@ -46,6 +48,7 @@ func machineWideFor(marketplaces []agenticrc.Marketplace, tool string) ([]Market
 			})
 		}
 	}
+
 	return result, nil
 }
 
@@ -58,6 +61,7 @@ func addProjectMarketplace(merged []Marketplace, m agenticrc.Marketplace) ([]Mar
 		match := &merged[sameURL]
 		match.Plugins = combine(match.Plugins, m.Plugins)
 		match.ProjectName = m.Name
+
 		return merged, nil
 	}
 
@@ -67,6 +71,7 @@ func addProjectMarketplace(merged []Marketplace, m agenticrc.Marketplace) ([]Mar
 	if nameTaken {
 		return nil, fmt.Errorf("marketplace %q: .agenticrc.toml and agentic.json list different urls", m.Name)
 	}
+
 	return append(merged, Marketplace{
 		Marketplace: m,
 		ProjectName: m.Name,
@@ -81,5 +86,6 @@ func combine(first, second []string) []string {
 			combined = append(combined, value)
 		}
 	}
+
 	return combined
 }

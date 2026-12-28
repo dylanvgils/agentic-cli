@@ -265,9 +265,15 @@ func Test_Service_build(t *testing.T) {
 		content := `{"marketplaces": [{"name": "acme", "url": "https://git.example.test/acme.git", "plugins": ["dev"]}]}`
 		require.NoError(t, os.WriteFile(configFile, []byte(content), 0o600))
 		svc := newSyncingService(d, func(entries []marketplace.Entry, dirFor func(marketplace.Entry) string) ([]marketplace.Result, error) {
-			return []marketplace.Result{{Entry: entries[0], Dir: dirFor(entries[0])}}, nil
+			return []marketplace.Result{{
+				Entry: entries[0],
+				Dir:   dirFor(entries[0]),
+			}}, nil
 		})
-		target := Target{ToolName: "claude", ImageName: "agentic-claude"}
+		target := Target{
+			ToolName:  "claude",
+			ImageName: "agentic-claude",
+		}
 		c := resolvedConfig(t, svc, target, Flags{ToolHome: home}, &agenticrc.Config{Root: true})
 
 		// Act
@@ -441,7 +447,11 @@ func Test_Service_syncToolMarketplaces(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		assert.Equal(t, []marketplace.Entry{
-			{Name: "acme", URL: "git@example.com:acme.git", ProjectName: "acme"},
+			{
+				Name:        "acme",
+				URL:         "git@example.com:acme.git",
+				ProjectName: "acme",
+			},
 		}, gotEntries)
 		wantDirName := marketplace.CloneDirName("git@example.com:acme.git")
 		assert.Equal(t, filepath.Join(home, "marketplaces", wantDirName), gotDir)

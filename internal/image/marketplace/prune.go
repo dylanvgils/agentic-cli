@@ -46,14 +46,17 @@ func liveProjects(dirName, name string, projects []string, machine MachineWide) 
 		if dir == machine.ConfigFile {
 			continue
 		}
+
 		project, err := agenticrc.Load(dir)
 		if err != nil {
 			continue
 		}
+
 		if declares(project.Config.Marketplaces, dirName, name) {
 			live = append(live, dir)
 		}
 	}
+
 	return live
 }
 

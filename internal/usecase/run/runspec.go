@@ -222,6 +222,7 @@ func toolMarketplaces(tool tools.Tool, rc *agenticrc.Config, toolHome string) ([
 	if err != nil {
 		return nil, err
 	}
+
 	return precedence.Marketplaces(cfg.Marketplaces, rc, tool.Name)
 }
 

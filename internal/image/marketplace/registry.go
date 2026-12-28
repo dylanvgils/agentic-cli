@@ -53,10 +53,16 @@ func RecordUsage(baseDir string, results []Result, projectDir, configFile string
 
 	for _, r := range results {
 		key := CloneDirName(r.Entry.URL)
-		entry := RegistryEntry{Name: r.Entry.Name, URL: r.Entry.URL, Stale: r.Stale}
+		entry := RegistryEntry{
+			Name:  r.Entry.Name,
+			URL:   r.Entry.URL,
+			Stale: r.Stale,
+		}
+
 		if r.Entry.MachineWide {
 			reg.Record(key, entry, configFile)
 		}
+
 		if r.Entry.ProjectName != "" {
 			entry.Name = r.Entry.ProjectName
 			reg.Record(key, entry, projectDir)

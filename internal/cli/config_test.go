@@ -48,7 +48,10 @@ func Test_printGlobalConfig(t *testing.T) {
 				DockerContext: "prod",
 				AllowedTools:  []string{"claude", "copilot"},
 				Marketplaces: []agenticrc.Marketplace{
-					{Name: "acme", URL: "https://git.example.test/acme.git"},
+					{
+						Name: "acme",
+						URL:  "https://git.example.test/acme.git",
+					},
 				},
 			},
 			state: &agentichome.State{TrustedDirs: []string{"/home/user/projects", "/home/user/work"}},

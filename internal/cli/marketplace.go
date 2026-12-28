@@ -111,6 +111,7 @@ func machineWideMarketplaces() (marketplace.MachineWide, error) {
 	if err != nil {
 		return marketplace.MachineWide{}, err
 	}
+
 	return marketplace.MachineWide{
 		ConfigFile:   agentichome.ConfigFile(toolHome),
 		Marketplaces: cfg.Marketplaces,

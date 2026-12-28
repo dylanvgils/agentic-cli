@@ -95,7 +95,10 @@ func Test_runMarketplacesPrune(t *testing.T) {
 			{Name: "foo", URL: "git@example.com:acme.git", Projects: []string{projFoo}},
 		},
 		dirRemoved: {{Name: "gone", URL: "git@example.com:gone.git", Projects: []string{projBar}}},
-		dirShared:  {{Name: "shared", URL: "https://git.example.test/shared.git"}},
+		dirShared: {{
+			Name: "shared",
+			URL:  "https://git.example.test/shared.git",
+		}},
 	}}
 	require.NoError(t, marketplace.SaveRegistry(baseDir, reg))
 	configFile := filepath.Join(toolHome, "agentic.json")
