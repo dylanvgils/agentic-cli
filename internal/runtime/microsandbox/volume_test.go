@@ -12,139 +12,68 @@ import (
 
 func TestClient_EnsureDisks(t *testing.T) {
 	list := []string{"volume", "ls", "--quiet"}
-	create := []string{"volume", "create", "--quiet", "--kind=disk", "--size=20G", "agentic-app-node_modules-disk"}
-	setup := []string{
-		"run",
-		"--quiet",
-		"--label=" + projectLabel,
-		"--label=" + runLabel(testRunID),
-		"--label=agentic.disk.app-node_modules-disk=true",
-		"--user=0:0",
-		"--no-net",
-		"--no-tty",
-		"--no-stdin",
-		"--mount-named=agentic-app-node_modules-disk:/vol:kind=disk,size=20G",
-		"--entrypoint=/bin/sh",
-		"agentic-claude",
-		"--",
-		"-c",
-		"rm -rf /vol/lost+found && chown " + platform.HostUser().String() + " /vol",
+	disks := []sandbox.Mount{
+		{Source: "old", Target: "/workspace/old", Named: true, Disk: true},
+		{Source: "new", Target: "/workspace/new", Named: true, Disk: true},
 	}
-	users := []string{"ls", "--running", "--label=agentic.disk.app-node_modules-disk=true", "--format=json"}
-	remove := []string{"volume", "rm", "agentic-app-node_modules-disk"}
-	diskMount := sandbox.Mount{
-		Source: "app-node_modules",
-		Target: "/workspace/node_modules",
-		Named:  true,
-		Disk:   true,
+	rs := sandbox.RunSpec{
+		RunID:  testRunID,
+		Image:  "agentic-claude",
+		Mounts: disks,
 	}
 
 	for _, tc := range []struct {
 		name    string
-		mount   sandbox.Mount
-		volumes string
-		vms     string
-		fail    map[string]error // by msb subcommand, "vms" for msb ls
+		mounts  []sandbox.Mount
+		fail    map[string]error
 		want    [][]string
 		wantErr string
 	}{
 		{
-			name:  "leaves other named volumes alone",
-			mount: sandbox.Mount{Source: "maven", Target: "/cache", Named: true},
+			name:   "leaves other named volumes alone",
+			mounts: []sandbox.Mount{{Source: "maven", Target: "/cache", Named: true}},
 		},
 		{
-			name:    "reuses an existing disk",
-			mount:   diskMount,
-			volumes: "agentic-app-node_modules-disk\n",
-			vms:     "[]",
-			want:    [][]string{list, users},
+			name:   "checks an existing disk and creates a missing one",
+			mounts: disks,
+			want: [][]string{
+				list,
+				diskUsersArgs("old-disk"),
+				diskCreateArgs("new-disk"),
+				diskSetupArgs(rs, "new-disk"),
+			},
 		},
 		{
-			name:    "refuses a disk another run uses",
-			mount:   diskMount,
-			volumes: "agentic-app-node_modules-disk\n",
-			vms:     `[{"name": "vm-1"}]`,
-			want:    [][]string{list, users},
-			wantErr: "disk app-node_modules-disk is in use by another run; wait until it ends, " +
-				`or set sandbox_dirs_storage = "directory" to run in parallel`,
-		},
-		{
-			name:    "returns an error listing a disk's VMs",
-			mount:   diskMount,
-			volumes: "agentic-app-node_modules-disk\n",
-			fail:    map[string]error{"vms": errors.New("boom")},
-			want:    [][]string{list, users},
-			wantErr: "list the VMs using msb disk app-node_modules-disk: boom",
-		},
-		{
-			name:    "creates and sets up a missing disk next to its directory volume",
-			mount:   diskMount,
-			volumes: "agentic-app-node_modules\n",
-			want:    [][]string{list, create, setup},
-		},
-		{
-			name:    "returns a listing error",
-			mount:   diskMount,
-			fail:    map[string]error{"ls": errors.New("boom")},
+			name:    "a failed listing creates nothing",
+			mounts:  disks,
+			fail:    map[string]error{"volume ls": errors.New("boom")},
 			want:    [][]string{list},
 			wantErr: "list msb volumes: boom",
 		},
 		{
-			name:    "a failed create removes nothing",
-			mount:   diskMount,
-			fail:    map[string]error{"create": errors.New("already exists")},
-			want:    [][]string{list, create},
-			wantErr: "create msb disk app-node_modules-disk: already exists",
-		},
-		{
-			name:    "a failed setup removes the disk",
-			mount:   diskMount,
-			fail:    map[string]error{"run": errors.New("boom")},
-			want:    [][]string{list, create, setup, remove},
-			wantErr: "set up msb disk app-node_modules-disk: boom",
-		},
-		{
-			name:  "reports a disk it couldn't remove",
-			mount: diskMount,
-			fail: map[string]error{
-				"run": errors.New("boom"),
-				"rm":  errors.New("in use"),
-			},
-			want: [][]string{list, create, setup, remove},
-			wantErr: "set up msb disk app-node_modules-disk: boom\n" +
-				"remove msb volume app-node_modules-disk: in use",
+			name:    "stops at the first disk that fails",
+			mounts:  disks,
+			fail:    map[string]error{"ls": errors.New("boom")},
+			want:    [][]string{list, diskUsersArgs("old-disk")},
+			wantErr: "list the VMs using msb disk old-disk: boom",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
-			var calls [][]string
-			client := newTestClient(&fakeRunner{run: func(args ...string) (string, error) {
-				calls = append(calls, args)
-				if args[0] == "ls" {
-					return tc.vms, tc.fail["vms"]
-				}
-				command := args[0]
-				if command == "volume" {
-					command = args[1]
-				}
-				return tc.volumes, tc.fail[command]
-			}})
-			rs := sandbox.RunSpec{
-				RunID:  testRunID,
-				Image:  "agentic-claude",
-				Mounts: []sandbox.Mount{tc.mount},
+			out := map[string]string{
+				"volume ls": "agentic-old-disk\nagentic-new\n",
+				"ls":        "[]",
 			}
+			client, calls := stubCommands(out, tc.fail)
+			spec := rs
+			spec.Mounts = tc.mounts
 
 			// Act
-			err := client.EnsureDisks(rs)
+			err := client.EnsureDisks(spec)
 
 			// Assert
-			if tc.wantErr == "" {
-				require.NoError(t, err)
-			} else {
-				require.EqualError(t, err, tc.wantErr)
-			}
-			assert.Equal(t, tc.want, calls)
+			assertError(t, tc.wantErr, err)
+			assert.Equal(t, tc.want, *calls)
 		})
 	}
 }
@@ -198,4 +127,151 @@ func TestRemoveVolume(t *testing.T) {
 		// Assert
 		assert.ErrorContains(t, err, "remove msb volume maven: in use")
 	})
+}
+
+func Test_Client_checkDiskFree(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		vms     string
+		fail    map[string]error
+		wantErr string
+	}{
+		{name: "accepts a disk no VM uses", vms: "[]"},
+		{
+			name: "refuses a disk another run uses",
+			vms:  `[{"name": "vm-1"}]`,
+			wantErr: "disk app-disk is in use by another run; wait until it ends, " +
+				`or set sandbox_dirs_storage = "directory" to run in parallel`,
+		},
+		{
+			name:    "returns a listing error",
+			fail:    map[string]error{"ls": errors.New("boom")},
+			wantErr: "list the VMs using msb disk app-disk: boom",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			client, calls := stubCommands(map[string]string{"ls": tc.vms}, tc.fail)
+
+			// Act
+			err := client.checkDiskFree("app-disk")
+
+			// Assert
+			assertError(t, tc.wantErr, err)
+			assert.Equal(t, [][]string{diskUsersArgs("app-disk")}, *calls)
+		})
+	}
+}
+
+func Test_Client_createDisk(t *testing.T) {
+	rs := sandbox.RunSpec{RunID: testRunID, Image: "agentic-claude"}
+	create := []string{"volume", "create", "--quiet", "--kind=disk", "--size=20G", "agentic-app-disk"}
+	setup := diskSetupArgs(rs, "app-disk")
+	remove := []string{"volume", "rm", "agentic-app-disk"}
+
+	for _, tc := range []struct {
+		name    string
+		fail    map[string]error
+		want    [][]string
+		wantErr string
+	}{
+		{
+			name: "creates and sets up the disk",
+			want: [][]string{create, setup},
+		},
+		{
+			name:    "a failed create removes nothing",
+			fail:    map[string]error{"volume create": errors.New("already exists")},
+			want:    [][]string{create},
+			wantErr: "create msb disk app-disk: already exists",
+		},
+		{
+			name:    "a failed setup removes the disk",
+			fail:    map[string]error{"run": errors.New("boom")},
+			want:    [][]string{create, setup, remove},
+			wantErr: "set up msb disk app-disk: boom",
+		},
+		{
+			name: "reports a disk it couldn't remove",
+			fail: map[string]error{
+				"run":       errors.New("boom"),
+				"volume rm": errors.New("in use"),
+			},
+			want:    [][]string{create, setup, remove},
+			wantErr: "set up msb disk app-disk: boom\nremove msb volume app-disk: in use",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			client, calls := stubCommands(nil, tc.fail)
+
+			// Act
+			err := client.createDisk(rs, "app-disk")
+
+			// Assert
+			assertError(t, tc.wantErr, err)
+			assert.Equal(t, tc.want, *calls)
+		})
+	}
+}
+
+func Test_diskSetupArgs(t *testing.T) {
+	// Arrange
+	rs := sandbox.RunSpec{RunID: testRunID, Image: "agentic-claude"}
+
+	// Act
+	args := diskSetupArgs(rs, "app-disk")
+
+	// Assert
+	assert.Equal(t, []string{
+		"run",
+		"--quiet",
+		"--label=" + projectLabel,
+		"--label=" + runLabel(testRunID),
+		"--label=agentic.disk.app-disk=true",
+		"--user=0:0",
+		"--no-net",
+		"--no-tty",
+		"--no-stdin",
+		"--mount-named=agentic-app-disk:/vol:kind=disk,size=20G",
+		"--entrypoint=/bin/sh",
+		"agentic-claude",
+		"--",
+		"-c",
+		"rm -rf /vol/lost+found && chown " + platform.HostUser().String() + " /vol",
+	}, args)
+}
+
+// diskUsersArgs returns the args that list the running VMs using disk.
+func diskUsersArgs(disk string) []string {
+	return []string{
+		"ls",
+		"--running",
+		"--label=agentic.disk." + disk + "=true",
+		"--format=json",
+	}
+}
+
+// stubCommands answers msb by subcommand ("ls", "volume rm") and records each call's args.
+func stubCommands(out map[string]string, fail map[string]error) (*Client, *[][]string) {
+	var calls [][]string
+	client := newTestClient(&fakeRunner{run: func(args ...string) (string, error) {
+		calls = append(calls, args)
+		command := args[0]
+		if command == "volume" {
+			command += " " + args[1]
+		}
+		return out[command], fail[command]
+	}})
+	return client, &calls
+}
+
+// assertError checks err's text, or that there is no error if want is empty.
+func assertError(t *testing.T, want string, err error) {
+	t.Helper()
+	if want == "" {
+		require.NoError(t, err)
+		return
+	}
+	require.EqualError(t, err, want)
 }

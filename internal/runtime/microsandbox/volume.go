@@ -24,13 +24,10 @@ func (c *Client) EnsureDisks(rs sandbox.RunSpec) error {
 	if err != nil {
 		return err
 	}
+
 	for _, disk := range disks {
-		if slices.Contains(existing, disk) {
-			err = c.checkDiskFree(disk)
-		} else {
-			err = c.createDisk(rs, disk)
-		}
-		if err != nil {
+		exists := slices.Contains(existing, disk)
+		if err := c.ensureDisk(rs, disk, exists); err != nil {
 			return err
 		}
 	}
@@ -60,6 +57,14 @@ func (c *Client) RemoveVolume(name string) error {
 		return fmt.Errorf("remove msb volume %s: %w", name, err)
 	}
 	return nil
+}
+
+// ensureDisk creates disk, or checks that no other VM uses it if it exists.
+func (c *Client) ensureDisk(rs sandbox.RunSpec, disk string, exists bool) error {
+	if exists {
+		return c.checkDiskFree(disk)
+	}
+	return c.createDisk(rs, disk)
 }
 
 // checkDiskFree refuses disk while a running VM mounts it, clearer than msb's own error.
