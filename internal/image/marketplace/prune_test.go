@@ -57,6 +57,48 @@ func Test_liveProjects(t *testing.T) {
 	}
 }
 
+func Test_liveProjects_machineWide(t *testing.T) {
+	dirName := CloneDirName("git@example.com:acme.git")
+	configFile := filepath.Join(t.TempDir(), "agentic.json")
+
+	for _, tc := range []struct {
+		name         string
+		marketplaces []agenticrc.Marketplace
+		projects     []string
+		want         []string
+	}{
+		{
+			name:         "agentic.json lists it",
+			marketplaces: []agenticrc.Marketplace{{Name: "acme", URL: "git@example.com:acme.git"}},
+			projects:     []string{configFile},
+			want:         []string{configFile},
+		},
+		{
+			name:         "agentic.json lists it but no run recorded that yet",
+			marketplaces: []agenticrc.Marketplace{{Name: "acme", URL: "git@example.com:acme.git"}},
+			want:         []string{configFile},
+		},
+		{
+			name:     "agentic.json no longer lists it",
+			projects: []string{configFile},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			machine := MachineWide{
+				ConfigFile:   configFile,
+				Marketplaces: tc.marketplaces,
+			}
+
+			// Act
+			live := liveProjects(dirName, "acme", tc.projects, machine)
+
+			// Assert
+			assert.Equal(t, tc.want, live)
+		})
+	}
+}
+
 func TestPrune(t *testing.T) {
 	t.Run("keeps a clone still referenced by a live project", func(t *testing.T) {
 		// Arrange
@@ -78,36 +120,6 @@ func TestPrune(t *testing.T) {
 		assert.Equal(t, PruneResult{Kind: PruneKept, DirName: dirName, Name: "acme", Projects: []string{proj}}, report[0])
 		require.Len(t, updated.Marketplaces[dirName], 1)
 		assert.Equal(t, []string{proj}, updated.Marketplaces[dirName][0].Projects)
-	})
-
-	t.Run("keeps a clone agentic.json lists and removes one it no longer lists", func(t *testing.T) {
-		// Arrange
-		baseDir := t.TempDir()
-		configFile := filepath.Join(t.TempDir(), "agentic.json")
-		dirName := makeClone(t, baseDir)
-		goneDir := CloneDirName("git@example.com:gone.git")
-		require.NoError(t, os.MkdirAll(filepath.Join(baseDir, goneDir), 0o755))
-		reg := &Registry{Marketplaces: map[string][]RegistryEntry{
-			dirName: {{Name: "acme", URL: "git@example.com:acme.git", Projects: []string{configFile}}},
-			goneDir: {{Name: "gone", URL: "git@example.com:gone.git", Projects: []string{configFile}}},
-		}}
-		machine := MachineWide{
-			ConfigFile:   configFile,
-			Marketplaces: []agenticrc.Marketplace{{Name: "acme", URL: "git@example.com:acme.git"}},
-		}
-
-		// Act
-		updated, report, err := Prune(baseDir, reg, machine)
-
-		// Assert
-		require.NoError(t, err)
-		assert.DirExists(t, filepath.Join(baseDir, dirName))
-		assert.NoDirExists(t, filepath.Join(baseDir, goneDir))
-		assert.ElementsMatch(t, []PruneResult{
-			{Kind: PruneKept, DirName: dirName, Name: "acme", Projects: []string{configFile}},
-			{Kind: PruneRemoved, DirName: goneDir, Name: "gone"},
-		}, report)
-		assert.Equal(t, map[string][]RegistryEntry{dirName: reg.Marketplaces[dirName]}, updated.Marketplaces)
 	})
 
 	t.Run("removes a clone no project references anymore", func(t *testing.T) {

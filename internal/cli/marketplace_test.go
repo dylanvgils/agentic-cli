@@ -74,7 +74,8 @@ func Test_runMarketplacesList(t *testing.T) {
 
 func Test_runMarketplacesPrune(t *testing.T) {
 	// Arrange: dirKept holds a live "foo" alongside a dead "bar" (PruneKept + PruneDropped);
-	// dirRemoved holds only a dead entry (PruneRemoved); dirUntracked has no registry entry (PruneNoRecord).
+	// dirRemoved holds only a dead entry (PruneRemoved); dirUntracked has no registry entry (PruneNoRecord);
+	// dirShared is listed in agentic.json (PruneKept).
 	withTempToolHome(t)
 	logBuf := iostreamstest.StubErr(t)
 	baseDir := filepath.Join(toolHome, "marketplaces")
@@ -83,6 +84,8 @@ func Test_runMarketplacesPrune(t *testing.T) {
 	writeRC(t, projFoo, "root = true\n\n[[marketplaces]]\nname = \"foo\"\nurl = \"git@example.com:acme.git\"\n")
 	dirKept := marketplace.CloneDirName("git@example.com:acme.git")
 	dirRemoved := marketplace.CloneDirName("git@example.com:gone.git")
+	dirShared := marketplace.CloneDirName("https://git.example.test/shared.git")
+	require.NoError(t, os.MkdirAll(filepath.Join(baseDir, dirShared), 0o755))
 	require.NoError(t, os.MkdirAll(filepath.Join(baseDir, dirKept), 0o755))
 	require.NoError(t, os.MkdirAll(filepath.Join(baseDir, dirRemoved), 0o755))
 	require.NoError(t, os.MkdirAll(filepath.Join(baseDir, "dirUntracked"), 0o755))
@@ -92,8 +95,12 @@ func Test_runMarketplacesPrune(t *testing.T) {
 			{Name: "foo", URL: "git@example.com:acme.git", Projects: []string{projFoo}},
 		},
 		dirRemoved: {{Name: "gone", URL: "git@example.com:gone.git", Projects: []string{projBar}}},
+		dirShared:  {{Name: "shared", URL: "https://git.example.test/shared.git"}},
 	}}
 	require.NoError(t, marketplace.SaveRegistry(baseDir, reg))
+	configFile := filepath.Join(toolHome, "agentic.json")
+	content := `{"marketplaces": [{"name": "shared", "url": "https://git.example.test/shared.git"}]}`
+	require.NoError(t, os.WriteFile(configFile, []byte(content), 0o600))
 
 	// Act
 	err := runMarketplacePrune(marketplacePruneCmd, nil)
@@ -102,10 +109,11 @@ func Test_runMarketplacesPrune(t *testing.T) {
 	require.NoError(t, err)
 	out := logBuf.String()
 	assert.Contains(t, out, "=> foo (used by "+projFoo+", kept)")
+	assert.Contains(t, out, "=> shared (used by "+configFile+", kept)")
 	assert.Contains(t, out, "=> bar (no project references it; clone dir kept for other name(s))")
 	assert.Contains(t, out, "=> gone (no project references it)")
 	assert.Contains(t, out, "agentic: warning: dirUntracked: no usage record")
-	assert.Contains(t, out, "agentic: pruning 4 marketplace(s)")
+	assert.Contains(t, out, "agentic: pruning 5 marketplace(s)")
 
 	// Assert: the pruned registry is saved
 	updated, err := marketplace.LoadRegistry(baseDir)

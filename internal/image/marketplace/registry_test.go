@@ -71,7 +71,6 @@ func TestRecordUsage(t *testing.T) {
 		results := []Result{
 			{Entry: Entry{Name: "acme", URL: "git@example.com:acme.git", ProjectName: "acme"}},
 			{Entry: Entry{Name: "beta", URL: "git@example.com:beta.git", ProjectName: "beta"}, Stale: true},
-			{Entry: Entry{Name: "team", URL: "git@example.com:team.git", MachineWide: true}},
 		}
 
 		// Act
@@ -87,9 +86,6 @@ func TestRecordUsage(t *testing.T) {
 		betaKey := CloneDirName("git@example.com:beta.git")
 		require.Contains(t, reg.Marketplaces, betaKey)
 		assert.True(t, reg.Marketplaces[betaKey][0].Stale)
-		teamKey := CloneDirName("git@example.com:team.git")
-		require.Contains(t, reg.Marketplaces, teamKey)
-		assert.Equal(t, []string{"/home/user/.agentic/agentic.json"}, reg.Marketplaces[teamKey][0].Projects)
 	})
 }
 

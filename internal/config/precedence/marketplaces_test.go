@@ -8,78 +8,101 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+const (
+	acmeURL = "https://git.example.test/acme.git"
+	teamURL = "https://git.example.test/team.git"
+)
+
 func TestMarketplaces(t *testing.T) {
-	const (
-		acmeURL = "https://git.example.test/acme.git"
-		teamURL = "https://git.example.test/team.git"
-	)
+	// Arrange
+	acme := agenticrc.Marketplace{Name: "acme", URL: acmeURL}
+	team := agenticrc.Marketplace{Name: "team", URL: teamURL}
+	copilotOnly := agenticrc.Marketplace{Name: "copilot-only", URL: teamURL, Tools: []string{"copilot"}}
+	rc := &agenticrc.Config{Marketplaces: []agenticrc.Marketplace{copilotOnly, team}}
+
+	// Act
+	merged, err := Marketplaces([]agenticrc.Marketplace{acme}, rc, "claude")
+
+	// Assert
+	require.NoError(t, err)
+	assert.Equal(t, []Marketplace{
+		{Marketplace: acme, MachineWide: true},
+		{Marketplace: team, ProjectName: "team"},
+	}, merged)
+}
+
+func Test_machineWideFor(t *testing.T) {
+	t.Run("returns the tool's marketplaces", func(t *testing.T) {
+		// Arrange
+		acme := agenticrc.Marketplace{Name: "acme", URL: acmeURL}
+		copilotOnly := agenticrc.Marketplace{Name: "team", URL: teamURL, Tools: []string{"copilot"}}
+
+		// Act
+		result, err := machineWideFor([]agenticrc.Marketplace{acme, copilotOnly}, "claude")
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, []Marketplace{{Marketplace: acme, MachineWide: true}}, result)
+	})
+
+	t.Run("refuses an invalid one", func(t *testing.T) {
+		// Act
+		_, err := machineWideFor([]agenticrc.Marketplace{{Name: "acme"}}, "claude")
+
+		// Assert
+		assert.EqualError(t, err, `agentic.json: marketplace "acme": url must not be empty`)
+	})
+}
+
+func Test_addProjectMarketplace(t *testing.T) {
 	acme := agenticrc.Marketplace{Name: "acme", URL: acmeURL, Plugins: []string{"dev"}}
 	team := agenticrc.Marketplace{Name: "team", URL: teamURL}
 
 	for _, tc := range []struct {
-		name        string
-		machineWide []agenticrc.Marketplace
-		project     []agenticrc.Marketplace
-		want        []Marketplace
-		wantErr     string
+		name    string
+		add     agenticrc.Marketplace
+		want    []Marketplace
+		wantErr string
 	}{
 		{
-			name: "none configured",
-		},
-		{
-			name:        "machine-wide ones come first",
-			machineWide: []agenticrc.Marketplace{acme},
-			project:     []agenticrc.Marketplace{team},
+			name: "appends a new one",
+			add:  agenticrc.Marketplace{Name: "new", URL: "https://git.example.test/new.git"},
 			want: []Marketplace{
+				{Marketplace: team, MachineWide: true},
 				{Marketplace: acme, MachineWide: true},
-				{Marketplace: team, ProjectName: "team"},
-			},
-		},
-		{
-			name:        "same url keeps the machine-wide name and combines the plugins",
-			machineWide: []agenticrc.Marketplace{acme},
-			project:     []agenticrc.Marketplace{{Name: "other", URL: acmeURL, Plugins: []string{"dev", "lint"}}},
-			want: []Marketplace{
 				{
-					Marketplace: agenticrc.Marketplace{Name: "acme", URL: acmeURL, Plugins: []string{"dev", "lint"}},
-					MachineWide: true,
-					ProjectName: "other",
+					Marketplace: agenticrc.Marketplace{Name: "new", URL: "https://git.example.test/new.git"},
+					ProjectName: "new",
 				},
 			},
 		},
 		{
-			name:        "same url wins over an earlier entry with the same name",
-			machineWide: []agenticrc.Marketplace{team, acme},
-			project:     []agenticrc.Marketplace{{Name: "team", URL: acmeURL}},
+			name: "same url combines the plugins, also when another one has its name",
+			add:  agenticrc.Marketplace{Name: "team", URL: acmeURL, Plugins: []string{"dev", "lint"}},
 			want: []Marketplace{
 				{Marketplace: team, MachineWide: true},
-				{Marketplace: acme, MachineWide: true, ProjectName: "team"},
+				{
+					Marketplace: agenticrc.Marketplace{Name: "acme", URL: acmeURL, Plugins: []string{"dev", "lint"}},
+					MachineWide: true,
+					ProjectName: "team",
+				},
 			},
 		},
 		{
-			name:        "same name with another url",
-			machineWide: []agenticrc.Marketplace{acme},
-			project:     []agenticrc.Marketplace{{Name: "acme", URL: teamURL}},
-			wantErr:     `marketplace "acme": .agenticrc.toml and agentic.json list different urls`,
-		},
-		{
-			name:        "a machine-wide one for another tool doesn't count",
-			machineWide: []agenticrc.Marketplace{{Name: "acme", URL: teamURL, Tools: []string{"copilot"}}},
-			project:     []agenticrc.Marketplace{acme},
-			want:        []Marketplace{{Marketplace: acme, ProjectName: "acme"}},
-		},
-		{
-			name:        "invalid machine-wide one",
-			machineWide: []agenticrc.Marketplace{{Name: "acme"}},
-			wantErr:     `agentic.json: marketplace "acme": url must not be empty`,
+			name:    "same name with another url",
+			add:     agenticrc.Marketplace{Name: "acme", URL: "https://git.example.test/new.git"},
+			wantErr: `marketplace "acme": .agenticrc.toml and agentic.json list different urls`,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
-			rc := &agenticrc.Config{Marketplaces: tc.project}
+			merged := []Marketplace{
+				{Marketplace: team, MachineWide: true},
+				{Marketplace: acme, MachineWide: true},
+			}
 
 			// Act
-			merged, err := Marketplaces(tc.machineWide, rc, "claude")
+			result, err := addProjectMarketplace(merged, tc.add)
 
 			// Assert
 			if tc.wantErr != "" {
@@ -87,7 +110,7 @@ func TestMarketplaces(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			assert.Equal(t, tc.want, merged)
+			assert.Equal(t, tc.want, result)
 		})
 	}
 }
