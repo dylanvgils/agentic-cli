@@ -11,7 +11,7 @@ Prefer `https://` URLs. For SSH, load your key in `ssh-agent`, or each run asks 
 
 ## Use in every project
 
-Starting a tool removes marketplaces the project doesn't list, with their plugins. To keep one everywhere, add it to [`agentic.json`](config.md#agenticjson):
+Starting a tool removes marketplaces the project doesn't list. To keep one everywhere, add it to [`agentic.json`](config.md#agenticjson):
 
 ```json
 {
@@ -25,7 +25,7 @@ Starting a tool removes marketplaces the project doesn't list, with their plugin
 }
 ```
 
-This also applies to projects with `root = true`. See [Precedence](config.md#precedence) for how it combines with a project's list.
+See [Precedence](config.md#precedence) for how it combines with a project's list.
 
 ## Install plugins
 

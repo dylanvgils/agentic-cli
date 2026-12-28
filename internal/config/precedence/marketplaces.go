@@ -2,9 +2,12 @@ package precedence
 
 import (
 	"fmt"
+	"net/url"
 	"slices"
+	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/infra/urlmatch"
 )
 
 // Marketplace is a marketplace a run uses.
@@ -16,7 +19,7 @@ type Marketplace struct {
 	ProjectName string
 }
 
-// Marketplaces returns tool's marketplaces: agentic.json's machineWide ones, then rc's.
+// Marketplaces returns tool's marketplaces, machineWide ones first.
 func Marketplaces(machineWide []agenticrc.Marketplace, rc *agenticrc.Config, tool string) ([]Marketplace, error) {
 	merged, err := machineWideFor(machineWide, tool)
 	if err != nil {
@@ -52,13 +55,14 @@ func machineWideFor(marketplaces []agenticrc.Marketplace, tool string) ([]Market
 	return result, nil
 }
 
-// addProjectMarketplace adds m to merged, or its plugins to the machine-wide one with its url.
+// addProjectMarketplace adds m, or its plugins if its repo is machine-wide.
 func addProjectMarketplace(merged []Marketplace, m agenticrc.Marketplace) ([]Marketplace, error) {
-	sameURL := slices.IndexFunc(merged, func(other Marketplace) bool {
-		return other.MachineWide && other.URL == m.URL
+	repo := repoID(m.URL)
+	sameRepo := slices.IndexFunc(merged, func(other Marketplace) bool {
+		return other.MachineWide && repoID(other.URL) == repo
 	})
-	if sameURL != -1 {
-		match := &merged[sameURL]
+	if sameRepo != -1 {
+		match := &merged[sameRepo]
 		match.Plugins = combine(match.Plugins, m.Plugins)
 		match.ProjectName = m.Name
 
@@ -69,13 +73,36 @@ func addProjectMarketplace(merged []Marketplace, m agenticrc.Marketplace) ([]Mar
 		return other.MachineWide && other.Name == m.Name
 	})
 	if nameTaken {
-		return nil, fmt.Errorf("marketplace %q: .agenticrc.toml and agentic.json list different urls", m.Name)
+		return nil, fmt.Errorf("marketplace %q: .agenticrc.toml and agentic.json list different repos", m.Name)
 	}
 
 	return append(merged, Marketplace{
 		Marketplace: m,
 		ProjectName: m.Name,
 	}), nil
+}
+
+// repoID returns gitURL's host and path.
+func repoID(gitURL string) string {
+	host, path := splitGitURL(gitURL)
+	path = strings.Trim(path, "/")
+	path = strings.TrimSuffix(path, ".git")
+
+	return urlmatch.NormalizeHost(host) + "/" + path
+}
+
+// splitGitURL splits a URL or [user@]host:path.
+func splitGitURL(gitURL string) (host, path string) {
+	if !strings.Contains(gitURL, "://") {
+		host, path, _ = strings.Cut(gitURL, ":")
+		return host[strings.Index(host, "@")+1:], path
+	}
+
+	u, err := url.Parse(gitURL)
+	if err != nil {
+		return gitURL, ""
+	}
+	return u.Host, u.Path
 }
 
 // combine returns first followed by second's values it lacks.

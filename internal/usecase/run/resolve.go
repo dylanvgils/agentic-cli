@@ -80,7 +80,7 @@ func (s *Service) Resolve(req Request, prompter Prompter) (*Plan, error) {
 	}
 
 	// Before any prompt, so a run the runtime can't do doesn't waste the user's approvals
-	choice, r, err := s.preflight(req)
+	choice, r, err := s.preflight(req, unapproved)
 	if err != nil {
 		return nil, err
 	}
@@ -120,9 +120,8 @@ func (s *Service) Resolve(req Request, prompter Prompter) (*Plan, error) {
 	}, nil
 }
 
-// preflight checks what req's runtime, ports, credentials and image allow, before any prompt; it returns the checked
-// runtime choice and its runner.
-func (s *Service) preflight(req Request) (runtimeChoice, runner, error) {
+// preflight checks req before any prompt and returns its runtime choice and runner.
+func (s *Service) preflight(req Request, tool tools.Tool) (runtimeChoice, runner, error) {
 	rc := req.Project.Config
 	choice := chooseRuntime(req.Flags, rc)
 	r, err := s.checkRuntime(req, choice)
@@ -133,6 +132,9 @@ func (s *Service) preflight(req Request) (runtimeChoice, runner, error) {
 		return runtimeChoice{}, nil, err
 	}
 	if err := credentials.Check(rc.Run.Proxy.Credentials); err != nil {
+		return runtimeChoice{}, nil, err
+	}
+	if _, err := toolMarketplaces(tool, rc, req.Flags.ToolHome); err != nil {
 		return runtimeChoice{}, nil, err
 	}
 

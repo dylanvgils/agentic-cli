@@ -270,16 +270,16 @@ For a scalar, the flag wins, then the innermost file, then the default. Exceptio
 
 List settings combine instead:
 
-| Setting                 | How it combines                                                                                                                                |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `bases`, `apt_packages` | Files (outermost first), then `--base`/`--apt`. Duplicates removed.                                                                            |
-| `aqua_packages`         | Files (outermost first). Duplicates removed.                                                                                                   |
-| `mounts`                | Files and `--volume` combined                                                                                                                  |
-| `sandbox_dirs`          | Files. Duplicates removed. A `mounts` or `--volume` entry for the same dir replaces it.                                                        |
-| `ports`                 | `--port`, then files. A `--port` replaces a file's port with the same host port; otherwise a host port can only appear once.                   |
-| `env`                   | Files, then `--env`. The last value for a key wins. Some names are [reserved](volumes-and-ports.md#environment-variables).                     |
-| `args`                  | Files, then the args after the tool name                                                                                                       |
-| `marketplaces`          | `agentic.json`, then files. A `url` in both counts once, with the `agentic.json` name and all plugins; the same name with another `url` fails. |
+| Setting                 | How it combines                                                                                                              |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `bases`, `apt_packages` | Files (outermost first), then `--base`/`--apt`. Duplicates removed.                                                          |
+| `aqua_packages`         | Files (outermost first). Duplicates removed.                                                                                 |
+| `mounts`                | Files and `--volume` combined                                                                                                |
+| `sandbox_dirs`          | Files. Duplicates removed. A `mounts` or `--volume` entry for the same dir replaces it.                                      |
+| `ports`                 | `--port`, then files. A `--port` replaces a file's port with the same host port; otherwise a host port can only appear once. |
+| `env`                   | Files, then `--env`. The last value for a key wins. Some names are [reserved](volumes-and-ports.md#environment-variables).   |
+| `args`                  | Files, then the args after the tool name                                                                                     |
+| `marketplaces`          | `agentic.json`, then files. A repo in both counts once, with the `agentic.json` name and all plugins.                        |
 
 `--base-exact` and `--apt-exact` replace the list instead of adding to it. They ignore config files and, during `agentic update`, the list the image was built with.
 

@@ -122,10 +122,10 @@ func Test_addProjectMarketplace(t *testing.T) {
 			},
 		},
 		{
-			name: "same url combines the plugins, also when another one has its name",
+			name: "same repo combines the plugins, also when another one has its name",
 			add: agenticrc.Marketplace{
 				Name:    "team",
-				URL:     acmeURL,
+				URL:     "git@git.example.test:acme.git",
 				Plugins: []string{"dev", "lint"},
 			},
 			want: []Marketplace{
@@ -145,12 +145,12 @@ func Test_addProjectMarketplace(t *testing.T) {
 			},
 		},
 		{
-			name: "same name with another url",
+			name: "same name with another repo",
 			add: agenticrc.Marketplace{
 				Name: "acme",
 				URL:  "https://git.example.test/new.git",
 			},
-			wantErr: `marketplace "acme": .agenticrc.toml and agentic.json list different urls`,
+			wantErr: `marketplace "acme": .agenticrc.toml and agentic.json list different repos`,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -176,6 +176,28 @@ func Test_addProjectMarketplace(t *testing.T) {
 			}
 			require.NoError(t, err)
 			assert.Equal(t, tc.want, result)
+		})
+	}
+}
+
+func Test_repoID(t *testing.T) {
+	for _, tc := range []struct {
+		url  string
+		want string
+	}{
+		{url: "https://git.example.test/acme/plugins.git", want: "git.example.test/acme/plugins"},
+		{url: "https://user@Git.Example.test/acme/plugins/", want: "git.example.test/acme/plugins"},
+		{url: "ssh://git@git.example.test/acme/plugins.git", want: "git.example.test/acme/plugins"},
+		{url: "git@git.example.test:acme/plugins.git", want: "git.example.test/acme/plugins"},
+		{url: "git.example.test:acme/plugins", want: "git.example.test/acme/plugins"},
+		{url: "https://git.example.test:8443/acme/plugins", want: "git.example.test:8443/acme/plugins"},
+	} {
+		t.Run(tc.url, func(t *testing.T) {
+			// Act
+			id := repoID(tc.url)
+
+			// Assert
+			assert.Equal(t, tc.want, id)
 		})
 	}
 }

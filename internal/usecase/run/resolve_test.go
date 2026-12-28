@@ -109,6 +109,17 @@ func TestService_Resolve(t *testing.T) {
 			wantErr: "needs env, as the tool must send the placeholder",
 		},
 		{
+			name: "an invalid machine-wide marketplace stops before any prompt",
+			request: func(t *testing.T) Request {
+				req := newResolveRequest(t)
+				path := agentichome.ConfigFile(req.Flags.ToolHome)
+				require.NoError(t, os.WriteFile(path, []byte(`{"marketplaces": [{"name": "acme"}]}`), 0o600))
+				return req
+			},
+			docker:  &dockertest.Fake{InspectImageFn: built},
+			wantErr: `agentic.json: marketplace "acme": url must not be empty`,
+		},
+		{
 			name: "a tool off agentic.json's allowed_tools stops before any prompt",
 			request: func(t *testing.T) Request {
 				req := newResolveRequest(t)
