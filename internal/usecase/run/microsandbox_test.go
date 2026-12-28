@@ -125,11 +125,21 @@ func Test_microsandboxRunner_Run(t *testing.T) {
 				return docker.PublishedProxy{Port: "49153", Token: "test-token", Env: []string{"EXAMPLE=agentic-placeholder"}}, nil
 			},
 		}
-		m := &microsandboxtest.Fake{RunThroughProxyFn: func(_ sandbox.RunSpec, route microsandbox.ProxyRoute) error {
-			calls = append(calls, "msb")
-			gotRoute = route
-			return nil
-		}}
+		m := &microsandboxtest.Fake{
+			EnsureDisksFn: func(rs sandbox.RunSpec) error {
+				calls = append(calls, "disks "+rs.Image)
+				return nil
+			},
+			EnsureImageFn: func(microsandbox.ImageSource, string) (string, error) {
+				calls = append(calls, "image")
+				return "agentic-claude:abc123", nil
+			},
+			RunThroughProxyFn: func(_ sandbox.RunSpec, route microsandbox.ProxyRoute) error {
+				calls = append(calls, "msb")
+				gotRoute = route
+				return nil
+			},
+		}
 		images := &fakeSidecarImages{ensure: func(proxy, dind bool, _ string) error {
 			ensured = proxy && !dind
 			return nil
@@ -143,7 +153,7 @@ func Test_microsandboxRunner_Run(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		assert.True(t, ensured)
-		assert.Equal(t, []string{"start", "msb"}, calls)
+		assert.Equal(t, []string{"image", "disks agentic-claude:abc123", "start", "msb"}, calls)
 		assert.Equal(t, sandbox.RuntimeMicrosandbox, gotOwner)
 		assert.Equal(t, microsandbox.ProxyRoute{
 			Port:  "49153",
@@ -252,6 +262,30 @@ func Test_microsandboxRunner_Run(t *testing.T) {
 
 		// Assert
 		require.EqualError(t, err, "image agentic-claude not found")
+		assert.Empty(t, *ran)
+	})
+
+	t.Run("a failed disk setup starts no proxy or msb", func(t *testing.T) {
+		// Arrange
+		started := false
+		d := &dockertest.Fake{
+			StartPublishedProxyFn: func(sandbox.RunSpec, string, sandbox.Runtime) (docker.PublishedProxy, error) {
+				started = true
+				return docker.PublishedProxy{}, nil
+			},
+		}
+		m := &microsandboxtest.Fake{EnsureDisksFn: func(sandbox.RunSpec) error {
+			return errors.New("stub: disk failed")
+		}}
+		ran := stubRunImage(m)
+		r := microsandboxRunner{docker: d, microsandbox: m, sidecarImages: &fakeSidecarImages{}, agenticProxy: true}
+
+		// Act
+		err := r.Run(newProxyRunSpec(t, sandbox.EgressEnforce), "", t.TempDir())
+
+		// Assert
+		require.EqualError(t, err, "stub: disk failed")
+		assert.False(t, started)
 		assert.Empty(t, *ran)
 	})
 

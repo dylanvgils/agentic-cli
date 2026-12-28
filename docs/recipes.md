@@ -82,6 +82,12 @@ The sandbox doesn't get the login in your `~/.npmrc`. Don't mount that file, as 
     //pkgs.dev.azure.com/acme/:_auth=${NPM_FEED_AUTH}
     ```
 
+    If the project's `.npmrc` has `username` and `_password` lines, they win over this path. Use the feed's full path instead:
+
+    ```ini
+    //pkgs.dev.azure.com/acme/_packaging/<feed>/npm/registry/:_auth=${NPM_FEED_AUTH}
+    ```
+
 4. Add the credential and mount the file:
 
     ```toml

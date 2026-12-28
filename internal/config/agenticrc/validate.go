@@ -76,6 +76,9 @@ func validateRun(run Run) error {
 	if err := validateSandboxDirs(run.SandboxDirs); err != nil {
 		return fmt.Errorf("[run] sandbox_dirs: %w", err)
 	}
+	if err := validateSandboxDirsStorage(run.SandboxDirsStorage); err != nil {
+		return fmt.Errorf("[run] sandbox_dirs_storage: %w", err)
+	}
 	if err := validateLimits(run.Dind.Limits); err != nil {
 		return fmt.Errorf("[run.dind] %w", err)
 	}
@@ -113,6 +116,16 @@ func validateSandboxDir(dir string) error {
 		return fmt.Errorf("%q: the last element can't be a glob", dir)
 	}
 	return nil
+}
+
+// validateSandboxDirsStorage refuses a storage other than StorageDirectory and StorageDisk.
+func validateSandboxDirsStorage(storage string) error {
+	switch storage {
+	case "", StorageDirectory, StorageDisk:
+		return nil
+	default:
+		return fmt.Errorf("unknown storage %q: must be %q or %q", storage, StorageDirectory, StorageDisk)
+	}
 }
 
 // validateProxy checks the [run.proxy] table.

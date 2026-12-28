@@ -262,6 +262,24 @@ func Test_buildRunArgs(t *testing.T) {
 			},
 		},
 		{
+			name: "labels the VM with its disks",
+			rs: sandbox.RunSpec{
+				RunID: testRunID,
+				Image: "agentic-claude",
+				Mounts: []sandbox.Mount{
+					{Source: "app", Target: "/workspace/node_modules", Named: true, Disk: true},
+				},
+			},
+			wantTail: []string{
+				"--label=project=agentic-cli",
+				"--label=agentic.run=" + string(testRunID),
+				"--label=agentic.disk.app-disk=true",
+				"--mount-named=agentic-app-disk:/workspace/node_modules:kind=disk,size=20G",
+				"--net=public",
+				"agentic-claude",
+			},
+		},
+		{
 			name:     "passes only the tool args the entrypoint leaves",
 			rs:       sandbox.RunSpec{Image: "img", SkipEntrypoint: true, ToolArgs: []string{"bash", "-l"}},
 			wantTail: []string{"--entrypoint=bash", "img", "--", "-l"},
@@ -377,6 +395,7 @@ func Test_namedVolumeArg(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
 		readOnly bool
+		disk     bool
 		want     string
 	}{
 		{name: "owns the volume by the host user", want: "--mount-named=agentic-maven:/home/claude/.m2:" + ownerOptions()},
@@ -385,10 +404,21 @@ func Test_namedVolumeArg(t *testing.T) {
 			readOnly: true,
 			want:     "--mount-named=agentic-maven:/home/claude/.m2:ro," + ownerOptions(),
 		},
+		{
+			name: "mounts a disk without an owner",
+			disk: true,
+			want: "--mount-named=agentic-maven-disk:/home/claude/.m2:kind=disk,size=20G",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
-			m := sandbox.Mount{Source: "maven", Target: "/home/claude/.m2", Named: true, ReadOnly: tc.readOnly}
+			m := sandbox.Mount{
+				Source:   "maven",
+				Target:   "/home/claude/.m2",
+				Named:    true,
+				Disk:     tc.disk,
+				ReadOnly: tc.readOnly,
+			}
 
 			// Act
 			result := namedVolumeArg(m)

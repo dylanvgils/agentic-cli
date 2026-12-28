@@ -22,6 +22,12 @@ const (
 	BackendAgentic = "agentic"
 )
 
+// Run.SandboxDirsStorage values; unset is StorageDirectory.
+const (
+	StorageDirectory = "directory"
+	StorageDisk      = "disk"
+)
+
 // Credential presets.
 const (
 	PresetAnthropic  = "anthropic"

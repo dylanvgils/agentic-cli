@@ -11,6 +11,15 @@ const (
 	// volumePrefix marks agentic's msb named volumes, since msb volumes have no labels.
 	volumePrefix = "agentic-"
 
+	// volumeDiskSize is a volume disk's size; msb refuses another for an existing disk.
+	volumeDiskSize = "20G"
+
+	// diskSuffix keeps a volume's disk apart from a directory volume of the same name.
+	diskSuffix = "-disk"
+
+	// diskLabelPrefix and a disk's name form the label of the VMs that mount it.
+	diskLabelPrefix = "agentic.disk."
+
 	// projectLabel marks agentic's VMs, so ListRunning can find them.
 	projectLabel = sandbox.LabelProject + "=" + sandbox.LabelProjectVal
 

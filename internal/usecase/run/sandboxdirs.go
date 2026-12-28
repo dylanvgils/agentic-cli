@@ -55,6 +55,15 @@ func sandboxDirMount(cwd, dir string) sandbox.Mount {
 	}
 }
 
+// onDisks returns mounts with each volume on a disk of its own.
+func onDisks(mounts []sandbox.Mount) []sandbox.Mount {
+	disks := slices.Clone(mounts)
+	for i := range disks {
+		disks[i].Disk = true
+	}
+	return disks
+}
+
 // createMountpoints creates the missing host dirs, which Docker would create as root.
 func createMountpoints(mounts []sandbox.Mount) error {
 	if len(mounts) == 0 {

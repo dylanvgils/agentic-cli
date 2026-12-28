@@ -602,7 +602,10 @@ func Test_resolveMounts(t *testing.T) {
 	// Arrange
 	cwd := t.TempDir()
 	t.Chdir(cwd)
-	rc := &agenticrc.Config{Run: agenticrc.Run{SandboxDirs: []string{".venv", ".cache"}}}
+	rc := &agenticrc.Config{Run: agenticrc.Run{
+		SandboxDirs:        []string{".venv", ".cache"},
+		SandboxDirsStorage: agenticrc.StorageDisk,
+	}}
 	req := Request{Flags: Flags{Volumes: []string{"mine:/workspace/.cache"}}}
 
 	// Act
@@ -613,6 +616,7 @@ func Test_resolveMounts(t *testing.T) {
 	assert.Equal(t, parseMounts(t, "", "mine:/workspace/.cache"), mounts.Base)
 	require.Len(t, mounts.SandboxDirs, 1)
 	assert.Equal(t, "/workspace/.venv", mounts.SandboxDirs[0].Target)
+	assert.True(t, mounts.SandboxDirs[0].Disk)
 	assert.NoDirExists(t, filepath.Join(cwd, ".venv"), "resolving writes nothing")
 }
 

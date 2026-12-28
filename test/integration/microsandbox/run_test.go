@@ -113,6 +113,24 @@ func TestMicrosandboxRun(t *testing.T) {
 		assert.Contains(t, out, "opted=rw")
 	})
 
+	t.Run("sandbox dir on disk is the tool user's own disk and keeps its files", func(t *testing.T) {
+		t.Parallel()
+
+		// Arrange
+		run := platform.NewToolRun(t).InMicrosandbox().WithSandboxDirs("cache").OnDisk()
+		removeDisksOf(t, run.Dir())
+
+		// Act
+		first := run.Run(diskScript("/workspace/cache"))
+		second := run.Run("ls -A /workspace/cache")
+
+		// Assert
+		assert.Contains(t, first, "owner=same")
+		assert.Contains(t, first, "entries=0")
+		assert.Contains(t, first, "type=ext")
+		assert.Contains(t, second, "marker")
+	})
+
 	t.Run("limits apply to the vm", func(t *testing.T) {
 		t.Parallel()
 

@@ -16,6 +16,7 @@ type Mount struct {
 	Source   string   // host path, or the volume name when Named
 	Target   string   // path in the tool
 	Named    bool     // a Docker volume rather than a bind mount
+	Disk     bool     // a Named volume on a disk of its own, where the runtime has them
 	ReadOnly bool     // ro
 	Options  []string // the other options in the given order, rw included; only Docker passes them on
 }

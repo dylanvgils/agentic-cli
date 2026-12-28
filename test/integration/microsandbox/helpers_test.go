@@ -7,11 +7,13 @@ import (
 	"net"
 	"net/http"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -77,4 +79,26 @@ func runningVMs(t *testing.T, id string) []string {
 		names = append(names, vm.Name)
 	}
 	return names
+}
+
+// diskScript prints dir's owner, entry count and filesystem type, then adds a marker file.
+func diskScript(dir string) string {
+	return "set -e; cd " + dir + `; [ "$(stat -c %u .)" = "$(id -u)" ] && echo owner=same || echo owner=other; ` +
+		`echo entries=$(ls -A | wc -l); echo type=$(stat -f -c %T .); touch marker`
+}
+
+// removeDisksOf removes the msb volumes of dir's sandbox dirs when the test ends.
+func removeDisksOf(t *testing.T, dir string) {
+	t.Helper()
+	prefix := "agentic-" + filepath.Base(dir) + "-"
+	t.Cleanup(func() {
+		out, err := exec.Command("msb", "volume", "ls", "--quiet").Output()
+		require.NoError(t, err)
+		for _, name := range strings.Fields(string(out)) {
+			if strings.HasPrefix(name, prefix) {
+				removeErr := exec.Command("msb", "volume", "rm", name).Run()
+				assert.NoError(t, removeErr)
+			}
+		}
+	})
 }

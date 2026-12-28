@@ -186,10 +186,12 @@ func buildSection(layers []agenticrc.Layer, rc *agenticrc.Config) section {
 func runSection(layers []agenticrc.Layer, rc *agenticrc.Config, limits sandbox.ResourceLimits) section {
 	runtime := precedence.Runtime("", rc)
 	checkUpdates := precedence.CheckUpdates(rc)
+	storage := precedence.SandboxDirsStorage(rc)
 	fields := limitFields(layers, rcRunLimits, limits)
 	fields = append(fields,
 		listField(layers, "mounts", rcMounts),
 		listField(layers, "sandbox_dirs", rcSandboxDirs),
+		scalarField(layers, "sandbox_dirs_storage", rcSandboxDirsStorage, storage),
 		listField(layers, "env", envKeys),
 		listField(layers, "ports", rcPorts),
 		listField(layers, "args", toolArgs),
@@ -448,6 +450,9 @@ func rcMounts(rc *agenticrc.Config) []string { return rc.Run.Mounts }
 
 // rcSandboxDirs returns rc's [run] sandbox_dirs.
 func rcSandboxDirs(rc *agenticrc.Config) []string { return rc.Run.SandboxDirs }
+
+// rcSandboxDirsStorage returns rc's [run] sandbox_dirs_storage.
+func rcSandboxDirsStorage(rc *agenticrc.Config) string { return rc.Run.SandboxDirsStorage }
 
 // rcPorts returns rc's [run] ports.
 func rcPorts(rc *agenticrc.Config) []string { return rc.Run.Ports }

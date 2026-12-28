@@ -89,8 +89,10 @@ type Run struct {
 	Mounts []string `toml:"mounts,omitempty"`
 	// SandboxDirs are workspace dirs the sandbox has its own copy of
 	SandboxDirs []string `toml:"sandbox_dirs,omitempty"`
-	Env         []string `toml:"env,omitempty"`
-	Ports       []string `toml:"ports,omitempty"`
+	// SandboxDirsStorage is where msb keeps SandboxDirs: "directory" (default) or "disk"
+	SandboxDirsStorage string   `toml:"sandbox_dirs_storage,omitempty"`
+	Env                []string `toml:"env,omitempty"`
+	Ports              []string `toml:"ports,omitempty"`
 	// Args are extra args per tool name, passed before the args given on the command line
 	Args         map[string][]string `toml:"args,omitempty"`
 	AllowedTools ToolList            `toml:"allowed_tools,omitempty"`
