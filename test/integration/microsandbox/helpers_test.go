@@ -91,9 +91,11 @@ func diskScript(dir string) string {
 func removeDisksOf(t *testing.T, dir string) {
 	t.Helper()
 	prefix := "agentic-" + filepath.Base(dir) + "-"
+
 	t.Cleanup(func() {
 		out, err := exec.Command("msb", "volume", "ls", "--quiet").Output()
 		require.NoError(t, err)
+
 		for _, name := range strings.Fields(string(out)) {
 			if strings.HasPrefix(name, prefix) {
 				removeErr := exec.Command("msb", "volume", "rm", name).Run()

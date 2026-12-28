@@ -81,6 +81,7 @@ func (r microsandboxRunner) Run(rs sandbox.RunSpec, registry, logDir string) err
 	if err := r.microsandbox.EnsureDisks(rs); err != nil {
 		return err
 	}
+
 	if r.agenticProxy && rs.ProxyEnabled() {
 		return r.runThroughProxy(rs, registry, logDir)
 	}

@@ -52,7 +52,7 @@ sandbox_dirs = ["node_modules", "packages/*/node_modules"]
 
 Each copy is a named volume, such as `myapp-node_modules-<hash>`. After deleting a project, find it with `agentic volume list` and remove it with `agentic volume remove <name>`.
 
-On microsandbox, `sandbox_dirs_storage = "disk"` makes writing many small files faster. Each copy is then a new disk of up to 20G that only one run at a time can use.
+On microsandbox, `sandbox_dirs_storage = "disk"` is faster with many small files. Each copy is then a new disk of up to 20G, for one run at a time.
 
 ## Forwarding ports
 

@@ -311,9 +311,11 @@ func resolveMounts(req Request, rc *agenticrc.Config, containerHome string) (run
 	if err != nil {
 		return runMounts{}, err
 	}
+
 	if precedence.SandboxDirsStorage(rc) == agenticrc.StorageDisk {
 		dirs = onDisks(dirs)
 	}
+
 	return runMounts{
 		Base:        base,
 		SandboxDirs: dirs,

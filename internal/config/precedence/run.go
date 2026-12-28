@@ -101,5 +101,6 @@ func SandboxDirsStorage(rc *agenticrc.Config) string {
 	if rc.Run.SandboxDirsStorage != "" {
 		return rc.Run.SandboxDirsStorage
 	}
+
 	return agenticrc.StorageDirectory
 }

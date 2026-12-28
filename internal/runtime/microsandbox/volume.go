@@ -13,7 +13,7 @@ import (
 // diskSetupDir is where the setup VM mounts a new disk.
 const diskSetupDir = "/vol"
 
-// EnsureDisks creates the missing disks of rs's mounts and refuses one another VM uses.
+// EnsureDisks creates rs's missing disks and refuses one in use.
 func (c *Client) EnsureDisks(rs sandbox.RunSpec) error {
 	disks := diskVolumes(rs.Mounts)
 	if len(disks) == 0 {
@@ -31,6 +31,7 @@ func (c *Client) EnsureDisks(rs sandbox.RunSpec) error {
 			return err
 		}
 	}
+
 	return nil
 }
 
@@ -48,6 +49,7 @@ func (c *Client) ListVolumeNames() ([]string, error) {
 			names = append(names, name)
 		}
 	}
+
 	return names, nil
 }
 
@@ -56,31 +58,35 @@ func (c *Client) RemoveVolume(name string) error {
 	if _, err := c.runner.Run("volume", "rm", volumePrefix+name); err != nil {
 		return fmt.Errorf("remove msb volume %s: %w", name, err)
 	}
+
 	return nil
 }
 
-// ensureDisk creates disk, or checks that no other VM uses it if it exists.
+// ensureDisk creates disk, or refuses an existing one in use.
 func (c *Client) ensureDisk(rs sandbox.RunSpec, disk string, exists bool) error {
 	if exists {
 		return c.checkDiskFree(disk)
 	}
+
 	return c.createDisk(rs, disk)
 }
 
-// checkDiskFree refuses disk while a running VM mounts it, clearer than msb's own error.
+// checkDiskFree refuses a disk that a running VM mounts.
 func (c *Client) checkDiskFree(disk string) error {
 	vms, err := c.listVMs(diskLabel(disk))
 	if err != nil {
 		return fmt.Errorf("list the VMs using msb disk %s: %w", disk, err)
 	}
+
 	if len(vms) > 0 {
 		return fmt.Errorf("disk %s is in use by another run; wait until it ends, "+
 			`or set sandbox_dirs_storage = "directory" to run in parallel`, disk)
 	}
+
 	return nil
 }
 
-// createDisk creates and sets up disk, removing it again if its setup fails.
+// createDisk creates and sets up disk, and removes it if the setup fails.
 func (c *Client) createDisk(rs sandbox.RunSpec, disk string) error {
 	// Fails on a parallel run's disk, so only an own disk is ever removed
 	createArgs := diskCreateArgs(disk)
@@ -94,10 +100,11 @@ func (c *Client) createDisk(rs sandbox.RunSpec, disk string) error {
 		removeErr := c.RemoveVolume(disk)
 		return errors.Join(setupErr, removeErr)
 	}
+
 	return nil
 }
 
-// diskVolumes returns the disk of each Disk mount in mounts, without the volume prefix.
+// diskVolumes returns the disk names of mounts, without the volume prefix.
 func diskVolumes(mounts []sandbox.Mount) []string {
 	var disks []string
 	for _, m := range mounts {
@@ -105,6 +112,7 @@ func diskVolumes(mounts []sandbox.Mount) []string {
 			disks = append(disks, diskVolumeName(m))
 		}
 	}
+
 	return disks
 }
 
@@ -124,6 +132,7 @@ func diskLabelArgs(mounts []sandbox.Mount) []string {
 	for _, disk := range diskVolumes(mounts) {
 		args = append(args, arg("label", diskLabel(disk)))
 	}
+
 	return args
 }
 
@@ -144,11 +153,12 @@ func diskCreateArgs(disk string) []string {
 	}
 }
 
-// diskSetupArgs returns the args of the VM that empties disk and gives it to the host user.
+// diskSetupArgs returns the args of the VM that empties and chowns disk.
 func diskSetupArgs(rs sandbox.RunSpec, disk string) []string {
 	root := platform.User{}
 	owner := platform.HostUser()
 	script := fmt.Sprintf("rm -rf %[1]s/lost+found && chown %[2]s %[1]s", diskSetupDir, owner)
+
 	return []string{
 		"run",
 		arg("quiet"),

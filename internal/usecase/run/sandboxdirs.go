@@ -61,6 +61,7 @@ func onDisks(mounts []sandbox.Mount) []sandbox.Mount {
 	for i := range disks {
 		disks[i].Disk = true
 	}
+
 	return disks
 }
 

@@ -17,7 +17,7 @@ const (
 	// diskSuffix keeps a volume's disk apart from a directory volume of the same name.
 	diskSuffix = "-disk"
 
-	// diskLabelPrefix and a disk's name form the label of the VMs that mount it.
+	// diskLabelPrefix starts the label of the VMs that mount a disk.
 	diskLabelPrefix = "agentic.disk."
 
 	// projectLabel marks agentic's VMs, so ListRunning can find them.

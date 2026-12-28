@@ -252,26 +252,31 @@ func diskUsersArgs(disk string) []string {
 	}
 }
 
-// stubCommands answers msb by subcommand ("ls", "volume rm") and records each call's args.
+// stubCommands answers msb by subcommand, e.g. "volume rm", and records the args.
 func stubCommands(out map[string]string, fail map[string]error) (*Client, *[][]string) {
 	var calls [][]string
 	client := newTestClient(&fakeRunner{run: func(args ...string) (string, error) {
 		calls = append(calls, args)
+
 		command := args[0]
 		if command == "volume" {
 			command += " " + args[1]
 		}
+
 		return out[command], fail[command]
 	}})
+
 	return client, &calls
 }
 
 // assertError checks err's text, or that there is no error if want is empty.
 func assertError(t *testing.T, want string, err error) {
 	t.Helper()
+
 	if want == "" {
 		require.NoError(t, err)
 		return
 	}
+
 	require.EqualError(t, err, want)
 }
