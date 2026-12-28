@@ -201,11 +201,18 @@ warn() {
   echo "warning: $message" >&2
 }
 
+# Prints the path of each local marketplace
+list_registered_paths() {
+  list_local_marketplaces |
+    cut -f2
+}
+
+# Registers marketplace $1 unless it already is
 register_marketplace() {
   local name="$1"
   local dir="$marketplaces_dir/$name"
 
-  if [[ ! -d "$dir" ]]; then
+  if [[ ! -d "$dir" ]] || grep -qxF -- "$dir" <<< "$registered_paths"; then
     return
   fi
   tool_add_marketplace "$dir" || warn "failed to register marketplace $name"
@@ -237,6 +244,7 @@ register_marketplaces() {
   if [[ -z "${AGENTIC_MARKETPLACES:-}" ]]; then
     return
   fi
+  registered_paths="$(list_registered_paths || true)"
   IFS=',' read -ra names <<< "$AGENTIC_MARKETPLACES"
   for name in "${names[@]}"; do
     register_marketplace "$name"

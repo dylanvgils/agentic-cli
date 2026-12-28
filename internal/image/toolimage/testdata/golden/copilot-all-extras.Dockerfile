@@ -283,25 +283,14 @@ list_local_marketplaces() {
     jq -r '.[] | select(.source | startswith("Local: ")) | [.name, (.source | ltrimstr("Local: "))] | @tsv' 2>/dev/null
 }
 
-# Prints the path of each local marketplace
-list_registered_paths() {
-  list_local_marketplaces |
-    cut -f2
-}
-
 # Prints <plugin>@<marketplace> per enabled plugin
 list_enabled_plugins() {
   copilot plugin list --json 2>/dev/null |
     jq -r '.[] | select(.enabled) | "\(.name)@\(.marketplace)"' 2>/dev/null
 }
 
-# Adds the marketplace at $1 unless it already is, as adding isn't idempotent
 tool_add_marketplace() {
   local dir="$1"
-
-  if grep -qxF "$dir" <<< "$registered_paths"; then
-    return
-  fi
   copilot plugin marketplace add "$dir"
 }
 
@@ -315,11 +304,6 @@ tool_install_plugin() {
   copilot plugin install "$id"
 }
 
-# Main
-if [[ -n "${AGENTIC_MARKETPLACES:-}" ]]; then
-  registered_paths="$(list_registered_paths || true)"
-fi
-
 # Sync AGENTIC_MARKETPLACES and AGENTIC_MARKETPLACE_PLUGINS with the tool, using its commands above
 
 # Variables
@@ -331,11 +315,18 @@ warn() {
   echo "warning: $message" >&2
 }
 
+# Prints the path of each local marketplace
+list_registered_paths() {
+  list_local_marketplaces |
+    cut -f2
+}
+
+# Registers marketplace $1 unless it already is
 register_marketplace() {
   local name="$1"
   local dir="$marketplaces_dir/$name"
 
-  if [[ ! -d "$dir" ]]; then
+  if [[ ! -d "$dir" ]] || grep -qxF -- "$dir" <<< "$registered_paths"; then
     return
   fi
   tool_add_marketplace "$dir" || warn "failed to register marketplace $name"
@@ -367,6 +358,7 @@ register_marketplaces() {
   if [[ -z "${AGENTIC_MARKETPLACES:-}" ]]; then
     return
   fi
+  registered_paths="$(list_registered_paths || true)"
   IFS=',' read -ra names <<< "$AGENTIC_MARKETPLACES"
   for name in "${names[@]}"; do
     register_marketplace "$name"

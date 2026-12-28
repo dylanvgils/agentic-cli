@@ -68,6 +68,12 @@ func TestMarketplacesScript(t *testing.T) {
 			wantStderr:   "removed marketplace test-gone and its plugins: not configured for this project\n",
 		},
 		{
+			name:         "skips a registered marketplace",
+			list:         "acme-manifest\t" + marketplaces + "/acme",
+			marketplaces: "acme,team",
+			wantCalls:    "add " + marketplaces + "/team\n",
+		},
+		{
 			name:         "removes unmounted marketplaces first for a tool that needs it",
 			list:         unmounted,
 			marketplaces: "acme",
