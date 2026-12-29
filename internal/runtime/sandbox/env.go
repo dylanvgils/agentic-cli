@@ -19,6 +19,8 @@ var configEnvNames = []string{
 	MarketplacesEnv,
 	MarketplacePluginsEnv,
 	ProxyCAEnvName,
+	DockerConfigDataEnv,
+	SkipEntrypointEnv,
 }
 
 // proxyEnvNames point the tool at the egress proxy; overriding one would silently bypass the allowlist or break egress.

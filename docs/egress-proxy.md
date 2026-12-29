@@ -94,7 +94,7 @@ With the [microsandbox runtime](microsandbox.md), msb's own network rules enforc
 | Reachable                                                         | DNS and allowed hosts on ports 80 and 443                                              | Only the proxy, no DNS    |
 
 - **msb rules** inspect all HTTPS, so the tool must trust msb's CA (curl, git, Bun and Java do) and tools that pin certificates fail. Internal hosts that resolve to a private address aren't reachable. `allowed_hosts` entries must be hostnames.
-- **agentic-proxy** runs on your local Docker (the Docker context must be on this machine) on a random `127.0.0.1` port. Anyone who can read the run's environment can use the proxy token while the run lasts. With `--dind`, pulls, builds and containers in the VM go through the proxy, except under [`run -- <cmd>`](commands.md#running-a-command).
+- **agentic-proxy** runs on your local Docker (the Docker context must be on this machine) on a random `127.0.0.1` port. Anyone who can read the run's environment can use the proxy token while the run lasts. With `--dind`, pulls, builds and containers in the VM go through the proxy, except under [`run -- <cmd>`](commands.md#running-a-command) without a `docker-registry` credential.
 
 ## Access log
 

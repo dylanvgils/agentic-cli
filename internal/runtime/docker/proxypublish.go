@@ -33,6 +33,8 @@ type PublishedProxy struct {
 	Token redact.String
 	// Env is the tool's KEY=VALUE credential placeholders and host env.
 	Env []string
+	// Logins are the docker client's registry logins.
+	Logins []sandbox.RegistryLogin
 
 	// guard tears the run down; nil when only printed
 	guard *runGuard
@@ -123,9 +125,10 @@ func (h proxyHandle) printedProxy() PublishedProxy {
 // publishedProxy returns h as a PublishedProxy on port, without the sidecar's integration env.
 func (h proxyHandle) publishedProxy(port string) PublishedProxy {
 	return PublishedProxy{
-		Port:  port,
-		Token: h.token,
-		Env:   h.credentialEnv,
+		Port:   port,
+		Token:  h.token,
+		Env:    h.credentialEnv,
+		Logins: h.logins,
 	}
 }
 

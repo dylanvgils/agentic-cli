@@ -177,6 +177,112 @@ func TestClient_Run(t *testing.T) {
 	})
 }
 
+func TestClient_Run_registryLogin(t *testing.T) {
+	// Arrange
+	stubRunTempDir(t)
+	client, call := stubRunInteractive()
+	rs := sandbox.RunSpec{
+		RunID:       testRunID,
+		Image:       "agentic-claude",
+		Credentials: []sandbox.Credential{testRegistryLogin},
+		Dind:        sandbox.DindSpec{Enabled: true},
+	}
+
+	// Act
+	err := client.Run(rs)
+
+	// Assert
+	require.NoError(t, err)
+	assert.Contains(t, call.env, "AGENTIC_REGISTRY_1=test-secret")
+	auth := guestRegistryAuth(t, call.env)
+	username, placeholder, _ := strings.Cut(auth, ":")
+	assert.Equal(t, "robot$test", username)
+	assert.Contains(t, call.secretConf, placeholder, "msb swaps the placeholder docker sends")
+	assert.NotContains(t, strings.Join(call.args, " "), "test-secret")
+}
+
+func TestClient_DryRun_registryLogin(t *testing.T) {
+	// Arrange
+	stubRunTempDir(t)
+	client := newTestClient(&fakeRunner{})
+	rs := sandbox.RunSpec{
+		RunID:       testRunID,
+		Image:       "agentic-claude",
+		Credentials: []sandbox.Credential{testRegistryLogin},
+		Dind:        sandbox.DindSpec{Enabled: true},
+	}
+
+	// Act
+	var err error
+	out := iostreamstest.CaptureOut(t, func() { err = client.DryRun(rs) })
+
+	// Assert
+	require.NoError(t, err)
+	assert.Contains(t, out, "--runtime-conf="+dryRunEnvConfPlaceholder)
+	assert.NotContains(t, out, "test-secret")
+}
+
+func Test_dockerConfig(t *testing.T) {
+	login := sandbox.RegistryLogin{
+		Host:        "registry.example.test",
+		Username:    "robot$test",
+		Placeholder: "test-placeholder",
+	}
+	placeholders := map[string]string{testRegistryLogin.Name: login.Placeholder}
+	creds := []sandbox.Credential{testRegistryLogin}
+	dind := sandbox.DindSpec{Enabled: true}
+	route := &ProxyRoute{
+		Port:   "49153",
+		Token:  "test-token",
+		Logins: []sandbox.RegistryLogin{login},
+	}
+
+	for _, tc := range []struct {
+		name  string
+		rs    sandbox.RunSpec
+		route *ProxyRoute
+		want  sandbox.DockerConfig
+	}{
+		{
+			name:  "nothing without dind",
+			route: route,
+		},
+		{
+			name: "msb's own backend gets only the logins",
+			rs:   sandbox.RunSpec{Credentials: creds, Dind: dind},
+			want: sandbox.DockerConfig{Logins: []sandbox.RegistryLogin{login}},
+		},
+		{
+			name:  "agentic-proxy adds the proxy",
+			rs:    sandbox.RunSpec{Credentials: creds, Dind: dind},
+			route: route,
+			want: sandbox.DockerConfig{
+				ProxyURL: "http://agentic:test-token@host.microsandbox.internal:49153",
+				NoProxy:  routeNoProxy,
+				Logins:   []sandbox.RegistryLogin{login},
+			},
+		},
+		{
+			name:  "nothing when the entrypoint is skipped without a login",
+			rs:    sandbox.RunSpec{Dind: dind, SkipEntrypoint: true},
+			route: route,
+		},
+		{
+			name: "a login is kept when the entrypoint is skipped",
+			rs:   sandbox.RunSpec{Credentials: creds, Dind: dind, SkipEntrypoint: true},
+			want: sandbox.DockerConfig{Logins: []sandbox.RegistryLogin{login}},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			config := dockerConfig(tc.rs, tc.route, placeholders)
+
+			// Assert
+			assert.Equal(t, tc.want, config)
+		})
+	}
+}
+
 func TestClient_DryRun(t *testing.T) {
 	t.Run("prints the command without running it or its secrets", func(t *testing.T) {
 		// Arrange
@@ -688,6 +794,20 @@ func Test_buildEntrypointArgs(t *testing.T) {
 			rs:       sandbox.RunSpec{SkipEntrypoint: true, ToolArgs: []string{"bash", "-l"}},
 			wantArgs: []string{"--entrypoint=bash"},
 			wantRest: []string{"-l"},
+		},
+		{
+			name: "a registry login keeps the dockerd entrypoint, which skips the tool's",
+			rs: sandbox.RunSpec{
+				SkipEntrypoint: true,
+				ToolArgs:       []string{"bash", "-l"},
+				Credentials:    []sandbox.Credential{testRegistryLogin},
+				Dind:           sandbox.DindSpec{Enabled: true},
+			},
+			wantArgs: []string{
+				"--env=AGENTIC_SKIP_ENTRYPOINT=1",
+				"--entrypoint=/usr/local/bin/agentic-dockerd-entrypoint",
+			},
+			wantRest: []string{"bash", "-l"},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

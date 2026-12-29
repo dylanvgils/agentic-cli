@@ -1,9 +1,15 @@
 package toolimage
 
 import (
+	"encoding/base64"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/buildsteps/scripttest"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestDockerdImage(t *testing.T) {
@@ -38,15 +44,93 @@ func TestGenerateDockerdDockerfile(t *testing.T) {
 	assert.Contains(t, result, "exec busybox poweroff -f\n")
 
 	// Assert - the entrypoint gives inner containers the proxy at the host alias IP, then runs the tool's
-	assert.Contains(t, result, "COPY --chmod=0755 <<'EOF' "+dockerdEntrypoint)
+	assert.Contains(t, result, "COPY --chmod=0755 <<'EOF' "+DockerdEntrypoint)
 	assert.Contains(t, result, "host_alias="+MicrosandboxHostAlias+"\n")
 	assert.Contains(t, result, "config_dir="+dockerdConfigDir+"\n")
-	assert.Contains(t, result, `proxy="${HTTPS_PROXY/@$host_alias:/@$host_ip:}"`)
-	assert.Contains(t, result, `export DOCKER_CONFIG="$config_dir"`)
+	assert.Contains(t, result, `config="${AGENTIC_DOCKER_CONFIG:-}"`+"\n")
 	assert.Contains(t, result, "entrypoint="+entrypointPath+"\n")
 	assert.Contains(t, result, `exec "$entrypoint" "$@"`)
 
 	// Assert - drops back to the tool user
 	assert.Contains(t, result, "USER copilot\n")
-	assert.Regexp(t, `ENTRYPOINT \["`+dockerdEntrypoint+`"\]\s*$`, result)
+	assert.Regexp(t, `ENTRYPOINT \["`+DockerdEntrypoint+`"\]\s*$`, result)
+}
+
+func Test_dockerdEntrypointScript(t *testing.T) {
+	const auths = `"auths":{"registry.example.test":{"auth":"dGVzdA=="}}`
+	const config = `{` + auths + `,"proxies":{"default":{"httpsProxy":"http://agentic:test-token@host.example.test:3128"}}}`
+	const resolved = `{` + auths + `,"proxies":{"default":{"httpsProxy":"http://agentic:test-token@192.0.2.1:3128"}}}`
+
+	for _, tc := range []struct {
+		name       string
+		config     string
+		hostIP     string
+		skip       string
+		wantOut    string
+		wantConfig string
+		wantErr    string
+	}{
+		{
+			name:    "runs the tool's entrypoint without a config",
+			wantOut: "entrypoint echo hi unset\n",
+		},
+		{
+			name:       "writes the config with the host's IP",
+			config:     config,
+			hostIP:     "192.0.2.1",
+			wantOut:    "entrypoint echo hi {config}\n",
+			wantConfig: resolved,
+		},
+		{
+			name:       "keeps the logins when the host doesn't resolve",
+			config:     config,
+			wantOut:    "entrypoint echo hi {config}\n",
+			wantConfig: `{` + auths + `}`,
+			wantErr:    "warning: can't resolve host.example.test, so inner containers get no proxy\n",
+		},
+		{
+			name:       "runs the command without the tool's entrypoint",
+			config:     `{` + auths + `}`,
+			skip:       "1",
+			wantOut:    "hi\n",
+			wantConfig: `{` + auths + `}`,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			dir := t.TempDir()
+			entrypoint := filepath.Join(dir, "entrypoint")
+			script := "#!/bin/sh\necho \"entrypoint $* ${DOCKER_CONFIG-unset}\"\n"
+			require.NoError(t, os.WriteFile(entrypoint, []byte(script), 0o755))
+			vars := defaultDockerdEntrypointVars()
+			vars.Entrypoint = entrypoint
+			vars.HostAlias = "host.example.test"
+			vars.ConfigDir = filepath.Join(dir, "config")
+			env := []string{
+				scripttest.StubCommand(t, filepath.Join(dir, "bin"), "getent"),
+				"FAKE_HOST_IP=" + tc.hostIP,
+				"AGENTIC_DOCKER_CONFIG=" + base64.StdEncoding.EncodeToString([]byte(tc.config)),
+				"AGENTIC_SKIP_ENTRYPOINT=" + tc.skip,
+			}
+
+			// Act
+			out, stderr := scripttest.Run(t, scripttest.Script{
+				Text: "set -- echo hi\n" + dockerdEntrypointScriptText,
+				Vars: vars,
+				Env:  env,
+			})
+
+			// Assert
+			wantOut := strings.ReplaceAll(tc.wantOut, "{config}", vars.ConfigDir)
+			assert.Equal(t, wantOut, out)
+			assert.Equal(t, tc.wantErr, stderr)
+			if tc.wantConfig == "" {
+				assert.NoDirExists(t, vars.ConfigDir)
+				return
+			}
+			content, err := os.ReadFile(filepath.Join(vars.ConfigDir, "config.json"))
+			require.NoError(t, err)
+			assert.JSONEq(t, tc.wantConfig, string(content))
+		})
+	}
 }

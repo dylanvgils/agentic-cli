@@ -175,6 +175,17 @@ func Test_Service_buildInstructions(t *testing.T) {
 			rc: agenticrc.Run{Proxy: proxyRC},
 		},
 		{
+			golden: "vm-registry-dind",
+			docker: built,
+			msb:    &microsandboxtest.Fake{},
+			tool:   "claude",
+			flags: Flags{
+				Runtime: sandbox.RuntimeMicrosandbox,
+				Dind:    precedence.DindInput{DindFlag: true},
+			},
+			rc: agenticrc.Run{Proxy: registryRC},
+		},
+		{
 			golden: "vm-ports-dind",
 			docker: built,
 			msb:    &microsandboxtest.Fake{},
