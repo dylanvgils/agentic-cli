@@ -65,6 +65,7 @@ resolve_proxy() {
     jq 'del(.proxies)' <<< "$json"
     return
   fi
+
   echo "${json//@$host_alias:/@$host_ip:}"
 }
 
@@ -72,6 +73,7 @@ resolve_proxy() {
 write_config() {
   local json
   json="$(base64 -d <<< "$config")"
+
   install -d -m 0700 "$config_dir"
   resolve_proxy "$json" > "$config_dir/config.json"
   export DOCKER_CONFIG="$config_dir"
@@ -83,9 +85,11 @@ unset AGENTIC_DOCKER_CONFIG AGENTIC_SKIP_ENTRYPOINT
 if [[ -n "$config" ]]; then
   write_config
 fi
+
 if [[ -n "$skip_entrypoint" ]]; then
   exec "$@"
 fi
+
 exec "$entrypoint" "$@"
 EOF
 

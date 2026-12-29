@@ -81,10 +81,12 @@ func (c *Client) run(rs sandbox.RunSpec, route *ProxyRoute) error {
 	if err != nil {
 		return err
 	}
+
 	hidden, err := hiddenEnv(rs, route, placeholders)
 	if err != nil {
 		return err
 	}
+
 	envArgs, envConf, err := envArgsWithConf(rs, hidden)
 	if err != nil {
 		return err
@@ -133,7 +135,7 @@ func (r *ProxyRoute) env(integrations []string) []string {
 	return append(env, sandbox.IntegrationEnv(integrations, endpoint)...)
 }
 
-// hiddenEnv returns the guest env kept out of args: the proxy env and docker client config.
+// hiddenEnv returns the guest env kept out of args.
 func hiddenEnv(rs sandbox.RunSpec, route *ProxyRoute, placeholders map[string]string) ([]string, error) {
 	env := route.env(rs.Egress.Integrations)
 	config := dockerConfig(rs, route, placeholders)
@@ -145,6 +147,7 @@ func hiddenEnv(rs sandbox.RunSpec, route *ProxyRoute, placeholders map[string]st
 	if err != nil {
 		return nil, err
 	}
+
 	encoded := base64.StdEncoding.EncodeToString(content)
 	return append(env, sandbox.EnvEntry(sandbox.DockerConfigDataEnv, encoded)), nil
 }
@@ -154,6 +157,7 @@ func dockerConfig(rs sandbox.RunSpec, route *ProxyRoute, placeholders map[string
 	if !rs.Dind.Enabled || (rs.SkipEntrypoint && !rs.HasRegistryLogins()) {
 		return sandbox.DockerConfig{}
 	}
+
 	if route == nil {
 		return sandbox.DockerConfig{Logins: nativeLogins(rs.Credentials, placeholders)}
 	}
@@ -174,6 +178,7 @@ func nativeLogins(creds []sandbox.Credential, placeholders map[string]string) []
 			logins = append(logins, cred.RegistryLogin(placeholders[cred.Name]))
 		}
 	}
+
 	return logins
 }
 
@@ -187,10 +192,12 @@ func dryRun(rs sandbox.RunSpec, route *ProxyRoute) error {
 	if err != nil {
 		return err
 	}
+
 	hidden, err := hiddenEnv(rs, route, placeholders)
 	if err != nil {
 		return err
 	}
+
 	envArgs, refs := buildEnvArgs(rs, hidden)
 	if len(refs) > 0 {
 		envArgs = append(envArgs, arg("runtime-conf", dryRunEnvConfPlaceholder))
@@ -212,6 +219,7 @@ func processEnv(rs sandbox.RunSpec, route *ProxyRoute, hidden []string) []string
 	if route != nil {
 		return env
 	}
+
 	return append(env, credentialEnv(rs)...)
 }
 
@@ -310,11 +318,12 @@ func buildPortArgs(rs sandbox.RunSpec) []string {
 	return args
 }
 
-// nativePlaceholders draws the placeholders msb swaps; none through route.
+// nativePlaceholders returns the placeholders msb swaps, if any.
 func nativePlaceholders(rs sandbox.RunSpec, route *ProxyRoute) (map[string]string, error) {
 	if route != nil {
 		return nil, nil
 	}
+
 	return newPlaceholders(rs.Credentials)
 }
 
@@ -434,8 +443,7 @@ func buildDockerArgs(rs sandbox.RunSpec) []string {
 	}
 }
 
-// buildEntrypointArgs returns the entrypoint flags and remaining tool args when rs skips the image's entrypoint. A
-// registry login keeps the dockerd one, as it writes the login.
+// buildEntrypointArgs returns the entrypoint flags and the remaining tool args.
 func buildEntrypointArgs(rs sandbox.RunSpec) (args, rest []string, err error) {
 	if !rs.SkipEntrypoint {
 		return nil, rs.ToolArgs, nil
@@ -443,13 +451,16 @@ func buildEntrypointArgs(rs sandbox.RunSpec) (args, rest []string, err error) {
 	if len(rs.ToolArgs) == 0 {
 		return nil, nil, errors.New("skipping the entrypoint on microsandbox needs a command")
 	}
+
 	if rs.Dind.Enabled && rs.HasRegistryLogins() {
+		// The dockerd entrypoint writes the login
 		args = []string{
 			sandbox.EnvArg(sandbox.SkipEntrypointEnv, "1"),
 			arg("entrypoint", toolimage.DockerdEntrypoint),
 		}
 		return args, rs.ToolArgs, nil
 	}
+
 	return []string{arg("entrypoint", rs.ToolArgs[0])}, rs.ToolArgs[1:], nil
 }
 

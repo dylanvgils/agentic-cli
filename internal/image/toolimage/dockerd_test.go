@@ -102,10 +102,12 @@ func Test_dockerdEntrypointScript(t *testing.T) {
 			entrypoint := filepath.Join(dir, "entrypoint")
 			script := "#!/bin/sh\necho \"entrypoint $* ${DOCKER_CONFIG-unset}\"\n"
 			require.NoError(t, os.WriteFile(entrypoint, []byte(script), 0o755))
+
 			vars := defaultDockerdEntrypointVars()
 			vars.Entrypoint = entrypoint
 			vars.HostAlias = "host.example.test"
 			vars.ConfigDir = filepath.Join(dir, "config")
+
 			env := []string{
 				scripttest.StubCommand(t, filepath.Join(dir, "bin"), "getent"),
 				"FAKE_HOST_IP=" + tc.hostIP,
@@ -124,10 +126,12 @@ func Test_dockerdEntrypointScript(t *testing.T) {
 			wantOut := strings.ReplaceAll(tc.wantOut, "{config}", vars.ConfigDir)
 			assert.Equal(t, wantOut, out)
 			assert.Equal(t, tc.wantErr, stderr)
+
 			if tc.wantConfig == "" {
 				assert.NoDirExists(t, vars.ConfigDir)
 				return
 			}
+
 			content, err := os.ReadFile(filepath.Join(vars.ConfigDir, "config.json"))
 			require.NoError(t, err)
 			assert.JSONEq(t, tc.wantConfig, string(content))

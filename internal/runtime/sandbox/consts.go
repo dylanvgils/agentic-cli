@@ -30,7 +30,7 @@ const (
 	// RegistryEnvPrefix starts the internal names of the Docker registry logins.
 	RegistryEnvPrefix = "AGENTIC_REGISTRY_"
 
-	// DockerConfigDataEnv is the docker client config in base64, for the dockerd image's entrypoint.
+	// DockerConfigDataEnv is the docker client config in base64.
 	DockerConfigDataEnv = "AGENTIC_DOCKER_CONFIG"
 
 	// SkipEntrypointEnv makes the dockerd image's entrypoint skip the tool's.

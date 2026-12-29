@@ -106,12 +106,13 @@ func stubRunInteractive() (*Client, *msbCall) {
 	return client, call
 }
 
-// guestRegistryAuth returns testRegistryLogin's user:password from the docker config in env.
+// guestRegistryAuth returns the user:password in env's docker config.
 func guestRegistryAuth(t *testing.T, env []string) string {
 	t.Helper()
 	const prefix = "AGENTIC_GUEST_AGENTIC_DOCKER_CONFIG="
 	i := slices.IndexFunc(env, func(entry string) bool { return strings.HasPrefix(entry, prefix) })
 	require.GreaterOrEqual(t, i, 0, "no docker config in the env")
+
 	content, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(env[i], prefix))
 	require.NoError(t, err)
 
@@ -119,6 +120,7 @@ func guestRegistryAuth(t *testing.T, env []string) string {
 		Auths map[string]struct{ Auth []byte }
 	}
 	require.NoError(t, json.Unmarshal(content, &config))
+
 	return string(config.Auths[testRegistryLogin.Hosts[0]].Auth)
 }
 
