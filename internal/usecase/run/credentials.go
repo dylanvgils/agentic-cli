@@ -78,26 +78,36 @@ func credentialSetup(c runConfig, mounts mountSet, env []string) error {
 func sandboxCredentials(resolved []credentials.Resolved) []sandbox.Credential {
 	creds := make([]sandbox.Credential, 0, len(resolved))
 	for i, r := range resolved {
-		cred := sandbox.Credential{
-			Hosts:    r.Hosts,
-			Headers:  r.Headers,
-			Secret:   r.Value,
-			HostEnv:  r.HostEnv,
-			Format:   r.Format,
-			Username: r.Username,
-		}
-
-		if cred.IsRegistryLogin() {
-			cred.Name = sandbox.RegistryEnvPrefix + strconv.Itoa(i+1)
-		} else {
-			cred.Name = r.Env[0]
-			cred.Aliases = r.Env[1:]
-		}
-
+		cred := sandboxCredential(r, i+1)
 		creds = append(creds, cred)
 	}
 
 	return creds
+}
+
+// sandboxCredential returns r, the run's number-th credential, as a sandbox credential.
+func sandboxCredential(r credentials.Resolved, number int) sandbox.Credential {
+	name, aliases := credentialNames(r, number)
+
+	return sandbox.Credential{
+		Name:     name,
+		Aliases:  aliases,
+		Hosts:    r.Hosts,
+		Headers:  r.Headers,
+		Secret:   r.Value,
+		HostEnv:  r.HostEnv,
+		Format:   r.Format,
+		Username: r.Username,
+	}
+}
+
+// credentialNames returns r's env vars; a registry login has none, so it gets an internal name.
+func credentialNames(r credentials.Resolved, number int) (name string, aliases []string) {
+	if len(r.Env) == 0 {
+		return sandbox.RegistryEnvPrefix + strconv.Itoa(number), nil
+	}
+
+	return r.Env[0], r.Env[1:]
 }
 
 // checkCredentialEnv refuses env entries agentic or c's credentials set, since a forwarded host value would leak the real

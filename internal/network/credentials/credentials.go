@@ -179,12 +179,27 @@ func (res resolver) resolveEntry(entry agenticrc.Credential) (Resolved, error) {
 // replaces a preset's, and a host its hosts.
 func expand(entry agenticrc.Credential) (preset, error) {
 	if entry.Preset == "" {
-		if entry.Host != "" {
-			return preset{}, fmt.Errorf("host needs a preset that takes one, e.g. \"github\"")
-		}
-		return preset{hosts: entry.Hosts, headers: []string{entry.Header}, env: entry.Env}, nil
+		return expandCustom(entry)
 	}
 
+	return expandPreset(entry)
+}
+
+// expandCustom returns the own hosts, header and env of an entry without a preset.
+func expandCustom(entry agenticrc.Credential) (preset, error) {
+	if entry.Host != "" {
+		return preset{}, fmt.Errorf("host needs a preset that takes one, e.g. \"github\"")
+	}
+
+	return preset{
+		hosts:   entry.Hosts,
+		headers: []string{entry.Header},
+		env:     entry.Env,
+	}, nil
+}
+
+// expandPreset returns entry's preset with the entry's env and host applied.
+func expandPreset(entry agenticrc.Credential) (preset, error) {
 	p, ok := presets[entry.Preset]
 	if !ok {
 		return preset{}, fmt.Errorf("unknown preset %q", entry.Preset)

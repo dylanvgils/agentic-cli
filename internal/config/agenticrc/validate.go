@@ -205,7 +205,14 @@ func validateUsername(cred Credential) error {
 
 // unprintableCredential names cred's first value with a non-printable character, or the whole entry if none has one.
 func unprintableCredential(cred Credential, entry string) error {
-	values := append([]string{cred.Preset, cred.Header, cred.Host, cred.Username, cred.Secret}, cred.Hosts...)
+	values := []string{
+		cred.Preset,
+		cred.Header,
+		cred.Host,
+		cred.Username,
+		cred.Secret,
+	}
+	values = append(values, cred.Hosts...)
 	values = append(values, cred.Env...)
 	values = append(values, cred.Tools...)
 	for _, value := range values {

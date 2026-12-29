@@ -266,7 +266,11 @@ func (h dindHandle) exited() bool {
 }
 
 // startDind writes the run files, starts the sidecar and waits for dockerd.
-func (c *Client) startDind(rs toolRun, logins []sandbox.RegistryLogin, interrupt <-chan os.Signal) (dindHandle, error) {
+func (c *Client) startDind(
+	rs toolRun,
+	logins []sandbox.RegistryLogin,
+	interrupt <-chan os.Signal,
+) (dindHandle, error) {
 	logging.Info("starting docker sidecar...")
 	h, err := c.newDindHandle(rs)
 	if err != nil {
@@ -277,26 +281,8 @@ func (c *Client) startDind(rs toolRun, logins []sandbox.RegistryLogin, interrupt
 		return dindHandle{}, err
 	}
 
-	if err := hostfs.Private.MkdirAll(h.runDir); err != nil {
-		return dindHandle{}, fmt.Errorf("create dind run dir: %w", err)
-	}
-	if err := dind.WriteCerts(h.runDir, []string{dindHostAlias, "localhost", "127.0.0.1", "::1"}); err != nil {
-		return dindHandle{}, err
-	}
-
-	configDir := filepath.Join(h.runDir, dindConfigSubdir)
 	clientConfig := dindClientConfig(rs.RunSpec, logins)
-	if err := writeDindClientConfig(configDir, clientConfig); err != nil {
-		return dindHandle{}, err
-	}
-
-	seccompProfile := filepath.Join(h.runDir, dind.SeccompFileName)
-	if err := dind.WriteSeccompProfile(seccompProfile); err != nil {
-		return dindHandle{}, err
-	}
-
-	etcDir := filepath.Join(h.runDir, dindEtcSubdir)
-	if err := dind.WriteIdentityFiles(etcDir, h.identity); err != nil {
+	if err := h.writeRunFiles(clientConfig); err != nil {
 		return dindHandle{}, err
 	}
 
@@ -310,6 +296,30 @@ func (c *Client) startDind(rs toolRun, logins []sandbox.RegistryLogin, interrupt
 	}
 
 	return h, nil
+}
+
+// writeRunFiles creates the run dir with the certs, the tool's docker config, the seccomp profile and the identity files.
+func (h dindHandle) writeRunFiles(clientConfig sandbox.DockerConfig) error {
+	if err := hostfs.Private.MkdirAll(h.runDir); err != nil {
+		return fmt.Errorf("create dind run dir: %w", err)
+	}
+
+	if err := dind.WriteCerts(h.runDir, []string{dindHostAlias, "localhost", "127.0.0.1", "::1"}); err != nil {
+		return err
+	}
+
+	configDir := filepath.Join(h.runDir, dindConfigSubdir)
+	if err := writeDindClientConfig(configDir, clientConfig); err != nil {
+		return err
+	}
+
+	seccompProfile := filepath.Join(h.runDir, dind.SeccompFileName)
+	if err := dind.WriteSeccompProfile(seccompProfile); err != nil {
+		return err
+	}
+
+	etcDir := filepath.Join(h.runDir, dindEtcSubdir)
+	return dind.WriteIdentityFiles(etcDir, h.identity)
 }
 
 // dindAddressPool returns an address pool for inner networks that overlaps none of network's subnets.

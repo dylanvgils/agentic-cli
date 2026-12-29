@@ -19,6 +19,15 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// registryLoginRC is a config with a Docker registry login.
+const registryLoginRC = `
+[[run.proxy.credentials]]
+preset = "docker-registry"
+host = "registry.example.test"
+username = "test"
+secret = "store:registry"
+`
+
 func Test_printGlobalConfig(t *testing.T) {
 	home := filepath.Join("/home", "user", ".agentic")
 	configFile := filepath.Join(home, "agentic.json")
@@ -206,14 +215,14 @@ func Test_projectSections(t *testing.T) {
 		},
 		{
 			name:        "a registry login leaves the proxy off without dind",
-			inner:       "[[run.proxy.credentials]]\npreset = \"docker-registry\"\nhost = \"registry.example.test\"\nusername = \"test\"\nsecret = \"store:registry\"\n",
+			inner:       registryLoginRC,
 			caps:        dockerCaps,
 			wantEnabled: "false",
 			wantBackend: agenticrc.BackendAgentic,
 		},
 		{
 			name:        "a registry login turns the proxy on with dind",
-			inner:       "[run.dind]\nenabled = true\n[[run.proxy.credentials]]\npreset = \"docker-registry\"\nhost = \"registry.example.test\"\nusername = \"test\"\nsecret = \"store:registry\"\n",
+			inner:       "[run.dind]\nenabled = true\n" + registryLoginRC,
 			caps:        dockerCaps,
 			wantEnabled: "true",
 			wantBackend: agenticrc.BackendAgentic,
