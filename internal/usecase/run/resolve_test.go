@@ -109,6 +109,17 @@ func TestService_Resolve(t *testing.T) {
 			wantErr: "needs env, as the tool must send the placeholder",
 		},
 		{
+			name: "an invalid machine-wide marketplace stops before any prompt",
+			request: func(t *testing.T) Request {
+				req := newResolveRequest(t)
+				path := agentichome.ConfigFile(req.Flags.ToolHome)
+				require.NoError(t, os.WriteFile(path, []byte(`{"marketplaces": [{"name": "acme"}]}`), 0o600))
+				return req
+			},
+			docker:  &dockertest.Fake{InspectImageFn: built},
+			wantErr: `agentic.json: marketplace "acme": url must not be empty`,
+		},
+		{
 			name: "a tool off agentic.json's allowed_tools stops before any prompt",
 			request: func(t *testing.T) Request {
 				req := newResolveRequest(t)
@@ -216,6 +227,28 @@ func TestService_Resolve(t *testing.T) {
 			Image:  "agentic-claude",
 		}, got)
 		assert.Equal(t, []string{"claude"}, p.updatesOffered)
+	})
+
+	t.Run("machine-wide marketplaces reach the run config", func(t *testing.T) {
+		// Arrange
+		req := newResolveRequest(t)
+		iostreamstest.StubOut(t)
+		configFile := agentichome.ConfigFile(req.Flags.ToolHome)
+		content := `{"marketplaces": [{"name": "acme", "url": "https://git.example.test/acme.git"}]}`
+		require.NoError(t, os.WriteFile(configFile, []byte(content), 0o600))
+
+		// Act
+		plan, err := newTestService(&dockertest.Fake{InspectImageFn: built}, nil).Resolve(req, &fakePrompter{})
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, []precedence.Marketplace{{
+			Marketplace: agenticrc.Marketplace{
+				Name: "acme",
+				URL:  "https://git.example.test/acme.git",
+			},
+			MachineWide: true,
+		}}, plan.config.Marketplaces)
 	})
 
 	t.Run("a failed tool update stops the run", func(t *testing.T) {

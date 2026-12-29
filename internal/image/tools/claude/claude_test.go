@@ -99,7 +99,6 @@ func Test_marketplaceCommands(t *testing.T) {
 	got, err := os.ReadFile(log)
 	require.NoError(t, err)
 	want := strings.Join([]string{
-		"plugin marketplace add " + marketplaces + "/test-kept --scope user",
 		"plugin marketplace add " + marketplaces + "/test-new --scope user",
 		"plugin marketplace remove test-gone --scope user",
 		"plugin install disabled@test-kept --scope user",

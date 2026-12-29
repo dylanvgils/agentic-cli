@@ -3,6 +3,7 @@ package marketplace
 import (
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
@@ -28,27 +29,47 @@ type PruneResult struct {
 	Err      error    // why the clone dir couldn't be removed, for PruneFailed
 }
 
-// liveProjects re-checks each project's config, dropping any that no longer declare name/dirName.
-func liveProjects(dirName, name string, projects []string) []string {
+// MachineWide holds agentic.json's marketplaces.
+type MachineWide struct {
+	ConfigFile   string
+	Marketplaces []agenticrc.Marketplace
+}
+
+// liveProjects returns the projects, and machine's config file, that declare name/dirName.
+func liveProjects(dirName, name string, projects []string, machine MachineWide) []string {
 	var live []string
+	if declares(machine.Marketplaces, dirName, name) {
+		live = append(live, machine.ConfigFile)
+	}
+
 	for _, dir := range projects {
+		if dir == machine.ConfigFile {
+			continue
+		}
+
 		project, err := agenticrc.Load(dir)
 		if err != nil {
 			continue
 		}
-		for _, m := range project.Config.Marketplaces {
-			if m.Name == name && CloneDirName(m.URL) == dirName {
-				live = append(live, dir)
-				break
-			}
+
+		if declares(project.Config.Marketplaces, dirName, name) {
+			live = append(live, dir)
 		}
 	}
+
 	return live
 }
 
-// Prune drops reg entries no live project still references, removes clone dirs left empty, and reports the outcome per entry.
+// declares reports whether marketplaces has one called name with its clone in dirName.
+func declares(marketplaces []agenticrc.Marketplace, dirName, name string) bool {
+	return slices.ContainsFunc(marketplaces, func(m agenticrc.Marketplace) bool {
+		return m.Name == name && CloneDirName(m.URL) == dirName
+	})
+}
+
+// Prune drops unreferenced reg entries, removes clone dirs left empty and reports each outcome.
 // A clone dir it can't remove keeps its entries, so the next prune tries again.
-func Prune(baseDir string, reg *Registry) (*Registry, []PruneResult, error) {
+func Prune(baseDir string, reg *Registry, machine MachineWide) (*Registry, []PruneResult, error) {
 	dirNames, err := hostfs.Subdirs(baseDir)
 	if err != nil {
 		return nil, nil, err
@@ -64,7 +85,7 @@ func Prune(baseDir string, reg *Registry) (*Registry, []PruneResult, error) {
 			continue
 		}
 
-		survivors, results := pruneDir(baseDir, dirName, entries)
+		survivors, results := pruneDir(baseDir, dirName, entries, machine)
 		report = append(report, results...)
 		if len(survivors) > 0 {
 			updated.Marketplaces[dirName] = survivors
@@ -75,8 +96,8 @@ func Prune(baseDir string, reg *Registry) (*Registry, []PruneResult, error) {
 }
 
 // pruneDir returns the entries of dirName to keep, removing the clone dir once nothing survives.
-func pruneDir(baseDir, dirName string, entries []RegistryEntry) ([]RegistryEntry, []PruneResult) {
-	survivors, dead := splitLiveEntries(dirName, entries)
+func pruneDir(baseDir, dirName string, entries []RegistryEntry, machine MachineWide) ([]RegistryEntry, []PruneResult) {
+	survivors, dead := splitLiveEntries(dirName, entries, machine)
 
 	if len(survivors) == 0 {
 		dir := filepath.Join(baseDir, dirName)
@@ -94,10 +115,10 @@ func pruneDir(baseDir, dirName string, entries []RegistryEntry) ([]RegistryEntry
 	return survivors, report
 }
 
-// splitLiveEntries partitions entries by whether any project still references them, trimming survivors' Projects to the live ones.
-func splitLiveEntries(dirName string, entries []RegistryEntry) (survivors, dead []RegistryEntry) {
+// splitLiveEntries splits entries by whether they're still used, trimming survivors' Projects.
+func splitLiveEntries(dirName string, entries []RegistryEntry, machine MachineWide) (survivors, dead []RegistryEntry) {
 	for _, entry := range entries {
-		live := liveProjects(dirName, entry.Name, entry.Projects)
+		live := liveProjects(dirName, entry.Name, entry.Projects, machine)
 		if len(live) == 0 {
 			dead = append(dead, entry)
 			continue

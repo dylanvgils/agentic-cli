@@ -22,7 +22,7 @@ func MarketplacesVars() MarketplacesScriptVars {
 	return MarketplacesScriptVars{Dir: agentichome.MarketplacesDirName}
 }
 
-// MarketplacesScript returns the sync script for a tool; commands defines the list_* and tool_* functions it calls.
+// MarketplacesScript returns the sync script for a tool; commands defines what it uses per tool.
 func MarketplacesScript(commands string) string {
 	return commands + "\n" + syncMarketplacesScript
 }

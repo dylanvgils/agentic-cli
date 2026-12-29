@@ -420,7 +420,7 @@ func Test_validateAllowedPath(t *testing.T) {
 	})
 }
 
-func Test_validateMarketplace(t *testing.T) {
+func TestValidateMarketplace(t *testing.T) {
 	withPlugins := func(plugins ...string) Marketplace {
 		return Marketplace{
 			Name:    "acme",
@@ -438,7 +438,7 @@ func Test_validateMarketplace(t *testing.T) {
 		}
 
 		// Act
-		err := validateMarketplace(marketplace)
+		err := ValidateMarketplace(marketplace)
 
 		// Assert
 		assert.NoError(t, err)
@@ -478,7 +478,7 @@ func Test_validateMarketplace(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name+" is refused", func(t *testing.T) {
 			// Act
-			err := validateMarketplace(tt.marketplace)
+			err := ValidateMarketplace(tt.marketplace)
 
 			// Assert
 			assert.EqualError(t, err, tt.want)

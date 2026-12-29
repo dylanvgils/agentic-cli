@@ -60,9 +60,10 @@ type runConfig struct {
 	Limits  sandbox.ResourceLimits // the tool's, resolved against the config
 	Dind    sandbox.DindSpec       // Limits resolved against the tool's
 
-	Mounts runMounts
-	Env    []string // extra env from the flags; precedence.Env merges the config's
-	Ports  []sandbox.PortMapping
+	Mounts       runMounts
+	Marketplaces []precedence.Marketplace // the tool's, from agentic.json and the config
+	Env          []string                 // extra env from the flags; precedence.Env merges the config's
+	Ports        []sandbox.PortMapping
 
 	Registry string
 	DryRun   bool
@@ -141,9 +142,10 @@ func New(deps Deps) *Service {
 	}
 }
 
-// ToolNeedsMarketplaceSync reports whether tool supports marketplace mounting and has at least one marketplace configured.
-func (s *Service) ToolNeedsMarketplaceSync(toolConfig tools.Tool, rc *agenticrc.Config, tool string) bool {
-	return needsMarketplaceSync(toolConfig, rc, tool)
+// ToolNeedsMarketplaceSync reports whether a run of tool syncs marketplaces.
+func (s *Service) ToolNeedsMarketplaceSync(tool tools.Tool, rc *agenticrc.Config, toolHome string) bool {
+	marketplaces, err := toolMarketplaces(tool, rc, toolHome)
+	return err == nil && len(marketplaces) > 0
 }
 
 // build assembles the sandbox.RunSpec for c, syncing marketplaces; the runtime readies its own host resources in Run.
@@ -191,12 +193,12 @@ func (s *Service) buildWithInstructions(id sandbox.RunID, c runConfig) (sandbox.
 // syncToolMarketplaces syncs the marketplaces c's tool configures and returns each mount spec plus name.
 func (s *Service) syncToolMarketplaces(c runConfig) (mounts, names []string, err error) {
 	tool := c.Target.ToolName
-	if !needsMarketplaceSync(c.Tool, c.RC, tool) {
+	if len(c.Marketplaces) == 0 {
 		return nil, nil, nil
 	}
 
 	baseDir := filepath.Join(c.Homes.Tool, agentichome.MarketplacesDirName)
-	entries := marketplaceEntries(c.RC, tool)
+	entries := marketplaceEntries(c.Marketplaces)
 	results, err := s.syncMarketplaces(entries, func(e marketplace.Entry) string {
 		cloneDir := marketplace.CloneDirName(e.URL)
 		return filepath.Join(baseDir, cloneDir)
@@ -206,16 +208,22 @@ func (s *Service) syncToolMarketplaces(c runConfig) (mounts, names []string, err
 	}
 
 	mounts, names = toolMarketplaceMounts(results)
-	recordMarketplaceUsage(baseDir, results)
+	recordMarketplaceUsage(baseDir, results, agentichome.ConfigFile(c.Homes.Tool))
 	return mounts, names, nil
 }
 
-// needsMarketplaceSync backs ToolNeedsMarketplaceSync for callers without a Service.
-func needsMarketplaceSync(toolConfig tools.Tool, rc *agenticrc.Config, tool string) bool {
-	if !toolConfig.SupportsMarketplaces() {
-		return false
+// toolMarketplaces returns tool's marketplaces, none if it doesn't support them.
+func toolMarketplaces(tool tools.Tool, rc *agenticrc.Config, toolHome string) ([]precedence.Marketplace, error) {
+	if !tool.SupportsMarketplaces() {
+		return nil, nil
 	}
-	return len(rc.MarketplacesFor(tool)) > 0
+
+	cfg, err := agentichome.LoadConfig(toolHome)
+	if err != nil {
+		return nil, err
+	}
+
+	return precedence.Marketplaces(cfg.Marketplaces, rc, tool.Name)
 }
 
 // runEnv resolves the tool's env, refusing managed names, checks the credentials and adds the trust and marketplace vars.
@@ -242,7 +250,7 @@ func runEnv(c runConfig, mounts mountSet, marketplaceNames []string) ([]string, 
 		names := strings.Join(marketplaceNames, ",")
 		env = append(env, sandbox.EnvEntry(sandbox.MarketplacesEnv, names))
 
-		if plugins := marketplacePlugins(c.RC, c.Target.ToolName); len(plugins) > 0 {
+		if plugins := marketplacePlugins(c.Marketplaces); len(plugins) > 0 {
 			list := strings.Join(plugins, ",")
 			env = append(env, sandbox.EnvEntry(sandbox.MarketplacePluginsEnv, list))
 		}
@@ -297,20 +305,24 @@ func newRunSpec(c runConfig, mounts mountSet, env []string) sandbox.RunSpec {
 	}
 }
 
-// marketplaceEntries returns rc's marketplaces for tool as sync entries.
-func marketplaceEntries(rc *agenticrc.Config, tool string) []marketplace.Entry {
-	configured := rc.MarketplacesFor(tool)
+// marketplaceEntries returns configured as sync entries.
+func marketplaceEntries(configured []precedence.Marketplace) []marketplace.Entry {
 	entries := make([]marketplace.Entry, len(configured))
 	for i, m := range configured {
-		entries[i] = marketplace.Entry{Name: m.Name, URL: m.URL}
+		entries[i] = marketplace.Entry{
+			Name:        m.Name,
+			URL:         m.URL,
+			MachineWide: m.MachineWide,
+			ProjectName: m.ProjectName,
+		}
 	}
 	return entries
 }
 
-// marketplacePlugins returns the plugins rc lists for tool, each as <marketplace>/<plugin>.
-func marketplacePlugins(rc *agenticrc.Config, tool string) []string {
+// marketplacePlugins returns the plugins of configured, each as <marketplace>/<plugin>.
+func marketplacePlugins(configured []precedence.Marketplace) []string {
 	var plugins []string
-	for _, m := range rc.MarketplacesFor(tool) {
+	for _, m := range configured {
 		for _, plugin := range m.Plugins {
 			plugins = append(plugins, m.Name+"/"+plugin)
 		}
@@ -333,8 +345,8 @@ func toolMarketplaceMounts(results []marketplace.Result) (mounts, names []string
 	return mounts, names
 }
 
-// recordMarketplaceUsage records cwd against each result for `marketplace prune`. Best-effort.
-func recordMarketplaceUsage(baseDir string, results []marketplace.Result) {
+// recordMarketplaceUsage records who uses each result, best-effort.
+func recordMarketplaceUsage(baseDir string, results []marketplace.Result, configFile string) {
 	if len(results) == 0 {
 		return
 	}
@@ -345,7 +357,7 @@ func recordMarketplaceUsage(baseDir string, results []marketplace.Result) {
 		return
 	}
 
-	if err := marketplace.RecordUsage(baseDir, results, cwd); err != nil {
+	if err := marketplace.RecordUsage(baseDir, results, cwd, configFile); err != nil {
 		logging.Warnf("could not record marketplace usage: %v", err)
 	}
 }

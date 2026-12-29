@@ -163,7 +163,7 @@ func checkGit(cmd *cobra.Command, args []string) error {
 	}
 
 	// Only decides whether git is needed; the run reads the approved config
-	if !newRunService().ToolNeedsMarketplaceSync(toolConfig, project.Config, args[0]) {
+	if !newRunService().ToolNeedsMarketplaceSync(toolConfig, project.Config, toolHome) {
 		return nil
 	}
 

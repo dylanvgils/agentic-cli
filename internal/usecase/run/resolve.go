@@ -80,7 +80,7 @@ func (s *Service) Resolve(req Request, prompter Prompter) (*Plan, error) {
 	}
 
 	// Before any prompt, so a run the runtime can't do doesn't waste the user's approvals
-	choice, r, err := s.preflight(req)
+	choice, r, err := s.preflight(req, unapproved)
 	if err != nil {
 		return nil, err
 	}
@@ -120,9 +120,8 @@ func (s *Service) Resolve(req Request, prompter Prompter) (*Plan, error) {
 	}, nil
 }
 
-// preflight checks what req's runtime, ports, credentials and image allow, before any prompt; it returns the checked
-// runtime choice and its runner.
-func (s *Service) preflight(req Request) (runtimeChoice, runner, error) {
+// preflight checks req before any prompt and returns its runtime choice and runner.
+func (s *Service) preflight(req Request, tool tools.Tool) (runtimeChoice, runner, error) {
 	rc := req.Project.Config
 	choice := chooseRuntime(req.Flags, rc)
 	r, err := s.checkRuntime(req, choice)
@@ -133,6 +132,9 @@ func (s *Service) preflight(req Request) (runtimeChoice, runner, error) {
 		return runtimeChoice{}, nil, err
 	}
 	if err := credentials.Check(rc.Run.Proxy.Credentials); err != nil {
+		return runtimeChoice{}, nil, err
+	}
+	if _, err := toolMarketplaces(tool, rc, req.Flags.ToolHome); err != nil {
 		return runtimeChoice{}, nil, err
 	}
 
@@ -224,6 +226,11 @@ func (s *Service) approvedRun(req Request, approved agentichome.Approved, choice
 		return runConfig{}, err
 	}
 
+	c.Marketplaces, err = toolMarketplaces(c.Tool, c.RC, c.Homes.Tool)
+	if err != nil {
+		return runConfig{}, err
+	}
+
 	warnChangedTool(c)
 
 	creds, err := s.resolveCredentials(approved, c.Homes.Tool)
@@ -239,16 +246,11 @@ func (s *Service) approvedRun(req Request, approved agentichome.Approved, choice
 	return c, nil
 }
 
-// resolveRun resolves req against rc on choice's runner r, minus the credentials only a run reads.
+// resolveRun resolves req against rc on r, minus what only a run reads.
 func (s *Service) resolveRun(req Request, rc *agenticrc.Config, choice runtimeChoice, r runner) (runConfig, error) {
 	flags := req.Flags
-	if err := sandbox.CheckEgressIntegrations(flags.Proxy.Integrations); err != nil {
-		return runConfig{}, fmt.Errorf("--proxy-integration: %w", err)
-	}
-
 	caps := r.Capabilities()
-
-	proxyMode, err := precedence.ProxyMode(flags.Proxy, rc, caps.CredentialsViaProxy)
+	egress, err := resolveEgress(flags.Proxy, rc, choice.backend, caps)
 	if err != nil {
 		return runConfig{}, err
 	}
@@ -269,7 +271,6 @@ func (s *Service) resolveRun(req Request, rc *agenticrc.Config, choice runtimeCh
 		return runConfig{}, err
 	}
 
-	integrations := proxyIntegrations(flags.Proxy, rc, proxyMode, caps)
 	limits, dind := resolveLimits(flags, rc, r)
 	return runConfig{
 		Target: req.Target,
@@ -284,11 +285,7 @@ func (s *Service) resolveRun(req Request, rc *agenticrc.Config, choice runtimeCh
 			Tool:      flags.ToolHome,
 			Container: containerHome,
 		},
-		Egress: egressConfig{
-			Mode:         proxyMode,
-			Backend:      choice.backend,
-			Integrations: integrations,
-		},
+		Egress:   egress,
 		Limits:   limits,
 		Dind:     dind,
 		Mounts:   mounts,
@@ -296,6 +293,29 @@ func (s *Service) resolveRun(req Request, rc *agenticrc.Config, choice runtimeCh
 		Ports:    ports,
 		Registry: flags.Registry,
 		DryRun:   flags.DryRun,
+	}, nil
+}
+
+// resolveEgress resolves the proxy flags against rc on a runtime offering caps.
+func resolveEgress(
+	flags precedence.ProxyInput,
+	rc *agenticrc.Config,
+	backend string,
+	caps sandbox.Capabilities,
+) (egressConfig, error) {
+	if err := sandbox.CheckEgressIntegrations(flags.Integrations); err != nil {
+		return egressConfig{}, fmt.Errorf("--proxy-integration: %w", err)
+	}
+
+	mode, err := precedence.ProxyMode(flags, rc, caps.CredentialsViaProxy)
+	if err != nil {
+		return egressConfig{}, err
+	}
+
+	return egressConfig{
+		Mode:         mode,
+		Backend:      backend,
+		Integrations: proxyIntegrations(flags, rc, mode, caps),
 	}, nil
 }
 

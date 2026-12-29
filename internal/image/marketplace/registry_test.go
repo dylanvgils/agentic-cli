@@ -65,16 +65,27 @@ func TestLoadRegistry(t *testing.T) {
 }
 
 func TestRecordUsage(t *testing.T) {
-	t.Run("records projectDir against each result and persists it", func(t *testing.T) {
+	t.Run("records and persists who uses each result", func(t *testing.T) {
 		// Arrange
 		baseDir := t.TempDir()
 		results := []Result{
-			{Entry: Entry{Name: "acme", URL: "git@example.com:acme.git"}},
-			{Entry: Entry{Name: "beta", URL: "git@example.com:beta.git"}, Stale: true},
+			{Entry: Entry{
+				Name:        "acme",
+				URL:         "git@example.com:acme.git",
+				ProjectName: "acme",
+			}},
+			{
+				Entry: Entry{
+					Name:        "beta",
+					URL:         "git@example.com:beta.git",
+					ProjectName: "beta",
+				},
+				Stale: true,
+			},
 		}
 
 		// Act
-		err := RecordUsage(baseDir, results, "/home/user/proj")
+		err := RecordUsage(baseDir, results, "/home/user/proj", "/home/user/.agentic/agentic.json")
 
 		// Assert
 		require.NoError(t, err)
@@ -89,6 +100,40 @@ func TestRecordUsage(t *testing.T) {
 	})
 }
 
+func TestRecordUsage_listedInBoth(t *testing.T) {
+	// Arrange
+	baseDir := t.TempDir()
+	url := "https://git.example.test/acme.git"
+	results := []Result{
+		{Entry: Entry{
+			Name:        "acme",
+			URL:         url,
+			MachineWide: true,
+			ProjectName: "other",
+		}},
+	}
+
+	// Act
+	err := RecordUsage(baseDir, results, "/home/user/proj", "/home/user/.agentic/agentic.json")
+
+	// Assert
+	require.NoError(t, err)
+	reg, err := LoadRegistry(baseDir)
+	require.NoError(t, err)
+	assert.Equal(t, []RegistryEntry{
+		{
+			Name:     "acme",
+			URL:      url,
+			Projects: []string{"/home/user/.agentic/agentic.json"},
+		},
+		{
+			Name:     "other",
+			URL:      url,
+			Projects: []string{"/home/user/proj"},
+		},
+	}, reg.Marketplaces[CloneDirName(url)])
+}
+
 func TestRecordUsage_corruptRegistryFails(t *testing.T) {
 	// Arrange
 	baseDir := t.TempDir()
@@ -97,7 +142,7 @@ func TestRecordUsage_corruptRegistryFails(t *testing.T) {
 	results := []Result{{Entry: Entry{Name: "acme", URL: "git@example.com:acme.git"}}}
 
 	// Act
-	err := RecordUsage(baseDir, results, "/home/user/proj")
+	err := RecordUsage(baseDir, results, "/home/user/proj", "/home/user/.agentic/agentic.json")
 
 	// Assert
 	require.ErrorContains(t, err, "parse "+path+": ")

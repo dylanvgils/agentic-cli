@@ -90,11 +90,36 @@ func runMarketplacePrune(_ *cobra.Command, _ []string) error {
 		return err
 	}
 
-	updated, report, err := marketplace.Prune(baseDir, reg)
+	machine, err := machineWideMarketplaces()
 	if err != nil {
 		return err
 	}
 
+	updated, report, err := marketplace.Prune(baseDir, reg, machine)
+	if err != nil {
+		return err
+	}
+
+	pruneErr := logPruneReport(report)
+	saveErr := marketplace.SaveRegistry(baseDir, updated)
+	return errors.Join(pruneErr, saveErr)
+}
+
+// machineWideMarketplaces returns the marketplaces agentic.json lists.
+func machineWideMarketplaces() (marketplace.MachineWide, error) {
+	cfg, err := agentichome.LoadConfig(toolHome)
+	if err != nil {
+		return marketplace.MachineWide{}, err
+	}
+
+	return marketplace.MachineWide{
+		ConfigFile:   agentichome.ConfigFile(toolHome),
+		Marketplaces: cfg.Marketplaces,
+	}, nil
+}
+
+// logPruneReport logs each outcome and returns an error naming the failed removals.
+func logPruneReport(report []marketplace.PruneResult) error {
 	if len(report) > 0 {
 		logging.Infof("pruning %d marketplace(s)", len(report))
 	}
@@ -114,8 +139,7 @@ func runMarketplacePrune(_ *cobra.Command, _ []string) error {
 		}
 	}
 
-	saveErr := marketplace.SaveRegistry(baseDir, updated)
-	return errors.Join(failures.Err(), saveErr)
+	return failures.Err()
 }
 
 // marketplaceRows returns one tab-separated row per registry entry of each clone dir, or an untracked row for a dir with none.

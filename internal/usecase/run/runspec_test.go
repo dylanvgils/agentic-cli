@@ -245,9 +245,10 @@ func Test_Service_build(t *testing.T) {
 			return []marketplace.Result{{Entry: entries[0], Dir: dirFor(entries[0])}}, nil
 		})
 		target := Target{ToolName: "claude", ImageName: "agentic-claude"}
-		rc := &agenticrc.Config{Marketplaces: []agenticrc.Marketplace{{Name: "acme", URL: "git@example.com:acme.git"}}}
-
-		c := resolvedConfig(t, svc, target, Flags{ToolHome: t.TempDir()}, rc)
+		c := resolvedConfig(t, svc, target, Flags{ToolHome: t.TempDir()}, &agenticrc.Config{})
+		c.Marketplaces = []precedence.Marketplace{
+			{Marketplace: agenticrc.Marketplace{Name: "acme"}},
+		}
 
 		// Act
 		rs, err := svc.build(c)
@@ -348,10 +349,11 @@ func TestToolNeedsMarketplaceSync(t *testing.T) {
 	acme := &agenticrc.Config{Marketplaces: []agenticrc.Marketplace{{Name: "acme", URL: "git@example.com:acme.git"}}}
 
 	for _, tc := range []struct {
-		name string
-		tool string
-		rc   *agenticrc.Config
-		want bool
+		name        string
+		tool        string
+		rc          *agenticrc.Config
+		machineWide string
+		want        bool
 	}{
 		{name: "tool without marketplace support returns false", tool: "opencode", rc: acme},
 		{
@@ -360,10 +362,30 @@ func TestToolNeedsMarketplaceSync(t *testing.T) {
 			rc:   &agenticrc.Config{},
 		},
 		{name: "marketplace-capable tool with marketplaces configured returns true", tool: "claude", rc: acme, want: true},
+		{
+			name:        "machine-wide marketplace returns true",
+			tool:        "claude",
+			rc:          &agenticrc.Config{},
+			machineWide: `{"marketplaces": [{"name": "acme", "url": "https://git.example.test/acme.git"}]}`,
+			want:        true,
+		},
+		{
+			name:        "invalid machine-wide marketplace returns false",
+			tool:        "claude",
+			rc:          &agenticrc.Config{},
+			machineWide: `{"marketplaces": [{"name": "acme"}]}`,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			home := t.TempDir()
+			if tc.machineWide != "" {
+				configFile := filepath.Join(home, "agentic.json")
+				require.NoError(t, os.WriteFile(configFile, []byte(tc.machineWide), 0o600))
+			}
+
 			// Act
-			needs := newTestService(&dockertest.Fake{}, nil).ToolNeedsMarketplaceSync(toolConfig(tc.tool), tc.rc, tc.tool)
+			needs := newTestService(&dockertest.Fake{}, nil).ToolNeedsMarketplaceSync(toolConfig(tc.tool), tc.rc, home)
 
 			// Assert
 			assert.Equal(t, tc.want, needs)
@@ -380,7 +402,7 @@ func Test_Service_syncToolMarketplaces(t *testing.T) {
 	t.Run("tool that doesn't need marketplace sync returns nil", func(t *testing.T) {
 		// Arrange
 		svc := newTestService(&dockertest.Fake{}, nil)
-		c := marketplaceRun("/home", &agenticrc.Config{})
+		c := marketplaceRun(t, "/home", &agenticrc.Config{})
 
 		// Act
 		mounts, names, err := svc.syncToolMarketplaces(c)
@@ -402,14 +424,20 @@ func Test_Service_syncToolMarketplaces(t *testing.T) {
 			return []marketplace.Result{{Entry: entries[0], Dir: dirFor(entries[0])}}, nil
 		})
 
-		c := marketplaceRun(home, acme)
+		c := marketplaceRun(t, home, acme)
 
 		// Act
 		mounts, names, err := svc.syncToolMarketplaces(c)
 
 		// Assert
 		require.NoError(t, err)
-		assert.Equal(t, []marketplace.Entry{{Name: "acme", URL: "git@example.com:acme.git"}}, gotEntries)
+		assert.Equal(t, []marketplace.Entry{
+			{
+				Name:        "acme",
+				URL:         "git@example.com:acme.git",
+				ProjectName: "acme",
+			},
+		}, gotEntries)
 		wantDirName := marketplace.CloneDirName("git@example.com:acme.git")
 		assert.Equal(t, filepath.Join(home, "marketplaces", wantDirName), gotDir)
 		assert.Equal(t, []string{
@@ -424,7 +452,7 @@ func Test_Service_syncToolMarketplaces(t *testing.T) {
 			return nil, fmt.Errorf("clone failed")
 		})
 
-		c := marketplaceRun(t.TempDir(), acme)
+		c := marketplaceRun(t, t.TempDir(), acme)
 
 		// Act
 		_, _, err := svc.syncToolMarketplaces(c)
@@ -440,7 +468,7 @@ func Test_Service_syncToolMarketplaces(t *testing.T) {
 		cwd, err := os.Getwd()
 		require.NoError(t, err)
 		svc := newSyncingService(&dockertest.Fake{}, synced)
-		c := marketplaceRun(home, acme)
+		c := marketplaceRun(t, home, acme)
 
 		// Act
 		_, _, err = svc.syncToolMarketplaces(c)
@@ -454,12 +482,34 @@ func Test_Service_syncToolMarketplaces(t *testing.T) {
 		assert.Equal(t, []string{cwd}, entries[0].Projects)
 	})
 
+	t.Run("records usage of agentic.json for a machine-wide marketplace", func(t *testing.T) {
+		// Arrange
+		home := t.TempDir()
+		svc := newSyncingService(&dockertest.Fake{}, synced)
+		c := marketplaceRun(t, home, &agenticrc.Config{})
+		c.Marketplaces = []precedence.Marketplace{{
+			Marketplace: acme.Marketplaces[0],
+			MachineWide: true,
+		}}
+
+		// Act
+		_, _, err := svc.syncToolMarketplaces(c)
+
+		// Assert
+		require.NoError(t, err)
+		reg, err := marketplace.LoadRegistry(filepath.Join(home, "marketplaces"))
+		require.NoError(t, err)
+		entries := reg.Marketplaces[marketplace.CloneDirName("git@example.com:acme.git")]
+		require.Len(t, entries, 1)
+		assert.Equal(t, []string{filepath.Join(home, "agentic.json")}, entries[0].Projects)
+	})
+
 	t.Run("usage recording failure does not fail the run", func(t *testing.T) {
 		// Arrange
 		home := t.TempDir()
 		require.NoError(t, os.WriteFile(filepath.Join(home, "marketplaces"), nil, 0o600), "a file where the dir should be")
 		svc := newSyncingService(&dockertest.Fake{}, synced)
-		c := marketplaceRun(home, acme)
+		c := marketplaceRun(t, home, acme)
 
 		// Act
 		mounts, names, err := svc.syncToolMarketplaces(c)
@@ -500,7 +550,7 @@ func Test_runEnv(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
-			c := marketplaceRun(t.TempDir(), &agenticrc.Config{Marketplaces: tc.marketplaces})
+			c := marketplaceRun(t, t.TempDir(), &agenticrc.Config{Marketplaces: tc.marketplaces})
 
 			// Act
 			env, err := runEnv(c, mountSet{}, tc.names)

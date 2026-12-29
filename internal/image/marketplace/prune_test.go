@@ -7,6 +7,7 @@ import (
 	"runtime"
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -44,7 +45,7 @@ func Test_liveProjects(t *testing.T) {
 			}
 
 			// Act
-			live := liveProjects(dirName, "acme", []string{proj})
+			live := liveProjects(dirName, "acme", []string{proj}, MachineWide{})
 
 			// Assert
 			if tc.wantLive {
@@ -52,6 +53,54 @@ func Test_liveProjects(t *testing.T) {
 			} else {
 				assert.Empty(t, live)
 			}
+		})
+	}
+}
+
+func Test_liveProjects_machineWide(t *testing.T) {
+	dirName := CloneDirName("git@example.com:acme.git")
+	configFile := filepath.Join(t.TempDir(), "agentic.json")
+
+	for _, tc := range []struct {
+		name         string
+		marketplaces []agenticrc.Marketplace
+		projects     []string
+		want         []string
+	}{
+		{
+			name: "agentic.json lists it",
+			marketplaces: []agenticrc.Marketplace{{
+				Name: "acme",
+				URL:  "git@example.com:acme.git",
+			}},
+			projects: []string{configFile},
+			want:     []string{configFile},
+		},
+		{
+			name: "agentic.json lists it but no run recorded that yet",
+			marketplaces: []agenticrc.Marketplace{{
+				Name: "acme",
+				URL:  "git@example.com:acme.git",
+			}},
+			want: []string{configFile},
+		},
+		{
+			name:     "agentic.json no longer lists it",
+			projects: []string{configFile},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			machine := MachineWide{
+				ConfigFile:   configFile,
+				Marketplaces: tc.marketplaces,
+			}
+
+			// Act
+			live := liveProjects(dirName, "acme", tc.projects, machine)
+
+			// Assert
+			assert.Equal(t, tc.want, live)
 		})
 	}
 }
@@ -68,7 +117,7 @@ func TestPrune(t *testing.T) {
 		}}
 
 		// Act
-		updated, report, err := Prune(baseDir, reg)
+		updated, report, err := Prune(baseDir, reg, MachineWide{})
 
 		// Assert
 		require.NoError(t, err)
@@ -89,7 +138,7 @@ func TestPrune(t *testing.T) {
 		}}
 
 		// Act
-		updated, report, err := Prune(baseDir, reg)
+		updated, report, err := Prune(baseDir, reg, MachineWide{})
 
 		// Assert
 		require.NoError(t, err)
@@ -106,7 +155,7 @@ func TestPrune(t *testing.T) {
 		reg := &Registry{Marketplaces: map[string][]RegistryEntry{}}
 
 		// Act
-		updated, report, err := Prune(baseDir, reg)
+		updated, report, err := Prune(baseDir, reg, MachineWide{})
 
 		// Assert
 		require.NoError(t, err)
@@ -131,7 +180,7 @@ func TestPrune(t *testing.T) {
 		}}
 
 		// Act
-		updated, report, err := Prune(baseDir, reg)
+		updated, report, err := Prune(baseDir, reg, MachineWide{})
 
 		// Assert
 		require.NoError(t, err)
@@ -156,7 +205,7 @@ func TestPrune(t *testing.T) {
 		}}
 
 		// Act
-		updated, report, err := Prune(baseDir, reg)
+		updated, report, err := Prune(baseDir, reg, MachineWide{})
 
 		// Assert
 		require.NoError(t, err)
@@ -185,7 +234,7 @@ func TestPrune(t *testing.T) {
 		}}
 
 		// Act
-		updated, report, err := Prune(baseDir, reg)
+		updated, report, err := Prune(baseDir, reg, MachineWide{})
 
 		// Assert
 		require.NoError(t, err)
