@@ -79,6 +79,17 @@ func Test_proxyCredentials(t *testing.T) {
 		}, env)
 	})
 
+	t.Run("marks a registry login and leaves it out of the tool env", func(t *testing.T) {
+		// Act
+		proxyCreds, env, err := proxyCredentials([]sandbox.Credential{testRegistryLogin})
+
+		// Assert
+		require.NoError(t, err)
+		require.Len(t, proxyCreds, 1)
+		assert.True(t, proxyCreds[0].Registry)
+		assert.Empty(t, env)
+	})
+
 	t.Run("passes a credential's format to its placeholder", func(t *testing.T) {
 		// Arrange
 		creds := []sandbox.Credential{
@@ -122,6 +133,22 @@ func Test_proxyCredentials(t *testing.T) {
 		assert.Empty(t, proxyCreds)
 		assert.Empty(t, env)
 	})
+}
+
+func Test_registryLogins(t *testing.T) {
+	// Arrange
+	creds := []sandbox.Credential{testCredentials[0], testRegistryLogin}
+	injected := []proxy.Credential{{Placeholder: "agentic-first"}, {Placeholder: "agentic-second"}}
+
+	// Act
+	logins := registryLogins(creds, injected)
+
+	// Assert
+	assert.Equal(t, []sandbox.RegistryLogin{{
+		Host:        "registry.example.test",
+		Username:    "robot$test",
+		Placeholder: "agentic-second",
+	}}, logins)
 }
 
 func Test_credentialEnv(t *testing.T) {

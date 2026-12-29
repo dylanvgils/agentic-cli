@@ -205,6 +205,20 @@ func Test_projectSections(t *testing.T) {
 			wantBackend: agenticrc.BackendNative,
 		},
 		{
+			name:        "a registry login leaves the proxy off without dind",
+			inner:       "[[run.proxy.credentials]]\npreset = \"docker-registry\"\nhost = \"registry.example.test\"\nusername = \"test\"\nsecret = \"store:registry\"\n",
+			caps:        dockerCaps,
+			wantEnabled: "false",
+			wantBackend: agenticrc.BackendAgentic,
+		},
+		{
+			name:        "a registry login turns the proxy on with dind",
+			inner:       "[run.dind]\nenabled = true\n[[run.proxy.credentials]]\npreset = \"docker-registry\"\nhost = \"registry.example.test\"\nusername = \"test\"\nsecret = \"store:registry\"\n",
+			caps:        dockerCaps,
+			wantEnabled: "true",
+			wantBackend: agenticrc.BackendAgentic,
+		},
+		{
 			name:        "limits and versions merge over layers",
 			outer:       "[build]\nbases = [\"java\", \"go\"]\nversions = { java = \"11\", go = \"1.25\" }\n[run]\ncpus = \"8\"\n",
 			inner:       "[build]\nversions = { java = \"17\" }\n[run.dind]\nmemory = \"16g\"\n",

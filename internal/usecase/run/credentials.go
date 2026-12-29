@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
@@ -73,19 +74,25 @@ func credentialSetup(c runConfig, mounts mountSet, env []string) error {
 	return checkCredentialEnv(c, env)
 }
 
-// sandboxCredentials maps each resolved entry to a sandbox.Credential named after its first env var.
+// sandboxCredentials names each credential after its first env var, a registry login by position.
 func sandboxCredentials(resolved []credentials.Resolved) []sandbox.Credential {
 	creds := make([]sandbox.Credential, 0, len(resolved))
-	for _, r := range resolved {
-		creds = append(creds, sandbox.Credential{
-			Name:    r.Env[0],
-			Aliases: r.Env[1:],
-			Hosts:   r.Hosts,
-			Headers: r.Headers,
-			Secret:  r.Value,
-			HostEnv: r.HostEnv,
-			Format:  r.Format,
-		})
+	for i, r := range resolved {
+		cred := sandbox.Credential{
+			Hosts:    r.Hosts,
+			Headers:  r.Headers,
+			Secret:   r.Value,
+			HostEnv:  r.HostEnv,
+			Format:   r.Format,
+			Username: r.Username,
+		}
+		if cred.IsRegistryLogin() {
+			cred.Name = sandbox.RegistryEnvPrefix + strconv.Itoa(i+1)
+		} else {
+			cred.Name = r.Env[0]
+			cred.Aliases = r.Env[1:]
+		}
+		creds = append(creds, cred)
 	}
 	return creds
 }

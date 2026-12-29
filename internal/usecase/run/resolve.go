@@ -71,8 +71,10 @@ func (s *Service) Resolve(req Request, prompter Prompter) (*Plan, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Only the tool's credentials; approval still covers every entry
-	req.Project.Config = project.WithCredentialsFor(req.Target.ToolName, unapproved.Runtime.CredentialPresets)
+	// Only the credentials the run uses; approval still covers every entry
+	scoped := project.WithCredentialsFor(req.Target.ToolName, unapproved.Runtime.CredentialPresets)
+	dind := precedence.DindEnabled(req.Flags.Dind, project)
+	req.Project.Config = scoped.WithActiveCredentials(dind)
 
 	// Preflight reads the image
 	if req.Target.ImageName, err = s.imageName(req, project); err != nil {

@@ -352,6 +352,20 @@ func TestHosts(t *testing.T) {
 	})
 }
 
+func TestRegistryHosts(t *testing.T) {
+	// Arrange
+	entries := []agenticrc.Credential{
+		{Preset: "github"},
+		{Preset: "docker-registry", Host: "registry.example.test"},
+	}
+
+	// Act
+	hosts := RegistryHosts(entries)
+
+	// Assert
+	assert.Equal(t, []string{"registry.example.test"}, hosts)
+}
+
 func TestResolveSecret(t *testing.T) {
 	store := fakeStore{
 		"github":   "test-secret",

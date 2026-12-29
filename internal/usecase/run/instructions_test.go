@@ -68,6 +68,15 @@ func Test_Service_buildInstructions(t *testing.T) {
 		},
 	}
 
+	registryRC := agenticrc.Proxy{Credentials: []agenticrc.Credential{
+		{
+			Preset:   agenticrc.PresetDockerRegistry,
+			Host:     "registry.example.test",
+			Username: "robot$test",
+			Secret:   "store:registry",
+		},
+	}}
+
 	cases := []struct {
 		golden string
 		docker *dockertest.Fake
@@ -111,6 +120,13 @@ func Test_Service_buildInstructions(t *testing.T) {
 				Proxy: proxyRC,
 				Dind:  agenticrc.Dind{Limits: agenticrc.Limits{Memory: "6g"}},
 			},
+		},
+		{
+			golden: "container-registry-dind",
+			docker: built,
+			tool:   "claude",
+			flags:  Flags{Dind: precedence.DindInput{DindFlag: true}},
+			rc:     agenticrc.Run{Proxy: registryRC},
 		},
 		{
 			golden: "container-ports-dind",

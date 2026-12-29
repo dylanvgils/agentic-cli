@@ -3,6 +3,7 @@ package credentials
 
 import (
 	"fmt"
+	"net"
 	"regexp"
 	"slices"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
 	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore"
+	"github.com/dylanvgils/agentic-cli/internal/infra/urlmatch"
 	"github.com/dylanvgils/agentic-cli/internal/network/proxy"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
@@ -30,6 +32,8 @@ type Resolved struct {
 	Env []string
 	// HostEnv is plain KEY=VALUE tool env, e.g. GH_HOST
 	HostEnv []string
+	// Username is a Docker registry login's, empty for other credentials
+	Username string
 	// Format is the placeholder shape, empty for the default
 	Format sandbox.PlaceholderFormat
 	Secret
@@ -97,6 +101,17 @@ func Check(entries []agenticrc.Credential) error {
 	return nil
 }
 
+// RegistryHosts returns the hosts entries log docker in to.
+func RegistryHosts(entries []agenticrc.Credential) []string {
+	var hosts []string
+	for _, entry := range entries {
+		if entry.Preset == agenticrc.PresetDockerRegistry {
+			hosts = append(hosts, entry.Host)
+		}
+	}
+	return hosts
+}
+
 // Hosts returns the hosts entries cover without reading any secret; an entry with an unknown preset is skipped.
 func Hosts(entries []agenticrc.Credential) []string {
 	var hosts []string
@@ -115,6 +130,10 @@ func checkEntry(entry agenticrc.Credential) (preset, error) {
 		return preset{}, err
 	}
 
+	// A registry login goes in the docker client config instead
+	if e.registry {
+		return e, nil
+	}
 	if len(e.env) == 0 {
 		return preset{}, fmt.Errorf("needs env, as the tool must send the placeholder")
 	}
@@ -139,12 +158,13 @@ func (res resolver) resolveEntry(entry agenticrc.Credential) (Resolved, error) {
 	}
 
 	r := Resolved{
-		Hosts:   e.hosts,
-		Headers: e.headers,
-		Env:     e.env,
-		HostEnv: e.hostEnv,
-		Format:  e.format,
-		Secret:  secret,
+		Hosts:    e.hosts,
+		Headers:  e.headers,
+		Env:      e.env,
+		HostEnv:  e.hostEnv,
+		Username: entry.Username,
+		Format:   e.format,
+		Secret:   secret,
 	}
 	cred := validationCredential(r, 0)
 	if err := proxy.ValidateCredential(cred); err != nil {
@@ -167,6 +187,9 @@ func expand(entry agenticrc.Credential) (preset, error) {
 	if !ok {
 		return preset{}, fmt.Errorf("unknown preset %q", entry.Preset)
 	}
+	if p.registry {
+		return withRegistry(p, entry)
+	}
 	if len(entry.Env) > 0 {
 		p.env = entry.Env
 	}
@@ -180,12 +203,39 @@ func expand(entry agenticrc.Credential) (preset, error) {
 	return withTenant(p, entry.Host)
 }
 
+// withRegistry returns p for the registry at entry's host.
+func withRegistry(p preset, entry agenticrc.Credential) (preset, error) {
+	if len(entry.Env) > 0 {
+		return preset{}, fmt.Errorf("preset %q doesn't take env, as docker reads the login from its config", entry.Preset)
+	}
+	if entry.Host == "" {
+		return preset{}, fmt.Errorf("preset %q needs host", entry.Preset)
+	}
+	if slices.Contains(dockerHubHosts, entry.Host) {
+		return preset{}, fmt.Errorf("host %q is Docker Hub, which preset %q doesn't support", entry.Host, entry.Preset)
+	}
+	if !isRegistryHost(entry.Host) {
+		return preset{}, fmt.Errorf("host %q %s", entry.Host, registryHostRule)
+	}
+
+	p.hosts = []string{entry.Host}
+	return p, nil
+}
+
+// isRegistryHost reports whether host is a lowercase DNS name with a dot, as docker needs.
+func isRegistryHost(host string) bool {
+	return strings.Contains(host, ".") &&
+		host == urlmatch.NormalizeHost(host) &&
+		urlmatch.ValidHost(host) &&
+		net.ParseIP(host) == nil
+}
+
 // withTenant returns p with host's tenant hosts and env.
 func withTenant(p preset, host string) (preset, error) {
 	t := p.tenant
 	label, ok := strings.CutSuffix(host, "."+t.domain)
 	if !ok || !tenantLabel.MatchString(label) {
-		return preset{}, fmt.Errorf("host %q must be <tenant>.%s: lowercase, without scheme, port, path or wildcard", host, t.domain)
+		return preset{}, fmt.Errorf("host %q "+tenantHostRule, host, t.domain)
 	}
 
 	hosts := make([]string, len(t.hosts))
@@ -275,8 +325,11 @@ func sourcePath(source SecretSource) string {
 	return ""
 }
 
-// describe names an entry in errors by its preset or hosts.
+// describe names an entry in errors by its preset, with the registry, or hosts.
 func describe(entry agenticrc.Credential) string {
+	if entry.Preset == agenticrc.PresetDockerRegistry && entry.Host != "" {
+		return "preset " + entry.Preset + ", " + entry.Host
+	}
 	if entry.Preset != "" {
 		return "preset " + entry.Preset
 	}

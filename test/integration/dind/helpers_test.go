@@ -65,7 +65,30 @@ func dindRun(t *testing.T, registry *platform.FakeResource) *platform.ToolRun {
 		WithPathDir(dir)
 }
 
+// passwordFile writes the registry password outside the work dir and returns its path.
+func passwordFile(t *testing.T) string {
+	t.Helper()
+	path := filepath.Join(platform.TempDirIn(t, platform.RootDir()), "password")
+	require.NoError(t, os.WriteFile(path, []byte(registryPassword+"\n"), 0o600))
+	return path
+}
+
 // pullScript pulls the private image and prints pull=ok|failed.
 func pullScript() string {
 	return "docker pull " + privateImage + " 2>&1 && echo pull=ok || echo pull=failed\n"
+}
+
+// buildScript builds on the private image and prints build=ok|failed.
+func buildScript() string {
+	return "printf 'FROM " + privateImage + "\\nCOPY private.txt /copy.txt\\n' > /tmp/Dockerfile\n" +
+		"echo copied > /tmp/private.txt\n" +
+		"docker build --no-cache --pull --file /tmp/Dockerfile /tmp 2>&1 && echo build=ok || echo build=failed\n"
+}
+
+// loginScript prints the decoded login, and leak=yes if the sandbox has the password.
+func loginScript() string {
+	auth := `.auths["` + registryHost + `"].auth`
+	return `echo "login=$(jq -r '` + auth + `' "$DOCKER_CONFIG/config.json" | base64 -d)"` + "\n" +
+		`{ env; cat "$DOCKER_CONFIG/config.json"; jq -r '` + auth + ` | @base64d' "$DOCKER_CONFIG/config.json"; } | ` +
+		`grep -q '` + registryPassword + `' && echo leak=yes || echo leak=no` + "\n"
 }

@@ -48,6 +48,8 @@ type proxyHandle struct {
 	rules       []proxy.Rule
 	// credentialEnv is the tool's placeholder and host env
 	credentialEnv []string
+	// logins are the docker client's registry logins
+	logins []sandbox.RegistryLogin
 	// integrationEnv is the proxy integrations' env
 	integrationEnv []string
 	clientNets     []string
@@ -86,6 +88,7 @@ func (c *Client) newProxyHandle(rs toolRun) (proxyHandle, error) {
 		credentials:    creds,
 		rules:          rules,
 		credentialEnv:  credentialEnv,
+		logins:         registryLogins(rs.Credentials, creds),
 		integrationEnv: sandbox.IntegrationEnv(rs.Egress.Integrations, sidecarEndpoint()),
 		ca:             rs.Egress.CA,
 		user:           *rs.User,
@@ -216,18 +219,13 @@ func (c *Client) dryRunProxy(rs toolRun) (proxyEnv []string, err error) {
 	return handle.toolEnvArgs(rs.Dind.Enabled), nil
 }
 
-// launchProxy starts the sidecar and returns the tool's proxy env.
-func (c *Client) launchProxy(rs toolRun, interrupt <-chan os.Signal) (proxyEnv []string, err error) {
+// launchProxy starts rs's proxy sidecar.
+func (c *Client) launchProxy(rs toolRun, interrupt <-chan os.Signal) (proxyHandle, error) {
 	h, err := c.newProxyHandle(rs)
 	if err != nil {
-		return nil, err
+		return proxyHandle{}, err
 	}
-
-	h, err = c.startProxy(h, rs, interrupt)
-	if err != nil {
-		return nil, err
-	}
-	return h.toolEnvArgs(rs.Dind.Enabled), nil
+	return c.startProxy(h, rs, interrupt)
 }
 
 // createArgs builds the `docker create` arguments for the hardened proxy sidecar: on the run network it registers

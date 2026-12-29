@@ -92,7 +92,7 @@
           "type": "array",
           "items": {
             "type": "string",
-            "enum": ["anthropic", "copilot", "github", "openai", "openrouter"]
+            "enum": ["anthropic", "copilot", "docker-registry", "github", "openai", "openrouter"]
           },
           "description": "Credential presets the tool uses."
         },

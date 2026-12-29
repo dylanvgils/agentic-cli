@@ -16,6 +16,7 @@ func TestIsReservedEnvName(t *testing.T) {
 			"AGENTIC_MARKETPLACES",
 			"AGENTIC_MARKETPLACE_PLUGINS",
 			"AGENTIC_PROXY_CA",
+			"AGENTIC_REGISTRY_1",
 		} {
 			// Act
 			reserved := IsReservedEnvName(key, false, false)

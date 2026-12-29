@@ -1,7 +1,6 @@
 package docker
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -266,8 +265,8 @@ func (h dindHandle) exited() bool {
 	return err != nil || strings.TrimSpace(out) == "false"
 }
 
-// startDind writes the run files, starts the sidecar and waits for dockerd.
-func (c *Client) startDind(rs toolRun, interrupt <-chan os.Signal) (dindHandle, error) {
+// startDind writes the run files, logins included, starts the sidecar and waits for dockerd.
+func (c *Client) startDind(rs toolRun, logins []sandbox.RegistryLogin, interrupt <-chan os.Signal) (dindHandle, error) {
 	logging.Info("starting docker sidecar...")
 	h, err := c.newDindHandle(rs)
 	if err != nil {
@@ -285,7 +284,8 @@ func (c *Client) startDind(rs toolRun, interrupt <-chan os.Signal) (dindHandle, 
 		return dindHandle{}, err
 	}
 	configDir := filepath.Join(h.runDir, dindConfigSubdir)
-	if err := writeDindClientConfig(configDir, rs.ProxyEnabled()); err != nil {
+	clientConfig := dindClientConfig(rs.RunSpec, logins)
+	if err := writeDindClientConfig(configDir, clientConfig); err != nil {
 		return dindHandle{}, err
 	}
 	seccompProfile := filepath.Join(h.runDir, dind.SeccompFileName)
@@ -355,28 +355,28 @@ func proxyCAMount(rs sandbox.RunSpec) (sandbox.Mount, bool) {
 	return rs.Mounts[i], true
 }
 
-// writeDindClientConfig creates the tool's DOCKER_CONFIG dir; in proxy mode it sets "proxies" so inner containers and builds use the proxy.
-func writeDindClientConfig(dir string, proxyEnabled bool) error {
+// dindClientConfig returns the tool's docker client config with rs's proxy and logins.
+func dindClientConfig(rs sandbox.RunSpec, logins []sandbox.RegistryLogin) sandbox.DockerConfig {
+	config := sandbox.DockerConfig{Logins: logins}
+	if rs.ProxyEnabled() {
+		config.ProxyURL = proxyURL
+		config.NoProxy = loopbackNoProxy
+	}
+	return config
+}
+
+// writeDindClientConfig creates the tool's DOCKER_CONFIG dir, with config unless it's empty.
+func writeDindClientConfig(dir string, config sandbox.DockerConfig) error {
 	if err := hostfs.Private.MkdirAll(dir); err != nil {
 		return fmt.Errorf("create docker config dir: %w", err)
 	}
-	if !proxyEnabled {
+	if config.Empty() {
 		return nil
 	}
 
-	cfg := map[string]any{
-		"proxies": map[string]any{
-			"default": map[string]string{
-				"httpProxy":  proxyURL,
-				"httpsProxy": proxyURL,
-				"noProxy":    loopbackNoProxy,
-			},
-		},
-	}
-
-	content, err := json.MarshalIndent(cfg, "", "  ")
+	content, err := config.JSON()
 	if err != nil {
-		return fmt.Errorf("encode docker config: %w", err)
+		return err
 	}
 	if err := hostfs.Private.WriteFile(filepath.Join(dir, "config.json"), content); err != nil {
 		return fmt.Errorf("write docker config: %w", err)

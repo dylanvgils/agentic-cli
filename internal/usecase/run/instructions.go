@@ -13,6 +13,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/image/instructions"
 	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/network/credentials"
 	"github.com/dylanvgils/agentic-cli/internal/network/proxy"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox"
@@ -33,6 +34,7 @@ type instructionsFacts struct {
 	dindEnabled   bool
 	ports         []sandbox.PortMapping
 	rules         []sandbox.AllowRule
+	registries    []string // docker is logged in to these
 	webSearchTool string
 	custom        string
 }
@@ -69,7 +71,8 @@ func (s *Service) buildInstructions(c runConfig) string {
 // PreviewInstructions returns the effective content a run of req would write, without prompting or touching any files.
 func (s *Service) PreviewInstructions(req Request) (string, error) {
 	// Only previews, so the unapproved config is fine
-	rc := req.Project.Config
+	dind := precedence.DindEnabled(req.Flags.Dind, req.Project.Config)
+	rc := req.Project.Config.WithActiveCredentials(dind)
 	tool, err := s.runTool(req, rc)
 	if err != nil {
 		return "", err
@@ -118,6 +121,7 @@ func (s *Service) instructionsFacts(c runConfig) instructionsFacts {
 		dindEnabled:   c.Dind.Enabled,
 		ports:         c.Ports,
 		rules:         proxyRules(c),
+		registries:    credentials.RegistryHosts(c.RC.Run.Proxy.Credentials),
 		webSearchTool: c.Tool.Runtime.WebSearchTool,
 		custom:        c.RC.Run.Instructions.Custom,
 	}
@@ -373,6 +377,7 @@ func writeDockerSection(b *strings.Builder, f instructionsFacts) {
 	limits := f.dindLimits
 	fmt.Fprintf(b, "- Daemon limits, shared by all its containers: %s processes, %s CPUs, %s memory. To raise them, tell the user to set pids_limit/cpus/memory under [run.dind] in .agenticrc.toml (or --dind-pids-limit/--dind-cpus/--dind-memory).\n", limits.PidsLimit, limits.CPUs, limits.Memory)
 	writeDaemonAllowlistLine(b, f.proxyMode)
+	writeRegistriesLine(b, f.registries)
 	b.WriteString("\n")
 }
 
@@ -402,6 +407,15 @@ func writeDaemonAllowlistLine(b *strings.Builder, mode sandbox.EgressMode) {
 	if mode.Enabled() {
 		b.WriteString("- Image pulls, builds and containers use the same allowlist; a registry other than Docker Hub must be added to allowed_hosts.\n")
 	}
+}
+
+// writeRegistriesLine lists the registries docker is logged in to.
+func writeRegistriesLine(b *strings.Builder, registries []string) {
+	if len(registries) == 0 {
+		return
+	}
+	hosts := strings.Join(registries, ", ")
+	fmt.Fprintf(b, "- `docker` is already logged in to: %s. Don't run `docker login` or `docker logout` for them. If one refuses access, tell the user which image and why.\n", hosts)
 }
 
 func writeCustomSection(b *strings.Builder, custom string) {

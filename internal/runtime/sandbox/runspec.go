@@ -1,6 +1,10 @@
 package sandbox
 
-import "github.com/dylanvgils/agentic-cli/internal/infra/platform"
+import (
+	"slices"
+
+	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
+)
 
 // RunSpec describes the tool run a user asked for, independent of the runtime that executes it.
 type RunSpec struct {
@@ -36,6 +40,11 @@ type EphemeralDir struct {
 // ProxyEnabled reports whether the run's egress goes through the proxy.
 func (rs RunSpec) ProxyEnabled() bool {
 	return rs.Egress.Mode.Enabled()
+}
+
+// HasRegistryLogins reports whether the run logs docker in to a registry.
+func (rs RunSpec) HasRegistryLogins() bool {
+	return slices.ContainsFunc(rs.Credentials, Credential.IsRegistryLogin)
 }
 
 // HasSidecars reports whether the run starts a proxy or Docker daemon sidecar.

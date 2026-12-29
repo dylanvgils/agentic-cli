@@ -40,7 +40,7 @@ func Test_startDind(t *testing.T) {
 		}
 
 		// Act
-		handle, err := client.startDind(rs, nil)
+		handle, err := client.startDind(rs, nil, nil)
 
 		// Assert
 		require.NoError(t, err)
@@ -65,7 +65,7 @@ func Test_startDind(t *testing.T) {
 		}
 
 		// Act
-		_, err := client.startDind(rs, nil)
+		_, err := client.startDind(rs, nil, nil)
 
 		// Assert
 		require.ErrorContains(t, err, "inspect agentic-run-abc subnets")
@@ -78,7 +78,7 @@ func Test_startDind(t *testing.T) {
 		rs := toolRun{RunSpec: newSpec(t)}
 
 		// Act
-		_, err := client.startDind(rs, nil)
+		_, err := client.startDind(rs, nil, nil)
 
 		// Assert
 		require.ErrorContains(t, err, "start docker sidecar")
@@ -323,13 +323,44 @@ func Test_proxyCAMount(t *testing.T) {
 	})
 }
 
+func Test_dindClientConfig(t *testing.T) {
+	logins := []sandbox.RegistryLogin{{
+		Host:        "registry.example.test",
+		Username:    "robot$test",
+		Placeholder: "test-placeholder",
+	}}
+
+	t.Run("sets the proxy and logins", func(t *testing.T) {
+		// Arrange
+		rs := sandbox.RunSpec{Egress: sandbox.EgressPolicy{Mode: sandbox.EgressEnforce}}
+
+		// Act
+		config := dindClientConfig(rs, logins)
+
+		// Assert
+		assert.Equal(t, sandbox.DockerConfig{
+			ProxyURL: "http://agentic-proxy:3128",
+			NoProxy:  "localhost,127.0.0.1",
+			Logins:   logins,
+		}, config)
+	})
+
+	t.Run("is empty without a proxy and logins", func(t *testing.T) {
+		// Act
+		config := dindClientConfig(sandbox.RunSpec{}, nil)
+
+		// Assert
+		assert.True(t, config.Empty())
+	})
+}
+
 func Test_writeDindClientConfig(t *testing.T) {
-	t.Run("creates an empty writable dir without proxy", func(t *testing.T) {
+	t.Run("creates an empty dir for an empty config", func(t *testing.T) {
 		// Arrange
 		dir := filepath.Join(t.TempDir(), "config")
 
 		// Act
-		err := writeDindClientConfig(dir, false)
+		err := writeDindClientConfig(dir, sandbox.DockerConfig{})
 
 		// Assert
 		require.NoError(t, err)
@@ -337,18 +368,21 @@ func Test_writeDindClientConfig(t *testing.T) {
 		assert.NoFileExists(t, filepath.Join(dir, "config.json"))
 	})
 
-	t.Run("sets cli proxies in proxy mode", func(t *testing.T) {
+	t.Run("writes the config", func(t *testing.T) {
 		// Arrange
 		dir := filepath.Join(t.TempDir(), "config")
+		config := sandbox.DockerConfig{ProxyURL: "http://proxy.example.test:3128"}
+		want, err := config.JSON()
+		require.NoError(t, err)
 
 		// Act
-		err := writeDindClientConfig(dir, true)
+		err = writeDindClientConfig(dir, config)
 
 		// Assert
 		require.NoError(t, err)
 		content, readErr := os.ReadFile(filepath.Join(dir, "config.json"))
 		require.NoError(t, readErr)
-		assert.JSONEq(t, `{"proxies":{"default":{"httpProxy":"http://agentic-proxy:3128","httpsProxy":"http://agentic-proxy:3128","noProxy":"localhost,127.0.0.1"}}}`, string(content))
+		assert.Equal(t, string(want), string(content))
 	})
 }
 

@@ -56,6 +56,7 @@ func TestClient_Capabilities(t *testing.T) {
 			Dind:                true,
 			DindLimits:          true,
 			CredentialInjection: true,
+			RegistryLogins:      true,
 			PathRules:           true,
 			ProxyIntegrations:   true,
 			PidsLimit:           true,

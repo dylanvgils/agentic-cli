@@ -553,6 +553,15 @@ var testCredentials = []sandbox.Credential{
 	},
 }
 
+// testRegistryLogin is a Docker registry login with a test secret.
+var testRegistryLogin = sandbox.Credential{
+	Name:     "AGENTIC_REGISTRY_1",
+	Hosts:    []string{"registry.example.test"},
+	Headers:  []string{"Authorization"},
+	Secret:   "test-secret",
+	Username: "robot$test",
+}
+
 // newProxyRun returns spec as a run on agentic-run-abc with a temp proxy log, run as testUser unless spec sets a user.
 func newProxyRun(t *testing.T, spec sandbox.RunSpec) toolRun {
 	t.Helper()

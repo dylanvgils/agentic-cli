@@ -59,6 +59,7 @@ var terminalEnvNames = []string{
 // env entry can't override it.
 func IsReservedEnvName(key string, proxy, dind bool) bool {
 	return slices.Contains(configEnvNames, key) ||
+		strings.HasPrefix(key, RegistryEnvPrefix) ||
 		(proxy && slices.Contains(proxyEnvNames, key)) ||
 		(dind && slices.Contains(dindEnvNames, key))
 }

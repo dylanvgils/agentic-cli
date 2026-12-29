@@ -195,7 +195,7 @@ func TestTool_Validate(t *testing.T) {
 		{
 			name:    "unknown credential preset",
 			change:  func(tool *Tool) { tool.Run.CredentialPresets = []string{"antropic"} },
-			wantErr: `tool "testtool": unknown run.credential_presets entry "antropic" (valid: anthropic, copilot, github, openai, openrouter)`,
+			wantErr: `tool "testtool": unknown run.credential_presets entry "antropic" (valid: anthropic, copilot, docker-registry, github, openai, openrouter)`,
 		},
 		{
 			name:    "instructions outside the state paths",

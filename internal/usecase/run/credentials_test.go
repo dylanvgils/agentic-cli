@@ -128,28 +128,45 @@ func Test_credentialSetup(t *testing.T) {
 
 func Test_sandboxCredentials(t *testing.T) {
 	// Arrange
-	resolved := []credentials.Resolved{{
-		Hosts:   []string{"api.example.test", "git.example.test"},
-		Headers: []string{"Authorization"},
-		Env:     []string{"EXAMPLE_TOKEN", "EXAMPLE_KEY"},
-		HostEnv: []string{"GH_HOST=acme.ghe.com"},
-		Format:  sandbox.PlaceholderGitHubPAT,
-		Secret:  credentials.Secret{Value: "test-secret"},
-	}}
+	resolved := []credentials.Resolved{
+		{
+			Hosts:   []string{"api.example.test", "git.example.test"},
+			Headers: []string{"Authorization"},
+			Env:     []string{"EXAMPLE_TOKEN", "EXAMPLE_KEY"},
+			HostEnv: []string{"GH_HOST=acme.ghe.com"},
+			Format:  sandbox.PlaceholderGitHubPAT,
+			Secret:  credentials.Secret{Value: "test-secret"},
+		},
+		{
+			Hosts:    []string{"registry.example.test"},
+			Headers:  []string{"Authorization"},
+			Username: "robot$test",
+			Secret:   credentials.Secret{Value: "other-secret"},
+		},
+	}
 
 	// Act
 	creds := sandboxCredentials(resolved)
 
 	// Assert
-	assert.Equal(t, []sandbox.Credential{{
-		Name:    "EXAMPLE_TOKEN",
-		Aliases: []string{"EXAMPLE_KEY"},
-		Hosts:   []string{"api.example.test", "git.example.test"},
-		Headers: []string{"Authorization"},
-		Secret:  "test-secret",
-		HostEnv: []string{"GH_HOST=acme.ghe.com"},
-		Format:  sandbox.PlaceholderGitHubPAT,
-	}}, creds)
+	assert.Equal(t, []sandbox.Credential{
+		{
+			Name:    "EXAMPLE_TOKEN",
+			Aliases: []string{"EXAMPLE_KEY"},
+			Hosts:   []string{"api.example.test", "git.example.test"},
+			Headers: []string{"Authorization"},
+			Secret:  "test-secret",
+			HostEnv: []string{"GH_HOST=acme.ghe.com"},
+			Format:  sandbox.PlaceholderGitHubPAT,
+		},
+		{
+			Name:     "AGENTIC_REGISTRY_2",
+			Hosts:    []string{"registry.example.test"},
+			Headers:  []string{"Authorization"},
+			Secret:   "other-secret",
+			Username: "robot$test",
+		},
+	}, creds)
 }
 
 func Test_checkCredentialEnv(t *testing.T) {

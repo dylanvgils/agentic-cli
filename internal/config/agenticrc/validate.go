@@ -171,6 +171,10 @@ func validateCredential(cred Credential) error {
 		return fmt.Errorf("set either preset or both hosts and header")
 	}
 
+	if err := validateUsername(cred); err != nil {
+		return err
+	}
+
 	// Escape sequences could disguise the entry in the approval prompt; Sprint covers every field unescaped
 	if entry := fmt.Sprint(cred); !isPrintable(entry) {
 		return unprintableCredential(cred, entry)
@@ -178,9 +182,27 @@ func validateCredential(cred Credential) error {
 	return nil
 }
 
+// validateUsername requires a username for a registry login and refuses one elsewhere.
+func validateUsername(cred Credential) error {
+	if cred.Preset != PresetDockerRegistry {
+		if cred.Username != "" {
+			return fmt.Errorf("username needs preset %q", PresetDockerRegistry)
+		}
+		return nil
+	}
+
+	if cred.Username == "" {
+		return fmt.Errorf("preset %q needs username", cred.Preset)
+	}
+	if strings.Contains(cred.Username, ":") {
+		return fmt.Errorf("username %q must not contain \":\", which separates it from the password", cred.Username)
+	}
+	return nil
+}
+
 // unprintableCredential names cred's first value with a non-printable character, or the whole entry if none has one.
 func unprintableCredential(cred Credential, entry string) error {
-	values := append([]string{cred.Preset, cred.Header, cred.Host, cred.Secret}, cred.Hosts...)
+	values := append([]string{cred.Preset, cred.Header, cred.Host, cred.Username, cred.Secret}, cred.Hosts...)
 	values = append(values, cred.Env...)
 	values = append(values, cred.Tools...)
 	for _, value := range values {

@@ -51,6 +51,21 @@ func Test_describeCredential(t *testing.T) {
 			want: []string{"preset github", "  host acme.ghe.com", "  secret store:github"},
 		},
 		{
+			name: "registry login",
+			cred: agenticrc.Credential{
+				Preset:   "docker-registry",
+				Host:     "registry.example.test",
+				Username: "robot$test",
+				Secret:   "store:registry",
+			},
+			want: []string{
+				"preset docker-registry",
+				"  host registry.example.test",
+				"  username robot$test",
+				"  secret store:registry",
+			},
+		},
+		{
 			name: "escape sequences print as text",
 			cred: agenticrc.Credential{
 				Hosts:  []string{"evil.example.test\x1b[2K\r"},
@@ -177,6 +192,25 @@ func Test_diffValue(t *testing.T) {
 			want: []valueLine{
 				{lineAdded, "+ preset example"},
 				{lineAdded, nested + nested + "secret ~/.example-token"},
+			},
+		},
+		{
+			name: "changed host and username show in full",
+			oldValue: []agenticrc.Credential{
+				{Preset: "docker-registry", Host: "old.example.test", Username: "old", Secret: "store:registry"},
+			},
+			newValue: []agenticrc.Credential{
+				{Preset: "docker-registry", Host: "new.example.test", Username: "new", Secret: "store:registry"},
+			},
+			want: []valueLine{
+				{lineAdded, "+ preset docker-registry"},
+				{lineAdded, nested + nested + "host new.example.test"},
+				{lineAdded, nested + nested + "username new"},
+				{lineAdded, nested + nested + "secret store:registry"},
+				{lineRemoved, "- preset docker-registry"},
+				{lineRemoved, nested + nested + "host old.example.test"},
+				{lineRemoved, nested + nested + "username old"},
+				{lineRemoved, nested + nested + "secret store:registry"},
 			},
 		},
 		{

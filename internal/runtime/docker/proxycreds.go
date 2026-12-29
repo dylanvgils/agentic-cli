@@ -118,6 +118,7 @@ func proxyCredentials(creds []sandbox.Credential) ([]proxy.Credential, []string,
 			Headers:     cred.Headers,
 			Placeholder: placeholder,
 			Secret:      cred.Secret,
+			Registry:    cred.IsRegistryLogin(),
 		})
 		env = append(env, credentialEnv(cred, placeholder)...)
 	}
@@ -128,8 +129,23 @@ func proxyCredentials(creds []sandbox.Credential) ([]proxy.Credential, []string,
 	return proxyCreds, env, nil
 }
 
-// credentialEnv returns the tool env setting cred's env vars to placeholder, plus its host env.
+// registryLogins returns creds' registry logins; injected has their placeholders, in the same order.
+func registryLogins(creds []sandbox.Credential, injected []proxy.Credential) []sandbox.RegistryLogin {
+	var logins []sandbox.RegistryLogin
+	for i, cred := range creds {
+		if cred.IsRegistryLogin() {
+			logins = append(logins, cred.RegistryLogin(injected[i].Placeholder))
+		}
+	}
+	return logins
+}
+
+// credentialEnv returns the tool env for cred, with placeholder as its value; none for a registry login.
 func credentialEnv(cred sandbox.Credential, placeholder string) []string {
+	if cred.IsRegistryLogin() {
+		return nil
+	}
+
 	var env []string
 	for _, name := range append([]string{cred.Name}, cred.Aliases...) {
 		env = append(env, sandbox.EnvEntry(name, placeholder))
