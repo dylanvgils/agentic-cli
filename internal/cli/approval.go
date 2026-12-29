@@ -216,7 +216,11 @@ func describeCredential(cred agenticrc.Credential) []string {
 		target = "header " + showText(cred.Header) + " on " + showAll(cred.Hosts)
 	}
 
-	lines := []string{target, nested + "secret " + showText(cred.Secret)}
+	lines := []string{target}
+	if cred.Host != "" {
+		lines = append(lines, nested+"host "+showText(cred.Host))
+	}
+	lines = append(lines, nested+"secret "+showText(cred.Secret))
 	if len(cred.Env) > 0 {
 		lines = append(lines, nested+"env "+showAll(cred.Env))
 	}

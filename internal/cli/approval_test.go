@@ -42,6 +42,15 @@ func Test_describeCredential(t *testing.T) {
 			want: []string{"preset openrouter", "  secret store:openrouter", "  tools opencode"},
 		},
 		{
+			name: "preset with host",
+			cred: agenticrc.Credential{
+				Preset: "github",
+				Host:   "acme.ghe.com",
+				Secret: "store:github",
+			},
+			want: []string{"preset github", "  host acme.ghe.com", "  secret store:github"},
+		},
+		{
 			name: "escape sequences print as text",
 			cred: agenticrc.Credential{
 				Hosts:  []string{"evil.example.test\x1b[2K\r"},
