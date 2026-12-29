@@ -63,6 +63,7 @@ func main() {
 
 	http.HandleFunc(tokenPath, issueToken)
 	http.HandleFunc("/v2/", img.serve)
+
 	fmt.Println(http.ListenAndServeTLS(":443", certFile, keyFile, nil))
 	os.Exit(1)
 }
@@ -109,6 +110,7 @@ func newImage() (image, error) {
 // newLayer returns a gzipped tar with one file and the digest of the plain tar.
 func newLayer() (layer []byte, diffID string, err error) {
 	content := []byte("private\n")
+
 	var plain bytes.Buffer
 	tw := tar.NewWriter(&plain)
 	header := &tar.Header{
@@ -119,9 +121,11 @@ func newLayer() (layer []byte, diffID string, err error) {
 	if err := tw.WriteHeader(header); err != nil {
 		return nil, "", err
 	}
+
 	if _, err := tw.Write(content); err != nil {
 		return nil, "", err
 	}
+
 	if err := tw.Close(); err != nil {
 		return nil, "", err
 	}
@@ -131,9 +135,11 @@ func newLayer() (layer []byte, diffID string, err error) {
 	if _, err := gz.Write(plain.Bytes()); err != nil {
 		return nil, "", err
 	}
+
 	if err := gz.Close(); err != nil {
 		return nil, "", err
 	}
+
 	return zipped.Bytes(), digest(plain.Bytes()), nil
 }
 

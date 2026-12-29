@@ -138,6 +138,7 @@ func (h dindHandle) runArgs(rs toolRun) []string {
 	if rs.ProxyEnabled() {
 		args = append(args, proxyEnvArgs(false)...)
 	}
+
 	// dockerd calls registries itself, also ones the proxy decrypts; only the cert, never the key
 	if m, ok := proxyCAMount(rs.RunSpec); ok {
 		args = append(args, arg("volume", volumeSpec(m)))
@@ -344,11 +345,13 @@ func proxyCAMount(rs sandbox.RunSpec) (sandbox.Mount, bool) {
 	if rs.Egress.CA == nil {
 		return sandbox.Mount{}, false
 	}
+
 	isBundle := func(m sandbox.Mount) bool { return m.Target == toolimage.SystemCABundlePath }
 	i := slices.IndexFunc(rs.Mounts, isBundle)
 	if i < 0 {
 		return sandbox.Mount{}, false
 	}
+
 	return rs.Mounts[i], true
 }
 

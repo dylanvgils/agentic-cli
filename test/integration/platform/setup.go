@@ -471,12 +471,15 @@ func buildFakeServers() error {
 
 	for _, bin := range []string{fakeUpstreamBin, fakeRegistryBin} {
 		pkg := "github.com/dylanvgils/agentic-cli/test/integration/cmd/" + filepath.Base(bin)
+
 		cmd := exec.Command("go", "build", "-tags", "integration", "-o", bin, pkg)
 		cmd.Env = append(os.Environ(), "CGO_ENABLED=0", "GOOS="+goos, "GOARCH="+goarch)
+
 		if out, err := cmd.CombinedOutput(); err != nil {
 			return fmt.Errorf("build %s: %w\n%s", filepath.Base(bin), err, out)
 		}
 	}
+
 	return nil
 }
 
@@ -534,11 +537,13 @@ func removeTestImages() error {
 			return err
 		}
 	}
+
 	for _, namespace := range []string{LayersNamespace, DockerNamespace} {
 		if err := runAgentic("clean", Tool, "--namespace", namespace); err != nil {
 			return err
 		}
 	}
+
 	return nil
 }
 

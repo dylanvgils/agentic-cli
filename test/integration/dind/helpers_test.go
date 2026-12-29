@@ -59,6 +59,7 @@ func dindRun(t *testing.T, registry *platform.FakeResource) *platform.ToolRun {
 	dir := platform.TempDirIn(t, platform.RootDir())
 	script := fmt.Sprintf(dockerWrapper, registry.UpstreamCA(), docker)
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "docker"), []byte(script), 0o755))
+
 	return platform.NewToolRun(t).
 		WithDind().
 		WithPathDir(dir)

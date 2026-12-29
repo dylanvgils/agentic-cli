@@ -349,10 +349,12 @@ func (r *ToolRun) exec(args []string) (string, error) {
 // command returns agentic with args in the run's work dir, with the run's PATH.
 func (r *ToolRun) command(args []string) *exec.Cmd {
 	r.t.Helper()
+
 	cmd := AgenticCmdIn(r.workDir(), args...)
 	if r.pathDir != "" {
 		cmd.Env = append(cmd.Env, "PATH="+r.pathDir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	}
+
 	return cmd
 }
 

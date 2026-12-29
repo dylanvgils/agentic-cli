@@ -33,5 +33,6 @@ func proxyHosts(t *testing.T, tool *platform.ToolRun) []string {
 	for _, entry := range platform.ReadProxyLog(t, tool.ProxyLogFile()) {
 		hosts = append(hosts, entry.Host)
 	}
+
 	return hosts
 }
