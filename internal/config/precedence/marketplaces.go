@@ -36,6 +36,11 @@ func Marketplaces(machineWide []agenticrc.Marketplace, rc *agenticrc.Config, too
 	return merged, nil
 }
 
+// SameRepo reports whether two git URLs point at the same repo.
+func SameRepo(a, b string) bool {
+	return repoID(a) == repoID(b)
+}
+
 // machineWideFor validates agentic.json's marketplaces and returns tool's.
 func machineWideFor(marketplaces []agenticrc.Marketplace, tool string) ([]Marketplace, error) {
 	var result []Marketplace
@@ -66,9 +71,8 @@ func machineWideFor(marketplaces []agenticrc.Marketplace, tool string) ([]Market
 
 // addProjectMarketplace adds m, or its plugins if its repo is machine-wide.
 func addProjectMarketplace(merged []Marketplace, m agenticrc.Marketplace) ([]Marketplace, error) {
-	repo := repoID(m.URL)
 	sameRepo := slices.IndexFunc(merged, func(other Marketplace) bool {
-		return other.MachineWide && repoID(other.URL) == repo
+		return other.MachineWide && SameRepo(other.URL, m.URL)
 	})
 	if sameRepo != -1 {
 		match := &merged[sameRepo]

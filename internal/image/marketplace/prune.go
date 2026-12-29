@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
 )
 
@@ -35,7 +36,7 @@ type MachineWide struct {
 	Marketplaces []agenticrc.Marketplace
 }
 
-// liveProjects returns the projects, and machine's config file, that declare name/dirName.
+// liveProjects returns the projects, and machine's config file, that use name/dirName.
 func liveProjects(dirName, name string, projects []string, machine MachineWide) []string {
 	var live []string
 	if declares(machine.Marketplaces, dirName, name) {
@@ -52,7 +53,8 @@ func liveProjects(dirName, name string, projects []string, machine MachineWide) 
 			continue
 		}
 
-		if declares(project.Config.Marketplaces, dirName, name) {
+		marketplaces := project.Config.Marketplaces
+		if declares(marketplaces, dirName, name) || usesMachineClone(marketplaces, machine, dirName, name) {
 			live = append(live, dir)
 		}
 	}
@@ -64,6 +66,21 @@ func liveProjects(dirName, name string, projects []string, machine MachineWide) 
 func declares(marketplaces []agenticrc.Marketplace, dirName, name string) bool {
 	return slices.ContainsFunc(marketplaces, func(m agenticrc.Marketplace) bool {
 		return m.Name == name && CloneDirName(m.URL) == dirName
+	})
+}
+
+// usesMachineClone reports whether marketplaces lists, as name, the repo machine clones in dirName.
+func usesMachineClone(marketplaces []agenticrc.Marketplace, machine MachineWide, dirName, name string) bool {
+	i := slices.IndexFunc(machine.Marketplaces, func(m agenticrc.Marketplace) bool {
+		return CloneDirName(m.URL) == dirName
+	})
+	if i == -1 {
+		return false
+	}
+
+	machineURL := machine.Marketplaces[i].URL
+	return slices.ContainsFunc(marketplaces, func(m agenticrc.Marketplace) bool {
+		return m.Name == name && precedence.SameRepo(m.URL, machineURL)
 	})
 }
 

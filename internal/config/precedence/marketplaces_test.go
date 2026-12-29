@@ -223,6 +223,34 @@ func Test_addProjectMarketplace(t *testing.T) {
 	}
 }
 
+func TestSameRepo(t *testing.T) {
+	const url = "https://git.example.test/acme/plugins.git"
+
+	for _, tc := range []struct {
+		name  string
+		other string
+		want  bool
+	}{
+		{
+			name:  "ssh URL of the same repo",
+			other: "git@git.example.test:acme/plugins.git",
+			want:  true,
+		},
+		{
+			name:  "another repo on the same host",
+			other: "https://git.example.test/acme/other.git",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			same := SameRepo(url, tc.other)
+
+			// Assert
+			assert.Equal(t, tc.want, same)
+		})
+	}
+}
+
 func Test_repoID(t *testing.T) {
 	for _, tc := range []struct {
 		url  string
