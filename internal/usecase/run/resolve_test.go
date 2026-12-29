@@ -400,7 +400,7 @@ func TestService_Resolve(t *testing.T) {
 			_, err := newTestService(d, &microsandboxtest.Fake{}).Resolve(req, p)
 
 			// Assert
-			assert.ErrorContains(t, err, "does not support the docker-registry preset with a Docker daemon")
+			require.ErrorContains(t, err, "does not support the docker-registry preset with a Docker daemon")
 			assert.Empty(t, p.SettingsAsked, "refused before any prompt")
 		})
 	}
