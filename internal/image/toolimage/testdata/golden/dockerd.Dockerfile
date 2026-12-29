@@ -84,9 +84,15 @@ find_proxy() {
 add_proxy() {
   local json="$1"
   local proxy="$2"
-  jq --arg proxy "$proxy" --arg no_proxy "${NO_PROXY:-}" \
-    '.proxies.default = {httpProxy: $proxy, httpsProxy: $proxy, noProxy: $no_proxy}' \
-    <<< "$json"
+  local no_proxy="${NO_PROXY:-}"
+
+  jq --arg proxy "$proxy" --arg no_proxy "$no_proxy" '
+    .proxies.default = {
+      httpProxy: $proxy,
+      httpsProxy: $proxy,
+      noProxy: $no_proxy
+    }
+  ' <<< "$json"
 }
 
 # Writes the docker CLI's config with the run's registry logins and proxy $1
