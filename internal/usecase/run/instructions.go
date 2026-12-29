@@ -71,9 +71,7 @@ func (s *Service) buildInstructions(c runConfig) string {
 // PreviewInstructions returns the effective content a run of req would write, without prompting or touching any files.
 func (s *Service) PreviewInstructions(req Request) (string, error) {
 	// Only previews, so the unapproved config is fine
-	dind := precedence.DindEnabled(req.Flags.Dind, req.Project.Config)
-	rc := req.Project.Config.WithActiveCredentials(dind)
-	tool, err := s.runTool(req, rc)
+	tool, err := s.runTool(req, req.Project.Config)
 	if err != nil {
 		return "", err
 	}
@@ -82,6 +80,7 @@ func (s *Service) PreviewInstructions(req Request) (string, error) {
 		return "", fmt.Errorf("%s has no global instructions file", req.Target.ToolName)
 	}
 
+	rc := withRunCredentials(req, tool)
 	if req.Target.ImageName, err = s.imageName(req, rc); err != nil {
 		return "", err
 	}

@@ -85,7 +85,7 @@ func sandboxCredentials(resolved []credentials.Resolved) []sandbox.Credential {
 	return creds
 }
 
-// sandboxCredential returns r, the run's number-th credential, as a sandbox credential.
+// sandboxCredential returns r, the run's number-th credential, for the sandbox.
 func sandboxCredential(r credentials.Resolved, number int) sandbox.Credential {
 	name, aliases := credentialNames(r, number)
 
@@ -101,7 +101,7 @@ func sandboxCredential(r credentials.Resolved, number int) sandbox.Credential {
 	}
 }
 
-// credentialNames returns r's env vars; a registry login has none, so it gets an internal name.
+// credentialNames returns r's env vars, or an internal name if it has none.
 func credentialNames(r credentials.Resolved, number int) (name string, aliases []string) {
 	if len(r.Env) == 0 {
 		return sandbox.RegistryEnvPrefix + strconv.Itoa(number), nil

@@ -389,6 +389,21 @@ func TestPreviewInstructions(t *testing.T) {
 		assert.Contains(t, content, "## Filesystem")
 	})
 
+	t.Run("leaves out another tool's registry login", func(t *testing.T) {
+		// Arrange
+		req := newRegistryRequest(t)
+		req.Flags.Dind = precedence.DindInput{DindFlag: true}
+		req.Project.Config.Run.Proxy.Credentials[0].Tools = agenticrc.ToolList{"copilot"}
+
+		// Act
+		content, err := newTestService(&dockertest.Fake{}, nil).PreviewInstructions(req)
+
+		// Assert
+		require.NoError(t, err)
+		assert.Contains(t, content, "## Docker")
+		assert.NotContains(t, content, "registry.example.test")
+	})
+
 	t.Run("ignores an invalid machine-wide marketplace", func(t *testing.T) {
 		// Arrange
 		req := newResolveRequest(t)

@@ -298,7 +298,7 @@ func (c *Client) startDind(
 	return h, nil
 }
 
-// writeRunFiles creates the run dir with the certs, the tool's docker config, the seccomp profile and the identity files.
+// writeRunFiles writes the certs and config files the run mounts.
 func (h dindHandle) writeRunFiles(clientConfig sandbox.DockerConfig) error {
 	if err := hostfs.Private.MkdirAll(h.runDir); err != nil {
 		return fmt.Errorf("create dind run dir: %w", err)

@@ -25,7 +25,7 @@ With `--proxy`, pulls, builds and containers go through the allowlist. Docker Hu
 
 ### Private registries
 
-The `docker-registry` [preset](credential-injection.md#presets) logs `docker` in without giving the agent the token, and allows the registry's host:
+The `docker-registry` [preset](credential-injection.md#presets) logs `docker` in without giving the agent the secret, and allows the registry's host:
 
 ```toml
 [[run.proxy.credentials]]
