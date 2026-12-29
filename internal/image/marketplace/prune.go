@@ -36,6 +36,17 @@ type MachineWide struct {
 	Marketplaces []agenticrc.Marketplace
 }
 
+// cloneURL returns the URL agentic.json lists for the clone in dirName, or "".
+func (m MachineWide) cloneURL(dirName string) string {
+	for _, marketplace := range m.Marketplaces {
+		if CloneDirName(marketplace.URL) == dirName {
+			return marketplace.URL
+		}
+	}
+
+	return ""
+}
+
 // liveProjects returns the projects, and machine's config file, that use name/dirName.
 func liveProjects(dirName, name string, projects []string, machine MachineWide) []string {
 	var live []string
@@ -43,6 +54,7 @@ func liveProjects(dirName, name string, projects []string, machine MachineWide) 
 		live = append(live, machine.ConfigFile)
 	}
 
+	machineURL := machine.cloneURL(dirName)
 	for _, dir := range projects {
 		if dir == machine.ConfigFile {
 			continue
@@ -54,7 +66,8 @@ func liveProjects(dirName, name string, projects []string, machine MachineWide) 
 		}
 
 		marketplaces := project.Config.Marketplaces
-		if declares(marketplaces, dirName, name) || usesMachineClone(marketplaces, machine, dirName, name) {
+		usesMachineClone := machineURL != "" && listsRepo(marketplaces, name, machineURL)
+		if usesMachineClone || declares(marketplaces, dirName, name) {
 			live = append(live, dir)
 		}
 	}
@@ -69,18 +82,10 @@ func declares(marketplaces []agenticrc.Marketplace, dirName, name string) bool {
 	})
 }
 
-// usesMachineClone reports whether marketplaces lists, as name, the repo machine clones in dirName.
-func usesMachineClone(marketplaces []agenticrc.Marketplace, machine MachineWide, dirName, name string) bool {
-	i := slices.IndexFunc(machine.Marketplaces, func(m agenticrc.Marketplace) bool {
-		return CloneDirName(m.URL) == dirName
-	})
-	if i == -1 {
-		return false
-	}
-
-	machineURL := machine.Marketplaces[i].URL
+// listsRepo reports whether marketplaces has one called name for the same repo as url.
+func listsRepo(marketplaces []agenticrc.Marketplace, name, url string) bool {
 	return slices.ContainsFunc(marketplaces, func(m agenticrc.Marketplace) bool {
-		return m.Name == name && precedence.SameRepo(m.URL, machineURL)
+		return m.Name == name && precedence.SameRepo(m.URL, url)
 	})
 }
 

@@ -309,3 +309,66 @@ func TestPrune_machineWideRepoUnderAnotherURL(t *testing.T) {
 		assert.NoDirExists(t, filepath.Join(baseDir, dirName))
 	})
 }
+
+func Test_listsRepo(t *testing.T) {
+	marketplaces := []agenticrc.Marketplace{{
+		Name: "team",
+		URL:  "git@git.example.test:acme/plugins.git",
+	}}
+
+	for _, tc := range []struct {
+		name  string
+		alias string
+		url   string
+		want  bool
+	}{
+		{
+			name:  "same repo under the name",
+			alias: "team",
+			url:   "https://git.example.test/acme/plugins.git",
+			want:  true,
+		},
+		{
+			name:  "same repo under another name",
+			alias: "renamed",
+			url:   "https://git.example.test/acme/plugins.git",
+		},
+		{
+			name:  "another repo under the name",
+			alias: "team",
+			url:   "https://git.example.test/acme/other.git",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			listed := listsRepo(marketplaces, tc.alias, tc.url)
+
+			// Assert
+			assert.Equal(t, tc.want, listed)
+		})
+	}
+}
+
+func Test_MachineWide_cloneURL(t *testing.T) {
+	const url = "https://git.example.test/acme/plugins.git"
+	machine := MachineWide{Marketplaces: []agenticrc.Marketplace{
+		{Name: "other", URL: "https://git.example.test/acme/other.git"},
+		{Name: "acme", URL: url},
+	}}
+
+	t.Run("returns the URL cloned in the dir", func(t *testing.T) {
+		// Act
+		got := machine.cloneURL(CloneDirName(url))
+
+		// Assert
+		assert.Equal(t, url, got)
+	})
+
+	t.Run("a dir it doesn't list has none", func(t *testing.T) {
+		// Act
+		got := machine.cloneURL("gone-00000000")
+
+		// Assert
+		assert.Empty(t, got)
+	})
+}
