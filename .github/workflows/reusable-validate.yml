@@ -142,6 +142,11 @@ jobs:
         if: matrix.build-cache
         run: docker buildx create --use --driver docker-container --driver-opt default-load=true
 
+      # Ubuntu's AppArmor blocks the user namespace the DinD sidecar's rootlesskit creates
+      - name: Allow unprivileged user namespaces
+        if: matrix.name == 'features'
+        run: sudo sysctl --write kernel.apparmor_restrict_unprivileged_userns=0
+
       - name: Integration tests
         env:
           # Only main writes the cache; PRs read it, so their copies can't evict it
