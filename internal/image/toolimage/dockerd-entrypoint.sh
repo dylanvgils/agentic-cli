@@ -3,12 +3,13 @@ set -euo pipefail
 
 # --- Variables ---
 
-entrypoint={{.Entrypoint}}
-host_alias={{.HostAlias}}
-config_dir={{.ConfigDir}}
-dockerd_timeout={{.DockerdTimeout}}
-config="${AGENTIC_DOCKER_CONFIG:-}"
-skip_entrypoint="${AGENTIC_SKIP_ENTRYPOINT:-}"
+# Prefixed, as a plain name would overwrite the same env var of the user
+agentic_entrypoint={{.Entrypoint}}
+agentic_host_alias={{.HostAlias}}
+agentic_config_dir={{.ConfigDir}}
+agentic_dockerd_timeout={{.DockerdTimeout}}
+agentic_config="${AGENTIC_DOCKER_CONFIG:-}"
+agentic_skip_entrypoint="${AGENTIC_SKIP_ENTRYPOINT:-}"
 
 # --- Functions ---
 
@@ -19,14 +20,14 @@ warn() {
 
 # Prints the host's IPv4 address
 find_host_ip() {
-  getent ahostsv4 "$host_alias" |
+  getent ahostsv4 "$agentic_host_alias" |
     awk 'NR == 1 { print $1 }'
 }
 
 # Prints HTTPS_PROXY for inner containers, which can't resolve the host alias
 find_proxy() {
   local proxy="${HTTPS_PROXY:-}"
-  if [[ "$proxy" != *"@$host_alias:"* ]]; then
+  if [[ "$proxy" != *"@$agentic_host_alias:"* ]]; then
     echo "$proxy"
     return
   fi
@@ -34,11 +35,11 @@ find_proxy() {
   local host_ip
   host_ip="$(find_host_ip || true)"
   if [[ -z "$host_ip" ]]; then
-    warn "can't resolve $host_alias, so inner containers get no proxy"
+    warn "can't resolve $agentic_host_alias, so inner containers get no proxy"
     return
   fi
 
-  echo "${proxy/@$host_alias:/@$host_ip:}"
+  echo "${proxy/@$agentic_host_alias:/@$host_ip:}"
 }
 
 # Prints config $1 with proxy $2 for inner containers and builds
@@ -61,24 +62,24 @@ write_config() {
   local proxy="$1"
   local json="{}"
 
-  if [[ -n "$config" ]]; then
-    json="$(base64 -d <<< "$config")"
+  if [[ -n "$agentic_config" ]]; then
+    json="$(base64 -d <<< "$agentic_config")"
   fi
 
   if [[ -n "$proxy" ]]; then
     json="$(add_proxy "$json" "$proxy")"
   fi
 
-  install -d -m 0700 "$config_dir"
-  echo "$json" > "$config_dir/config.json"
+  install -d -m 0700 "$agentic_config_dir"
+  echo "$json" > "$agentic_config_dir/config.json"
 }
 
 # Waits until dockerd answers, as the VM starts it in the background
 wait_for_dockerd() {
-  local deadline=$((SECONDS + dockerd_timeout))
+  local deadline=$((SECONDS + agentic_dockerd_timeout))
   until timeout 10 docker version > /dev/null 2>&1; do
     if ((SECONDS >= deadline)); then
-      warn "dockerd didn't answer within $dockerd_timeout seconds"
+      warn "dockerd didn't answer within $agentic_dockerd_timeout seconds"
       return
     fi
     sleep 0.2
@@ -90,15 +91,15 @@ wait_for_dockerd() {
 # Keeps them out of the tool
 unset AGENTIC_DOCKER_CONFIG AGENTIC_SKIP_ENTRYPOINT
 
-proxy="$(find_proxy)"
-if [[ -n "$config" || -n "$proxy" ]]; then
-  write_config "$proxy"
-  export DOCKER_CONFIG="$config_dir"
+agentic_proxy="$(find_proxy)"
+if [[ -n "$agentic_config" || -n "$agentic_proxy" ]]; then
+  write_config "$agentic_proxy"
+  export DOCKER_CONFIG="$agentic_config_dir"
 fi
 
-if [[ -n "$skip_entrypoint" ]]; then
+if [[ -n "$agentic_skip_entrypoint" ]]; then
   wait_for_dockerd
   exec "$@"
 fi
 
-exec "$entrypoint" "$@"
+exec "$agentic_entrypoint" "$@"

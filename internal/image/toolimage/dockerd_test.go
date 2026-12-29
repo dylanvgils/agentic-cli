@@ -46,12 +46,12 @@ func TestGenerateDockerdDockerfile(t *testing.T) {
 
 	// Assert - the entrypoint gives inner containers the proxy at the host alias IP, then runs the tool's
 	assert.Contains(t, result, "COPY --chmod=0755 <<'EOF' "+DockerdEntrypoint)
-	assert.Contains(t, result, "host_alias="+MicrosandboxHostAlias+"\n")
-	assert.Contains(t, result, "config_dir="+dockerdConfigDir+"\n")
+	assert.Contains(t, result, "agentic_host_alias="+MicrosandboxHostAlias+"\n")
+	assert.Contains(t, result, "agentic_config_dir="+dockerdConfigDir+"\n")
 	assert.Contains(t, result, "${"+sandbox.DockerConfigDataEnv+":-}")
 	assert.Contains(t, result, "${"+sandbox.SkipEntrypointEnv+":-}")
-	assert.Contains(t, result, "entrypoint="+entrypointPath+"\n")
-	assert.Contains(t, result, `exec "$entrypoint" "$@"`)
+	assert.Contains(t, result, "agentic_entrypoint="+entrypointPath+"\n")
+	assert.Contains(t, result, `exec "$agentic_entrypoint" "$@"`)
 
 	// Assert - drops back to the tool user
 	assert.Contains(t, result, "USER copilot\n")
@@ -177,4 +177,35 @@ func Test_dockerdEntrypointScript(t *testing.T) {
 			assert.JSONEq(t, tc.wantConfig, string(content))
 		})
 	}
+}
+
+func Test_dockerdEntrypointScript_keepsUserEnv(t *testing.T) {
+	// Arrange
+	dir := t.TempDir()
+	vars := defaultDockerdEntrypointVars()
+	vars.Entrypoint = "env"
+	vars.ConfigDir = filepath.Join(dir, "config")
+	userEnv := []string{
+		"config=test-config",
+		"config_dir=test-dir",
+		"dockerd_timeout=test-timeout",
+		"entrypoint=test-entrypoint",
+		"host_alias=test-alias",
+		"proxy=test-proxy",
+		"skip_entrypoint=test-skip",
+	}
+	env := append([]string{
+		"PATH=/usr/bin:/bin",
+		"HTTPS_PROXY=http://proxy.example.test:3128",
+	}, userEnv...)
+
+	// Act
+	out, _ := scripttest.Run(t, scripttest.Script{
+		Text: "set --\n" + dockerdEntrypointScriptText,
+		Vars: vars,
+		Env:  env,
+	})
+
+	// Assert
+	assert.Subset(t, strings.Split(out, "\n"), userEnv)
 }
