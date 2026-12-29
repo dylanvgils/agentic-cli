@@ -100,5 +100,5 @@ func printNoLogin(noLogin proxy.HostCount) {
 
 	hosts := strings.Join(noLogin.Hosts, ", ")
 	logging.Warnf("proxy saw %d refused connection(s) to registries without their login: %s", noLogin.Count, hosts)
-	logging.Detail("docker reads the login from DOCKER_CONFIG; check that the tool doesn't change it or log out.")
+	logging.Detail("docker reads the login from DOCKER_CONFIG; check that the tool doesn't change it or log out. A registry with its token service on another host (e.g. GitLab) isn't supported.")
 }

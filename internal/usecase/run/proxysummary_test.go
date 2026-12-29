@@ -122,7 +122,7 @@ func Test_printFlagged(t *testing.T) {
 			name:  "warns about registries without their login",
 			print: func() { printNoLogin(proxy.HostCount{Hosts: []string{"registry.example.test"}, Count: 1}) },
 			want: "agentic: warning: proxy saw 1 refused connection(s) to registries without their login: registry.example.test\n" +
-				"   docker reads the login from DOCKER_CONFIG; check that the tool doesn't change it or log out.\n",
+				"   docker reads the login from DOCKER_CONFIG; check that the tool doesn't change it or log out. A registry with its token service on another host (e.g. GitLab) isn't supported.\n",
 		},
 		{
 			name:  "no missing login prints nothing",
