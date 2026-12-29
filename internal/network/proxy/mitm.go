@@ -180,19 +180,13 @@ func (s *Server) intercept(w http.ResponseWriter, entry Entry, cred Credential) 
 
 	entry.Intercepted = true
 	logged := s.logBehind(entry)
+
 	watch := &authWatch{}
-
-	// Requests pass blockMethods (in serve), checkPaths, then allowPrivate
-	handler := allowPrivate(s.injectHandler(entry, cred, watch), s.allow.exactMatch(entry.Host))
-	handler = s.checkPaths(handler, entry)
+	handler := s.interceptHandler(entry, cred, watch)
 	s.inject.serve(tlsConn, handler)
-	<-logged
 
-	if watch.missedPlaceholder(cred) {
-		entry.Reason = ReasonNoPlaceholder
-		s.logger.Log(entry)
-	}
-	s.logger.Log(entry.closed(start))
+	<-logged
+	s.logEnd(entry, cred, watch, start)
 }
 
 // startIntercept completes the client's TLS handshake, returning entry with its time and logging a failure.
@@ -209,13 +203,26 @@ func (s *Server) startIntercept(w http.ResponseWriter, entry Entry) (*tls.Conn, 
 		s.logger.Log(entry.failed(ReasonProxyFailed, err))
 		return nil, entry, false
 	}
+
 	return tlsConn, entry, true
+}
+
+// interceptHandler returns the handler for a tunnel's decrypted requests.
+func (s *Server) interceptHandler(entry Entry, cred Credential, watch *authWatch) http.Handler {
+	// Requests pass blockMethods (in serve), checkPaths, then allowPrivate
+	inject := s.injectHandler(entry, cred, watch)
+	private := allowPrivate(inject, s.allow.exactMatch(entry.Host))
+	return s.checkPaths(private, entry)
 }
 
 // injectHandler forwards each decrypted request with cred swapped in and scrubbed back out of the response.
 func (s *Server) injectHandler(entry Entry, cred Credential, watch *authWatch) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		watch.request(r.Header, cred)
+		first := watch.request(r.Header, cred)
+		if first && cred.Registry {
+			// Logged now, as the proxy can be killed before the tunnel closes
+			s.logLogin(entry)
+		}
 
 		// Per request, as the Basic forms to scrub depend on what this request sent
 		scrub := newScrubber(r.Header, cred)
@@ -228,6 +235,22 @@ func (s *Server) injectHandler(entry Entry, cred Credential, watch *authWatch) h
 	})
 }
 
+// logLogin logs that entry's tunnel sent its registry login.
+func (s *Server) logLogin(entry Entry) {
+	entry.Event = EventLogin
+	s.logger.Log(entry)
+}
+
+// logEnd logs a missed placeholder, then the tunnel's closing entry.
+func (s *Server) logEnd(entry Entry, cred Credential, watch *authWatch, start time.Time) {
+	if watch.missedPlaceholder(cred) {
+		entry.Reason = missedReason(cred)
+		s.logger.Log(entry)
+	}
+
+	s.logger.Log(entry.closed(start))
+}
+
 // interceptFailed returns the reverse proxy's error handler for entry's tunnel.
 func (s *Server) interceptFailed(entry Entry) func(http.ResponseWriter, *http.Request, error) {
 	return func(w http.ResponseWriter, r *http.Request, err error) {
@@ -236,15 +259,14 @@ func (s *Server) interceptFailed(entry Entry) func(http.ResponseWriter, *http.Re
 			s.logClientClosed(entry, err)
 			return
 		}
+
 		s.refuseUpstream(w, entry, err)
 	}
 }
 
-// request notes whether a request carried cred's placeholder.
-func (a *authWatch) request(header http.Header, cred Credential) {
-	if hasPlaceholder(header, cred) {
-		a.sawPlaceholder.Store(true)
-	}
+// request reports whether this is the tunnel's first request with cred's placeholder.
+func (a *authWatch) request(header http.Header, cred Credential) (first bool) {
+	return hasPlaceholder(header, cred) && a.sawPlaceholder.CompareAndSwap(false, true)
 }
 
 // response notes an upstream 401 or 403.
@@ -257,6 +279,15 @@ func (a *authWatch) response(resp *http.Response) {
 // missedPlaceholder reports an auth failure on a credential tunnel that never sent the placeholder.
 func (a *authWatch) missedPlaceholder(cred Credential) bool {
 	return len(cred.Headers) > 0 && a.sawAuthFailure.Load() && !a.sawPlaceholder.Load()
+}
+
+// missedReason returns the log reason for a missed placeholder.
+func missedReason(cred Credential) Reason {
+	if cred.Registry {
+		return ReasonNoLogin
+	}
+
+	return ReasonNoPlaceholder
 }
 
 // serveTLS completes the client's TLS handshake on client as host with leaf, closing client if it fails.

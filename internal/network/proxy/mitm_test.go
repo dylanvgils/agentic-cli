@@ -773,3 +773,62 @@ func Test_awaitFirstByte(t *testing.T) {
 		require.ErrorIs(t, err, os.ErrDeadlineExceeded)
 	})
 }
+
+func TestServerConnectInject_registry(t *testing.T) {
+	upstream := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	t.Cleanup(upstream.Close)
+
+	host, port := splitHostPort(upstream.Listener.Addr().String())
+	stubDefaultPorts(t, port)
+	cred := testPlaceholderCredential(host, testPlaceholder)
+	cred.Registry = true
+
+	// start returns a client of a proxy with cred, and the proxy's access log.
+	start := func(t *testing.T) (*http.Client, *syncBuffer) {
+		t.Helper()
+		log := &syncBuffer{}
+		inject, roots := newTestInjector(t, upstream, []Credential{cred})
+		server := NewServer(NewAllowlist(hostRules(host)), NewLogger(log), false, inject)
+		proxy := startProxy(t, server)
+		return httpsClientVia(t, proxy.URL, roots), log
+	}
+
+	t.Run("logs the login while the tunnel is open", func(t *testing.T) {
+		// Arrange
+		client, log := start(t)
+		req := mustGet(t, upstream.URL)
+		req.SetBasicAuth("robot$test", testPlaceholder)
+
+		// Act
+		resp, err := client.Do(req)
+
+		// Assert
+		require.NoError(t, err)
+		defer resp.Body.Close() //nolint:errcheck
+		assertLogged(t, log, `"event":"login"`)
+	})
+
+	t.Run("logs a refused tunnel without the login as no-login", func(t *testing.T) {
+		// Arrange
+		client, log := start(t)
+		req := mustGet(t, upstream.URL)
+
+		// Act
+		resp, err := client.Do(req)
+
+		// Assert
+		require.NoError(t, err)
+		resp.Body.Close() //nolint:errcheck
+		client.CloseIdleConnections()
+		assertLogged(t, log, `"reason":"no-login"`)
+	})
+}
+
+// assertLogged waits until log contains want.
+func assertLogged(t *testing.T, log *syncBuffer, want string) {
+	t.Helper()
+	logged := func() bool { return strings.Contains(log.String(), want) }
+	assert.Eventually(t, logged, 2*time.Second, 10*time.Millisecond)
+}

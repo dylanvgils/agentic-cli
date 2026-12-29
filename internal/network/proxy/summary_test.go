@@ -18,6 +18,7 @@ func Test_Summary_Flagged(t *testing.T) {
 		"refused":       {Summary{Refused: HostCount{Count: 1}}, true},
 		"mismatched":    {Summary{Mismatched: HostCount{Count: 1}}, true},
 		"missed":        {Summary{Missed: HostCount{Count: 1}}, true},
+		"no login":      {Summary{NoLogin: HostCount{Count: 1}}, true},
 	}
 
 	for name, c := range cases {
@@ -55,6 +56,52 @@ func Test_Entry_repeatsAttempt(t *testing.T) {
 	}
 }
 
+func Test_loginTracker_missing(t *testing.T) {
+	const host = "registry.example.test"
+	refused := Entry{Host: host, Reason: ReasonNoLogin}
+	login := Entry{Host: host, Event: EventLogin}
+	closing := Entry{Host: host, Event: EventClose, Reason: ReasonNoLogin}
+
+	for _, tc := range []struct {
+		name    string
+		entries []Entry
+		want    int
+	}{
+		{
+			name:    "a registry that never got its login counts",
+			entries: []Entry{refused},
+			want:    1,
+		},
+		{
+			name:    "a login after the refusal clears it",
+			entries: []Entry{refused, login},
+		},
+		{
+			name:    "a login before the refusal clears it",
+			entries: []Entry{login, refused},
+		},
+		{
+			name:    "a closing entry isn't counted again",
+			entries: []Entry{refused, closing},
+			want:    1,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			logins := loginTracker{loggedIn: make(map[string]bool)}
+			for _, entry := range tc.entries {
+				logins.add(entry)
+			}
+
+			// Act
+			missing := logins.missing()
+
+			// Assert
+			assert.Equal(t, tc.want, missing.Count)
+		})
+	}
+}
+
 func TestReadSummary(t *testing.T) {
 	t.Run("collects unique denied hosts in first-seen order and their total", func(t *testing.T) {
 		// Arrange
@@ -81,6 +128,7 @@ func TestReadSummary(t *testing.T) {
 			`{"host":"local.example.test","decision":"deny","reason":"blocked-address"}`,
 			`{"host":"cdn.example.test","decision":"deny","reason":"sni-mismatch"}`,
 			`{"host":"api.example.test","decision":"deny","intercepted":true,"reason":"no-placeholder"}`,
+			`{"host":"registry.example.test","decision":"allow","intercepted":true,"reason":"no-login"}`,
 			`{"host":"raw.example.test","decision":"deny","intercepted":true,"path":"/other","reason":"path-blocked"}`,
 		)
 
@@ -95,14 +143,16 @@ func TestReadSummary(t *testing.T) {
 		assert.Equal(t, []string{"local.example.test"}, summary.Refused.Hosts)
 		assert.Equal(t, []string{"cdn.example.test"}, summary.Mismatched.Hosts)
 		assert.Equal(t, []string{"api.example.test"}, summary.Missed.Hosts)
+		assert.Equal(t, []string{"registry.example.test"}, summary.NoLogin.Hosts)
 		assert.Equal(t, 3, summary.Attempts, "entries that repeat an attempt aren't counted")
 	})
 
-	t.Run("closing entries count as nothing", func(t *testing.T) {
+	t.Run("closing and login entries count as nothing", func(t *testing.T) {
 		// Arrange
 		path := writeAccessLog(t,
 			`{"host":"evil.com","decision":"deny"}`,
 			`{"event":"close","host":"evil.com","decision":"deny"}`,
+			`{"event":"login","host":"registry.example.test","decision":"allow","intercepted":true}`,
 		)
 
 		// Act

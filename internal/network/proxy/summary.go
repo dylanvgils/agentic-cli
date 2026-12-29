@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"os"
+	"slices"
 )
 
 // HostCount counts one kind of access-log entry and keeps their unique hosts in first-seen order, made safe to print.
@@ -20,7 +21,14 @@ type Summary struct {
 	Refused    HostCount
 	Mismatched HostCount
 	Missed     HostCount
+	NoLogin    HostCount
 	Attempts   int
+}
+
+// loginTracker finds the registries that never got their login.
+type loginTracker struct {
+	refused  []string
+	loggedIn map[string]bool
 }
 
 // add counts an entry for host.
@@ -39,14 +47,24 @@ func (c *HostCount) add(host string) {
 
 // Flagged reports whether the log shows anything the user should hear about.
 func (s Summary) Flagged() bool {
-	return s.Denied.Count > 0 || s.Paths.Count > 0 || s.Refused.Count > 0 || s.Mismatched.Count > 0 || s.Missed.Count > 0
+	counts := []HostCount{
+		s.Denied,
+		s.Paths,
+		s.Refused,
+		s.Mismatched,
+		s.Missed,
+		s.NoLogin,
+	}
+
+	return slices.ContainsFunc(counts, func(c HostCount) bool { return c.Count > 0 })
 }
 
 // add counts entry as an attempt unless it repeats one or closes a tunnel, and under its refusal kind.
 func (s *Summary) add(entry Entry) {
-	if entry.Event == EventClose {
+	if entry.Event == EventClose || entry.Event == EventLogin {
 		return
 	}
+
 	if !entry.repeatsAttempt() {
 		s.Attempts++
 	}
@@ -67,6 +85,31 @@ func (s *Summary) add(entry Entry) {
 	}
 }
 
+// add tracks entry's login or refusal; a closing entry only repeats one.
+func (l *loginTracker) add(entry Entry) {
+	switch {
+	case entry.Event == EventClose:
+		return
+	case entry.Event == EventLogin:
+		l.loggedIn[entry.Host] = true
+	case entry.Reason == ReasonNoLogin:
+		l.refused = append(l.refused, entry.Host)
+	}
+}
+
+// missing counts the refusals of registries that never got their login.
+func (l *loginTracker) missing() HostCount {
+	var missing HostCount
+	for _, host := range l.refused {
+		// Docker always tries without the login first
+		if !l.loggedIn[host] {
+			missing.add(host)
+		}
+	}
+
+	return missing
+}
+
 // repeatsAttempt reports whether e follows its tunnel's own entry, or is a monitor mode path verdict.
 func (e Entry) repeatsAttempt() bool {
 	return (e.Intercepted && e.Reason != "") || (e.Reason == ReasonPathBlocked && !e.Enforced)
@@ -74,22 +117,29 @@ func (e Entry) repeatsAttempt() bool {
 
 // ReadSummary sums up the access log at path, skipping unparsable lines; an unreadable log sums to nothing.
 func ReadSummary(path string) Summary {
-	var s Summary
 	f, err := os.Open(path)
 	if err != nil {
-		return s
+		return Summary{}
 	}
 	defer func() { _ = f.Close() }()
+
+	var s Summary
+	logins := loginTracker{loggedIn: make(map[string]bool)}
 
 	scanner := bufio.NewScanner(f)
 	for scanner.Scan() {
 		var entry Entry
-		if err := json.Unmarshal(scanner.Bytes(), &entry); err == nil {
-			s.add(entry)
+		if err := json.Unmarshal(scanner.Bytes(), &entry); err != nil {
+			continue
 		}
+
+		s.add(entry)
+		logins.add(entry)
 	}
 
 	// A read error only means the summary covers what was scanned before it
 	_ = scanner.Err()
+
+	s.NoLogin = logins.missing()
 	return s
 }
