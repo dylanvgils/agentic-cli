@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
 )
 
@@ -35,13 +36,25 @@ type MachineWide struct {
 	Marketplaces []agenticrc.Marketplace
 }
 
-// liveProjects returns the projects, and machine's config file, that declare name/dirName.
+// cloneURL returns the URL agentic.json lists for the clone in dirName, or "".
+func (m MachineWide) cloneURL(dirName string) string {
+	for _, marketplace := range m.Marketplaces {
+		if CloneDirName(marketplace.URL) == dirName {
+			return marketplace.URL
+		}
+	}
+
+	return ""
+}
+
+// liveProjects returns the projects, and machine's config file, that use name/dirName.
 func liveProjects(dirName, name string, projects []string, machine MachineWide) []string {
 	var live []string
 	if declares(machine.Marketplaces, dirName, name) {
 		live = append(live, machine.ConfigFile)
 	}
 
+	machineURL := machine.cloneURL(dirName)
 	for _, dir := range projects {
 		if dir == machine.ConfigFile {
 			continue
@@ -52,7 +65,9 @@ func liveProjects(dirName, name string, projects []string, machine MachineWide) 
 			continue
 		}
 
-		if declares(project.Config.Marketplaces, dirName, name) {
+		marketplaces := project.Config.Marketplaces
+		usesMachineClone := machineURL != "" && listsRepo(marketplaces, name, machineURL)
+		if usesMachineClone || declares(marketplaces, dirName, name) {
 			live = append(live, dir)
 		}
 	}
@@ -64,6 +79,13 @@ func liveProjects(dirName, name string, projects []string, machine MachineWide) 
 func declares(marketplaces []agenticrc.Marketplace, dirName, name string) bool {
 	return slices.ContainsFunc(marketplaces, func(m agenticrc.Marketplace) bool {
 		return m.Name == name && CloneDirName(m.URL) == dirName
+	})
+}
+
+// listsRepo reports whether marketplaces has one called name for the same repo as url.
+func listsRepo(marketplaces []agenticrc.Marketplace, name, url string) bool {
+	return slices.ContainsFunc(marketplaces, func(m agenticrc.Marketplace) bool {
+		return m.Name == name && precedence.SameRepo(m.URL, url)
 	})
 }
 
