@@ -110,23 +110,18 @@ func (c *Client) run(rs sandbox.RunSpec, route *ProxyRoute) error {
 	return c.runner.RunInteractive(env, args...)
 }
 
-// endpoint returns the proxy as the guest reaches it.
-func (r *ProxyRoute) endpoint() sandbox.ProxyEndpoint {
-	return sandbox.ProxyEndpoint{
-		Host:     toolimage.MicrosandboxHostAlias,
-		Port:     r.Port,
-		User:     proxy.AuthUser,
-		Password: r.Token,
-	}
-}
-
 // env returns the guest's proxy and integration env.
 func (r *ProxyRoute) env(integrations []string) []string {
 	if r == nil {
 		return nil
 	}
 
-	endpoint := r.endpoint()
+	endpoint := sandbox.ProxyEndpoint{
+		Host:     toolimage.MicrosandboxHostAlias,
+		Port:     r.Port,
+		User:     proxy.AuthUser,
+		Password: r.Token,
+	}
 	proxyURL := endpoint.URL()
 	env := sandbox.ProxyEnv(proxyURL, routeNoProxy)
 	if len(r.CAPEM) > 0 {
@@ -152,22 +147,17 @@ func hiddenEnv(rs sandbox.RunSpec, route *ProxyRoute, placeholders map[string]st
 	return append(env, sandbox.EnvEntry(sandbox.DockerConfigDataEnv, encoded)), nil
 }
 
-// dockerConfig returns the guest's docker client config, empty when its entrypoint won't run.
+// dockerConfig returns the guest's docker client config; its entrypoint adds the proxy.
 func dockerConfig(rs sandbox.RunSpec, route *ProxyRoute, placeholders map[string]string) sandbox.DockerConfig {
-	if !rs.Dind.Enabled || (rs.SkipEntrypoint && !rs.HasRegistryLogins()) {
+	if !rs.Dind.Enabled {
 		return sandbox.DockerConfig{}
 	}
 
-	if route == nil {
-		return sandbox.DockerConfig{Logins: nativeLogins(rs.Credentials, placeholders)}
+	if route != nil {
+		return sandbox.DockerConfig{Logins: route.Logins}
 	}
 
-	endpoint := route.endpoint()
-	return sandbox.DockerConfig{
-		ProxyURL: endpoint.URL(),
-		NoProxy:  routeNoProxy,
-		Logins:   route.Logins,
-	}
+	return sandbox.DockerConfig{Logins: nativeLogins(rs.Credentials, placeholders)}
 }
 
 // nativeLogins returns creds' registry logins with their placeholders.

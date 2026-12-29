@@ -11,6 +11,9 @@ import (
 const (
 	// dockerdConfigDir is the tool's DOCKER_CONFIG in the VM, kept off any host mount as its proxy URL holds the token.
 	dockerdConfigDir = "/tmp/agentic-docker"
+
+	// dockerdTimeout is how many seconds a command that skips the entrypoint waits for dockerd.
+	dockerdTimeout = 60
 )
 
 // dockerdEntrypointScriptText is DockerdEntrypoint's script.
@@ -25,9 +28,10 @@ var dockerdInitScriptText string
 
 // dockerdEntrypointVars are the values dockerd-entrypoint.sh references.
 type dockerdEntrypointVars struct {
-	Entrypoint string
-	HostAlias  string
-	ConfigDir  string
+	Entrypoint     string
+	HostAlias      string
+	ConfigDir      string
+	DockerdTimeout int
 }
 
 // DockerdImage returns the name of the dockerd image derived from the tool image.
@@ -82,8 +86,9 @@ func dockerdInitScript() df.Heredoc {
 // defaultDockerdEntrypointVars returns the dockerdEntrypointVars the dockerd image bakes in.
 func defaultDockerdEntrypointVars() dockerdEntrypointVars {
 	return dockerdEntrypointVars{
-		Entrypoint: entrypointPath,
-		HostAlias:  MicrosandboxHostAlias,
-		ConfigDir:  dockerdConfigDir,
+		Entrypoint:     entrypointPath,
+		HostAlias:      MicrosandboxHostAlias,
+		ConfigDir:      dockerdConfigDir,
+		DockerdTimeout: dockerdTimeout,
 	}
 }

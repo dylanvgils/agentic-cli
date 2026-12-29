@@ -231,11 +231,7 @@ func Test_dockerConfig(t *testing.T) {
 	placeholders := map[string]string{testRegistryLogin.Name: login.Placeholder}
 	creds := []sandbox.Credential{testRegistryLogin}
 	dind := sandbox.DindSpec{Enabled: true}
-	route := &ProxyRoute{
-		Port:   "49153",
-		Token:  "test-token",
-		Logins: []sandbox.RegistryLogin{login},
-	}
+	route := &ProxyRoute{Logins: []sandbox.RegistryLogin{login}}
 
 	for _, tc := range []struct {
 		name  string
@@ -253,24 +249,10 @@ func Test_dockerConfig(t *testing.T) {
 			want: sandbox.DockerConfig{Logins: []sandbox.RegistryLogin{login}},
 		},
 		{
-			name:  "agentic-proxy adds the proxy",
-			rs:    sandbox.RunSpec{Credentials: creds, Dind: dind},
+			name:  "agentic-proxy gives its own logins",
+			rs:    sandbox.RunSpec{Dind: dind},
 			route: route,
-			want: sandbox.DockerConfig{
-				ProxyURL: "http://agentic:test-token@host.microsandbox.internal:49153",
-				NoProxy:  routeNoProxy,
-				Logins:   []sandbox.RegistryLogin{login},
-			},
-		},
-		{
-			name:  "nothing when the entrypoint is skipped without a login",
-			rs:    sandbox.RunSpec{Dind: dind, SkipEntrypoint: true},
-			route: route,
-		},
-		{
-			name: "a login is kept when the entrypoint is skipped",
-			rs:   sandbox.RunSpec{Credentials: creds, Dind: dind, SkipEntrypoint: true},
-			want: sandbox.DockerConfig{Logins: []sandbox.RegistryLogin{login}},
+			want:  sandbox.DockerConfig{Logins: []sandbox.RegistryLogin{login}},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

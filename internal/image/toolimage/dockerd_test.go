@@ -60,42 +60,74 @@ func TestGenerateDockerdDockerfile(t *testing.T) {
 
 func Test_dockerdEntrypointScript(t *testing.T) {
 	const auths = `"auths":{"registry.example.test":{"auth":"dGVzdA=="}}`
-	const config = `{` + auths + `,"proxies":{"default":{"httpsProxy":"http://agentic:test-token@host.example.test:3128"}}}`
-	const resolved = `{` + auths + `,"proxies":{"default":{"httpsProxy":"http://agentic:test-token@192.0.2.1:3128"}}}`
+	const logins = `{` + auths + `}`
+	const routeProxy = "http://agentic:test-token@host.example.test:3128"
+	const userProxy = "http://proxy.example.test:3128"
+
+	proxies := func(url string) string {
+		return `"proxies":{"default":{"httpProxy":"` + url + `","httpsProxy":"` + url + `","noProxy":"localhost"}}`
+	}
+	resolved := proxies("http://agentic:test-token@192.0.2.1:3128")
 
 	for _, tc := range []struct {
 		name       string
 		config     string
+		proxy      string
 		hostIP     string
 		skip       string
+		dockerd    string
+		args       string
 		wantOut    string
 		wantConfig string
 		wantErr    string
 	}{
 		{
 			name:    "runs the tool's entrypoint without a config",
+			args:    "echo hi",
 			wantOut: "entrypoint echo hi unset\n",
 		},
 		{
-			name:       "writes the config with the host's IP",
-			config:     config,
+			name:       "adds the proxy with the host's IP to the logins",
+			config:     logins,
+			proxy:      routeProxy,
 			hostIP:     "192.0.2.1",
+			args:       "echo hi",
 			wantOut:    "entrypoint echo hi {config}\n",
-			wantConfig: resolved,
+			wantConfig: `{` + auths + `,` + resolved + `}`,
 		},
 		{
 			name:       "keeps the logins when the host doesn't resolve",
-			config:     config,
+			config:     logins,
+			proxy:      routeProxy,
+			args:       "echo hi",
 			wantOut:    "entrypoint echo hi {config}\n",
-			wantConfig: `{` + auths + `}`,
+			wantConfig: logins,
 			wantErr:    "warning: can't resolve host.example.test, so inner containers get no proxy\n",
 		},
 		{
-			name:       "runs the command without the tool's entrypoint",
-			config:     `{` + auths + `}`,
+			name:       "passes on the user's own proxy without logins",
+			proxy:      userProxy,
+			args:       "echo hi",
+			wantOut:    "entrypoint echo hi {config}\n",
+			wantConfig: `{` + proxies(userProxy) + `}`,
+		},
+		{
+			name:       "runs the command without the tool's entrypoint once dockerd answers",
+			config:     logins,
 			skip:       "1",
+			dockerd:    "starting",
+			args:       "docker pull",
+			wantOut:    "pulled\n",
+			wantConfig: logins,
+		},
+		{
+			name:       "runs the command when dockerd never answers",
+			config:     logins,
+			skip:       "1",
+			args:       "echo hi",
 			wantOut:    "hi\n",
-			wantConfig: `{` + auths + `}`,
+			wantConfig: logins,
+			wantErr:    "warning: dockerd didn't answer within 1 seconds\n",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -109,17 +141,23 @@ func Test_dockerdEntrypointScript(t *testing.T) {
 			vars.Entrypoint = entrypoint
 			vars.HostAlias = "host.example.test"
 			vars.ConfigDir = filepath.Join(dir, "config")
+			vars.DockerdTimeout = 1
 
+			binDir := filepath.Join(dir, "bin")
+			scripttest.StubCommand(t, binDir, "docker")
 			env := []string{
-				scripttest.StubCommand(t, filepath.Join(dir, "bin"), "getent"),
+				scripttest.StubCommand(t, binDir, "getent"),
 				"FAKE_HOST_IP=" + tc.hostIP,
+				"FAKE_DOCKERD=" + tc.dockerd,
+				"HTTPS_PROXY=" + tc.proxy,
+				"NO_PROXY=localhost",
 				"AGENTIC_DOCKER_CONFIG=" + base64.StdEncoding.EncodeToString([]byte(tc.config)),
 				"AGENTIC_SKIP_ENTRYPOINT=" + tc.skip,
 			}
 
 			// Act
 			out, stderr := scripttest.Run(t, scripttest.Script{
-				Text: "set -- echo hi\n" + dockerdEntrypointScriptText,
+				Text: "set -- " + tc.args + "\n" + dockerdEntrypointScriptText,
 				Vars: vars,
 				Env:  env,
 			})
