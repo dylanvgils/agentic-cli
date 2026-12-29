@@ -27,15 +27,16 @@ With the [microsandbox runtime](microsandbox.md), msb swaps the key in itself, u
 
 A preset sets the hosts, header and env for a known service.
 
-| Preset                | Hosts and header                                                                                                         | Env                                               | Tools                      |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------- | -------------------------- |
-| `anthropic`           | `api.anthropic.com`: `X-Api-Key`                                                                                         | `ANTHROPIC_API_KEY`                               | `claude`, `opencode`, `pi` |
-| `openai`              | `api.openai.com`: `Authorization`                                                                                        | `OPENAI_API_KEY`                                  | `opencode`, `pi`           |
-| `openrouter`          | `openrouter.ai`: `Authorization`                                                                                         | `OPENROUTER_API_KEY`                              | `opencode`, `pi`           |
-| `github`              | `api.github.com`, `github.com`: `Authorization`                                                                          | `GITHUB_TOKEN`, `GH_TOKEN`                        | every tool                 |
-| `github` with `host`  | `<host>`, `api.<host>`: `Authorization`                                                                                  | `GITHUB_TOKEN`, `GH_TOKEN`, plus `GH_HOST=<host>` | every tool                 |
-| `copilot`             | `github`'s hosts plus `api.githubcopilot.com`, `api.{individual,business,enterprise}.githubcopilot.com`: `Authorization` | `GITHUB_TOKEN`, `GH_TOKEN`                        | `copilot`                  |
-| `copilot` with `host` | `github`'s tenant hosts plus `copilot-api.<host>`: `Authorization`                                                       | `GITHUB_TOKEN`, `GH_TOKEN`, plus `GH_HOST=<host>` | `copilot`                  |
+| Preset                | Hosts and header                                                                                                         | Env                                                                                                     | Tools                      |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- | -------------------------- |
+| `anthropic`           | `api.anthropic.com`: `X-Api-Key`                                                                                         | `ANTHROPIC_API_KEY`                                                                                     | `claude`, `opencode`, `pi` |
+| `openai`              | `api.openai.com`: `Authorization`                                                                                        | `OPENAI_API_KEY`                                                                                        | `opencode`, `pi`           |
+| `openrouter`          | `openrouter.ai`: `Authorization`                                                                                         | `OPENROUTER_API_KEY`                                                                                    | `opencode`, `pi`           |
+| `github`              | `api.github.com`, `github.com`: `Authorization`                                                                          | `GITHUB_TOKEN`, `GH_TOKEN`                                                                              | every tool                 |
+| `github` with `host`  | `<host>`, `api.<host>`: `Authorization`                                                                                  | `GITHUB_TOKEN`, `GH_TOKEN`, plus `GH_HOST=<host>`                                                       | every tool                 |
+| `copilot`             | `github`'s hosts plus `api.githubcopilot.com`, `api.{individual,business,enterprise}.githubcopilot.com`: `Authorization` | `GITHUB_TOKEN`, `GH_TOKEN`                                                                              | `copilot`                  |
+| `copilot` with `host` | `github`'s tenant hosts plus `copilot-api.<host>`: `Authorization`                                                       | `GITHUB_TOKEN`, `GH_TOKEN`, plus `GH_HOST=<host>`                                                       | `copilot`                  |
+| `docker-registry`     | `<host>`: `Authorization`                                                                                                | None: `docker` is [logged in](docker-in-docker.md#private-registries) as `username`, only with `--dind` | every tool                 |
 
 A preset entry goes only to the tools in its Tools column, an entry without a preset to every tool. `tools = ["opencode"]` on an entry picks the tools yourself.
 
@@ -90,6 +91,7 @@ A host `GITHUB_TOKEN` wins over `github-public`. When GitHub rejects that token,
 - **git**: git over HTTPS sends no credentials, as no credential helper is set. The `github` preset covers API calls only.
 - **Copilot**: a run with both the `copilot` and `github` presets is refused, as `copilot` already covers GitHub. Keep only `copilot`, or set `tools` on the `github` entry to your other tools.
 - **`ghe.com` tenants**: with [`host`](config.md#runproxycredentials), the `copilot` placeholder looks like a real token, so secret scanners may flag it.
-- **Use, not theft**: the agent can't read the key but can still use it on its hosts during the run. `allowed_paths` narrows that, but a path like GitHub's `/graphql` reaches everything, so a token the provider scopes is the stronger limit.
+- **Use, not theft**: the agent can't read the key but can still use it on its hosts during the run. `allowed_paths` narrows that, but a path like GitHub's `/graphql` reaches everything, so a token the provider scopes is the stronger limit. Short-lived tokens a registry hands out can outlive the run.
 - **Echoed keys**: the proxy swaps the key back in response headers and trailers, not in bodies. A host that echoes the request in its body hands the key to the tool.
+- **Registries**: `docker-registry` doesn't support Docker Hub, a token service on another host (e.g. GitLab), ports other than 443, a private CA or the microsandbox runtime.
 - **CA trust gaps**: containers started through `--dind` don't trust the CA, nor does Java under [`run -- <cmd>`](commands.md#running-a-command), so TLS to credential and path-limited hosts fails there.

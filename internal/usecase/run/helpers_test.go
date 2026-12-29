@@ -274,6 +274,20 @@ func newCredentialRequest(t *testing.T) Request {
 	return req
 }
 
+// newRegistryRequest returns a request with a registry login whose secret is missing.
+func newRegistryRequest(t *testing.T) Request {
+	t.Helper()
+	req := newCredentialRequest(t)
+	req.Project.Config.Run.Proxy.Credentials[0] = agenticrc.Credential{
+		Preset:   agenticrc.PresetDockerRegistry,
+		Host:     "registry.example.test",
+		Username: "robot$test",
+		Secret:   "/missing/secret",
+	}
+
+	return req
+}
+
 // chdirSymlinkWorkspace makes a fresh symlinkWorkspace the cwd.
 func chdirSymlinkWorkspace(t *testing.T) symlinkWorkspace {
 	t.Helper()

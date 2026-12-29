@@ -27,6 +27,9 @@ const (
 	// MarketplacePluginsEnv lists the plugins to install, each as <marketplace>/<plugin>.
 	MarketplacePluginsEnv = "AGENTIC_MARKETPLACE_PLUGINS"
 
+	// RegistryEnvPrefix starts the internal names of the Docker registry logins.
+	RegistryEnvPrefix = "AGENTIC_REGISTRY_"
+
 	// DockerHostEnv, DockerTLSVerifyEnv, DockerCertPathEnv and DockerConfigEnv point the docker CLI at the DinD sidecar.
 	DockerHostEnv      = "DOCKER_HOST"
 	DockerTLSVerifyEnv = "DOCKER_TLS_VERIFY"

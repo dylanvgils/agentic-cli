@@ -279,6 +279,12 @@ func Test_validateCredential(t *testing.T) {
 				Env:    []string{"EXAMPLE_TOKEN"},
 				Secret: "/example.test/secret",
 			},
+			{
+				Preset:   "docker-registry",
+				Host:     "registry.example.test",
+				Username: "robot$test",
+				Secret:   "/example.test/secret",
+			},
 		} {
 			// Act
 			err := validateCredential(cred)
@@ -298,6 +304,13 @@ func Test_validateCredential(t *testing.T) {
 			},
 			"cannot be combined with hosts or header":    {Preset: "example", Header: "X-Api-Key", Secret: "/s"},
 			"set either preset or both hosts and header": {Hosts: []string{"api.example.test"}, Secret: "/s"},
+			`preset "docker-registry" needs username`:    {Preset: "docker-registry", Secret: "/s"},
+			`username needs preset "docker-registry"`:    {Preset: "github", Username: "test", Secret: "/s"},
+			`username "a:b" must not contain ":", which separates it from the password`: {
+				Preset:   "docker-registry",
+				Username: "a:b",
+				Secret:   "/s",
+			},
 		}
 		for want, cred := range cases {
 			// Act
@@ -331,6 +344,11 @@ func Test_validateCredential(t *testing.T) {
 				name:  "host",
 				cred:  Credential{Preset: "github", Host: "acme.ghe.com\u001b[2K", Secret: "/s"},
 				value: "acme.ghe.com\u001b[2K",
+			},
+			{
+				name:  "username",
+				cred:  Credential{Preset: "docker-registry", Username: "test\u202e", Secret: "/s"},
+				value: "test\u202e",
 			},
 		} {
 			t.Run(tc.name, func(t *testing.T) {

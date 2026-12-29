@@ -22,7 +22,7 @@ const (
 )
 
 // otherCredentials is the prompt's line for what Credential.appliesTo gives a tool besides its presets.
-const otherCredentials = "also gets the github credential and any without a preset, unless their tools key leaves it out"
+const otherCredentials = "also gets the github and docker-registry credentials and any without a preset, unless their tools key leaves it out"
 
 // toolSection is the prompt's lines for one key, or for the scalars when label is empty.
 type toolSection struct {

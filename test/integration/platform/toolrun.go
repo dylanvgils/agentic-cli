@@ -35,10 +35,13 @@ PATH=/tmp/shim:$PATH exec /usr/local/bin/entrypoint.sh`
 
 // credentialRule is a [[run.proxy.credentials]] entry.
 type credentialRule struct {
-	Hosts  []string `toml:"hosts"`
-	Header string   `toml:"header"`
-	Env    []string `toml:"env"`
-	Secret string   `toml:"secret"`
+	Preset   string   `toml:"preset,omitempty"`
+	Host     string   `toml:"host,omitempty"`
+	Username string   `toml:"username,omitempty"`
+	Hosts    []string `toml:"hosts,omitempty"`
+	Header   string   `toml:"header,omitempty"`
+	Env      []string `toml:"env,omitempty"`
+	Secret   string   `toml:"secret"`
 }
 
 // pathRule is a [[run.proxy.allowed_paths]] entry.
@@ -100,6 +103,19 @@ func (r *ToolRun) WithCredential(host, secretPath string) *ToolRun {
 		Env:    []string{"EXAMPLE_API_KEY"},
 		Secret: secretPath,
 	})
+	return r
+}
+
+// WithRegistryLogin logs docker in to host with the password at secretPath.
+func (r *ToolRun) WithRegistryLogin(host, username, secretPath string) *ToolRun {
+	proxy := r.proxyRules()
+	proxy.Credentials = append(proxy.Credentials, credentialRule{
+		Preset:   agenticrc.PresetDockerRegistry,
+		Host:     host,
+		Username: username,
+		Secret:   secretPath,
+	})
+
 	return r
 }
 

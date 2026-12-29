@@ -1,6 +1,7 @@
 package docker
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -89,6 +90,39 @@ func TestClient_StartSidecars(t *testing.T) {
 		createArgs := findCall(got, "network", "create")
 		assert.Equal(t, network, createArgs[len(createArgs)-1])
 		assert.Nil(t, findCall(got, "network", "rm"))
+	})
+
+	t.Run("writes the registry logins with the proxy's placeholder", func(t *testing.T) {
+		// Arrange
+		stubProxyDocker(t, client, "true")
+		stubDockerRunWithStdinCapture(t, client, nil)
+		stubTiming(t, client, func(tm *timing) { tm.dindReadyTimeout, tm.dindPollInterval = 0, 0 })
+		toolHome := t.TempDir()
+		spec := newProxyRun(t, sandbox.RunSpec{
+			Image:       "agentic-claude",
+			ToolHome:    toolHome,
+			Credentials: []sandbox.Credential{testRegistryLogin},
+			Egress: sandbox.EgressPolicy{
+				Mode: sandbox.EgressEnforce,
+				CA:   testProxyCA,
+			},
+			Dind: sandbox.DindSpec{Enabled: true},
+		}).RunSpec
+
+		// Act
+		sidecars, err := client.StartSidecars(spec, filepath.Join(t.TempDir(), "proxy_abc.jsonl"))
+
+		// Assert
+		require.NoError(t, err)
+		content, err := os.ReadFile(filepath.Join(dindRunDir(toolHome, testRunID), dindConfigSubdir, "config.json"))
+		require.NoError(t, err)
+
+		var config struct {
+			Auths map[string]struct{ Auth []byte }
+		}
+		require.NoError(t, json.Unmarshal(content, &config))
+		assert.Regexp(t, `^robot\$test:agentic-`, string(config.Auths["registry.example.test"].Auth))
+		assert.NotContains(t, strings.Join(sidecars.args, " "), "AGENTIC_REGISTRY_", "the tool env has no login")
 	})
 
 	t.Run("tears the run down when the proxy fails to start", func(t *testing.T) {

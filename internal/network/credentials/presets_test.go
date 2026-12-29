@@ -21,7 +21,11 @@ func Test_presets_matchConfig(t *testing.T) {
 
 func Test_presets(t *testing.T) {
 	secret := writeSecret(t, "test-secret")
-	for name := range presets {
+	for name, p := range presets {
+		if p.registry {
+			continue // Test_presets_dockerRegistry covers it
+		}
+
 		t.Run(name, func(t *testing.T) {
 			// Arrange
 			entries := []agenticrc.Credential{
@@ -112,6 +116,99 @@ func Test_presets_github(t *testing.T) {
 				assert.Equal(t, []string{"GH_HOST=acme.ghe.com"}, resolved[0].HostEnv)
 				assert.Equal(t, sandbox.PlaceholderGitHubPAT, resolved[0].Format)
 			}
+		})
+	}
+}
+
+func Test_presets_dockerRegistry(t *testing.T) {
+	secret := writeSecret(t, "test-secret")
+	login := func(host string) agenticrc.Credential {
+		return agenticrc.Credential{
+			Preset:   "docker-registry",
+			Host:     host,
+			Username: "robot$test",
+			Secret:   secret,
+		}
+	}
+
+	t.Run("resolves several registries", func(t *testing.T) {
+		// Arrange
+		entries := []agenticrc.Credential{login("registry.example.test"), login("other.example.test")}
+
+		// Act
+		resolved, err := Resolve(entries, nil)
+
+		// Assert
+		require.NoError(t, err)
+		require.Len(t, resolved, 2)
+		assert.Equal(t, Resolved{
+			Hosts:    []string{"registry.example.test"},
+			Headers:  []string{"Authorization"},
+			Username: "robot$test",
+			Secret: Secret{
+				Value:  "test-secret",
+				Source: secret,
+				Path:   secret,
+			},
+		}, resolved[0])
+		assert.Equal(t, []string{"other.example.test"}, resolved[1].Hosts)
+	})
+
+	for _, tc := range []struct {
+		name    string
+		host    string
+		env     []string
+		wantErr string
+	}{
+		{
+			name:    "without host",
+			wantErr: `credential 1 (preset docker-registry): preset "docker-registry" needs host`,
+		},
+		{
+			name: "with env",
+			host: "registry.example.test",
+			env:  []string{"EXAMPLE_TOKEN"},
+			wantErr: `credential 1 (preset docker-registry, registry.example.test): ` +
+				`preset "docker-registry" doesn't take env, as docker reads the login from its config`,
+		},
+		{
+			name: "Docker Hub",
+			host: "docker.io",
+			wantErr: `credential 1 (preset docker-registry, docker.io): ` +
+				`host "docker.io" is Docker Hub, which preset "docker-registry" doesn't support`,
+		},
+	} {
+		t.Run("refuses an entry "+tc.name, func(t *testing.T) {
+			// Arrange
+			entry := login(tc.host)
+			entry.Env = tc.env
+
+			// Act
+			err := Check([]agenticrc.Credential{entry})
+
+			// Assert
+			assert.EqualError(t, err, tc.wantErr)
+		})
+	}
+}
+
+func Test_isRegistryHost(t *testing.T) {
+	for host, want := range map[string]bool{
+		"registry.example.test":         true,
+		"registry":                      false,
+		"Registry.example.test":         false,
+		"registry.example.test:5000":    false,
+		"registry.example.test/project": false,
+		"https://registry.example.test": false,
+		"*.example.test":                false,
+		"192.0.2.1":                     false,
+	} {
+		t.Run(host, func(t *testing.T) {
+			// Act
+			ok := isRegistryHost(host)
+
+			// Assert
+			assert.Equal(t, want, ok)
 		})
 	}
 }

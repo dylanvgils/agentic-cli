@@ -26,6 +26,52 @@ func TestDindTrustsProxyCA(t *testing.T) {
 	assert.Contains(t, proxyHosts(t, tool), registryHost)
 }
 
+// TestDindRegistryLogin checks docker is logged in without the password.
+func TestDindRegistryLogin(t *testing.T) {
+	registry := startRegistry(t)
+	secretPath := passwordFile(t)
+	newRun := func(t *testing.T) *platform.ToolRun {
+		return dindRun(t, registry).WithRegistryLogin(registryHost, registryUser, secretPath)
+	}
+
+	t.Run("pulls and builds without docker login", func(t *testing.T) {
+		// Act
+		out := newRun(t).Run(pullScript() + buildScript() + loginScript())
+
+		// Assert
+		assert.Contains(t, out, "pull=ok")
+		assert.Contains(t, out, "build=ok")
+		assert.Regexp(t, `login=robot\$agentic:agentic-[0-9a-f]{24}\n`, out)
+		assert.Contains(t, out, "leak=no")
+		assert.NotContains(t, out, "without their login")
+	})
+
+	t.Run("warns when docker doesn't use the login", func(t *testing.T) {
+		// Act
+		out := newRun(t).Run("export DOCKER_CONFIG=/tmp/empty\n" + pullScript())
+
+		// Assert
+		assert.Contains(t, out, "pull=failed")
+		assert.Contains(t, out, "without their login")
+	})
+
+	t.Run("containers don't hold the password", func(t *testing.T) {
+		// Arrange
+		tool := newRun(t)
+		var inspected string
+
+		// Act
+		tool.During(func() {
+			args := append([]string{"inspect"}, tool.Containers()...)
+			inspected = platform.Docker(t, args...)
+		})
+
+		// Assert
+		assert.Contains(t, inspected, "agentic-docker-")
+		assert.NotContains(t, inspected, registryPassword)
+	})
+}
+
 // proxyHosts returns the hosts in tool's proxy access log.
 func proxyHosts(t *testing.T, tool *platform.ToolRun) []string {
 	t.Helper()

@@ -76,6 +76,14 @@ func Test_requiredFeatures(t *testing.T) {
 			want: sandbox.Features{CredentialInjection: true},
 		},
 		{
+			name:  "a registry login asks for login support with dind",
+			flags: Flags{Dind: precedence.DindInput{DindFlag: true}},
+			rc: agenticrc.Config{Run: agenticrc.Run{Proxy: agenticrc.Proxy{Credentials: []agenticrc.Credential{
+				{Preset: "docker-registry", Host: "registry.example.test"},
+			}}}},
+			want: sandbox.Features{Dind: true, CredentialInjection: true, RegistryLogins: true},
+		},
+		{
 			name: "path rules without the proxy or credentials need nothing",
 			rc:   agenticrc.Config{Run: agenticrc.Run{Proxy: agenticrc.Proxy{AllowedPaths: paths}}},
 			want: sandbox.Features{},

@@ -23,6 +23,24 @@ Inner containers' published ports are reachable from the tool at `agentic-docker
 
 With `--proxy`, pulls, builds and containers go through the allowlist. Docker Hub is allowed automatically; allow other registries yourself, e.g. `allowed_hosts = ["ghcr.io"]`.
 
+### Private registries
+
+The `docker-registry` [preset](credential-injection.md#presets) logs `docker` in without giving the agent the secret, and allows the registry's host:
+
+```toml
+[[run.proxy.credentials]]
+preset = "docker-registry"
+host = "harbor.example.com"
+username = "robot$agentic"
+secret = "store:harbor"
+```
+
+- Add an entry per registry.
+- Use a pull-only account: the agent can do whatever it can.
+- If a pull is blocked on another host, such as the registry's storage, add it to `allowed_hosts`.
+
+See the [Harbor recipe](recipes.md#private-harbor-registry) and the [unsupported registries](credential-injection.md#limitations).
+
 ## How it stays isolated
 
 - **Tool container**: keeps all its [restrictions](security-model.md#layers), and only gains a client cert and the [reserved](volumes-and-ports.md#environment-variables) `DOCKER_*` env vars.
@@ -38,8 +56,9 @@ With `--proxy`, pulls, builds and containers go through the allowlist. Docker Hu
 ## Limitations
 
 - Inner containers get namespace-scoped `CAP_SYS_ADMIN`/`CAP_NET_ADMIN`, which exposes kernel interfaces (nf_tables, mounts, nested user namespaces) a plain container can't reach. Keep the host kernel patched.
-- The agent can push to an allowed registry.
+- The agent can push to an allowed registry, unless its [account](#private-registries) is pull-only.
 - The sidecar's limits default to the tool's, so a run can use up to twice them. Images and volumes use the Docker host's disk with no size limit.
 - An inner container can read the sidecar's own files, including its TLS key.
 - Inner networks use `/24` subnets from `10.200.0.0/16` (or `10.201`/`10.202` when the run network overlaps), so inner containers can't reach hosts in that range.
+- The [`docker-registry`](#private-registries) preset fails if the registry's token service answers an OAuth `POST` with 403.
 - [Proxy-injected credentials](credential-injection.md#limitations) don't work in inner containers.

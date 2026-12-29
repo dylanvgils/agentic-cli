@@ -1,7 +1,6 @@
 package docker
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -267,7 +266,11 @@ func (h dindHandle) exited() bool {
 }
 
 // startDind writes the run files, starts the sidecar and waits for dockerd.
-func (c *Client) startDind(rs toolRun, interrupt <-chan os.Signal) (dindHandle, error) {
+func (c *Client) startDind(
+	rs toolRun,
+	logins []sandbox.RegistryLogin,
+	interrupt <-chan os.Signal,
+) (dindHandle, error) {
 	logging.Info("starting docker sidecar...")
 	h, err := c.newDindHandle(rs)
 	if err != nil {
@@ -278,22 +281,8 @@ func (c *Client) startDind(rs toolRun, interrupt <-chan os.Signal) (dindHandle, 
 		return dindHandle{}, err
 	}
 
-	if err := hostfs.Private.MkdirAll(h.runDir); err != nil {
-		return dindHandle{}, fmt.Errorf("create dind run dir: %w", err)
-	}
-	if err := dind.WriteCerts(h.runDir, []string{dindHostAlias, "localhost", "127.0.0.1", "::1"}); err != nil {
-		return dindHandle{}, err
-	}
-	configDir := filepath.Join(h.runDir, dindConfigSubdir)
-	if err := writeDindClientConfig(configDir, rs.ProxyEnabled()); err != nil {
-		return dindHandle{}, err
-	}
-	seccompProfile := filepath.Join(h.runDir, dind.SeccompFileName)
-	if err := dind.WriteSeccompProfile(seccompProfile); err != nil {
-		return dindHandle{}, err
-	}
-	etcDir := filepath.Join(h.runDir, dindEtcSubdir)
-	if err := dind.WriteIdentityFiles(etcDir, h.identity); err != nil {
+	clientConfig := dindClientConfig(rs.RunSpec, logins)
+	if err := h.writeRunFiles(clientConfig); err != nil {
 		return dindHandle{}, err
 	}
 
@@ -307,6 +296,30 @@ func (c *Client) startDind(rs toolRun, interrupt <-chan os.Signal) (dindHandle, 
 	}
 
 	return h, nil
+}
+
+// writeRunFiles writes the certs and config files the run mounts.
+func (h dindHandle) writeRunFiles(clientConfig sandbox.DockerConfig) error {
+	if err := hostfs.Private.MkdirAll(h.runDir); err != nil {
+		return fmt.Errorf("create dind run dir: %w", err)
+	}
+
+	if err := dind.WriteCerts(h.runDir, []string{dindHostAlias, "localhost", "127.0.0.1", "::1"}); err != nil {
+		return err
+	}
+
+	configDir := filepath.Join(h.runDir, dindConfigSubdir)
+	if err := writeDindClientConfig(configDir, clientConfig); err != nil {
+		return err
+	}
+
+	seccompProfile := filepath.Join(h.runDir, dind.SeccompFileName)
+	if err := dind.WriteSeccompProfile(seccompProfile); err != nil {
+		return err
+	}
+
+	etcDir := filepath.Join(h.runDir, dindEtcSubdir)
+	return dind.WriteIdentityFiles(etcDir, h.identity)
 }
 
 // dindAddressPool returns an address pool for inner networks that overlaps none of network's subnets.
@@ -355,29 +368,32 @@ func proxyCAMount(rs sandbox.RunSpec) (sandbox.Mount, bool) {
 	return rs.Mounts[i], true
 }
 
-// writeDindClientConfig creates the tool's DOCKER_CONFIG dir; in proxy mode it sets "proxies" so inner containers and builds use the proxy.
-func writeDindClientConfig(dir string, proxyEnabled bool) error {
+// dindClientConfig returns the tool's docker client config.
+func dindClientConfig(rs sandbox.RunSpec, logins []sandbox.RegistryLogin) sandbox.DockerConfig {
+	config := sandbox.DockerConfig{Logins: logins}
+	if rs.ProxyEnabled() {
+		config.ProxyURL = proxyURL
+		config.NoProxy = loopbackNoProxy
+	}
+
+	return config
+}
+
+// writeDindClientConfig writes config to the tool's DOCKER_CONFIG dir.
+func writeDindClientConfig(dir string, config sandbox.DockerConfig) error {
 	if err := hostfs.Private.MkdirAll(dir); err != nil {
 		return fmt.Errorf("create docker config dir: %w", err)
 	}
-	if !proxyEnabled {
+
+	if config.Empty() {
 		return nil
 	}
 
-	cfg := map[string]any{
-		"proxies": map[string]any{
-			"default": map[string]string{
-				"httpProxy":  proxyURL,
-				"httpsProxy": proxyURL,
-				"noProxy":    loopbackNoProxy,
-			},
-		},
+	content, err := config.JSON()
+	if err != nil {
+		return err
 	}
 
-	content, err := json.MarshalIndent(cfg, "", "  ")
-	if err != nil {
-		return fmt.Errorf("encode docker config: %w", err)
-	}
 	if err := hostfs.Private.WriteFile(filepath.Join(dir, "config.json"), content); err != nil {
 		return fmt.Errorf("write docker config: %w", err)
 	}

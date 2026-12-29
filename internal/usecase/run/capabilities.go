@@ -7,6 +7,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
+	"github.com/dylanvgils/agentic-cli/internal/network/credentials"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
@@ -71,6 +72,14 @@ var featureRules = []featureRule{
 		spec:    "credential injection",
 	},
 	{
+		has:    func(f sandbox.Features) bool { return f.RegistryLogins },
+		policy: policyRefuse,
+		refused: func(req Request) string {
+			return fmt.Sprintf("the docker-registry preset with a Docker daemon (%s)", credentialsSource(req))
+		},
+		spec: "registry logins",
+	},
+	{
 		has:    func(f sandbox.Features) bool { return f.PathRules },
 		policy: policyWarn,
 		warn: func(req Request) string {
@@ -123,6 +132,7 @@ func requiredFeatures(flags Flags, rc *agenticrc.Config) sandbox.Features {
 		Dind:                dind,
 		DindLimits:          dind && dindLimitsSet(flags, rc),
 		CredentialInjection: hasCredentials,
+		RegistryLogins:      dind && len(credentials.RegistryHosts(proxy.Credentials)) > 0,
 		PathRules:           len(proxy.AllowedPaths) > 0 && viaProxy,
 		ProxyIntegrations:   len(integrations) > 0 && viaProxy,
 		PidsLimit:           flags.Limits.PidsLimit != "" || rc.Run.PidsLimit != "",
@@ -136,6 +146,7 @@ func specFeatures(rs sandbox.RunSpec) sandbox.Features {
 		Proxy:               rs.ProxyEnabled(),
 		ProxyMonitor:        rs.Egress.Mode == sandbox.EgressMonitor,
 		CredentialInjection: len(rs.Credentials) > 0,
+		RegistryLogins:      rs.HasRegistryLogins(),
 		PathRules:           rs.ProxyEnabled() && rs.Egress.HasPathRules(),
 		PortsWithProxy:      rs.ProxyEnabled() && len(rs.Ports) > 0,
 	}

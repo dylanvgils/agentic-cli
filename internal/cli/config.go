@@ -227,10 +227,14 @@ func instructionsSection(layers []agenticrc.Layer, rc *agenticrc.Config) section
 
 // proxySection returns the [run.proxy] keys on a runtime offering caps.
 func proxySection(layers []agenticrc.Layer, rc *agenticrc.Config, caps sandbox.Capabilities) section {
+	dind := precedence.DindEnabled(precedence.DindInput{}, rc)
+	active := rc.WithActiveCredentials(dind)
+
 	// An error leaves the proxy off; the run reports it
-	proxyMode, _ := precedence.ProxyMode(precedence.ProxyInput{}, rc, caps.CredentialsViaProxy)
+	proxyMode, _ := precedence.ProxyMode(precedence.ProxyInput{}, active, caps.CredentialsViaProxy)
 	modeName := precedence.ProxyModeName(rc)
 	backend := precedence.EffectiveProxyBackend(caps)
+
 	return section{header: "run.proxy", fields: []field{
 		boolField(layers, "enabled", rcProxyEnabled, proxyMode.Enabled()),
 		scalarField(layers, "mode", rcProxyMode, modeName),

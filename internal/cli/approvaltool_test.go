@@ -31,7 +31,7 @@ func Test_describeTool(t *testing.T) {
 				"    sha256 " + testChecksum,
 				"    version example --version",
 				"  credentials:",
-				"    also gets the github credential and any without a preset, unless their tools key leaves it out",
+				"    also gets the github and docker-registry credentials and any without a preset, unless their tools key leaves it out",
 			},
 		},
 		{
@@ -63,7 +63,7 @@ func Test_describeTool(t *testing.T) {
 				"    api.example.test",
 				"  credentials:",
 				"    openrouter",
-				"    also gets the github credential and any without a preset, unless their tools key leaves it out",
+				"    also gets the github and docker-registry credentials and any without a preset, unless their tools key leaves it out",
 				"  host files:",
 				"    data -> $CONTAINER_HOME/.example",
 				"    instructions:",
@@ -131,7 +131,7 @@ func Test_diffTools(t *testing.T) {
 				{lineAdded, "      sha256 " + testChecksum},
 				{lineAdded, "      version example --version"},
 				{lineAdded, "    credentials:"},
-				{lineAdded, "      also gets the github credential and any without a preset, unless their tools key leaves it out"},
+				{lineAdded, "      also gets the github and docker-registry credentials and any without a preset, unless their tools key leaves it out"},
 			},
 		},
 		{

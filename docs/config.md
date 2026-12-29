@@ -160,15 +160,16 @@ See [Path rules](egress-proxy.md#path-rules) for the pattern syntax and what's r
 
 ### `[[run.proxy.credentials]]`
 
-| Key      | Type   | Description                                                                                                                                                                                         |
-| -------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `preset` | string | One of the [presets](credential-injection.md#presets). Can't be combined with `hosts` or `header`.                                                                                                  |
-| `hosts`  | list   | Exact hostnames or IPs, no wildcards. Required without `preset`. A host may appear in only one entry per tool.                                                                                      |
-| `header` | string | Header the tool sends the placeholder in, e.g. `"Authorization"`. Required without `preset`. Hop-by-hop, `Host` and `Content-Length` are refused.                                                   |
-| `host`   | string | `ghe.com` tenant, e.g. `"acme.ghe.com"`, only with `preset = "github"` or `"copilot"`, and once per tool.                                                                                           |
-| `env`    | list   | Tool env vars set to the placeholder. Required without `preset`; replaces a preset's own list. A name may appear in only one entry per tool.                                                        |
-| `secret` | string | Required. Host file with the secret: an absolute path, or one starting with `~`/`$HOME`. One line, at most 64 KiB. Or `store:<name>` for a [stored secret](credential-injection.md#stored-secrets). |
-| `tools`  | list   | Tools the entry goes to, replacing the [default](credential-injection.md#presets).                                                                                                                  |
+| Key        | Type   | Description                                                                                                                                                                                         |
+| ---------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `preset`   | string | One of the [presets](credential-injection.md#presets). Can't be combined with `hosts` or `header`.                                                                                                  |
+| `hosts`    | list   | Exact hostnames or IPs, no wildcards. Required without `preset`. A host may appear in only one entry per tool.                                                                                      |
+| `header`   | string | Header the tool sends the placeholder in, e.g. `"Authorization"`. Required without `preset`. Hop-by-hop, `Host` and `Content-Length` are refused.                                                   |
+| `host`     | string | Exact hostname: the registry for `docker-registry` (required), or a `ghe.com` tenant for `github` or `copilot`, once per tool.                                                                      |
+| `username` | string | Registry user name, e.g. `"robot$agentic"`. Required with `docker-registry`, refused otherwise.                                                                                                     |
+| `env`      | list   | Tool env vars set to the placeholder. Required without `preset`; replaces a preset's own list, refused with `docker-registry`. A name may appear in only one entry per tool.                        |
+| `secret`   | string | Required. Host file with the secret: an absolute path, or one starting with `~`/`$HOME`. One line, at most 64 KiB. Or `store:<name>` for a [stored secret](credential-injection.md#stored-secrets). |
+| `tools`    | list   | Tools the entry goes to, replacing the [default](credential-injection.md#presets).                                                                                                                  |
 
 See [Credential injection](credential-injection.md) for usage.
 

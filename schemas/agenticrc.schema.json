@@ -202,7 +202,7 @@
                 "properties": {
                   "preset": {
                     "type": "string",
-                    "enum": ["anthropic", "openai", "openrouter", "github", "copilot"],
+                    "enum": ["anthropic", "openai", "openrouter", "github", "copilot", "docker-registry"],
                     "description": "Well-known service preset. Can't be combined with hosts or header."
                   },
                   "hosts": {
@@ -217,8 +217,13 @@
                   },
                   "host": {
                     "type": "string",
-                    "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?\\.ghe\\.com$",
-                    "description": "ghe.com tenant, e.g. \"acme.ghe.com\". Only with preset github or copilot; sets GH_HOST."
+                    "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$",
+                    "description": "Exact hostname: the registry for docker-registry (required), or a ghe.com tenant for github or copilot, e.g. \"acme.ghe.com\", which sets GH_HOST."
+                  },
+                  "username": {
+                    "type": "string",
+                    "pattern": "^[^:]+$",
+                    "description": "Registry user name, e.g. \"robot$agentic\". Required with preset docker-registry, refused otherwise."
                   },
                   "env": {
                     "type": "array",
@@ -236,7 +241,7 @@
                       "type": "string",
                       "anyOf": [{ "enum": ["claude", "copilot", "opencode", "pi"] }, { "type": "string" }]
                     },
-                    "description": "Tools the entry goes to, replacing the default: the tools using its preset, or every tool for github and entries without a preset."
+                    "description": "Tools the entry goes to, replacing the default: the tools using its preset, or every tool for github, docker-registry and entries without a preset."
                   }
                 },
                 "oneOf": [
@@ -248,7 +253,19 @@
                     "required": ["hosts", "header", "env"],
                     "not": { "anyOf": [{ "required": ["preset"] }, { "required": ["host"] }] }
                   }
-                ]
+                ],
+                "if": {
+                  "required": ["preset"],
+                  "properties": { "preset": { "const": "docker-registry" } }
+                },
+                "then": {
+                  "required": ["host", "username"],
+                  "not": { "required": ["env"] }
+                },
+                "else": {
+                  "not": { "required": ["username"] },
+                  "properties": { "host": { "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?\\.ghe\\.com$" } }
+                }
               }
             }
           }

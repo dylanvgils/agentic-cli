@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
@@ -73,21 +74,40 @@ func credentialSetup(c runConfig, mounts mountSet, env []string) error {
 	return checkCredentialEnv(c, env)
 }
 
-// sandboxCredentials maps each resolved entry to a sandbox.Credential named after its first env var.
+// sandboxCredentials returns resolved as named sandbox credentials.
 func sandboxCredentials(resolved []credentials.Resolved) []sandbox.Credential {
 	creds := make([]sandbox.Credential, 0, len(resolved))
-	for _, r := range resolved {
-		creds = append(creds, sandbox.Credential{
-			Name:    r.Env[0],
-			Aliases: r.Env[1:],
-			Hosts:   r.Hosts,
-			Headers: r.Headers,
-			Secret:  r.Value,
-			HostEnv: r.HostEnv,
-			Format:  r.Format,
-		})
+	for i, r := range resolved {
+		cred := sandboxCredential(r, i+1)
+		creds = append(creds, cred)
 	}
+
 	return creds
+}
+
+// sandboxCredential returns r, the run's number-th credential, for the sandbox.
+func sandboxCredential(r credentials.Resolved, number int) sandbox.Credential {
+	name, aliases := credentialNames(r, number)
+
+	return sandbox.Credential{
+		Name:     name,
+		Aliases:  aliases,
+		Hosts:    r.Hosts,
+		Headers:  r.Headers,
+		Secret:   r.Value,
+		HostEnv:  r.HostEnv,
+		Format:   r.Format,
+		Username: r.Username,
+	}
+}
+
+// credentialNames returns r's env vars, or an internal name if it has none.
+func credentialNames(r credentials.Resolved, number int) (name string, aliases []string) {
+	if len(r.Env) == 0 {
+		return sandbox.RegistryEnvPrefix + strconv.Itoa(number), nil
+	}
+
+	return r.Env[0], r.Env[1:]
 }
 
 // checkCredentialEnv refuses env entries agentic or c's credentials set, since a forwarded host value would leak the real

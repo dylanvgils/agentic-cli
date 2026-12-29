@@ -370,6 +370,55 @@ func TestService_Resolve(t *testing.T) {
 		assert.Equal(t, sandbox.EgressOff, plan.config.Egress.Mode)
 	})
 
+	t.Run("a registry login is inactive without dind", func(t *testing.T) {
+		// Arrange
+		req := newRegistryRequest(t)
+		p := &fakePrompter{}
+
+		// Act
+		plan, err := newTestService(&dockertest.Fake{InspectImageFn: built}, nil).Resolve(req, p)
+
+		// Assert
+		require.NoError(t, err, "the missing secret isn't read")
+		assert.Empty(t, plan.config.Egress.Credentials)
+		assert.Equal(t, sandbox.EgressOff, plan.config.Egress.Mode)
+		assert.Equal(t, [][]string{{agenticrc.CredentialsSetting}}, p.SettingsAsked, "it still needs approval")
+	})
+
+	for _, backend := range []string{agenticrc.BackendNative, agenticrc.BackendAgentic} {
+		t.Run("microsandbox refuses a registry login with dind on backend "+backend, func(t *testing.T) {
+			// Arrange
+			req := newRegistryRequest(t)
+			req.Flags.Runtime = sandbox.RuntimeMicrosandbox
+			req.Flags.Dind = precedence.DindInput{DindFlag: true}
+			req.Flags.Proxy.Backend = backend
+			info := &docker.ImageInfo{Image: "agentic-claude", Base: "docker@29", ProxyTrust: true}
+			d := &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(info, nil)}
+			p := &fakePrompter{}
+
+			// Act
+			_, err := newTestService(d, &microsandboxtest.Fake{}).Resolve(req, p)
+
+			// Assert
+			require.ErrorContains(t, err, "does not support the docker-registry preset with a Docker daemon")
+			assert.Empty(t, p.SettingsAsked, "refused before any prompt")
+		})
+	}
+
+	t.Run("a registry login's secret is read with dind", func(t *testing.T) {
+		// Arrange
+		req := newRegistryRequest(t)
+		req.Flags.Dind = precedence.DindInput{DindFlag: true}
+		info := &docker.ImageInfo{Image: "agentic-claude", Base: "docker@29", ProxyTrust: true}
+		d := &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(info, nil)}
+
+		// Act
+		_, err := newTestService(d, nil).Resolve(req, &fakePrompter{})
+
+		// Assert
+		assert.ErrorContains(t, err, "/missing/secret")
+	})
+
 	t.Run("a project tool runs as approved, not as last built", func(t *testing.T) {
 		// Arrange
 		iostreamstest.StubErr(t)

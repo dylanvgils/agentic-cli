@@ -220,6 +220,9 @@ func describeCredential(cred agenticrc.Credential) []string {
 	if cred.Host != "" {
 		lines = append(lines, nested+"host "+showText(cred.Host))
 	}
+	if cred.Username != "" {
+		lines = append(lines, nested+"username "+showText(cred.Username))
+	}
 	lines = append(lines, nested+"secret "+showText(cred.Secret))
 	if len(cred.Env) > 0 {
 		lines = append(lines, nested+"env "+showAll(cred.Env))

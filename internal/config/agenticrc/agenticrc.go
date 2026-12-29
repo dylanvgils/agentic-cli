@@ -7,6 +7,13 @@ import (
 	"strings"
 )
 
+// everyToolPresets are the presets every tool gets; "" is an entry without one.
+var everyToolPresets = []string{
+	"",
+	PresetGitHub,
+	PresetDockerRegistry,
+}
+
 // ToolList names tools; an empty list means every tool.
 type ToolList []string
 
@@ -59,8 +66,10 @@ type Credential struct {
 	Preset string   `toml:"preset,omitempty"`
 	Hosts  []string `toml:"hosts,omitempty"`
 	Header string   `toml:"header,omitempty"`
-	// Host is a preset's tenant, e.g. acme.ghe.com for github
+	// Host is a preset's tenant or registry, e.g. acme.ghe.com for github
 	Host string `toml:"host,omitempty"`
+	// Username is a docker-registry login's; omitempty keeps old approval hashes
+	Username string `toml:"username,omitempty" json:",omitempty"`
 	// Env lists tool env vars set to a placeholder so tools that require a key still start
 	Env []string `toml:"env,omitempty"`
 	// Secret is where the value is read from, e.g. a file path
@@ -162,8 +171,12 @@ func (cred Credential) appliesTo(tool string, presets []string) bool {
 	if len(cred.Tools) > 0 {
 		return cred.Tools.Allows(tool)
 	}
-	everyTool := cred.Preset == "" || cred.Preset == PresetGitHub
-	return everyTool || slices.Contains(presets, cred.Preset)
+
+	if slices.Contains(everyToolPresets, cred.Preset) {
+		return true
+	}
+
+	return slices.Contains(presets, cred.Preset)
 }
 
 // MarketplacesFor returns the marketplace entries applicable to tool.
@@ -196,6 +209,21 @@ func (c *Config) WithCredentialsFor(tool string, presets []string) *Config {
 		}
 	}
 	return &scoped
+}
+
+// WithActiveCredentials returns a copy of c with registry logins only with dind.
+func (c *Config) WithActiveCredentials(dind bool) *Config {
+	active := *c
+	if dind {
+		return &active
+	}
+
+	credentials := slices.Clone(c.Run.Proxy.Credentials)
+	active.Run.Proxy.Credentials = slices.DeleteFunc(credentials, func(cred Credential) bool {
+		return cred.Preset == PresetDockerRegistry
+	})
+
+	return &active
 }
 
 // CheckTool refuses a tool p disallows, naming the innermost file that does.

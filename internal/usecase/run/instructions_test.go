@@ -68,6 +68,15 @@ func Test_Service_buildInstructions(t *testing.T) {
 		},
 	}
 
+	registryRC := agenticrc.Proxy{Credentials: []agenticrc.Credential{
+		{
+			Preset:   agenticrc.PresetDockerRegistry,
+			Host:     "registry.example.test",
+			Username: "robot$test",
+			Secret:   "store:registry",
+		},
+	}}
+
 	cases := []struct {
 		golden string
 		docker *dockertest.Fake
@@ -111,6 +120,13 @@ func Test_Service_buildInstructions(t *testing.T) {
 				Proxy: proxyRC,
 				Dind:  agenticrc.Dind{Limits: agenticrc.Limits{Memory: "6g"}},
 			},
+		},
+		{
+			golden: "container-registry-dind",
+			docker: built,
+			tool:   "claude",
+			flags:  Flags{Dind: precedence.DindInput{DindFlag: true}},
+			rc:     agenticrc.Run{Proxy: registryRC},
 		},
 		{
 			golden: "container-ports-dind",
@@ -371,6 +387,21 @@ func TestPreviewInstructions(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, "agentic-testtool", inspected)
 		assert.Contains(t, content, "## Filesystem")
+	})
+
+	t.Run("leaves out another tool's registry login", func(t *testing.T) {
+		// Arrange
+		req := newRegistryRequest(t)
+		req.Flags.Dind = precedence.DindInput{DindFlag: true}
+		req.Project.Config.Run.Proxy.Credentials[0].Tools = agenticrc.ToolList{"copilot"}
+
+		// Act
+		content, err := newTestService(&dockertest.Fake{}, nil).PreviewInstructions(req)
+
+		// Assert
+		require.NoError(t, err)
+		assert.Contains(t, content, "## Docker")
+		assert.NotContains(t, content, "registry.example.test")
 	})
 
 	t.Run("ignores an invalid machine-wide marketplace", func(t *testing.T) {

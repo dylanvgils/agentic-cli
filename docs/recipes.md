@@ -113,6 +113,41 @@ For other registries:
 - **`_password`** doesn't work. Use `_auth` as above.
 - **A token in the project's `.npmrc`** is readable by the agent. Move it to your `~/.npmrc`.
 
+## Private Harbor registry
+
+Let the agent pull private images with [`--dind`](docker-in-docker.md#private-registries):
+
+1. In Harbor, create a robot account with only the **Pull** permission.
+
+2. Store its token:
+
+    ```bash
+    agentic secret set harbor
+    ```
+
+3. Add the login, with the full user name Harbor shows:
+
+    ```toml
+    # .agenticrc.toml
+    [run.dind]
+    enabled = true
+
+    [[run.proxy.credentials]]
+    preset = "docker-registry"
+    host = "harbor.example.com"
+    username = "robot$agentic"
+    secret = "store:harbor"
+    ```
+
+4. Check a pull, and approve the login when asked:
+
+    ```bash
+    agentic build claude --base docker
+    agentic run claude -- docker pull harbor.example.com/<project>/<image>
+    ```
+
+A Harbor on a private IP works too, if its certificate comes from a public CA.
+
 ## Per-project image set
 
 Separate images for a Java project:

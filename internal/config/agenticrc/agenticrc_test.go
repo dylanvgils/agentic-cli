@@ -159,6 +159,11 @@ func TestConfig_WithCredentialsFor(t *testing.T) {
 			want: true,
 		},
 		{
+			name: "keeps docker-registry for every tool",
+			cred: Credential{Preset: "docker-registry"},
+			want: true,
+		},
+		{
 			name: "keeps an entry without a preset for every tool",
 			cred: Credential{Hosts: []string{"api.example.test"}},
 			want: true,
@@ -185,6 +190,40 @@ func TestConfig_WithCredentialsFor(t *testing.T) {
 			assert.Equal(t, "example", scoped.Namespace)
 			assert.Equal(t, tc.want, len(scoped.Run.Proxy.Credentials) == 1)
 			assert.Len(t, rc.Run.Proxy.Credentials, 1)
+		})
+	}
+}
+
+func TestConfig_WithActiveCredentials(t *testing.T) {
+	github := Credential{Preset: "github"}
+	registry := Credential{Preset: "docker-registry", Host: "registry.example.test"}
+
+	for _, tc := range []struct {
+		name string
+		dind bool
+		want []Credential
+	}{
+		{
+			name: "keeps registry logins with dind",
+			dind: true,
+			want: []Credential{github, registry},
+		},
+		{
+			name: "drops registry logins without dind",
+			want: []Credential{github},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			rc := &Config{}
+			rc.Run.Proxy.Credentials = []Credential{github, registry}
+
+			// Act
+			active := rc.WithActiveCredentials(tc.dind)
+
+			// Assert
+			assert.Equal(t, tc.want, active.Run.Proxy.Credentials)
+			assert.Equal(t, []Credential{github, registry}, rc.Run.Proxy.Credentials)
 		})
 	}
 }

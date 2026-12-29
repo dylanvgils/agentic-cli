@@ -155,7 +155,7 @@ func Test_GuardedSetting_hash(t *testing.T) {
 		assert.Equal(t, missing, empty)
 	})
 
-	t.Run("a credential without tools hashes as before tools existed", func(t *testing.T) {
+	t.Run("a credential without tools and username hashes as before they existed", func(t *testing.T) {
 		// Arrange
 		creds := []Credential{{Preset: "github", Secret: "store:github"}}
 		old := `[{"Preset":"github","Hosts":null,"Header":"","Host":"","Env":null,"Secret":"store:github"}]`

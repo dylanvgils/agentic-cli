@@ -71,8 +71,9 @@ func (s *Service) Resolve(req Request, prompter Prompter) (*Plan, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Only the tool's credentials; approval still covers every entry
-	req.Project.Config = project.WithCredentialsFor(req.Target.ToolName, unapproved.Runtime.CredentialPresets)
+
+	// Only the credentials the run uses; approval still covers every entry
+	req.Project.Config = withRunCredentials(req, unapproved)
 
 	// Preflight reads the image
 	if req.Target.ImageName, err = s.imageName(req, project); err != nil {
@@ -118,6 +119,15 @@ func (s *Service) Resolve(req Request, prompter Prompter) (*Plan, error) {
 		runner: r,
 		config: c,
 	}, nil
+}
+
+// withRunCredentials returns req's config with only the credentials a run of tool uses.
+func withRunCredentials(req Request, tool tools.Tool) *agenticrc.Config {
+	rc := req.Project.Config
+	dind := precedence.DindEnabled(req.Flags.Dind, rc)
+	scoped := rc.WithCredentialsFor(req.Target.ToolName, tool.Runtime.CredentialPresets)
+
+	return scoped.WithActiveCredentials(dind)
 }
 
 // preflight checks req before any prompt and returns its runtime choice and runner.

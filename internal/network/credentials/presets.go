@@ -33,6 +33,18 @@ var presets = map[string]preset{
 		},
 		[]string{"copilot-api." + tenantHost},
 	),
+	agenticrc.PresetDockerRegistry: {
+		headers:  []string{authorizationHeader},
+		registry: true,
+	},
+}
+
+// dockerHubHosts are Docker Hub's names, whose logins work differently.
+var dockerHubHosts = []string{
+	"docker.io",
+	"index.docker.io",
+	"registry-1.docker.io",
+	"auth.docker.io",
 }
 
 // preset is a named credential for a well-known service.
@@ -42,6 +54,8 @@ type preset struct {
 	env     []string
 	// tenant, when set, lets an entry set host
 	tenant *tenant
+	// registry marks a Docker registry login
+	registry bool
 	// hostEnv is plain KEY=VALUE tool env for an entry's host
 	hostEnv []string
 	// format is the placeholder shape, empty for the default
