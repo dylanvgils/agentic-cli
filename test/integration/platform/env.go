@@ -41,6 +41,9 @@ var (
 	// fakeUpstreamBin is the fake upstream FakeResource.ServingUpstream runs.
 	fakeUpstreamBin string
 
+	// fakeRegistryBin is the fake registry FakeResource.ServingRegistry runs.
+	fakeRegistryBin string
+
 	// workDir is the cwd for every agentic call; mounted as the tool's /workspace.
 	workDir string
 

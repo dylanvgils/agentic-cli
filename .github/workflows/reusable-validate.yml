@@ -123,7 +123,7 @@ jobs:
             pkgs: images microsandbox
             build-cache: true
           - name: features
-            pkgs: container egress lifecycle network perf proxy
+            pkgs: container dind egress lifecycle network perf proxy
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -141,6 +141,11 @@ jobs:
       - name: Set up the cache builder
         if: matrix.build-cache
         run: docker buildx create --use --driver docker-container --driver-opt default-load=true
+
+      # Ubuntu's AppArmor blocks the user namespace the DinD sidecar's rootlesskit creates
+      - name: Allow unprivileged user namespaces
+        if: matrix.name == 'features'
+        run: sudo sysctl --write kernel.apparmor_restrict_unprivileged_userns=0
 
       - name: Integration tests
         env:

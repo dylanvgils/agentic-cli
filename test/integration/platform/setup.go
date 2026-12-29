@@ -46,12 +46,18 @@ const (
 	// BaseImages are the proxy and test tool images.
 	BaseImages ImageSet = "base"
 
+	// DindImages adds the test tool's image with the docker layer.
+	DindImages ImageSet = "dind"
+
 	// AllImages adds every tool's image and the test tool's with every extra layer, for the smoke tests.
 	AllImages ImageSet = "all"
 )
 
 // smokePackages need AllImages (SmokeMain, MicrosandboxMain).
 var smokePackages = []string{"images", "microsandbox"}
+
+// dindPackage needs DindImages (DindMain).
+const dindPackage = "dind"
 
 // step is one setup phase, timed in the output.
 type step struct {
@@ -116,6 +122,9 @@ func ImagesFor(pkgs []string) ImageSet {
 			return AllImages
 		}
 	}
+	if slices.Contains(pkgs, dindPackage) {
+		return DindImages
+	}
 	return BaseImages
 }
 
@@ -167,6 +176,11 @@ func Main(m *testing.M) int {
 // SmokeMain is Main with AllImages.
 func SmokeMain(m *testing.M) int {
 	return runPackage(m, toolRunSteps(AllImages))
+}
+
+// DindMain is Main with DindImages.
+func DindMain(m *testing.M) int {
+	return runPackage(m, toolRunSteps(DindImages))
 }
 
 // RuntimesMain is Main that adds microsandbox to Runtimes when msb is available.
@@ -227,6 +241,7 @@ func setPaths(root string) {
 	runID = filepath.Base(root)
 	agenticBin = filepath.Join(rootDir, "agentic")
 	fakeUpstreamBin = filepath.Join(rootDir, "fakeupstream")
+	fakeRegistryBin = filepath.Join(rootDir, "fakeregistry")
 	workDir = filepath.Join(rootDir, "work")
 	agenticHome = filepath.Join(rootDir, "agentic-home")
 	tmpDir = filepath.Join(rootDir, "tmp")
@@ -267,7 +282,7 @@ func runPackage(m *testing.M, steps []step) int {
 func envSteps() []step {
 	return []step{
 		{"building agentic binary", buildBinary},
-		{"building fake upstream", buildFakeUpstream},
+		{"building fake upstream and registry", buildFakeServers},
 		{"writing work dir config", writeWorkDir},
 		{"approving work dir settings", approveWorkDir},
 	}
@@ -289,6 +304,9 @@ func imageSteps(set ImageSet) []step {
 	}
 
 	images := [][2]string{{Namespace, Tool}}
+	if set != BaseImages {
+		images = append(images, [2]string{DockerNamespace, Tool})
+	}
 	if set == AllImages {
 		images = append(images, [2]string{LayersNamespace, Tool})
 		for _, builtinTool := range builtin.Tools() {
@@ -351,14 +369,17 @@ func proxyImageStep() step {
 	return step{"agentic-proxy", func() error { return runAgentic("proxy", "build") }}
 }
 
-// toolImageStep builds tool's test image in namespace, the layers namespace with every extra layer, cached after the first run.
+// toolImageStep builds tool's test image in namespace, with the extra layers of that namespace, cached after the first run.
 func toolImageStep(namespace, tool string) step {
 	image := namespace + "-" + tool
 	args := []string{"build", "--namespace", namespace}
-	if namespace == LayersNamespace {
+	switch namespace {
+	case LayersNamespace:
 		set := layers.Builtin()
 		extras := strings.Join(set.Extras(), ",")
 		args = append(args, "--base", extras)
+	case DockerNamespace:
+		args = append(args, "--base", layers.DockerName)
 	}
 	args = append(args, buildCacheArgs(image)...)
 	return step{image, func() error { return runAgentic(append(args, tool)...) }}
@@ -440,19 +461,25 @@ func buildBinary() error {
 	return nil
 }
 
-// buildFakeUpstream builds the fake upstream for the daemon's platform, not the host's.
-func buildFakeUpstream() error {
+// buildFakeServers builds the fake upstream and registry for the daemon's platform, not the host's.
+func buildFakeServers() error {
 	platform, err := dockerRun("version", "--format", "{{.Server.Os}} {{.Server.Arch}}")
 	if err != nil {
 		return fmt.Errorf("read the daemon platform: %w", err)
 	}
 	goos, goarch, _ := strings.Cut(platform, " ")
 
-	cmd := exec.Command("go", "build", "-tags", "integration", "-o", fakeUpstreamBin, "github.com/dylanvgils/agentic-cli/test/integration/cmd/fakeupstream")
-	cmd.Env = append(os.Environ(), "CGO_ENABLED=0", "GOOS="+goos, "GOARCH="+goarch)
-	if out, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("build fake upstream: %w\n%s", err, out)
+	for _, bin := range []string{fakeUpstreamBin, fakeRegistryBin} {
+		pkg := "github.com/dylanvgils/agentic-cli/test/integration/cmd/" + filepath.Base(bin)
+
+		cmd := exec.Command("go", "build", "-tags", "integration", "-o", bin, pkg)
+		cmd.Env = append(os.Environ(), "CGO_ENABLED=0", "GOOS="+goos, "GOARCH="+goarch)
+
+		if out, err := cmd.CombinedOutput(); err != nil {
+			return fmt.Errorf("build %s: %w\n%s", filepath.Base(bin), err, out)
+		}
 	}
+
 	return nil
 }
 
@@ -510,7 +537,14 @@ func removeTestImages() error {
 			return err
 		}
 	}
-	return runAgentic("clean", Tool, "--namespace", LayersNamespace)
+
+	for _, namespace := range []string{LayersNamespace, DockerNamespace} {
+		if err := runAgentic("clean", Tool, "--namespace", namespace); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // removeMicrosandboxImages removes the msb copies of the test images, which agentic loads on the first msb run.
