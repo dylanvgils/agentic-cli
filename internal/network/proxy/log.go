@@ -10,6 +10,16 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/dylanvgils/agentic-cli/internal/infra/textutil"
+)
+
+const (
+	// maxLoggedHost is the most bytes of a host or port the log keeps.
+	maxLoggedHost = 256
+
+	// maxLoggedPath is the most bytes of a path or error the log keeps.
+	maxLoggedPath = 2048
 )
 
 const (
@@ -148,6 +158,15 @@ func (e Entry) refused(reason Reason, monitor bool) Entry {
 	return e
 }
 
+// bounded returns e with the values the tool controls cut to a fixed size.
+func (e Entry) bounded() Entry {
+	e.Host = textutil.Truncate(e.Host, maxLoggedHost)
+	e.Port = textutil.Truncate(e.Port, maxLoggedHost)
+	e.Path = textutil.Truncate(e.Path, maxLoggedPath)
+	e.Error = textutil.Truncate(e.Error, maxLoggedPath)
+	return e
+}
+
 // NewLogHandler returns the handler for everything the proxy logs: key=value text lines on w, with times in location.
 func NewLogHandler(w io.Writer, location *time.Location) slog.Handler {
 	return slog.NewTextHandler(w, &slog.HandlerOptions{
@@ -169,18 +188,19 @@ func NewLogger(file io.Writer) *Logger {
 	return l
 }
 
-// Log records a single connection attempt, stamping entry.Time with the current time.
+// Log records a single connection attempt with its long values cut, stamped with the current time.
 func (l *Logger) Log(entry Entry) {
 	l.mutex.Lock()
 	defer l.mutex.Unlock()
 
-	entry.Time = l.now().UTC()
+	logged := entry.bounded()
+	logged.Time = l.now().UTC()
 
 	if l.encoder != nil {
-		_ = l.encoder.Encode(entry)
+		_ = l.encoder.Encode(logged)
 	}
 
-	_ = slog.Default().Handler().Handle(context.Background(), requestRecord(entry))
+	_ = slog.Default().Handler().Handle(context.Background(), requestRecord(logged))
 }
 
 // DisplayHost quotes host for a terminal when it isn't printable ASCII, so bidi tricks can't spoof the line.

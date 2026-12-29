@@ -359,3 +359,14 @@ func stubSlog(t *testing.T, location *time.Location) *bytes.Buffer {
 func basicAuth(user, password string) string {
 	return "Basic " + base64.StdEncoding.EncodeToString([]byte(user+":"+password))
 }
+
+// createAccessLog creates an empty access log closed on cleanup and returns it with its path.
+func createAccessLog(t *testing.T) (*os.File, string) {
+	t.Helper()
+
+	path := filepath.Join(t.TempDir(), LogFileName)
+	file, err := os.Create(path)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = file.Close() })
+	return file, path
+}

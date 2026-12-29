@@ -1,6 +1,7 @@
 package proxy
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -144,6 +145,39 @@ func TestLogger_Log(t *testing.T) {
 		// Assert
 		assert.Equal(t, "time=2026-06-17T12:00:00.000Z level=INFO msg=request proto=https host=api.example.test port=443 decision=allow\n", buf.String())
 	})
+}
+
+func TestLogger_Log_longValues(t *testing.T) {
+	// Arrange
+	var jsonBuf bytes.Buffer
+	humanBuf := stubSlog(t, time.UTC)
+	logger := NewLogger(&jsonBuf)
+	// JSON escapes < to 6 bytes
+	long := strings.Repeat("<", 70_000)
+
+	// Act
+	logger.Log(Entry{
+		Host:  long,
+		Port:  long,
+		Path:  long,
+		Error: long,
+	})
+
+	// Assert
+	assert.Less(t, jsonBuf.Len(), bufio.MaxScanTokenSize)
+
+	var got Entry
+	require.NoError(t, json.Unmarshal(jsonBuf.Bytes(), &got))
+	wantHost := long[:maxLoggedHost] + "..."
+	wantPath := long[:maxLoggedPath] + "..."
+	assert.Equal(t, Entry{
+		Time:  got.Time,
+		Host:  wantHost,
+		Port:  wantHost,
+		Path:  wantPath,
+		Error: wantPath,
+	}, got)
+	assert.Contains(t, humanBuf.String(), "host="+wantHost+" port="+wantHost+" path="+wantPath+" ")
 }
 
 func TestDisplayHost(t *testing.T) {

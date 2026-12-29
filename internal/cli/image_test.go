@@ -157,29 +157,6 @@ func Test_writeImageTable(t *testing.T) {
 	})
 }
 
-func Test_truncate(t *testing.T) {
-	t.Run("short string unchanged", func(t *testing.T) {
-		// Act
-		result := truncate("node@24", baseMaxLength)
-
-		// Assert
-		assert.Equal(t, "node@24", result)
-	})
-
-	t.Run("long string truncated with ellipsis", func(t *testing.T) {
-		// Arrange
-		long := "node@24,java@21,dotnet@9,go@1.26,extra@1,another@2,more@3"
-
-		// Act
-		result := truncate(long, baseMaxLength)
-
-		// Assert
-		assert.Len(t, result, baseMaxLength+3)
-		assert.LessOrEqual(t, len(result), baseMaxLength+3)
-		assert.Contains(t, result, "...")
-	})
-}
-
 func Test_runImagePrune(t *testing.T) {
 	// Arrange
 	logBuf := iostreamstest.StubErr(t)
