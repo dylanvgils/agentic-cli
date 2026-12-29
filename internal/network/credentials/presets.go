@@ -33,7 +33,6 @@ var presets = map[string]preset{
 		},
 		[]string{"copilot-api." + tenantHost},
 	),
-	// A login in the docker client config; only dockerd's registry calls carry it
 	agenticrc.PresetDockerRegistry: {
 		headers:  []string{authorizationHeader},
 		registry: true,
@@ -55,7 +54,7 @@ type preset struct {
 	env     []string
 	// tenant, when set, lets an entry set host
 	tenant *tenant
-	// registry marks a Docker registry login, whose entry must set host and has no env
+	// registry marks a Docker registry login
 	registry bool
 	// hostEnv is plain KEY=VALUE tool env for an entry's host
 	hostEnv []string

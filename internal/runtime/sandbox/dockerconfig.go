@@ -46,28 +46,41 @@ func (c DockerConfig) Empty() bool {
 
 // JSON returns c as config.json.
 func (c DockerConfig) JSON() ([]byte, error) {
-	var file dockerConfigFile
-	if c.ProxyURL != "" {
-		file.Proxies = map[string]dockerProxy{
-			"default": {
-				HTTPProxy:  c.ProxyURL,
-				HTTPSProxy: c.ProxyURL,
-				NoProxy:    c.NoProxy,
-			},
-		}
-	}
-
-	if len(c.Logins) > 0 {
-		file.Auths = make(map[string]dockerAuth, len(c.Logins))
-	}
-	for _, login := range c.Logins {
-		auth := []byte(login.Username + ":" + login.Placeholder)
-		file.Auths[login.Host] = dockerAuth{Auth: base64.StdEncoding.EncodeToString(auth)}
+	file := dockerConfigFile{
+		Auths:   c.auths(),
+		Proxies: c.proxies(),
 	}
 
 	content, err := json.MarshalIndent(file, "", "  ")
 	if err != nil {
 		return nil, fmt.Errorf("encode docker config: %w", err)
 	}
+
 	return content, nil
+}
+
+// auths returns c's logins by registry host.
+func (c DockerConfig) auths() map[string]dockerAuth {
+	auths := make(map[string]dockerAuth, len(c.Logins))
+	for _, login := range c.Logins {
+		auth := []byte(login.Username + ":" + login.Placeholder)
+		auths[login.Host] = dockerAuth{Auth: base64.StdEncoding.EncodeToString(auth)}
+	}
+
+	return auths
+}
+
+// proxies returns c's proxy as docker's default one, nil for none.
+func (c DockerConfig) proxies() map[string]dockerProxy {
+	if c.ProxyURL == "" {
+		return nil
+	}
+
+	return map[string]dockerProxy{
+		"default": {
+			HTTPProxy:  c.ProxyURL,
+			HTTPSProxy: c.ProxyURL,
+			NoProxy:    c.NoProxy,
+		},
+	}
 }

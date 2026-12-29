@@ -188,15 +188,18 @@ func validateUsername(cred Credential) error {
 		if cred.Username != "" {
 			return fmt.Errorf("username needs preset %q", PresetDockerRegistry)
 		}
+
 		return nil
 	}
 
 	if cred.Username == "" {
 		return fmt.Errorf("preset %q needs username", cred.Preset)
 	}
+
 	if strings.Contains(cred.Username, ":") {
 		return fmt.Errorf("username %q must not contain \":\", which separates it from the password", cred.Username)
 	}
+
 	return nil
 }
 

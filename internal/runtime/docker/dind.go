@@ -265,7 +265,7 @@ func (h dindHandle) exited() bool {
 	return err != nil || strings.TrimSpace(out) == "false"
 }
 
-// startDind writes the run files, logins included, starts the sidecar and waits for dockerd.
+// startDind writes the run files, starts the sidecar and waits for dockerd.
 func (c *Client) startDind(rs toolRun, logins []sandbox.RegistryLogin, interrupt <-chan os.Signal) (dindHandle, error) {
 	logging.Info("starting docker sidecar...")
 	h, err := c.newDindHandle(rs)
@@ -283,15 +283,18 @@ func (c *Client) startDind(rs toolRun, logins []sandbox.RegistryLogin, interrupt
 	if err := dind.WriteCerts(h.runDir, []string{dindHostAlias, "localhost", "127.0.0.1", "::1"}); err != nil {
 		return dindHandle{}, err
 	}
+
 	configDir := filepath.Join(h.runDir, dindConfigSubdir)
 	clientConfig := dindClientConfig(rs.RunSpec, logins)
 	if err := writeDindClientConfig(configDir, clientConfig); err != nil {
 		return dindHandle{}, err
 	}
+
 	seccompProfile := filepath.Join(h.runDir, dind.SeccompFileName)
 	if err := dind.WriteSeccompProfile(seccompProfile); err != nil {
 		return dindHandle{}, err
 	}
+
 	etcDir := filepath.Join(h.runDir, dindEtcSubdir)
 	if err := dind.WriteIdentityFiles(etcDir, h.identity); err != nil {
 		return dindHandle{}, err
@@ -362,6 +365,7 @@ func dindClientConfig(rs sandbox.RunSpec, logins []sandbox.RegistryLogin) sandbo
 		config.ProxyURL = proxyURL
 		config.NoProxy = loopbackNoProxy
 	}
+
 	return config
 }
 
@@ -370,6 +374,7 @@ func writeDindClientConfig(dir string, config sandbox.DockerConfig) error {
 	if err := hostfs.Private.MkdirAll(dir); err != nil {
 		return fmt.Errorf("create docker config dir: %w", err)
 	}
+
 	if config.Empty() {
 		return nil
 	}
@@ -378,6 +383,7 @@ func writeDindClientConfig(dir string, config sandbox.DockerConfig) error {
 	if err != nil {
 		return err
 	}
+
 	if err := hostfs.Private.WriteFile(filepath.Join(dir, "config.json"), content); err != nil {
 		return fmt.Errorf("write docker config: %w", err)
 	}

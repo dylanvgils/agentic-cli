@@ -86,14 +86,17 @@ func sandboxCredentials(resolved []credentials.Resolved) []sandbox.Credential {
 			Format:   r.Format,
 			Username: r.Username,
 		}
+
 		if cred.IsRegistryLogin() {
 			cred.Name = sandbox.RegistryEnvPrefix + strconv.Itoa(i+1)
 		} else {
 			cred.Name = r.Env[0]
 			cred.Aliases = r.Env[1:]
 		}
+
 		creds = append(creds, cred)
 	}
+
 	return creds
 }
 

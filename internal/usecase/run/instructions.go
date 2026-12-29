@@ -414,6 +414,7 @@ func writeRegistriesLine(b *strings.Builder, registries []string) {
 	if len(registries) == 0 {
 		return
 	}
+
 	hosts := strings.Join(registries, ", ")
 	fmt.Fprintf(b, "- `docker` is already logged in to: %s. Don't run `docker login` or `docker logout` for them. If one refuses access, tell the user which image and why.\n", hosts)
 }

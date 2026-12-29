@@ -109,6 +109,7 @@ func RegistryHosts(entries []agenticrc.Credential) []string {
 			hosts = append(hosts, entry.Host)
 		}
 	}
+
 	return hosts
 }
 
@@ -134,6 +135,7 @@ func checkEntry(entry agenticrc.Credential) (preset, error) {
 	if e.registry {
 		return e, nil
 	}
+
 	if len(e.env) == 0 {
 		return preset{}, fmt.Errorf("needs env, as the tool must send the placeholder")
 	}

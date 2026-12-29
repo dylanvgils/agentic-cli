@@ -171,9 +171,11 @@ func (cred Credential) appliesTo(tool string, presets []string) bool {
 	if len(cred.Tools) > 0 {
 		return cred.Tools.Allows(tool)
 	}
+
 	if slices.Contains(everyToolPresets, cred.Preset) {
 		return true
 	}
+
 	return slices.Contains(presets, cred.Preset)
 }
 
@@ -220,6 +222,7 @@ func (c *Config) WithActiveCredentials(dind bool) *Config {
 	active.Run.Proxy.Credentials = slices.DeleteFunc(credentials, func(cred Credential) bool {
 		return cred.Preset == PresetDockerRegistry
 	})
+
 	return &active
 }
 

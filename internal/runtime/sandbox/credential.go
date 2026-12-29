@@ -20,14 +20,14 @@ const PlaceholderGitHubPAT PlaceholderFormat = "github-pat"
 
 // Credential is a secret the runtime substitutes for a placeholder on requests to Hosts.
 type Credential struct {
-	Name    string   // env var carrying the placeholder; only an internal name with Username
+	Name    string   // env var carrying the placeholder; internal for a registry login
 	Aliases []string // further env vars carrying the same placeholder
 	Hosts   []string
 	Headers []string // headers the secret may be substituted in
 	Secret  redact.String
 	HostEnv []string          // plain KEY=VALUE tool env, not secret, e.g. GH_HOST
 	Format  PlaceholderFormat // empty for the runtime's default
-	// Username marks a Docker registry login, which goes in the docker client config, not the env
+	// Username marks a Docker registry login, kept in the docker client config
 	Username string
 }
 

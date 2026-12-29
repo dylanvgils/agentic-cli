@@ -37,6 +37,8 @@ secret = "store:harbor"
 
 Add an entry per registry. The agent can do everything the account can, so use a pull-only robot account. See the [Harbor recipe](recipes.md#private-harbor-registry) for the full setup and the [limitations](credential-injection.md#limitations) for unsupported registries.
 
+Some registries redirect layer downloads to a storage host. If a pull is blocked on one, add that host to `allowed_hosts`.
+
 ## How it stays isolated
 
 - **Tool container**: keeps all its [restrictions](security-model.md#layers), and only gains a client cert and the [reserved](volumes-and-ports.md#environment-variables) `DOCKER_*` env vars.

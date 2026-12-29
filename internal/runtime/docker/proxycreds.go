@@ -137,10 +137,11 @@ func registryLogins(creds []sandbox.Credential, injected []proxy.Credential) []s
 			logins = append(logins, cred.RegistryLogin(injected[i].Placeholder))
 		}
 	}
+
 	return logins
 }
 
-// credentialEnv returns the tool env for cred, with placeholder as its value; none for a registry login.
+// credentialEnv returns the tool env for cred; a registry login has none.
 func credentialEnv(cred sandbox.Credential, placeholder string) []string {
 	if cred.IsRegistryLogin() {
 		return nil
