@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/image/buildsteps/scripttest"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -47,7 +48,8 @@ func TestGenerateDockerdDockerfile(t *testing.T) {
 	assert.Contains(t, result, "COPY --chmod=0755 <<'EOF' "+DockerdEntrypoint)
 	assert.Contains(t, result, "host_alias="+MicrosandboxHostAlias+"\n")
 	assert.Contains(t, result, "config_dir="+dockerdConfigDir+"\n")
-	assert.Contains(t, result, `config="${AGENTIC_DOCKER_CONFIG:-}"`+"\n")
+	assert.Contains(t, result, "${"+sandbox.DockerConfigDataEnv+":-}")
+	assert.Contains(t, result, "${"+sandbox.SkipEntrypointEnv+":-}")
 	assert.Contains(t, result, "entrypoint="+entrypointPath+"\n")
 	assert.Contains(t, result, `exec "$entrypoint" "$@"`)
 

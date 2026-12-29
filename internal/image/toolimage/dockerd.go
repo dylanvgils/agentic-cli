@@ -6,7 +6,6 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/image/buildsteps"
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
-	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
 const (
@@ -26,11 +25,9 @@ var dockerdInitScriptText string
 
 // dockerdEntrypointVars are the values dockerd-entrypoint.sh references.
 type dockerdEntrypointVars struct {
-	Entrypoint     string
-	HostAlias      string
-	ConfigDir      string
-	ConfigEnv      string
-	SkipEntrypoint string
+	Entrypoint string
+	HostAlias  string
+	ConfigDir  string
 }
 
 // DockerdImage returns the name of the dockerd image derived from the tool image.
@@ -85,10 +82,8 @@ func dockerdInitScript() df.Heredoc {
 // defaultDockerdEntrypointVars returns the dockerdEntrypointVars the dockerd image bakes in.
 func defaultDockerdEntrypointVars() dockerdEntrypointVars {
 	return dockerdEntrypointVars{
-		Entrypoint:     entrypointPath,
-		HostAlias:      MicrosandboxHostAlias,
-		ConfigDir:      dockerdConfigDir,
-		ConfigEnv:      sandbox.DockerConfigDataEnv,
-		SkipEntrypoint: sandbox.SkipEntrypointEnv,
+		Entrypoint: entrypointPath,
+		HostAlias:  MicrosandboxHostAlias,
+		ConfigDir:  dockerdConfigDir,
 	}
 }

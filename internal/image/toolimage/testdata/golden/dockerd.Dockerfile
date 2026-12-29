@@ -50,18 +50,25 @@ skip_entrypoint="${AGENTIC_SKIP_ENTRYPOINT:-}"
 
 # --- Functions ---
 
-# Inner containers can't resolve the host alias, so their proxy needs its IP
+warn() {
+  local message="$1"
+  echo "warning: $message" >&2
+}
+
+# Prints the host's IPv4 address
+find_host_ip() {
+  getent ahostsv4 "$host_alias" |
+    awk 'NR == 1 { print $1 }'
+}
+
+# Prints config $1 with the host's IP, as inner containers can't resolve its alias
 resolve_proxy() {
   local json="$1"
   local host_ip
-  if [[ "$json" != *"@$host_alias:"* ]]; then
-    echo "$json"
-    return
-  fi
+  host_ip="$(find_host_ip || true)"
 
-  host_ip="$(getent ahostsv4 "$host_alias" | awk 'NR == 1 { print $1 }' || true)"
   if [[ -z "$host_ip" ]]; then
-    echo "warning: can't resolve $host_alias, so inner containers get no proxy" >&2
+    warn "can't resolve $host_alias, so inner containers get no proxy"
     jq 'del(.proxies)' <<< "$json"
     return
   fi
@@ -69,21 +76,27 @@ resolve_proxy() {
   echo "${json//@$host_alias:/@$host_ip:}"
 }
 
-# Give the docker CLI the run's proxy and registry logins
+# Writes the docker CLI's config with the run's proxy and registry logins
 write_config() {
   local json
   json="$(base64 -d <<< "$config")"
 
+  if [[ "$json" == *"@$host_alias:"* ]]; then
+    json="$(resolve_proxy "$json")"
+  fi
+
   install -d -m 0700 "$config_dir"
-  resolve_proxy "$json" > "$config_dir/config.json"
-  export DOCKER_CONFIG="$config_dir"
+  echo "$json" > "$config_dir/config.json"
 }
 
 # --- Main ---
 
+# Keeps them out of the tool
 unset AGENTIC_DOCKER_CONFIG AGENTIC_SKIP_ENTRYPOINT
+
 if [[ -n "$config" ]]; then
   write_config
+  export DOCKER_CONFIG="$config_dir"
 fi
 
 if [[ -n "$skip_entrypoint" ]]; then
