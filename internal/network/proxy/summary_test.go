@@ -18,6 +18,7 @@ func Test_Summary_Flagged(t *testing.T) {
 		"refused":       {Summary{Refused: HostCount{Count: 1}}, true},
 		"mismatched":    {Summary{Mismatched: HostCount{Count: 1}}, true},
 		"missed":        {Summary{Missed: HostCount{Count: 1}}, true},
+		"no login":      {Summary{NoLogin: HostCount{Count: 1}}, true},
 	}
 
 	for name, c := range cases {
@@ -96,6 +97,26 @@ func TestReadSummary(t *testing.T) {
 		assert.Equal(t, []string{"cdn.example.test"}, summary.Mismatched.Hosts)
 		assert.Equal(t, []string{"api.example.test"}, summary.Missed.Hosts)
 		assert.Equal(t, 3, summary.Attempts, "entries that repeat an attempt aren't counted")
+	})
+
+	t.Run("a registry without its login counts only when it never gets one", func(t *testing.T) {
+		// Arrange
+		path := writeAccessLog(t,
+			`{"host":"early.example.test","decision":"allow","intercepted":true,"reason":"no-login"}`,
+			`{"event":"login","host":"early.example.test","decision":"allow","intercepted":true}`,
+			`{"event":"login","host":"late.example.test","decision":"allow","intercepted":true}`,
+			`{"host":"late.example.test","decision":"allow","intercepted":true,"reason":"no-login"}`,
+			`{"host":"never.example.test","decision":"allow","intercepted":true,"reason":"no-login"}`,
+		)
+
+		// Act
+		summary := ReadSummary(path)
+
+		// Assert
+		assert.Equal(t, []string{"never.example.test"}, summary.NoLogin.Hosts)
+		assert.Equal(t, 1, summary.NoLogin.Count)
+		assert.Zero(t, summary.Missed.Count)
+		assert.Zero(t, summary.Attempts, "the entries repeat their tunnel's")
 	})
 
 	t.Run("closing entries count as nothing", func(t *testing.T) {

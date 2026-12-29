@@ -20,6 +20,7 @@ type Summary struct {
 	Refused    HostCount
 	Mismatched HostCount
 	Missed     HostCount
+	NoLogin    HostCount // only hosts that never got their login
 	Attempts   int
 }
 
@@ -39,12 +40,12 @@ func (c *HostCount) add(host string) {
 
 // Flagged reports whether the log shows anything the user should hear about.
 func (s Summary) Flagged() bool {
-	return s.Denied.Count > 0 || s.Paths.Count > 0 || s.Refused.Count > 0 || s.Mismatched.Count > 0 || s.Missed.Count > 0
+	return s.Denied.Count > 0 || s.Paths.Count > 0 || s.Refused.Count > 0 || s.Mismatched.Count > 0 || s.Missed.Count > 0 || s.NoLogin.Count > 0
 }
 
 // add counts entry as an attempt unless it repeats one or closes a tunnel, and under its refusal kind.
 func (s *Summary) add(entry Entry) {
-	if entry.Event == EventClose {
+	if entry.Event == EventClose || entry.Event == EventLogin {
 		return
 	}
 	if !entry.repeatsAttempt() {
@@ -81,11 +82,28 @@ func ReadSummary(path string) Summary {
 	}
 	defer func() { _ = f.Close() }()
 
+	var noLogin []string
+	loggedIn := make(map[string]bool)
 	scanner := bufio.NewScanner(f)
 	for scanner.Scan() {
 		var entry Entry
-		if err := json.Unmarshal(scanner.Bytes(), &entry); err == nil {
-			s.add(entry)
+		if err := json.Unmarshal(scanner.Bytes(), &entry); err != nil {
+			continue
+		}
+
+		s.add(entry)
+		if entry.Event == EventLogin {
+			loggedIn[entry.Host] = true
+		}
+		if entry.Reason == ReasonNoLogin {
+			noLogin = append(noLogin, entry.Host)
+		}
+	}
+
+	// Docker's first request never has the login, which can follow later in the log
+	for _, host := range noLogin {
+		if !loggedIn[host] {
+			s.NoLogin.add(host)
 		}
 	}
 

@@ -773,3 +773,69 @@ func Test_awaitFirstByte(t *testing.T) {
 		require.ErrorIs(t, err, os.ErrDeadlineExceeded)
 	})
 }
+
+func TestServerConnectInject_registry(t *testing.T) {
+	upstream := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, password, _ := r.BasicAuth(); password != "test-secret" {
+			w.WriteHeader(http.StatusUnauthorized)
+		}
+	}))
+	t.Cleanup(upstream.Close)
+	host, port := splitHostPort(upstream.Listener.Addr().String())
+	stubDefaultPorts(t, port)
+	creds := []Credential{
+		{
+			Hosts:       []string{host},
+			Headers:     []string{"Authorization"},
+			Placeholder: testPlaceholder,
+			Secret:      "test-secret",
+			Registry:    true,
+		},
+	}
+
+	for _, tc := range []struct {
+		name       string
+		login      bool
+		wantStatus int
+		want       string
+	}{
+		{
+			name:       "a rejected tunnel without the login is logged as no-login",
+			wantStatus: http.StatusUnauthorized,
+			want:       `"reason":"no-login"`,
+		},
+		{
+			name:       "the login is logged while the tunnel is open",
+			login:      true,
+			wantStatus: http.StatusOK,
+			want:       `"event":"login"`,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			var logBuf syncBuffer
+			inject, roots := newTestInjector(t, upstream, creds)
+			proxy := startProxy(t, NewServer(NewAllowlist(hostRules(host)), NewLogger(&logBuf), false, inject))
+			client := httpsClientVia(t, proxy.URL, roots)
+			req := mustGet(t, upstream.URL+"/v2/")
+			if tc.login {
+				req.SetBasicAuth("robot$test", testPlaceholder)
+			}
+
+			// Act
+			resp, err := client.Do(req)
+
+			// Assert
+			require.NoError(t, err)
+			resp.Body.Close() //nolint:errcheck
+			assert.Equal(t, tc.wantStatus, resp.StatusCode)
+			if !tc.login {
+				client.CloseIdleConnections()
+			}
+			logged := func() bool { return strings.Contains(logBuf.String(), tc.want) }
+			assert.Eventually(t, logged, 2*time.Second, 10*time.Millisecond)
+			assert.NotContains(t, logBuf.String(), "no-placeholder")
+			assert.NotContains(t, logBuf.String(), "test-secret")
+		})
+	}
+}

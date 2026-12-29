@@ -34,6 +34,8 @@ type Credential struct {
 	Headers     []string
 	Placeholder string
 	Secret      redact.String
+	// Registry marks a Docker registry login, which clients only send after a 401
+	Registry bool
 }
 
 // credentialFile is a Credential as the credentials file holds it, with the secret in plain text.
@@ -42,6 +44,7 @@ type credentialFile struct {
 	Headers     []string `json:"headers"`
 	Placeholder string   `json:"placeholder"`
 	Secret      string   `json:"secret"`
+	Registry    bool     `json:"registry,omitempty"`
 }
 
 // MarshalCredentials encodes creds as the credentials file LoadCredentials reads, secrets included.
@@ -53,6 +56,7 @@ func MarshalCredentials(creds []Credential) ([]byte, error) {
 			Headers:     cred.Headers,
 			Placeholder: cred.Placeholder,
 			Secret:      cred.Secret.Reveal(),
+			Registry:    cred.Registry,
 		})
 	}
 	return json.Marshal(entries)
@@ -77,6 +81,7 @@ func LoadCredentials(path string) ([]Credential, error) {
 			Headers:     entry.Headers,
 			Placeholder: entry.Placeholder,
 			Secret:      redact.String(entry.Secret),
+			Registry:    entry.Registry,
 		})
 	}
 

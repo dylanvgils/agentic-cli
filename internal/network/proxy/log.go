@@ -17,8 +17,13 @@ const (
 	DecisionDeny  Decision = "deny"
 )
 
-// EventClose marks a tunnel's closing entry.
-const EventClose Event = "close"
+const (
+	// EventClose marks a tunnel's closing entry.
+	EventClose Event = "close"
+
+	// EventLogin marks a tunnel's first request with a registry login's placeholder.
+	EventLogin Event = "login"
+)
 
 const (
 	ClosedByClient   ClosedBy = "client"
@@ -57,6 +62,9 @@ const (
 	// ReasonNoPlaceholder is a closed credential tunnel the upstream rejected (401/403) and whose requests never carried
 	// the placeholder. It repeats the tunnel's entry rather than counting a new attempt.
 	ReasonNoPlaceholder Reason = "no-placeholder"
+
+	// ReasonNoLogin is ReasonNoPlaceholder for a registry; normal if it also has an EventLogin.
+	ReasonNoLogin Reason = "no-login"
 )
 
 // Decision records whether a connection attempt was permitted.

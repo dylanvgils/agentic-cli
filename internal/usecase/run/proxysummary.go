@@ -21,6 +21,7 @@ func printProxySummary(logFile string, mode sandbox.EgressMode) {
 	printRefused(s.Refused)
 	printMismatched(s.Mismatched, mode == sandbox.EgressMonitor)
 	printMissed(s.Missed)
+	printNoLogin(s.NoLogin)
 }
 
 // printDenied reports hosts the allowlist blocked, or would have blocked in monitor mode.
@@ -89,4 +90,15 @@ func printMissed(missed proxy.HostCount) {
 	hosts := strings.Join(missed.Hosts, ", ")
 	logging.Warnf("proxy saw %d connection(s) to credential hosts without the placeholder, so they likely ran unauthenticated: %s", missed.Count, hosts)
 	logging.Detail("check that the tool reads one of the credential's env names and sends it in a listed header.")
+}
+
+// printNoLogin warns about registries that refused docker because it never sent their login.
+func printNoLogin(noLogin proxy.HostCount) {
+	if noLogin.Count == 0 {
+		return
+	}
+
+	hosts := strings.Join(noLogin.Hosts, ", ")
+	logging.Warnf("proxy saw %d refused connection(s) to registries without their login: %s", noLogin.Count, hosts)
+	logging.Detail("docker reads the login from DOCKER_CONFIG; check that the tool doesn't change it or log out.")
 }
