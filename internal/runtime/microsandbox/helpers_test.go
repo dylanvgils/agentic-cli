@@ -1,11 +1,14 @@
 package microsandbox
 
 import (
+	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -15,6 +18,15 @@ import (
 
 // testRunID is the run ID of test runs.
 const testRunID sandbox.RunID = "0123456789ab"
+
+// testRegistryLogin is a Docker registry login with a test secret.
+var testRegistryLogin = sandbox.Credential{
+	Name:     "AGENTIC_REGISTRY_1",
+	Hosts:    []string{"registry.example.test"},
+	Headers:  []string{"Authorization"},
+	Secret:   "test-secret",
+	Username: "robot$test",
+}
 
 // fakeRunner is the runner of a newTestClient; unset funcs fail like a missing msb binary.
 type fakeRunner struct {
@@ -92,6 +104,24 @@ func stubRunInteractive() (*Client, *msbCall) {
 		return err
 	}})
 	return client, call
+}
+
+// guestRegistryAuth returns the user:password in env's docker config.
+func guestRegistryAuth(t *testing.T, env []string) string {
+	t.Helper()
+	const prefix = "AGENTIC_GUEST_AGENTIC_DOCKER_CONFIG="
+	i := slices.IndexFunc(env, func(entry string) bool { return strings.HasPrefix(entry, prefix) })
+	require.GreaterOrEqual(t, i, 0, "no docker config in the env")
+
+	content, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(env[i], prefix))
+	require.NoError(t, err)
+
+	var config struct {
+		Auths map[string]struct{ Auth []byte }
+	}
+	require.NoError(t, json.Unmarshal(content, &config))
+
+	return string(config.Auths[testRegistryLogin.Hosts[0]].Auth)
 }
 
 // stubRunTempDir points the OS temp dir at a test dir and creates testRunID's run temp dir in it.

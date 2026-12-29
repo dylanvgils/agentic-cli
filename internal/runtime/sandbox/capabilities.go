@@ -29,8 +29,6 @@ type Features struct {
 	DindLimits bool
 	// CredentialInjection keeps credentials out of the tool, which only sees a placeholder.
 	CredentialInjection bool
-	// RegistryLogins log the tool's docker in to a registry with a placeholder.
-	RegistryLogins bool
 	// PathRules are allowlist entries for only some paths of a host.
 	PathRules bool
 	// ProxyIntegrations get tools like Maven through the egress filter.
@@ -63,7 +61,6 @@ func (f Features) Missing(need Features) Features {
 		Dind:                need.Dind && !f.Dind,
 		DindLimits:          need.DindLimits && !f.DindLimits,
 		CredentialInjection: need.CredentialInjection && !f.CredentialInjection,
-		RegistryLogins:      need.RegistryLogins && !f.RegistryLogins,
 		PathRules:           need.PathRules && !f.PathRules,
 		ProxyIntegrations:   need.ProxyIntegrations && !f.ProxyIntegrations,
 		PidsLimit:           need.PidsLimit && !f.PidsLimit,

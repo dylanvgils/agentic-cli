@@ -387,6 +387,7 @@ func writeVMDockerSection(b *strings.Builder, f instructionsFacts) {
 	fmt.Fprintf(b, "- Images, containers and volumes live on a %s disk and are deleted when this session ends.\n", microsandbox.DockerDisk)
 	b.WriteString("- The daemon shares the VM's CPUs and memory (see Resource limits).\n")
 	writeDaemonAllowlistLine(b, f.proxyMode)
+	writeRegistriesLine(b, f.registries)
 	if f.proxyMode.Enabled() && !f.caps.EgressViaProxy {
 		b.WriteString("- Containers don't trust the VM's HTTPS inspection CA. For HTTPS inside a container, mount it: `-v /etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro`. `docker build` steps that use HTTPS fail unless the Dockerfile adds that CA.\n")
 	}

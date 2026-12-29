@@ -42,31 +42,106 @@ set -euo pipefail
 
 # --- Variables ---
 
-entrypoint=/usr/local/bin/entrypoint.sh
-host_alias=host.microsandbox.internal
-config_dir=/tmp/agentic-docker
+# Prefixed, as a plain name would overwrite the same env var of the user
+agentic_entrypoint=/usr/local/bin/entrypoint.sh
+agentic_host_alias=host.microsandbox.internal
+agentic_config_dir=/tmp/agentic-docker
+agentic_dockerd_timeout=60
+agentic_config="${AGENTIC_DOCKER_CONFIG:-}"
+agentic_skip_entrypoint="${AGENTIC_SKIP_ENTRYPOINT:-}"
+
+# --- Functions ---
+
+warn() {
+  local message="$1"
+  echo "warning: $message" >&2
+}
+
+# Prints the host's IPv4 address
+find_host_ip() {
+  getent ahostsv4 "$agentic_host_alias" |
+    awk 'NR == 1 { print $1 }'
+}
+
+# Prints HTTPS_PROXY for inner containers, which can't resolve the host alias
+find_proxy() {
+  local proxy="${HTTPS_PROXY:-}"
+  if [[ "$proxy" != *"@$agentic_host_alias:"* ]]; then
+    echo "$proxy"
+    return
+  fi
+
+  local host_ip
+  host_ip="$(find_host_ip || true)"
+  if [[ -z "$host_ip" ]]; then
+    warn "can't resolve $agentic_host_alias, so inner containers get no proxy"
+    return
+  fi
+
+  echo "${proxy/@$agentic_host_alias:/@$host_ip:}"
+}
+
+# Prints config $1 with proxy $2 for inner containers and builds
+add_proxy() {
+  local json="$1"
+  local proxy="$2"
+  local no_proxy="${NO_PROXY:-}"
+
+  jq --arg proxy "$proxy" --arg no_proxy "$no_proxy" '
+    .proxies.default = {
+      httpProxy: $proxy,
+      httpsProxy: $proxy,
+      noProxy: $no_proxy
+    }
+  ' <<< "$json"
+}
+
+# Writes the docker CLI's config with the run's registry logins and proxy $1
+write_config() {
+  local proxy="$1"
+  local json="{}"
+
+  if [[ -n "$agentic_config" ]]; then
+    json="$(base64 -d <<< "$agentic_config")"
+  fi
+
+  if [[ -n "$proxy" ]]; then
+    json="$(add_proxy "$json" "$proxy")"
+  fi
+
+  install -d -m 0700 "$agentic_config_dir"
+  echo "$json" > "$agentic_config_dir/config.json"
+}
+
+# Waits until dockerd answers, as the VM starts it in the background
+wait_for_dockerd() {
+  local deadline=$((SECONDS + agentic_dockerd_timeout))
+  until timeout 10 docker version > /dev/null 2>&1; do
+    if ((SECONDS >= deadline)); then
+      warn "dockerd didn't answer within $agentic_dockerd_timeout seconds"
+      return
+    fi
+    sleep 0.2
+  done
+}
 
 # --- Main ---
 
-# Only a run through the proxy sets HTTPS_PROXY
-[[ -n "${HTTPS_PROXY:-}" ]] || exec "$entrypoint" "$@"
+# Keeps them out of the tool
+unset AGENTIC_DOCKER_CONFIG AGENTIC_SKIP_ENTRYPOINT
 
-# Inner containers resolve names through dockerd, not this VM's /etc/hosts, so they need the IP
-host_ip="$(getent ahostsv4 "$host_alias" | awk 'NR == 1 { print $1 }' || true)"
-if [[ -z "$host_ip" ]]; then
-  echo "warning: can't resolve $host_alias, so inner containers get no proxy" >&2
-  exec "$entrypoint" "$@"
+agentic_proxy="$(find_proxy)"
+if [[ -n "$agentic_config" || -n "$agentic_proxy" ]]; then
+  write_config "$agentic_proxy"
+  export DOCKER_CONFIG="$agentic_config_dir"
 fi
 
-# Point inner containers and builds at the proxy
-proxy="${HTTPS_PROXY/@$host_alias:/@$host_ip:}"
-install -d -m 0700 "$config_dir"
-jq -n --arg proxy "$proxy" --arg no_proxy "${NO_PROXY:-}" \
-  '{proxies: {default: {httpProxy: $proxy, httpsProxy: $proxy, noProxy: $no_proxy}}}' \
-  > "$config_dir/config.json"
-export DOCKER_CONFIG="$config_dir"
+if [[ -n "$agentic_skip_entrypoint" ]]; then
+  wait_for_dockerd
+  exec "$@"
+fi
 
-exec "$entrypoint" "$@"
+exec "$agentic_entrypoint" "$@"
 EOF
 
 COPY --chmod=0755 <<'EOF' /usr/local/bin/agentic-version-dockerd

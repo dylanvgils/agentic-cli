@@ -193,9 +193,10 @@ func (d dockerImages) SaveImage(image string, w io.Writer) error {
 // proxyRoute routes msb through published, trusting rs's proxy CA when it decrypts.
 func proxyRoute(rs sandbox.RunSpec, published docker.PublishedProxy) microsandbox.ProxyRoute {
 	route := microsandbox.ProxyRoute{
-		Port:  published.Port,
-		Token: published.Token,
-		Env:   published.Env,
+		Port:   published.Port,
+		Token:  published.Token,
+		Env:    published.Env,
+		Logins: published.Logins,
 	}
 	if rs.Egress.CA != nil {
 		route.CAPEM = rs.Egress.CA.CertPEM
