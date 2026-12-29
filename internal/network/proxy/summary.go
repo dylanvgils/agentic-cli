@@ -84,6 +84,7 @@ func ReadSummary(path string) Summary {
 
 	var noLogin []string
 	loggedIn := make(map[string]bool)
+
 	scanner := bufio.NewScanner(f)
 	for scanner.Scan() {
 		var entry Entry
@@ -92,9 +93,11 @@ func ReadSummary(path string) Summary {
 		}
 
 		s.add(entry)
+
 		if entry.Event == EventLogin {
 			loggedIn[entry.Host] = true
 		}
+
 		if entry.Reason == ReasonNoLogin {
 			noLogin = append(noLogin, entry.Host)
 		}
