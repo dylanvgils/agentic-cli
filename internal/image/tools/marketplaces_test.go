@@ -35,6 +35,19 @@ tool_install_plugin() {
 }
 `
 
+// replacingCommands share one manifest name, so adding a marketplace replaces the registered one.
+const replacingCommands = `
+deregister_first=false
+registered="$TEST_REGISTERED"
+list_local_marketplaces() {
+  printf 'shared\t%s\n' "$registered"
+}
+tool_add_marketplace() {
+  registered="$1"
+  echo "add $1"
+}
+`
+
 func TestMarketplacesScript(t *testing.T) {
 	home := t.TempDir()
 	marketplaces := filepath.Join(home, "marketplaces")
@@ -144,6 +157,38 @@ func TestMarketplacesScript(t *testing.T) {
 			assert.Equal(t, tc.wantCalls, string(calls))
 			assert.Empty(t, stdout)
 			assert.Equal(t, tc.wantStderr, stderr)
+		})
+	}
+}
+
+func TestMarketplacesScript_sharedManifestName(t *testing.T) {
+	home := t.TempDir()
+	first := filepath.Join(home, "marketplaces", "first")
+	last := filepath.Join(home, "marketplaces", "last")
+	require.NoError(t, os.MkdirAll(first, 0o755))
+	require.NoError(t, os.MkdirAll(last, 0o755))
+
+	for _, registered := range []string{first, last} {
+		t.Run("the last one wins when registered is "+filepath.Base(registered), func(t *testing.T) {
+			// Arrange
+			script := scripttest.Script{
+				Text: MarketplacesScript(replacingCommands),
+				Vars: MarketplacesVars(),
+				Env: []string{
+					"PATH=/usr/bin:/bin",
+					"HOME=" + home,
+					"TEST_REGISTERED=" + registered,
+					"AGENTIC_MARKETPLACES=first,last",
+				},
+			}
+
+			// Act
+			stdout, stderr := scripttest.Run(t, script)
+
+			// Assert
+			lines := strings.Split(strings.TrimSpace(stdout), "\n")
+			assert.Equal(t, "add "+last, lines[len(lines)-1])
+			assert.Empty(t, stderr)
 		})
 	}
 }

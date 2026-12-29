@@ -44,12 +44,21 @@ func machineWideFor(marketplaces []agenticrc.Marketplace, tool string) ([]Market
 			return nil, fmt.Errorf("agentic.json: %w", err)
 		}
 
-		if m.Tools.Allows(tool) {
-			result = append(result, Marketplace{
-				Marketplace: m,
-				MachineWide: true,
-			})
+		if !m.Tools.Allows(tool) {
+			continue
 		}
+
+		nameTaken := slices.ContainsFunc(result, func(other Marketplace) bool {
+			return other.Name == m.Name
+		})
+		if nameTaken {
+			return nil, fmt.Errorf("agentic.json: duplicate marketplace name %q", m.Name)
+		}
+
+		result = append(result, Marketplace{
+			Marketplace: m,
+			MachineWide: true,
+		})
 	}
 
 	return result, nil
@@ -82,16 +91,16 @@ func addProjectMarketplace(merged []Marketplace, m agenticrc.Marketplace) ([]Mar
 	}), nil
 }
 
-// repoID returns gitURL's host and path.
+// repoID returns gitURL's host and path, lower-cased as git hosts ignore case.
 func repoID(gitURL string) string {
 	host, path := splitGitURL(gitURL)
 	path = strings.Trim(path, "/")
 	path = strings.TrimSuffix(path, ".git")
 
-	return urlmatch.NormalizeHost(host) + "/" + path
+	return urlmatch.NormalizeHost(host) + "/" + strings.ToLower(path)
 }
 
-// splitGitURL splits a URL or [user@]host:path.
+// splitGitURL splits a URL or [user@]host:path, without an ssh or default https port.
 func splitGitURL(gitURL string) (host, path string) {
 	if !strings.Contains(gitURL, "://") {
 		host, path, _ = strings.Cut(gitURL, ":")
@@ -101,6 +110,9 @@ func splitGitURL(gitURL string) (host, path string) {
 	u, err := url.Parse(gitURL)
 	if err != nil {
 		return gitURL, ""
+	}
+	if u.Scheme == "ssh" || u.Port() == "443" {
+		return u.Hostname(), u.Path
 	}
 	return u.Host, u.Path
 }

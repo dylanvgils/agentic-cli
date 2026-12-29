@@ -71,6 +71,49 @@ func Test_machineWideFor(t *testing.T) {
 		}}, result)
 	})
 
+	t.Run("allows a name twice for different tools", func(t *testing.T) {
+		// Arrange
+		acme := agenticrc.Marketplace{
+			Name: "acme",
+			URL:  acmeURL,
+		}
+		copilotOnly := agenticrc.Marketplace{
+			Name:  "acme",
+			URL:   teamURL,
+			Tools: []string{"copilot"},
+		}
+
+		// Act
+		result, err := machineWideFor([]agenticrc.Marketplace{copilotOnly, acme}, "claude")
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, []Marketplace{{
+			Marketplace: acme,
+			MachineWide: true,
+		}}, result)
+	})
+
+	t.Run("refuses a name twice for one tool", func(t *testing.T) {
+		// Arrange
+		marketplaces := []agenticrc.Marketplace{
+			{
+				Name: "acme",
+				URL:  acmeURL,
+			},
+			{
+				Name: "acme",
+				URL:  teamURL,
+			},
+		}
+
+		// Act
+		_, err := machineWideFor(marketplaces, "claude")
+
+		// Assert
+		assert.EqualError(t, err, `agentic.json: duplicate marketplace name "acme"`)
+	})
+
 	t.Run("refuses an invalid one", func(t *testing.T) {
 		// Act
 		_, err := machineWideFor([]agenticrc.Marketplace{{Name: "acme"}}, "claude")
@@ -191,6 +234,9 @@ func Test_repoID(t *testing.T) {
 		{url: "git@git.example.test:acme/plugins.git", want: "git.example.test/acme/plugins"},
 		{url: "git.example.test:acme/plugins", want: "git.example.test/acme/plugins"},
 		{url: "https://git.example.test:8443/acme/plugins", want: "git.example.test:8443/acme/plugins"},
+		{url: "https://git.example.test:443/acme/plugins", want: "git.example.test/acme/plugins"},
+		{url: "ssh://git@git.example.test:2222/acme/plugins", want: "git.example.test/acme/plugins"},
+		{url: "git@git.example.test:Acme/Plugins.git", want: "git.example.test/acme/plugins"},
 	} {
 		t.Run(tc.url, func(t *testing.T) {
 			// Act

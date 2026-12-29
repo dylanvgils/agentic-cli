@@ -110,6 +110,8 @@ register_marketplace() {
     return
   fi
   tool_add_marketplace "$dir" || warn "failed to register marketplace $name"
+  # Adding can replace a marketplace with the same manifest name
+  registered_paths="$(list_registered_paths || true)"
 }
 
 # Removes marketplace $1 if its path $2 is ours and no longer mounted
