@@ -225,6 +225,7 @@ func (c *Client) launchProxy(rs toolRun, interrupt <-chan os.Signal) (proxyHandl
 	if err != nil {
 		return proxyHandle{}, err
 	}
+
 	return c.startProxy(h, rs, interrupt)
 }
 

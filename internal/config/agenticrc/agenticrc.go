@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// everyToolPresets are the presets every tool gets, "" being an entry without one.
+// everyToolPresets are the presets every tool gets; "" is an entry without one.
 var everyToolPresets = []string{
 	"",
 	PresetGitHub,
@@ -68,7 +68,7 @@ type Credential struct {
 	Header string   `toml:"header,omitempty"`
 	// Host is a preset's tenant or registry, e.g. acme.ghe.com for github
 	Host string `toml:"host,omitempty"`
-	// Username is a docker-registry login's; json omits it when empty, keeping approval hashes
+	// Username is a docker-registry login's; omitempty keeps old approval hashes
 	Username string `toml:"username,omitempty" json:",omitempty"`
 	// Env lists tool env vars set to a placeholder so tools that require a key still start
 	Env []string `toml:"env,omitempty"`
@@ -211,7 +211,7 @@ func (c *Config) WithCredentialsFor(tool string, presets []string) *Config {
 	return &scoped
 }
 
-// WithActiveCredentials returns a copy of c, without the registry logins when dind is off.
+// WithActiveCredentials returns a copy of c with registry logins only with dind.
 func (c *Config) WithActiveCredentials(dind bool) *Config {
 	active := *c
 	if dind {

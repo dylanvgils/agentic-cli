@@ -74,7 +74,7 @@ func credentialSetup(c runConfig, mounts mountSet, env []string) error {
 	return checkCredentialEnv(c, env)
 }
 
-// sandboxCredentials names each credential after its first env var, a registry login by position.
+// sandboxCredentials returns resolved as named sandbox credentials.
 func sandboxCredentials(resolved []credentials.Resolved) []sandbox.Credential {
 	creds := make([]sandbox.Credential, 0, len(resolved))
 	for i, r := range resolved {

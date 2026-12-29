@@ -129,7 +129,7 @@ func proxyCredentials(creds []sandbox.Credential) ([]proxy.Credential, []string,
 	return proxyCreds, env, nil
 }
 
-// registryLogins returns creds' registry logins; injected has their placeholders, in the same order.
+// registryLogins returns creds' registry logins; injected is in the same order.
 func registryLogins(creds []sandbox.Credential, injected []proxy.Credential) []sandbox.RegistryLogin {
 	var logins []sandbox.RegistryLogin
 	for i, cred := range creds {

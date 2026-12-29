@@ -20,6 +20,7 @@ func TestDockerConfig(t *testing.T) {
 			Placeholder: "test-placeholder-2",
 		},
 	}
+
 	const auths = `"auths": {
 		"registry.example.test": {"auth": "cm9ib3QkdGVzdDp0ZXN0LXBsYWNlaG9sZGVy"},
 		"other.example.test": {"auth": "b3RoZXI6dGVzdC1wbGFjZWhvbGRlci0y"}

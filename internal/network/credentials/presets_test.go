@@ -25,6 +25,7 @@ func Test_presets(t *testing.T) {
 		if p.registry {
 			continue // Test_presets_dockerRegistry covers it
 		}
+
 		t.Run(name, func(t *testing.T) {
 			// Arrange
 			entries := []agenticrc.Credential{

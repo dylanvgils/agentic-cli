@@ -116,6 +116,7 @@ func TestClient_StartSidecars(t *testing.T) {
 		require.NoError(t, err)
 		content, err := os.ReadFile(filepath.Join(dindRunDir(toolHome, testRunID), dindConfigSubdir, "config.json"))
 		require.NoError(t, err)
+
 		var config struct {
 			Auths map[string]struct{ Auth []byte }
 		}

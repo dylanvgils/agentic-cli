@@ -65,11 +65,12 @@ func dindRun(t *testing.T, registry *platform.FakeResource) *platform.ToolRun {
 		WithPathDir(dir)
 }
 
-// passwordFile writes the registry password outside the work dir and returns its path.
+// passwordFile returns a file with the registry password, outside the work dir.
 func passwordFile(t *testing.T) string {
 	t.Helper()
 	path := filepath.Join(platform.TempDirIn(t, platform.RootDir()), "password")
 	require.NoError(t, os.WriteFile(path, []byte(registryPassword+"\n"), 0o600))
+
 	return path
 }
 

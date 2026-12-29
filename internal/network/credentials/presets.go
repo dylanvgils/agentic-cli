@@ -39,7 +39,7 @@ var presets = map[string]preset{
 	},
 }
 
-// dockerHubHosts are Docker Hub's names, whose logins docker keys and sends elsewhere.
+// dockerHubHosts are Docker Hub's names, whose logins work differently.
 var dockerHubHosts = []string{
 	"docker.io",
 	"index.docker.io",

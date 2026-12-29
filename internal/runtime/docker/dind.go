@@ -358,7 +358,7 @@ func proxyCAMount(rs sandbox.RunSpec) (sandbox.Mount, bool) {
 	return rs.Mounts[i], true
 }
 
-// dindClientConfig returns the tool's docker client config with rs's proxy and logins.
+// dindClientConfig returns the tool's docker client config.
 func dindClientConfig(rs sandbox.RunSpec, logins []sandbox.RegistryLogin) sandbox.DockerConfig {
 	config := sandbox.DockerConfig{Logins: logins}
 	if rs.ProxyEnabled() {
@@ -369,7 +369,7 @@ func dindClientConfig(rs sandbox.RunSpec, logins []sandbox.RegistryLogin) sandbo
 	return config
 }
 
-// writeDindClientConfig creates the tool's DOCKER_CONFIG dir, with config unless it's empty.
+// writeDindClientConfig writes config to the tool's DOCKER_CONFIG dir.
 func writeDindClientConfig(dir string, config sandbox.DockerConfig) error {
 	if err := hostfs.Private.MkdirAll(dir); err != nil {
 		return fmt.Errorf("create docker config dir: %w", err)

@@ -19,15 +19,19 @@ func (c *Client) startSidecars(rs toolRun, interrupt <-chan os.Signal) ([]string
 		if err != nil {
 			return nil, err
 		}
+
 		args = append(args, h.toolEnvArgs(rs.Dind.Enabled)...)
 		logins = h.logins
 	}
+
 	if rs.Dind.Enabled {
 		h, err := c.startDind(rs, logins, interrupt)
 		if err != nil {
 			return nil, err
 		}
+
 		args = append(args, h.toolArgs()...)
 	}
+
 	return args, nil
 }

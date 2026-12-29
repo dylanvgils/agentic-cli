@@ -39,7 +39,7 @@ type dockerProxy struct {
 	NoProxy    string `json:"noProxy"`
 }
 
-// Empty reports whether c sets nothing, so it needs no file.
+// Empty reports whether c sets nothing.
 func (c DockerConfig) Empty() bool {
 	return c.ProxyURL == "" && len(c.Logins) == 0
 }
@@ -70,7 +70,7 @@ func (c DockerConfig) auths() map[string]dockerAuth {
 	return auths
 }
 
-// proxies returns c's proxy as docker's default one, nil for none.
+// proxies returns c's proxy as docker's default one.
 func (c DockerConfig) proxies() map[string]dockerProxy {
 	if c.ProxyURL == "" {
 		return nil

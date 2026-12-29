@@ -26,7 +26,7 @@ func TestDindTrustsProxyCA(t *testing.T) {
 	assert.Contains(t, proxyHosts(t, tool), registryHost)
 }
 
-// TestDindRegistryLogin checks the docker-registry preset keeps the password out of the sandbox.
+// TestDindRegistryLogin checks docker is logged in without the password.
 func TestDindRegistryLogin(t *testing.T) {
 	registry := startRegistry(t)
 	secretPath := passwordFile(t)

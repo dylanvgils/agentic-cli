@@ -117,7 +117,7 @@ For other registries:
 
 Let the agent pull private images with [`--dind`](docker-in-docker.md#private-registries):
 
-1. In Harbor, create a robot account with only the **Pull** permission on the projects the agent needs.
+1. In Harbor, create a robot account with only the **Pull** permission.
 
 2. Store its token:
 
@@ -125,7 +125,7 @@ Let the agent pull private images with [`--dind`](docker-in-docker.md#private-re
     agentic secret set harbor
     ```
 
-3. Add the login. Harbor shows the full user name, prefix included:
+3. Add the login, with the full user name Harbor shows:
 
     ```toml
     # .agenticrc.toml
@@ -139,7 +139,7 @@ Let the agent pull private images with [`--dind`](docker-in-docker.md#private-re
     secret = "store:harbor"
     ```
 
-4. Check that a pull works, and approve the login when asked:
+4. Check a pull, and approve the login when asked:
 
     ```bash
     agentic build claude --base docker

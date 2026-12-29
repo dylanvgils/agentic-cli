@@ -274,7 +274,7 @@ func newCredentialRequest(t *testing.T) Request {
 	return req
 }
 
-// newRegistryRequest returns newCredentialRequest with a registry login whose secret is missing.
+// newRegistryRequest returns a request with a registry login whose secret is missing.
 func newRegistryRequest(t *testing.T) Request {
 	t.Helper()
 	req := newCredentialRequest(t)
@@ -284,6 +284,7 @@ func newRegistryRequest(t *testing.T) Request {
 		Username: "robot$test",
 		Secret:   "/missing/secret",
 	}
+
 	return req
 }
 

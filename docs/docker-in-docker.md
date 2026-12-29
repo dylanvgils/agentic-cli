@@ -25,7 +25,7 @@ With `--proxy`, pulls, builds and containers go through the allowlist. Docker Hu
 
 ### Private registries
 
-The `docker-registry` [preset](credential-injection.md#presets) logs `docker` in to a private registry without giving the agent the token. It also allows the registry's host:
+The `docker-registry` [preset](credential-injection.md#presets) logs `docker` in without giving the agent the token, and allows the registry's host:
 
 ```toml
 [[run.proxy.credentials]]
@@ -35,9 +35,11 @@ username = "robot$agentic"
 secret = "store:harbor"
 ```
 
-Add an entry per registry. The agent can do everything the account can, so use a pull-only robot account. See the [Harbor recipe](recipes.md#private-harbor-registry) for the full setup and the [limitations](credential-injection.md#limitations) for unsupported registries.
+- Add an entry per registry.
+- Use a pull-only account: the agent can do whatever it can.
+- If a pull is blocked on another host, such as the registry's storage, add it to `allowed_hosts`.
 
-Some registries redirect layer downloads to a storage host. If a pull is blocked on one, add that host to `allowed_hosts`.
+See the [Harbor recipe](recipes.md#private-harbor-registry) and the [unsupported registries](credential-injection.md#limitations).
 
 ## How it stays isolated
 
@@ -58,5 +60,5 @@ Some registries redirect layer downloads to a storage host. If a pull is blocked
 - The sidecar's limits default to the tool's, so a run can use up to twice them. Images and volumes use the Docker host's disk with no size limit.
 - An inner container can read the sidecar's own files, including its TLS key.
 - Inner networks use `/24` subnets from `10.200.0.0/16` (or `10.201`/`10.202` when the run network overlaps), so inner containers can't reach hosts in that range.
-- A registry whose token service answers an OAuth `POST` with 403 can't use the [`docker-registry`](#private-registries) preset.
+- The [`docker-registry`](#private-registries) preset fails if the registry's token service answers an OAuth `POST` with 403.
 - [Proxy-injected credentials](credential-injection.md#limitations) don't work in inner containers.

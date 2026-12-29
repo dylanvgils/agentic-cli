@@ -71,6 +71,7 @@ func (s *Service) Resolve(req Request, prompter Prompter) (*Plan, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	// Only the credentials the run uses; approval still covers every entry
 	scoped := project.WithCredentialsFor(req.Target.ToolName, unapproved.Runtime.CredentialPresets)
 	dind := precedence.DindEnabled(req.Flags.Dind, project)

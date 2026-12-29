@@ -106,7 +106,7 @@ func (r *ToolRun) WithCredential(host, secretPath string) *ToolRun {
 	return r
 }
 
-// WithRegistryLogin logs docker in to the registry host as username, with the password at secretPath.
+// WithRegistryLogin logs docker in to host with the password at secretPath.
 func (r *ToolRun) WithRegistryLogin(host, username, secretPath string) *ToolRun {
 	proxy := r.proxyRules()
 	proxy.Credentials = append(proxy.Credentials, credentialRule{
@@ -115,6 +115,7 @@ func (r *ToolRun) WithRegistryLogin(host, username, secretPath string) *ToolRun 
 		Username: username,
 		Secret:   secretPath,
 	})
+
 	return r
 }
 

@@ -32,7 +32,7 @@ type Resolved struct {
 	Env []string
 	// HostEnv is plain KEY=VALUE tool env, e.g. GH_HOST
 	HostEnv []string
-	// Username is a Docker registry login's, empty for other credentials
+	// Username is set for a Docker registry login only
 	Username string
 	// Format is the placeholder shape, empty for the default
 	Format sandbox.PlaceholderFormat
@@ -189,12 +189,15 @@ func expand(entry agenticrc.Credential) (preset, error) {
 	if !ok {
 		return preset{}, fmt.Errorf("unknown preset %q", entry.Preset)
 	}
+
 	if p.registry {
 		return withRegistry(p, entry)
 	}
+
 	if len(entry.Env) > 0 {
 		p.env = entry.Env
 	}
+
 	if entry.Host == "" {
 		return p, nil
 	}
@@ -210,12 +213,15 @@ func withRegistry(p preset, entry agenticrc.Credential) (preset, error) {
 	if len(entry.Env) > 0 {
 		return preset{}, fmt.Errorf("preset %q doesn't take env, as docker reads the login from its config", entry.Preset)
 	}
+
 	if entry.Host == "" {
 		return preset{}, fmt.Errorf("preset %q needs host", entry.Preset)
 	}
+
 	if slices.Contains(dockerHubHosts, entry.Host) {
 		return preset{}, fmt.Errorf("host %q is Docker Hub, which preset %q doesn't support", entry.Host, entry.Preset)
 	}
+
 	if !isRegistryHost(entry.Host) {
 		return preset{}, fmt.Errorf("host %q %s", entry.Host, registryHostRule)
 	}
@@ -224,7 +230,7 @@ func withRegistry(p preset, entry agenticrc.Credential) (preset, error) {
 	return p, nil
 }
 
-// isRegistryHost reports whether host is a lowercase DNS name with a dot, as docker needs.
+// isRegistryHost reports whether host is a lowercase DNS name with a dot.
 func isRegistryHost(host string) bool {
 	return strings.Contains(host, ".") &&
 		host == urlmatch.NormalizeHost(host) &&
@@ -327,11 +333,12 @@ func sourcePath(source SecretSource) string {
 	return ""
 }
 
-// describe names an entry in errors by its preset, with the registry, or hosts.
+// describe names an entry in errors.
 func describe(entry agenticrc.Credential) string {
 	if entry.Preset == agenticrc.PresetDockerRegistry && entry.Host != "" {
 		return "preset " + entry.Preset + ", " + entry.Host
 	}
+
 	if entry.Preset != "" {
 		return "preset " + entry.Preset
 	}
