@@ -63,6 +63,7 @@ type ToolRun struct {
 	dirs       []string // sandbox_dirs
 	storage    string   // sandbox_dirs_storage
 	flags      []string
+	pathDir    string // first on agentic's PATH
 	entrypoint bool
 	dir        string
 	container  string
@@ -122,6 +123,23 @@ func (r *ToolRun) Integrating(names ...string) *ToolRun {
 // WithProxy runs with --proxy.
 func (r *ToolRun) WithProxy() *ToolRun {
 	r.flags = append(r.flags, "--proxy")
+	return r
+}
+
+// WithDind runs the docker layer's image with --dind, with room for the daemon.
+func (r *ToolRun) WithDind() *ToolRun {
+	r.flags = append(
+		r.flags,
+		"--dind",
+		"--dind-pids-limit", sandbox.DefaultPidsLimit,
+		"--dind-memory", sandbox.DefaultMemory,
+	)
+	return r.InNamespace(DockerNamespace)
+}
+
+// WithPathDir puts dir first on agentic's own PATH, to wrap a command it runs.
+func (r *ToolRun) WithPathDir(dir string) *ToolRun {
+	r.pathDir = dir
 	return r
 }
 
@@ -238,7 +256,7 @@ func (r *ToolRun) Start() (*exec.Cmd, *bytes.Buffer) {
 	_ = os.Remove(filepath.Join(r.dir, ".done"))
 	before := proxyLogs(r.t)
 
-	cmd := AgenticCmdIn(r.dir, r.args(waitScript)...)
+	cmd := r.command(r.args(waitScript))
 	out := &bytes.Buffer{}
 	cmd.Stdout = out
 	cmd.Stderr = out
@@ -264,7 +282,7 @@ func (r *ToolRun) Start() (*exec.Cmd, *bytes.Buffer) {
 // Launch starts the run without waiting for the tool; the caller ends it.
 func (r *ToolRun) Launch() *exec.Cmd {
 	r.t.Helper()
-	cmd := AgenticCmdIn(r.workDir(), r.args(waitScript)...)
+	cmd := r.command(r.args(waitScript))
 	require.NoError(r.t, cmd.Start())
 	r.t.Cleanup(func() {
 		_ = cmd.Process.Kill()
@@ -323,9 +341,19 @@ func (r *ToolRun) runSucceeding(args []string) string {
 // exec runs agentic with args in the run's work dir, logs the output and returns it with agentic's error.
 func (r *ToolRun) exec(args []string) (string, error) {
 	r.t.Helper()
-	out, err := AgenticCmdIn(r.workDir(), args...).CombinedOutput()
+	out, err := r.command(args).CombinedOutput()
 	r.t.Logf("agentic %s\n%s", strings.Join(args, " "), out)
 	return string(out), err
+}
+
+// command returns agentic with args in the run's work dir, with the run's PATH.
+func (r *ToolRun) command(args []string) *exec.Cmd {
+	r.t.Helper()
+	cmd := AgenticCmdIn(r.workDir(), args...)
+	if r.pathDir != "" {
+		cmd.Env = append(cmd.Env, "PATH="+r.pathDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	}
+	return cmd
 }
 
 // recordProxyLog records the proxy log the run created, the one not in before; none means the run had no proxy.

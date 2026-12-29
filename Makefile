@@ -66,9 +66,10 @@ test-integration:
 		$(or $(addprefix ./test/integration/,$(PKGS)),./test/integration/...) 2>&1 | bin/testlog $(if $(GITHUB_ACTIONS),--groups); \
 		status=$$?; echo; go run -tags integration ./test/integration/cmd/cleanup $(if $(CI),,--all); exit $$status
 
-# The packages that pass inside an agentic run: images needs every tool's download hosts, microsandbox needs KVM.
+# The packages that pass inside an agentic run: images needs every tool's download hosts, microsandbox
+# needs KVM and dind a sidecar that can create user namespaces.
 test-integration-sandbox:
-	$(MAKE) test-integration PKGS="$(filter-out cmd platform images microsandbox,$(notdir $(wildcard test/integration/*)))"
+	$(MAKE) test-integration PKGS="$(filter-out cmd platform images microsandbox dind,$(notdir $(wildcard test/integration/*)))"
 
 lint:
 	golangci-lint run ./...

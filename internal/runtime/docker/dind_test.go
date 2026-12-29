@@ -8,6 +8,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/cmdlog"
 	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/dind"
@@ -134,6 +135,27 @@ func Test_dindHandle_runArgs(t *testing.T) {
 			"--default-address-pool=base=10.200.0.0/16,size=24",
 		}
 		assert.Equal(t, dockerdArgs, args[len(args)-3:], "dockerd must own its data-root to chmod it")
+	})
+
+	t.Run("mounts the CA bundle read-only when the proxy decrypts", func(t *testing.T) {
+		// Arrange
+		rs := toolRun{RunSpec: sandbox.RunSpec{
+			Mounts: []sandbox.Mount{{
+				Source:   "/tmp/run/ca-certificates.crt",
+				Target:   toolimage.SystemCABundlePath,
+				ReadOnly: true,
+			}},
+			Egress: sandbox.EgressPolicy{
+				Mode: sandbox.EgressEnforce,
+				CA:   testProxyCA,
+			},
+		}}
+
+		// Act
+		args := handle.runArgs(rs)
+
+		// Assert
+		assert.Contains(t, args, "--volume=/tmp/run/ca-certificates.crt:"+toolimage.SystemCABundlePath+":ro")
 	})
 
 	t.Run("proxy mode routes egress through the proxy", func(t *testing.T) {
@@ -264,6 +286,41 @@ func Test_workspaceMounts(t *testing.T) {
 
 	// Assert - tool home and caches stay out of the sidecar; read-only overlays stay read-only
 	assert.Equal(t, []sandbox.Mount{workspace, git}, result)
+}
+
+func Test_proxyCAMount(t *testing.T) {
+	bundle := sandbox.Mount{
+		Source:   "/home/user/.agentic/ca/bundle.pem",
+		Target:   toolimage.SystemCABundlePath,
+		ReadOnly: true,
+	}
+	mounts := []sandbox.Mount{
+		{Source: "/src/project", Target: "/workspace"},
+		bundle,
+	}
+
+	t.Run("returns the bundle when the proxy decrypts", func(t *testing.T) {
+		// Arrange
+		rs := sandbox.RunSpec{
+			Mounts: mounts,
+			Egress: sandbox.EgressPolicy{CA: testProxyCA},
+		}
+
+		// Act
+		mount, ok := proxyCAMount(rs)
+
+		// Assert
+		assert.True(t, ok)
+		assert.Equal(t, bundle, mount)
+	})
+
+	t.Run("returns nothing without a proxy CA", func(t *testing.T) {
+		// Act
+		_, ok := proxyCAMount(sandbox.RunSpec{Mounts: mounts})
+
+		// Assert
+		assert.False(t, ok)
+	})
 }
 
 func Test_writeDindClientConfig(t *testing.T) {

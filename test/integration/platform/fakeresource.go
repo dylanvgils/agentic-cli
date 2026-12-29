@@ -37,7 +37,7 @@ type FakeResource struct {
 	user     string
 	hardened bool
 	started  bool
-	upstream bool
+	server   string // host path of the fake HTTPS server's binary
 	certDir  string
 	port     string
 	cmd      []string
@@ -115,10 +115,12 @@ func (f *FakeResource) Started() *FakeResource {
 
 // ServingUpstream runs the fake upstream: HTTP on :80, HTTPS on :443 with a leaf for its aliases (see UpstreamCA).
 func (f *FakeResource) ServingUpstream() *FakeResource {
-	f.upstream = true
-	f.port = "443"
-	f.cmd = []string{"/fakeupstream"}
-	return f
+	return f.serving(fakeUpstreamBin)
+}
+
+// ServingRegistry runs the fake private registry: HTTPS on :443 with a leaf for its aliases (see UpstreamCA).
+func (f *FakeResource) ServingRegistry() *FakeResource {
+	return f.serving(fakeRegistryBin)
 }
 
 // Listening makes the container run a TCP server on ListenPort.
@@ -138,7 +140,7 @@ func (f *FakeResource) Create() *FakeResource {
 	f.t.Helper()
 	f.name = UniqueName(f.t)
 
-	if f.upstream {
+	if f.server != "" {
 		f.writeUpstreamCerts()
 	}
 	Docker(f.t, f.createArgs()...)
@@ -169,6 +171,14 @@ func (f *FakeResource) UpstreamCA() string {
 func (f *FakeResource) IP() string {
 	f.t.Helper()
 	return Docker(f.t, "inspect", "--format", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", f.name)
+}
+
+// serving runs the fake HTTPS server at bin.
+func (f *FakeResource) serving(bin string) *FakeResource {
+	f.server = bin
+	f.port = "443"
+	f.cmd = []string{"/" + filepath.Base(bin)}
+	return f
 }
 
 // createArgs returns the docker command creating the resource, running it when it has a command or was Started.
@@ -209,7 +219,7 @@ func (f *FakeResource) createArgs() []string {
 	return append(args, f.cmd...)
 }
 
-// writeUpstreamCerts writes a fresh CA and a leaf for the aliases, mounted with the fake upstream binary.
+// writeUpstreamCerts writes a fresh CA and a leaf for the aliases, mounted with the fake server's binary.
 func (f *FakeResource) writeUpstreamCerts() {
 	f.t.Helper()
 	require.NotEmpty(f.t, f.aliases, "fake upstream needs an alias to issue its cert for")
@@ -232,7 +242,7 @@ func (f *FakeResource) writeUpstreamCerts() {
 	} {
 		require.NoError(f.t, os.WriteFile(filepath.Join(f.certDir, name), data, 0o644))
 	}
-	f.mounts = append(f.mounts, fakeUpstreamBin+":/fakeupstream:ro", f.certDir+":/certs:ro")
+	f.mounts = append(f.mounts, f.server+":/"+filepath.Base(f.server)+":ro", f.certDir+":/certs:ro")
 }
 
 // awaitListening waits until the container accepts connections on its port.

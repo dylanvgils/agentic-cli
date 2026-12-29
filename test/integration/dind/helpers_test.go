@@ -1,0 +1,70 @@
+//go:build integration
+
+package dind
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+
+	"github.com/dylanvgils/agentic-cli/test/integration/platform"
+	"github.com/stretchr/testify/require"
+)
+
+const (
+	registryHost     = "registry.example.test"
+	registryUser     = "robot$agentic"
+	registryPassword = "test-secret-value"
+
+	privateImage = registryHost + "/project/app:latest"
+)
+
+// dockerWrapper makes the egress proxy trust a CA: %[1]s is the CA, %[2]s the real docker.
+const dockerWrapper = `#!/bin/sh
+case "$*" in
+*--name=agentic-proxy-*)
+  for arg do
+    shift
+    set -- "$@" "$arg"
+    if [ "$arg" = create ]; then
+      set -- "$@" --env=SSL_CERT_FILE=/registry-ca.pem '--volume=%[1]s:/registry-ca.pem:ro'
+    fi
+  done
+  ;;
+esac
+exec '%[2]s' "$@"
+`
+
+// startRegistry starts the private registry on agentic-net, the proxy's egress network.
+func startRegistry(t *testing.T) *platform.FakeResource {
+	t.Helper()
+	return platform.FakeContainer(t).
+		OnNetwork("agentic-net").
+		WithAlias(registryHost).
+		WithEnv("REGISTRY_HOST", registryHost).
+		WithEnv("REGISTRY_USER", registryUser).
+		WithEnv("REGISTRY_PASSWORD", registryPassword).
+		ServingRegistry().
+		Create()
+}
+
+// dindRun starts building a --dind run whose proxy trusts registry's CA.
+func dindRun(t *testing.T, registry *platform.FakeResource) *platform.ToolRun {
+	t.Helper()
+	docker, err := exec.LookPath("docker")
+	require.NoError(t, err)
+
+	dir := platform.TempDirIn(t, platform.RootDir())
+	script := fmt.Sprintf(dockerWrapper, registry.UpstreamCA(), docker)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "docker"), []byte(script), 0o755))
+	return platform.NewToolRun(t).
+		WithDind().
+		WithPathDir(dir)
+}
+
+// pullScript pulls the private image and prints pull=ok|failed.
+func pullScript() string {
+	return "docker pull " + privateImage + " 2>&1 && echo pull=ok || echo pull=failed\n"
+}
