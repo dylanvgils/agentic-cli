@@ -228,12 +228,12 @@
                   "env": {
                     "type": "array",
                     "items": { "type": "string" },
-                    "description": "Tool env vars set to the placeholder. Required without preset; replaces a preset's own list."
+                    "description": "Tool env vars set to the placeholder. Required without preset; replaces a preset's own list, refused with preset docker-registry. A name may appear in only one entry per tool."
                   },
                   "secret": {
                     "type": "string",
                     "minLength": 1,
-                    "description": "Host file with the secret: an absolute path, or one starting with ~/$HOME. One line, at most 64 KiB."
+                    "description": "Host file with the secret: an absolute path, or one starting with ~/$HOME. One line, at most 64 KiB. Or store:<name> for a stored secret."
                   },
                   "tools": {
                     "type": "array",
