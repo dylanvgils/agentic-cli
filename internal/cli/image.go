@@ -6,6 +6,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
+	"github.com/dylanvgils/agentic-cli/internal/infra/textutil"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/toolruns"
 	"github.com/spf13/cobra"
@@ -111,18 +112,10 @@ func writeImageTable(namespace string, images []*docker.ImageInfo) error {
 			tool:      info.Tool,
 			namespace: info.Namespace,
 			version:   info.Version,
-			base:      truncate(info.Base, baseMaxLength),
+			base:      textutil.Truncate(info.Base, baseMaxLength),
 			built:     info.Built,
 			size:      info.Size,
 		}
 	}
 	return writeTable(iostreams.Default().Out, rows)
-}
-
-// truncate cuts s to n characters and marks the cut with "...".
-func truncate(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[:n] + "..."
 }

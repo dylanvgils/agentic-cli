@@ -1,10 +1,13 @@
 package proxy
 
 import (
+	"net/http"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func Test_Summary_Flagged(t *testing.T) {
@@ -192,5 +195,63 @@ func TestReadSummary(t *testing.T) {
 
 		// Assert
 		assert.Equal(t, Summary{}, summary)
+	})
+}
+
+func TestReadSummary_longValues(t *testing.T) {
+	const length = 70_000
+
+	for _, tc := range []struct {
+		name   string
+		target string
+		want   string
+	}{
+		{
+			name:   "a long host",
+			target: strings.Repeat("a", length) + ":443",
+			want:   strings.Repeat("a", maxLoggedHost) + "...",
+		},
+		{
+			name:   "a long port",
+			target: "port.example:" + strings.Repeat("1", length),
+			want:   "port.example",
+		},
+	} {
+		t.Run(tc.name+" doesn't hide the hosts after it", func(t *testing.T) {
+			// Arrange
+			logFile, path := createAccessLog(t)
+			proxy := startProxy(t, NewServer(NewAllowlist(nil), NewLogger(logFile), false, nil))
+			for _, target := range []string{"first.example:443", tc.target, "evil.example:443"} {
+				resp := connect(t, proxy.Listener.Addr().String(), target)
+				require.Equal(t, http.StatusForbidden, resp.StatusCode)
+			}
+
+			// Act
+			summary := ReadSummary(path)
+
+			// Assert
+			assert.Equal(t, []string{"first.example", tc.want, "evil.example"}, summary.Denied.Hosts)
+			assert.Equal(t, 3, summary.Denied.Count)
+		})
+	}
+
+	t.Run("a long path doesn't hide the hosts after it", func(t *testing.T) {
+		// Arrange
+		logFile, path := createAccessLog(t)
+		rules := []Rule{{Host: "path.example", Paths: []string{"/org/**"}}}
+		proxy := startProxy(t, NewServer(NewAllowlist(rules), NewLogger(logFile), false, nil))
+		longPath := "/" + strings.Repeat("a", length)
+		for _, target := range []string{"first.example", "path.example" + longPath, "evil.example"} {
+			resp := proxyGet(t, proxy.URL, "http://"+target)
+			require.Equal(t, http.StatusForbidden, resp.StatusCode)
+			require.NoError(t, resp.Body.Close())
+		}
+
+		// Act
+		summary := ReadSummary(path)
+
+		// Assert
+		assert.Equal(t, []string{"first.example", "evil.example"}, summary.Denied.Hosts)
+		assert.Equal(t, []string{"path.example" + longPath[:maxLoggedPath] + "..."}, summary.Paths.Hosts)
 	})
 }
