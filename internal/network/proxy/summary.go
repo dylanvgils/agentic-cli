@@ -20,7 +20,7 @@ type Summary struct {
 	Refused    HostCount
 	Mismatched HostCount
 	Missed     HostCount
-	NoLogin    HostCount // only hosts that never got their login
+	NoLogin    HostCount
 	Attempts   int
 }
 
@@ -103,7 +103,7 @@ func ReadSummary(path string) Summary {
 		}
 	}
 
-	// Docker's first request never has the login, which can follow later in the log
+	// Docker always tries without the login first
 	for _, host := range noLogin {
 		if !loggedIn[host] {
 			s.NoLogin.add(host)

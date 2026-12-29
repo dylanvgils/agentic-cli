@@ -92,7 +92,7 @@ func printMissed(missed proxy.HostCount) {
 	logging.Detail("check that the tool reads one of the credential's env names and sends it in a listed header.")
 }
 
-// printNoLogin warns about registries that refused docker because it never sent their login.
+// printNoLogin warns about registries that never got their login.
 func printNoLogin(noLogin proxy.HostCount) {
 	if noLogin.Count == 0 {
 		return

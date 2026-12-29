@@ -21,7 +21,7 @@ const (
 	// EventClose marks a tunnel's closing entry.
 	EventClose Event = "close"
 
-	// EventLogin marks a tunnel's first request with a registry login's placeholder.
+	// EventLogin marks a tunnel's first request with a registry login.
 	EventLogin Event = "login"
 )
 
@@ -63,7 +63,7 @@ const (
 	// the placeholder. It repeats the tunnel's entry rather than counting a new attempt.
 	ReasonNoPlaceholder Reason = "no-placeholder"
 
-	// ReasonNoLogin is ReasonNoPlaceholder for a registry; normal if it also has an EventLogin.
+	// ReasonNoLogin is ReasonNoPlaceholder for a registry.
 	ReasonNoLogin Reason = "no-login"
 )
 

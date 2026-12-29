@@ -34,7 +34,7 @@ type Credential struct {
 	Headers     []string
 	Placeholder string
 	Secret      redact.String
-	// Registry marks a Docker registry login, which clients only send after a 401
+	// Registry marks a Docker registry login
 	Registry bool
 }
 

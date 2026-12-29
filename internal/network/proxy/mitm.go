@@ -245,7 +245,7 @@ func (s *Server) interceptFailed(entry Entry) func(http.ResponseWriter, *http.Re
 	}
 }
 
-// request notes a request with cred's placeholder and reports whether it's the tunnel's first.
+// request reports whether this is the tunnel's first request with cred's placeholder.
 func (a *authWatch) request(header http.Header, cred Credential) (first bool) {
 	return hasPlaceholder(header, cred) && a.sawPlaceholder.CompareAndSwap(false, true)
 }
@@ -262,7 +262,7 @@ func (a *authWatch) missedPlaceholder(cred Credential) bool {
 	return len(cred.Headers) > 0 && a.sawAuthFailure.Load() && !a.sawPlaceholder.Load()
 }
 
-// missedReason returns the log reason for a tunnel that missed cred's placeholder.
+// missedReason returns the log reason for a missed placeholder.
 func missedReason(cred Credential) Reason {
 	if cred.Registry {
 		return ReasonNoLogin
