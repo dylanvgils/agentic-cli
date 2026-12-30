@@ -40,8 +40,8 @@ func Test_presets(t *testing.T) {
 
 			// Assert
 			require.NoError(t, err, "the preset passes the proxy's validation")
-			assert.NotEmpty(t, resolved[0].Env)
-			assert.NotEmpty(t, resolved[0].Headers)
+			assert.NotEmpty(t, resolved[0].Credential.EnvNames())
+			assert.NotEmpty(t, resolved[0].Credential.Headers)
 		})
 	}
 }
@@ -110,11 +110,11 @@ func Test_presets_github(t *testing.T) {
 
 			// Assert
 			require.NoError(t, err)
-			assert.Equal(t, tt.want, resolved[0].Hosts)
-			assert.Equal(t, []string{"GITHUB_TOKEN", "GH_TOKEN"}, resolved[0].Env)
+			assert.Equal(t, tt.want, resolved[0].Credential.Hosts)
+			assert.Equal(t, []string{"GITHUB_TOKEN", "GH_TOKEN"}, resolved[0].Credential.EnvNames())
 			if tt.host != "" {
-				assert.Equal(t, []string{"GH_HOST=acme.ghe.com"}, resolved[0].HostEnv)
-				assert.Equal(t, sandbox.PlaceholderGitHubPAT, resolved[0].Format)
+				assert.Equal(t, []string{"GH_HOST=acme.ghe.com"}, resolved[0].Credential.HostEnv)
+				assert.Equal(t, sandbox.PlaceholderGitHubPAT, resolved[0].Credential.Format)
 			}
 		})
 	}
@@ -142,17 +142,21 @@ func Test_presets_dockerRegistry(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, resolved, 2)
 		assert.Equal(t, Resolved{
-			Hosts:    []string{"registry.example.test"},
-			Headers:  []string{"Authorization"},
-			Username: "robot$test",
-			PullOnly: true,
-			Secret: Secret{
-				Value:  "test-secret",
+			Credential: sandbox.Credential{
+				Name:     "AGENTIC_REGISTRY_1",
+				Hosts:    []string{"registry.example.test"},
+				Headers:  []string{"Authorization"},
+				Secret:   "test-secret",
+				Username: "robot$test",
+				PullOnly: true,
+			},
+			Origin: Origin{
 				Source: secret,
 				Path:   secret,
 			},
 		}, resolved[0])
-		assert.Equal(t, []string{"other.example.test"}, resolved[1].Hosts)
+		assert.Equal(t, "AGENTIC_REGISTRY_2", resolved[1].Credential.Name)
+		assert.Equal(t, []string{"other.example.test"}, resolved[1].Credential.Hosts)
 	})
 
 	for _, tc := range []struct {

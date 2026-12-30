@@ -352,7 +352,7 @@ func TestService_Resolve(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		require.Len(t, plan.config.Egress.Credentials, 1)
-		assert.Equal(t, []string{"api.example.test"}, plan.config.Egress.Credentials[0].Hosts)
+		assert.Equal(t, []string{"api.example.test"}, plan.config.Egress.Credentials[0].Credential.Hosts)
 		assert.Contains(t, stderr.String(), "injecting credentials for api.example.test")
 	})
 

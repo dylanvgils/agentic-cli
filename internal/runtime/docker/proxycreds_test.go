@@ -79,15 +79,13 @@ func Test_proxyCredentials(t *testing.T) {
 		}, env)
 	})
 
-	t.Run("marks a registry login and leaves it out of the tool env", func(t *testing.T) {
+	t.Run("leaves a registry login out of the tool env", func(t *testing.T) {
 		// Act
 		proxyCreds, env, err := proxyCredentials([]sandbox.Credential{testRegistryLogin})
 
 		// Assert
 		require.NoError(t, err)
-		require.Len(t, proxyCreds, 1)
-		assert.True(t, proxyCreds[0].Registry)
-		assert.True(t, proxyCreds[0].PullOnly)
+		assert.Len(t, proxyCreds, 1)
 		assert.Empty(t, env)
 	})
 

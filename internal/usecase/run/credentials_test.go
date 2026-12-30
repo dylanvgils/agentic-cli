@@ -58,13 +58,13 @@ func Test_Service_resolveCredentials(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		require.Len(t, resolved, 1)
-		assert.Equal(t, redact.String("test-secret"), resolved[0].Value)
+		assert.Equal(t, redact.String("test-secret"), resolved[0].Credential.Secret)
 		assert.Equal(t, secret, resolved[0].Path)
 	})
 }
 
 func Test_credentialSetup(t *testing.T) {
-	resolved := []credentials.Resolved{{Env: []string{"EXAMPLE_API_KEY"}}}
+	resolved := testResolved("EXAMPLE_API_KEY")
 	proxyInjects := runtimeConfig{Caps: sandbox.Capabilities{Isolation: sandbox.Isolation{CredentialsViaProxy: true}}}
 	runtimeInjects := runtimeConfig{}
 
@@ -128,56 +128,43 @@ func Test_credentialSetup(t *testing.T) {
 
 func Test_sandboxCredentials(t *testing.T) {
 	// Arrange
+	first := sandbox.Credential{Name: "EXAMPLE_TOKEN"}
+	second := sandbox.Credential{Name: "AGENTIC_REGISTRY_2"}
 	resolved := []credentials.Resolved{
-		{
-			Hosts:   []string{"api.example.test", "git.example.test"},
-			Headers: []string{"Authorization"},
-			Env:     []string{"EXAMPLE_TOKEN", "EXAMPLE_KEY"},
-			HostEnv: []string{"GH_HOST=acme.ghe.com"},
-			Format:  sandbox.PlaceholderGitHubPAT,
-			Secret:  credentials.Secret{Value: "test-secret"},
-		},
-		{
-			Hosts:    []string{"registry.example.test"},
-			Headers:  []string{"Authorization"},
-			Username: "robot$test",
-			PullOnly: true,
-			Secret:   credentials.Secret{Value: "other-secret"},
-		},
+		{Credential: first},
+		{Credential: second},
 	}
 
 	// Act
 	creds := sandboxCredentials(resolved)
 
 	// Assert
-	assert.Equal(t, []sandbox.Credential{
-		{
-			Name:    "EXAMPLE_TOKEN",
-			Aliases: []string{"EXAMPLE_KEY"},
-			Hosts:   []string{"api.example.test", "git.example.test"},
-			Headers: []string{"Authorization"},
-			Secret:  "test-secret",
-			HostEnv: []string{"GH_HOST=acme.ghe.com"},
-			Format:  sandbox.PlaceholderGitHubPAT,
-		},
-		{
-			Name:     "AGENTIC_REGISTRY_2",
-			Hosts:    []string{"registry.example.test"},
-			Headers:  []string{"Authorization"},
-			Secret:   "other-secret",
-			Username: "robot$test",
-			PullOnly: true,
-		},
-	}, creds)
+	assert.Equal(t, []sandbox.Credential{first, second}, creds)
 }
 
 func Test_checkCredentialEnv(t *testing.T) {
 	t.Run("accepts names nothing else sets", func(t *testing.T) {
 		// Arrange
-		in := runConfig{Egress: egressConfig{Credentials: []credentials.Resolved{{Env: []string{"EXAMPLE_TOKEN"}}}}}
+		in := runConfig{Egress: egressConfig{Credentials: testResolved("EXAMPLE_TOKEN")}}
 
 		// Act
 		err := checkCredentialEnv(in, []string{"OTHER=value"})
+
+		// Assert
+		assert.NoError(t, err)
+	})
+
+	t.Run("accepts the internal name of a registry login", func(t *testing.T) {
+		// Arrange
+		login := sandbox.Credential{
+			Name:     "AGENTIC_REGISTRY_1",
+			Username: "robot$test",
+		}
+		resolved := []credentials.Resolved{{Credential: login}}
+		in := runConfig{Egress: egressConfig{Credentials: resolved}}
+
+		// Act
+		err := checkCredentialEnv(in, nil)
 
 		// Assert
 		assert.NoError(t, err)
@@ -187,7 +174,7 @@ func Test_checkCredentialEnv(t *testing.T) {
 		for _, entry := range []string{"EXAMPLE_TOKEN=value", "EXAMPLE_TOKEN"} {
 			t.Run(entry, func(t *testing.T) {
 				// Arrange
-				in := runConfig{Egress: egressConfig{Credentials: []credentials.Resolved{{Env: []string{"EXAMPLE_TOKEN"}}}}}
+				in := runConfig{Egress: egressConfig{Credentials: testResolved("EXAMPLE_TOKEN")}}
 
 				// Act
 				err := checkCredentialEnv(in, []string{entry})
@@ -202,7 +189,7 @@ func Test_checkCredentialEnv(t *testing.T) {
 		for _, name := range []string{"HTTPS_PROXY", "TOOL_HOME", "AGENTIC_PROXY_CA", "GIT_SSL_CAINFO"} {
 			t.Run(name, func(t *testing.T) {
 				// Arrange
-				in := runConfig{Egress: egressConfig{Credentials: []credentials.Resolved{{Env: []string{name}}}}}
+				in := runConfig{Egress: egressConfig{Credentials: testResolved(name)}}
 
 				// Act
 				err := checkCredentialEnv(in, nil)
@@ -215,7 +202,7 @@ func Test_checkCredentialEnv(t *testing.T) {
 
 	t.Run("refuses docker names only with dind", func(t *testing.T) {
 		// Arrange
-		in := runConfig{Egress: egressConfig{Credentials: []credentials.Resolved{{Env: []string{"DOCKER_HOST"}}}}}
+		in := runConfig{Egress: egressConfig{Credentials: testResolved("DOCKER_HOST")}}
 		dindIn := in
 		dindIn.Dind.Enabled = true
 
@@ -230,7 +217,7 @@ func Test_checkCredentialEnv(t *testing.T) {
 
 	t.Run("refuses integration names only with the integration", func(t *testing.T) {
 		// Arrange
-		in := runConfig{Egress: egressConfig{Credentials: []credentials.Resolved{{Env: []string{"GRADLE_OPTS"}}}}}
+		in := runConfig{Egress: egressConfig{Credentials: testResolved("GRADLE_OPTS")}}
 		gradleIn := in
 		gradleIn.Egress.Integrations = []string{"gradle"}
 
@@ -264,12 +251,10 @@ func Test_checkCredentialEnv(t *testing.T) {
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				// Arrange
-				without := runConfig{Egress: egressConfig{Credentials: []credentials.Resolved{{Env: tc.credEnv}}}}
-				with := runConfig{
-					Egress: egressConfig{
-						Credentials: []credentials.Resolved{{Env: tc.credEnv, HostEnv: []string{"GH_HOST=acme.ghe.com"}}},
-					},
-				}
+				without := runConfig{Egress: egressConfig{Credentials: testResolved(tc.credEnv...)}}
+				withHost := testResolved(tc.credEnv...)
+				withHost[0].Credential.HostEnv = []string{"GH_HOST=acme.ghe.com"}
+				with := runConfig{Egress: egressConfig{Credentials: withHost}}
 
 				// Act
 				withoutErr := checkCredentialEnv(without, tc.env)
@@ -287,7 +272,7 @@ func Test_checkCredentialPaths(t *testing.T) {
 	t.Run("secret outside every mount is accepted", func(t *testing.T) {
 		// Arrange
 		resolved := []credentials.Resolved{{
-			Secret: credentials.Secret{Path: filepath.Join(t.TempDir(), "token")},
+			Origin: credentials.Origin{Path: filepath.Join(t.TempDir(), "token")},
 		}}
 		mounts := mountSet{
 			mounts:   parseMounts(t, "", t.TempDir()+":/data", "agentic-cache:/cache"),
@@ -305,7 +290,7 @@ func Test_checkCredentialPaths(t *testing.T) {
 		// Arrange
 		dir := t.TempDir()
 		resolved := []credentials.Resolved{{
-			Secret: credentials.Secret{Path: filepath.Join(dir, "nested", "token")},
+			Origin: credentials.Origin{Path: filepath.Join(dir, "nested", "token")},
 		}}
 		mounts := mountSet{mounts: parseMounts(t, "", dir+":/data:ro"), toolHome: t.TempDir()}
 
@@ -320,7 +305,7 @@ func Test_checkCredentialPaths(t *testing.T) {
 		// Arrange
 		toolHome := t.TempDir()
 		resolved := []credentials.Resolved{{
-			Secret: credentials.Secret{Path: filepath.Join(toolHome, "claude", "token")},
+			Origin: credentials.Origin{Path: filepath.Join(toolHome, "claude", "token")},
 		}}
 		mounts := mountSet{
 			mounts:   parseMounts(t, toolHome, "$TOOL_HOME/claude:$CONTAINER_HOME/.claude"),
@@ -339,7 +324,7 @@ func Test_checkCredentialPaths(t *testing.T) {
 		cwd, err := os.Getwd()
 		require.NoError(t, err)
 		resolved := []credentials.Resolved{{
-			Secret: credentials.Secret{Path: filepath.Join(cwd, "token")},
+			Origin: credentials.Origin{Path: filepath.Join(cwd, "token")},
 		}}
 
 		// Act
@@ -360,7 +345,7 @@ func Test_checkCredentialPaths(t *testing.T) {
 		link := filepath.Join(t.TempDir(), "token")
 		require.NoError(t, os.Symlink(target, link))
 		resolved := []credentials.Resolved{{
-			Secret: credentials.Secret{Path: link},
+			Origin: credentials.Origin{Path: link},
 		}}
 		mounts := mountSet{mounts: parseMounts(t, "", mounted+":/data"), toolHome: t.TempDir()}
 
@@ -377,7 +362,7 @@ func Test_warnNotices(t *testing.T) {
 	stderr := iostreamstest.StubErr(t)
 	creds := []credentials.Resolved{
 		{
-			Secret: credentials.Secret{Notice: "secret github expires on 2027-03-01"},
+			Origin: credentials.Origin{Notice: "secret github expires on 2027-03-01"},
 		},
 		{},
 	}
@@ -464,18 +449,18 @@ func Test_describeInjection(t *testing.T) {
 	// Arrange
 	creds := []credentials.Resolved{
 		{
-			Hosts: []string{"api.example.test", "git.example.test"},
-			Secret: credentials.Secret{
-				Value:  "test-secret",
-				Source: "/home/user/.secrets/example",
+			Credential: sandbox.Credential{
+				Hosts:  []string{"api.example.test", "git.example.test"},
+				Secret: "test-secret",
 			},
+			Origin: credentials.Origin{Source: "/home/user/.secrets/example"},
 		},
 		{
-			Hosts: []string{"other.example.test"},
-			Secret: credentials.Secret{
-				Value:  "test-secret",
-				Source: "/home/user/.secrets/other",
+			Credential: sandbox.Credential{
+				Hosts:  []string{"other.example.test"},
+				Secret: "test-secret",
 			},
+			Origin: credentials.Origin{Source: "/home/user/.secrets/other"},
 		},
 	}
 

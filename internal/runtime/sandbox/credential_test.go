@@ -25,6 +25,38 @@ func TestCredential_String(t *testing.T) {
 	assert.Equal(t, "EXAMPLE_TOKEN@api.example.test,git.example.test", result)
 }
 
+func TestCredential_EnvNames(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		cred Credential
+		want []string
+	}{
+		{
+			name: "name and aliases",
+			cred: Credential{
+				Name:    "EXAMPLE_TOKEN",
+				Aliases: []string{"EXAMPLE_KEY"},
+			},
+			want: []string{"EXAMPLE_TOKEN", "EXAMPLE_KEY"},
+		},
+		{
+			name: "none for a registry login",
+			cred: Credential{
+				Name:     "AGENTIC_REGISTRY_1",
+				Username: "robot$test",
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			names := tc.cred.EnvNames()
+
+			// Assert
+			assert.Equal(t, tc.want, names)
+		})
+	}
+}
+
 func TestCredential_redactsSecret(t *testing.T) {
 	cred := Credential{
 		Name:   "EXAMPLE_TOKEN",

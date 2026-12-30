@@ -16,6 +16,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/image/marketplace"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools/builtin"
+	"github.com/dylanvgils/agentic-cli/internal/network/credentials"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox/microsandboxtest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -462,4 +463,14 @@ func writePackageJSON(t *testing.T, dir string) {
 	t.Helper()
 	require.NoError(t, os.MkdirAll(dir, 0o700))
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "package.json"), []byte("{}"), 0o600))
+}
+
+// testResolved returns one resolved credential with the env vars env.
+func testResolved(env ...string) []credentials.Resolved {
+	return []credentials.Resolved{{
+		Credential: sandbox.Credential{
+			Name:    env[0],
+			Aliases: env[1:],
+		},
+	}}
 }

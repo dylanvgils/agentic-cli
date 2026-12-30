@@ -38,6 +38,16 @@ func (c Credential) IsRegistryLogin() bool {
 	return c.Username != ""
 }
 
+// EnvNames returns the tool env vars carrying the placeholder.
+func (c Credential) EnvNames() []string {
+	if c.IsRegistryLogin() {
+		return nil
+	}
+
+	names := []string{c.Name}
+	return append(names, c.Aliases...)
+}
+
 // RegistryLogin returns c as a login with placeholder as the password.
 func (c Credential) RegistryLogin(placeholder string) RegistryLogin {
 	return RegistryLogin{
