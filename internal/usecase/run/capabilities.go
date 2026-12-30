@@ -23,42 +23,50 @@ const (
 
 // featureRule says how a run handles one Features field its runtime lacks.
 type featureRule struct {
-	has      func(sandbox.Features) bool // reads the field
+	field    func(*sandbox.Features) *bool       // the field it covers
+	needed   func(Flags, *agenticrc.Config) bool // a run with these flags and config needs it
+	relied   func(sandbox.RunSpec) bool          // optional: a spec relies on it, so checkSpec refuses it
+	spec     string                              // relied: checkSpec's name for it
 	policy   featurePolicy
 	shadowed func(sandbox.Features) bool          // optional: a broader missing feature is reported instead
 	refused  func(Request) string                 // refuse: names the feature and its source
 	hint     string                               // refuse: prefix for "use --runtime docker"
 	refuse   func(Request, sandbox.Runtime) error // refuse: an error of its own that replaces the joined one
 	warn     func(Request) string                 // warn: the whole message
-	spec     string                               // checkSpec's name; "" when checkSpec skips it
 }
 
 // featureRules covers every Features field, in field order.
 var featureRules = []featureRule{
 	{
-		has:     func(f sandbox.Features) bool { return f.Proxy },
+		field:   func(f *sandbox.Features) *bool { return &f.Proxy },
+		needed:  needsProxy,
+		relied:  sandbox.RunSpec.ProxyEnabled,
+		spec:    "the egress proxy",
 		policy:  policyRefuse,
 		refused: func(req Request) string { return fmt.Sprintf("the egress proxy (%s)", proxySource(req)) },
 		hint:    "pass --no-proxy to run without the proxy, or ",
-		spec:    "the egress proxy",
 	},
 	{
-		has:      func(f sandbox.Features) bool { return f.ProxyMonitor },
+		field:    func(f *sandbox.Features) *bool { return &f.ProxyMonitor },
+		needed:   needsProxyMonitor,
+		relied:   func(rs sandbox.RunSpec) bool { return rs.Egress.Mode == sandbox.EgressMonitor },
+		spec:     "proxy monitor mode",
 		policy:   policyRefuse,
 		shadowed: func(f sandbox.Features) bool { return f.Proxy },
 		refused:  func(req Request) string { return fmt.Sprintf("proxy monitor mode (%s)", proxySource(req)) },
 		hint:     "pass --proxy to enforce the allowlist instead, or ",
-		spec:     "proxy monitor mode",
 	},
 	{
-		has:    func(f sandbox.Features) bool { return f.Dind },
+		field:  func(f *sandbox.Features) *bool { return &f.Dind },
+		needed: needsDind,
 		policy: policyWarn,
 		warn: func(req Request) string {
 			return fmt.Sprintf("%s has no Docker daemon, so it ignores %s", runtimeSource(req), dindSource(req))
 		},
 	},
 	{
-		has:      func(f sandbox.Features) bool { return f.DindLimits },
+		field:    func(f *sandbox.Features) *bool { return &f.DindLimits },
+		needed:   func(flags Flags, rc *agenticrc.Config) bool { return needsDind(flags, rc) && dindLimitsSet(flags, rc) },
 		policy:   policyWarn,
 		shadowed: func(f sandbox.Features) bool { return f.Dind },
 		warn: func(req Request) string {
@@ -66,29 +74,36 @@ var featureRules = []featureRule{
 		},
 	},
 	{
-		has:     func(f sandbox.Features) bool { return f.CredentialInjection },
+		field:   func(f *sandbox.Features) *bool { return &f.CredentialInjection },
+		needed:  func(_ Flags, rc *agenticrc.Config) bool { return setsCredentials(rc) },
+		relied:  func(rs sandbox.RunSpec) bool { return len(rs.Credentials) > 0 },
+		spec:    "credential injection",
 		policy:  policyRefuse,
 		refused: func(req Request) string { return fmt.Sprintf("proxy credentials (%s)", credentialsSource(req)) },
-		spec:    "credential injection",
 	},
 	{
-		has:      func(f sandbox.Features) bool { return f.PullOnlyCredentials },
+		field:    func(f *sandbox.Features) *bool { return &f.PullOnlyCredentials },
+		needed:   func(_ Flags, rc *agenticrc.Config) bool { return setsPullOnly(rc) },
+		relied:   func(rs sandbox.RunSpec) bool { return slices.ContainsFunc(rs.Credentials, isPullOnly) },
+		spec:     "pull-only registry logins",
 		policy:   policyRefuse,
 		shadowed: func(f sandbox.Features) bool { return f.CredentialInjection },
 		refuse:   refusePullOnly,
-		spec:     "pull-only registry logins",
 	},
 	{
-		has:    func(f sandbox.Features) bool { return f.PathRules },
+		field:  func(f *sandbox.Features) *bool { return &f.PathRules },
+		needed: func(flags Flags, rc *agenticrc.Config) bool { return setsPathRules(rc) && viaProxy(flags, rc) },
+		relied: func(rs sandbox.RunSpec) bool { return rs.ProxyEnabled() && rs.Egress.HasPathRules() },
+		spec:   "path rules",
 		policy: policyWarn,
 		warn: func(req Request) string {
 			rules := pathRulesSource(req)
 			return fmt.Sprintf("msb's network rules can't limit hosts to paths, so they allow the hosts of %s on every path; use --proxy-backend agentic to limit them", rules)
 		},
-		spec: "path rules",
 	},
 	{
-		has:    func(f sandbox.Features) bool { return f.ProxyIntegrations },
+		field:  func(f *sandbox.Features) *bool { return &f.ProxyIntegrations },
+		needed: needsIntegrations,
 		policy: policyWarn,
 		warn: func(req Request) string {
 			runtime := runtimeSource(req)
@@ -97,64 +112,63 @@ var featureRules = []featureRule{
 		},
 	},
 	{
-		has:    func(f sandbox.Features) bool { return f.PidsLimit },
+		field: func(f *sandbox.Features) *bool { return &f.PidsLimit },
+		needed: func(flags Flags, rc *agenticrc.Config) bool {
+			return flags.Limits.PidsLimit != "" || rc.Run.PidsLimit != ""
+		},
 		policy: policyWarn,
 		warn: func(req Request) string {
 			return fmt.Sprintf("%s ignores the process limit ([run] pids_limit or --pids-limit); the VM has its own kernel", runtimeSource(req))
 		},
 	},
 	{
-		has:    func(f sandbox.Features) bool { return f.PortsWithProxy },
+		field:  func(f *sandbox.Features) *bool { return &f.PortsWithProxy },
+		needed: func(flags Flags, rc *agenticrc.Config) bool { return portsSet(flags, rc) && viaProxy(flags, rc) },
+		relied: func(rs sandbox.RunSpec) bool { return rs.ProxyEnabled() && len(rs.Ports) > 0 },
+		spec:   "published ports with the egress proxy",
 		policy: policyRefuse,
 		refuse: refusePortsWithProxy,
-		spec:   "published ports with the egress proxy",
 	},
 }
 
 // reported reports whether r's feature is in missing and no broader missing feature covers it.
 func (r featureRule) reported(missing sandbox.Features) bool {
-	return r.has(missing) && (r.shadowed == nil || !r.shadowed(missing))
+	return *r.field(&missing) && (r.shadowed == nil || !r.shadowed(missing))
 }
 
-// requiredFeatures returns what a run with flags and rc needs; the proxy counts only when asked for, not when credentials force it.
+// requiredFeatures returns what a run with flags and rc needs.
 func requiredFeatures(flags Flags, rc *agenticrc.Config) sandbox.Features {
-	proxy := rc.Run.Proxy
-	proxyMode := precedence.RequestedProxyMode(flags.Proxy, rc)
-	dind := precedence.DindEnabled(flags.Dind, rc)
-	ports := portsSet(flags, rc)
-	integrations := precedence.ProxyIntegrations(flags.Proxy, rc)
-	hasCredentials := len(proxy.Credentials) > 0
-	viaProxy := proxyMode.Enabled() || hasCredentials
-	return sandbox.Features{
-		Proxy:               proxyMode.Enabled(),
-		ProxyMonitor:        proxyMode == sandbox.EgressMonitor,
-		Dind:                dind,
-		DindLimits:          dind && dindLimitsSet(flags, rc),
-		CredentialInjection: hasCredentials,
-		PullOnlyCredentials: setsPullOnly(rc),
-		PathRules:           len(proxy.AllowedPaths) > 0 && viaProxy,
-		ProxyIntegrations:   len(integrations) > 0 && viaProxy,
-		PidsLimit:           flags.Limits.PidsLimit != "" || rc.Run.PidsLimit != "",
-		PortsWithProxy:      ports && viaProxy,
+	var need sandbox.Features
+	for _, r := range featureRules {
+		*r.field(&need) = r.needed(flags, rc)
 	}
+	return need
 }
 
 // specFeatures returns the security features rs relies on its runtime to enforce.
 func specFeatures(rs sandbox.RunSpec) sandbox.Features {
-	return sandbox.Features{
-		Proxy:               rs.ProxyEnabled(),
-		ProxyMonitor:        rs.Egress.Mode == sandbox.EgressMonitor,
-		CredentialInjection: len(rs.Credentials) > 0,
-		PullOnlyCredentials: slices.ContainsFunc(rs.Credentials, isPullOnly),
-		PathRules:           rs.ProxyEnabled() && rs.Egress.HasPathRules(),
-		PortsWithProxy:      rs.ProxyEnabled() && len(rs.Ports) > 0,
+	var need sandbox.Features
+	for _, r := range featureRules {
+		if r.relied != nil {
+			*r.field(&need) = r.relied(rs)
+		}
 	}
+	return need
+}
+
+// missingFeatures returns the features in need that offered lacks.
+func missingFeatures(offered, need sandbox.Features) sandbox.Features {
+	var missing sandbox.Features
+	for _, r := range featureRules {
+		*r.field(&missing) = *r.field(&need) && !*r.field(&offered)
+	}
+	return missing
 }
 
 // checkCapabilities refuses missing security features and warns about ignored settings.
 func checkCapabilities(req Request, runtime sandbox.Runtime, offered sandbox.Features) error {
 	needs := requiredFeatures(req.Flags, req.Project.Config)
-	missing := offered.Missing(needs)
+	missing := missingFeatures(offered, needs)
 	if err := refuseMissing(req, runtime, missing); err != nil {
 		return err
 	}
@@ -167,7 +181,7 @@ func checkCapabilities(req Request, runtime sandbox.Runtime, offered sandbox.Fea
 // request before any prompt, so a spec built some other way can't run with a control silently dropped.
 func checkSpec(rs sandbox.RunSpec, offered sandbox.Features) error {
 	needs := specFeatures(rs)
-	missing := offered.Missing(needs)
+	missing := missingFeatures(offered, needs)
 
 	var refused []string
 	for _, r := range featureRules {
@@ -232,6 +246,33 @@ func refusePortsWithProxy(req Request, runtime sandbox.Runtime) error {
 func refusePullOnly(req Request, _ sandbox.Runtime) error {
 	source := layerSource(req.Project.Layers, "[[run.proxy.credentials]]", setsPullOnly)
 	return fmt.Errorf("msb's network rules can't keep the docker-registry login of %s pull-only; use --proxy-backend agentic, or set push = true on it to allow pushes", source)
+}
+
+// needsProxy reports whether flags or rc ask for the proxy, ignoring credentials.
+func needsProxy(flags Flags, rc *agenticrc.Config) bool {
+	mode := precedence.RequestedProxyMode(flags.Proxy, rc)
+	return mode.Enabled()
+}
+
+// needsProxyMonitor reports whether flags or rc ask for the proxy's monitor mode.
+func needsProxyMonitor(flags Flags, rc *agenticrc.Config) bool {
+	return precedence.RequestedProxyMode(flags.Proxy, rc) == sandbox.EgressMonitor
+}
+
+// needsDind reports whether flags or rc ask for a Docker daemon.
+func needsDind(flags Flags, rc *agenticrc.Config) bool {
+	return precedence.DindEnabled(flags.Dind, rc)
+}
+
+// needsIntegrations reports whether a proxied run sets proxy integrations.
+func needsIntegrations(flags Flags, rc *agenticrc.Config) bool {
+	integrations := precedence.ProxyIntegrations(flags.Proxy, rc)
+	return len(integrations) > 0 && viaProxy(flags, rc)
+}
+
+// viaProxy reports whether flags or rc ask for the proxy, or rc declares credentials.
+func viaProxy(flags Flags, rc *agenticrc.Config) bool {
+	return needsProxy(flags, rc) || setsCredentials(rc)
 }
 
 // dindLimitsSet reports whether flags or rc set Docker daemon limits.

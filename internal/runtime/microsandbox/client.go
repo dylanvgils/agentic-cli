@@ -64,11 +64,7 @@ func (c *Client) Capabilities(agenticProxy bool) sandbox.Capabilities {
 		Isolation: sandbox.Isolation{Boundary: sandbox.BoundaryVM},
 	}
 	if agenticProxy {
-		caps.ProxyMonitor = true
-		caps.PathRules = true
-		caps.PullOnlyCredentials = true
-		caps.CredentialsViaProxy = true
-		caps.EgressViaProxy = true
+		return caps.WithAgenticProxy()
 	}
 	return caps
 }

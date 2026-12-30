@@ -55,18 +55,14 @@ type Isolation struct {
 	EgressViaProxy bool
 }
 
-// Missing returns the features in need that f lacks.
-func (f Features) Missing(need Features) Features {
-	return Features{
-		Proxy:               need.Proxy && !f.Proxy,
-		ProxyMonitor:        need.ProxyMonitor && !f.ProxyMonitor,
-		Dind:                need.Dind && !f.Dind,
-		DindLimits:          need.DindLimits && !f.DindLimits,
-		CredentialInjection: need.CredentialInjection && !f.CredentialInjection,
-		PullOnlyCredentials: need.PullOnlyCredentials && !f.PullOnlyCredentials,
-		PathRules:           need.PathRules && !f.PathRules,
-		ProxyIntegrations:   need.ProxyIntegrations && !f.ProxyIntegrations,
-		PidsLimit:           need.PidsLimit && !f.PidsLimit,
-		PortsWithProxy:      need.PortsWithProxy && !f.PortsWithProxy,
-	}
+// WithAgenticProxy returns c plus what agentic-proxy offers on every runtime.
+func (c Capabilities) WithAgenticProxy() Capabilities {
+	c.Proxy = true
+	c.ProxyMonitor = true
+	c.CredentialInjection = true
+	c.PullOnlyCredentials = true
+	c.PathRules = true
+	c.CredentialsViaProxy = true
+	c.EgressViaProxy = true
+	return c
 }

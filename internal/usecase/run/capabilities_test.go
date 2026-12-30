@@ -156,22 +156,46 @@ func Test_featureRules(t *testing.T) {
 		field := typ.Field(i)
 		t.Run(field.Name, func(t *testing.T) {
 			// Arrange
-			require.Equal(t, reflect.Bool, field.Type.Kind(), "featureRules only reads bool fields")
+			require.Equal(t, reflect.Bool, field.Type.Kind(), "featureRules only covers bool fields")
 			var only sandbox.Features
 			reflect.ValueOf(&only).Elem().Field(i).SetBool(true)
 
 			// Act
-			matches := 0
+			var rules []featureRule
 			for _, r := range featureRules {
-				if r.has(only) {
-					matches++
+				if *r.field(&only) {
+					rules = append(rules, r)
 				}
 			}
 
 			// Assert
-			assert.Equal(t, 1, matches, "featureRules needs exactly one entry for %s", field.Name)
+			require.Len(t, rules, 1, "featureRules needs exactly one row for %s", field.Name)
+			rule := rules[0]
+			assert.NotNil(t, rule.needed, "the row says when a run needs %s", field.Name)
+			assert.Equal(t, rule.relied != nil, rule.spec != "", "relied and spec go together")
+			if rule.policy == policyRefuse {
+				assert.NotNil(t, rule.relied, "checkSpec backs up every refused feature")
+			}
 		})
 	}
+}
+
+func Test_missingFeatures(t *testing.T) {
+	// Arrange
+	offered := sandbox.Features{
+		Proxy: true,
+		Dind:  true,
+	}
+	need := sandbox.Features{
+		Proxy:     true,
+		PathRules: true,
+	}
+
+	// Act
+	missing := missingFeatures(offered, need)
+
+	// Assert
+	assert.Equal(t, sandbox.Features{PathRules: true}, missing)
 }
 
 func Test_checkCapabilities(t *testing.T) {
