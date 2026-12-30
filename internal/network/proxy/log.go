@@ -104,7 +104,7 @@ type Entry struct {
 	Host     string   `json:"host"`
 	Port     string   `json:"port"`
 	Decision Decision `json:"decision"`
-	// Enforced reports whether Decision was acted on; always false in monitor mode, where a "deny" is only observed, not blocked.
+	// Enforced reports whether Decision was acted on; monitor mode only logs most denials.
 	Enforced bool `json:"enforced"`
 	// Intercepted reports whether the tunnel was TLS-terminated for a credential or path rule host; not whether a secret
 	// was swapped in.

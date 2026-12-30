@@ -18,7 +18,7 @@ func printProxySummary(logFile string, mode sandbox.EgressMode) {
 	logging.Blank()
 	printDenied(s, mode == sandbox.EgressMonitor)
 	printPaths(s.Paths, mode == sandbox.EgressMonitor)
-	printPushes(s.Pushes, mode == sandbox.EgressMonitor)
+	printPushes(s.Pushes)
 	printRefused(s.Refused)
 	printMismatched(s.Mismatched, mode == sandbox.EgressMonitor)
 	printMissed(s.Missed)
@@ -56,18 +56,14 @@ func printPaths(paths proxy.HostCount, monitor bool) {
 	logging.Detail("add the ones you want to allow to their host's paths in [[run.proxy.allowed_paths]].")
 }
 
-// printPushes reports pushes to pull-only registries, blocked or only logged.
-func printPushes(pushes proxy.HostCount, monitor bool) {
+// printPushes reports requests to pull-only registries, blocked in both modes.
+func printPushes(pushes proxy.HostCount) {
 	if pushes.Count == 0 {
 		return
 	}
 
-	verb := "blocked"
-	if monitor {
-		verb = "would block"
-	}
 	hosts := strings.Join(pushes.Hosts, ", ")
-	logging.Infof("proxy %s %d push or delete request(s) to pull-only registries: %s", verb, pushes.Count, hosts)
+	logging.Infof("proxy blocked %d push, delete or undecrypted request(s) to pull-only registries: %s", pushes.Count, hosts)
 	logging.Detail("set push = true on the registry's [[run.proxy.credentials]] entry to permit.")
 }
 

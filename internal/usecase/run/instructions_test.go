@@ -133,6 +133,16 @@ func Test_Service_buildInstructions(t *testing.T) {
 			rc:     agenticrc.Run{Proxy: registryRC},
 		},
 		{
+			golden: "container-monitor-registry-dind",
+			docker: built,
+			tool:   "claude",
+			flags: Flags{
+				Proxy: precedence.ProxyInput{MonitorFlag: true},
+				Dind:  precedence.DindInput{DindFlag: true},
+			},
+			rc: agenticrc.Run{Proxy: registryRC},
+		},
+		{
 			golden: "container-ports-dind",
 			docker: built,
 			tool:   "claude",
@@ -417,21 +427,6 @@ func TestPreviewInstructions(t *testing.T) {
 		require.NoError(t, err)
 		assert.Contains(t, content, "## Docker")
 		assert.NotContains(t, content, "registry.example.test")
-	})
-
-	t.Run("monitor mode doesn't call a registry pull-only", func(t *testing.T) {
-		// Arrange
-		req := newRegistryRequest(t)
-		req.Flags.Dind = precedence.DindInput{DindFlag: true}
-		req.Flags.Proxy.MonitorFlag = true
-
-		// Act
-		content, err := newTestService(&dockertest.Fake{}, nil).PreviewInstructions(req)
-
-		// Assert
-		require.NoError(t, err)
-		assert.Contains(t, content, "already logged in to: registry.example.test")
-		assert.NotContains(t, content, "Only pulls work on")
 	})
 
 	t.Run("ignores an invalid machine-wide marketplace", func(t *testing.T) {

@@ -36,7 +36,7 @@ secret = "store:harbor"
 ```
 
 - Add an entry per registry.
-- The login is pull-only, except in [monitor mode](egress-proxy.md#monitor-mode): the proxy answers everything but `GET` and `HEAD` with a 405. `push = true` on the entry lets the agent do whatever the account can, deleting included.
+- The login is pull-only, also in [monitor mode](egress-proxy.md#monitor-mode): the proxy answers everything but `GET` and `HEAD` with a 405. `push = true` on the entry lets the agent do whatever the account can, deleting included.
 - Prefer an account that can only pull what the agent needs. The agent can read whatever the account can, and the registry's [tokens](credential-injection.md#limitations) hold its push rights, also outside the sandbox.
 - With microsandbox, a pull-only login needs [`backend = "agentic"`](egress-proxy.md#with-microsandbox).
 - If a pull is blocked on another host, such as the registry's storage, add it to `allowed_hosts`.

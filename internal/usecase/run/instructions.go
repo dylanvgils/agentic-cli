@@ -108,6 +108,8 @@ func (s *Service) PreviewInstructions(req Request) (string, error) {
 
 // instructionsFacts inspects the image and resolves the run's settings into what the block describes.
 func (s *Service) instructionsFacts(c runConfig) instructionsFacts {
+	creds := c.RC.Run.Proxy.Credentials
+
 	return instructionsFacts{
 		caps:          c.Runtime.Caps,
 		image:         c.Image,
@@ -121,21 +123,11 @@ func (s *Service) instructionsFacts(c runConfig) instructionsFacts {
 		dindEnabled:   c.Dind.Enabled,
 		ports:         c.Ports,
 		rules:         proxyRules(c),
-		registries:    credentials.RegistryHosts(c.RC.Run.Proxy.Credentials),
-		pullOnly:      pullOnlyRegistries(c),
+		registries:    credentials.RegistryHosts(creds),
+		pullOnly:      credentials.PullOnlyHosts(creds),
 		webSearchTool: c.Tool.Runtime.WebSearchTool,
 		custom:        c.RC.Run.Instructions.Custom,
 	}
-}
-
-// pullOnlyRegistries returns the registries the proxy blocks pushes to.
-func pullOnlyRegistries(c runConfig) []string {
-	// Monitor mode blocks nothing
-	if c.Egress.Mode == sandbox.EgressMonitor {
-		return nil
-	}
-
-	return credentials.PullOnlyHosts(c.RC.Run.Proxy.Credentials)
 }
 
 // renderInstructions writes f as the environment-instructions Markdown, one section per writer.
@@ -285,7 +277,7 @@ func writePrivilegeSection(b *strings.Builder, isolation sandbox.Isolation) {
 	b.WriteString("- `sudo`, apt and binding ports below 1024 fail.\n\n")
 }
 
-// writeNetworkSection is only written when the proxy is enabled and the runtime offers it; in monitor mode nothing is blocked, so it lists no hosts.
+// writeNetworkSection describes the proxy, if on and offered; monitor mode lists no hosts.
 func writeNetworkSection(b *strings.Builder, f instructionsFacts) {
 	if !f.proxyMode.Enabled() || !f.caps.Proxy {
 		return
@@ -293,7 +285,7 @@ func writeNetworkSection(b *strings.Builder, f instructionsFacts) {
 
 	b.WriteString("## Network\n\n")
 	if f.proxyMode == sandbox.EgressMonitor {
-		b.WriteString("- All traffic goes through an egress proxy that logs every request and blocks nothing.\n\n")
+		writeMonitorLine(b, f.pullOnly)
 		return
 	}
 
@@ -333,6 +325,16 @@ func writeNetworkSection(b *strings.Builder, f instructionsFacts) {
 		b.WriteString("- Other paths on a host limited to some paths get HTTP 403 too; tell the user which path and why, so they can add it to allowed_paths.\n")
 	}
 	b.WriteString("\n")
+}
+
+// writeMonitorLine says monitor mode only logs, except for pull-only registries.
+func writeMonitorLine(b *strings.Builder, pullOnly []string) {
+	b.WriteString("- All traffic goes through an egress proxy that logs every request and blocks nothing")
+	if len(pullOnly) > 0 {
+		fmt.Fprintf(b, ", except pushes, deletes and undecrypted tunnels to: %s", strings.Join(pullOnly, ", "))
+	}
+
+	b.WriteString(".\n\n")
 }
 
 // writePortsSection is only written when the run forwards ports; it tells the agent how to show a Docker container on one.
