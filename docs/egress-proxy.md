@@ -28,10 +28,10 @@ Only ports 80 and 443 are allowed. Git over SSH fails, so use HTTPS remotes.
 
 ### Monitor mode
 
-`--proxy-monitor` (or `mode = "monitor"`) blocks only [local and private addresses](#local-and-private-addresses). To find what a tool needs:
+`--proxy-monitor` (or `mode = "monitor"`) blocks only [local and private addresses](#local-and-private-addresses) and pushes to [pull-only registries](docker-in-docker.md#private-registries). To find what a tool needs:
 
 1. Run with `--proxy-monitor` and use the tool as usual.
-2. At the end, the run lists the hosts, paths and registry pushes that _would_ have been blocked.
+2. At the end, the run lists the hosts and paths that _would_ have been blocked.
 3. Add the ones you trust to `allowed_hosts` or `allowed_paths`.
 4. Switch to `--proxy`.
 
@@ -99,7 +99,7 @@ With the [microsandbox runtime](microsandbox.md), msb's own network rules enforc
 
 ## Access log
 
-Blocked hosts are printed at the end of the run. Every attempt is logged as JSON lines in `proxy.jsonl` in the run's [log dir](disk-space.md#data-directory), with `"decision"` `allow` or `deny`; very long values are cut and end in `...`. Monitor mode logs the real decision, tagged `"enforced": false`.
+Blocked hosts are printed at the end of the run. Every attempt is logged as JSON lines in `proxy.jsonl` in the run's [log dir](disk-space.md#data-directory), with `"decision"` `allow` or `deny`; very long values are cut and end in `...`. Monitor mode logs the real decision, tagged `"enforced": false` unless it blocked the request.
 
 - `"upstream_connect_ms"` and `"dns_ms"`: a tunnel's connect and DNS time, to tell a slow upstream from a slow tool.
 - `"handshake_ms"`: a decrypted tunnel's TLS handshake time with the tool.

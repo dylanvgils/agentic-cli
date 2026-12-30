@@ -108,6 +108,109 @@ func TestServerPullOnly(t *testing.T) {
 	})
 }
 
+func TestServerPullOnly_monitor(t *testing.T) {
+	var received []string
+	recordMethod := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		received = append(received, r.Method)
+	})
+	upstream := httptest.NewTLSServer(recordMethod)
+	t.Cleanup(upstream.Close)
+	plain := httptest.NewServer(recordMethod)
+	t.Cleanup(plain.Close)
+
+	host, port := splitHostPort(upstream.Listener.Addr().String())
+	_, plainPort := splitHostPort(plain.Listener.Addr().String())
+	stubDefaultPorts(t, port, plainPort)
+
+	pushLogin := pullOnlyCredential(host)
+	pushLogin.PullOnly = false
+
+	for _, tc := range []struct {
+		name     string
+		cred     Credential
+		method   string
+		upstream string
+		want     int
+	}{
+		{
+			name:     "a pull passes",
+			cred:     pullOnlyCredential(host),
+			method:   http.MethodGet,
+			upstream: upstream.URL,
+			want:     http.StatusOK,
+		},
+		{
+			name:     "PUT is refused",
+			cred:     pullOnlyCredential(host),
+			method:   http.MethodPut,
+			upstream: upstream.URL,
+			want:     http.StatusMethodNotAllowed,
+		},
+		{
+			name:     "POST is refused",
+			cred:     pullOnlyCredential(host),
+			method:   http.MethodPost,
+			upstream: upstream.URL,
+			want:     http.StatusMethodNotAllowed,
+		},
+		{
+			name:     "DELETE is refused",
+			cred:     pullOnlyCredential(host),
+			method:   http.MethodDelete,
+			upstream: upstream.URL,
+			want:     http.StatusMethodNotAllowed,
+		},
+		{
+			name:     "a plain http push is refused",
+			cred:     pullOnlyCredential(host),
+			method:   http.MethodPut,
+			upstream: plain.URL,
+			want:     http.StatusMethodNotAllowed,
+		},
+		{
+			name:     "a login with push may push",
+			cred:     pushLogin,
+			method:   http.MethodPut,
+			upstream: upstream.URL,
+			want:     http.StatusOK,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			received = nil
+			inject, roots := newTestInjector(t, upstream, []Credential{tc.cred})
+			server := NewServer(NewAllowlist(hostRules(host)), NewLogger(nil), true, inject)
+			proxy := startProxy(t, allowLocal(server))
+			client := httpsClientVia(t, proxy.URL, roots)
+			req, err := http.NewRequest(tc.method, tc.upstream+"/v2/project/app/manifests/latest", nil)
+			require.NoError(t, err)
+
+			// Act
+			resp, err := client.Do(req)
+
+			// Assert
+			require.NoError(t, err)
+			defer resp.Body.Close() //nolint:errcheck
+			assert.Equal(t, tc.want, resp.StatusCode)
+			assert.Equal(t, tc.want == http.StatusOK, len(received) == 1, "only an allowed request gets through")
+		})
+	}
+
+	t.Run("a tunnel the proxy doesn't decrypt is refused", func(t *testing.T) {
+		// Arrange
+		inject, _ := newTestInjector(t, upstream, []Credential{pullOnlyCredential(host)})
+		server := NewServer(NewAllowlist(hostRules(host)), NewLogger(nil), true, inject)
+		proxy := startProxy(t, allowLocal(server))
+
+		// Act
+		resp := connect(t, proxy.Listener.Addr().String(), plain.Listener.Addr().String())
+		defer resp.Body.Close() //nolint:errcheck
+
+		// Assert
+		assert.Equal(t, http.StatusMethodNotAllowed, resp.StatusCode)
+	})
+}
+
 func Test_Server_checkPull(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
@@ -165,12 +268,12 @@ func Test_Server_checkPull(t *testing.T) {
 			wantLog: `"path":"/api/v2.0/projects/1"`,
 		},
 		{
-			name:    "monitor mode logs a push and lets it pass",
+			name:    "monitor mode refuses a push too",
 			method:  http.MethodPut,
 			path:    "/v2/app/manifests/latest",
 			monitor: true,
-			want:    http.StatusOK,
-			wantLog: `"decision":"deny","enforced":false,"method":"PUT"`,
+			want:    http.StatusMethodNotAllowed,
+			wantLog: `"decision":"deny","enforced":true,"method":"PUT"`,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

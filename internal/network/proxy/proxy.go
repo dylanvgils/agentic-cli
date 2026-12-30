@@ -31,7 +31,7 @@ type flushWriter struct {
 	w http.ResponseWriter
 }
 
-// Server is a forward proxy for allowlisted hosts that logs every attempt; monitor mode logs without blocking.
+// Server is a forward proxy that logs every attempt; monitor mode doesn't enforce the allowlist.
 type Server struct {
 	allow    *Allowlist
 	logger   *Logger
@@ -85,7 +85,8 @@ func (s *Server) handleConnect(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// A plain tunnel hides its requests, so it can't be checked for pulls
-	if s.inject.pullOnly(host) && !s.passNonPull(w, entry) {
+	if s.inject.pullOnly(host) {
+		s.refuseNonPull(w, entry)
 		return
 	}
 

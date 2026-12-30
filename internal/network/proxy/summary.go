@@ -119,9 +119,9 @@ func (l *loginTracker) missing() HostCount {
 
 // repeatsAttempt reports whether e adds to an attempt that has its own entry.
 func (e Entry) repeatsAttempt() bool {
-	isVerdict := e.Reason == ReasonPathBlocked || e.Reason == ReasonPullOnly
 	insideTunnel := e.Intercepted && e.Reason != ""
-	return insideTunnel || (isVerdict && !e.Enforced)
+	observedPath := e.Reason == ReasonPathBlocked && !e.Enforced
+	return insideTunnel || observedPath
 }
 
 // ReadSummary sums up the access log at path, skipping unparsable lines; an unreadable log sums to nothing.

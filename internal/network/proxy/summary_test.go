@@ -46,7 +46,7 @@ func Test_Entry_repeatsAttempt(t *testing.T) {
 		"missed placeholder":             {Entry{Intercepted: true, Reason: ReasonNoPlaceholder}, true},
 		"failed plain tunnel":            {Entry{Reason: ReasonUpstreamFailed}, false},
 		"monitor mode path verdict":      {Entry{Reason: ReasonPathBlocked}, true},
-		"monitor mode pull-only verdict": {Entry{Reason: ReasonPullOnly}, true},
+		"pull-only refusal":              {Entry{Reason: ReasonPullOnly, Enforced: true}, false},
 		"enforced path block":            {Entry{Reason: ReasonPathBlocked, Enforced: true}, false},
 	}
 
@@ -154,6 +154,23 @@ func TestReadSummary(t *testing.T) {
 		assert.Equal(t, []string{"api.example.test"}, summary.Missed.Hosts)
 		assert.Equal(t, []string{"registry.example.test"}, summary.NoLogin.Hosts)
 		assert.Equal(t, 3, summary.Attempts, "entries that repeat an attempt aren't counted")
+	})
+
+	t.Run("a refused push counts one attempt in monitor mode", func(t *testing.T) {
+		// Arrange
+		path := writeAccessLog(t,
+			`{"host":"pull.example.test","decision":"allow","enforced":false,"intercepted":true}`,
+			`{"host":"pull.example.test","decision":"deny","enforced":true,"intercepted":true,"method":"PUT","path":"/v2/app","reason":"pull-only"}`,
+			`{"host":"pull.example.test","decision":"deny","enforced":true,"method":"PUT","path":"/v2/app","reason":"pull-only"}`,
+			`{"host":"pull.example.test","decision":"deny","enforced":true,"reason":"pull-only"}`,
+		)
+
+		// Act
+		summary := ReadSummary(path)
+
+		// Assert
+		assert.Equal(t, 3, summary.Pushes.Count)
+		assert.Equal(t, 3, summary.Attempts, "a decrypted tunnel, a plain HTTP request and a refused tunnel")
 	})
 
 	t.Run("closing and login entries count as nothing", func(t *testing.T) {

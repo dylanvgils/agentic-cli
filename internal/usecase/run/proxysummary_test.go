@@ -74,20 +74,14 @@ func Test_printFlagged(t *testing.T) {
 			print: func() { printPaths(proxy.HostCount{}, false) },
 		},
 		{
-			name:  "enforced mode reports blocked pushes",
-			print: func() { printPushes(pushes, false) },
+			name:  "reports blocked pushes",
+			print: func() { printPushes(pushes) },
 			want: "agentic: proxy blocked 2 push or delete request(s) to pull-only registries: registry.example.test\n" +
 				"   set push = true on the registry's [[run.proxy.credentials]] entry to permit.\n",
 		},
 		{
-			name:  "monitor mode reports would-be-blocked pushes",
-			print: func() { printPushes(pushes, true) },
-			want: "agentic: proxy would block 2 push or delete request(s) to pull-only registries: registry.example.test\n" +
-				"   set push = true on the registry's [[run.proxy.credentials]] entry to permit.\n",
-		},
-		{
 			name:  "no blocked pushes print nothing",
-			print: func() { printPushes(proxy.HostCount{}, false) },
+			print: func() { printPushes(proxy.HostCount{}) },
 		},
 		{
 			name:  "enforced mode reports blocked hosts",

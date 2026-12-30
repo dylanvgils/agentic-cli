@@ -47,20 +47,15 @@ func (s *Server) passPull(w http.ResponseWriter, entry Entry, r *http.Request) b
 
 	entry.Method = r.Method
 	entry.Path = r.URL.EscapedPath()
-	return s.passNonPull(w, entry)
+	s.refuseNonPull(w, entry)
+	return false
 }
 
-// passNonPull logs a pull-only refusal and answers 405, or lets it pass in monitor mode.
-func (s *Server) passNonPull(w http.ResponseWriter, entry Entry) bool {
-	blocked := entry.refused(ReasonPullOnly, s.monitor)
-	s.logger.Log(blocked)
-	if !blocked.Enforced {
-		return true
-	}
-
+// refuseNonPull logs a pull-only refusal, also enforced in monitor mode, and answers 405.
+func (s *Server) refuseNonPull(w http.ResponseWriter, entry Entry) {
+	s.logger.Log(entry.refused(ReasonPullOnly, false))
 	w.Header().Set("Allow", pullMethods)
 	http.Error(w, pullOnlyText, http.StatusMethodNotAllowed)
-	return false
 }
 
 // refusedPush reports whether e is a refused push, delete or other change.
