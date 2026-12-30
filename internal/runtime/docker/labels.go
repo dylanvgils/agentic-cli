@@ -201,6 +201,7 @@ func imageLabelPairs(info ImageInfo) []struct{ key, value string } {
 		{labelCLIVersion, info.CLIVersion},
 		{labelCacheBust, info.CacheBust},
 		{labelAptRefreshed, info.AptRefreshed},
+		{labelInstallChecksumSkipped, info.ChecksumSkipped},
 	}
 }
 
@@ -249,16 +250,23 @@ func (c *Client) stampImageLabels(image string, t tools.Tool, opts toolimage.Bui
 // SameInputs reports whether info records t and opts; it leaves out custom installs.
 func SameInputs(info *ImageInfo, t tools.Tool, set *layers.Set, opts toolimage.BuildOptions) bool {
 	recorded := ImageInfo{
-		DefinitionHash: info.DefinitionHash,
-		RequestedBases: info.RequestedBases,
-		VersionArgs:    info.VersionArgs,
-		VersionPins:    info.VersionPins,
-		Apt:            info.Apt,
-		Aqua:           info.Aqua,
-		AptRefreshed:   info.AptRefreshed,
+		DefinitionHash:  info.DefinitionHash,
+		RequestedBases:  info.RequestedBases,
+		VersionArgs:     info.VersionArgs,
+		VersionPins:     info.VersionPins,
+		Apt:             info.Apt,
+		Aqua:            info.Aqua,
+		AptRefreshed:    info.AptRefreshed,
+		ChecksumSkipped: info.ChecksumSkipped,
 	}
 
-	return recorded == inputInfo(t, set, opts)
+	// A verified install also does for a build that skips the check
+	want := inputInfo(t, set, opts)
+	if opts.SkipInstallChecksum {
+		recorded.ChecksumSkipped = want.ChecksumSkipped
+	}
+
+	return recorded == want
 }
 
 // inputInfo returns the labels that record what t's install step builds on.
@@ -266,7 +274,7 @@ func inputInfo(t tools.Tool, set *layers.Set, opts toolimage.BuildOptions) Image
 	toolOpts := opts.ForTool(t, set)
 	buildLayers := layers.BuildLayers(toolOpts.BaseOverride)
 
-	return ImageInfo{
+	info := ImageInfo{
 		DefinitionHash: t.DefinitionHash,
 		RequestedBases: strings.Join(opts.BaseOverride, ","),
 		VersionArgs:    VersionArgsLabel(set, buildLayers, opts.Versions),
@@ -275,4 +283,10 @@ func inputInfo(t tools.Tool, set *layers.Set, opts toolimage.BuildOptions) Image
 		Aqua:           strings.Join(opts.AquaPackages, ","),
 		AptRefreshed:   opts.AptRefresh,
 	}
+
+	if opts.SkipInstallChecksum {
+		info.ChecksumSkipped = labelTrue
+	}
+
+	return info
 }

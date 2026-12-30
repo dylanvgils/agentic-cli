@@ -31,6 +31,7 @@ const fullImageJSON = `{
 			"agentic.custom-installs.hash": "abc123",
 			"agentic.proxy-trust": "true",
 			"agentic.apt.refreshed": "2026-08-21T00:00:00Z",
+			"agentic.install-checksum-skipped": "true",
 			"agentic.dockerd.parent": "sha256:0f0f0f0f0f0f"
 		}
 	}
@@ -82,6 +83,7 @@ func TestInspectImage(t *testing.T) {
 		assert.True(t, info.ProxyTrust)
 		assert.Equal(t, "sha256:0f0f0f0f0f0f", info.DockerdParent)
 		assert.Equal(t, "2026-08-21T00:00:00Z", info.AptRefreshed)
+		assert.Equal(t, "true", info.ChecksumSkipped)
 	})
 
 	t.Run("missing image returns nil", func(t *testing.T) {

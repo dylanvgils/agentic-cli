@@ -121,4 +121,4 @@ To pull base images through a registry proxy (Harbor, Nexus, Artifactory, an ECR
 Each tool's install script is checked against a pinned SHA256 before it runs. If a build fails on a stale checksum:
 
 1. Run `agentic upgrade` to get the current pins, and build again.
-2. If it still fails, build with `--skip-install-checksum` to skip the check once. A later `agentic build` without the flag checks again.
+2. If it still fails, build with `--skip-install-checksum` to skip the check once. The next `agentic build` or `agentic update` without the flag reinstalls the tool with the check on.

@@ -171,6 +171,57 @@ func Test_Service_updateImage(t *testing.T) {
 		})
 	}
 
+	for _, tc := range []struct {
+		name     string
+		skipped  string
+		skip     bool
+		wantOut  string
+		wantBust []string
+	}{
+		{
+			name:     "an image with a skipped install checksum rebuilds with a new cache bust",
+			skipped:  "true",
+			wantOut:  "   install checksum: was skipped, check again\n",
+			wantBust: []string{"shared"},
+		},
+		{
+			name:    "an image with a skipped install checksum is kept when skipping it again",
+			skipped: "true",
+			skip:    true,
+		},
+		{
+			name: "a verified image is kept when skipping the install checksum",
+			skip: true,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			info := *built
+			info.CacheBust = "recorded"
+			info.ChecksumSkipped = tc.skipped
+			d := &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(&info, nil)}
+			builds := stubBuilds(d, nil)
+			target := claudeTarget(toolimage.BuildOptions{
+				SkipInstallChecksum: tc.skip,
+				CacheBust:           "shared",
+			})
+			svc := newTestService(t, d, &fakeUpstream{latest: "1.0.0"})
+
+			// Act
+			var err error
+			out := iostreamstest.CaptureErr(t, func() { err = svc.updateImage(target) })
+
+			// Assert
+			var busts []string
+			for _, opts := range builds.opts {
+				busts = append(busts, opts.CacheBust)
+			}
+			require.NoError(t, err)
+			assert.Equal(t, "=> agentic-claude\n   version: 1.0.0 (up to date)\n"+tc.wantOut, out)
+			assert.Equal(t, tc.wantBust, busts)
+		})
+	}
+
 	t.Run("an up-to-date image whose custom installs aren't found keeps them", func(t *testing.T) {
 		// Arrange
 		info := *built

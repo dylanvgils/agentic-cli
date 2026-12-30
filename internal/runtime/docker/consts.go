@@ -64,6 +64,9 @@ const (
 
 // Labels agentic puts on images and containers.
 const (
+	// labelTrue is the value of a label that is only set when it applies.
+	labelTrue = "true"
+
 	// -- Identity: which image this is --
 
 	// labelNamespace records the namespace an image belongs to, recovered from the image name at stamp time.
@@ -109,6 +112,9 @@ const (
 
 	// labelToolDefinition records a custom tool's DefinitionHash.
 	labelToolDefinition = "agentic.tool.definition"
+
+	// labelInstallChecksumSkipped marks an image whose install script wasn't verified.
+	labelInstallChecksumSkipped = "agentic.install-checksum-skipped"
 
 	// labelProxyTrust marks a tool image whose entrypoint trusts the proxy CA, set by its Dockerfile.
 	labelProxyTrust = toolimage.ProxyTrustLabel

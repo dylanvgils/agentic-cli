@@ -375,6 +375,10 @@ func TestSameInputs(t *testing.T) {
 			name:   "older apt packages",
 			change: func(info *ImageInfo) { info.AptRefreshed = "" },
 		},
+		{
+			name:   "a skipped install checksum",
+			change: func(info *ImageInfo) { info.ChecksumSkipped = "true" },
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
@@ -386,6 +390,32 @@ func TestSameInputs(t *testing.T) {
 
 			// Assert
 			assert.Equal(t, tc.want, got)
+		})
+	}
+}
+
+func TestSameInputs_skippingChecksum(t *testing.T) {
+	set := layers.Builtin()
+	tool := tools.Tool{Name: "testtool"}
+	opts := toolimage.BuildOptions{SkipInstallChecksum: true}
+
+	for _, tc := range []struct {
+		name    string
+		skipped string
+	}{
+		{name: "matches an image that skipped it", skipped: "true"},
+		{name: "matches a verified image"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			info := inputInfo(tool, set, opts)
+			info.ChecksumSkipped = tc.skipped
+
+			// Act
+			got := SameInputs(&info, tool, set, opts)
+
+			// Assert
+			assert.True(t, got)
 		})
 	}
 }
@@ -432,6 +462,7 @@ func TestImageLabelPairs(t *testing.T) {
 		labelCLIVersion,
 		labelCacheBust,
 		labelAptRefreshed,
+		labelInstallChecksumSkipped,
 	}, keys)
 }
 
@@ -528,6 +559,19 @@ func TestStampImageLabels(t *testing.T) {
 		assert.True(t, hasArgWithPrefix(capturedArgs, "--label="+labelCLIVersion+"="))
 	})
 
+	t.Run("marks a skipped install checksum", func(t *testing.T) {
+		// Arrange
+		stubDockerRunFixed(t, client, "1.0.0\n", nil)
+		opts := toolimage.BuildOptions{SkipInstallChecksum: true}
+
+		// Act
+		err := client.stampImageLabels("agentic-claude", tools.Tool{Name: "claude"}, opts)
+
+		// Assert
+		require.NoError(t, err)
+		assert.Contains(t, capturedArgs, "--label="+labelInstallChecksumSkipped+"=true")
+	})
+
 	t.Run("omits labels for unset options and a failed version detection", func(t *testing.T) {
 		// Arrange
 		stubDockerRunFixed(t, client, "", fmt.Errorf("version script not found"))
@@ -543,6 +587,7 @@ func TestStampImageLabels(t *testing.T) {
 			labelApt,
 			labelCustomInstalls,
 			labelCacheBust,
+			labelInstallChecksumSkipped,
 		}
 		for _, key := range unset {
 			assert.False(t, hasArgWithPrefix(capturedArgs, "--label="+key+"="), "unexpected %s label in args", key)
