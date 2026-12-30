@@ -14,6 +14,9 @@ type imageInspectResult struct {
 		Env    []string          `json:"Env"`
 		Labels map[string]string `json:"Labels"`
 	} `json:"Config"`
+	RootFS struct {
+		Layers []string `json:"Layers"`
+	} `json:"RootFS"`
 }
 
 // inspectImage returns nil, nil only when Docker says name does not exist.

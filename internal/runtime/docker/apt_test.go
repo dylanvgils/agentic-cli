@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/layers"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/image/versions"
 	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
 	"github.com/stretchr/testify/assert"
@@ -22,7 +24,7 @@ func Test_verifyAptPackages(t *testing.T) {
 		})
 
 		// Act
-		err := client.verifyAptPackages(nil, "")
+		err := client.verifyAptPackages(toolimage.BuildOptions{})
 
 		// Assert
 		require.NoError(t, err)
@@ -32,6 +34,7 @@ func Test_verifyAptPackages(t *testing.T) {
 	for _, tc := range []struct {
 		name      string
 		registry  string
+		versions  map[string]string
 		wantImage string
 	}{
 		{name: "pulls the debian image before checking packages", wantImage: "debian:" + versions.Defaults().Debian},
@@ -39,6 +42,11 @@ func Test_verifyAptPackages(t *testing.T) {
 			name:      "pulls the registry-prefixed image when a registry is set",
 			registry:  "myregistry.example.com",
 			wantImage: "myregistry.example.com/debian:" + versions.Defaults().Debian,
+		},
+		{
+			name:      "pulls the pinned debian version",
+			versions:  map[string]string{layers.BaseName: "12-slim"},
+			wantImage: "debian:12-slim",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -49,9 +57,14 @@ func Test_verifyAptPackages(t *testing.T) {
 				checkArgs = args
 				return "", nil
 			})
+			opts := toolimage.BuildOptions{
+				AptPackages: []string{"make"},
+				Registry:    tc.registry,
+				Versions:    tc.versions,
+			}
 
 			// Act
-			err := client.verifyAptPackages([]string{"make"}, tc.registry)
+			err := client.verifyAptPackages(opts)
 
 			// Assert
 			require.NoError(t, err)
@@ -64,9 +77,13 @@ func Test_verifyAptPackages(t *testing.T) {
 		// Arrange
 		stubRunInteractive(t, client)
 		stubDockerRunFixed(t, client, "badpkg\n", nil)
+		packages := []string{
+			"make",
+			"badpkg",
+		}
 
 		// Act
-		err := client.verifyAptPackages([]string{"make", "badpkg"}, "")
+		err := client.verifyAptPackages(toolimage.BuildOptions{AptPackages: packages})
 
 		// Assert
 		require.Error(t, err)
@@ -80,7 +97,7 @@ func Test_verifyAptPackages(t *testing.T) {
 		stubRunInteractiveFunc(t, client, func(_ ...string) error { return fmt.Errorf("pull failed") })
 
 		// Act
-		err := client.verifyAptPackages([]string{"make"}, "")
+		err := client.verifyAptPackages(toolimage.BuildOptions{AptPackages: []string{"make"}})
 
 		// Assert
 		require.Error(t, err)

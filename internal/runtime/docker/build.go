@@ -21,7 +21,7 @@ import (
 // BuildTool generates a multi-stage Dockerfile for t, builds it, and stamps labels with the detected tool version.
 func (c *Client) BuildTool(t tools.Tool, image string, opts toolimage.BuildOptions) error {
 	if opts.VerifyApt {
-		if err := c.verifyAptPackages(opts.AptPackages, opts.Registry); err != nil {
+		if err := c.verifyAptPackages(opts); err != nil {
 			return err
 		}
 	}
@@ -208,12 +208,18 @@ func buildImageArgs(tmpDir, image, tool string, opts toolimage.BuildOptions) []s
 
 	if opts.NoCache {
 		args = append(args, arg("no-cache"))
-	} else if opts.CacheBust != "" {
+	}
+
+	if opts.CacheBust != "" {
 		args = append(args, buildArg("CACHEBUST", opts.CacheBust))
 	}
 
+	if opts.AptRefresh != "" {
+		args = append(args, buildArg("APT_REFRESH", opts.AptRefresh))
+	}
+
 	if opts.NoCache || opts.Pull {
-		args = append(args, arg("pull"), label(labelPulled, buildPulledLabel()))
+		args = append(args, arg("pull"), label(labelPulled, NewPulled()))
 	}
 
 	if opts.SkipInstallChecksum {

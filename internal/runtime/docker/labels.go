@@ -96,15 +96,35 @@ func RecordedTool(name string, info *ImageInfo, toolHome string) (tools.Tool, er
 	return tools.FromConfig(definition), nil
 }
 
-// PullIsFresh reports whether pulledLabel shows a pull within interval; empty or unparseable is treated as not fresh.
-func PullIsFresh(pulledLabel string, interval time.Duration) bool {
-	t, ok := parseLabelTime(pulledLabel)
+// IsFresh reports whether timeLabel is within interval; an empty or invalid one isn't.
+func IsFresh(timeLabel string, interval time.Duration) bool {
+	t, ok := parseLabelTime(timeLabel)
 	return ok && time.Since(t) < interval
 }
 
 // NewCacheBust returns a value that changes between `agentic update` invocations but is shared across targets within one, so Docker can still cache-hit the same tool rebuilt across namespaces.
 func NewCacheBust() string {
 	return time.Now().UTC().Format(time.RFC3339Nano)
+}
+
+// NewAptRefresh returns today, so images built on one day share their apt packages.
+func NewAptRefresh() string {
+	today := time.Now().UTC().Truncate(24 * time.Hour)
+	return formatLabelTime(today)
+}
+
+// AptRefresh returns refreshed while within interval, else a new one.
+func AptRefresh(refreshed string, interval time.Duration) string {
+	if IsFresh(refreshed, interval) {
+		return refreshed
+	}
+
+	return NewAptRefresh()
+}
+
+// NewPulled returns the agentic.pulled label value of an image pulled now.
+func NewPulled() string {
+	return formatLabelTime(time.Now())
 }
 
 // label builds a --label=key=value Docker flag.
@@ -170,11 +190,6 @@ func buildBuiltLabel() string {
 	return formatLabelTime(time.Now())
 }
 
-// buildPulledLabel returns the current UTC time formatted as the agentic.pulled label value.
-func buildPulledLabel() string {
-	return formatLabelTime(time.Now())
-}
-
 // imageLabelPairs lists every agentic image label paired with its value on info.
 func imageLabelPairs(info ImageInfo) []struct{ key, value string } {
 	return []struct{ key, value string }{
@@ -194,6 +209,7 @@ func imageLabelPairs(info ImageInfo) []struct{ key, value string } {
 		{labelPulled, info.Pulled},
 		{labelCLIVersion, info.CLIVersion},
 		{labelCacheBust, info.CacheBust},
+		{labelAptRefreshed, info.AptRefreshed},
 	}
 }
 
@@ -248,6 +264,7 @@ func (c *Client) stampImageLabels(image string, t tools.Tool, opts toolimage.Bui
 		Built:              buildBuiltLabel(),
 		CLIVersion:         buildinfo.Version,
 		CacheBust:          opts.CacheBust,
+		AptRefreshed:       opts.AptRefresh,
 	}
 	info.Version = c.runVersionScript(image, buildsteps.VersionScript(t.Name))
 

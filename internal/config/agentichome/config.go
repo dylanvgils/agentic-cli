@@ -4,6 +4,8 @@ package agentichome
 import (
 	"errors"
 	"fmt"
+	"io/fs"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -15,11 +17,18 @@ import (
 // defaultLogRetentionDays is how long log dirs are kept when agentic.json sets no retention.
 const defaultLogRetentionDays = 3
 
-// Config holds the machine-wide settings users edit in $AGENTIC_HOME/agentic.json; agentic never writes it.
+// defaultAptRefreshDays is the apt package age limit when agentic.json sets none.
+const defaultAptRefreshDays = 7
+
+// configSchemaURL is agentic.json's schema, for autocomplete in editors.
+const configSchemaURL = "https://dylanvgils.github.io/agentic-cli/schemas/agentic.schema.json"
+
+// Config holds the machine-wide settings in agentic.json, which users edit.
 type Config struct {
 	Registry         string                  `json:"registry,omitempty"`
 	DockerContext    string                  `json:"docker_context,omitempty"`
 	LogRetentionDays int                     `json:"log_retention_days,omitempty"`
+	AptRefreshDays   int                     `json:"apt_refresh_days,omitempty"`
 	AllowedTools     agenticrc.ToolList      `json:"allowed_tools,omitempty"`
 	Marketplaces     []agenticrc.Marketplace `json:"marketplaces,omitempty"`
 }
@@ -34,13 +43,30 @@ func LoadConfig(toolHome string) (*Config, error) {
 	return &cfg, nil
 }
 
+// CreateConfig creates toolHome's agentic.json without settings, if missing.
+func CreateConfig(toolHome string) error {
+	path := ConfigFile(toolHome)
+
+	_, err := os.Lstat(path)
+	if err == nil {
+		return nil
+	}
+	if !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+
+	starter := map[string]string{"$schema": configSchemaURL}
+	return hostfs.Data.SaveJSON(path, starter)
+}
+
 // LogRetention returns how long log dirs are kept: log_retention_days, else the default.
 func (c *Config) LogRetention() time.Duration {
-	days := c.LogRetentionDays
-	if days <= 0 {
-		days = defaultLogRetentionDays
-	}
-	return time.Duration(days) * 24 * time.Hour
+	return daysOr(c.LogRetentionDays, defaultLogRetentionDays)
+}
+
+// AptRefresh returns the apt package age limit: apt_refresh_days, else the default.
+func (c *Config) AptRefresh() time.Duration {
+	return daysOr(c.AptRefreshDays, defaultAptRefreshDays)
 }
 
 // CheckTool refuses a tool that project or toolHome's agentic.json disallows.
@@ -76,4 +102,13 @@ func AllowedTools(toolHome string, rc *agenticrc.Config, names []string) ([]stri
 // ConfigFile returns the path of agentic.json, which must never be mounted into a container.
 func ConfigFile(toolHome string) string {
 	return filepath.Join(toolHome, "agentic.json")
+}
+
+// daysOr returns days as a duration, or fallback days when not positive.
+func daysOr(days, fallback int) time.Duration {
+	if days <= 0 {
+		return time.Duration(fallback) * 24 * time.Hour
+	}
+
+	return time.Duration(days) * 24 * time.Hour
 }

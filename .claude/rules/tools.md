@@ -19,7 +19,7 @@ After adding any of these, regenerate the golden files (`.claude/rules/tests.md`
 - Add it to:
   - `builtin.Tools()`.
   - `internal/image/versions/checksums.json` and `.github/scripts/verify-script-checksums.sh`, as `<name>_install`.
-  - The tool enums in `schemas/agenticrc.schema.json`; the marketplace enum only if it supports them (silent).
+  - The tool enums in `schemas/agenticrc.schema.json` and `schemas/agentic.schema.json` (silent); the marketplace enum only if it supports them (silent).
   - `docs/tools.md`, as a section (silent).
   - The presets table in `docs/credential-injection.md` (silent).
   - The tool lists in `README.md` and `docs/overview.md` (silent).

@@ -13,8 +13,10 @@ var updateCmd = &cobra.Command{
 	Short: "Update tool image(s) to latest version",
 	Long: "Update tool image(s) to latest version. Checks the latest version available\n" +
 		"upstream first and rebuilds the tool step without cache if it's newer, so the\n" +
-		"installer fetches the latest version. Also pulls fresh base images, at most\n" +
-		"once every 24h per image (--pull=false to skip, --pull to force a check now).\n" +
+		"installer fetches the latest version. Also rebuilds on a new base image, checked\n" +
+		"at most once every 24h per image (--pull=false to skip, --pull to check now).\n" +
+		"Reinstalls old apt packages, and skips the build when nothing changed\n" +
+		"(--no-cache to force it).\n" +
 		"--all updates every agentic image in every namespace.",
 	Example: `  agentic update claude
   agentic update --all

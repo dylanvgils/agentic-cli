@@ -11,9 +11,11 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
+	"github.com/dylanvgils/agentic-cli/internal/image/buildsteps"
 	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/infra/buildinfo"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/infra/version"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
@@ -180,9 +182,37 @@ func (s *Service) apply(t Target) error {
 	changes := layerChanges(s.layers, info, toolOpts)
 	reportLayerChanges(changes)
 
-	sameDefinition := info != nil && info.DefinitionHash == t.Tool.DefinitionHash
-	upToDate := toolUpToDate && sameDefinition && len(changes) == 0
-	return s.rebuild(t, info, upToDate)
+	aptRefresh, err := s.aptRefresh(info, t.Opts)
+	if err != nil {
+		return err
+	}
+
+	aptFresh := info != nil && info.AptRefreshed == aptRefresh
+	if info != nil && !aptFresh {
+		logging.Detail("apt packages: refresh")
+	}
+
+	sameTool := toolUpToDate && info.DefinitionHash == t.Tool.DefinitionHash
+	unchanged := sameTool && aptFresh && len(changes) == 0 && builtAsRequested(info, t.Opts)
+
+	target := t
+	target.Opts.CacheBust = rebuildCacheBust(t.Opts, info, sameTool)
+	target.Opts.AptRefresh = aptRefresh
+	return s.rebuild(target, info, unchanged)
+}
+
+// aptRefresh returns info's apt refresh day, or today when it is missing or too old.
+func (s *Service) aptRefresh(info *docker.ImageInfo, opts toolimage.BuildOptions) (string, error) {
+	if info == nil || opts.NoCache {
+		return docker.NewAptRefresh(), nil
+	}
+
+	cfg, err := agentichome.LoadConfig(s.home)
+	if err != nil {
+		return "", err
+	}
+
+	return docker.AptRefresh(info.AptRefreshed, cfg.AptRefresh()), nil
 }
 
 // toolUpToDate reports info's version of t against upstream; false when unbuilt or inconclusive.
@@ -282,18 +312,21 @@ func (s *Service) target(name, image string, info *docker.ImageInfo, rc *agentic
 	return target, err
 }
 
-// rebuild restamps t's up-to-date image, or rebuilds it as info records.
-func (s *Service) rebuild(t Target, info *docker.ImageInfo, upToDate bool) error {
+// rebuild restamps t's unchanged image, or rebuilds it as info records.
+func (s *Service) rebuild(t Target, info *docker.ImageInfo, unchanged bool) error {
+	if unchanged && !t.Opts.NoCache {
+		restamped, err := s.restampCurrent(t, info)
+		if err != nil || restamped {
+			return err
+		}
+	}
+
 	opts := t.Opts
 	opts.VerifyApt = len(opts.AptPackages) > 0
 
 	if info != nil {
-		if !opts.NoCache && !opts.Pull && upToDate {
-			return s.docker.RestampImage(t.Image, *info)
-		}
 		opts = recoverRebuildOpts(info, opts)
 	}
-	opts.CacheBust = rebuildCacheBust(opts, info, upToDate)
 
 	if err := agentichome.SaveCustomInstalls(s.home, opts.CustomInstalls); err != nil {
 		return fmt.Errorf("save custom installs: %w", err)
@@ -307,6 +340,33 @@ func (s *Service) rebuild(t Target, info *docker.ImageInfo, upToDate bool) error
 		logging.Warnf("could not store the custom installs of %s: %v", t.Image, err)
 	}
 	return nil
+}
+
+// restampCurrent restamps t's image; false when a due pull finds a new base image.
+func (s *Service) restampCurrent(t Target, info *docker.ImageInfo) (bool, error) {
+	stamped := *info
+
+	if t.Opts.Pull {
+		base := buildsteps.DebianImageFor(t.Opts.Registry, t.Opts.Versions[layers.BaseName])
+
+		current, err := s.docker.PullBase(t.Image, base)
+		if err != nil {
+			return false, err
+		}
+
+		if !current {
+			logging.Detailf("base image: new %s", base)
+			return false, nil
+		}
+
+		stamped.Pulled = docker.NewPulled()
+	}
+
+	if err := s.docker.RestampImage(t.Image, stamped); err != nil {
+		return false, err
+	}
+
+	return true, nil
 }
 
 // recoverRebuildOpts fills opts with the base and apt packages info was built with; it verifies apt only when
@@ -323,19 +383,29 @@ func recoverRebuildOpts(info *docker.ImageInfo, opts toolimage.BuildOptions) too
 	return opts
 }
 
-// rebuildCacheBust returns the cache bust of a rebuild: info's when the image is up to date and the cache is kept, so
-// Docker's cache doesn't fall back to a stale unrelated build, else opts' or a new one.
-func rebuildCacheBust(opts toolimage.BuildOptions, info *docker.ImageInfo, upToDate bool) string {
-	if !opts.NoCache && upToDate {
-		if info != nil {
-			return info.CacheBust
-		}
-		return opts.CacheBust
+// rebuildCacheBust returns info's cache bust for the same tool, else opts' or a new one.
+func rebuildCacheBust(opts toolimage.BuildOptions, info *docker.ImageInfo, sameTool bool) string {
+	if sameTool && !opts.NoCache {
+		return info.CacheBust
 	}
+
 	if opts.CacheBust == "" {
 		return docker.NewCacheBust()
 	}
+
 	return opts.CacheBust
+}
+
+// builtAsRequested reports whether this CLI version built info from opts' request.
+func builtAsRequested(info *docker.ImageInfo, opts toolimage.BuildOptions) bool {
+	bases := docker.RecoverList(info.RequestedBases)
+	pins := docker.RecoverVersionArgs(info.VersionPins)
+	apt := docker.RecoverList(info.Apt)
+
+	return info.CLIVersion == buildinfo.Version &&
+		slices.Equal(bases, opts.BaseOverride) &&
+		maps.Equal(pins, opts.Versions) &&
+		slices.Equal(apt, opts.AptPackages)
 }
 
 // applyPullThrottle leaves opts.Pull untouched if --pull was explicit or there's no image to check; otherwise it disables auto-pull if agentic.pulled shows a pull within autoPullInterval.
@@ -344,7 +414,7 @@ func applyPullThrottle(opts toolimage.BuildOptions, info *docker.ImageInfo, pull
 		return opts
 	}
 
-	if docker.PullIsFresh(info.Pulled, autoPullInterval) {
+	if docker.IsFresh(info.Pulled, autoPullInterval) {
 		opts.Pull = false
 	}
 

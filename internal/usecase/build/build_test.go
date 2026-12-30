@@ -418,6 +418,88 @@ func TestService_Apply(t *testing.T) {
 		assert.Contains(t, state.LastToolVersionCheck, "opencode")
 	})
 
+	recent := docker.NewAptRefresh()
+	built := &docker.ImageInfo{
+		CacheBust:    "recorded",
+		AptRefreshed: recent,
+	}
+	oldApt := &docker.ImageInfo{
+		CacheBust:    "recorded",
+		AptRefreshed: "2020-01-01T00:00:00Z",
+	}
+
+	for _, tc := range []struct {
+		name      string
+		info      *docker.ImageInfo
+		err       error
+		opts      toolimage.BuildOptions
+		wantApt   string
+		wantBust  string
+		freshBust bool
+	}{
+		{
+			name:     "reuses the image's install and apt packages",
+			info:     built,
+			wantApt:  recent,
+			wantBust: "recorded",
+		},
+		{
+			name:     "refreshes old apt packages",
+			info:     oldApt,
+			wantApt:  recent,
+			wantBust: "recorded",
+		},
+		{
+			name:      "installs fresh without an image",
+			wantApt:   recent,
+			freshBust: true,
+		},
+		{
+			name:      "installs fresh when the image can't be inspected",
+			err:       errors.New("inspect failed"),
+			wantApt:   recent,
+			freshBust: true,
+		},
+		{
+			name:      "installs fresh with no-cache",
+			info:      built,
+			opts:      toolimage.BuildOptions{NoCache: true},
+			wantApt:   recent,
+			freshBust: true,
+		},
+		{
+			name: "matches an external cache without an image",
+			opts: toolimage.BuildOptions{CacheFrom: []string{"type=local,src=/a"}},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			iostreamstest.StubErr(t)
+			var got toolimage.BuildOptions
+			d := &dockertest.Fake{
+				InspectImageFn: dockertest.InspectReturns(tc.info, tc.err),
+				BuildToolFn: func(_ tools.Tool, _ string, opts toolimage.BuildOptions) error {
+					got = opts
+					return nil
+				},
+			}
+			svc := New(d, builtinRegistry(), layers.Builtin(), t.TempDir())
+
+			// Act
+			err := svc.Apply(newPlan(tc.opts, "claude"))
+
+			// Assert
+			require.NoError(t, err)
+			assert.Equal(t, tc.wantApt, got.AptRefresh)
+			if tc.freshBust {
+				assert.NotEmpty(t, got.CacheBust)
+				assert.NotEqual(t, "recorded", got.CacheBust)
+			} else {
+				assert.Equal(t, tc.wantBust, got.CacheBust)
+			}
+		})
+	}
+
 	t.Run("remembers a built project tool", func(t *testing.T) {
 		// Arrange
 		iostreamstest.StubErr(t)

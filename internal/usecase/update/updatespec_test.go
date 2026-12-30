@@ -15,6 +15,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/image/versions"
+	"github.com/dylanvgils/agentic-cli/internal/infra/buildinfo"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
@@ -535,16 +536,24 @@ func Test_Service_apply(t *testing.T) {
 	baseLayers := layers.BuildLayers(nil)
 	currentVersions := docker.VersionArgsLabel(layers.Builtin(), baseLayers, nil)
 	built := &docker.ImageInfo{
-		Version:     "1.0.0",
-		VersionArgs: currentVersions,
+		Version:      "1.0.0",
+		VersionArgs:  currentVersions,
+		CLIVersion:   buildinfo.Version,
+		AptRefreshed: docker.NewAptRefresh(),
 	}
+	oldApt := *built
+	oldApt.AptRefreshed = "2020-01-01T00:00:00Z"
 	staleLayers := &docker.ImageInfo{
-		Version:     "1.0.0",
-		VersionArgs: layers.BaseName + "@0-old",
+		Version:      "1.0.0",
+		VersionArgs:  layers.BaseName + "@0-old",
+		CLIVersion:   buildinfo.Version,
+		AptRefreshed: docker.NewAptRefresh(),
 	}
 	otherDefinition := &docker.ImageInfo{
 		Version:        "1.0.0",
 		VersionArgs:    currentVersions,
+		CLIVersion:     buildinfo.Version,
+		AptRefreshed:   docker.NewAptRefresh(),
 		DefinitionHash: "test-hash",
 	}
 
@@ -596,6 +605,12 @@ func Test_Service_apply(t *testing.T) {
 			info:          built,
 			upstream:      fakeUpstream{latest: "1.0.0"},
 			wantRestamp:   true,
+			wantUpstreams: 1,
+		},
+		{
+			name:          "up-to-date image with old apt packages rebuilds",
+			info:          &oldApt,
+			upstream:      fakeUpstream{latest: "1.0.0"},
 			wantUpstreams: 1,
 		},
 		{
@@ -651,11 +666,36 @@ func Test_Service_apply(t *testing.T) {
 		})
 	}
 
+	t.Run("a new apt package rebuilds an up-to-date tool with its recorded cache bust", func(t *testing.T) {
+		// Arrange
+		info := *built
+		info.CacheBust = "recorded"
+		d := &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(&info, nil)}
+		builds := stubBuilds(d, nil)
+		target := claudeTarget(toolimage.BuildOptions{
+			AptPackages: []string{"make"},
+			CacheBust:   "shared",
+		})
+
+		// Act
+		var err error
+		iostreamstest.CaptureErr(t, func() {
+			err = newTestService(t, d, &fakeUpstream{latest: "1.0.0"}).apply(target)
+		})
+
+		// Assert
+		require.NoError(t, err)
+		require.Len(t, builds.opts, 1)
+		assert.Equal(t, []string{"make"}, builds.opts[0].AptPackages)
+		assert.Equal(t, "recorded", builds.opts[0].CacheBust)
+	})
+
 	t.Run("a new version of the tool's own base rebuilds", func(t *testing.T) {
 		// Arrange
 		current := docker.VersionArgsLabel(layers.Builtin(), []string{layers.BaseName}, nil)
-		info := &docker.ImageInfo{Version: "1.0.0", VersionArgs: current + ",node@0-old"}
-		d := &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(info, nil)}
+		info := *built
+		info.VersionArgs = current + ",node@0-old"
+		d := &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(&info, nil)}
 		builds := stubBuilds(d, nil)
 		target := claudeTarget(toolimage.BuildOptions{})
 		target.Tool.Build.Extras = []string{"node"}
@@ -686,6 +726,56 @@ func Test_Service_apply(t *testing.T) {
 		// Assert
 		assert.ErrorContains(t, err, "docker daemon not running")
 	})
+}
+
+func Test_Service_aptRefresh(t *testing.T) {
+	threeDaysAgo := time.Now().Add(-72 * time.Hour).UTC().Format(time.RFC3339)
+
+	for _, tc := range []struct {
+		name   string
+		config string
+		info   *docker.ImageInfo
+		opts   toolimage.BuildOptions
+		want   string
+	}{
+		{
+			name: "keeps a day within the default age",
+			info: &docker.ImageInfo{AptRefreshed: threeDaysAgo},
+			want: threeDaysAgo,
+		},
+		{
+			name:   "is today after agentic.json's age",
+			config: `{"apt_refresh_days":2}`,
+			info:   &docker.ImageInfo{AptRefreshed: threeDaysAgo},
+			want:   docker.NewAptRefresh(),
+		},
+		{
+			name: "is today with no-cache",
+			info: &docker.ImageInfo{AptRefreshed: threeDaysAgo},
+			opts: toolimage.BuildOptions{NoCache: true},
+			want: docker.NewAptRefresh(),
+		},
+		{
+			name: "is today without an image",
+			want: docker.NewAptRefresh(),
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			svc := newTestService(t, &dockertest.Fake{}, &fakeUpstream{})
+			if tc.config != "" {
+				path := agentichome.ConfigFile(svc.home)
+				require.NoError(t, os.WriteFile(path, []byte(tc.config), 0o600))
+			}
+
+			// Act
+			got, err := svc.aptRefresh(tc.info, tc.opts)
+
+			// Assert
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, got)
+		})
+	}
 }
 
 func Test_Service_toolUpToDate(t *testing.T) {
@@ -929,48 +1019,196 @@ func Test_rebuild(t *testing.T) {
 	})
 
 	for _, tc := range []struct {
-		name      string
-		info      *docker.ImageInfo
-		upToDate  bool
-		opts      toolimage.BuildOptions
-		wantBust  string
-		freshBust bool
+		name         string
+		current      bool
+		pullErr      error
+		wantRestamp  bool
+		wantRebuilds int
+		wantErr      string
+		wantOut      string
 	}{
 		{
-			name:      "not up to date builds with a fresh cache bust",
-			freshBust: true,
+			name:        "the same base restamps with a new pull time",
+			current:     true,
+			wantRestamp: true,
 		},
 		{
-			name:      "no-cache rebuilds an up-to-date image with a fresh cache bust",
-			info:      &docker.ImageInfo{Version: "1.2.3"},
-			upToDate:  true,
-			opts:      toolimage.BuildOptions{NoCache: true},
-			freshBust: true,
+			name:         "a new base rebuilds",
+			wantRebuilds: 1,
+			wantOut:      "   base image: new example.test/debian:12-slim\n",
 		},
 		{
-			name:     "pull rebuilds an up-to-date image with its recorded cache bust",
-			info:     &docker.ImageInfo{Version: "1.2.3", CacheBust: "2026-08-21T07:18:37Z"},
-			upToDate: true,
-			opts:     toolimage.BuildOptions{Pull: true},
-			wantBust: "2026-08-21T07:18:37Z",
+			name:    "a failed pull is returned",
+			pullErr: errors.New("registry unreachable"),
+			wantErr: "registry unreachable",
+		},
+	} {
+		t.Run("unchanged image with a due pull: "+tc.name, func(t *testing.T) {
+			// Arrange
+			var bases []string
+			var restamped []docker.ImageInfo
+			d := &dockertest.Fake{
+				PullBaseFn: func(_, base string) (bool, error) {
+					bases = append(bases, base)
+					return tc.current, tc.pullErr
+				},
+				RestampImageFn: func(_ string, info docker.ImageInfo) error {
+					restamped = append(restamped, info)
+					return nil
+				},
+			}
+			built := stubBuilds(d, nil)
+			svc := newTestService(t, d, &fakeUpstream{})
+			target := claudeTarget(toolimage.BuildOptions{
+				Pull:     true,
+				Registry: "example.test",
+				Versions: map[string]string{layers.BaseName: "12-slim"},
+			})
+			info := &docker.ImageInfo{
+				Version: "1.2.3",
+				Pulled:  "2020-01-01T00:00:00Z",
+			}
+
+			// Act
+			var err error
+			out := iostreamstest.CaptureErr(t, func() { err = svc.rebuild(target, info, true) })
+
+			// Assert
+			if tc.wantErr != "" {
+				require.EqualError(t, err, tc.wantErr)
+			} else {
+				require.NoError(t, err)
+			}
+			assert.Equal(t, []string{"example.test/debian:12-slim"}, bases)
+			assert.Equal(t, tc.wantOut, out)
+			assert.Len(t, built.opts, tc.wantRebuilds)
+			assert.Equal(t, tc.wantRestamp, len(restamped) == 1)
+			if tc.wantRestamp {
+				assert.True(t, docker.IsFresh(restamped[0].Pulled, time.Hour))
+			}
+		})
+	}
+
+	t.Run("no-cache rebuilds an unchanged image without checking its base", func(t *testing.T) {
+		// Arrange
+		pulled := false
+		d := &dockertest.Fake{PullBaseFn: func(string, string) (bool, error) { pulled = true; return true, nil }}
+		built := stubBuilds(d, nil)
+		target := claudeTarget(toolimage.BuildOptions{
+			NoCache: true,
+			Pull:    true,
+		})
+
+		// Act
+		err := newTestService(t, d, &fakeUpstream{}).rebuild(target, &docker.ImageInfo{Version: "1.2.3"}, true)
+
+		// Assert
+		require.NoError(t, err)
+		assert.Len(t, built.opts, 1)
+		assert.False(t, pulled)
+	})
+}
+
+func Test_rebuildCacheBust(t *testing.T) {
+	info := &docker.ImageInfo{CacheBust: "recorded"}
+
+	for _, tc := range []struct {
+		name     string
+		opts     toolimage.BuildOptions
+		sameTool bool
+		want     string
+	}{
+		{
+			name:     "the same tool keeps the recorded one",
+			opts:     toolimage.BuildOptions{CacheBust: "shared"},
+			sameTool: true,
+			want:     "recorded",
+		},
+		{
+			name: "another tool takes the shared one",
+			opts: toolimage.BuildOptions{CacheBust: "shared"},
+			want: "shared",
+		},
+		{
+			name: "no-cache takes the shared one",
+			opts: toolimage.BuildOptions{
+				NoCache:   true,
+				CacheBust: "shared",
+			},
+			sameTool: true,
+			want:     "shared",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			got := rebuildCacheBust(tc.opts, info, tc.sameTool)
+
+			// Assert
+			assert.Equal(t, tc.want, got)
+		})
+	}
+
+	t.Run("is new without a recorded or shared one", func(t *testing.T) {
+		// Act
+		got := rebuildCacheBust(toolimage.BuildOptions{}, nil, false)
+
+		// Assert
+		assert.NotEmpty(t, got)
+	})
+}
+
+func Test_builtAsRequested(t *testing.T) {
+	info := &docker.ImageInfo{
+		CLIVersion:     buildinfo.Version,
+		RequestedBases: "node,java",
+		VersionPins:    "java@17",
+		Apt:            "make,gcc",
+	}
+
+	for _, tc := range []struct {
+		name   string
+		change func(info *docker.ImageInfo, opts *toolimage.BuildOptions)
+		want   bool
+	}{
+		{
+			name:   "the same request",
+			change: func(*docker.ImageInfo, *toolimage.BuildOptions) {},
+			want:   true,
+		},
+		{
+			name:   "another CLI version",
+			change: func(info *docker.ImageInfo, _ *toolimage.BuildOptions) { info.CLIVersion = "0-old" },
+		},
+		{
+			name:   "another base",
+			change: func(_ *docker.ImageInfo, opts *toolimage.BuildOptions) { opts.BaseOverride = []string{"node"} },
+		},
+		{
+			name: "another pin",
+			change: func(_ *docker.ImageInfo, opts *toolimage.BuildOptions) {
+				opts.Versions = map[string]string{"java": "21"}
+			},
+		},
+		{
+			name:   "no apt packages",
+			change: func(_ *docker.ImageInfo, opts *toolimage.BuildOptions) { opts.AptPackages = nil },
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
-			d := &dockertest.Fake{}
-			built := stubBuilds(d, nil)
+			changed := *info
+			opts := toolimage.BuildOptions{
+				BaseOverride: []string{"node", "java"},
+				Versions:     map[string]string{"java": "17"},
+				AptPackages:  []string{"make", "gcc"},
+			}
+			tc.change(&changed, &opts)
 
 			// Act
-			err := newTestService(t, d, &fakeUpstream{}).rebuild(claudeTarget(tc.opts), tc.info, tc.upToDate)
+			got := builtAsRequested(&changed, opts)
 
 			// Assert
-			require.NoError(t, err)
-			require.Len(t, built.opts, 1)
-			if tc.freshBust {
-				assert.NotEmpty(t, built.opts[0].CacheBust)
-			} else {
-				assert.Equal(t, tc.wantBust, built.opts[0].CacheBust)
-			}
+			assert.Equal(t, tc.want, got)
 		})
 	}
 }

@@ -124,3 +124,60 @@ func TestCliConfig_LogRetention(t *testing.T) {
 		})
 	}
 }
+
+func TestCreateConfig(t *testing.T) {
+	const existing = `{"registry":"registry.example.test"}`
+
+	for _, tc := range []struct {
+		name    string
+		content string
+		want    string
+	}{
+		{name: "creates a missing file without settings", want: `{"$schema":"` + configSchemaURL + `"}`},
+		{name: "keeps an existing file", content: existing, want: existing},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			toolHome := t.TempDir()
+			path := ConfigFile(toolHome)
+			if tc.content != "" {
+				require.NoError(t, os.WriteFile(path, []byte(tc.content), 0o600))
+			}
+
+			// Act
+			err := CreateConfig(toolHome)
+
+			// Assert
+			require.NoError(t, err)
+			got, err := os.ReadFile(path)
+			require.NoError(t, err)
+			assert.JSONEq(t, tc.want, string(got))
+		})
+	}
+}
+
+func TestConfig_AptRefresh(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		cfg  Config
+		want time.Duration
+	}{
+		{
+			name: "uses apt_refresh_days",
+			cfg:  Config{AptRefreshDays: 14},
+			want: 14 * 24 * time.Hour,
+		},
+		{
+			name: "falls back to the default",
+			want: defaultAptRefreshDays * 24 * time.Hour,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			got := tc.cfg.AptRefresh()
+
+			// Assert
+			assert.Equal(t, tc.want, got)
+		})
+	}
+}

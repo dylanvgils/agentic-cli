@@ -95,6 +95,10 @@ func persistentPreRunE(cmd *cobra.Command, args []string) error {
 		if _, err := migrate.Run(toolHome); err != nil {
 			return err
 		}
+
+		if err := agentichome.CreateConfig(toolHome); err != nil {
+			logging.Warnf("could not create agentic.json: %v", err)
+		}
 	}
 
 	if err := checkDocker(cmd, args); err != nil {

@@ -2,6 +2,7 @@
 package buildsteps
 
 import (
+	"cmp"
 	"strings"
 
 	df "github.com/dylanvgils/agentic-cli/internal/image/dockerfile"
@@ -74,10 +75,10 @@ func AquaInstall() []df.Instruction {
 	}
 }
 
-// DebianImageFor returns the standalone debian image used for apt verification, optionally prefixed with registry.
-func DebianImageFor(registry string) string {
+// DebianImageFor returns registry's debian image at version, else the default one.
+func DebianImageFor(registry, version string) string {
 	defaults := versions.Defaults()
-	return PrefixImage(registry, "debian", defaults.Debian)
+	return PrefixImage(registry, "debian", cmp.Or(version, defaults.Debian))
 }
 
 // BusyboxImageFor returns the busybox image name optionally prefixed with registry.

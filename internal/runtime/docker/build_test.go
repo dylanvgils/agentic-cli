@@ -141,10 +141,9 @@ func TestBuildImage(t *testing.T) {
 		absent []string
 	}{
 		{
-			name:   "no-cache pulls and skips the cache bust",
-			opts:   toolimage.BuildOptions{NoCache: true, CacheBust: "shared-value"},
-			want:   []string{"--no-cache", "--pull"},
-			absent: []string{"--build-arg=CACHEBUST"},
+			name: "no-cache pulls and keeps the cache bust",
+			opts: toolimage.BuildOptions{NoCache: true, CacheBust: "shared-value"},
+			want: []string{"--no-cache", "--pull", "--build-arg=CACHEBUST=shared-value"},
 		},
 		{
 			name:   "pull pulls with the cache",
@@ -157,6 +156,11 @@ func TestBuildImage(t *testing.T) {
 			opts:   toolimage.BuildOptions{CacheBust: "shared-value"},
 			want:   []string{"--build-arg=CACHEBUST=shared-value"},
 			absent: []string{"--no-cache"},
+		},
+		{
+			name: "apt refresh adds its build arg",
+			opts: toolimage.BuildOptions{AptRefresh: "2026-08-21T00:00:00Z"},
+			want: []string{"--build-arg=APT_REFRESH=2026-08-21T00:00:00Z"},
 		},
 		{
 			name: "external caches add a flag each",

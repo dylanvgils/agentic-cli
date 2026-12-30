@@ -294,7 +294,7 @@ func TestRecoveredAptPackages(t *testing.T) {
 	}
 }
 
-func TestPullIsFresh(t *testing.T) {
+func TestIsFresh(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		label string
@@ -307,10 +307,32 @@ func TestPullIsFresh(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			result := PullIsFresh(tc.label, 24*time.Hour)
+			result := IsFresh(tc.label, 24*time.Hour)
 
 			// Assert
 			assert.Equal(t, tc.want, result)
+		})
+	}
+}
+
+func TestAptRefresh(t *testing.T) {
+	yesterday := formatLabelTime(time.Now().Add(-24 * time.Hour))
+
+	for _, tc := range []struct {
+		name      string
+		refreshed string
+		want      string
+	}{
+		{name: "keeps a recent day", refreshed: yesterday, want: yesterday},
+		{name: "replaces an old day", refreshed: "2020-01-01T00:00:00Z", want: NewAptRefresh()},
+		{name: "replaces a missing day", want: NewAptRefresh()},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			got := AptRefresh(tc.refreshed, 48*time.Hour)
+
+			// Assert
+			assert.Equal(t, tc.want, got)
 		})
 	}
 }
@@ -342,6 +364,7 @@ func TestImageLabelPairs(t *testing.T) {
 		labelPulled,
 		labelCLIVersion,
 		labelCacheBust,
+		labelAptRefreshed,
 	}, keys)
 }
 

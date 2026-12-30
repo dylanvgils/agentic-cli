@@ -4,6 +4,7 @@ package build
 import (
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
@@ -116,6 +117,14 @@ func (s *Service) Apply(plan Plan) error {
 		return fmt.Errorf("save custom installs: %w", err)
 	}
 
+	cfg, err := agentichome.LoadConfig(s.home)
+	if err != nil {
+		return err
+	}
+
+	// Shared, so tools reuse layers
+	cacheBust := docker.NewCacheBust()
+
 	failures := logging.NewFailures("build", len(plan.Targets))
 	for _, t := range plan.Targets {
 		logging.Step(t.Image)
@@ -123,7 +132,9 @@ func (s *Service) Apply(plan Plan) error {
 			logging.Detail(line)
 		}
 
-		if err := s.docker.BuildTool(t.Tool, t.Image, opts); err != nil {
+		targetOpts := s.withCacheKeys(opts, t.Image, cacheBust, cfg.AptRefresh())
+
+		if err := s.docker.BuildTool(t.Tool, t.Image, targetOpts); err != nil {
 			failures.Fail(t.Image, err)
 			continue
 		}
@@ -139,6 +150,28 @@ func (s *Service) Apply(plan Plan) error {
 	// Best effort: a failed cleanup never fails the build
 	_, _ = s.docker.PruneImages()
 	return failures.Err()
+}
+
+// withCacheKeys returns opts with image's cache keys, or new ones for a fresh install.
+func (s *Service) withCacheKeys(
+	opts toolimage.BuildOptions, image, cacheBust string, aptInterval time.Duration,
+) toolimage.BuildOptions {
+	keyed := opts
+	info, err := s.docker.InspectImage(image)
+	built := err == nil && info != nil
+
+	switch {
+	case built && !opts.NoCache:
+		keyed.CacheBust = info.CacheBust
+		keyed.AptRefresh = docker.AptRefresh(info.AptRefreshed, aptInterval)
+	case len(opts.CacheFrom) > 0 && !opts.NoCache:
+		// New keys would never match an external cache
+	default:
+		keyed.CacheBust = cacheBust
+		keyed.AptRefresh = docker.NewAptRefresh()
+	}
+
+	return keyed
 }
 
 // resolveNames returns the allowed tools req builds, after checkDefinition on each.

@@ -14,13 +14,14 @@ Set the [data directory](disk-space.md#data-directory) with `AGENTIC_HOME` or `-
 
 ## `agentic.json`
 
-Stored at `$AGENTIC_HOME/agentic.json`. Edit it with any text editor; agentic only reads it.
+Stored at `$AGENTIC_HOME/agentic.json`. Agentic creates it when missing and never changes your settings; edit it with any text editor.
 
 | Key                  | Type   | Description                                                                                                                | CLI flag           |
 | -------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------- | ------------------ |
 | `registry`           | scalar | Registry prefix for base image pulls. See [Registry proxy](images.md#registry-proxy).                                      | `--registry`       |
 | `docker_context`     | scalar | Machine-wide default Docker context. See [Precedence](#precedence).                                                        | `--docker-context` |
 | `log_retention_days` | scalar | Days to keep [log dirs](disk-space.md#data-directory). Default: `3`.                                                       | -                  |
+| `apt_refresh_days`   | scalar | Days before an image's apt packages are [reinstalled](images.md#versions-and-updates). Default: `7`.                       | -                  |
 | `allowed_tools`      | list   | Tools you can build and run on this machine; projects can only narrow it, and `update --all` skips the rest. Default: all. | -                  |
 | `marketplaces`       | list   | [Marketplaces](#marketplaces) to [use in every project](marketplaces.md#use-in-every-project).                             | -                  |
 
@@ -55,14 +56,6 @@ node = "22"
 mounts = ["maven:$CONTAINER_HOME/.m2"]
 env = ["NODE_OPTIONS=--max-old-space-size=4096"]
 pids_limit = "2048"
-```
-
-### Editor validation
-
-Add a `#:schema` comment on the first line to get validation and autocomplete from [`taplo`](https://taplo.tamasfe.dev/)-based editors, such as VS Code's "Even Better TOML" extension or Neovim's `taplo` server:
-
-```toml
-#:schema https://dylanvgils.github.io/agentic-cli/schemas/agenticrc.schema.json
 ```
 
 ### Top-level keys
@@ -204,6 +197,26 @@ name = "claude-only-thing"
 url  = "https://github.com/acme/claude-extras.git"
 tools = ["claude"]
 ```
+
+## Editor validation
+
+Point your editor at a file's schema to get validation and autocomplete.
+
+- **`agentic.json`**: the `$schema` key, in editors such as VS Code. New files have it; add it to an older one:
+
+    ```json
+    {
+      "$schema": "https://dylanvgils.github.io/agentic-cli/schemas/agentic.schema.json"
+    }
+    ```
+
+- **`.agenticrc.toml`**: a `#:schema` comment on the first line, in [`taplo`](https://taplo.tamasfe.dev/)-based editors, such as VS Code's "Even Better TOML" extension or Neovim's `taplo` server:
+
+    ```toml
+    #:schema https://dylanvgils.github.io/agentic-cli/schemas/agenticrc.schema.json
+    ```
+
+- **`.agentic/tools` files**: the same comment with their own schema, see [your own tool](tools.md#your-own-tool).
 
 ## Setting approval
 
