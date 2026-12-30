@@ -16,6 +16,12 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
+// imageLabel ties a label to the ImageInfo field that holds its value.
+type imageLabel struct {
+	key   string
+	value *string
+}
+
 // recoverExtras parses an agentic.base label into extra layer names, e.g. "node@24.2.0,java@21.0.1" -> ["node", "java"].
 func recoverExtras(baseLabel string) []string {
 	var extras []string
@@ -181,38 +187,47 @@ func buildBuiltLabel() string {
 	return formatLabelTime(time.Now())
 }
 
-// imageLabelPairs lists every agentic image label paired with its value on info.
-func imageLabelPairs(info ImageInfo) []struct{ key, value string } {
-	return []struct{ key, value string }{
-		{labelNamespace, info.Namespace},
-		{labelTool, info.Tool},
-		{labelToolDefinition, info.DefinitionHash},
-		{labelToolVersion, info.Version},
-		{labelBase, info.Base},
-		{labelRequestedBases, info.RequestedBases},
-		{labelVersionArgs, info.VersionArgs},
-		{labelVersionPins, info.VersionPins},
-		{labelApt, info.Apt},
-		{labelAqua, info.Aqua},
-		{labelCustomInstalls, info.CustomInstalls},
-		{labelCustomInstallsHash, info.CustomInstallsHash},
-		{labelBuilt, info.Built},
-		{labelPulled, info.Pulled},
-		{labelCLIVersion, info.CLIVersion},
-		{labelCacheBust, info.CacheBust},
-		{labelAptRefreshed, info.AptRefreshed},
-		{labelInstallChecksumSkipped, info.ChecksumSkipped},
+// imageLabels lists the labels to stamp and read, in stamp order.
+func imageLabels(info *ImageInfo) []imageLabel {
+	return []imageLabel{
+		{labelNamespace, &info.Namespace},
+		{labelTool, &info.Tool},
+		{labelToolDefinition, &info.DefinitionHash},
+		{labelToolVersion, &info.Version},
+		{labelBase, &info.Base},
+		{labelRequestedBases, &info.RequestedBases},
+		{labelVersionArgs, &info.VersionArgs},
+		{labelVersionPins, &info.VersionPins},
+		{labelApt, &info.Apt},
+		{labelAqua, &info.Aqua},
+		{labelCustomInstalls, &info.CustomInstalls},
+		{labelCustomInstallsHash, &info.CustomInstallsHash},
+		{labelBuilt, &info.Built},
+		{labelPulled, &info.Pulled},
+		{labelCLIVersion, &info.CLIVersion},
+		{labelCacheBust, &info.CacheBust},
+		{labelAptRefreshed, &info.AptRefreshed},
+		{labelInstallChecksumSkipped, &info.ChecksumSkipped},
 	}
+}
+
+// readLabels sets info's label fields from labels.
+func readLabels(info *ImageInfo, labels map[string]string) {
+	for _, l := range imageLabels(info) {
+		*l.value = labels[l.key]
+	}
+
+	info.RequestedBases = requestedBases(labels)
 }
 
 // stampLabels relabels image with sandbox.LabelProject plus info's non-empty labels and requested bases.
 func (c *Client) stampLabels(image string, info ImageInfo) error {
 	args := []string{"build", label(sandbox.LabelProject, sandbox.LabelProjectVal)}
 
-	for _, p := range imageLabelPairs(info) {
+	for _, l := range imageLabels(&info) {
 		// Stamped even when empty, see requestedBases
-		if p.value != "" || p.key == labelRequestedBases {
-			args = append(args, label(p.key, p.value))
+		if *l.value != "" || l.key == labelRequestedBases {
+			args = append(args, label(l.key, *l.value))
 		}
 	}
 
@@ -233,7 +248,7 @@ func (c *Client) stampImageLabels(image string, t tools.Tool, opts toolimage.Bui
 		customInstallNames[i] = install.Name
 	}
 
-	info := inputInfo(t, c.layers, opts)
+	info := withInputs(ImageInfo{}, t, c.layers, opts)
 	info.Namespace = strings.TrimSuffix(image, "-"+t.Name)
 	info.Tool = t.Name
 	info.Base = c.collectBaseLabel(image, toolOpts.BaseOverride)
@@ -249,45 +264,34 @@ func (c *Client) stampImageLabels(image string, t tools.Tool, opts toolimage.Bui
 
 // SameInputs reports whether info records t and opts; it leaves out custom installs.
 func SameInputs(info *ImageInfo, t tools.Tool, set *layers.Set, opts toolimage.BuildOptions) bool {
-	recorded := ImageInfo{
-		DefinitionHash:  info.DefinitionHash,
-		RequestedBases:  info.RequestedBases,
-		VersionArgs:     info.VersionArgs,
-		VersionPins:     info.VersionPins,
-		Apt:             info.Apt,
-		Aqua:            info.Aqua,
-		AptRefreshed:    info.AptRefreshed,
-		ChecksumSkipped: info.ChecksumSkipped,
-	}
-
-	want := inputInfo(t, set, opts)
+	want := withInputs(*info, t, set, opts)
 
 	// A verified install is also fine when the check is skipped
 	if opts.SkipInstallChecksum {
-		recorded.ChecksumSkipped = want.ChecksumSkipped
+		want.ChecksumSkipped = info.ChecksumSkipped
 	}
 
-	return recorded == want
+	return *info == want
 }
 
-// inputInfo returns the labels that record what t's install step builds on.
-func inputInfo(t tools.Tool, set *layers.Set, opts toolimage.BuildOptions) ImageInfo {
+// withInputs returns info with the labels that record what t's install step builds on.
+func withInputs(info ImageInfo, t tools.Tool, set *layers.Set, opts toolimage.BuildOptions) ImageInfo {
 	toolOpts := opts.ForTool(t, set)
 	buildLayers := layers.BuildLayers(toolOpts.BaseOverride)
 
-	info := ImageInfo{
-		DefinitionHash: t.DefinitionHash,
-		RequestedBases: strings.Join(opts.BaseOverride, ","),
-		VersionArgs:    VersionArgsLabel(set, buildLayers, opts.Versions),
-		VersionPins:    buildVersionPinsLabel(opts.Versions),
-		Apt:            strings.Join(opts.AptPackages, ","),
-		Aqua:           strings.Join(opts.AquaPackages, ","),
-		AptRefreshed:   opts.AptRefresh,
-	}
+	result := info
+	result.DefinitionHash = t.DefinitionHash
+	result.RequestedBases = strings.Join(opts.BaseOverride, ",")
+	result.VersionArgs = VersionArgsLabel(set, buildLayers, opts.Versions)
+	result.VersionPins = buildVersionPinsLabel(opts.Versions)
+	result.Apt = strings.Join(opts.AptPackages, ",")
+	result.Aqua = strings.Join(opts.AquaPackages, ",")
+	result.AptRefreshed = opts.AptRefresh
+	result.ChecksumSkipped = ""
 
 	if opts.SkipInstallChecksum {
-		info.ChecksumSkipped = labelTrue
+		result.ChecksumSkipped = labelTrue
 	}
 
-	return info
+	return result
 }

@@ -75,39 +75,25 @@ func (c *Client) InspectImage(name string) (*ImageInfo, error) {
 	}
 
 	labels := result.Config.Labels
-	namespace, tool := c.resolveToolName(name, labels[labelTool], labels[labelNamespace])
 	shortID := extractShortID(result.ID)
 	home := containerHome(result.Config.Env)
 	size := c.imageSize(name)
 
-	return &ImageInfo{
-		Image:              name,
-		Namespace:          namespace,
-		Tool:               tool,
-		DefinitionHash:     labels[labelToolDefinition],
-		ID:                 shortID,
-		FullID:             result.ID,
-		User:               result.Config.User,
-		ContainerHome:      home,
-		Version:            labels[labelToolVersion],
-		Base:               labels[labelBase],
-		RequestedBases:     requestedBases(labels),
-		VersionArgs:        labels[labelVersionArgs],
-		VersionPins:        labels[labelVersionPins],
-		Apt:                labels[labelApt],
-		Aqua:               labels[labelAqua],
-		CustomInstalls:     labels[labelCustomInstalls],
-		CustomInstallsHash: labels[labelCustomInstallsHash],
-		Built:              labels[labelBuilt],
-		Pulled:             labels[labelPulled],
-		CLIVersion:         labels[labelCLIVersion],
-		CacheBust:          labels[labelCacheBust],
-		AptRefreshed:       labels[labelAptRefreshed],
-		ChecksumSkipped:    labels[labelInstallChecksumSkipped],
-		ProxyTrust:         labels[labelProxyTrust] == labelTrue,
-		DockerdParent:      labels[labelDockerdParent],
-		Size:               size,
-	}, nil
+	info := &ImageInfo{
+		Image:         name,
+		ID:            shortID,
+		FullID:        result.ID,
+		User:          result.Config.User,
+		ContainerHome: home,
+		ProxyTrust:    labels[labelProxyTrust] == labelTrue,
+		DockerdParent: labels[labelDockerdParent],
+		Size:          size,
+	}
+
+	readLabels(info, labels)
+	info.Namespace, info.Tool = c.resolveToolName(name, info.Tool, info.Namespace)
+
+	return info, nil
 }
 
 // ListAllImages returns metadata for every agentic-managed image; optional filters (e.g. ToolFilter) narrow the result set.
