@@ -16,8 +16,8 @@ var (
 
 var runToolCmd = &cobra.Command{
 	Use:               "run [flags] <tool> [args...]",
-	Short:             "Run a tool container",
-	Long:              `Run a tool container in the current directory.`,
+	Short:             "Run a tool in a container or microVM",
+	Long:              `Run a tool in the current directory, in a container or microVM.`,
 	Args:              cobra.ArbitraryArgs,
 	ValidArgsFunction: builtToolNamesFunc,
 	RunE:              runTool,

@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Go CLI (`agentic`) that runs agentic coding tools in hardened containers. Dockerfiles are generated from Go (`internal/image/dockerfile`); never add a static one.
+Go CLI (`agentic`) that runs agentic coding tools in hardened containers or microVMs. Dockerfiles are generated from Go (`internal/image/dockerfile`); never add a static one.
 
 ## Workflow
 
