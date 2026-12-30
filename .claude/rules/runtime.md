@@ -19,12 +19,10 @@ paths:
 
 A setting that a runtime can't honor gets a field in `sandbox.Features`. Add it to:
 
-- `Features.Missing`.
-- Each client's `Capabilities()`.
-- `featureRules` and `requiredFeatures` in `internal/usecase/run/capabilities.go`.
-- For a security control: `specFeatures`, and `spec` in its feature rule.
+- Each client's `Capabilities()`, or `Capabilities.WithAgenticProxy` when agentic-proxy offers it on every runtime.
+- One row in `featureRules` in `internal/usecase/run/capabilities.go`. `needed` says when a run needs it; a security control also gets `relied` and `spec`.
 
-No test catches a miss in `requiredFeatures` or `specFeatures`; the setting is then ignored without a warning.
+No test catches a security control that only warns and has no `relied`; `checkSpec` then skips it.
 
 ## Mounts
 

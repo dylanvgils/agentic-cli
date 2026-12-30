@@ -22,7 +22,7 @@ func proxyRules(c runConfig) []sandbox.AllowRule {
 
 // proxyIntegrations returns the flag's and rc's proxy integrations when egress goes through the proxy.
 func proxyIntegrations(flags precedence.ProxyInput, rc *agenticrc.Config, mode sandbox.EgressMode, caps sandbox.Capabilities) []string {
-	if !mode.Enabled() || !caps.ProxyIntegrations || !caps.EgressViaProxy {
+	if !mode.Enabled() || !caps.EgressViaProxy {
 		return nil
 	}
 	return precedence.ProxyIntegrations(flags, rc)

@@ -17,24 +17,16 @@ type Capabilities struct {
 	Isolation
 }
 
-// Features are the run features a runtime offers, or a run needs.
+// Features are the run features only some runtimes offer.
 type Features struct {
-	// Proxy is the egress allowlist proxy.
-	Proxy bool
-	// ProxyMonitor is the proxy's monitor mode, which logs hosts off the allowlist instead of blocking them.
-	ProxyMonitor bool
-	// Dind is a Docker daemon the tool can reach.
-	Dind bool
-	// DindLimits cap the Docker daemon's processes, CPUs and memory.
-	DindLimits bool
-	// CredentialInjection keeps credentials out of the tool, which only sees a placeholder.
-	CredentialInjection bool
 	// PullOnlyCredentials limit a Docker registry login to pulls.
 	PullOnlyCredentials bool
+	// ProxyMonitor is the proxy's monitor mode, which logs hosts instead of blocking them.
+	ProxyMonitor bool
+	// DindLimits cap the Docker daemon's processes, CPUs and memory.
+	DindLimits bool
 	// PathRules are allowlist entries for only some paths of a host.
 	PathRules bool
-	// ProxyIntegrations get tools like Maven through the egress filter.
-	ProxyIntegrations bool
 	// PidsLimit is a cap on the number of processes.
 	PidsLimit bool
 	// PortsWithProxy publishes ports on a run whose egress goes through the proxy.
@@ -55,18 +47,12 @@ type Isolation struct {
 	EgressViaProxy bool
 }
 
-// Missing returns the features in need that f lacks.
-func (f Features) Missing(need Features) Features {
-	return Features{
-		Proxy:               need.Proxy && !f.Proxy,
-		ProxyMonitor:        need.ProxyMonitor && !f.ProxyMonitor,
-		Dind:                need.Dind && !f.Dind,
-		DindLimits:          need.DindLimits && !f.DindLimits,
-		CredentialInjection: need.CredentialInjection && !f.CredentialInjection,
-		PullOnlyCredentials: need.PullOnlyCredentials && !f.PullOnlyCredentials,
-		PathRules:           need.PathRules && !f.PathRules,
-		ProxyIntegrations:   need.ProxyIntegrations && !f.ProxyIntegrations,
-		PidsLimit:           need.PidsLimit && !f.PidsLimit,
-		PortsWithProxy:      need.PortsWithProxy && !f.PortsWithProxy,
-	}
+// WithAgenticProxy returns c plus what agentic-proxy offers on every runtime.
+func (c Capabilities) WithAgenticProxy() Capabilities {
+	c.ProxyMonitor = true
+	c.PullOnlyCredentials = true
+	c.PathRules = true
+	c.CredentialsViaProxy = true
+	c.EgressViaProxy = true
+	return c
 }

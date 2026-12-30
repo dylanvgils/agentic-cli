@@ -31,11 +31,7 @@ func TestClient_Capabilities(t *testing.T) {
 			name: "native reports msb's own",
 			want: sandbox.Capabilities{
 				Features: sandbox.Features{
-					Proxy:               true,
-					Dind:                true,
-					CredentialInjection: true,
-					PortsWithProxy:      true,
-					ProxyIntegrations:   true,
+					PortsWithProxy: true,
 				},
 				Isolation: sandbox.Isolation{Boundary: sandbox.BoundaryVM},
 			},
@@ -45,14 +41,10 @@ func TestClient_Capabilities(t *testing.T) {
 			agenticProxy: true,
 			want: sandbox.Capabilities{
 				Features: sandbox.Features{
-					Proxy:               true,
 					ProxyMonitor:        true,
-					Dind:                true,
-					CredentialInjection: true,
 					PortsWithProxy:      true,
 					PathRules:           true,
 					PullOnlyCredentials: true,
-					ProxyIntegrations:   true,
 				},
 				Isolation: sandbox.Isolation{
 					Boundary:            sandbox.BoundaryVM,

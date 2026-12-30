@@ -1,44 +1,33 @@
 package sandbox
 
 import (
-	"reflect"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
-func TestFeatures_Missing(t *testing.T) {
-	all := Features{
-		Proxy:               true,
-		ProxyMonitor:        true,
-		Dind:                true,
-		DindLimits:          true,
-		CredentialInjection: true,
-		PullOnlyCredentials: true,
-		PathRules:           true,
-		ProxyIntegrations:   true,
-		PidsLimit:           true,
-		PortsWithProxy:      true,
+func TestCapabilities_WithAgenticProxy(t *testing.T) {
+	// Arrange
+	caps := Capabilities{
+		Features:  Features{PidsLimit: true},
+		Isolation: Isolation{Boundary: BoundaryVM},
 	}
 
-	typ := reflect.TypeFor[Features]()
-	for i := range typ.NumField() {
-		field := typ.Field(i)
-		t.Run(field.Name, func(t *testing.T) {
-			// Arrange
-			require.Equal(t, reflect.Bool, field.Type.Kind(), "Missing only handles bool fields")
-			var need, want Features
-			reflect.ValueOf(&need).Elem().Field(i).SetBool(true)
-			reflect.ValueOf(&want).Elem().Field(i).SetBool(true)
+	// Act
+	got := caps.WithAgenticProxy()
 
-			// Act
-			missing := Features{}.Missing(need)
-			offered := all.Missing(need)
-
-			// Assert
-			assert.Equal(t, want, missing)
-			assert.Equal(t, Features{}, offered)
-		})
-	}
+	// Assert
+	assert.Equal(t, Capabilities{
+		Features: Features{
+			ProxyMonitor:        true,
+			PidsLimit:           true,
+			PullOnlyCredentials: true,
+			PathRules:           true,
+		},
+		Isolation: Isolation{
+			Boundary:            BoundaryVM,
+			CredentialsViaProxy: true,
+			EgressViaProxy:      true,
+		},
+	}, got)
 }

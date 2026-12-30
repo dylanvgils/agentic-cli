@@ -58,9 +58,6 @@ func Test_Service_buildInstructions(t *testing.T) {
 			}, nil
 		},
 	}
-	noDaemon := &microsandboxtest.Fake{CapabilitiesFn: func(bool) sandbox.Capabilities {
-		return sandbox.Capabilities{Isolation: sandbox.Isolation{Boundary: sandbox.BoundaryVM}}
-	}}
 	custom := agenticrc.Instructions{Custom: "Always run go test before finishing."}
 	proxyRC := agenticrc.Proxy{
 		AllowedHosts: []string{"extra.example.test"},
@@ -223,17 +220,6 @@ func Test_Service_buildInstructions(t *testing.T) {
 				},
 				Dind: precedence.DindInput{DindFlag: true},
 			},
-		},
-		{
-			golden: "vm-no-daemon",
-			docker: &dockertest.Fake{
-				InspectImageFn: func(string) (*docker.ImageInfo, error) { return &docker.ImageInfo{}, nil },
-			},
-			msb:   noDaemon,
-			tool:  "claude",
-			flags: Flags{Runtime: sandbox.RuntimeMicrosandbox},
-			// resolveRun keeps dind off without a daemon, so no run reaches this fallback
-			pin: func(c *runConfig) { c.Dind.Enabled = true },
 		},
 	}
 	for _, tc := range cases {

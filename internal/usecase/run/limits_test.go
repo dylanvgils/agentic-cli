@@ -119,12 +119,8 @@ func Test_resolveLimits(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			stderr := iostreamstest.StubErr(t)
-			caps := sandbox.Capabilities{
-				Features: sandbox.Features{Dind: true},
-			}
 			d := &dockertest.Fake{
-				CPUsFn:         func() (int, error) { return tc.cpus, tc.cpusErr },
-				CapabilitiesFn: func() sandbox.Capabilities { return caps },
+				CPUsFn: func() (int, error) { return tc.cpus, tc.cpusErr },
 			}
 			r := dockerRunner{docker: d}
 			rc := &agenticrc.Config{Run: tc.run}
