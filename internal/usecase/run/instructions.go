@@ -277,7 +277,7 @@ func writePrivilegeSection(b *strings.Builder, isolation sandbox.Isolation) {
 	b.WriteString("- `sudo`, apt and binding ports below 1024 fail.\n\n")
 }
 
-// writeNetworkSection needs the proxy on and offered; monitor mode allows every host, so it lists none.
+// writeNetworkSection describes the proxy, if on and offered; monitor mode lists no hosts.
 func writeNetworkSection(b *strings.Builder, f instructionsFacts) {
 	if !f.proxyMode.Enabled() || !f.caps.Proxy {
 		return

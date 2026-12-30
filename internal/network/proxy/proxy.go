@@ -31,7 +31,7 @@ type flushWriter struct {
 	w http.ResponseWriter
 }
 
-// Server is a forward proxy that logs every attempt; monitor mode doesn't enforce the allowlist.
+// Server is a logging forward proxy; monitor mode doesn't enforce the allowlist.
 type Server struct {
 	allow    *Allowlist
 	logger   *Logger

@@ -156,7 +156,7 @@ func TestReadSummary(t *testing.T) {
 		assert.Equal(t, 3, summary.Attempts, "entries that repeat an attempt aren't counted")
 	})
 
-	t.Run("a refused push counts one attempt in monitor mode", func(t *testing.T) {
+	t.Run("refused pushes count one attempt each in monitor mode", func(t *testing.T) {
 		// Arrange
 		path := writeAccessLog(t,
 			`{"host":"pull.example.test","decision":"allow","enforced":false,"intercepted":true}`,

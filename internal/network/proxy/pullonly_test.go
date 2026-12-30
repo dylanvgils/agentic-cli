@@ -131,6 +131,7 @@ func TestServerPullOnly_monitor(t *testing.T) {
 		method   string
 		upstream string
 		want     int
+		wantSent []string // methods that reach the upstream
 	}{
 		{
 			name:     "a pull passes",
@@ -138,6 +139,7 @@ func TestServerPullOnly_monitor(t *testing.T) {
 			method:   http.MethodGet,
 			upstream: upstream.URL,
 			want:     http.StatusOK,
+			wantSent: []string{http.MethodGet},
 		},
 		{
 			name:     "PUT is refused",
@@ -173,6 +175,7 @@ func TestServerPullOnly_monitor(t *testing.T) {
 			method:   http.MethodPut,
 			upstream: upstream.URL,
 			want:     http.StatusOK,
+			wantSent: []string{http.MethodPut},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -192,7 +195,7 @@ func TestServerPullOnly_monitor(t *testing.T) {
 			require.NoError(t, err)
 			defer resp.Body.Close() //nolint:errcheck
 			assert.Equal(t, tc.want, resp.StatusCode)
-			assert.Equal(t, tc.want == http.StatusOK, len(received) == 1, "only an allowed request gets through")
+			assert.Equal(t, tc.wantSent, received)
 		})
 	}
 
