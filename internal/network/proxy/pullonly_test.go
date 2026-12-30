@@ -4,6 +4,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"os"
 	"strings"
 	"testing"
 
@@ -214,6 +216,44 @@ func TestServerPullOnly_monitor(t *testing.T) {
 	})
 }
 
+func TestServerPullOnly_summary(t *testing.T) {
+	// Arrange
+	upstream := httptest.NewTLSServer(http.NotFoundHandler())
+	t.Cleanup(upstream.Close)
+	host, port := splitHostPort(upstream.Listener.Addr().String())
+	stubDefaultPorts(t, port)
+
+	logFile, path := createAccessLog(t)
+	inject, roots := newTestInjector(t, upstream, []Credential{pullOnlyCredential(host)})
+	server := NewServer(NewAllowlist(hostRules(host)), NewLogger(logFile), false, inject)
+	proxy := startProxy(t, allowLocal(server))
+	client := httpsClientVia(t, proxy.URL, roots)
+
+	login, err := client.PostForm(upstream.URL+"/service/token", url.Values{"password": {testPlaceholder}})
+	require.NoError(t, err)
+	require.NoError(t, login.Body.Close())
+
+	req, err := http.NewRequest(http.MethodPost, upstream.URL+"/api/v2.0/projects/app/robots", nil)
+	require.NoError(t, err)
+	req.Header.Set("Authorization", "Bearer "+testPlaceholder)
+	create, err := client.Do(req)
+	require.NoError(t, err)
+	require.NoError(t, create.Body.Close())
+
+	// Act
+	summary := ReadSummary(path)
+
+	// Assert
+	assert.Equal(t, 1, summary.Pushes.Count, "docker's login attempt isn't a push")
+	assert.Equal(t, []string{host}, summary.Pushes.Hosts)
+
+	log, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.Equal(t, 1, strings.Count(string(log), `"has_authorization":true`))
+	assert.NotContains(t, string(log), testPlaceholder)
+	assert.NotContains(t, string(log), "test-secret")
+}
+
 func Test_Server_checkPull(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
@@ -331,6 +371,26 @@ func Test_Entry_refusedPush(t *testing.T) {
 				Reason: ReasonPullOnly,
 				Method: http.MethodPost,
 				Path:   "/v2/app/blobs/uploads/",
+			},
+			want: true,
+		},
+		{
+			name: "an upload with a login",
+			entry: Entry{
+				Reason:           ReasonPullOnly,
+				Method:           http.MethodPost,
+				HasAuthorization: true,
+				Path:             "/v2/app/blobs/uploads/",
+			},
+			want: true,
+		},
+		{
+			name: "a POST with a login to the registry's management API",
+			entry: Entry{
+				Reason:           ReasonPullOnly,
+				Method:           http.MethodPost,
+				HasAuthorization: true,
+				Path:             "/api/v2.0/projects/app/robots",
 			},
 			want: true,
 		},

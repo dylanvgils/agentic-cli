@@ -105,6 +105,7 @@ Blocked hosts are printed at the end of the run. Every attempt is logged as JSON
 - `"handshake_ms"`: a decrypted tunnel's TLS handshake time with the tool.
 - `"event": "close"`: a tunnel's closing line, with `"duration_ms"`, and for an undecrypted tunnel `"bytes_sent"`, `"bytes_received"` and `"closed_by"`.
 - `"event": "login"`: `docker` sent a registry its [login](docker-in-docker.md#private-registries).
+- `"has_authorization": true`: a refused registry request that carried a login.
 - `"intercepted": true`: a decrypted host. Its tunnel is logged allowed first, then each refused request gets its own deny line.
 
 A host that isn't on the allowlist gets a 403 and `deny`, without a reason. Other failed requests get a `"reason"`, with the cause in `"error"`:

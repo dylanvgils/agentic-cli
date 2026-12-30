@@ -46,6 +46,7 @@ func (s *Server) passPull(w http.ResponseWriter, entry Entry, r *http.Request) b
 	}
 
 	entry.Method = r.Method
+	entry.HasAuthorization = r.Header.Get("Authorization") != ""
 	entry.Path = r.URL.EscapedPath()
 	s.refuseNonPull(w, entry)
 	return false
@@ -69,6 +70,8 @@ func (e Entry) refusedPush() bool {
 		return true
 	}
 
-	// Docker's login is a POST too, to a path that differs per registry
-	return e.Method != http.MethodPost || strings.Contains(e.Path, uploadsPath)
+	// Docker's login is a POST with the credentials in its body, not in a header
+	isUpload := strings.Contains(e.Path, uploadsPath)
+	isLogin := e.Method == http.MethodPost && !e.HasAuthorization && !isUpload
+	return !isLogin
 }
