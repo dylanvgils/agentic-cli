@@ -113,6 +113,7 @@ func (s *Service) DryRun(plan Plan) error {
 // Apply builds each target, then prunes; a failed target never stops the others.
 func (s *Service) Apply(plan Plan) error {
 	opts := plan.Opts
+
 	if err := agentichome.SaveCustomInstalls(s.home, opts.CustomInstalls); err != nil {
 		return fmt.Errorf("save custom installs: %w", err)
 	}
@@ -133,15 +134,16 @@ func (s *Service) Apply(plan Plan) error {
 		}
 
 		targetOpts := s.withCacheKeys(opts, t.Image, cacheBust, cfg.AptRefresh())
-
 		if err := s.docker.BuildTool(t.Tool, t.Image, targetOpts); err != nil {
 			failures.Fail(t.Image, err)
 			continue
 		}
+
 		// A prune during the build may have removed them
 		if err := agentichome.SaveCustomInstalls(s.home, opts.CustomInstalls); err != nil {
 			logging.Warnf("could not store the custom installs of %s: %v", t.Image, err)
 		}
+
 		if err := agentichome.RecordToolBuilt(s.home, t.Tool.Name, t.Defined); err != nil {
 			logging.Warnf("could not record the build of %s: %v", t.Tool.Name, err)
 		}
@@ -152,20 +154,21 @@ func (s *Service) Apply(plan Plan) error {
 	return failures.Err()
 }
 
-// withCacheKeys returns opts with image's cache keys, or new ones for a fresh install.
+// withCacheKeys returns opts with shared, image's or new cache keys.
 func (s *Service) withCacheKeys(
 	opts toolimage.BuildOptions, image, cacheBust string, aptInterval time.Duration,
 ) toolimage.BuildOptions {
-	keyed := opts
 	info, err := s.docker.InspectImage(image)
 	built := err == nil && info != nil
 
+	keyed := opts
 	switch {
+	case len(opts.CacheFrom) > 0 || len(opts.CacheTo) > 0:
+		// Only keys every machine agrees on match an external cache
+		keyed.AptRefresh = docker.SharedAptRefresh(aptInterval)
 	case built && !opts.NoCache:
 		keyed.CacheBust = info.CacheBust
 		keyed.AptRefresh = docker.AptRefresh(info.AptRefreshed, aptInterval)
-	case len(opts.CacheFrom) > 0 && !opts.NoCache:
-		// New keys would never match an external cache
 	default:
 		keyed.CacheBust = cacheBust
 		keyed.AptRefresh = docker.NewAptRefresh()

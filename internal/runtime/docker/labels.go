@@ -102,7 +102,7 @@ func IsFresh(timeLabel string, interval time.Duration) bool {
 	return ok && time.Since(t) < interval
 }
 
-// NewCacheBust returns a value that changes between `agentic update` invocations but is shared across targets within one, so Docker can still cache-hit the same tool rebuilt across namespaces.
+// NewCacheBust returns a new CACHEBUST value; share it so targets reuse layers.
 func NewCacheBust() string {
 	return time.Now().UTC().Format(time.RFC3339Nano)
 }
@@ -120,6 +120,12 @@ func AptRefresh(refreshed string, interval time.Duration) string {
 	}
 
 	return NewAptRefresh()
+}
+
+// SharedAptRefresh returns the start of the current interval, the same on every machine.
+func SharedAptRefresh(interval time.Duration) string {
+	start := time.Now().UTC().Truncate(interval)
+	return formatLabelTime(start)
 }
 
 // NewPulled returns the agentic.pulled label value of an image pulled now.

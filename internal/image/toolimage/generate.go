@@ -21,8 +21,9 @@ type BuildOptions struct {
 	Pull                bool                      // re-pull base images from the registry before building
 	CacheFrom           []string                  // external build cache sources, passed to docker build --cache-from
 	CacheTo             []string                  // external build cache destinations, passed to docker build --cache-to
-	CacheBust           string                    // non-empty to bust the tool stage's cache via its CACHEBUST build arg (used by update)
+	CacheBust           string                    // CACHEBUST build arg; a new value reinstalls the tool
 	AptRefresh          string                    // APT_REFRESH build arg; a new value reinstalls the apt packages
+	Pulled              string                    // when the image's base was last pulled, kept by a build that doesn't pull
 	Versions            map[string]string         // layer name to version override, e.g. {"node": "22", "java": "21"}
 	AptPackages         []string                  // additional apt packages to install in the base stage
 	AptExact            bool                      // true when set via --apt-exact: AptPackages is authoritative even if empty, skips rc.Build.AptPackages and per-image label recovery

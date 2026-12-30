@@ -20,6 +20,9 @@ const defaultLogRetentionDays = 3
 // defaultAptRefreshDays is the apt package age limit when agentic.json sets none.
 const defaultAptRefreshDays = 7
 
+// maxDays caps a setting in days, as time.Duration can't hold much more.
+const maxDays = 36500
+
 // configSchemaURL is agentic.json's schema, for autocomplete in editors.
 const configSchemaURL = "https://dylanvgils.github.io/agentic-cli/schemas/agentic.schema.json"
 
@@ -51,6 +54,7 @@ func CreateConfig(toolHome string) error {
 	if err == nil {
 		return nil
 	}
+
 	if !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
@@ -104,11 +108,12 @@ func ConfigFile(toolHome string) string {
 	return filepath.Join(toolHome, "agentic.json")
 }
 
-// daysOr returns days as a duration, or fallback days when not positive.
+// daysOr returns days, at most maxDays, as a duration, or fallback when not positive.
 func daysOr(days, fallback int) time.Duration {
 	if days <= 0 {
 		return time.Duration(fallback) * 24 * time.Hour
 	}
 
-	return time.Duration(days) * 24 * time.Hour
+	capped := min(days, maxDays)
+	return time.Duration(capped) * 24 * time.Hour
 }

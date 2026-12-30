@@ -9,6 +9,12 @@ import (
 )
 
 func TestClient_PullBase(t *testing.T) {
+	wantPull := []string{
+		"pull",
+		"--quiet",
+		"debian:13-slim",
+	}
+
 	for _, tc := range []struct {
 		name string
 		base string
@@ -25,7 +31,7 @@ func TestClient_PullBase(t *testing.T) {
 		},
 		{
 			name: "a base with more layers than the image isn't its base",
-			base: `{"RootFS":{"Layers":["sha256:a","sha256:b","sha256:c","sha256:d"]}}`,
+			base: `{"RootFS":{"Layers":["sha256:a","sha256:b","sha256:c","sha256:d","sha256:e"]}}`,
 		},
 		{
 			name: "a base without layers never matches",
@@ -53,7 +59,7 @@ func TestClient_PullBase(t *testing.T) {
 			// Assert
 			require.NoError(t, err)
 			assert.Equal(t, tc.want, got)
-			assert.Equal(t, []string{"pull", "--quiet", "debian:13-slim"}, pulled)
+			assert.Equal(t, wantPull, pulled)
 		})
 	}
 

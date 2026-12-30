@@ -133,8 +133,15 @@ func TestCreateConfig(t *testing.T) {
 		content string
 		want    string
 	}{
-		{name: "creates a missing file without settings", want: `{"$schema":"` + configSchemaURL + `"}`},
-		{name: "keeps an existing file", content: existing, want: existing},
+		{
+			name: "creates a missing file without settings",
+			want: `{"$schema":"` + configSchemaURL + `"}`,
+		},
+		{
+			name:    "keeps an existing file",
+			content: existing,
+			want:    existing,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
@@ -170,6 +177,11 @@ func TestConfig_AptRefresh(t *testing.T) {
 		{
 			name: "falls back to the default",
 			want: defaultAptRefreshDays * 24 * time.Hour,
+		},
+		{
+			name: "caps days that overflow a duration",
+			cfg:  Config{AptRefreshDays: 999999},
+			want: maxDays * 24 * time.Hour,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

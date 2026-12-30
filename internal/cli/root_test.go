@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
@@ -158,9 +159,10 @@ func Test_persistentPreRunE(t *testing.T) {
 		return cmd
 	}
 
-	t.Run("loads the project onto the command's context", func(t *testing.T) {
+	t.Run("loads the project onto the command's context and creates agentic.json", func(t *testing.T) {
 		// Arrange
-		stubToolHome(t, filepath.Join(t.TempDir(), "home"))
+		home := filepath.Join(t.TempDir(), "home")
+		stubToolHome(t, home)
 		cmd := newCmd(t, "status")
 
 		// Act
@@ -170,6 +172,7 @@ func Test_persistentPreRunE(t *testing.T) {
 		require.NoError(t, err)
 		_, ok := cmd.Context().Value(projectKey{}).(loadedProject)
 		assert.True(t, ok)
+		assert.FileExists(t, agentichome.ConfigFile(home))
 	})
 
 	t.Run("bare command group skips the Docker check", func(t *testing.T) {

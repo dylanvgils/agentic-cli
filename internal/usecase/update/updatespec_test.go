@@ -666,10 +666,11 @@ func Test_Service_apply(t *testing.T) {
 		})
 	}
 
-	t.Run("a new apt package rebuilds an up-to-date tool with its recorded cache bust", func(t *testing.T) {
+	t.Run("a new apt package rebuilds an up-to-date tool with its recorded cache bust and pull time", func(t *testing.T) {
 		// Arrange
 		info := *built
 		info.CacheBust = "recorded"
+		info.Pulled = "2026-08-21T07:18:37Z"
 		d := &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(&info, nil)}
 		builds := stubBuilds(d, nil)
 		target := claudeTarget(toolimage.BuildOptions{
@@ -688,6 +689,7 @@ func Test_Service_apply(t *testing.T) {
 		require.Len(t, builds.opts, 1)
 		assert.Equal(t, []string{"make"}, builds.opts[0].AptPackages)
 		assert.Equal(t, "recorded", builds.opts[0].CacheBust)
+		assert.Equal(t, info.Pulled, builds.opts[0].Pulled)
 	})
 
 	t.Run("a new version of the tool's own base rebuilds", func(t *testing.T) {
@@ -1092,7 +1094,12 @@ func Test_rebuild(t *testing.T) {
 	t.Run("no-cache rebuilds an unchanged image without checking its base", func(t *testing.T) {
 		// Arrange
 		pulled := false
-		d := &dockertest.Fake{PullBaseFn: func(string, string) (bool, error) { pulled = true; return true, nil }}
+		d := &dockertest.Fake{
+			PullBaseFn: func(string, string) (bool, error) {
+				pulled = true
+				return true, nil
+			},
+		}
 		built := stubBuilds(d, nil)
 		target := claudeTarget(toolimage.BuildOptions{
 			NoCache: true,
@@ -1198,9 +1205,15 @@ func Test_builtAsRequested(t *testing.T) {
 			// Arrange
 			changed := *info
 			opts := toolimage.BuildOptions{
-				BaseOverride: []string{"node", "java"},
-				Versions:     map[string]string{"java": "17"},
-				AptPackages:  []string{"make", "gcc"},
+				BaseOverride: []string{
+					"node",
+					"java",
+				},
+				Versions: map[string]string{"java": "17"},
+				AptPackages: []string{
+					"make",
+					"gcc",
+				},
 			}
 			tc.change(&changed, &opts)
 

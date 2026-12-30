@@ -21,11 +21,13 @@
     "log_retention_days": {
       "type": "integer",
       "minimum": 1,
+      "maximum": 36500,
       "description": "Days to keep log dirs. Default: 3."
     },
     "apt_refresh_days": {
       "type": "integer",
       "minimum": 1,
+      "maximum": 36500,
       "description": "Days before an image's apt packages are reinstalled. Default: 7."
     },
     "allowed_tools": {

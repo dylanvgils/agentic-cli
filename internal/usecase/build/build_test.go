@@ -6,6 +6,7 @@ import (
 	"os"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome/agentichometest"
@@ -423,6 +424,7 @@ func TestService_Apply(t *testing.T) {
 		CacheBust:    "recorded",
 		AptRefreshed: recent,
 	}
+	shared := docker.SharedAptRefresh(7 * 24 * time.Hour)
 	oldApt := &docker.ImageInfo{
 		CacheBust:    "recorded",
 		AptRefreshed: "2020-01-01T00:00:00Z",
@@ -468,8 +470,18 @@ func TestService_Apply(t *testing.T) {
 			freshBust: true,
 		},
 		{
-			name: "matches an external cache without an image",
-			opts: toolimage.BuildOptions{CacheFrom: []string{"type=local,src=/a"}},
+			name:    "shares its keys with an imported cache, not the image's",
+			info:    built,
+			opts:    toolimage.BuildOptions{CacheFrom: []string{"type=local,src=/a"}},
+			wantApt: shared,
+		},
+		{
+			name: "shares its keys with an exported cache, also with no-cache",
+			opts: toolimage.BuildOptions{
+				NoCache: true,
+				CacheTo: []string{"type=local,dest=/a"},
+			},
+			wantApt: shared,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -11,7 +11,7 @@ agentic build claude --pull           # refresh base images, keep the rest of th
 agentic inspect claude                # layers, packages, versions, build time
 ```
 
-`--cache-from` and `--cache-to` pass an external build cache to `docker build`, e.g. `type=registry,ref=registry.example.com/agentic-cache` to share layers between machines or CI. Both take [Docker's cache backend syntax](https://docs.docker.com/build/cache/backends/).
+`--cache-from` and `--cache-to` pass an external build cache to `docker build`, e.g. `type=registry,ref=registry.example.com/agentic-cache` to share layers between machines or CI with the same [`apt_refresh_days`](config.md#agenticjson). Both take [Docker's cache backend syntax](https://docs.docker.com/build/cache/backends/).
 
 ## Runtime layers
 
@@ -68,9 +68,9 @@ run = [
 - Default versions are built in (see `agentic build --help`). Pin one per build with `--debian`, `--node`, `--java`, `--dotnet`, `--go` or `--docker`. Pin the runtimes per project with `[build.versions]`.
 - `agentic update` keeps what the image was built with (the runtimes you asked for, pinned versions, packages, custom installs) and ignores `[build]`. To pick up config edits, use `agentic build`.
 - To change an image during `agentic update`, pass `--apt` or `--<layer>` to add packages or pins, or a `--*-exact` flag. `--base` replaces the image's runtimes with the config's plus the ones you pass.
-- `agentic update` prints `version: X -> Y` (or `X (up to date)`) first. Without changes it skips the build; `--no-cache` forces one.
+- `agentic update` prints `version: X -> Y` (or `X (up to date)`) first. Without changes it skips the build, except after an `agentic upgrade`; `--no-cache` forces one.
 - `agentic build` reuses the installed tool while the steps before it are unchanged; `agentic update` gets the latest.
-- Both reinstall apt packages older than [`apt_refresh_days`](config.md#agenticjson), to pick up security fixes.
+- Both reinstall apt packages older than [`apt_refresh_days`](config.md#agenticjson).
 - Unpinned runtimes follow agentic's defaults: `agentic update` rebuilds when one changes and lists each change under `layers:`.
 - If an image's custom installs are missing from the [data directory](disk-space.md#data-directory), `agentic update` takes them from `.agenticrc.toml` and warns about any it can't find.
 - Base images use floating tags. `agentic update` checks for a new one at most once every 24h per image and rebuilds on it; `--pull` checks now, `--pull=false` never. `agentic build` pulls with `--pull` or `--no-cache`, and always pulls Debian when you add apt packages.

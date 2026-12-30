@@ -323,8 +323,16 @@ func TestAptRefresh(t *testing.T) {
 		refreshed string
 		want      string
 	}{
-		{name: "keeps a recent day", refreshed: yesterday, want: yesterday},
-		{name: "replaces an old day", refreshed: "2020-01-01T00:00:00Z", want: NewAptRefresh()},
+		{
+			name:      "keeps a recent day",
+			refreshed: yesterday,
+			want:      yesterday,
+		},
+		{
+			name:      "replaces an old day",
+			refreshed: "2020-01-01T00:00:00Z",
+			want:      NewAptRefresh(),
+		},
 		{name: "replaces a missing day", want: NewAptRefresh()},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -335,6 +343,20 @@ func TestAptRefresh(t *testing.T) {
 			assert.Equal(t, tc.want, got)
 		})
 	}
+}
+
+func TestSharedAptRefresh(t *testing.T) {
+	// Arrange
+	week := 7 * 24 * time.Hour
+
+	// Act
+	got := SharedAptRefresh(week)
+
+	// Assert
+	start, err := time.Parse(time.RFC3339, got)
+	require.NoError(t, err)
+	assert.Equal(t, start.Truncate(week), start, "every machine gets the same start")
+	assert.True(t, IsFresh(got, week))
 }
 
 func TestImageLabelPairs(t *testing.T) {
@@ -437,6 +459,7 @@ func TestStampImageLabels(t *testing.T) {
 			AptPackages:    []string{"make", "gcc"},
 			CustomInstalls: installs,
 			CacheBust:      "2026-08-21T07:18:37Z",
+			AptRefresh:     "2026-08-21T00:00:00Z",
 		}
 
 		// Act
@@ -455,6 +478,7 @@ func TestStampImageLabels(t *testing.T) {
 		assert.Contains(t, capturedArgs, "--label="+labelCustomInstalls+"=helm,golangci-lint")
 		assert.Contains(t, capturedArgs, "--label="+labelCustomInstallsHash+"="+agentichome.CustomInstallsHash(installs))
 		assert.Contains(t, capturedArgs, "--label="+labelCacheBust+"=2026-08-21T07:18:37Z")
+		assert.Contains(t, capturedArgs, "--label="+labelAptRefreshed+"=2026-08-21T00:00:00Z")
 		assert.True(t, hasArgWithPrefix(capturedArgs, "--label="+labelBuilt+"="))
 		assert.True(t, hasArgWithPrefix(capturedArgs, "--label="+labelCLIVersion+"="))
 	})

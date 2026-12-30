@@ -110,6 +110,7 @@ func (f *Fake) PullBase(image, base string) (bool, error) {
 	if f.PullBaseFn == nil {
 		return false, nil
 	}
+
 	return f.PullBaseFn(image, base)
 }
 

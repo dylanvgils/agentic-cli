@@ -169,6 +169,7 @@ func (s *Service) resolveTargets(req Request, namespace string, rc *agenticrc.Co
 // apply rebuilds t's image, reporting version, base/apt and layer changes before the build starts.
 func (s *Service) apply(t Target) error {
 	logging.Step(t.Image)
+
 	info, err := s.docker.InspectImage(t.Image)
 	if err != nil {
 		info = nil
@@ -178,6 +179,7 @@ func (s *Service) apply(t Target) error {
 	for _, line := range t.Opts.Overrides() {
 		logging.Detail(line)
 	}
+
 	toolOpts := t.Opts.ForTool(t.Tool, s.layers)
 	changes := layerChanges(s.layers, info, toolOpts)
 	reportLayerChanges(changes)
@@ -198,6 +200,10 @@ func (s *Service) apply(t Target) error {
 	target := t
 	target.Opts.CacheBust = rebuildCacheBust(t.Opts, info, sameTool)
 	target.Opts.AptRefresh = aptRefresh
+	if info != nil {
+		target.Opts.Pulled = info.Pulled
+	}
+
 	return s.rebuild(target, info, unchanged)
 }
 
@@ -335,10 +341,12 @@ func (s *Service) rebuild(t Target, info *docker.ImageInfo, unchanged bool) erro
 	if err := s.docker.BuildTool(t.Tool, t.Image, opts); err != nil {
 		return err
 	}
+
 	// A prune during the build may have removed them
 	if err := agentichome.SaveCustomInstalls(s.home, opts.CustomInstalls); err != nil {
 		logging.Warnf("could not store the custom installs of %s: %v", t.Image, err)
 	}
+
 	return nil
 }
 

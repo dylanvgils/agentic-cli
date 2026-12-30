@@ -143,7 +143,11 @@ func TestBuildImage(t *testing.T) {
 		{
 			name: "no-cache pulls and keeps the cache bust",
 			opts: toolimage.BuildOptions{NoCache: true, CacheBust: "shared-value"},
-			want: []string{"--no-cache", "--pull", "--build-arg=CACHEBUST=shared-value"},
+			want: []string{
+				"--no-cache",
+				"--pull",
+				"--build-arg=CACHEBUST=shared-value",
+			},
 		},
 		{
 			name:   "pull pulls with the cache",
@@ -161,6 +165,21 @@ func TestBuildImage(t *testing.T) {
 			name: "apt refresh adds its build arg",
 			opts: toolimage.BuildOptions{AptRefresh: "2026-08-21T00:00:00Z"},
 			want: []string{"--build-arg=APT_REFRESH=2026-08-21T00:00:00Z"},
+		},
+		{
+			name:   "a build without a pull keeps the last pull time",
+			opts:   toolimage.BuildOptions{Pulled: "2026-08-21T07:18:37Z"},
+			want:   []string{"--label=agentic.pulled=2026-08-21T07:18:37Z"},
+			absent: []string{"--pull"},
+		},
+		{
+			name: "a pull replaces the last pull time",
+			opts: toolimage.BuildOptions{
+				Pull:   true,
+				Pulled: "2026-08-21T07:18:37Z",
+			},
+			want:   []string{"--pull"},
+			absent: []string{"--label=agentic.pulled=2026-08-21T07:18:37Z"},
 		},
 		{
 			name: "external caches add a flag each",
@@ -211,7 +230,8 @@ func TestBuildImage(t *testing.T) {
 			for _, absent := range tc.absent {
 				assert.False(t, hasArgWithPrefix(args, absent), "unexpected %s arg", absent)
 			}
-			assert.Equal(t, tc.opts.Pull || tc.opts.NoCache, hasArgWithPrefix(args, "--label="+labelPulled+"="), "pulled label only when pulling")
+			wantPulled := tc.opts.Pull || tc.opts.NoCache || tc.opts.Pulled != ""
+			assert.Equal(t, wantPulled, hasArgWithPrefix(args, "--label="+labelPulled+"="), "pulled label only when pulled")
 		})
 	}
 }

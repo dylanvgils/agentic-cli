@@ -220,6 +220,8 @@ func buildImageArgs(tmpDir, image, tool string, opts toolimage.BuildOptions) []s
 
 	if opts.NoCache || opts.Pull {
 		args = append(args, arg("pull"), label(labelPulled, NewPulled()))
+	} else if opts.Pulled != "" {
+		args = append(args, label(labelPulled, opts.Pulled))
 	}
 
 	if opts.SkipInstallChecksum {
