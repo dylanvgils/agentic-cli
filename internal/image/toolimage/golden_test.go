@@ -39,11 +39,12 @@ func TestGenerateDockerfile_golden(t *testing.T) {
 	}
 }
 
-// One tool is enough, as build options add the same steps for every tool.
+// Build options add the same steps for every tool.
 func TestGenerateDockerfile_goldenOptions(t *testing.T) {
 	set := layers.Builtin()
 	checksum, ok := versions.InstallChecksum("claude")
 	require.True(t, ok)
+
 	tool := claude.New(checksum)
 
 	for _, tc := range []struct {
