@@ -113,8 +113,8 @@ func AptRefresh(interval time.Duration) string {
 	return formatLabelTime(start)
 }
 
-// NewPulled returns the agentic.pulled label value of an image pulled now.
-func NewPulled() string {
+// newPulled returns the agentic.pulled label value of an image pulled now.
+func newPulled() string {
 	return formatLabelTime(time.Now())
 }
 

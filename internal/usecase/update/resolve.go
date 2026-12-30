@@ -12,7 +12,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 )
 
-// autoPullInterval bounds how often an automatic --pull may hit the registry again for the same image.
+// autoPullInterval is the minimum time between automatic pulls or base checks of an image.
 const autoPullInterval = 24 * time.Hour
 
 // checkTool refuses a named tool that isn't allowed or whose project definition can't be built.
@@ -128,10 +128,12 @@ func (s *Service) resolveTool(
 		return Target{}, err
 	}
 
+	recovered := opts
 	if info != nil {
-		opts = recoverOpts(s.home, info, opts)
+		recovered = recoverOpts(s.home, info, opts)
 	}
-	target.Opts = s.applyPullThrottle(opts, info, pullExplicit)
+
+	target.Opts = s.applyPullThrottle(recovered, info, pullExplicit)
 	return target, nil
 }
 

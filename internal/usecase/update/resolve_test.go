@@ -19,7 +19,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func Test_resolveTool(t *testing.T) {
+func Test_Service_resolveTool(t *testing.T) {
 	t.Run("unbuilt tool is included", func(t *testing.T) {
 		// Arrange
 		svc := newTestService(t, &dockertest.Fake{}, &fakeUpstream{})
@@ -71,7 +71,7 @@ func Test_resolveTool(t *testing.T) {
 	})
 }
 
-func Test_resolveAll(t *testing.T) {
+func Test_Service_resolveAll(t *testing.T) {
 	t.Run("skips images that are not updatable tools", func(t *testing.T) {
 		// Arrange
 		d := &dockertest.Fake{ListAllImagesFn: func(...docker.ImageFilter) ([]*docker.ImageInfo, error) {
@@ -212,13 +212,13 @@ func Test_Service_listImages(t *testing.T) {
 	for _, tc := range []struct {
 		name        string
 		tool        string
-		wantFilters int
+		wantFilters []docker.ImageFilter
 	}{
 		{name: "lists every image without a tool"},
 		{
 			name:        "filters on the tool",
 			tool:        "claude",
-			wantFilters: 1,
+			wantFilters: []docker.ImageFilter{docker.ToolFilter("claude")},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -228,13 +228,14 @@ func Test_Service_listImages(t *testing.T) {
 				got = filters
 				return nil, nil
 			}}
+			svc := newTestService(t, d, &fakeUpstream{})
 
 			// Act
-			_, err := newTestService(t, d, &fakeUpstream{}).listImages(tc.tool)
+			_, err := svc.listImages(tc.tool)
 
 			// Assert
 			require.NoError(t, err)
-			assert.Len(t, got, tc.wantFilters)
+			assert.Equal(t, tc.wantFilters, got)
 		})
 	}
 }

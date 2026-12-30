@@ -115,12 +115,11 @@ func Test_Service_updateImage(t *testing.T) {
 			// Arrange
 			d := &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(tc.info, tc.inspectErr)}
 			builds := stubBuilds(d, nil)
+			svc := newTestService(t, d, &tc.upstream)
 
 			// Act
 			var err error
-			iostreamstest.CaptureErr(t, func() {
-				err = newTestService(t, d, &tc.upstream).updateImage(claudeTarget(toolimage.BuildOptions{}))
-			})
+			iostreamstest.CaptureErr(t, func() { err = svc.updateImage(claudeTarget(toolimage.BuildOptions{})) })
 
 			// Assert
 			require.NoError(t, err)
@@ -158,12 +157,11 @@ func Test_Service_updateImage(t *testing.T) {
 				AptPackages: tc.apt,
 				CacheBust:   "shared",
 			})
+			svc := newTestService(t, d, &fakeUpstream{latest: "1.0.0"})
 
 			// Act
 			var err error
-			iostreamstest.CaptureErr(t, func() {
-				err = newTestService(t, d, &fakeUpstream{latest: "1.0.0"}).updateImage(target)
-			})
+			iostreamstest.CaptureErr(t, func() { err = svc.updateImage(target) })
 
 			// Assert
 			require.NoError(t, err)
@@ -180,12 +178,11 @@ func Test_Service_updateImage(t *testing.T) {
 		info.CustomInstallsHash = "abc123"
 		d := &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(&info, nil)}
 		builds := stubBuilds(d, nil)
+		svc := newTestService(t, d, &fakeUpstream{latest: "1.0.0"})
 
 		// Act
 		var err error
-		iostreamstest.CaptureErr(t, func() {
-			err = newTestService(t, d, &fakeUpstream{latest: "1.0.0"}).updateImage(claudeTarget(toolimage.BuildOptions{}))
-		})
+		iostreamstest.CaptureErr(t, func() { err = svc.updateImage(claudeTarget(toolimage.BuildOptions{})) })
 
 		// Assert
 		require.NoError(t, err)
@@ -201,12 +198,11 @@ func Test_Service_updateImage(t *testing.T) {
 		builds := stubBuilds(d, nil)
 		target := claudeTarget(toolimage.BuildOptions{})
 		target.Tool.Build.Extras = []string{"node"}
+		svc := newTestService(t, d, &fakeUpstream{latest: "1.0.0"})
 
 		// Act
 		var err error
-		out := iostreamstest.CaptureErr(t, func() {
-			err = newTestService(t, d, &fakeUpstream{latest: "1.0.0"}).updateImage(target)
-		})
+		out := iostreamstest.CaptureErr(t, func() { err = svc.updateImage(target) })
 
 		// Assert
 		require.NoError(t, err)
@@ -218,12 +214,11 @@ func Test_Service_updateImage(t *testing.T) {
 		// Arrange
 		d := &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(built, nil)}
 		stubBuilds(d, errors.New("docker daemon not running"))
+		svc := newTestService(t, d, &fakeUpstream{})
 
 		// Act
 		var err error
-		iostreamstest.CaptureErr(t, func() {
-			err = newTestService(t, d, &fakeUpstream{}).updateImage(claudeTarget(toolimage.BuildOptions{}))
-		})
+		iostreamstest.CaptureErr(t, func() { err = svc.updateImage(claudeTarget(toolimage.BuildOptions{})) })
 
 		// Assert
 		assert.ErrorContains(t, err, "docker daemon not running")
@@ -477,9 +472,10 @@ func Test_Service_rebuild(t *testing.T) {
 			Apt:            "make",
 			Pulled:         "2026-08-21T07:18:37Z",
 		}
+		svc := newTestService(t, d, &fakeUpstream{})
 
 		// Act
-		err := newTestService(t, d, &fakeUpstream{}).rebuild(claudeTarget(toolimage.BuildOptions{}), info)
+		err := svc.rebuild(claudeTarget(toolimage.BuildOptions{}), info)
 
 		// Assert
 		require.NoError(t, err)
@@ -514,9 +510,10 @@ func Test_Service_rebuild(t *testing.T) {
 			d := &dockertest.Fake{}
 			built := stubBuilds(d, nil)
 			target := claudeTarget(toolimage.BuildOptions{AptPackages: tc.userApt})
+			svc := newTestService(t, d, &fakeUpstream{})
 
 			// Act
-			err := newTestService(t, d, &fakeUpstream{}).rebuild(target, tc.info)
+			err := svc.rebuild(target, tc.info)
 
 			// Assert
 			require.NoError(t, err)

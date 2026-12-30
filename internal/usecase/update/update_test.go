@@ -249,12 +249,11 @@ func TestService_Apply(t *testing.T) {
 		pruned := false
 		d := &dockertest.Fake{PruneImagesFn: func() (string, error) { pruned = true; return "", nil }}
 		built := stubBuilds(d, nil)
+		svc := New(d, &fakeUpstream{}, builtinRegistry(), layers.Builtin(), home)
 
 		// Act
 		var err error
-		iostreamstest.CaptureErr(t, func() {
-			err = New(d, &fakeUpstream{}, builtinRegistry(), layers.Builtin(), home).Apply(plan)
-		})
+		iostreamstest.CaptureErr(t, func() { err = svc.Apply(plan) })
 
 		// Assert - one value lets Docker reuse the tool stage for the second namespace
 		require.NoError(t, err)
