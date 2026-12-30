@@ -54,7 +54,7 @@ These are hard limits for this run. If a task needs more, tell the user so they 
 
 ## Network
 
-- All traffic goes through an egress proxy that logs every request and blocks nothing, except pushes and deletes to: registry.example.test.
+- All traffic goes through an egress proxy that logs every request and blocks nothing, except pushes, deletes and undecrypted tunnels to: registry.example.test.
 
 ## Docker
 

@@ -76,7 +76,7 @@ func Test_printFlagged(t *testing.T) {
 		{
 			name:  "reports blocked pushes",
 			print: func() { printPushes(pushes) },
-			want: "agentic: proxy blocked 2 push or delete request(s) to pull-only registries: registry.example.test\n" +
+			want: "agentic: proxy blocked 2 push, delete or undecrypted request(s) to pull-only registries: registry.example.test\n" +
 				"   set push = true on the registry's [[run.proxy.credentials]] entry to permit.\n",
 		},
 		{

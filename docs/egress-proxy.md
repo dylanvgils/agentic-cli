@@ -28,7 +28,7 @@ Only ports 80 and 443 are allowed. Git over SSH fails, so use HTTPS remotes.
 
 ### Monitor mode
 
-`--proxy-monitor` (or `mode = "monitor"`) blocks only [local and private addresses](#local-and-private-addresses) and pushes to [pull-only registries](docker-in-docker.md#private-registries). To find what a tool needs:
+`--proxy-monitor` (or `mode = "monitor"`) blocks only [local and private addresses](#local-and-private-addresses) and, for [pull-only registries](docker-in-docker.md#private-registries), pushes and tunnels it can't decrypt. To find what a tool needs:
 
 1. Run with `--proxy-monitor` and use the tool as usual.
 2. At the end, the run lists the hosts and paths that _would_ have been blocked.

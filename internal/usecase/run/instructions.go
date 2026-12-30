@@ -327,11 +327,11 @@ func writeNetworkSection(b *strings.Builder, f instructionsFacts) {
 	b.WriteString("\n")
 }
 
-// writeMonitorLine says monitor mode only logs, except for pushes to pull-only registries.
+// writeMonitorLine says monitor mode only logs, except for pull-only registries.
 func writeMonitorLine(b *strings.Builder, pullOnly []string) {
 	b.WriteString("- All traffic goes through an egress proxy that logs every request and blocks nothing")
 	if len(pullOnly) > 0 {
-		fmt.Fprintf(b, ", except pushes and deletes to: %s", strings.Join(pullOnly, ", "))
+		fmt.Fprintf(b, ", except pushes, deletes and undecrypted tunnels to: %s", strings.Join(pullOnly, ", "))
 	}
 
 	b.WriteString(".\n\n")
