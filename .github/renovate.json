@@ -3,6 +3,8 @@
   "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
   "schedule": ["every weekend"],
   "gitIgnoredAuthors": ["github-actions[bot]@users.noreply.github.com"],
+  "minimumReleaseAge": "7 days",
+  "internalChecksFilter": "strict",
   "pip-compile": {
     "managerFilePatterns": ["/^\\.github/docs-requirements\\.txt$/"]
   },
@@ -123,9 +125,7 @@
     {
       "customType": "regex",
       "managerFilePatterns": ["/^\\.agenticrc\\.toml$/"],
-      "matchStrings": [
-        "\"golangci/golangci-lint@(?<currentValue>v[\\d.]+)\""
-      ],
+      "matchStrings": ["\"golangci/golangci-lint@(?<currentValue>v[\\d.]+)\""],
       "depNameTemplate": "golangci/golangci-lint",
       "datasourceTemplate": "github-releases"
     },
