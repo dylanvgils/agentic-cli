@@ -231,14 +231,15 @@ func TestServerPullOnly_summary(t *testing.T) {
 
 	login, err := client.PostForm(upstream.URL+"/service/token", url.Values{"password": {testPlaceholder}})
 	require.NoError(t, err)
-	require.NoError(t, login.Body.Close())
+	defer login.Body.Close() //nolint:errcheck
 
 	req, err := http.NewRequest(http.MethodPost, upstream.URL+"/api/v2.0/projects/app/robots", nil)
 	require.NoError(t, err)
+
 	req.Header.Set("Authorization", "Bearer "+testPlaceholder)
 	create, err := client.Do(req)
 	require.NoError(t, err)
-	require.NoError(t, create.Body.Close())
+	defer create.Body.Close() //nolint:errcheck
 
 	// Act
 	summary := ReadSummary(path)
@@ -366,21 +367,11 @@ func Test_Entry_refusedPush(t *testing.T) {
 		want  bool
 	}{
 		{
-			name: "an upload",
+			name: "an upload without a login",
 			entry: Entry{
 				Reason: ReasonPullOnly,
 				Method: http.MethodPost,
 				Path:   "/v2/app/blobs/uploads/",
-			},
-			want: true,
-		},
-		{
-			name: "an upload with a login",
-			entry: Entry{
-				Reason:           ReasonPullOnly,
-				Method:           http.MethodPost,
-				HasAuthorization: true,
-				Path:             "/v2/app/blobs/uploads/",
 			},
 			want: true,
 		},

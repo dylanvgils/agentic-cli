@@ -111,7 +111,7 @@ type Entry struct {
 	Intercepted bool `json:"intercepted,omitempty"`
 	// Method is the request method a pull-only registry refused.
 	Method string `json:"method,omitempty"`
-	// HasAuthorization reports whether that request had an Authorization header.
+	// HasAuthorization reports whether the refused request had an Authorization header.
 	HasAuthorization bool `json:"has_authorization,omitempty"`
 	// Path is a refused request's escaped path, without the query, which can carry tokens.
 	Path string `json:"path,omitempty"`
