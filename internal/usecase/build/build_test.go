@@ -671,8 +671,6 @@ func Test_Service_cacheBust(t *testing.T) {
 		VersionArgs: docker.VersionArgsLabel(set, baseLayers, nil),
 		CacheBust:   "recorded",
 	}
-	skipped := *built
-	skipped.ChecksumSkipped = "true"
 
 	for _, tc := range []struct {
 		name string
@@ -708,11 +706,6 @@ func Test_Service_cacheBust(t *testing.T) {
 			name: "is new with a skipped install checksum",
 			info: built,
 			opts: toolimage.BuildOptions{SkipInstallChecksum: true},
-			want: "new",
-		},
-		{
-			name: "is new for an image that skipped the install checksum",
-			info: &skipped,
 			want: "new",
 		},
 		{

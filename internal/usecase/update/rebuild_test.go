@@ -30,10 +30,11 @@ func Test_Service_updateImage(t *testing.T) {
 		AptRefreshed: docker.AptRefresh(7 * 24 * time.Hour),
 	}
 	staleLayers := &docker.ImageInfo{
-		Version:      "1.0.0",
-		VersionArgs:  layers.BaseName + "@0-old",
-		CLIVersion:   buildinfo.Version,
-		AptRefreshed: "2026-08-21T00:00:00Z",
+		Version:         "1.0.0",
+		VersionArgs:     layers.BaseName + "@0-old",
+		CLIVersion:      buildinfo.Version,
+		AptRefreshed:    "2026-08-21T00:00:00Z",
+		ChecksumSkipped: "true",
 	}
 
 	for _, tc := range []struct {
@@ -48,13 +49,14 @@ func Test_Service_updateImage(t *testing.T) {
 			want: "=> agentic-claude\n",
 		},
 		{
-			name:     "the version first, then overrides, layers and the apt refresh",
+			name:     "the version first, then overrides, layers, the apt refresh and the checksum",
 			info:     staleLayers,
 			upstream: fakeUpstream{latest: "1.0.0"},
 			opts:     toolimage.BuildOptions{AptPackages: []string{"curl"}},
 			want: "=> agentic-claude\n   version: 1.0.0 (up to date)\n   apt: curl\n" +
 				"   layers:\n     debian: 0-old -> " + versions.Defaults().Debian + "\n" +
-				"   apt packages: refresh\n",
+				"   apt packages: refresh\n" +
+				"   install checksum: was skipped, check again\n",
 		},
 	} {
 		t.Run("reports "+tc.name, func(t *testing.T) {
@@ -168,57 +170,6 @@ func Test_Service_updateImage(t *testing.T) {
 			require.Len(t, builds.opts, 1)
 			assert.Equal(t, tc.apt, builds.opts[0].AptPackages)
 			assert.Equal(t, tc.wantBust, builds.opts[0].CacheBust)
-		})
-	}
-
-	for _, tc := range []struct {
-		name     string
-		skipped  string
-		skip     bool
-		wantOut  string
-		wantBust []string
-	}{
-		{
-			name:     "an image with a skipped install checksum rebuilds with a new cache bust",
-			skipped:  "true",
-			wantOut:  "   install checksum: was skipped, check again\n",
-			wantBust: []string{"shared"},
-		},
-		{
-			name:    "an image with a skipped install checksum is kept when skipping it again",
-			skipped: "true",
-			skip:    true,
-		},
-		{
-			name: "a verified image is kept when skipping the install checksum",
-			skip: true,
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			// Arrange
-			info := *built
-			info.CacheBust = "recorded"
-			info.ChecksumSkipped = tc.skipped
-			d := &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(&info, nil)}
-			builds := stubBuilds(d, nil)
-			target := claudeTarget(toolimage.BuildOptions{
-				SkipInstallChecksum: tc.skip,
-				CacheBust:           "shared",
-			})
-			svc := newTestService(t, d, &fakeUpstream{latest: "1.0.0"})
-
-			// Act
-			var err error
-			out := iostreamstest.CaptureErr(t, func() { err = svc.updateImage(target) })
-
-			// Assert
-			var busts []string
-			for _, opts := range builds.opts {
-				busts = append(busts, opts.CacheBust)
-			}
-			require.NoError(t, err)
-			assert.Equal(t, "=> agentic-claude\n   version: 1.0.0 (up to date)\n"+tc.wantOut, out)
-			assert.Equal(t, tc.wantBust, busts)
 		})
 	}
 

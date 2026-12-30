@@ -38,6 +38,41 @@ func Test_reportAptRefresh(t *testing.T) {
 	}
 }
 
+func Test_reportSkippedChecksum(t *testing.T) {
+	skipped := &docker.ImageInfo{ChecksumSkipped: "true"}
+
+	for _, tc := range []struct {
+		name string
+		info *docker.ImageInfo
+		opts toolimage.BuildOptions
+		want string
+	}{
+		{name: "nothing for an unbuilt image"},
+		{
+			name: "nothing for a verified image",
+			info: &docker.ImageInfo{},
+		},
+		{
+			name: "nothing when skipping it again",
+			info: skipped,
+			opts: toolimage.BuildOptions{SkipInstallChecksum: true},
+		},
+		{
+			name: "a check for an image that skipped it",
+			info: skipped,
+			want: "   install checksum: was skipped, check again\n",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			out := iostreamstest.CaptureErr(t, func() { reportSkippedChecksum(tc.info, tc.opts) })
+
+			// Assert
+			assert.Equal(t, tc.want, out)
+		})
+	}
+}
+
 func Test_reportVersionChange(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
