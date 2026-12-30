@@ -23,8 +23,8 @@ func (s *Service) updateImage(t Target) error {
 		return err
 	}
 
-	target := t
-	target.Opts.AptRefresh = docker.AptRefresh(cfg.AptRefresh())
+	requested := t.Opts
+	requested.AptRefresh = docker.AptRefresh(cfg.AptRefresh())
 
 	info, err := s.docker.InspectImage(t.Image)
 	if err != nil {
@@ -33,16 +33,18 @@ func (s *Service) updateImage(t Target) error {
 
 	toolUpToDate := s.toolUpToDate(t.Tool, info)
 	s.reportRequest(t, info)
-	reportAptRefresh(info, target.Opts.AptRefresh)
-	reportSkippedChecksum(info, target.Opts)
+	reportAptRefresh(info, requested.AptRefresh)
+	reportSkippedChecksum(info, requested)
 
 	// With other inputs, the old key can match an older install
-	sameInstall := toolUpToDate && docker.SameInputs(info, t.Tool, s.layers, target.Opts)
-	target.Opts.CacheBust = rebuildCacheBust(target.Opts, info, sameInstall)
+	sameInstall := toolUpToDate && docker.SameInputs(info, t.Tool, s.layers, requested)
+
+	target := t
+	target.Opts = rebuildOpts(requested, info, sameInstall)
 
 	unchanged := sameInstall && info.CLIVersion == buildinfo.Version
 	if !unchanged || target.Opts.NoCache {
-		return s.rebuild(target, info)
+		return s.rebuild(target)
 	}
 
 	current, err := s.baseCurrent(target)
@@ -50,7 +52,7 @@ func (s *Service) updateImage(t Target) error {
 		return err
 	}
 
-	return s.rebuild(target, info)
+	return s.rebuild(target)
 }
 
 // toolUpToDate reports info's version of t against upstream; false when unbuilt or inconclusive.
@@ -98,39 +100,44 @@ func (s *Service) recordBaseCheck(image string) error {
 	return state.MarkBaseChecked(image, time.Now(), s.home)
 }
 
-// rebuild builds t's image with the options info records.
-func (s *Service) rebuild(t Target, info *docker.ImageInfo) error {
-	opts := t.Opts
-	opts.VerifyApt = len(opts.AptPackages) > 0
-
-	if info != nil {
-		opts = recoverRebuildOpts(info, opts)
-	}
-
-	if err := agentichome.SaveCustomInstalls(s.home, opts.CustomInstalls); err != nil {
+// rebuild builds t's image and stores its custom installs.
+func (s *Service) rebuild(t Target) error {
+	if err := agentichome.SaveCustomInstalls(s.home, t.Opts.CustomInstalls); err != nil {
 		return fmt.Errorf("save custom installs: %w", err)
 	}
 
-	if err := s.docker.BuildTool(t.Tool, t.Image, opts); err != nil {
+	if err := s.docker.BuildTool(t.Tool, t.Image, t.Opts); err != nil {
 		return err
 	}
 
 	// A prune during the build may have removed them
-	if err := agentichome.SaveCustomInstalls(s.home, opts.CustomInstalls); err != nil {
+	if err := agentichome.SaveCustomInstalls(s.home, t.Opts.CustomInstalls); err != nil {
 		logging.Warnf("could not store the custom installs of %s: %v", t.Image, err)
 	}
 
 	return nil
 }
 
-// rebuildCacheBust returns info's cache bust if sameInstall, else opts' or a new one.
+// rebuildOpts returns the final options of a rebuild; info is nil for an unbuilt image.
+func rebuildOpts(requested toolimage.BuildOptions, info *docker.ImageInfo, sameInstall bool) toolimage.BuildOptions {
+	opts := requested
+	opts.CacheBust = rebuildCacheBust(requested, info, sameInstall)
+
+	var installed []string
+	if info != nil {
+		opts.Pulled = info.Pulled
+		opts.BaseOverride = recoveredBaseOverride(info, requested)
+		opts.AptPackages, installed = recoveredAptPackages(info, requested)
+	}
+
+	opts.VerifyApt = hasNewAptPackages(requested.AptPackages, installed)
+	return opts
+}
+
+// rebuildCacheBust returns info's cache bust if sameInstall, else opts'.
 func rebuildCacheBust(opts toolimage.BuildOptions, info *docker.ImageInfo, sameInstall bool) string {
 	if sameInstall && !opts.NeedsNewCacheBust() {
 		return info.CacheBust
-	}
-
-	if opts.CacheBust == "" {
-		return docker.NewCacheBust()
 	}
 
 	return opts.CacheBust

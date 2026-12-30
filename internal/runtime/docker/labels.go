@@ -72,23 +72,6 @@ func RecoverList(listLabel string) []string {
 	return pkgs
 }
 
-// RecoveredBaseOverride returns the bases set in opts, else info's requested ones.
-func RecoveredBaseOverride(info *ImageInfo, opts toolimage.BuildOptions) []string {
-	if !opts.BaseExact && len(opts.BaseOverride) == 0 {
-		return RecoverList(info.RequestedBases)
-	}
-	return opts.BaseOverride
-}
-
-// RecoveredAptPackages merges opts.AptPackages with packages recovered from info's agentic.apt label, unless opts.AptExact; recovered is nil when recovery was skipped.
-func RecoveredAptPackages(info *ImageInfo, opts toolimage.BuildOptions) (merged, recovered []string) {
-	if opts.AptExact || info.Apt == "" {
-		return opts.AptPackages, nil
-	}
-	recovered = RecoverList(info.Apt)
-	return toolimage.MergePackages(recovered, opts.AptPackages), recovered
-}
-
 // RecordedTool returns the custom tool name as info records it.
 func RecordedTool(name string, info *ImageInfo, toolHome string) (tools.Tool, error) {
 	hash := ""

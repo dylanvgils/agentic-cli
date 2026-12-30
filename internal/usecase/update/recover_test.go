@@ -43,6 +43,91 @@ func Test_recoverOpts(t *testing.T) {
 	assert.Equal(t, []agenticrc.CustomInstall{{Name: "helm", Run: []string{"echo helm"}}}, result.CustomInstalls)
 }
 
+func Test_recoveredBaseOverride(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		info docker.ImageInfo
+		opts toolimage.BuildOptions
+		want []string
+	}{
+		{
+			name: "recovers the requested bases when override is empty",
+			info: docker.ImageInfo{
+				Base:           "node@24,java@21,go@1",
+				RequestedBases: "java,go",
+			},
+			want: []string{"java", "go"},
+		},
+		{
+			name: "the tool's own bases are not recovered",
+			info: docker.ImageInfo{Base: "node@24"},
+		},
+		{
+			name: "explicit override wins over label",
+			info: docker.ImageInfo{RequestedBases: "node"},
+			opts: toolimage.BuildOptions{BaseOverride: []string{"go"}},
+			want: []string{"go"},
+		},
+		{
+			name: "exact mode skips recovery even when empty",
+			info: docker.ImageInfo{RequestedBases: "node"},
+			opts: toolimage.BuildOptions{
+				BaseOverride: []string{},
+				BaseExact:    true,
+			},
+			want: []string{},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			result := recoveredBaseOverride(&tc.info, tc.opts)
+
+			// Assert
+			assert.Equal(t, tc.want, result)
+		})
+	}
+}
+
+func Test_recoveredAptPackages(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		apt           string
+		exact         bool
+		wantMerged    []string
+		wantRecovered []string
+	}{
+		{
+			name:          "recovers from label and merges with opts",
+			apt:           "make,gcc",
+			wantMerged:    []string{"make", "gcc", "cmake"},
+			wantRecovered: []string{"make", "gcc"},
+		},
+		{name: "no label to recover from", wantMerged: []string{"cmake"}},
+		{
+			name:       "exact mode skips recovery",
+			apt:        "make",
+			exact:      true,
+			wantMerged: []string{"cmake"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			info := &docker.ImageInfo{Apt: tc.apt}
+			opts := toolimage.BuildOptions{
+				AptPackages: []string{"cmake"},
+				AptExact:    tc.exact,
+			}
+
+			// Act
+			merged, recovered := recoveredAptPackages(info, opts)
+
+			// Assert
+			assert.Equal(t, tc.wantMerged, merged)
+			assert.Equal(t, tc.wantRecovered, recovered)
+		})
+	}
+}
+
 func Test_recoverCustomInstalls(t *testing.T) {
 	configHelm := agenticrc.CustomInstall{Name: "helm", Run: []string{"echo config"}}
 

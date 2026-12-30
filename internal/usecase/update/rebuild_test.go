@@ -439,7 +439,7 @@ func Test_Service_rebuild(t *testing.T) {
 		opts := toolimage.BuildOptions{CustomInstalls: installs}
 
 		// Act
-		err := svc.rebuild(claudeTarget(opts), nil)
+		err := svc.rebuild(claudeTarget(opts))
 
 		// Assert
 		require.NoError(t, err)
@@ -455,7 +455,7 @@ func Test_Service_rebuild(t *testing.T) {
 		opts := toolimage.BuildOptions{CustomInstalls: installs}
 
 		// Act
-		err := svc.rebuild(claudeTarget(opts), nil)
+		err := svc.rebuild(claudeTarget(opts))
 
 		// Assert
 		require.NoError(t, err)
@@ -463,34 +463,37 @@ func Test_Service_rebuild(t *testing.T) {
 		assert.True(t, ok)
 		assert.Equal(t, installs, stored)
 	})
+}
 
-	t.Run("recovers base, apt packages and pull time from the labels", func(t *testing.T) {
+func Test_rebuildOpts(t *testing.T) {
+	t.Run("recovers base, apt packages, pull time and cache bust from the labels", func(t *testing.T) {
 		// Arrange
-		d := &dockertest.Fake{}
-		built := stubBuilds(d, nil)
 		info := &docker.ImageInfo{
 			Base:           "node@24.0.0,java@21.0.1",
 			RequestedBases: "java",
 			Apt:            "make",
 			Pulled:         "2026-08-21T07:18:37Z",
+			CacheBust:      "recorded",
 		}
-		svc := newTestService(t, d, &fakeUpstream{})
+		requested := toolimage.BuildOptions{CacheBust: "shared"}
 
 		// Act
-		err := svc.rebuild(claudeTarget(toolimage.BuildOptions{}), info)
+		result := rebuildOpts(requested, info, true)
 
 		// Assert
-		require.NoError(t, err)
-		require.Len(t, built.opts, 1)
-		assert.Equal(t, []string{"java"}, built.opts[0].BaseOverride)
-		assert.Equal(t, []string{"make"}, built.opts[0].AptPackages)
-		assert.Equal(t, info.Pulled, built.opts[0].Pulled)
+		assert.Equal(t, toolimage.BuildOptions{
+			BaseOverride: []string{"java"},
+			AptPackages:  []string{"make"},
+			Pulled:       info.Pulled,
+			CacheBust:    "recorded",
+		}, result)
 	})
 
 	for _, tc := range []struct {
 		name       string
 		info       *docker.ImageInfo
 		userApt    []string
+		aptExact   bool
 		wantVerify bool
 	}{
 		{name: "skips apt verification without user packages", info: &docker.ImageInfo{Apt: "make"}},
@@ -505,22 +508,31 @@ func Test_Service_rebuild(t *testing.T) {
 			userApt:    []string{"gcc"},
 			wantVerify: true,
 		},
-		{name: "verifies apt for a user package on an unbuilt image", userApt: []string{"gcc"}, wantVerify: true},
+		{
+			name:       "verifies apt for exact packages the image already has",
+			info:       &docker.ImageInfo{Apt: "make"},
+			userApt:    []string{"make"},
+			aptExact:   true,
+			wantVerify: true,
+		},
+		{
+			name:       "verifies apt for a user package on an unbuilt image",
+			userApt:    []string{"gcc"},
+			wantVerify: true,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
-			d := &dockertest.Fake{}
-			built := stubBuilds(d, nil)
-			target := claudeTarget(toolimage.BuildOptions{AptPackages: tc.userApt})
-			svc := newTestService(t, d, &fakeUpstream{})
+			requested := toolimage.BuildOptions{
+				AptPackages: tc.userApt,
+				AptExact:    tc.aptExact,
+			}
 
 			// Act
-			err := svc.rebuild(target, tc.info)
+			result := rebuildOpts(requested, tc.info, false)
 
 			// Assert
-			require.NoError(t, err)
-			require.Len(t, built.opts, 1)
-			assert.Equal(t, tc.wantVerify, built.opts[0].VerifyApt)
+			assert.Equal(t, tc.wantVerify, result.VerifyApt)
 		})
 	}
 }
@@ -572,12 +584,4 @@ func Test_rebuildCacheBust(t *testing.T) {
 			assert.Equal(t, tc.want, got)
 		})
 	}
-
-	t.Run("is new without a recorded or shared one", func(t *testing.T) {
-		// Act
-		got := rebuildCacheBust(toolimage.BuildOptions{}, nil, false)
-
-		// Assert
-		assert.NotEmpty(t, got)
-	})
 }
