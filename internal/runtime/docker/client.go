@@ -89,10 +89,8 @@ func (c *Client) UseContext(context string) {
 func (c *Client) Capabilities() sandbox.Capabilities {
 	caps := sandbox.Capabilities{
 		Features: sandbox.Features{
-			Dind:              true,
-			DindLimits:        true,
-			ProxyIntegrations: true,
-			PidsLimit:         true,
+			DindLimits: true,
+			PidsLimit:  true,
 			// No PortsWithProxy: Docker publishes no ports of a container only on an internal network
 		},
 		Isolation: sandbox.Isolation{

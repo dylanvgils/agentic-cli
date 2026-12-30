@@ -12,14 +12,13 @@ import (
 
 // resolveLimits resolves the tool's limits and Docker daemon, capped to r's CPUs.
 func resolveLimits(flags Flags, rc *agenticrc.Config, r runner) (sandbox.ResourceLimits, sandbox.DindSpec) {
-	caps := r.Capabilities()
 	available := availableCPUs(r)
 
 	limits := precedence.ResourceLimitsFor(flags.Limits, rc)
 	configured := cmp.Or(flags.Limits.CPUs, rc.Run.CPUs)
 	limits.CPUs = capCPUs("cpus", limits.CPUs, available, configured != "")
 
-	dind := dindSpec(flags, rc, caps, limits)
+	dind := dindSpec(flags, rc, limits)
 	if dind.Enabled {
 		dindConfigured := cmp.Or(flags.DindLimits.CPUs, rc.Run.Dind.CPUs)
 		dind.Limits.CPUs = capCPUs("dind cpus", dind.Limits.CPUs, available, dindConfigured != "")
@@ -27,10 +26,9 @@ func resolveLimits(flags Flags, rc *agenticrc.Config, r runner) (sandbox.Resourc
 	return limits, dind
 }
 
-// dindSpec resolves the Docker daemon of a run on a runtime offering caps.
-func dindSpec(flags Flags, rc *agenticrc.Config, caps sandbox.Capabilities, toolLimits sandbox.ResourceLimits) sandbox.DindSpec {
-	// A runtime without a daemon ignores dind, so its env names and registry hosts stay free
-	enabled := caps.Dind && precedence.DindEnabled(flags.Dind, rc)
+// dindSpec resolves the Docker daemon of a run.
+func dindSpec(flags Flags, rc *agenticrc.Config, toolLimits sandbox.ResourceLimits) sandbox.DindSpec {
+	enabled := precedence.DindEnabled(flags.Dind, rc)
 	limits := precedence.DindResourceLimitsFor(flags.DindLimits, rc, toolLimits)
 	return sandbox.DindSpec{
 		Enabled: enabled,

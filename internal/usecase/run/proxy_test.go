@@ -56,10 +56,7 @@ func Test_proxyIntegrations(t *testing.T) {
 	rc := &agenticrc.Config{}
 	flags := precedence.ProxyInput{Integrations: []string{"maven"}}
 
-	viaProxy := sandbox.Capabilities{
-		Features:  sandbox.Features{ProxyIntegrations: true},
-		Isolation: sandbox.Isolation{EgressViaProxy: true},
-	}
+	viaProxy := sandbox.Capabilities{Isolation: sandbox.Isolation{EgressViaProxy: true}}
 
 	for _, tc := range []struct {
 		name string
@@ -79,14 +76,8 @@ func Test_proxyIntegrations(t *testing.T) {
 			caps: viaProxy,
 		},
 		{
-			name: "none on a runtime without them",
-			mode: sandbox.EgressEnforce,
-			caps: sandbox.Capabilities{Isolation: sandbox.Isolation{EgressViaProxy: true}},
-		},
-		{
 			name: "none on a runtime filtering the network itself",
 			mode: sandbox.EgressEnforce,
-			caps: sandbox.Capabilities{Features: sandbox.Features{ProxyIntegrations: true}},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -683,15 +683,9 @@ func Test_resolveMounts(t *testing.T) {
 }
 
 func Test_Service_resolveRun(t *testing.T) {
-	daemonCaps := sandbox.Capabilities{
-		Features: sandbox.Features{
-			Proxy:               true,
-			Dind:                true,
-			CredentialInjection: true,
-		},
+	proxyCaps := sandbox.Capabilities{
 		Isolation: sandbox.Isolation{CredentialsViaProxy: true},
 	}
-	noDaemonCaps := sandbox.Capabilities{Features: sandbox.Features{CredentialInjection: true}}
 	image := &docker.ImageInfo{ContainerHome: "/home/agent"}
 	// newSvc returns a Service whose runtimes both offer caps, over image
 	newSvc := func(caps sandbox.Capabilities) *Service {
@@ -733,7 +727,7 @@ func Test_Service_resolveRun(t *testing.T) {
 		}
 
 		// Act
-		c, err := resolveWith(t, newSvc(daemonCaps), req, rc)
+		c, err := resolveWith(t, newSvc(proxyCaps), req, rc)
 
 		// Assert
 		require.NoError(t, err)
@@ -746,7 +740,7 @@ func Test_Service_resolveRun(t *testing.T) {
 			Image:  image,
 			Runtime: runtimeConfig{
 				Name: sandbox.RuntimeMicrosandbox,
-				Caps: daemonCaps,
+				Caps: proxyCaps,
 			},
 			Homes: homes{
 				Tool:      "/example.test/home",
@@ -782,7 +776,7 @@ func Test_Service_resolveRun(t *testing.T) {
 		}
 
 		// Act
-		_, err := resolveWith(t, newSvc(daemonCaps), req, rc)
+		_, err := resolveWith(t, newSvc(proxyCaps), req, rc)
 
 		// Assert
 		require.ErrorContains(t, err, "--no-proxy cannot be used")
@@ -797,7 +791,7 @@ func Test_Service_resolveRun(t *testing.T) {
 		}
 
 		// Act
-		_, err := resolveWith(t, newSvc(daemonCaps), req, &agenticrc.Config{})
+		_, err := resolveWith(t, newSvc(proxyCaps), req, &agenticrc.Config{})
 
 		// Assert
 		require.EqualError(t, err, `port "http": "http" must be a number from 1 to 65535`)
@@ -825,26 +819,10 @@ func Test_Service_resolveRun(t *testing.T) {
 		}
 
 		// Act
-		_, err := resolveWith(t, newSvc(daemonCaps), req, &agenticrc.Config{})
+		_, err := resolveWith(t, newSvc(proxyCaps), req, &agenticrc.Config{})
 
 		// Assert
 		require.ErrorContains(t, err, `--proxy-integration: unknown integration "bogus"`)
-	})
-
-	t.Run("dind stays off on a runtime without a daemon", func(t *testing.T) {
-		// Arrange
-		req := Request{
-			Target: target,
-			Tool:   toolConfig("claude"),
-			Flags:  Flags{Dind: precedence.DindInput{DindFlag: true}},
-		}
-
-		// Act
-		c, err := resolveWith(t, newSvc(noDaemonCaps), req, &agenticrc.Config{})
-
-		// Assert
-		require.NoError(t, err)
-		assert.False(t, c.Dind.Enabled)
 	})
 
 	t.Run("credentials leave the proxy off when the runtime injects them", func(t *testing.T) {
@@ -855,7 +833,7 @@ func Test_Service_resolveRun(t *testing.T) {
 		}
 
 		// Act
-		c, err := resolveWith(t, newSvc(noDaemonCaps), Request{Target: target, Tool: toolConfig("claude")}, rc)
+		c, err := resolveWith(t, newSvc(sandbox.Capabilities{}), Request{Target: target, Tool: toolConfig("claude")}, rc)
 
 		// Assert
 		require.NoError(t, err)

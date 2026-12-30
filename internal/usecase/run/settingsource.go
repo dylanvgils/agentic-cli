@@ -58,14 +58,6 @@ func pathRulesSource(req Request) string {
 	return layerSource(req.Project.Layers, "[[run.proxy.allowed_paths]]", setsPathRules)
 }
 
-// integrationsSource names what sets proxy integrations in req: --proxy-integration, or the innermost layer setting them.
-func integrationsSource(req Request) string {
-	if len(req.Flags.Proxy.Integrations) > 0 {
-		return "--proxy-integration"
-	}
-	return layerSource(req.Project.Layers, "[run.proxy] integrations", setsIntegrations)
-}
-
 // portsSource names what sets ports in req: --port, or [run] ports and the innermost layer setting them.
 func portsSource(req Request) string {
 	if len(req.Flags.Ports) > 0 {
@@ -120,11 +112,6 @@ func setsPullOnly(rc *agenticrc.Config) bool {
 // setsPathRules reports whether rc declares proxy path rules.
 func setsPathRules(rc *agenticrc.Config) bool {
 	return len(rc.Run.Proxy.AllowedPaths) > 0
-}
-
-// setsIntegrations reports whether rc sets proxy integrations.
-func setsIntegrations(rc *agenticrc.Config) bool {
-	return len(rc.Run.Proxy.Integrations) > 0
 }
 
 // setsPorts reports whether rc sets [run] ports.

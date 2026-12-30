@@ -13,7 +13,6 @@ import (
 )
 
 func Test_requiredFeatures(t *testing.T) {
-	enabled := true
 	proxyFlag := precedence.ProxyInput{ProxyFlag: true}
 	paths := []agenticrc.AllowedPath{{Host: "raw.example.test", Paths: []string{"/a"}}}
 	creds := []agenticrc.Credential{{Preset: "github", Secret: "/example.test/token"}}
@@ -38,32 +37,14 @@ func Test_requiredFeatures(t *testing.T) {
 			want: sandbox.Features{PidsLimit: true},
 		},
 		{
-			name:  "flags ask for the proxy and dind",
-			flags: Flags{Proxy: precedence.ProxyInput{MonitorFlag: true}, Dind: precedence.DindInput{DindFlag: true}},
-			want:  sandbox.Features{Proxy: true, ProxyMonitor: true, Dind: true},
-		},
-		{
-			name: "config asks for the proxy and dind",
-			rc: agenticrc.Config{
-				Run: agenticrc.Run{Proxy: agenticrc.Proxy{Enabled: &enabled}, Dind: agenticrc.Dind{Enabled: &enabled}},
-			},
-			want: sandbox.Features{Proxy: true, Dind: true},
-		},
-		{
-			name: "off switches drop the need",
-			flags: Flags{
-				Proxy: precedence.ProxyInput{NoProxy: true},
-				Dind:  precedence.DindInput{NoDindFlag: true},
-			},
-			rc: agenticrc.Config{
-				Run: agenticrc.Run{Proxy: agenticrc.Proxy{Enabled: &enabled}, Dind: agenticrc.Dind{Enabled: &enabled}},
-			},
-			want: sandbox.Features{},
+			name:  "the monitor flag asks for monitor mode",
+			flags: Flags{Proxy: precedence.ProxyInput{MonitorFlag: true}},
+			want:  sandbox.Features{ProxyMonitor: true},
 		},
 		{
 			name:  "dind limits ask for limit support with dind",
 			flags: Flags{Dind: precedence.DindInput{DindFlag: true}, DindLimits: sandbox.ResourceLimits{Memory: "8g"}},
-			want:  sandbox.Features{Dind: true, DindLimits: true},
+			want:  sandbox.Features{DindLimits: true},
 		},
 		{
 			name: "dind limits without dind have nothing to limit",
@@ -71,19 +52,19 @@ func Test_requiredFeatures(t *testing.T) {
 			want: sandbox.Features{},
 		},
 		{
-			name: "credentials alone don't ask for the proxy",
+			name: "plain credentials need nothing",
 			rc:   agenticrc.Config{Run: agenticrc.Run{Proxy: agenticrc.Proxy{Credentials: creds}}},
-			want: sandbox.Features{CredentialInjection: true},
+			want: sandbox.Features{},
 		},
 		{
 			name: "a registry login asks for pull-only support",
 			rc:   agenticrc.Config{Run: agenticrc.Run{Proxy: agenticrc.Proxy{Credentials: registryLogin(false)}}},
-			want: sandbox.Features{CredentialInjection: true, PullOnlyCredentials: true},
+			want: sandbox.Features{PullOnlyCredentials: true},
 		},
 		{
-			name: "a registry login with push doesn't",
+			name: "a registry login with push needs nothing",
 			rc:   agenticrc.Config{Run: agenticrc.Run{Proxy: agenticrc.Proxy{Credentials: registryLogin(true)}}},
-			want: sandbox.Features{CredentialInjection: true},
+			want: sandbox.Features{},
 		},
 		{
 			name: "path rules without the proxy or credentials need nothing",
@@ -94,35 +75,12 @@ func Test_requiredFeatures(t *testing.T) {
 			name:  "path rules ask for path rule support with the proxy",
 			flags: Flags{Proxy: proxyFlag},
 			rc:    agenticrc.Config{Run: agenticrc.Run{Proxy: agenticrc.Proxy{AllowedPaths: paths}}},
-			want:  sandbox.Features{Proxy: true, PathRules: true},
+			want:  sandbox.Features{PathRules: true},
 		},
 		{
 			name: "path rules ask for path rule support with credentials",
 			rc:   agenticrc.Config{Run: agenticrc.Run{Proxy: agenticrc.Proxy{AllowedPaths: paths, Credentials: creds}}},
-			want: sandbox.Features{CredentialInjection: true, PathRules: true},
-		},
-		{
-			name: "proxy integrations without the proxy or credentials need nothing",
-			rc:   agenticrc.Config{Run: agenticrc.Run{Proxy: agenticrc.Proxy{Integrations: []string{"maven"}}}},
-			want: sandbox.Features{},
-		},
-		{
-			name:  "proxy integrations ask for integration support with the proxy",
-			flags: Flags{Proxy: proxyFlag},
-			rc:    agenticrc.Config{Run: agenticrc.Run{Proxy: agenticrc.Proxy{Integrations: []string{"maven"}}}},
-			want:  sandbox.Features{Proxy: true, ProxyIntegrations: true},
-		},
-		{
-			name: "proxy integrations ask for integration support with credentials",
-			rc: agenticrc.Config{
-				Run: agenticrc.Run{Proxy: agenticrc.Proxy{Integrations: []string{"maven"}, Credentials: creds}},
-			},
-			want: sandbox.Features{CredentialInjection: true, ProxyIntegrations: true},
-		},
-		{
-			name:  "the integration flag asks for integration support with the proxy",
-			flags: Flags{Proxy: precedence.ProxyInput{ProxyFlag: true, Integrations: []string{"maven"}}},
-			want:  sandbox.Features{Proxy: true, ProxyIntegrations: true},
+			want: sandbox.Features{PathRules: true},
 		},
 		{
 			name:  "ports without the proxy or credentials need nothing",
@@ -132,12 +90,12 @@ func Test_requiredFeatures(t *testing.T) {
 		{
 			name:  "ports ask for ports with the proxy when it's on",
 			flags: Flags{Proxy: proxyFlag, Ports: []string{"3000"}},
-			want:  sandbox.Features{Proxy: true, PortsWithProxy: true},
+			want:  sandbox.Features{PortsWithProxy: true},
 		},
 		{
 			name: "config ports ask for ports with the proxy with credentials",
 			rc:   agenticrc.Config{Run: agenticrc.Run{Ports: []string{"3000"}, Proxy: agenticrc.Proxy{Credentials: creds}}},
-			want: sandbox.Features{CredentialInjection: true, PortsWithProxy: true},
+			want: sandbox.Features{PortsWithProxy: true},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -173,7 +131,8 @@ func Test_featureRules(t *testing.T) {
 			rule := rules[0]
 			assert.NotNil(t, rule.needed, "the row says when a run needs %s", field.Name)
 			assert.Equal(t, rule.relied != nil, rule.spec != "", "relied and spec go together")
-			if rule.policy == policyRefuse {
+			assert.NotEqual(t, rule.refuse != nil, rule.warn != nil, "the row sets refuse or warn")
+			if rule.refuse != nil {
 				assert.NotNil(t, rule.relied, "checkSpec backs up every refused feature")
 			}
 		})
@@ -183,12 +142,12 @@ func Test_featureRules(t *testing.T) {
 func Test_missingFeatures(t *testing.T) {
 	// Arrange
 	offered := sandbox.Features{
-		Proxy: true,
-		Dind:  true,
+		ProxyMonitor: true,
+		DindLimits:   true,
 	}
 	need := sandbox.Features{
-		Proxy:     true,
-		PathRules: true,
+		ProxyMonitor: true,
+		PathRules:    true,
 	}
 
 	// Act
@@ -199,8 +158,7 @@ func Test_missingFeatures(t *testing.T) {
 }
 
 func Test_checkCapabilities(t *testing.T) {
-	msb := sandbox.Features{Proxy: true, CredentialInjection: true}
-	noProxy := sandbox.Features{CredentialInjection: true}
+	msb := sandbox.Features{PortsWithProxy: true}
 
 	for _, tc := range []struct {
 		name    string
@@ -208,18 +166,6 @@ func Test_checkCapabilities(t *testing.T) {
 		offered sandbox.Features
 		wantErr string
 	}{
-		{
-			name:    "a missing proxy is an error with the opt-out",
-			req:     msbRequest(Flags{Proxy: precedence.ProxyInput{ProxyFlag: true}}, nil),
-			offered: noProxy,
-			wantErr: "--runtime microsandbox does not support the egress proxy (--proxy); pass --no-proxy to run without the proxy, or use --runtime docker",
-		},
-		{
-			name:    "a missing proxy asked for in config names the layer",
-			req:     msbRequest(Flags{}, func(rc *agenticrc.Config) { enabled := true; rc.Run.Proxy.Enabled = &enabled }),
-			offered: noProxy,
-			wantErr: "--runtime microsandbox does not support the egress proxy ([run.proxy] enabled in /example.test/project/.agenticrc.toml); pass --no-proxy to run without the proxy, or use --runtime docker",
-		},
 		{
 			name:    "a missing monitor mode is an error pointing to --proxy",
 			req:     msbRequest(Flags{Proxy: precedence.ProxyInput{MonitorFlag: true}}, nil),
@@ -248,6 +194,14 @@ func Test_checkCapabilities(t *testing.T) {
 			wantErr: "msb's network rules can't keep the docker-registry login of [[run.proxy.credentials]] in /example.test/project/.agenticrc.toml pull-only; use --proxy-backend agentic, or set push = true on it to allow pushes",
 		},
 		{
+			name: "a pull-only login is reported before monitor mode",
+			req: msbRequest(Flags{Proxy: precedence.ProxyInput{MonitorFlag: true}}, func(rc *agenticrc.Config) {
+				rc.Run.Proxy.Credentials = registryLogin(false)
+			}),
+			offered: msb,
+			wantErr: "msb's network rules can't keep the docker-registry login of [[run.proxy.credentials]] in /example.test/project/.agenticrc.toml pull-only; use --proxy-backend agentic, or set push = true on it to allow pushes",
+		},
+		{
 			name:    "a missing monitor mode asked for in config names the layer",
 			req:     msbRequest(Flags{}, func(rc *agenticrc.Config) { rc.Run.Proxy.Mode = agenticrc.ModeMonitor }),
 			offered: msb,
@@ -263,43 +217,52 @@ func Test_checkCapabilities(t *testing.T) {
 		})
 	}
 
-	t.Run("missing proxy and credentials give one error", func(t *testing.T) {
+	t.Run("a runtime with the needed features passes silently", func(t *testing.T) {
 		// Arrange
-		req := newCredentialRequest(t)
-		req.Flags.Runtime = sandbox.RuntimeMicrosandbox
-		req.Flags.Proxy.MonitorFlag = true
+		errLog := iostreamstest.StubErr(t)
+		flags := Flags{
+			Proxy:  precedence.ProxyInput{MonitorFlag: true},
+			Limits: sandbox.ResourceLimits{PidsLimit: "50"},
+		}
+		req := dockerRequest(flags, nil)
+		offered := sandbox.Features{
+			ProxyMonitor: true,
+			PidsLimit:    true,
+		}
 
 		// Act
-		err := checkCapabilities(req, sandbox.RuntimeDocker, sandbox.Features{})
-
-		// Assert - only the opt-out hint, not the monitor mode one
-		assert.EqualError(t, err, "--runtime microsandbox does not support the egress proxy (--proxy-monitor) or proxy credentials ([[run.proxy.credentials]] in "+req.Project.Layers[0].Path+"); pass --no-proxy to run without the proxy, or use --runtime docker")
-	})
-
-	t.Run("a runtime with every feature passes", func(t *testing.T) {
-		// Arrange
-		req := newCredentialRequest(t)
-		req.Flags.Proxy.ProxyFlag = true
-		req.Flags.Dind.DindFlag = true
-
-		// Act
-		err := checkCapabilities(req, sandbox.RuntimeDocker, sandbox.Features{
-			Proxy:               true,
-			ProxyMonitor:        true,
-			Dind:                true,
-			CredentialInjection: true,
-			PidsLimit:           true,
-		})
+		err := checkCapabilities(req, sandbox.RuntimeDocker, offered)
 
 		// Assert
-		assert.NoError(t, err)
+		require.NoError(t, err)
+		assert.Empty(t, errLog.String())
+	})
+
+	t.Run("warnings keep their order", func(t *testing.T) {
+		// Arrange
+		errLog := iostreamstest.StubErr(t)
+		flags := Flags{
+			Proxy:      precedence.ProxyInput{ProxyFlag: true},
+			Dind:       precedence.DindInput{DindFlag: true},
+			Limits:     sandbox.ResourceLimits{PidsLimit: "50"},
+			DindLimits: sandbox.ResourceLimits{Memory: "8g"},
+		}
+		req := msbRequest(flags, func(rc *agenticrc.Config) {
+			rc.Run.Proxy.AllowedPaths = []agenticrc.AllowedPath{{Host: "raw.example.test", Paths: []string{"/a"}}}
+		})
+
+		// Act
+		err := checkCapabilities(req, sandbox.RuntimeDocker, msb)
+
+		// Assert
+		require.NoError(t, err)
+		assert.Regexp(t, "(?s)Docker daemon limits.*allowed_paths.*process limit", errLog.String())
 	})
 
 	dindLimits := Flags{Dind: precedence.DindInput{DindFlag: true}, DindLimits: sandbox.ResourceLimits{Memory: "8g"}}
 	for _, tc := range []struct {
 		name     string
 		req      Request
-		offered  sandbox.Features
 		wantWarn string
 	}{
 		{
@@ -324,26 +287,8 @@ func Test_checkCapabilities(t *testing.T) {
 			wantWarn: "msb's network rules can't limit hosts to paths, so they allow the hosts of [[run.proxy.allowed_paths]] in /example.test/project/.agenticrc.toml on every path; use --proxy-backend agentic to limit them",
 		},
 		{
-			name: "missing proxy integrations only warn, naming the layer",
-			req: msbRequest(Flags{Proxy: precedence.ProxyInput{ProxyFlag: true}}, func(rc *agenticrc.Config) {
-				rc.Run.Proxy.Integrations = []string{"maven"}
-			}),
-			wantWarn: "--runtime microsandbox ignores [run.proxy] integrations in /example.test/project/.agenticrc.toml; it can't route those tools through the proxy",
-		},
-		{
-			name:     "missing proxy integrations from the flag warn, naming it",
-			req:      msbRequest(Flags{Proxy: precedence.ProxyInput{ProxyFlag: true, Integrations: []string{"maven"}}}, nil),
-			wantWarn: "--runtime microsandbox ignores --proxy-integration; it can't route those tools through the proxy",
-		},
-		{
-			name:     "a missing docker daemon only warns, and not also about its limits",
-			req:      msbRequest(dindLimits, nil),
-			wantWarn: "--runtime microsandbox has no Docker daemon, so it ignores --dind",
-		},
-		{
 			name:     "missing dind limits only warn",
 			req:      msbRequest(dindLimits, nil),
-			offered:  sandbox.Features{Dind: true},
 			wantWarn: "--runtime microsandbox ignores the Docker daemon limits ([run.dind] or --dind-*); dockerd shares the VM's CPUs and memory",
 		},
 		{
@@ -355,11 +300,9 @@ func Test_checkCapabilities(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			errLog := iostreamstest.StubErr(t)
-			offered := msb
-			offered.Dind = tc.offered.Dind
 
 			// Act
-			err := checkCapabilities(tc.req, sandbox.RuntimeDocker, offered)
+			err := checkCapabilities(tc.req, sandbox.RuntimeDocker, msb)
 
 			// Assert
 			require.NoError(t, err)
@@ -384,12 +327,12 @@ func Test_specFeatures(t *testing.T) {
 			name: "a bare spec relies on nothing",
 		},
 		{
-			name: "the proxy and credentials each count",
+			name: "the proxy and credentials alone rely on nothing",
 			rs: sandbox.RunSpec{
 				Egress:      sandbox.EgressPolicy{Mode: sandbox.EgressEnforce},
 				Credentials: []sandbox.Credential{{Name: "API_TOKEN"}},
 			},
-			want: sandbox.Features{Proxy: true, CredentialInjection: true},
+			want: sandbox.Features{},
 		},
 		{
 			name: "a pull-only login counts",
@@ -399,7 +342,7 @@ func Test_specFeatures(t *testing.T) {
 					PullOnly: true,
 				},
 			}},
-			want: sandbox.Features{CredentialInjection: true, PullOnlyCredentials: true},
+			want: sandbox.Features{PullOnlyCredentials: true},
 		},
 		{
 			name: "path rules without the proxy don't count",
@@ -408,7 +351,7 @@ func Test_specFeatures(t *testing.T) {
 		{
 			name: "path rules count with the proxy",
 			rs:   sandbox.RunSpec{Egress: sandbox.EgressPolicy{Mode: sandbox.EgressEnforce, Rules: paths}},
-			want: sandbox.Features{Proxy: true, PathRules: true},
+			want: sandbox.Features{PathRules: true},
 		},
 		{
 			name: "ports without the proxy don't count",
@@ -420,12 +363,12 @@ func Test_specFeatures(t *testing.T) {
 				Egress: sandbox.EgressPolicy{Mode: sandbox.EgressEnforce},
 				Ports:  []sandbox.PortMapping{{Host: 3000, Guest: 3000}},
 			},
-			want: sandbox.Features{Proxy: true, PortsWithProxy: true},
+			want: sandbox.Features{PortsWithProxy: true},
 		},
 		{
-			name: "monitor mode counts too",
+			name: "monitor mode counts",
 			rs:   sandbox.RunSpec{Egress: sandbox.EgressPolicy{Mode: sandbox.EgressMonitor}},
-			want: sandbox.Features{Proxy: true, ProxyMonitor: true},
+			want: sandbox.Features{ProxyMonitor: true},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -441,10 +384,10 @@ func Test_specFeatures(t *testing.T) {
 func Test_checkSpec(t *testing.T) {
 	t.Run("passes a spec the runtime can enforce", func(t *testing.T) {
 		// Arrange
-		rs := sandbox.RunSpec{Credentials: []sandbox.Credential{{Name: "API_TOKEN"}}}
+		rs := sandbox.RunSpec{Egress: sandbox.EgressPolicy{Mode: sandbox.EgressMonitor}}
 
 		// Act
-		err := checkSpec(rs, sandbox.Features{CredentialInjection: true})
+		err := checkSpec(rs, sandbox.Features{ProxyMonitor: true})
 
 		// Assert
 		assert.NoError(t, err)
@@ -454,14 +397,14 @@ func Test_checkSpec(t *testing.T) {
 		// Arrange
 		rs := sandbox.RunSpec{
 			Egress:      sandbox.EgressPolicy{Mode: sandbox.EgressMonitor},
-			Credentials: []sandbox.Credential{{Name: "API_TOKEN"}},
+			Credentials: []sandbox.Credential{{PullOnly: true}},
 		}
 
 		// Act
 		err := checkSpec(rs, sandbox.Features{})
 
 		// Assert
-		assert.EqualError(t, err, "the runtime can't enforce the egress proxy or credential injection that the run asks for")
+		assert.EqualError(t, err, "the runtime can't enforce pull-only registry logins or proxy monitor mode that the run asks for")
 	})
 
 	t.Run("refuses ports with the proxy", func(t *testing.T) {
@@ -472,21 +415,10 @@ func Test_checkSpec(t *testing.T) {
 		}
 
 		// Act
-		err := checkSpec(rs, sandbox.Features{Proxy: true})
+		err := checkSpec(rs, sandbox.Features{})
 
 		// Assert
 		assert.EqualError(t, err, "the runtime can't enforce published ports with the egress proxy that the run asks for")
-	})
-
-	t.Run("refuses monitor mode on a runtime that only enforces", func(t *testing.T) {
-		// Arrange
-		rs := sandbox.RunSpec{Egress: sandbox.EgressPolicy{Mode: sandbox.EgressMonitor}}
-
-		// Act
-		err := checkSpec(rs, sandbox.Features{Proxy: true})
-
-		// Assert
-		assert.EqualError(t, err, "the runtime can't enforce proxy monitor mode that the run asks for")
 	})
 }
 

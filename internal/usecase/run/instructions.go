@@ -277,9 +277,9 @@ func writePrivilegeSection(b *strings.Builder, isolation sandbox.Isolation) {
 	b.WriteString("- `sudo`, apt and binding ports below 1024 fail.\n\n")
 }
 
-// writeNetworkSection describes the proxy, if on and offered; monitor mode lists no hosts.
+// writeNetworkSection describes the proxy, if on; monitor mode lists no hosts.
 func writeNetworkSection(b *strings.Builder, f instructionsFacts) {
-	if !f.proxyMode.Enabled() || !f.caps.Proxy {
+	if !f.proxyMode.Enabled() {
 		return
 	}
 
@@ -351,7 +351,7 @@ func writePortsSection(b *strings.Builder, f instructionsFacts) {
 	b.WriteString("- A server must listen on `0.0.0.0`. On `127.0.0.1` the user gets an empty response.\n")
 	b.WriteString("- Once it serves, give the user the matching `localhost` URL from this list.\n")
 	b.WriteString("- If a task needs another port, tell the user its number, so they can add it with `--port` and rerun.\n")
-	if !f.dindEnabled || !f.caps.Dind {
+	if !f.dindEnabled {
 		b.WriteString("\n")
 		return
 	}
@@ -366,17 +366,13 @@ func writePortsSection(b *strings.Builder, f instructionsFacts) {
 	b.WriteString("\n")
 }
 
-// writeDockerSection is only written when the Docker daemon is enabled; a runtime without one only warns there's no daemon.
+// writeDockerSection is only written when the Docker daemon is enabled.
 func writeDockerSection(b *strings.Builder, f instructionsFacts) {
 	if !f.dindEnabled {
 		return
 	}
 
 	b.WriteString("## Docker\n\n")
-	if !f.caps.Dind {
-		b.WriteString("- There is no Docker daemon in this VM; `docker` commands fail.\n\n")
-		return
-	}
 	if f.caps.Boundary == sandbox.BoundaryVM {
 		writeVMDockerSection(b, f)
 		return

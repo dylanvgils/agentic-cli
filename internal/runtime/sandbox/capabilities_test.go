@@ -9,7 +9,7 @@ import (
 func TestCapabilities_WithAgenticProxy(t *testing.T) {
 	// Arrange
 	caps := Capabilities{
-		Features:  Features{Dind: true},
+		Features:  Features{PidsLimit: true},
 		Isolation: Isolation{Boundary: BoundaryVM},
 	}
 
@@ -19,10 +19,8 @@ func TestCapabilities_WithAgenticProxy(t *testing.T) {
 	// Assert
 	assert.Equal(t, Capabilities{
 		Features: Features{
-			Proxy:               true,
 			ProxyMonitor:        true,
-			Dind:                true,
-			CredentialInjection: true,
+			PidsLimit:           true,
 			PullOnlyCredentials: true,
 			PathRules:           true,
 		},

@@ -51,14 +51,10 @@ func TestClient_Capabilities(t *testing.T) {
 	// Assert
 	assert.Equal(t, sandbox.Capabilities{
 		Features: sandbox.Features{
-			Proxy:               true,
 			ProxyMonitor:        true,
-			Dind:                true,
 			DindLimits:          true,
-			CredentialInjection: true,
 			PullOnlyCredentials: true,
 			PathRules:           true,
-			ProxyIntegrations:   true,
 			PidsLimit:           true,
 		},
 		Isolation: sandbox.Isolation{

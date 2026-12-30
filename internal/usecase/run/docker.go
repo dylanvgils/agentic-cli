@@ -36,8 +36,7 @@ func (r dockerRunner) CPUs() (int, error) {
 func (r dockerRunner) Check(req Request) error {
 	flags := req.Flags
 	rc := req.Project.Config
-	needs := requiredFeatures(flags, rc)
-	if r.nativeBackend && (needs.Proxy || needs.CredentialInjection) {
+	if r.nativeBackend && viaProxy(flags, rc) {
 		logging.Warnf("%s is ignored: Docker always uses agentic-proxy", proxyBackendSource(req))
 	}
 
