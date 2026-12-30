@@ -5,6 +5,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/image/versions"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
@@ -103,6 +104,7 @@ func Test_layerChanges(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		info *docker.ImageInfo
+		tool tools.Tool
 		opts toolimage.BuildOptions
 		want []string
 	}{
@@ -128,6 +130,13 @@ func Test_layerChanges(t *testing.T) {
 			want: []string{"java: 17"},
 		},
 		{
+			name: "a layer the tool requires",
+			info: &docker.ImageInfo{VersionArgs: current},
+			tool: tools.Tool{Build: tools.Build{Extras: []string{"java"}}},
+			opts: toolimage.BuildOptions{Versions: map[string]string{"java": "17"}},
+			want: []string{"java: 17"},
+		},
+		{
 			name: "a layer no longer asked for",
 			info: &docker.ImageInfo{VersionArgs: current + ",node@24,java@17"},
 			opts: toolimage.BuildOptions{BaseOverride: []string{"java"}, Versions: map[string]string{"java": "17"}},
@@ -135,8 +144,14 @@ func Test_layerChanges(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			target := Target{
+				Tool: tc.tool,
+				Opts: tc.opts,
+			}
+
 			// Act
-			result := layerChanges(set, tc.info, tc.opts)
+			result := layerChanges(set, tc.info, target)
 
 			// Assert
 			assert.Equal(t, tc.want, result)

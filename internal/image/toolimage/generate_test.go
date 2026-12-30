@@ -48,7 +48,7 @@ func TestBuildOptions_Overrides(t *testing.T) {
 	}
 }
 
-func TestBuildOptions_ForTool(t *testing.T) {
+func TestBuildOptions_Extras(t *testing.T) {
 	set := layers.Builtin()
 
 	for _, tc := range []struct {
@@ -72,27 +72,12 @@ func TestBuildOptions_ForTool(t *testing.T) {
 			example.Build.Extras = tc.extras
 
 			// Act
-			result := opts.ForTool(example, set)
+			result := opts.Extras(example, set)
 
 			// Assert
-			assert.Equal(t, tc.want, result.BaseOverride)
+			assert.Equal(t, tc.want, result)
 		})
 	}
-}
-
-func TestBuildOptions_ForTool_idempotent(t *testing.T) {
-	// Arrange
-	set := layers.Builtin()
-	example := testTool()
-	example.Build.Extras = []string{"node", "go"}
-	opts := BuildOptions{BaseOverride: []string{"node", "java"}}
-	once := opts.ForTool(example, set)
-
-	// Act
-	twice := once.ForTool(example, set)
-
-	// Assert
-	assert.Equal(t, once, twice)
 }
 
 func TestGenerateDockerfile(t *testing.T) {

@@ -13,23 +13,29 @@ func Test_bases(t *testing.T) {
 	rc := &agenticrc.Config{Build: agenticrc.Build{Bases: []string{"java"}}}
 
 	for _, tc := range []struct {
-		name  string
-		flags []string
-		rc    *agenticrc.Config
-		want  []string
+		name string
+		in   BuildFlags
+		rc   *agenticrc.Config
+		want []string
 	}{
 		{name: "rc bases are included", rc: rc, want: []string{"java"}},
 		{
-			name:  "flag appends to rc bases in canonical order",
-			flags: []string{"dotnet"},
-			rc:    rc,
-			want:  []string{"dotnet", "java"},
+			name: "flag appends to rc bases in canonical order",
+			in:   BuildFlags{Bases: []string{"dotnet"}},
+			rc:   rc,
+			want: []string{"dotnet", "java"},
+		},
+		{
+			name: "exact flag replaces rc bases in canonical order",
+			in:   BuildFlags{BasesExact: &[]string{"node", "dotnet"}},
+			rc:   rc,
+			want: []string{"dotnet", "node"},
 		},
 		{name: "empty when no sources set", rc: &agenticrc.Config{}, want: []string{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			result := bases(set, tc.flags, tc.rc)
+			result := bases(tc.in, tc.rc, set)
 
 			// Assert
 			assert.Equal(t, tc.want, result)
@@ -37,44 +43,33 @@ func Test_bases(t *testing.T) {
 	}
 }
 
-func Test_basesExact(t *testing.T) {
-	// Arrange
-	set := layers.Builtin()
-
-	// Act
-	result := basesExact(set, []string{"java", "dotnet"})
-
-	// Assert - sorted by canonical extras order
-	assert.Equal(t, []string{"dotnet", "java"}, result)
-}
-
 func Test_layerVersions(t *testing.T) {
-	rc := &agenticrc.Config{Build: agenticrc.Build{Versions: map[string]string{"java": "17"}}}
+	configured := map[string]string{"java": "17"}
 
 	for _, tc := range []struct {
-		name  string
-		flags map[string]string
-		rc    *agenticrc.Config
-		want  map[string]string
+		name       string
+		flags      map[string]string
+		configured map[string]string
+		want       map[string]string
 	}{
-		{name: "rc versions used as defaults", rc: rc, want: map[string]string{"java": "17"}},
+		{name: "rc versions used as defaults", configured: configured, want: map[string]string{"java": "17"}},
 		{
-			name:  "flag overrides rc version",
-			flags: map[string]string{"java": "21"},
-			rc:    rc,
-			want:  map[string]string{"java": "21"},
+			name:       "flag overrides rc version",
+			flags:      map[string]string{"java": "21"},
+			configured: configured,
+			want:       map[string]string{"java": "21"},
 		},
 		{
-			name:  "empty flag value keeps rc version",
-			flags: map[string]string{"java": ""},
-			rc:    rc,
-			want:  map[string]string{"java": "17"},
+			name:       "empty flag value keeps rc version",
+			flags:      map[string]string{"java": ""},
+			configured: configured,
+			want:       map[string]string{"java": "17"},
 		},
-		{name: "empty when no sources set", rc: &agenticrc.Config{}, want: map[string]string{}},
+		{name: "empty when no sources set", want: map[string]string{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			result := layerVersions(tc.flags, tc.rc)
+			result := layerVersions(tc.flags, tc.configured)
 
 			// Assert
 			assert.Equal(t, tc.want, result)
@@ -86,31 +81,34 @@ func Test_aptPackages(t *testing.T) {
 	rc := &agenticrc.Config{Build: agenticrc.Build{AptPackages: []string{"make"}}}
 
 	for _, tc := range []struct {
-		name  string
-		flags []string
-		rc    *agenticrc.Config
-		want  []string
+		name string
+		in   BuildFlags
+		rc   *agenticrc.Config
+		want []string
 	}{
 		{name: "rc packages are included", rc: rc, want: []string{"make"}},
-		{name: "flag appends to config packages", flags: []string{"gcc"}, rc: rc, want: []string{"make", "gcc"}},
+		{
+			name: "flag appends to config packages",
+			in:   BuildFlags{AptPackages: []string{"gcc"}},
+			rc:   rc,
+			want: []string{"make", "gcc"},
+		},
+		{
+			name: "exact flag replaces config packages without duplicates",
+			in:   BuildFlags{AptPackagesExact: &[]string{"jq", "gcc", "jq"}},
+			rc:   rc,
+			want: []string{"jq", "gcc"},
+		},
 		{name: "empty when no sources set", rc: &agenticrc.Config{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			result := aptPackages(tc.flags, tc.rc)
+			result := aptPackages(tc.in, tc.rc)
 
 			// Assert
 			assert.Equal(t, tc.want, result)
 		})
 	}
-}
-
-func Test_aptPackagesExact(t *testing.T) {
-	// Act
-	result := aptPackagesExact([]string{"make", "gcc", "make"})
-
-	// Assert
-	assert.Equal(t, []string{"make", "gcc"}, result)
 }
 
 func TestBuildOptionsFor(t *testing.T) {
@@ -239,6 +237,38 @@ func TestUpdateOptionsFor(t *testing.T) {
 
 		// Assert
 		assert.Equal(t, map[string]string{"node": "24"}, opts.Versions)
+	})
+
+	t.Run("the other flags and the config's custom installs are kept", func(t *testing.T) {
+		// Arrange
+		rc := &agenticrc.Config{Build: agenticrc.Build{CustomInstalls: []agenticrc.CustomInstall{{Name: "foo"}}}}
+		in := BuildFlags{
+			BasesExact:          &[]string{},
+			AptPackagesExact:    &[]string{},
+			NoCache:             true,
+			Pull:                true,
+			CacheFrom:           []string{"type=local,src=/cache"},
+			CacheTo:             []string{"type=local,dest=/cache"},
+			Registry:            "registry.example.test",
+			SkipInstallChecksum: true,
+		}
+
+		// Act
+		opts := UpdateOptionsFor(in, false, false, rc, set)
+
+		// Assert
+		assert.Equal(t, BuildOptions{
+			BaseExact:           true,
+			AptExact:            true,
+			Versions:            map[string]string{},
+			NoCache:             true,
+			Pull:                true,
+			CacheFrom:           []string{"type=local,src=/cache"},
+			CacheTo:             []string{"type=local,dest=/cache"},
+			Registry:            "registry.example.test",
+			CustomInstalls:      rc.Build.CustomInstalls,
+			SkipInstallChecksum: true,
+		}, opts)
 	})
 
 	t.Run("a set but empty flag keeps the config values", func(t *testing.T) {

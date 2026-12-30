@@ -239,19 +239,18 @@ func (c *Client) stampLabels(image string, info ImageInfo) error {
 	return nil
 }
 
-// stampImageLabels stamps the built image's versions; opts exclude the tool's own bases.
+// stampImageLabels stamps the versions and inputs of t's built image.
 func (c *Client) stampImageLabels(image string, t tools.Tool, opts toolimage.BuildOptions) error {
-	toolOpts := opts.ForTool(t, c.layers)
-
 	customInstallNames := make([]string, len(opts.CustomInstalls))
 	for i, install := range opts.CustomInstalls {
 		customInstallNames[i] = install.Name
 	}
 
+	extras := opts.Extras(t, c.layers)
 	info := withInputs(ImageInfo{}, t, c.layers, opts)
 	info.Namespace = strings.TrimSuffix(image, "-"+t.Name)
 	info.Tool = t.Name
-	info.Base = c.collectBaseLabel(image, toolOpts.BaseOverride)
+	info.Base = c.collectBaseLabel(image, extras)
 	info.CustomInstalls = strings.Join(customInstallNames, ",")
 	info.CustomInstallsHash = agentichome.CustomInstallsHash(opts.CustomInstalls)
 	info.Built = buildBuiltLabel()
@@ -276,8 +275,8 @@ func SameInputs(info *ImageInfo, t tools.Tool, set *layers.Set, opts toolimage.B
 
 // withInputs returns info with the labels that record what t's install step builds on.
 func withInputs(info ImageInfo, t tools.Tool, set *layers.Set, opts toolimage.BuildOptions) ImageInfo {
-	toolOpts := opts.ForTool(t, set)
-	buildLayers := layers.BuildLayers(toolOpts.BaseOverride)
+	extras := opts.Extras(t, set)
+	buildLayers := layers.BuildLayers(extras)
 
 	result := info
 	result.DefinitionHash = t.DefinitionHash

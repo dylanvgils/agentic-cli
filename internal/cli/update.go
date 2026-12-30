@@ -95,7 +95,7 @@ func runUpdate(cmd *cobra.Command, args []string) error {
 	return svc.Apply(plan)
 }
 
-// buildFlagsSet reports whether a --base(-exact) and an --apt(-exact) flag was given; see tools.UpdateOptionsFor.
+// buildFlagsSet reports whether a --base(-exact) and an --apt(-exact) flag was given.
 func buildFlagsSet(cmd *cobra.Command) (baseSet, aptSet bool) {
 	flags := cmd.Flags()
 	baseSet = flags.Changed("base") || flags.Changed(baseExactFlagName)

@@ -50,13 +50,12 @@ func (c *Client) prepareToolBuild(opts toolimage.BuildOptions) error {
 
 // buildToolImage generates t's Dockerfile and builds image from it.
 func (c *Client) buildToolImage(t tools.Tool, image string, opts toolimage.BuildOptions) error {
-	toolOpts := opts.ForTool(t, c.layers)
-	content, err := toolimage.GenerateDockerfile(t, c.layers, toolOpts)
+	content, err := toolimage.GenerateDockerfile(t, c.layers, opts)
 	if err != nil {
 		return err
 	}
 
-	if err := c.buildFromContent(content, image, t.Name, toolOpts); err != nil {
+	if err := c.buildFromContent(content, image, t, opts); err != nil {
 		return fmt.Errorf("tool image: %w", err)
 	}
 
@@ -174,7 +173,7 @@ func globalImageBuildArgs(dockerfilePath, image, toolLabel, context string, opts
 }
 
 // buildFromContent writes content to a temp Dockerfile and builds the image.
-func (c *Client) buildFromContent(content, image, tool string, opts toolimage.BuildOptions) (retErr error) {
+func (c *Client) buildFromContent(content, image string, t tools.Tool, opts toolimage.BuildOptions) (retErr error) {
 	tmpDir, err := writeTempDockerfile(content)
 	if err != nil {
 		return err
@@ -182,7 +181,7 @@ func (c *Client) buildFromContent(content, image, tool string, opts toolimage.Bu
 
 	defer cleanup.Capture(&retErr, removeTempDir(tmpDir))
 
-	return c.buildImage(tmpDir, image, tool, opts)
+	return c.buildImage(tmpDir, image, t, opts)
 }
 
 // writeTempDockerfile writes content as a Dockerfile in a fresh temp dir, returned as the build context.
@@ -212,14 +211,15 @@ func removeTempDir(tmpDir string) func() error {
 }
 
 // buildImage runs docker build for the tool image.
-func (c *Client) buildImage(tmpDir, image, tool string, opts toolimage.BuildOptions) error {
-	return c.runProgress(buildImageArgs(tmpDir, image, tool, opts)...)
+func (c *Client) buildImage(tmpDir, image string, t tools.Tool, opts toolimage.BuildOptions) error {
+	args := c.buildImageArgs(tmpDir, image, t, opts)
+	return c.runProgress(args...)
 }
 
 // buildImageArgs computes the docker build args for the tool image.
-func buildImageArgs(tmpDir, image, tool string, opts toolimage.BuildOptions) []string {
+func (c *Client) buildImageArgs(tmpDir, image string, t tools.Tool, opts toolimage.BuildOptions) []string {
 	dockerfilePath := filepath.Join(tmpDir, "Dockerfile")
-	namespace := strings.TrimSuffix(image, "-"+tool)
+	namespace := strings.TrimSuffix(image, "-"+t.Name)
 
 	args := []string{
 		"build",
@@ -227,7 +227,7 @@ func buildImageArgs(tmpDir, image, tool string, opts toolimage.BuildOptions) []s
 		label(labelBuilt, buildBuiltLabel()),
 		label(labelCLIVersion, buildinfo.Version),
 		label(labelNamespace, namespace),
-		label(labelTool, tool),
+		label(labelTool, t.Name),
 	}
 
 	if opts.NoCache {
@@ -262,7 +262,8 @@ func buildImageArgs(tmpDir, image, tool string, opts toolimage.BuildOptions) []s
 		buildArg("HOST_GID", strconv.Itoa(host.GID)),
 	)
 
-	for _, name := range layers.BuildLayers(opts.BaseOverride) {
+	extras := opts.Extras(t, c.layers)
+	for _, name := range layers.BuildLayers(extras) {
 		if ver := opts.Versions[name]; ver != "" {
 			key := strings.ToUpper(name) + "_VERSION"
 			args = append(args, buildArg(key, ver))
