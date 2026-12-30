@@ -9,6 +9,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/infra/redact"
 	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore"
+	"github.com/dylanvgils/agentic-cli/internal/network/proxy"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -44,11 +45,14 @@ func TestResolve(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, resolved, 1)
 		assert.Equal(t, Resolved{
-			Hosts:   []string{"api.example.test", "git.example.test"},
-			Headers: []string{"X-Api-Key", "Authorization"},
-			Env:     []string{"EXAMPLE_TOKEN", "EXAMPLE_KEY"},
-			Secret: Secret{
-				Value:  "test-secret",
+			Credential: sandbox.Credential{
+				Name:    "EXAMPLE_TOKEN",
+				Aliases: []string{"EXAMPLE_KEY"},
+				Hosts:   []string{"api.example.test", "git.example.test"},
+				Headers: []string{"X-Api-Key", "Authorization"},
+				Secret:  "test-secret",
+			},
+			Origin: Origin{
 				Source: secret,
 				Path:   secret,
 			},
@@ -63,7 +67,7 @@ func TestResolve(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		assert.Equal(t, []string{"CUSTOM_TOKEN"}, resolved[0].Env)
+		assert.Equal(t, []string{"CUSTOM_TOKEN"}, resolved[0].Credential.EnvNames())
 	})
 
 	t.Run("generic entry uses its own host, header and env", func(t *testing.T) {
@@ -80,8 +84,8 @@ func TestResolve(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		assert.Equal(t, []string{"api.custom.test"}, resolved[0].Hosts)
-		assert.Equal(t, []string{"Authorization"}, resolved[0].Headers)
+		assert.Equal(t, []string{"api.custom.test"}, resolved[0].Credential.Hosts)
+		assert.Equal(t, []string{"Authorization"}, resolved[0].Credential.Headers)
 	})
 
 	t.Run("entries merged from several config levels resolve in order", func(t *testing.T) {
@@ -93,8 +97,8 @@ func TestResolve(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		assert.Equal(t, []string{"api.example.test", "git.example.test"}, resolved[0].Hosts)
-		assert.Equal(t, []string{"api.other.test"}, resolved[1].Hosts)
+		assert.Equal(t, []string{"api.example.test", "git.example.test"}, resolved[0].Credential.Hosts)
+		assert.Equal(t, []string{"api.other.test"}, resolved[1].Credential.Hosts)
 	})
 
 	t.Run("host replaces the preset hosts with its tenant's, keeping an explicit env", func(t *testing.T) {
@@ -105,10 +109,10 @@ func TestResolve(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		assert.Equal(t, []string{"acme.tenant.test", "api.acme.tenant.test"}, resolved[0].Hosts)
-		assert.Equal(t, []string{"CUSTOM_TOKEN"}, resolved[0].Env)
-		assert.Equal(t, []string{"TENANT_HOST=acme.tenant.test"}, resolved[0].HostEnv)
-		assert.Equal(t, sandbox.PlaceholderFormat("test-format"), resolved[0].Format)
+		assert.Equal(t, []string{"acme.tenant.test", "api.acme.tenant.test"}, resolved[0].Credential.Hosts)
+		assert.Equal(t, []string{"CUSTOM_TOKEN"}, resolved[0].Credential.EnvNames())
+		assert.Equal(t, []string{"TENANT_HOST=acme.tenant.test"}, resolved[0].Credential.HostEnv)
+		assert.Equal(t, sandbox.PlaceholderFormat("test-format"), resolved[0].Credential.Format)
 	})
 
 	t.Run("reads a store secret with its notice", func(t *testing.T) {
@@ -128,7 +132,7 @@ func TestResolve(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		require.Len(t, resolved, 1)
-		assert.Equal(t, redact.String("test-secret"), resolved[0].Value)
+		assert.Equal(t, redact.String("test-secret"), resolved[0].Credential.Secret)
 		assert.Equal(t, "store:github", resolved[0].Source)
 		assert.Empty(t, resolved[0].Path)
 		assert.Equal(t, "secret github expired on 2020-01-01; replace it with: agentic secret set github", resolved[0].Notice)
@@ -352,6 +356,57 @@ func TestHosts(t *testing.T) {
 	})
 }
 
+func TestForProxy(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		cred sandbox.Credential
+		want proxy.Credential
+	}{
+		{
+			name: "a tool credential",
+			cred: sandbox.Credential{
+				Name:    "EXAMPLE_TOKEN",
+				Hosts:   []string{"api.example.test"},
+				Headers: []string{"Authorization"},
+				Secret:  "test-secret",
+			},
+			want: proxy.Credential{
+				Hosts:       []string{"api.example.test"},
+				Headers:     []string{"Authorization"},
+				Placeholder: "agentic-example",
+				Secret:      "test-secret",
+			},
+		},
+		{
+			name: "a pull-only registry login",
+			cred: sandbox.Credential{
+				Name:     "AGENTIC_REGISTRY_1",
+				Hosts:    []string{"registry.example.test"},
+				Headers:  []string{"Authorization"},
+				Secret:   "test-secret",
+				Username: "robot$test",
+				PullOnly: true,
+			},
+			want: proxy.Credential{
+				Hosts:       []string{"registry.example.test"},
+				Headers:     []string{"Authorization"},
+				Placeholder: "agentic-example",
+				Secret:      "test-secret",
+				Registry:    true,
+				PullOnly:    true,
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			cred := ForProxy(tc.cred, "agentic-example")
+
+			// Assert
+			assert.Equal(t, tc.want, cred)
+		})
+	}
+}
+
 func TestRegistryHosts(t *testing.T) {
 	// Arrange
 	entries := []agenticrc.Credential{
@@ -401,9 +456,11 @@ func TestResolveSecret(t *testing.T) {
 			spec: func(*testing.T) string { return "store:github" },
 			want: func(string) Secret {
 				return Secret{
-					Value:  "test-secret",
-					Notice: "secret github expired on 2020-01-01; replace it with: agentic secret set github",
-					Source: "store:github",
+					Value: "test-secret",
+					Origin: Origin{
+						Notice: "secret github expired on 2020-01-01; replace it with: agentic secret set github",
+						Source: "store:github",
+					},
 				}
 			},
 		},
@@ -412,9 +469,11 @@ func TestResolveSecret(t *testing.T) {
 			spec: func(t *testing.T) string { return writeSecret(t, "test-secret\n") },
 			want: func(spec string) Secret {
 				return Secret{
-					Value:  "test-secret",
-					Source: spec,
-					Path:   spec,
+					Value: "test-secret",
+					Origin: Origin{
+						Source: spec,
+						Path:   spec,
+					},
 				}
 			},
 		},
@@ -507,8 +566,11 @@ func Test_sourcePath(t *testing.T) {
 
 func TestResolved_redactsSecret(t *testing.T) {
 	resolved := Resolved{
-		Hosts:  []string{"api.example.test"},
-		Secret: Secret{Value: "test-secret", Source: "store:example"},
+		Credential: sandbox.Credential{
+			Hosts:  []string{"api.example.test"},
+			Secret: "test-secret",
+		},
+		Origin: Origin{Source: "store:example"},
 	}
 
 	for _, tc := range []struct {
@@ -546,7 +608,7 @@ func TestResolved_redactsSecret(t *testing.T) {
 
 			// Assert
 			assert.NotContains(t, out, "test-secret")
-			assert.Contains(t, out, "[redacted]")
+			assert.Contains(t, out, "api.example.test")
 			assert.Contains(t, out, "store:example")
 		})
 	}

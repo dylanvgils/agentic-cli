@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
+	"github.com/dylanvgils/agentic-cli/internal/network/credentials"
 	"github.com/dylanvgils/agentic-cli/internal/network/proxy"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
@@ -113,14 +114,8 @@ func proxyCredentials(creds []sandbox.Credential) ([]proxy.Credential, []string,
 			return nil, nil, err
 		}
 
-		proxyCreds = append(proxyCreds, proxy.Credential{
-			Hosts:       cred.Hosts,
-			Headers:     cred.Headers,
-			Placeholder: placeholder,
-			Secret:      cred.Secret,
-			Registry:    cred.IsRegistryLogin(),
-			PullOnly:    cred.PullOnly,
-		})
+		proxyCred := credentials.ForProxy(cred, placeholder)
+		proxyCreds = append(proxyCreds, proxyCred)
 		env = append(env, credentialEnv(cred, placeholder)...)
 	}
 
@@ -149,7 +144,7 @@ func credentialEnv(cred sandbox.Credential, placeholder string) []string {
 	}
 
 	var env []string
-	for _, name := range append([]string{cred.Name}, cred.Aliases...) {
+	for _, name := range cred.EnvNames() {
 		env = append(env, sandbox.EnvEntry(name, placeholder))
 	}
 	return append(env, cred.HostEnv...)

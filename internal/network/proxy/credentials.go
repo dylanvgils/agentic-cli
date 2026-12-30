@@ -30,24 +30,21 @@ var reservedHeaders = []string{
 
 // Credential is a secret for HTTPS requests to Hosts: the proxy swaps Placeholder for Secret in the tool's own Headers.
 type Credential struct {
-	Hosts       []string // exact hostnames or IPs; wildcards are rejected
-	Headers     []string
-	Placeholder string
-	Secret      redact.String
+	Hosts       []string      `json:"hosts"` // exact hostnames or IPs; wildcards are rejected
+	Headers     []string      `json:"headers"`
+	Placeholder string        `json:"placeholder"`
+	Secret      redact.String `json:"secret"`
 	// Registry marks a Docker registry login
-	Registry bool
+	Registry bool `json:"registry,omitempty"`
 	// PullOnly refuses requests that could change anything on Hosts
-	PullOnly bool
+	PullOnly bool `json:"pull_only,omitempty"`
 }
 
-// credentialFile is a Credential as the credentials file holds it, with the secret in plain text.
+// credentialFile is a Credential as the credentials file holds it.
 type credentialFile struct {
-	Hosts       []string `json:"hosts"`
-	Headers     []string `json:"headers"`
-	Placeholder string   `json:"placeholder"`
-	Secret      string   `json:"secret"`
-	Registry    bool     `json:"registry,omitempty"`
-	PullOnly    bool     `json:"pull_only,omitempty"`
+	Credential
+	// PlainSecret overrides Credential's redacted secret
+	PlainSecret string `json:"secret"`
 }
 
 // MarshalCredentials encodes creds as the credentials file LoadCredentials reads, secrets included.
@@ -55,12 +52,8 @@ func MarshalCredentials(creds []Credential) ([]byte, error) {
 	entries := make([]credentialFile, 0, len(creds))
 	for _, cred := range creds {
 		entries = append(entries, credentialFile{
-			Hosts:       cred.Hosts,
-			Headers:     cred.Headers,
-			Placeholder: cred.Placeholder,
-			Secret:      cred.Secret.Reveal(),
-			Registry:    cred.Registry,
-			PullOnly:    cred.PullOnly,
+			Credential:  cred,
+			PlainSecret: cred.Secret.Reveal(),
 		})
 	}
 	return json.Marshal(entries)
@@ -80,14 +73,9 @@ func LoadCredentials(path string) ([]Credential, error) {
 
 	creds := make([]Credential, 0, len(entries))
 	for _, entry := range entries {
-		creds = append(creds, Credential{
-			Hosts:       entry.Hosts,
-			Headers:     entry.Headers,
-			Placeholder: entry.Placeholder,
-			Secret:      redact.String(entry.Secret),
-			Registry:    entry.Registry,
-			PullOnly:    entry.PullOnly,
-		})
+		cred := entry.Credential
+		cred.Secret = redact.String(entry.PlainSecret)
+		creds = append(creds, cred)
 	}
 
 	if err := ValidateCredentials(creds); err != nil {

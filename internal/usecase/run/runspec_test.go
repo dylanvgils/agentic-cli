@@ -174,10 +174,12 @@ func Test_Service_build(t *testing.T) {
 			flags.ToolHome = t.TempDir()
 			c := resolvedConfig(t, tc.svc, target, flags, &agenticrc.Config{})
 			c.Egress.Credentials = []credentials.Resolved{{
-				Hosts:   []string{"api.example.test"},
-				Headers: []string{"X-Api-Key"},
-				Env:     []string{"EXAMPLE_API_KEY"},
-				Secret:  credentials.Secret{Value: "test-secret"},
+				Credential: sandbox.Credential{
+					Name:    "EXAMPLE_API_KEY",
+					Hosts:   []string{"api.example.test"},
+					Headers: []string{"X-Api-Key"},
+					Secret:  "test-secret",
+				},
 			}}
 
 			// Act
@@ -188,7 +190,6 @@ func Test_Service_build(t *testing.T) {
 			assert.Equal(t, []sandbox.Credential{
 				{
 					Name:    "EXAMPLE_API_KEY",
-					Aliases: []string{},
 					Hosts:   []string{"api.example.test"},
 					Headers: []string{"X-Api-Key"},
 					Secret:  "test-secret",
@@ -210,7 +211,7 @@ func Test_Service_build(t *testing.T) {
 		svc := newTestService(d, nil)
 		c := resolvedConfig(t, svc, target, flags, &agenticrc.Config{})
 		c.Egress.Credentials = []credentials.Resolved{{
-			Secret: credentials.Secret{Path: filepath.Join(dir, "token")},
+			Origin: credentials.Origin{Path: filepath.Join(dir, "token")},
 		}}
 
 		// Act

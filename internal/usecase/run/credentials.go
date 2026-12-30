@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
@@ -74,41 +73,14 @@ func credentialSetup(c runConfig, mounts mountSet, env []string) error {
 	return checkCredentialEnv(c, env)
 }
 
-// sandboxCredentials returns resolved as named sandbox credentials.
+// sandboxCredentials returns resolved's credentials.
 func sandboxCredentials(resolved []credentials.Resolved) []sandbox.Credential {
 	creds := make([]sandbox.Credential, 0, len(resolved))
-	for i, r := range resolved {
-		cred := sandboxCredential(r, i+1)
-		creds = append(creds, cred)
+	for _, r := range resolved {
+		creds = append(creds, r.Credential)
 	}
 
 	return creds
-}
-
-// sandboxCredential returns r, the run's number-th credential, for the sandbox.
-func sandboxCredential(r credentials.Resolved, number int) sandbox.Credential {
-	name, aliases := credentialNames(r, number)
-
-	return sandbox.Credential{
-		Name:     name,
-		Aliases:  aliases,
-		Hosts:    r.Hosts,
-		Headers:  r.Headers,
-		Secret:   r.Value,
-		HostEnv:  r.HostEnv,
-		Format:   r.Format,
-		Username: r.Username,
-		PullOnly: r.PullOnly,
-	}
-}
-
-// credentialNames returns r's env vars, or an internal name if it has none.
-func credentialNames(r credentials.Resolved, number int) (name string, aliases []string) {
-	if len(r.Env) == 0 {
-		return sandbox.RegistryEnvPrefix + strconv.Itoa(number), nil
-	}
-
-	return r.Env[0], r.Env[1:]
 }
 
 // checkCredentialEnv refuses env entries agentic or c's credentials set, since a forwarded host value would leak the real
@@ -120,7 +92,7 @@ func checkCredentialEnv(c runConfig, env []string) error {
 	}
 
 	for _, r := range c.Egress.Credentials {
-		for _, name := range r.Env {
+		for _, name := range r.Credential.EnvNames() {
 			if err := checkCredentialEnvName(c, name, env, hostEnv); err != nil {
 				return err
 			}
@@ -178,7 +150,7 @@ func checkCredentialPaths(resolved []credentials.Resolved, mounts mountSet) erro
 func hostEnvNames(creds []credentials.Resolved) []string {
 	var names []string
 	for _, r := range creds {
-		for _, entry := range r.HostEnv {
+		for _, entry := range r.Credential.HostEnv {
 			names = append(names, envKey(entry))
 		}
 	}
@@ -201,7 +173,7 @@ func isProxyTrustEnvName(name string) bool {
 func describeInjection(creds []credentials.Resolved) string {
 	parts := make([]string, 0, len(creds))
 	for _, cred := range creds {
-		parts = append(parts, fmt.Sprintf("%s (%s)", strings.Join(cred.Hosts, ", "), cred.Source))
+		parts = append(parts, fmt.Sprintf("%s (%s)", strings.Join(cred.Credential.Hosts, ", "), cred.Source))
 	}
 	return strings.Join(parts, "; ")
 }

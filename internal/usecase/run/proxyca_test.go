@@ -19,7 +19,8 @@ import (
 
 func Test_Service_prepareProxyTrust(t *testing.T) {
 	viaProxy := sandbox.Capabilities{Isolation: sandbox.Isolation{CredentialsViaProxy: true}}
-	creds := []credentials.Resolved{{Hosts: []string{"api.example.test"}, Env: []string{"EXAMPLE_API_KEY"}}}
+	creds := testResolved("EXAMPLE_API_KEY")
+	creds[0].Credential.Hosts = []string{"api.example.test"}
 
 	for _, tc := range []struct {
 		name      string
@@ -105,7 +106,7 @@ func Test_proxyDecrypts(t *testing.T) {
 		Features:  sandbox.Features{PathRules: true},
 		Isolation: sandbox.Isolation{CredentialsViaProxy: true},
 	}
-	creds := []credentials.Resolved{{Hosts: []string{"api.example.test"}}}
+	creds := testResolved("EXAMPLE_API_KEY")
 	paths := []agenticrc.AllowedPath{{
 		Host:  "raw.example.test",
 		Paths: []string{"/org/**"},

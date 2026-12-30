@@ -205,7 +205,14 @@ func TestMarshalCredentials(t *testing.T) {
 	// Assert
 	require.NoError(t, err)
 	assert.Equal(t, []Credential{cred}, loaded)
-	assert.Contains(t, string(data), `"secret":"test-secret"`)
+	assert.JSONEq(t, `[{
+		"hosts": ["api.example.test"],
+		"headers": ["Authorization", "X-Api-Key"],
+		"placeholder": "agentic-0123456789abcdef",
+		"secret": "test-secret",
+		"registry": true,
+		"pull_only": true
+	}]`, string(data))
 }
 
 func TestCredential_redactsSecret(t *testing.T) {

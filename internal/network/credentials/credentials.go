@@ -6,6 +6,7 @@ import (
 	"net"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
@@ -26,25 +27,20 @@ type resolver struct {
 
 // Resolved is one config entry with its secret read.
 type Resolved struct {
-	Hosts   []string
-	Headers []string
-	// Env lists the tool env vars that carry the placeholder
-	Env []string
-	// HostEnv is plain KEY=VALUE tool env, e.g. GH_HOST
-	HostEnv []string
-	// Username is set for a Docker registry login only
-	Username string
-	// PullOnly limits a Docker registry login to pulls
-	PullOnly bool
-	// Format is the placeholder shape, empty for the default
-	Format sandbox.PlaceholderFormat
-	Secret
+	// Credential isn't embedded, as its String would hide Origin
+	Credential sandbox.Credential
+	Origin
 }
 
 // Secret is a secret read from its source.
 type Secret struct {
 	// Value is the trimmed secret
 	Value redact.String
+	Origin
+}
+
+// Origin is where a secret came from.
+type Origin struct {
 	// Notice warns about the secret, e.g. its expiry; empty when none
 	Notice string
 	// Source describes where the secret came from, for display
@@ -63,12 +59,13 @@ func Resolve(entries []agenticrc.Credential, secrets Store) ([]Resolved, error) 
 	var resolved []Resolved
 	var all []proxy.Credential
 	for i, entry := range entries {
-		r, err := res.resolveEntry(entry)
+		r, err := res.resolveEntry(entry, i+1)
 		if err != nil {
 			return nil, fmt.Errorf("credential %d (%s): %w", i+1, describe(entry), err)
 		}
+
 		resolved = append(resolved, r)
-		all = append(all, validationCredential(r, i))
+		all = append(all, validationCredential(r.Credential, i))
 	}
 
 	if err := proxy.ValidateCredentials(all); err != nil {
@@ -101,6 +98,18 @@ func Check(entries []agenticrc.Credential) error {
 		return fmt.Errorf("credentials: %w", err)
 	}
 	return nil
+}
+
+// ForProxy returns cred as the proxy's credential for placeholder.
+func ForProxy(cred sandbox.Credential, placeholder string) proxy.Credential {
+	return proxy.Credential{
+		Hosts:       cred.Hosts,
+		Headers:     cred.Headers,
+		Placeholder: placeholder,
+		Secret:      cred.Secret,
+		Registry:    cred.IsRegistryLogin(),
+		PullOnly:    cred.PullOnly,
+	}
 }
 
 // RegistryHosts returns the hosts entries log docker in to.
@@ -161,8 +170,8 @@ func checkEntry(entry agenticrc.Credential) (preset, error) {
 	return e, nil
 }
 
-// resolveEntry expands a checked entry and reads its secret.
-func (res resolver) resolveEntry(entry agenticrc.Credential) (Resolved, error) {
+// resolveEntry expands the checked entry with number and reads its secret.
+func (res resolver) resolveEntry(entry agenticrc.Credential, number int) (Resolved, error) {
 	e, err := expand(entry)
 	if err != nil {
 		return Resolved{}, err
@@ -173,21 +182,37 @@ func (res resolver) resolveEntry(entry agenticrc.Credential) (Resolved, error) {
 		return Resolved{}, err
 	}
 
-	r := Resolved{
+	name, aliases := envNames(e.env, number)
+	cred := sandbox.Credential{
+		Name:     name,
+		Aliases:  aliases,
 		Hosts:    e.hosts,
 		Headers:  e.headers,
-		Env:      e.env,
+		Secret:   secret.Value,
 		HostEnv:  e.hostEnv,
+		Format:   e.format,
 		Username: entry.Username,
 		PullOnly: entry.PullOnly(),
-		Format:   e.format,
-		Secret:   secret,
 	}
-	cred := validationCredential(r, 0)
-	if err := proxy.ValidateCredential(cred); err != nil {
+
+	validation := validationCredential(cred, 0)
+	if err := proxy.ValidateCredential(validation); err != nil {
 		return Resolved{}, err
 	}
-	return r, nil
+
+	return Resolved{
+		Credential: cred,
+		Origin:     secret.Origin,
+	}, nil
+}
+
+// envNames returns env's name and aliases, or an internal name if it's empty.
+func envNames(env []string, number int) (name string, aliases []string) {
+	if len(env) == 0 {
+		return sandbox.RegistryEnvPrefix + strconv.Itoa(number), nil
+	}
+
+	return env[0], env[1:]
 }
 
 // expand returns the entry's hosts, headers and env, from its preset or its own fields; an explicit env
@@ -321,15 +346,10 @@ func checkEnv(env, hostEnv []string) error {
 	return nil
 }
 
-// validationCredential returns r as a proxy credential with the i-th stand-in placeholder, so Resolve can check r against
-// the proxy's rules before the runtime draws the real placeholders.
-func validationCredential(r Resolved, i int) proxy.Credential {
-	return proxy.Credential{
-		Hosts:       r.Hosts,
-		Headers:     r.Headers,
-		Placeholder: fmt.Sprintf("agentic-validate-%08d", i),
-		Secret:      r.Value,
-	}
+// validationCredential returns cred with the i-th stand-in placeholder, for validation.
+func validationCredential(cred sandbox.Credential, i int) proxy.Credential {
+	placeholder := fmt.Sprintf("agentic-validate-%08d", i)
+	return ForProxy(cred, placeholder)
 }
 
 // readSecret parses spec, reads its secret and checks the value.
@@ -348,10 +368,12 @@ func (res resolver) readSecret(spec string) (Secret, error) {
 	}
 
 	return Secret{
-		Value:  redact.String(value),
-		Notice: notice,
-		Source: source.String(),
-		Path:   sourcePath(source),
+		Value: redact.String(value),
+		Origin: Origin{
+			Notice: notice,
+			Source: source.String(),
+			Path:   sourcePath(source),
+		},
 	}, nil
 }
 
