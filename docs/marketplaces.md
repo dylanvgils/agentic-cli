@@ -2,7 +2,7 @@
 
 Share git plugin repos (skills, agents, commands, hooks, MCP servers) with your tools. List them under [`[[marketplaces]]`](config.md#marketplaces), or [for every project](#use-in-every-project).
 
-- Before each run, agentic clones or updates each marketplace on the host with your own git auth (`git fetch` + `git reset --hard`), so no credentials enter the container. `git` must be on your `PATH`.
+- Before each run, agentic clones or updates each marketplace on the host with your own git auth (`git fetch` + `git reset --hard`), so no credentials enter the sandbox. `git` must be on your `PATH`.
 - A failed first clone fails the run. A failed update warns and reuses the existing clone.
 - Clones live in `$AGENTIC_HOME/marketplaces/<slug>-<hash>/`, one per `url`, shared by every project that uses it.
 - Each clone is mounted read-only at `~/marketplaces/<name>` and registered with the tool. A failed registration only warns.

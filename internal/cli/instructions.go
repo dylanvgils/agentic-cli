@@ -8,7 +8,7 @@ import (
 
 var instructionsCmd = &cobra.Command{
 	Use:   "instructions <tool>",
-	Short: "Preview the environment instructions written into a tool container",
+	Short: "Preview the environment instructions a run gives a tool",
 	Long: "Prints the environment instructions agentic writes into the tool's global\n" +
 		"instructions file (e.g. CLAUDE.md, AGENTS.md, copilot-instructions.md) on\n" +
 		"`agentic run`, without starting a container - useful for reviewing the\n" +

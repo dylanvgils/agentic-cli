@@ -80,17 +80,17 @@ agentic run -e NODE_OPTIONS=--max-old-space-size=4096 claude
 agentic run -e CI claude
 ```
 
-- Values are visible inside the container and in `docker inspect`. Use [credential injection](credential-injection.md) for API keys.
+- Values are visible inside the sandbox and, for a container, in `docker inspect`. Use [credential injection](credential-injection.md) for API keys.
 - `TZ` and the terminal vars (`COLORTERM`, `TERM`, `TERM_PROGRAM`, `TERM_PROGRAM_VERSION`, `NO_COLOR`, `FORCE_COLOR`) are forwarded from the host automatically. Override them like any other var (`-e TZ=UTC`).
 
 Names agentic manages are refused:
 
-| Names                                                                                                    | Reserved                                                                                             |
-| -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `TOOL_HOME`, `CONTAINER_HOME`, `AGENTIC_MARKETPLACES`, `AGENTIC_MARKETPLACE_PLUGINS`, `AGENTIC_PROXY_CA` | Always                                                                                               |
-| `HTTP_PROXY`, `HTTPS_PROXY`, `NODE_USE_ENV_PROXY` and the other proxy vars                               | With [`--proxy`](egress-proxy.md)                                                                    |
-| `DOCKER_HOST`, `DOCKER_TLS_VERIFY`, `DOCKER_CERT_PATH`, `DOCKER_CONFIG`, `DOCKER_CONTEXT`                | With [`--dind`](docker-in-docker.md)                                                                 |
-| `AGENTIC_MAVEN_PROXY_*`, `GRADLE_OPTS`                                                                   | With the `maven` and `gradle` [proxy integrations](egress-proxy.md#tools-that-ignore-proxy-env-vars) |
-| The [CA trust vars](credential-injection.md#how-it-works)                                                | With credential injection or [path rules](egress-proxy.md#path-rules)                                |
-| Each credential entry's `env` names                                                                      | With [credential injection](credential-injection.md#how-it-works)                                    |
-| `GH_HOST`                                                                                                | With a credential [`host`](config.md#runproxycredentials)                                            |
+| Names                                                                                                                                                                              | Reserved                                                                                             |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `TOOL_HOME`, `CONTAINER_HOME`, `AGENTIC_MARKETPLACES`, `AGENTIC_MARKETPLACE_PLUGINS`, `AGENTIC_PROXY_CA`, `AGENTIC_DOCKER_CONFIG`, `AGENTIC_SKIP_ENTRYPOINT`, `AGENTIC_REGISTRY_*` | Always                                                                                               |
+| `HTTP_PROXY`, `HTTPS_PROXY`, `NODE_USE_ENV_PROXY` and the other proxy vars                                                                                                         | With [`--proxy`](egress-proxy.md)                                                                    |
+| `DOCKER_HOST`, `DOCKER_TLS_VERIFY`, `DOCKER_CERT_PATH`, `DOCKER_CONFIG`, `DOCKER_CONTEXT`                                                                                          | With [`--dind`](docker-in-docker.md)                                                                 |
+| `AGENTIC_MAVEN_PROXY_*`, `GRADLE_OPTS`                                                                                                                                             | With the `maven` and `gradle` [proxy integrations](egress-proxy.md#tools-that-ignore-proxy-env-vars) |
+| The [CA trust vars](credential-injection.md#how-it-works)                                                                                                                          | With credential injection or [path rules](egress-proxy.md#path-rules)                                |
+| Each credential entry's `env` names                                                                                                                                                | With [credential injection](credential-injection.md#how-it-works)                                    |
+| `GH_HOST`                                                                                                                                                                          | With a credential [`host`](config.md#runproxycredentials)                                            |

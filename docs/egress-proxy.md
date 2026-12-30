@@ -98,7 +98,7 @@ With the [microsandbox runtime](microsandbox.md), msb's own network rules enforc
 
 ## Access log
 
-Blocked hosts are printed at the end of the run. Every attempt is logged as JSON lines in `proxy.jsonl` in the run's [log dir](disk-space.md#data-directory), with `"decision"` `allow` or `deny`. Monitor mode logs the real decision, tagged `"enforced": false`. Very long values are cut and end in `...`.
+Blocked hosts are printed at the end of the run. Every attempt is logged as JSON lines in `proxy.jsonl` in the run's [log dir](disk-space.md#data-directory), with `"decision"` `allow` or `deny`; very long values are cut and end in `...`. Monitor mode logs the real decision, tagged `"enforced": false`.
 
 - `"upstream_connect_ms"` and `"dns_ms"`: a tunnel's connect and DNS time, to tell a slow upstream from a slow tool.
 - `"handshake_ms"`: a decrypted tunnel's TLS handshake time with the tool.

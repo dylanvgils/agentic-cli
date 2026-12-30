@@ -4,6 +4,8 @@ How agentic isolates a tool: each layer, what it stops, and what it doesn't. The
 
 ## The map
 
+### Container (default)
+
 ```mermaid
 flowchart LR
     files[("workspace, tool home,<br/>mounts")]
@@ -26,7 +28,30 @@ flowchart LR
 - **Files**: the tool sees only the workspace, its own home and the mounts you add. The DinD sidecar sees only the workspace.
 - **Docker**: the tool talks to its own DinD sidecar over mTLS, never to the host's daemon.
 - **Network**: each run gets its own Docker network. With `--proxy` it's internal, so the tool and sidecar only get out through the proxy. Without it (dotted lines), both reach the internet directly.
-- **Kernel**: everything inside "Docker host" shares one Linux kernel, the boundary all layers rest on, unless the [microsandbox runtime](microsandbox.md) runs the tool in a VM with its own kernel.
+- **Kernel**: everything inside "Docker host" shares one Linux kernel, the boundary all these layers rest on.
+
+### microVM
+
+```mermaid
+flowchart LR
+    files[("workspace, tool home,<br/>mounts")]
+    subgraph vm[microVM - own kernel]
+        tool[Tool]
+        dockerd["dockerd<br/>(--dind)"]
+    end
+    egress["msb rules or agentic-proxy<br/>(--proxy)"]
+    net((Internet))
+
+    files --> tool
+    tool --> dockerd
+    vm --> egress
+    egress -- allowlisted hosts --> net
+    vm -.-> net
+```
+
+- **Inside**: the same mounts, its own kernel and a disk that's discarded on exit. The container's read-only root and dropped capabilities don't apply.
+- **Docker**: with `--dind` the tool can become root in the VM, as dockerd runs as root there.
+- **Network**: msb or [agentic-proxy](egress-proxy.md#with-microsandbox) enforces the allowlist from outside the VM. Without `--proxy` (dotted line), the VM can't reach your LAN or the host.
 
 ## Layers
 
@@ -34,13 +59,13 @@ flowchart LR
 
 | Layer                                                                                                                                                                                | What it stops                                                                                                                | What it doesn't stop                                                                                                               |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| **Tool container**: your locally built image only, read-only root, all capabilities dropped, `no-new-privileges`, your uid/gid, pid/cpu/memory limits                                | A registry image run in place of a missing one; changing the system, becoming root, fork bombs and runaway memory            | Anything it can do with its mounts; a kernel bug                                                                                   |
+| **Tool container** (default): your locally built image only, read-only root, all capabilities dropped, `no-new-privileges`, your uid/gid, pid/cpu/memory limits                      | A registry image run in place of a missing one; changing the system, becoming root, fork bombs and runaway memory            | Anything it can do with its mounts; a kernel bug                                                                                   |
+| **[microVM](microsandbox.md)** (`--runtime microsandbox`): its own kernel, instead of the tool container                                                                             | A kernel exploit reaching the host; without `--proxy`, reaching your LAN or the host                                         | A VM escape, which lands in msb's process as your user; the [differences from Docker](microsandbox.md#whats-different-from-docker) |
 | **Mounts**: only `/workspace`, the tool's home, files agentic adds (such as marketplaces and certificates), and your [mounts](volumes-and-ports.md#volumes) (read-only unless `:rw`) | Reading the rest of your files (`~/.ssh`, other repos, browser data); [mount tricks](volume-mounts.md#mount-safety)          | Reading everything that *is* mounted, including its own credentials; editing the workspace                                         |
-| **Run network**: its own Docker network per run                                                                                                                                      | Reaching other agentic runs and other Docker networks                                                                        | Without `--proxy`: the internet, your LAN, the Docker host and its published ports                                                 |
+| **Run network** (container): its own Docker network per run                                                                                                                          | Reaching other agentic runs and other Docker networks                                                                        | Without `--proxy`: the internet, your LAN, the Docker host and its published ports                                                 |
 | **[Egress proxy](egress-proxy.md)** (`--proxy`): an internal network whose only way out is the proxy                                                                                 | Hosts not on the allowlist; services on the Docker host; containers outside the run using the proxy; every attempt is logged | Sending data to an allowed host                                                                                                    |
 | **[Credential injection](credential-injection.md)**: the proxy holds API keys, the tool gets a placeholder                                                                           | Reading or leaking a configured API key                                                                                      | Using the key during the run; OAuth tokens in the tool home                                                                        |
 | **[DinD sidecar](docker-in-docker.md)** (`--dind`): rootless dockerd in its own container, sees only `/workspace`                                                                    | Access to the host's Docker socket (= root on your machine)                                                                  | More kernel surface for inner containers, and the rest of its [limitations](docker-in-docker.md#limitations)                       |
-| **[Microsandbox runtime](microsandbox.md)**: a microVM with its own kernel                                                                                                           | A kernel exploit reaching the host                                                                                           | A VM escape, which lands in msb's process as your user; the [differences from Docker](microsandbox.md#whats-different-from-docker) |
 | **Build**: tool install scripts [checksum-verified](images.md#install-script-checksums)                                                                                              | A tampered or swapped install script                                                                                         | A malicious release of the tool itself                                                                                             |
 
 ## Leftover risk
@@ -60,7 +85,7 @@ What no layer covers today:
 
 ## Check it yourself
 
-Run these inside the tool container:
+Run these in a container, with `agentic run <tool> -- bash`. The first three don't apply to a microVM:
 
 ```bash
 touch /etc/test                    # fails: Read-only file system

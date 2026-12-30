@@ -1,6 +1,6 @@
 [project]
 site_name = "agentic"
-site_description = "Run agentic coding tools in hardened containers"
+site_description = "Run AI coding agents in a hardened container or microVM"
 site_url = "https://dylanvgils.github.io/agentic-cli/"
 repo_url = "https://github.com/dylanvgils/agentic-cli"
 repo_name = "dylanvgils/agentic-cli"

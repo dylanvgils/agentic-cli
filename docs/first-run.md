@@ -6,15 +6,17 @@
     agentic build claude                  # or with extra runtimes: --base node,java
     ```
 
-2. Start it from your project directory. It's mounted as `/workspace` in the container:
+2. Start it from your project directory. It's mounted as `/workspace` in the sandbox:
 
     ```bash
     cd ~/projects/my-app
     agentic run claude
     ```
 
+    This uses a container. For a [microVM](microsandbox.md), add `--runtime microsandbox`.
+
 3. Answer `y` to `trust directory ...?`. agentic mounts a trusted directory and its subdirectories writable and reads their `.agenticrc.toml`, so trust only your own projects.
-4. Sign in the way the tool asks; [Tools](tools.md) lists how for each. The container has no browser, so open any link it prints on your machine.
+4. Sign in the way the tool asks; [Tools](tools.md) lists how for each. The sandbox has no browser, so open any link it prints on your machine.
 
 Non-interactive runs need `--trust-dir` instead of the prompt. To revoke trust, see [`state.json`](config.md#statejson).
 

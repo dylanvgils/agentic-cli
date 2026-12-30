@@ -38,9 +38,9 @@ var (
 
 var rootCmd = &cobra.Command{
 	Use:   "agentic",
-	Short: "Run agentic coding tools in isolated containers",
-	Long: `Agentic runs AI coding tools in
-isolated Docker containers with read-only filesystems and dropped capabilities.`,
+	Short: "Run AI coding agents in a container or microVM",
+	Long: `Agentic runs AI coding agents in a sandbox on your machine: a hardened Docker
+container, or a microVM with its own kernel (--runtime microsandbox).`,
 	Version:           buildinfo.Version,
 	SilenceUsage:      true,
 	SilenceErrors:     true,
