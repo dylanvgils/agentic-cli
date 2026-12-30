@@ -8,6 +8,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
+	"github.com/dylanvgils/agentic-cli/internal/image/buildsteps"
 	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
@@ -112,9 +113,21 @@ func (s *Service) DryRun(plan Plan) error {
 // Apply builds each target, then prunes; a failed target never stops the others.
 func (s *Service) Apply(plan Plan) error {
 	opts := plan.Opts
+
 	if err := agentichome.SaveCustomInstalls(s.home, opts.CustomInstalls); err != nil {
 		return fmt.Errorf("save custom installs: %w", err)
 	}
+
+	cfg, err := agentichome.LoadConfig(s.home)
+	if err != nil {
+		return err
+	}
+
+	opts.AptRefresh = docker.AptRefresh(cfg.AptRefresh())
+	s.pullBase(opts)
+
+	// Shared, so tools reuse layers
+	newBust := docker.NewCacheBust()
 
 	failures := logging.NewFailures("build", len(plan.Targets))
 	for _, t := range plan.Targets {
@@ -123,14 +136,18 @@ func (s *Service) Apply(plan Plan) error {
 			logging.Detail(line)
 		}
 
-		if err := s.docker.BuildTool(t.Tool, t.Image, opts); err != nil {
+		targetOpts := opts
+		targetOpts.CacheBust = s.cacheBust(opts, t, newBust)
+		if err := s.docker.BuildTool(t.Tool, t.Image, targetOpts); err != nil {
 			failures.Fail(t.Image, err)
 			continue
 		}
+
 		// A prune during the build may have removed them
 		if err := agentichome.SaveCustomInstalls(s.home, opts.CustomInstalls); err != nil {
 			logging.Warnf("could not store the custom installs of %s: %v", t.Image, err)
 		}
+
 		if err := agentichome.RecordToolBuilt(s.home, t.Tool.Name, t.Defined); err != nil {
 			logging.Warnf("could not record the build of %s: %v", t.Tool.Name, err)
 		}
@@ -139,6 +156,44 @@ func (s *Service) Apply(plan Plan) error {
 	// Best effort: a failed cleanup never fails the build
 	_, _ = s.docker.PruneImages()
 	return failures.Err()
+}
+
+// pullBase pulls the newest base image; on a failure the build uses the local one.
+func (s *Service) pullBase(opts toolimage.BuildOptions) {
+	// BuildTool pulls it, and fails when it can't
+	if opts.Pull || opts.NoCache {
+		return
+	}
+
+	base := buildsteps.DebianImageFor(opts.Registry, opts.Versions[layers.BaseName])
+	if err := s.docker.PullImage(base); err != nil {
+		logging.Warnf("could not check for a newer base image: %v", err)
+	}
+}
+
+// cacheBust returns the cache bust of t's image for the same inputs, else newBust.
+func (s *Service) cacheBust(opts toolimage.BuildOptions, t Target, newBust string) string {
+	// Only a key every machine agrees on matches an external cache
+	if len(opts.CacheFrom) > 0 || len(opts.CacheTo) > 0 {
+		return ""
+	}
+
+	if opts.NeedsNewCacheBust() {
+		return newBust
+	}
+
+	info, err := s.docker.InspectImage(t.Image)
+	if err != nil || info == nil {
+		return newBust
+	}
+
+	// With other inputs, the old key can match an older install
+	sameInstalls := info.CustomInstallsHash == agentichome.CustomInstallsHash(opts.CustomInstalls)
+	if sameInstalls && docker.SameInputs(info, t.Tool, s.layers, opts) {
+		return info.CacheBust
+	}
+
+	return newBust
 }
 
 // resolveNames returns the allowed tools req builds, after checkDefinition on each.

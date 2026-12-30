@@ -21,7 +21,9 @@ type BuildOptions struct {
 	Pull                bool                      // re-pull base images from the registry before building
 	CacheFrom           []string                  // external build cache sources, passed to docker build --cache-from
 	CacheTo             []string                  // external build cache destinations, passed to docker build --cache-to
-	CacheBust           string                    // non-empty to bust the tool stage's cache via its CACHEBUST build arg (used by update)
+	CacheBust           string                    // CACHEBUST build arg; a new value reinstalls the tool
+	AptRefresh          string                    // APT_REFRESH build arg; a new value reinstalls the apt packages
+	Pulled              string                    // last base image pull, kept by a build that doesn't pull
 	Versions            map[string]string         // layer name to version override, e.g. {"node": "22", "java": "21"}
 	AptPackages         []string                  // additional apt packages to install in the base stage
 	AptExact            bool                      // true when set via --apt-exact: AptPackages is authoritative even if empty, skips rc.Build.AptPackages and per-image label recovery
@@ -49,6 +51,12 @@ func (o BuildOptions) Overrides() []string {
 		lines = append(lines, "aqua: "+strings.Join(o.AquaPackages, ", "))
 	}
 	return lines
+}
+
+// NeedsNewCacheBust reports whether an image's own cache bust can't be reused for this build.
+func (o BuildOptions) NeedsNewCacheBust() bool {
+	// Skipping the checksum changes the install step, so the old key can match an older install
+	return o.NoCache || o.SkipInstallChecksum
 }
 
 // ForTool returns the BuildOptions with t's required extra layers added to BaseOverride.
@@ -93,6 +101,7 @@ func composeStages(t tools.Tool, set *layers.Set, extras []string, opts BuildOpt
 	baseLayer, _ := set.Get(layers.BaseName)
 	baseVersion := cmp.Or(opts.Versions[layers.BaseName], baseLayer.Version)
 	base := layers.BaseStage(baseVersion, opts.Registry, pkgs)
+	base.Instructions = append([]dockerfile.Instruction{aptRefreshArg()}, base.Instructions...)
 
 	extraList, prev := buildExtraStages(extraLayers, opts.Versions)
 
@@ -154,6 +163,14 @@ func resolveToolStage(t tools.Tool, prevStage string, extras []layers.Layer) doc
 	prepend = append(prepend, skipChecksum)
 	stage.Instructions = append(prepend, stage.Instructions...)
 	return stage
+}
+
+// aptRefreshArg declares APT_REFRESH, part of the cache key of the RUNs after it.
+func aptRefreshArg() dockerfile.Instruction {
+	return dockerfile.Arg{
+		Key:     "APT_REFRESH",
+		Default: "",
+	}
 }
 
 // cacheBustInstructions declares CACHEBUST and references it in a no-op RUN, so --build-arg CACHEBUST=<value> busts the rest of the stage's cache.

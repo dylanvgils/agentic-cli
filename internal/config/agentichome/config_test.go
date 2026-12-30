@@ -3,6 +3,7 @@ package agentichome
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -121,6 +122,93 @@ func TestCliConfig_LogRetention(t *testing.T) {
 
 			// Assert
 			assert.Equal(t, tc.want, retention)
+		})
+	}
+}
+
+func TestCreateConfig(t *testing.T) {
+	const existing = `{"registry":"registry.example.test"}`
+
+	for _, tc := range []struct {
+		name    string
+		content string
+		want    string
+	}{
+		{
+			name: "creates a missing file without settings",
+			want: `{"$schema":"` + configSchemaURL + `"}`,
+		},
+		{
+			name:    "keeps an existing file",
+			content: existing,
+			want:    existing,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			toolHome := t.TempDir()
+			path := ConfigFile(toolHome)
+			if tc.content != "" {
+				require.NoError(t, os.WriteFile(path, []byte(tc.content), 0o600))
+			}
+
+			// Act
+			err := CreateConfig(toolHome)
+
+			// Assert
+			require.NoError(t, err)
+			got, err := os.ReadFile(path)
+			require.NoError(t, err)
+			assert.JSONEq(t, tc.want, string(got))
+		})
+	}
+}
+
+func TestCreateConfig_readOnlyHome(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs dir permissions that apply to the test user")
+	}
+
+	// Arrange
+	toolHome := t.TempDir()
+	require.NoError(t, os.Chmod(toolHome, 0o500))
+	t.Cleanup(func() { _ = os.Chmod(toolHome, 0o700) })
+
+	// Act
+	err := CreateConfig(toolHome)
+
+	// Assert
+	require.NoError(t, err)
+	assert.NoFileExists(t, ConfigFile(toolHome))
+}
+
+func TestConfig_AptRefresh(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		cfg  Config
+		want time.Duration
+	}{
+		{
+			name: "uses apt_refresh_days",
+			cfg:  Config{AptRefreshDays: 14},
+			want: 14 * 24 * time.Hour,
+		},
+		{
+			name: "falls back to the default",
+			want: defaultAptRefreshDays * 24 * time.Hour,
+		},
+		{
+			name: "caps days that overflow a duration",
+			cfg:  Config{AptRefreshDays: 999999},
+			want: maxDays * 24 * time.Hour,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			got := tc.cfg.AptRefresh()
+
+			// Assert
+			assert.Equal(t, tc.want, got)
 		})
 	}
 }

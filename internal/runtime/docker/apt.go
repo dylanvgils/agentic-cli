@@ -5,6 +5,8 @@ import (
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/image/buildsteps"
+	"github.com/dylanvgils/agentic-cli/internal/image/layers"
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -23,21 +25,20 @@ var aptWriteDirs = []string{
 	"/var/lib/apt/lists",
 }
 
-// verifyAptPackages checks that all named packages exist in the debian apt index before the
-// Docker build starts, so a missing package fails fast with a clear error.
-func (c *Client) verifyAptPackages(packages []string, registry string) error {
-	if len(packages) == 0 {
+// verifyAptPackages returns an error naming opts' apt packages its debian version lacks.
+func (c *Client) verifyAptPackages(opts toolimage.BuildOptions) error {
+	if len(opts.AptPackages) == 0 {
 		return nil
 	}
 
 	logging.Detail("verifying apt packages...")
 
-	debianImage := buildsteps.DebianImageFor(registry)
+	debianImage := buildsteps.DebianImageFor(opts.Registry, opts.Versions[layers.BaseName])
 	if err := c.runProgress("pull", debianImage); err != nil {
 		return fmt.Errorf("failed to pull verification image: %w", err)
 	}
 
-	missing, err := c.missingAptPackages(packages, debianImage)
+	missing, err := c.missingAptPackages(opts.AptPackages, debianImage)
 	if err != nil {
 		return err
 	}

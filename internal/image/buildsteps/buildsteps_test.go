@@ -81,11 +81,29 @@ func TestVersionCheckScript(t *testing.T) {
 }
 
 func TestDebianImageFor(t *testing.T) {
-	// Act
-	result := DebianImageFor("")
+	for _, tc := range []struct {
+		name    string
+		version string
+		want    string
+	}{
+		{
+			name: "takes the default version",
+			want: "debian:" + versions.Defaults().Debian,
+		},
+		{
+			name:    "takes a given version",
+			version: "12-slim",
+			want:    "debian:12-slim",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			result := DebianImageFor("", tc.version)
 
-	// Assert
-	assert.Equal(t, "debian:"+versions.Defaults().Debian, result)
+			// Assert
+			assert.Equal(t, tc.want, result)
+		})
+	}
 }
 
 func TestBusyboxImageFor(t *testing.T) {

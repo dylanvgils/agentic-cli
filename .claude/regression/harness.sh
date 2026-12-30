@@ -43,6 +43,9 @@ shim_docker() {
     real docker build --quiet "${@:2}"
   elif [[ "$subcommand" == run && "$call" == *" agentic-aqua "* ]]; then
     aqua_update
+  elif [[ "$subcommand" == run && "$call" == *" agentic-version-"* && -n "${TOOL_VERSION:-}" ]]; then
+    # A case sets TOOL_VERSION, as the stub image has no tool
+    echo "$TOOL_VERSION"
   elif [[ "$subcommand" == run && "$call" == *" --tty "* ]]; then
     # The stub image has no tool, only a shell that waits for input
     echo "tool ran"
@@ -101,8 +104,39 @@ seed() {
   mkdir -p "$STATE_DIR/tools/claude" "$STATE_DIR/tools/pi"
 }
 
+# age prints how many whole days ago timestamp $1 was.
+age() {
+  local timestamp=$1 seconds
+  if [[ -z "$timestamp" ]]; then
+    echo none
+    return
+  fi
+
+  seconds=$(($(date +%s) - $(date --date="$timestamp" +%s)))
+  echo "$((seconds / 86400))d"
+}
+
+# list_labels prints each image's agentic labels, with ages instead of timestamps.
+list_labels() {
+  local image key value
+  for image in $(list_images); do
+    docker inspect --format '{{range $key, $value := .Config.Labels}}{{$key}} {{$value}}{{"\n"}}{{end}}' "$image" |
+      while read -r key value; do
+        case "$key" in
+          agentic.built | agentic.pulled | agentic.apt.refreshed)
+            echo "$image $key: $(age "$value") old"
+            ;;
+          agentic.*)
+            echo "$image $key: $value"
+            ;;
+        esac
+      done
+  done
+}
+
 state() {
   list_images
+  list_labels
   list_volumes
   docker network ls --format '{{.Name}}' --filter "label=$project_label"
   list_data
@@ -120,8 +154,13 @@ list_data() {
 normalize() {
   sed --regexp-extended \
     --expression 's#agentic-build-[0-9]+#TMP#g' \
+    --expression 's#docker:pid:[0-9]+#docker:pid:N#g' \
+    --expression 's#[0-9]{8}-[0-9]{6}-#TIME-#g' \
+    --expression 's#"duration_ms":[0-9]+#"duration_ms":N#g' \
+    --expression 's#/tmp/tmp\.[A-Za-z0-9]+#WORK#g' \
     --expression 's#[0-9a-f]{12,64}#HEX#g' \
     --expression 's#(CACHEBUST|cachebust|agentic\.version)=[^ ]*#\1=X#g' \
+    --expression 's#(agentic\.cachebust: )TIME#\1new#g' \
     --expression 's#reclaimed .*#reclaimed X#'
 }
 

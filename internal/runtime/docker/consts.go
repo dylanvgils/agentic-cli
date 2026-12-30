@@ -141,4 +141,7 @@ const (
 
 	// labelCacheBust records the CACHEBUST build-arg baked into the tool stage, reused verbatim on cache-hit rebuilds.
 	labelCacheBust = "agentic.cachebust"
+
+	// labelAptRefreshed records the APT_REFRESH build arg: the apt install day.
+	labelAptRefreshed = "agentic.apt.refreshed"
 )

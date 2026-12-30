@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dylanvgils.github.io/agentic-cli/schemas/agentic.schema.json",
+  "title": "agentic.json",
+  "description": "Machine-wide agentic settings, stored at $AGENTIC_HOME/agentic.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "This schema's URL, for editor validation."
+    },
+    "registry": {
+      "type": "string",
+      "description": "Registry prefix for base image pulls (e.g. \"myregistry.example.com\"). --registry overrides it."
+    },
+    "docker_context": {
+      "type": "string",
+      "description": "Default Docker context. --docker-context and .agenticrc.toml override it."
+    },
+    "log_retention_days": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 36500,
+      "description": "Days to keep log dirs. Default: 3."
+    },
+    "apt_refresh_days": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 36500,
+      "description": "Days between reinstalls of the apt packages. Default: 7."
+    },
+    "allowed_tools": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "anyOf": [{ "enum": ["claude", "copilot", "opencode", "pi"] }, { "type": "string" }]
+      },
+      "description": "Tools that can be built and run on this machine. Empty allows all."
+    },
+    "marketplaces": {
+      "$ref": "agenticrc.schema.json#/properties/marketplaces",
+      "description": "Marketplaces to use in every project."
+    }
+  }
+}

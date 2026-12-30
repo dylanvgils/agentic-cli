@@ -4,6 +4,8 @@
 ARG DEBIAN_VERSION=<versions.debian>
 FROM registry.example.test/debian:${DEBIAN_VERSION} AS base
 
+ARG APT_REFRESH
+
 ENV DEBIAN_FRONTEND=noninteractive
 
 RUN apt-get update -yq \

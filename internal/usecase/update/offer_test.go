@@ -61,6 +61,7 @@ func TestService_Offer(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, []string{"claude 1.2.3 -> 1.3.0"}, prompter.offered)
 		assert.Equal(t, []string{"agentic-claude"}, builds.images)
+		assert.NotEmpty(t, builds.opts[0].AptRefresh)
 	})
 
 	t.Run("returns a formatted error when the rebuild fails", func(t *testing.T) {

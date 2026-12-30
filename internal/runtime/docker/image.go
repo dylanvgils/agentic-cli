@@ -41,6 +41,7 @@ type ImageInfo struct {
 	Pulled             string // agentic.pulled label
 	CLIVersion         string // agentic.version label (CLI version that built this image)
 	CacheBust          string // agentic.cachebust label (CACHEBUST build-arg baked into the tool stage)
+	AptRefreshed       string // agentic.apt.refreshed label (day the apt packages were installed)
 	ProxyTrust         bool   // agentic.proxy-trust label (entrypoint trusts the proxy CA)
 	DockerdParent      string // agentic.dockerd.parent label (full ID of the tool image a dockerd image derives from)
 	Size               string // formatted size from docker image ls
@@ -100,6 +101,7 @@ func (c *Client) InspectImage(name string) (*ImageInfo, error) {
 		Pulled:             labels[labelPulled],
 		CLIVersion:         labels[labelCLIVersion],
 		CacheBust:          labels[labelCacheBust],
+		AptRefreshed:       labels[labelAptRefreshed],
 		ProxyTrust:         labels[labelProxyTrust] == "true",
 		DockerdParent:      labels[labelDockerdParent],
 		Size:               size,

@@ -18,6 +18,14 @@ Add it to:
 - `Config.GuardedSettings`, with an `Effect`. Only a key that gives a run no new access goes in the unguarded list of `TestConfig_GuardedSettings` instead.
 - For a field inside a guarded struct: its `describe...` func in `internal/cli/approval.go`, so the user sees what they approve. No test catches a miss.
 
+## New `agentic.json` key
+
+Add it to:
+
+- The `Config` struct in `internal/config/agentichome`.
+- `schemas/agentic.schema.json`.
+- The key table in `docs/config.md`.
+
 ## New `.agentic/tools` file key
 
 Add it to:

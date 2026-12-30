@@ -96,15 +96,26 @@ func RecordedTool(name string, info *ImageInfo, toolHome string) (tools.Tool, er
 	return tools.FromConfig(definition), nil
 }
 
-// PullIsFresh reports whether pulledLabel shows a pull within interval; empty or unparseable is treated as not fresh.
-func PullIsFresh(pulledLabel string, interval time.Duration) bool {
-	t, ok := parseLabelTime(pulledLabel)
+// IsFresh reports whether timeLabel is within interval; an empty or invalid one isn't.
+func IsFresh(timeLabel string, interval time.Duration) bool {
+	t, ok := parseLabelTime(timeLabel)
 	return ok && time.Since(t) < interval
 }
 
-// NewCacheBust returns a value that changes between `agentic update` invocations but is shared across targets within one, so Docker can still cache-hit the same tool rebuilt across namespaces.
+// NewCacheBust returns a new CACHEBUST value; share it so targets reuse layers.
 func NewCacheBust() string {
 	return time.Now().UTC().Format(time.RFC3339Nano)
+}
+
+// AptRefresh returns the start of the current interval, the same for all images.
+func AptRefresh(interval time.Duration) string {
+	start := time.Now().UTC().Truncate(interval)
+	return formatLabelTime(start)
+}
+
+// NewPulled returns the agentic.pulled label value of an image pulled now.
+func NewPulled() string {
+	return formatLabelTime(time.Now())
 }
 
 // label builds a --label=key=value Docker flag.
@@ -170,11 +181,6 @@ func buildBuiltLabel() string {
 	return formatLabelTime(time.Now())
 }
 
-// buildPulledLabel returns the current UTC time formatted as the agentic.pulled label value.
-func buildPulledLabel() string {
-	return formatLabelTime(time.Now())
-}
-
 // imageLabelPairs lists every agentic image label paired with its value on info.
 func imageLabelPairs(info ImageInfo) []struct{ key, value string } {
 	return []struct{ key, value string }{
@@ -194,6 +200,7 @@ func imageLabelPairs(info ImageInfo) []struct{ key, value string } {
 		{labelPulled, info.Pulled},
 		{labelCLIVersion, info.CLIVersion},
 		{labelCacheBust, info.CacheBust},
+		{labelAptRefreshed, info.AptRefreshed},
 	}
 }
 
@@ -226,30 +233,53 @@ func (c *Client) stampLabels(image string, info ImageInfo) error {
 // stampImageLabels stamps the built image's versions; opts exclude the tool's own bases.
 func (c *Client) stampImageLabels(image string, t tools.Tool, opts toolimage.BuildOptions) error {
 	toolOpts := opts.ForTool(t, c.layers)
-	buildLayers := layers.BuildLayers(toolOpts.BaseOverride)
 
 	customInstallNames := make([]string, len(opts.CustomInstalls))
 	for i, install := range opts.CustomInstalls {
 		customInstallNames[i] = install.Name
 	}
 
-	info := ImageInfo{
-		Namespace:          strings.TrimSuffix(image, "-"+t.Name),
-		Tool:               t.Name,
-		DefinitionHash:     t.DefinitionHash,
-		Base:               c.collectBaseLabel(image, toolOpts.BaseOverride),
-		RequestedBases:     strings.Join(opts.BaseOverride, ","),
-		VersionArgs:        VersionArgsLabel(c.layers, buildLayers, opts.Versions),
-		VersionPins:        buildVersionPinsLabel(opts.Versions),
-		Apt:                strings.Join(opts.AptPackages, ","),
-		Aqua:               strings.Join(opts.AquaPackages, ","),
-		CustomInstalls:     strings.Join(customInstallNames, ","),
-		CustomInstallsHash: agentichome.CustomInstallsHash(opts.CustomInstalls),
-		Built:              buildBuiltLabel(),
-		CLIVersion:         buildinfo.Version,
-		CacheBust:          opts.CacheBust,
-	}
+	info := inputInfo(t, c.layers, opts)
+	info.Namespace = strings.TrimSuffix(image, "-"+t.Name)
+	info.Tool = t.Name
+	info.Base = c.collectBaseLabel(image, toolOpts.BaseOverride)
+	info.CustomInstalls = strings.Join(customInstallNames, ",")
+	info.CustomInstallsHash = agentichome.CustomInstallsHash(opts.CustomInstalls)
+	info.Built = buildBuiltLabel()
+	info.CLIVersion = buildinfo.Version
+	info.CacheBust = opts.CacheBust
 	info.Version = c.runVersionScript(image, buildsteps.VersionScript(t.Name))
 
 	return c.stampLabels(image, info)
+}
+
+// SameInputs reports whether info records t and opts; it leaves out custom installs.
+func SameInputs(info *ImageInfo, t tools.Tool, set *layers.Set, opts toolimage.BuildOptions) bool {
+	recorded := ImageInfo{
+		DefinitionHash: info.DefinitionHash,
+		RequestedBases: info.RequestedBases,
+		VersionArgs:    info.VersionArgs,
+		VersionPins:    info.VersionPins,
+		Apt:            info.Apt,
+		Aqua:           info.Aqua,
+		AptRefreshed:   info.AptRefreshed,
+	}
+
+	return recorded == inputInfo(t, set, opts)
+}
+
+// inputInfo returns the labels that record what t's install step builds on.
+func inputInfo(t tools.Tool, set *layers.Set, opts toolimage.BuildOptions) ImageInfo {
+	toolOpts := opts.ForTool(t, set)
+	buildLayers := layers.BuildLayers(toolOpts.BaseOverride)
+
+	return ImageInfo{
+		DefinitionHash: t.DefinitionHash,
+		RequestedBases: strings.Join(opts.BaseOverride, ","),
+		VersionArgs:    VersionArgsLabel(set, buildLayers, opts.Versions),
+		VersionPins:    buildVersionPinsLabel(opts.Versions),
+		Apt:            strings.Join(opts.AptPackages, ","),
+		Aqua:           strings.Join(opts.AquaPackages, ","),
+		AptRefreshed:   opts.AptRefresh,
+	}
 }

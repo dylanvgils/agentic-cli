@@ -33,6 +33,8 @@ agentic prune --logs    # also removes every run's logs
 - Stored [custom installs](config.md#buildcustom_installs) and [custom tool](tools.md#your-own-tool) definitions that no image in the active [Docker context](commands.md#global-flags) was built with.
 - Docker's unused build cache, including that of your other builds, so the next build may be slower.
 
+A new Debian base image leaves the old one behind, untagged. `docker image prune` removes it, and every other untagged image.
+
 To remove tool images, see `agentic clean` in [Commands](commands.md). To also remove a tool's data, such as its login:
 
 ```bash

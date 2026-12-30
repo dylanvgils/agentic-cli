@@ -294,7 +294,7 @@ func TestRecoveredAptPackages(t *testing.T) {
 	}
 }
 
-func TestPullIsFresh(t *testing.T) {
+func TestIsFresh(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		label string
@@ -307,12 +307,102 @@ func TestPullIsFresh(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			result := PullIsFresh(tc.label, 24*time.Hour)
+			result := IsFresh(tc.label, 24*time.Hour)
 
 			// Assert
 			assert.Equal(t, tc.want, result)
 		})
 	}
+}
+
+func TestSameInputs(t *testing.T) {
+	set := layers.Builtin()
+	tool := tools.Tool{
+		Name:           "testtool",
+		DefinitionHash: "test-hash",
+	}
+	opts := toolimage.BuildOptions{
+		BaseOverride: []string{"java"},
+		Versions:     map[string]string{"java": "17"},
+		AptPackages:  []string{"make"},
+		AquaPackages: []string{"example/tool@v1.0.0"},
+		AptRefresh:   "2026-08-21T00:00:00Z",
+	}
+
+	for _, tc := range []struct {
+		name   string
+		change func(info *ImageInfo)
+		want   bool
+	}{
+		{
+			name:   "the same inputs",
+			change: func(*ImageInfo) {},
+			want:   true,
+		},
+		{
+			name: "ignores versions and custom installs",
+			change: func(info *ImageInfo) {
+				info.Version = "1.0.0"
+				info.CLIVersion = "0-old"
+				info.CustomInstallsHash = "abc123"
+			},
+			want: true,
+		},
+		{
+			name:   "another definition",
+			change: func(info *ImageInfo) { info.DefinitionHash = "other" },
+		},
+		{
+			name:   "other bases",
+			change: func(info *ImageInfo) { info.RequestedBases = "" },
+		},
+		{
+			name:   "other layer versions",
+			change: func(info *ImageInfo) { info.VersionArgs = "java@0-old" },
+		},
+		{
+			name:   "other pins",
+			change: func(info *ImageInfo) { info.VersionPins = "" },
+		},
+		{
+			name:   "other apt packages",
+			change: func(info *ImageInfo) { info.Apt = "" },
+		},
+		{
+			name:   "other aqua packages",
+			change: func(info *ImageInfo) { info.Aqua = "" },
+		},
+		{
+			name:   "older apt packages",
+			change: func(info *ImageInfo) { info.AptRefreshed = "" },
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			info := inputInfo(tool, set, opts)
+			tc.change(&info)
+
+			// Act
+			got := SameInputs(&info, tool, set, opts)
+
+			// Assert
+			assert.Equal(t, tc.want, got)
+		})
+	}
+}
+
+func TestAptRefresh(t *testing.T) {
+	// Arrange
+	week := 7 * 24 * time.Hour
+
+	// Act
+	got := AptRefresh(week)
+
+	// Assert
+	start, err := time.Parse(time.RFC3339, got)
+	require.NoError(t, err)
+	assert.Equal(t, start.Truncate(week), start, "every machine gets the same start")
+	assert.True(t, IsFresh(got, week))
 }
 
 func TestImageLabelPairs(t *testing.T) {
@@ -342,6 +432,7 @@ func TestImageLabelPairs(t *testing.T) {
 		labelPulled,
 		labelCLIVersion,
 		labelCacheBust,
+		labelAptRefreshed,
 	}, keys)
 }
 
@@ -414,6 +505,7 @@ func TestStampImageLabels(t *testing.T) {
 			AptPackages:    []string{"make", "gcc"},
 			CustomInstalls: installs,
 			CacheBust:      "2026-08-21T07:18:37Z",
+			AptRefresh:     "2026-08-21T00:00:00Z",
 		}
 
 		// Act
@@ -432,6 +524,7 @@ func TestStampImageLabels(t *testing.T) {
 		assert.Contains(t, capturedArgs, "--label="+labelCustomInstalls+"=helm,golangci-lint")
 		assert.Contains(t, capturedArgs, "--label="+labelCustomInstallsHash+"="+agentichome.CustomInstallsHash(installs))
 		assert.Contains(t, capturedArgs, "--label="+labelCacheBust+"=2026-08-21T07:18:37Z")
+		assert.Contains(t, capturedArgs, "--label="+labelAptRefreshed+"=2026-08-21T00:00:00Z")
 		assert.True(t, hasArgWithPrefix(capturedArgs, "--label="+labelBuilt+"="))
 		assert.True(t, hasArgWithPrefix(capturedArgs, "--label="+labelCLIVersion+"="))
 	})
@@ -445,7 +538,14 @@ func TestStampImageLabels(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		for _, key := range []string{labelToolDefinition, labelToolVersion, labelApt, labelCustomInstalls, labelCacheBust} {
+		unset := []string{
+			labelToolDefinition,
+			labelToolVersion,
+			labelApt,
+			labelCustomInstalls,
+			labelCacheBust,
+		}
+		for _, key := range unset {
 			assert.False(t, hasArgWithPrefix(capturedArgs, "--label="+key+"="), "unexpected %s label in args", key)
 		}
 	})

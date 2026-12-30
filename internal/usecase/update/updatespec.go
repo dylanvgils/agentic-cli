@@ -11,9 +11,11 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
+	"github.com/dylanvgils/agentic-cli/internal/image/buildsteps"
 	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/infra/buildinfo"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/infra/version"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
@@ -117,13 +119,16 @@ func (s *Service) DryRun(plan Plan) error {
 func (s *Service) Apply(plan Plan) error {
 	// Shared, so namespaces reuse layers
 	cacheBust := docker.NewCacheBust()
+
 	failures := logging.NewFailures("update", len(plan.Targets))
 	for _, t := range plan.Targets {
 		t.Opts.CacheBust = cacheBust
+
 		if err := s.apply(t); err != nil {
 			failures.Fail(t.Image, err)
 			continue
 		}
+
 		if err := agentichome.RecordToolBuilt(s.home, t.Tool.Name, t.Defined); err != nil {
 			logging.Warnf("could not record the build of %s: %v", t.Tool.Name, err)
 		}
@@ -164,25 +169,45 @@ func (s *Service) resolveTargets(req Request, namespace string, rc *agenticrc.Co
 	return Plan{Targets: []Target{target}}, nil
 }
 
-// apply rebuilds t's image, reporting version, base/apt and layer changes before the build starts.
+// apply reports what changed for t's image, then restamps or rebuilds it.
 func (s *Service) apply(t Target) error {
 	logging.Step(t.Image)
+
+	cfg, err := agentichome.LoadConfig(s.home)
+	if err != nil {
+		return err
+	}
+
+	target := t
+	target.Opts.AptRefresh = docker.AptRefresh(cfg.AptRefresh())
+
 	info, err := s.docker.InspectImage(t.Image)
 	if err != nil {
 		info = nil
 	}
 
 	toolUpToDate := s.toolUpToDate(t.Tool, info)
+	s.reportRequest(t, info)
+
+	reportAptRefresh(info, target.Opts.AptRefresh)
+
+	// With other inputs, the old key can match an older install
+	sameInstall := toolUpToDate && docker.SameInputs(info, t.Tool, s.layers, target.Opts)
+	target.Opts.CacheBust = rebuildCacheBust(target.Opts, info, sameInstall)
+
+	unchanged := sameInstall && info.CLIVersion == buildinfo.Version
+	return s.rebuild(target, info, unchanged)
+}
+
+// reportRequest prints t's base and apt overrides, then its layer changes since info.
+func (s *Service) reportRequest(t Target, info *docker.ImageInfo) {
 	for _, line := range t.Opts.Overrides() {
 		logging.Detail(line)
 	}
+
 	toolOpts := t.Opts.ForTool(t.Tool, s.layers)
 	changes := layerChanges(s.layers, info, toolOpts)
 	reportLayerChanges(changes)
-
-	sameDefinition := info != nil && info.DefinitionHash == t.Tool.DefinitionHash
-	upToDate := toolUpToDate && sameDefinition && len(changes) == 0
-	return s.rebuild(t, info, upToDate)
 }
 
 // toolUpToDate reports info's version of t against upstream; false when unbuilt or inconclusive.
@@ -282,18 +307,21 @@ func (s *Service) target(name, image string, info *docker.ImageInfo, rc *agentic
 	return target, err
 }
 
-// rebuild restamps t's up-to-date image, or rebuilds it as info records.
-func (s *Service) rebuild(t Target, info *docker.ImageInfo, upToDate bool) error {
+// rebuild restamps t's unchanged image, or rebuilds it as info records.
+func (s *Service) rebuild(t Target, info *docker.ImageInfo, unchanged bool) error {
+	if unchanged && !t.Opts.NoCache {
+		restamped, err := s.restampCurrent(t, info)
+		if err != nil || restamped {
+			return err
+		}
+	}
+
 	opts := t.Opts
 	opts.VerifyApt = len(opts.AptPackages) > 0
 
 	if info != nil {
-		if !opts.NoCache && !opts.Pull && upToDate {
-			return s.docker.RestampImage(t.Image, *info)
-		}
 		opts = recoverRebuildOpts(info, opts)
 	}
-	opts.CacheBust = rebuildCacheBust(opts, info, upToDate)
 
 	if err := agentichome.SaveCustomInstalls(s.home, opts.CustomInstalls); err != nil {
 		return fmt.Errorf("save custom installs: %w", err)
@@ -302,39 +330,67 @@ func (s *Service) rebuild(t Target, info *docker.ImageInfo, upToDate bool) error
 	if err := s.docker.BuildTool(t.Tool, t.Image, opts); err != nil {
 		return err
 	}
+
 	// A prune during the build may have removed them
 	if err := agentichome.SaveCustomInstalls(s.home, opts.CustomInstalls); err != nil {
 		logging.Warnf("could not store the custom installs of %s: %v", t.Image, err)
 	}
+
 	return nil
 }
 
-// recoverRebuildOpts fills opts with the base and apt packages info was built with; it verifies apt only when
-// the user's packages add to the recovered ones.
+// restampCurrent restamps t's image; false when a due pull finds a new base image.
+func (s *Service) restampCurrent(t Target, info *docker.ImageInfo) (bool, error) {
+	stamped := *info
+
+	if t.Opts.Pull {
+		base := buildsteps.DebianImageFor(t.Opts.Registry, t.Opts.Versions[layers.BaseName])
+
+		current, err := s.docker.PullBase(t.Image, base)
+		if err != nil {
+			return false, err
+		}
+
+		if !current {
+			logging.Detailf("base image: new %s", base)
+			return false, nil
+		}
+
+		stamped.Pulled = docker.NewPulled()
+	}
+
+	if err := s.docker.RestampImage(t.Image, stamped); err != nil {
+		return false, err
+	}
+
+	return true, nil
+}
+
+// recoverRebuildOpts fills opts from info, and verifies apt only for packages new to it.
 func recoverRebuildOpts(info *docker.ImageInfo, opts toolimage.BuildOptions) toolimage.BuildOptions {
 	userPkgs := opts.AptPackages
 	opts.BaseOverride = docker.RecoveredBaseOverride(info, opts)
+	opts.Pulled = info.Pulled
 
 	var recoveredPkgs []string
 	opts.AptPackages, recoveredPkgs = docker.RecoveredAptPackages(info, opts)
 	if recoveredPkgs != nil {
 		opts.VerifyApt = len(userPkgs) > 0 && hasNewAptPackages(userPkgs, recoveredPkgs)
 	}
+
 	return opts
 }
 
-// rebuildCacheBust returns the cache bust of a rebuild: info's when the image is up to date and the cache is kept, so
-// Docker's cache doesn't fall back to a stale unrelated build, else opts' or a new one.
-func rebuildCacheBust(opts toolimage.BuildOptions, info *docker.ImageInfo, upToDate bool) string {
-	if !opts.NoCache && upToDate {
-		if info != nil {
-			return info.CacheBust
-		}
-		return opts.CacheBust
+// rebuildCacheBust returns info's cache bust if sameInstall, else opts' or a new one.
+func rebuildCacheBust(opts toolimage.BuildOptions, info *docker.ImageInfo, sameInstall bool) string {
+	if sameInstall && !opts.NeedsNewCacheBust() {
+		return info.CacheBust
 	}
+
 	if opts.CacheBust == "" {
 		return docker.NewCacheBust()
 	}
+
 	return opts.CacheBust
 }
 
@@ -344,7 +400,7 @@ func applyPullThrottle(opts toolimage.BuildOptions, info *docker.ImageInfo, pull
 		return opts
 	}
 
-	if docker.PullIsFresh(info.Pulled, autoPullInterval) {
+	if docker.IsFresh(info.Pulled, autoPullInterval) {
 		opts.Pull = false
 	}
 
@@ -388,7 +444,7 @@ func recoverCustomInstalls(home string, info *docker.ImageInfo, configInstalls [
 
 	if len(missing) > 0 {
 		names := strings.Join(missing, ", ")
-		logging.Warnf("%s: custom installs %s not found in .agenticrc.toml, rebuilding without them", info.Image, names)
+		logging.Warnf("%s: custom installs %s not found in .agenticrc.toml, a rebuild leaves them out", info.Image, names)
 	}
 	return installs
 }
@@ -447,6 +503,13 @@ func layerChanges(set *layers.Set, info *docker.ImageInfo, opts toolimage.BuildO
 		changes = append(changes, layerChange(name, have[name], "removed"))
 	}
 	return changes
+}
+
+// reportAptRefresh prints a line when info's apt packages get reinstalled.
+func reportAptRefresh(info *docker.ImageInfo, aptRefresh string) {
+	if info != nil && info.AptRefreshed != aptRefresh {
+		logging.Detail("apt packages: refresh")
+	}
 }
 
 // reportLayerChanges prints changes under "layers:", or nothing without changes.

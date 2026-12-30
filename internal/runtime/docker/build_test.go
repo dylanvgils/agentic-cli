@@ -9,9 +9,11 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/image/versions"
 	"github.com/dylanvgils/agentic-cli/internal/infra/buildinfo"
 	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -66,6 +68,20 @@ func TestClient_BuildTool_labelError(t *testing.T) {
 	require.EqualError(t, err, "label agentic-testtool: disk full")
 }
 
+func TestClient_BuildTool_prepareError(t *testing.T) {
+	// Arrange
+	client := newTestClient()
+	built := stubRunInteractive(t, client)
+	stubDockerRunFixed(t, client, "", errors.New("unreachable"))
+
+	// Act
+	err := client.BuildTool(tools.Tool{Name: "testtool"}, "agentic-testtool", toolimage.BuildOptions{Pull: true})
+
+	// Assert
+	require.Error(t, err)
+	assert.Empty(t, built(), "nothing is built")
+}
+
 func TestClient_BuildTool(t *testing.T) {
 	// Arrange
 	client := newTestClient()
@@ -91,6 +107,85 @@ func TestClient_BuildTool(t *testing.T) {
 	assert.Contains(t, stampArgs, "--label=agentic.tool.definition=test-hash")
 	assert.Contains(t, stampArgs, "--label=agentic.base=java@1.0.0,node@1.0.0")
 	assert.Contains(t, stampArgs, "--label=agentic.base.requested=java")
+}
+
+func Test_Client_prepareToolBuild(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		opts toolimage.BuildOptions
+		want []string
+	}{
+		{
+			name: "pulls the base image with pull",
+			opts: toolimage.BuildOptions{
+				Pull:     true,
+				Registry: "example.test",
+				Versions: map[string]string{layers.BaseName: "12-slim"},
+			},
+			want: []string{"example.test/debian:12-slim"},
+		},
+		{
+			name: "pulls the base image with no-cache",
+			opts: toolimage.BuildOptions{NoCache: true},
+			want: []string{"debian:" + versions.Defaults().Debian},
+		},
+		{
+			name: "leaves the local base image otherwise",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			client := newTestClient()
+			var pulled []string
+			stubDockerRun(t, client, func(args ...string) (string, error) {
+				if args[0] == "pull" {
+					pulled = append(pulled, args[len(args)-1])
+				}
+				return "", nil
+			})
+
+			// Act
+			err := client.prepareToolBuild(tc.opts)
+
+			// Assert
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, pulled)
+		})
+	}
+
+	t.Run("checks the apt packages", func(t *testing.T) {
+		// Arrange
+		client := newTestClient()
+		stubRunInteractive(t, client)
+		stubDockerRunFixed(t, client, "badpkg", nil)
+		opts := toolimage.BuildOptions{
+			VerifyApt:   true,
+			AptPackages: []string{"badpkg"},
+		}
+
+		// Act
+		err := client.prepareToolBuild(opts)
+
+		// Assert
+		assert.EqualError(t, err, "apt packages not found: badpkg")
+	})
+
+	t.Run("returns a failed pull", func(t *testing.T) {
+		// Arrange
+		client := newTestClient()
+		stubDockerRunFixed(t, client, "", errors.New("unreachable"))
+		opts := toolimage.BuildOptions{
+			Pull:     true,
+			Registry: "example.test",
+			Versions: map[string]string{layers.BaseName: "12-slim"},
+		}
+
+		// Act
+		err := client.prepareToolBuild(opts)
+
+		// Assert
+		assert.EqualError(t, err, "pull example.test/debian:12-slim: unreachable")
+	})
 }
 
 func TestBuildImage(t *testing.T) {
@@ -141,10 +236,16 @@ func TestBuildImage(t *testing.T) {
 		absent []string
 	}{
 		{
-			name:   "no-cache pulls and skips the cache bust",
-			opts:   toolimage.BuildOptions{NoCache: true, CacheBust: "shared-value"},
-			want:   []string{"--no-cache", "--pull"},
-			absent: []string{"--build-arg=CACHEBUST"},
+			name: "no-cache pulls and keeps the cache bust",
+			opts: toolimage.BuildOptions{
+				NoCache:   true,
+				CacheBust: "shared-value",
+			},
+			want: []string{
+				"--no-cache",
+				"--pull",
+				"--build-arg=CACHEBUST=shared-value",
+			},
 		},
 		{
 			name:   "pull pulls with the cache",
@@ -157,6 +258,26 @@ func TestBuildImage(t *testing.T) {
 			opts:   toolimage.BuildOptions{CacheBust: "shared-value"},
 			want:   []string{"--build-arg=CACHEBUST=shared-value"},
 			absent: []string{"--no-cache"},
+		},
+		{
+			name: "apt refresh adds its build arg",
+			opts: toolimage.BuildOptions{AptRefresh: "2026-08-21T00:00:00Z"},
+			want: []string{"--build-arg=APT_REFRESH=2026-08-21T00:00:00Z"},
+		},
+		{
+			name:   "a build without a pull keeps the last pull time",
+			opts:   toolimage.BuildOptions{Pulled: "2026-08-21T07:18:37Z"},
+			want:   []string{"--label=agentic.pulled=2026-08-21T07:18:37Z"},
+			absent: []string{"--pull"},
+		},
+		{
+			name: "a pull replaces the last pull time",
+			opts: toolimage.BuildOptions{
+				Pull:   true,
+				Pulled: "2026-08-21T07:18:37Z",
+			},
+			want:   []string{"--pull"},
+			absent: []string{"--label=agentic.pulled=2026-08-21T07:18:37Z"},
 		},
 		{
 			name: "external caches add a flag each",
@@ -207,7 +328,9 @@ func TestBuildImage(t *testing.T) {
 			for _, absent := range tc.absent {
 				assert.False(t, hasArgWithPrefix(args, absent), "unexpected %s arg", absent)
 			}
-			assert.Equal(t, tc.opts.Pull || tc.opts.NoCache, hasArgWithPrefix(args, "--label="+labelPulled+"="), "pulled label only when pulling")
+			wantPulled := tc.opts.Pull || tc.opts.NoCache || tc.opts.Pulled != ""
+			hasPulled := hasArgWithPrefix(args, "--label="+labelPulled+"=")
+			assert.Equal(t, wantPulled, hasPulled, "pulled label only when pulled")
 		})
 	}
 }
