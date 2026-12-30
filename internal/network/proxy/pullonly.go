@@ -30,45 +30,32 @@ func (i *Injector) pullOnly(host string) bool {
 	return i.creds[urlmatch.NormalizeHost(host)].PullOnly
 }
 
-// checkPull refuses requests other than pulls and drops upgrades on pull-only hosts.
+// checkPull refuses requests to a pull-only host other than pulls, and drops upgrades.
 func (s *Server) checkPull(next http.Handler, entry Entry) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !s.passPull(w, entry, r) {
 			return
 		}
 
-		if s.inject.pullOnly(entry.Host) {
-			dropUpgrade(r.Header)
-		}
+		dropUpgrade(r.Header)
 		next.ServeHTTP(w, r)
 	})
 }
 
-// passPull refuses r on a pull-only host unless it is a read.
+// passPull reports whether r to a pull-only host may go on, which only a read may.
 func (s *Server) passPull(w http.ResponseWriter, entry Entry, r *http.Request) bool {
-	isRead := r.Method == http.MethodGet || r.Method == http.MethodHead
-	if isRead || !s.inject.pullOnly(entry.Host) {
+	if r.Method == http.MethodGet || r.Method == http.MethodHead {
 		return true
 	}
 
-	blocked := entry.refused(ReasonPullOnly, s.monitor)
-	blocked.Method = r.Method
-	blocked.Path = r.URL.EscapedPath()
-	return s.passNonPull(w, blocked)
-}
-
-// passTunnelPull refuses a plain tunnel to a pull-only host, as it hides the requests.
-func (s *Server) passTunnelPull(w http.ResponseWriter, entry Entry) bool {
-	if !s.inject.pullOnly(entry.Host) {
-		return true
-	}
-
-	blocked := entry.refused(ReasonPullOnly, s.monitor)
-	return s.passNonPull(w, blocked)
+	entry.Method = r.Method
+	entry.Path = r.URL.EscapedPath()
+	return s.passNonPull(w, entry)
 }
 
 // passNonPull logs a pull-only refusal and answers 405, or lets it pass in monitor mode.
-func (s *Server) passNonPull(w http.ResponseWriter, blocked Entry) bool {
+func (s *Server) passNonPull(w http.ResponseWriter, entry Entry) bool {
+	blocked := entry.refused(ReasonPullOnly, s.monitor)
 	s.logger.Log(blocked)
 	if !blocked.Enforced {
 		return true

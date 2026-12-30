@@ -26,10 +26,9 @@ func TestServerPullOnly(t *testing.T) {
 	_, plainPort := splitHostPort(plain.Listener.Addr().String())
 	stubDefaultPorts(t, port, plainPort)
 
-	// start returns a proxy with a pull-only credential, an HTTPS client and the log.
-	start := func(t *testing.T) (*httptest.Server, *http.Client, *syncBuffer) {
+	// start returns a proxy with cred, an HTTPS client and the log.
+	start := func(t *testing.T, cred Credential) (*httptest.Server, *http.Client, *syncBuffer) {
 		t.Helper()
-		cred := pullOnlyCredential(host)
 		inject, roots := newTestInjector(t, upstream, []Credential{cred})
 		log := &syncBuffer{}
 		server := NewServer(NewAllowlist(hostRules(host)), NewLogger(log), false, inject)
@@ -39,7 +38,7 @@ func TestServerPullOnly(t *testing.T) {
 
 	t.Run("pull forwards and push gets 405 on the same tunnel", func(t *testing.T) {
 		// Arrange
-		_, client, log := start(t)
+		_, client, log := start(t, pullOnlyCredential(host))
 
 		// Act
 		pull, pullErr := client.Get(upstream.URL + "/v2/project/app/manifests/latest")
@@ -61,7 +60,7 @@ func TestServerPullOnly(t *testing.T) {
 
 	t.Run("plain http push gets 405", func(t *testing.T) {
 		// Arrange
-		proxy, _, log := start(t)
+		proxy, _, log := start(t, pullOnlyCredential(host))
 		req, err := http.NewRequest(http.MethodPut, plain.URL+"/v2/project/app/manifests/latest", nil)
 		require.NoError(t, err)
 
@@ -74,9 +73,30 @@ func TestServerPullOnly(t *testing.T) {
 		assert.Contains(t, log.String(), `"reason":"pull-only"`)
 	})
 
+	t.Run("a login with push may push", func(t *testing.T) {
+		// Arrange
+		cred := pullOnlyCredential(host)
+		cred.PullOnly = false
+		proxy, client, log := start(t, cred)
+		req, err := http.NewRequest(http.MethodPut, plain.URL+"/v2/project/app/manifests/latest", nil)
+		require.NoError(t, err)
+
+		// Act
+		push, pushErr := client.Post(upstream.URL+"/v2/project/app/blobs/uploads/", "", nil)
+		plainPush := proxyDo(t, proxy.URL, req)
+		defer plainPush.Body.Close() //nolint:errcheck
+
+		// Assert
+		require.NoError(t, pushErr)
+		defer push.Body.Close() //nolint:errcheck
+		assert.Equal(t, http.StatusOK, push.StatusCode)
+		assert.Equal(t, http.StatusOK, plainPush.StatusCode)
+		assert.NotContains(t, log.String(), "pull-only")
+	})
+
 	t.Run("tunnel the proxy doesn't decrypt gets 405", func(t *testing.T) {
 		// Arrange
-		proxy, _, log := start(t)
+		proxy, _, log := start(t, pullOnlyCredential(host))
 
 		// Act
 		resp := connect(t, proxy.Listener.Addr().String(), plain.Listener.Addr().String())
@@ -89,14 +109,8 @@ func TestServerPullOnly(t *testing.T) {
 }
 
 func Test_Server_checkPull(t *testing.T) {
-	pushCred := pullOnlyCredential("push.example.test")
-	pushCred.PullOnly = false
-	creds := []Credential{pullOnlyCredential(testRegistryHost), pushCred}
-	inject := NewInjector(newTestProxyCA(t, testRegistryHost), creds)
-
 	for _, tc := range []struct {
 		name    string
-		host    string
 		method  string
 		path    string
 		monitor bool
@@ -158,27 +172,16 @@ func Test_Server_checkPull(t *testing.T) {
 			want:    http.StatusOK,
 			wantLog: `"decision":"deny","enforced":false,"method":"PUT"`,
 		},
-		{
-			name:   "a login with push may push",
-			host:   "push.example.test",
-			method: http.MethodPut,
-			path:   "/v2/app/manifests/latest",
-			want:   http.StatusOK,
-		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
-			host := testRegistryHost
-			if tc.host != "" {
-				host = tc.host
-			}
 			var log syncBuffer
-			s := NewServer(NewAllowlist(nil), NewLogger(&log), tc.monitor, inject)
+			s := NewServer(NewAllowlist(nil), NewLogger(&log), tc.monitor, nil)
 			next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.WriteHeader(http.StatusOK)
 			})
-			handler := s.checkPull(next, Entry{Host: host})
-			req := httptest.NewRequest(tc.method, "https://"+host+tc.path, nil)
+			handler := s.checkPull(next, Entry{Host: testRegistryHost})
+			req := httptest.NewRequest(tc.method, "https://"+testRegistryHost+tc.path, nil)
 			recorder := httptest.NewRecorder()
 
 			// Act
@@ -193,7 +196,7 @@ func Test_Server_checkPull(t *testing.T) {
 
 	t.Run("drops an upgrade that would skip the check", func(t *testing.T) {
 		// Arrange
-		s := NewServer(NewAllowlist(nil), NewLogger(nil), false, inject)
+		s := NewServer(NewAllowlist(nil), NewLogger(nil), false, nil)
 		upgrade := "unset"
 		next := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 			upgrade = r.Header.Get("Upgrade")
