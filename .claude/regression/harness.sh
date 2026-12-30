@@ -129,6 +129,9 @@ list_labels() {
           agentic.*)
             echo "$image $key: $value"
             ;;
+          *)
+            # Not an agentic label
+            ;;
         esac
       done
   done
