@@ -73,6 +73,14 @@ func reportAptRefresh(info *docker.ImageInfo, aptRefresh string) {
 	}
 }
 
+// reportSkippedChecksum prints a line when info's skipped install checksum gets checked.
+func reportSkippedChecksum(info *docker.ImageInfo, opts toolimage.BuildOptions) {
+	wasSkipped := info != nil && info.ChecksumSkipped != ""
+	if wasSkipped && !opts.SkipInstallChecksum {
+		logging.Detail("install checksum: was skipped, check again")
+	}
+}
+
 // layerChanges returns the layer versions that differ from info's, removed ones last.
 func layerChanges(set *layers.Set, info *docker.ImageInfo, opts toolimage.BuildOptions) []string {
 	if info == nil {

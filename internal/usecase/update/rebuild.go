@@ -34,6 +34,7 @@ func (s *Service) updateImage(t Target) error {
 	toolUpToDate := s.toolUpToDate(t.Tool, info)
 	s.reportRequest(t, info)
 	reportAptRefresh(info, target.Opts.AptRefresh)
+	reportSkippedChecksum(info, target.Opts)
 
 	// With other inputs, the old key can match an older install
 	sameInstall := toolUpToDate && docker.SameInputs(info, t.Tool, s.layers, target.Opts)

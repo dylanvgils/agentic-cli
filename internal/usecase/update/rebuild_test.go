@@ -30,10 +30,11 @@ func Test_Service_updateImage(t *testing.T) {
 		AptRefreshed: docker.AptRefresh(7 * 24 * time.Hour),
 	}
 	staleLayers := &docker.ImageInfo{
-		Version:      "1.0.0",
-		VersionArgs:  layers.BaseName + "@0-old",
-		CLIVersion:   buildinfo.Version,
-		AptRefreshed: "2026-08-21T00:00:00Z",
+		Version:         "1.0.0",
+		VersionArgs:     layers.BaseName + "@0-old",
+		CLIVersion:      buildinfo.Version,
+		AptRefreshed:    "2026-08-21T00:00:00Z",
+		ChecksumSkipped: "true",
 	}
 
 	for _, tc := range []struct {
@@ -48,13 +49,14 @@ func Test_Service_updateImage(t *testing.T) {
 			want: "=> agentic-claude\n",
 		},
 		{
-			name:     "the version first, then overrides, layers and the apt refresh",
+			name:     "the version first, then overrides, layers, the apt refresh and the checksum",
 			info:     staleLayers,
 			upstream: fakeUpstream{latest: "1.0.0"},
 			opts:     toolimage.BuildOptions{AptPackages: []string{"curl"}},
 			want: "=> agentic-claude\n   version: 1.0.0 (up to date)\n   apt: curl\n" +
 				"   layers:\n     debian: 0-old -> " + versions.Defaults().Debian + "\n" +
-				"   apt packages: refresh\n",
+				"   apt packages: refresh\n" +
+				"   install checksum: was skipped, check again\n",
 		},
 	} {
 		t.Run("reports "+tc.name, func(t *testing.T) {
