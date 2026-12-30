@@ -167,8 +167,14 @@ normalize() {
     --expression 's#reclaimed .*#reclaimed X#'
 }
 
+# remove_images deletes the images in parallel.
+remove_images() {
+  list_images |
+    xargs --no-run-if-empty --max-args=1 --max-procs=10 docker rmi --force
+}
+
 cleanup() {
-  list_images | xargs --no-run-if-empty docker rmi --force >/dev/null 2>&1
+  remove_images >/dev/null 2>&1
   list_volumes | xargs --no-run-if-empty docker volume rm --force >/dev/null 2>&1
   docker network rm agentic-net >/dev/null 2>&1
   docker image prune --force --filter "label=$project_label" >/dev/null
