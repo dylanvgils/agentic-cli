@@ -31,7 +31,7 @@ Only ports 80 and 443 are allowed. Git over SSH fails, so use HTTPS remotes.
 `--proxy-monitor` (or `mode = "monitor"`) blocks only [local and private addresses](#local-and-private-addresses). To find what a tool needs:
 
 1. Run with `--proxy-monitor` and use the tool as usual.
-2. At the end, the run lists the hosts and paths that _would_ have been blocked.
+2. At the end, the run lists the hosts, paths and registry pushes that _would_ have been blocked.
 3. Add the ones you trust to `allowed_hosts` or `allowed_paths`.
 4. Switch to `--proxy`.
 

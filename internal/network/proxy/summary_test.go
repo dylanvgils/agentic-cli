@@ -135,8 +135,8 @@ func TestReadSummary(t *testing.T) {
 			`{"host":"api.example.test","decision":"deny","intercepted":true,"reason":"no-placeholder"}`,
 			`{"host":"registry.example.test","decision":"allow","intercepted":true,"reason":"no-login"}`,
 			`{"host":"raw.example.test","decision":"deny","intercepted":true,"path":"/other","reason":"path-blocked"}`,
-			`{"host":"pull.example.test","decision":"deny","intercepted":true,"path":"/service/token","reason":"pull-only"}`,
-			`{"host":"pull.example.test","decision":"deny","intercepted":true,"path":"/v2/app","reason":"pull-only"}`,
+			`{"host":"pull.example.test","decision":"deny","intercepted":true,"method":"POST","path":"/service/token","reason":"pull-only"}`,
+			`{"host":"pull.example.test","decision":"deny","intercepted":true,"method":"PUT","path":"/v2/app","reason":"pull-only"}`,
 		)
 
 		// Act

@@ -238,6 +238,15 @@ func Test_Entry_refusedPush(t *testing.T) {
 			want: true,
 		},
 		{
+			name: "a delete through the registry's management API",
+			entry: Entry{
+				Reason: ReasonPullOnly,
+				Method: http.MethodDelete,
+				Path:   "/api/v2.0/projects/1",
+			},
+			want: true,
+		},
+		{
 			name:  "a tunnel, which has no path",
 			entry: Entry{Reason: ReasonPullOnly},
 			want:  true,
@@ -248,14 +257,6 @@ func Test_Entry_refusedPush(t *testing.T) {
 				Reason: ReasonPullOnly,
 				Method: http.MethodPost,
 				Path:   "/service/token",
-			},
-		},
-		{
-			name: "docker's login attempt under the API prefix",
-			entry: Entry{
-				Reason: ReasonPullOnly,
-				Method: http.MethodPost,
-				Path:   "/v2/token",
 			},
 		},
 		{

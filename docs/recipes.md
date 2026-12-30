@@ -150,13 +150,13 @@ A Harbor on a private IP works too, if its certificate comes from a public CA. W
 
 ### With your own Harbor account
 
-The login is [pull-only](docker-in-docker.md#private-registries), but it can read every project you can. Limit it to the ones the agent needs, e.g. your own and one that caches public images:
+The login is [pull-only](docker-in-docker.md#private-registries), but it can read everything you can, also through Harbor's own API. Limit it to the projects the agent needs, e.g. your own and one that caches public images:
 
 1. In Harbor, open your user profile and copy the **CLI secret**. Without single sign-on, use your password.
 
 2. Follow the steps above with that secret and your own user name.
 
-3. Add the projects:
+3. Add the projects, which also blocks the API:
 
     ```toml
     # .agenticrc.toml
