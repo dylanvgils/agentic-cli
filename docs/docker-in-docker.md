@@ -58,7 +58,7 @@ See the [Harbor recipe](recipes.md#private-harbor-registry) and the [unsupported
 ## Limitations
 
 - Inner containers get namespace-scoped `CAP_SYS_ADMIN`/`CAP_NET_ADMIN`, which exposes kernel interfaces (nf_tables, mounts, nested user namespaces) a plain container can't reach. Keep the host kernel patched.
-- The agent can push to a registry in `allowed_hosts` that it has a login for. Only a [`docker-registry`](#private-registries) login is pull-only.
+- The agent can push to a registry in `allowed_hosts` that it has a login for. Only a [`docker-registry`](#private-registries) login is pull-only, and only on its own `host`: if the account can push, the agent can still request a push token and use it on another allowed host that serves the same registry.
 - The sidecar's limits default to the tool's, so a run can use up to twice them. Images and volumes use the Docker host's disk with no size limit.
 - An inner container can read the sidecar's own files, including its TLS key.
 - Inner networks use `/24` subnets from `10.200.0.0/16` (or `10.201`/`10.202` when the run network overlaps), so inner containers can't reach hosts in that range.

@@ -217,9 +217,22 @@ func Test_Entry_refusedPush(t *testing.T) {
 		want  bool
 	}{
 		{
-			name:  "a registry API path",
-			entry: Entry{Reason: ReasonPullOnly, Path: "/v2/app/blobs/uploads/"},
-			want:  true,
+			name: "an upload",
+			entry: Entry{
+				Reason: ReasonPullOnly,
+				Method: http.MethodPost,
+				Path:   "/v2/app/blobs/uploads/",
+			},
+			want: true,
+		},
+		{
+			name: "a delete",
+			entry: Entry{
+				Reason: ReasonPullOnly,
+				Method: http.MethodDelete,
+				Path:   "/v2/app/manifests/latest",
+			},
+			want: true,
 		},
 		{
 			name:  "a tunnel, which has no path",
@@ -227,8 +240,28 @@ func Test_Entry_refusedPush(t *testing.T) {
 			want:  true,
 		},
 		{
-			name:  "docker's login attempt",
-			entry: Entry{Reason: ReasonPullOnly, Path: "/service/token"},
+			name: "docker's login attempt",
+			entry: Entry{
+				Reason: ReasonPullOnly,
+				Method: http.MethodPost,
+				Path:   "/service/token",
+			},
+		},
+		{
+			name: "docker's login attempt at /v2/token",
+			entry: Entry{
+				Reason: ReasonPullOnly,
+				Method: http.MethodPost,
+				Path:   "/v2/token",
+			},
+		},
+		{
+			name: "docker's login attempt at /v2/auth",
+			entry: Entry{
+				Reason: ReasonPullOnly,
+				Method: http.MethodPost,
+				Path:   "/v2/auth",
+			},
 		},
 		{
 			name:  "another refusal",

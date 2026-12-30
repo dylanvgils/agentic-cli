@@ -14,8 +14,11 @@ const (
 	// pullMethods is the Allow header of that 405.
 	pullMethods = "GET, HEAD"
 
-	// registryAPIPrefix starts every registry API path, not those of its token service.
+	// registryAPIPrefix starts every registry API path, and some token service paths.
 	registryAPIPrefix = "/v2/"
+
+	// uploadsPath is in the path of every POST of a push.
+	uploadsPath = "/blobs/uploads"
 )
 
 // pullOnly reports whether host's credential may only pull; safe on a nil Injector.
@@ -78,6 +81,15 @@ func (s *Server) passNonPull(w http.ResponseWriter, blocked Entry) bool {
 
 // refusedPush reports whether e is a refused push or delete, not docker's login POST.
 func (e Entry) refusedPush() bool {
+	if e.Reason != ReasonPullOnly {
+		return false
+	}
+
 	isTunnel := e.Path == ""
-	return e.Reason == ReasonPullOnly && (isTunnel || strings.HasPrefix(e.Path, registryAPIPrefix))
+	if isTunnel {
+		return true
+	}
+
+	isLogin := e.Method == http.MethodPost && !strings.Contains(e.Path, uploadsPath)
+	return strings.HasPrefix(e.Path, registryAPIPrefix) && !isLogin
 }
