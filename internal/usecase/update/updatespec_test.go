@@ -537,9 +537,10 @@ func Test_Service_apply(t *testing.T) {
 	baseLayers := layers.BuildLayers(nil)
 	currentVersions := docker.VersionArgsLabel(layers.Builtin(), baseLayers, nil)
 	built := &docker.ImageInfo{
-		Version:     "1.0.0",
-		VersionArgs: currentVersions,
-		CLIVersion:  buildinfo.Version,
+		Version:      "1.0.0",
+		VersionArgs:  currentVersions,
+		CLIVersion:   buildinfo.Version,
+		AptRefreshed: docker.AptRefresh(7 * 24 * time.Hour),
 	}
 	staleLayers := &docker.ImageInfo{
 		Version:      "1.0.0",
@@ -1164,6 +1165,15 @@ func Test_rebuildCacheBust(t *testing.T) {
 			opts: toolimage.BuildOptions{
 				NoCache:   true,
 				CacheBust: "shared",
+			},
+			sameInstall: true,
+			want:        "shared",
+		},
+		{
+			name: "a skipped install checksum takes the shared one",
+			opts: toolimage.BuildOptions{
+				SkipInstallChecksum: true,
+				CacheBust:           "shared",
 			},
 			sameInstall: true,
 			want:        "shared",

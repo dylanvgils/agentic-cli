@@ -53,6 +53,12 @@ func (o BuildOptions) Overrides() []string {
 	return lines
 }
 
+// NeedsNewCacheBust reports whether an image's own cache bust can't be reused for this build.
+func (o BuildOptions) NeedsNewCacheBust() bool {
+	// Skipping the checksum changes the install step, so the old key can match an older install
+	return o.NoCache || o.SkipInstallChecksum
+}
+
 // ForTool returns the BuildOptions with t's required extra layers added to BaseOverride.
 // Idempotent: BuildTool and GenerateDockerfile both apply it.
 func (o BuildOptions) ForTool(t tools.Tool, set *layers.Set) BuildOptions {

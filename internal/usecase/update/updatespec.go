@@ -117,20 +117,12 @@ func (s *Service) DryRun(plan Plan) error {
 
 // Apply rebuilds each target, then prunes; a failed target never stops the others.
 func (s *Service) Apply(plan Plan) error {
-	cfg, err := agentichome.LoadConfig(s.home)
-	if err != nil {
-		return err
-	}
-
-	aptRefresh := docker.AptRefresh(cfg.AptRefresh())
-
 	// Shared, so namespaces reuse layers
 	cacheBust := docker.NewCacheBust()
 
 	failures := logging.NewFailures("update", len(plan.Targets))
 	for _, t := range plan.Targets {
 		t.Opts.CacheBust = cacheBust
-		t.Opts.AptRefresh = aptRefresh
 
 		if err := s.apply(t); err != nil {
 			failures.Fail(t.Image, err)
@@ -181,6 +173,14 @@ func (s *Service) resolveTargets(req Request, namespace string, rc *agenticrc.Co
 func (s *Service) apply(t Target) error {
 	logging.Step(t.Image)
 
+	cfg, err := agentichome.LoadConfig(s.home)
+	if err != nil {
+		return err
+	}
+
+	target := t
+	target.Opts.AptRefresh = docker.AptRefresh(cfg.AptRefresh())
+
 	info, err := s.docker.InspectImage(t.Image)
 	if err != nil {
 		info = nil
@@ -189,12 +189,11 @@ func (s *Service) apply(t Target) error {
 	toolUpToDate := s.toolUpToDate(t.Tool, info)
 	s.reportRequest(t, info)
 
-	reportAptRefresh(info, t.Opts.AptRefresh)
+	reportAptRefresh(info, target.Opts.AptRefresh)
 
 	// With other inputs, the old key can match an older install
-	sameInstall := toolUpToDate && docker.SameInputs(info, t.Tool, s.layers, t.Opts)
-	target := t
-	target.Opts.CacheBust = rebuildCacheBust(t.Opts, info, sameInstall)
+	sameInstall := toolUpToDate && docker.SameInputs(info, t.Tool, s.layers, target.Opts)
+	target.Opts.CacheBust = rebuildCacheBust(target.Opts, info, sameInstall)
 
 	unchanged := sameInstall && info.CLIVersion == buildinfo.Version
 	return s.rebuild(target, info, unchanged)
@@ -384,7 +383,7 @@ func recoverRebuildOpts(info *docker.ImageInfo, opts toolimage.BuildOptions) too
 
 // rebuildCacheBust returns info's cache bust if sameInstall, else opts' or a new one.
 func rebuildCacheBust(opts toolimage.BuildOptions, info *docker.ImageInfo, sameInstall bool) string {
-	if sameInstall && !opts.NoCache {
+	if sameInstall && !opts.NeedsNewCacheBust() {
 		return info.CacheBust
 	}
 
