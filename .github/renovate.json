@@ -37,6 +37,10 @@
     {
       "matchDepNames": ["golangci/golangci-lint"],
       "groupName": "golangci-lint"
+    },
+    {
+      "matchDatasources": ["java-version"],
+      "minimumReleaseAge": null
     }
   ],
   "customManagers": [
