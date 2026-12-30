@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
+	"github.com/dylanvgils/agentic-cli/internal/config/agentichome/agentichometest"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
@@ -199,4 +200,88 @@ func Test_shouldCheck(t *testing.T) {
 			assert.Equal(t, tc.want, result)
 		})
 	}
+}
+
+func Test_Service_applyRecovered(t *testing.T) {
+	rc := &agenticrc.Config{
+		Build: agenticrc.Build{CustomInstalls: []agenticrc.CustomInstall{{Name: "helm", Run: []string{"true"}}}},
+	}
+	project := agenticrc.Project{Config: rc}
+
+	t.Run("custom installs come from the built image, not rc", func(t *testing.T) {
+		// Arrange
+		home := t.TempDir()
+		lintHash := storeCustomInstalls(t, home, agenticrc.CustomInstall{Name: "golangci-lint", Run: []string{"echo lint"}})
+		d := &dockertest.Fake{
+			InspectImageFn: dockertest.InspectReturns(&docker.ImageInfo{
+				CustomInstalls:     "golangci-lint",
+				CustomInstallsHash: lintHash,
+			}, nil),
+		}
+		built := stubBuilds(d, nil)
+		svc := New(d, &fakeUpstream{}, builtinRegistry(), layers.Builtin(), home)
+
+		// Act
+		var err error
+		iostreamstest.CaptureErr(t, func() {
+			err = svc.applyRecovered("claude", "agentic-claude", project, &agentichometest.Approver{})
+		})
+
+		// Assert
+		require.NoError(t, err)
+		require.Len(t, built.opts, 1)
+		assert.Equal(t, []agenticrc.CustomInstall{
+			{Name: "golangci-lint", Run: []string{"echo lint"}},
+		}, built.opts[0].CustomInstalls)
+	})
+
+	t.Run("missing image builds with the rc's custom installs", func(t *testing.T) {
+		// Arrange
+		d := &dockertest.Fake{}
+		built := stubBuilds(d, nil)
+		svc := newTestService(t, d, &fakeUpstream{})
+
+		// Act
+		var err error
+		iostreamstest.CaptureErr(t, func() {
+			err = svc.applyRecovered("claude", "agentic-claude", project, &agentichometest.Approver{})
+		})
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, []string{"agentic-claude"}, built.images)
+		assert.Equal(t, rc.Build.CustomInstalls, built.opts[0].CustomInstalls)
+	})
+
+	t.Run("build error propagates", func(t *testing.T) {
+		// Arrange
+		d := &dockertest.Fake{}
+		stubBuilds(d, errors.New("build failed"))
+		svc := newTestService(t, d, &fakeUpstream{})
+
+		// Act
+		var err error
+		iostreamstest.CaptureErr(t, func() {
+			err = svc.applyRecovered("claude", "agentic-claude", project, &agentichometest.Approver{})
+		})
+
+		// Assert
+		assert.ErrorContains(t, err, "build failed")
+	})
+
+	t.Run("refused build settings stop the update before building", func(t *testing.T) {
+		// Arrange
+		d := &dockertest.Fake{}
+		built := stubBuilds(d, nil)
+		layer := agentichometest.CustomInstallLayer(t)
+		refused := agenticrc.Project{Layers: []agenticrc.Layer{layer}, Config: layer.Config}
+		svc := newTestService(t, d, &fakeUpstream{})
+
+		// Act
+		err := svc.applyRecovered("claude", "agentic-claude", refused, agentichometest.Refusing())
+
+		// Assert
+		require.EqualError(t, err, "settings not approved")
+		assert.Empty(t, built.images)
+	})
 }
