@@ -79,6 +79,13 @@ func pullScript() string {
 	return "docker pull " + privateImage + " 2>&1 && echo pull=ok || echo pull=failed\n"
 }
 
+// pushScript pushes the pulled image under a new tag and prints push=ok|failed.
+func pushScript() string {
+	pushed := registryHost + "/project/app:pushed"
+	return "docker tag " + privateImage + " " + pushed + "\n" +
+		"docker push " + pushed + " 2>&1 && echo push=ok || echo push=failed\n"
+}
+
 // buildScript builds on the private image and prints build=ok|failed.
 func buildScript() string {
 	return "printf 'FROM " + privateImage + "\\nCOPY private.txt /copy.txt\\n' > /tmp/Dockerfile\n" +

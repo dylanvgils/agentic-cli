@@ -94,6 +94,7 @@ func (c *Client) Capabilities() sandbox.Capabilities {
 			Dind:                true,
 			DindLimits:          true,
 			CredentialInjection: true,
+			PullOnlyCredentials: true,
 			PathRules:           true,
 			ProxyIntegrations:   true,
 			PidsLimit:           true,

@@ -145,6 +145,7 @@ func Test_presets_dockerRegistry(t *testing.T) {
 			Hosts:    []string{"registry.example.test"},
 			Headers:  []string{"Authorization"},
 			Username: "robot$test",
+			PullOnly: true,
 			Secret: Secret{
 				Value:  "test-secret",
 				Source: secret,

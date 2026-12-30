@@ -78,4 +78,5 @@ These are hard limits for this run. If a task needs more, tell the user so they 
 - Daemon limits, shared by all its containers: 1024 processes, 4 CPUs, 4g memory. To raise them, tell the user to set pids_limit/cpus/memory under [run.dind] in .agenticrc.toml (or --dind-pids-limit/--dind-cpus/--dind-memory).
 - Image pulls, builds and containers use the same allowlist; a registry other than Docker Hub must be added to allowed_hosts.
 - `docker` is already logged in to: registry.example.test. Don't run `docker login` or `docker logout` for them. If one refuses access, tell the user which image and why.
+- Only pulls work on: registry.example.test. A push or delete gets HTTP 405 from the proxy. Don't retry it; tell the user, who can set push = true on the registry's credential in .agenticrc.toml.
 

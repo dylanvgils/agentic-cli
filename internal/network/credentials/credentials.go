@@ -34,6 +34,8 @@ type Resolved struct {
 	HostEnv []string
 	// Username is set for a Docker registry login only
 	Username string
+	// PullOnly limits a Docker registry login to pulls
+	PullOnly bool
 	// Format is the placeholder shape, empty for the default
 	Format sandbox.PlaceholderFormat
 	Secret
@@ -113,6 +115,18 @@ func RegistryHosts(entries []agenticrc.Credential) []string {
 	return hosts
 }
 
+// PullOnlyHosts returns the registry hosts entries may only pull from.
+func PullOnlyHosts(entries []agenticrc.Credential) []string {
+	var hosts []string
+	for _, entry := range entries {
+		if entry.PullOnly() {
+			hosts = append(hosts, entry.Host)
+		}
+	}
+
+	return hosts
+}
+
 // Hosts returns the hosts entries cover without reading any secret; an entry with an unknown preset is skipped.
 func Hosts(entries []agenticrc.Credential) []string {
 	var hosts []string
@@ -165,6 +179,7 @@ func (res resolver) resolveEntry(entry agenticrc.Credential) (Resolved, error) {
 		Env:      e.env,
 		HostEnv:  e.hostEnv,
 		Username: entry.Username,
+		PullOnly: entry.PullOnly(),
 		Format:   e.format,
 		Secret:   secret,
 	}

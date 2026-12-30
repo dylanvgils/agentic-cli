@@ -18,6 +18,7 @@ func Test_Summary_Flagged(t *testing.T) {
 		"only attempts": {Summary{Attempts: 3}, false},
 		"denied":        {Summary{Denied: HostCount{Count: 1}}, true},
 		"paths":         {Summary{Paths: HostCount{Count: 1}}, true},
+		"pushes":        {Summary{Pushes: HostCount{Count: 1}}, true},
 		"refused":       {Summary{Refused: HostCount{Count: 1}}, true},
 		"mismatched":    {Summary{Mismatched: HostCount{Count: 1}}, true},
 		"missed":        {Summary{Missed: HostCount{Count: 1}}, true},
@@ -45,6 +46,7 @@ func Test_Entry_repeatsAttempt(t *testing.T) {
 		"missed placeholder":             {Entry{Intercepted: true, Reason: ReasonNoPlaceholder}, true},
 		"failed plain tunnel":            {Entry{Reason: ReasonUpstreamFailed}, false},
 		"monitor mode path verdict":      {Entry{Reason: ReasonPathBlocked}, true},
+		"monitor mode pull-only verdict": {Entry{Reason: ReasonPullOnly}, true},
 		"enforced path block":            {Entry{Reason: ReasonPathBlocked, Enforced: true}, false},
 	}
 
@@ -133,6 +135,8 @@ func TestReadSummary(t *testing.T) {
 			`{"host":"api.example.test","decision":"deny","intercepted":true,"reason":"no-placeholder"}`,
 			`{"host":"registry.example.test","decision":"allow","intercepted":true,"reason":"no-login"}`,
 			`{"host":"raw.example.test","decision":"deny","intercepted":true,"path":"/other","reason":"path-blocked"}`,
+			`{"host":"pull.example.test","decision":"deny","intercepted":true,"path":"/service/token","reason":"pull-only"}`,
+			`{"host":"pull.example.test","decision":"deny","intercepted":true,"path":"/v2/app","reason":"pull-only"}`,
 		)
 
 		// Act
@@ -143,6 +147,8 @@ func TestReadSummary(t *testing.T) {
 			"down.example.test",
 		}, summary.Denied.Hosts, "a denied host whose upstream failed in monitor mode still counts")
 		assert.Equal(t, []string{"raw.example.test/other"}, summary.Paths.Hosts)
+		assert.Equal(t, []string{"pull.example.test"}, summary.Pushes.Hosts)
+		assert.Equal(t, 1, summary.Pushes.Count, "docker's login attempt isn't a push")
 		assert.Equal(t, []string{"local.example.test"}, summary.Refused.Hosts)
 		assert.Equal(t, []string{"cdn.example.test"}, summary.Mismatched.Hosts)
 		assert.Equal(t, []string{"api.example.test"}, summary.Missed.Hosts)

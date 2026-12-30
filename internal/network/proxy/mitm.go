@@ -209,10 +209,11 @@ func (s *Server) startIntercept(w http.ResponseWriter, entry Entry) (*tls.Conn, 
 
 // interceptHandler returns the handler for a tunnel's decrypted requests.
 func (s *Server) interceptHandler(entry Entry, cred Credential, watch *authWatch) http.Handler {
-	// Requests pass blockMethods (in serve), checkPaths, then allowPrivate
+	// Requests pass blockMethods (in serve), checkPaths, checkPull, then allowPrivate
 	inject := s.injectHandler(entry, cred, watch)
 	private := allowPrivate(inject, s.allow.exactMatch(entry.Host))
-	return s.checkPaths(private, entry)
+	pull := s.checkPull(private, entry)
+	return s.checkPaths(pull, entry)
 }
 
 // injectHandler forwards each decrypted request with cred swapped in and scrubbed back out of the response.

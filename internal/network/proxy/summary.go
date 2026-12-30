@@ -18,6 +18,7 @@ type HostCount struct {
 type Summary struct {
 	Denied     HostCount
 	Paths      HostCount
+	Pushes     HostCount
 	Refused    HostCount
 	Mismatched HostCount
 	Missed     HostCount
@@ -50,6 +51,7 @@ func (s Summary) Flagged() bool {
 	counts := []HostCount{
 		s.Denied,
 		s.Paths,
+		s.Pushes,
 		s.Refused,
 		s.Mismatched,
 		s.Missed,
@@ -72,6 +74,11 @@ func (s *Summary) add(entry Entry) {
 	switch entry.Reason {
 	case ReasonPathBlocked:
 		s.Paths.add(entry.Host + entry.Path)
+	case ReasonPullOnly:
+		// Docker always tries its login as a POST first
+		if entry.refusedPush() {
+			s.Pushes.add(entry.Host)
+		}
 	case ReasonBlockedAddr:
 		s.Refused.add(entry.Host)
 	case ReasonSNIMismatch:
@@ -110,9 +117,11 @@ func (l *loginTracker) missing() HostCount {
 	return missing
 }
 
-// repeatsAttempt reports whether e follows its tunnel's own entry, or is a monitor mode path verdict.
+// repeatsAttempt reports whether e follows its tunnel's own entry or is a monitor mode verdict.
 func (e Entry) repeatsAttempt() bool {
-	return (e.Intercepted && e.Reason != "") || (e.Reason == ReasonPathBlocked && !e.Enforced)
+	isVerdict := e.Reason == ReasonPathBlocked || e.Reason == ReasonPullOnly
+	insideTunnel := e.Intercepted && e.Reason != ""
+	return insideTunnel || (isVerdict && !e.Enforced)
 }
 
 // ReadSummary sums up the access log at path, skipping unparsable lines; an unreadable log sums to nothing.

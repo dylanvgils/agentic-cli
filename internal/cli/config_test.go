@@ -581,6 +581,7 @@ func Test_credentialNames(t *testing.T) {
 		{Hosts: []string{"api.example.test", "upload.example.test"}, Header: "Authorization", Secret: "~/.secrets/b"},
 		{Preset: "github", Host: "acme.ghe.com", Secret: "~/.secrets/c"},
 		{Preset: "openrouter", Secret: "~/.secrets/d", Tools: []string{"opencode", "claude"}},
+		{Preset: "docker-registry", Host: "registry.example.test", Push: true, Secret: "~/.secrets/e"},
 	}}}}
 
 	// Act
@@ -592,6 +593,7 @@ func Test_credentialNames(t *testing.T) {
 		"api.example.test, upload.example.test",
 		"github (acme.ghe.com)",
 		"openrouter tools: opencode, claude",
+		"docker-registry (registry.example.test, push)",
 	}
 	assert.Equal(t, want, result)
 }

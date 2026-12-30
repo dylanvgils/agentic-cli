@@ -51,6 +51,7 @@ func TestClient_Capabilities(t *testing.T) {
 					CredentialInjection: true,
 					PortsWithProxy:      true,
 					PathRules:           true,
+					PullOnlyCredentials: true,
 					ProxyIntegrations:   true,
 				},
 				Isolation: sandbox.Isolation{

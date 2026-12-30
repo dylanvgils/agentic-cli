@@ -80,7 +80,7 @@ func (s *Server) handleConnect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !s.passTunnelPath(w, entry) {
+	if !s.passTunnelPath(w, entry) || !s.passTunnelPull(w, entry) {
 		return
 	}
 	s.tunnel(w, r, entry)
@@ -100,7 +100,7 @@ func (s *Server) handleHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !s.passPath(w, entry, r.URL) {
+	if !s.passPath(w, entry, r.URL) || !s.passPull(w, entry, r) {
 		return
 	}
 

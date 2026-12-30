@@ -3,6 +3,8 @@
 package dind
 
 import (
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/test/integration/platform"
@@ -44,6 +46,21 @@ func TestDindRegistryLogin(t *testing.T) {
 		assert.Regexp(t, `login=robot\$agentic:agentic-[0-9a-f]{24}\n`, out)
 		assert.Contains(t, out, "leak=no")
 		assert.NotContains(t, out, "without their login")
+		assert.NotContains(t, out, "pull-only registries")
+	})
+
+	t.Run("refuses a push", func(t *testing.T) {
+		// Arrange
+		tool := newRun(t)
+
+		// Act
+		out := tool.Run(pullScript() + pushScript())
+
+		// Assert
+		assert.Contains(t, out, "pull=ok")
+		assert.Contains(t, out, "push=failed")
+		assert.Contains(t, out, "pull-only registries: "+registryHost)
+		assert.True(t, pushBlocked(t, tool), "the proxy log has the refused push")
 	})
 
 	t.Run("warns when docker doesn't use the login", func(t *testing.T) {
@@ -69,6 +86,15 @@ func TestDindRegistryLogin(t *testing.T) {
 		// Assert
 		assert.Contains(t, inspected, "agentic-docker-")
 		assert.NotContains(t, inspected, registryPassword)
+	})
+}
+
+// pushBlocked reports whether tool's proxy refused a registry change as pull-only.
+func pushBlocked(t *testing.T, tool *platform.ToolRun) bool {
+	t.Helper()
+	entries := platform.ReadProxyLog(t, tool.ProxyLogFile())
+	return slices.ContainsFunc(entries, func(e platform.ProxyEntry) bool {
+		return e.Reason == platform.ReasonPullOnly && strings.HasPrefix(e.Path, "/v2/")
 	})
 }
 

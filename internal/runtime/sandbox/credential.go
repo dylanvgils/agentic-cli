@@ -29,6 +29,8 @@ type Credential struct {
 	Format  PlaceholderFormat // empty for the runtime's default
 	// Username marks a Docker registry login, kept in the docker client config
 	Username string
+	// PullOnly limits a Docker registry login to pulls
+	PullOnly bool
 }
 
 // IsRegistryLogin reports whether c logs docker in to its host.

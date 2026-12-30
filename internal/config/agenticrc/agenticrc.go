@@ -70,6 +70,8 @@ type Credential struct {
 	Host string `toml:"host,omitempty"`
 	// Username is a docker-registry login's; omitempty keeps old approval hashes
 	Username string `toml:"username,omitempty" json:",omitempty"`
+	// Push lets a docker-registry login push and delete
+	Push bool `toml:"push,omitempty" json:",omitempty"`
 	// Env lists tool env vars set to a placeholder so tools that require a key still start
 	Env []string `toml:"env,omitempty"`
 	// Secret is where the value is read from, e.g. a file path
@@ -164,6 +166,11 @@ func (l ToolList) Filter(names []string) []string {
 		}
 	}
 	return allowed
+}
+
+// PullOnly reports whether cred is a registry login that may only pull.
+func (cred Credential) PullOnly() bool {
+	return cred.Preset == PresetDockerRegistry && !cred.Push
 }
 
 // appliesTo reports whether cred goes to tool, which uses presets.

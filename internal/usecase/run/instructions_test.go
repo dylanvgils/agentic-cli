@@ -3,6 +3,7 @@ package run
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
@@ -76,6 +77,9 @@ func Test_Service_buildInstructions(t *testing.T) {
 			Secret:   "store:registry",
 		},
 	}}
+
+	pushRC := agenticrc.Proxy{Credentials: slices.Clone(registryRC.Credentials)}
+	pushRC.Credentials[0].Push = true // msb's own rules refuse a pull-only login
 
 	cases := []struct {
 		golden string
@@ -183,7 +187,7 @@ func Test_Service_buildInstructions(t *testing.T) {
 				Runtime: sandbox.RuntimeMicrosandbox,
 				Dind:    precedence.DindInput{DindFlag: true},
 			},
-			rc: agenticrc.Run{Proxy: registryRC},
+			rc: agenticrc.Run{Proxy: pushRC},
 		},
 		{
 			golden: "vm-ports-dind",
@@ -413,6 +417,21 @@ func TestPreviewInstructions(t *testing.T) {
 		require.NoError(t, err)
 		assert.Contains(t, content, "## Docker")
 		assert.NotContains(t, content, "registry.example.test")
+	})
+
+	t.Run("monitor mode doesn't call a registry pull-only", func(t *testing.T) {
+		// Arrange
+		req := newRegistryRequest(t)
+		req.Flags.Dind = precedence.DindInput{DindFlag: true}
+		req.Flags.Proxy.MonitorFlag = true
+
+		// Act
+		content, err := newTestService(&dockertest.Fake{}, nil).PreviewInstructions(req)
+
+		// Assert
+		require.NoError(t, err)
+		assert.Contains(t, content, "already logged in to: registry.example.test")
+		assert.NotContains(t, content, "Only pulls work on")
 	})
 
 	t.Run("ignores an invalid machine-wide marketplace", func(t *testing.T) {

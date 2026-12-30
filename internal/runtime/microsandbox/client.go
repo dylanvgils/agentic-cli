@@ -66,6 +66,7 @@ func (c *Client) Capabilities(agenticProxy bool) sandbox.Capabilities {
 	if agenticProxy {
 		caps.ProxyMonitor = true
 		caps.PathRules = true
+		caps.PullOnlyCredentials = true
 		caps.CredentialsViaProxy = true
 		caps.EgressViaProxy = true
 	}

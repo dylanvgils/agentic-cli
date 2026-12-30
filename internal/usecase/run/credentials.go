@@ -98,6 +98,7 @@ func sandboxCredential(r credentials.Resolved, number int) sandbox.Credential {
 		HostEnv:  r.HostEnv,
 		Format:   r.Format,
 		Username: r.Username,
+		PullOnly: r.PullOnly,
 	}
 }
 

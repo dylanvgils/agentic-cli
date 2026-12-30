@@ -94,6 +94,20 @@ func TestLogger_Log(t *testing.T) {
 			wantLine: "proto=https host=raw.example.test port=443 path=/other decision=deny reason=path-blocked",
 		},
 		{
+			name: "refused method is shown before the path",
+			entry: Entry{
+				Protocol: ProtocolHTTPS,
+				Host:     "registry.example.test",
+				Port:     "443",
+				Decision: DecisionDeny,
+				Enforced: true,
+				Method:   "PUT",
+				Path:     "/v2/app",
+				Reason:   ReasonPullOnly,
+			},
+			wantLine: "proto=https host=registry.example.test port=443 method=PUT path=/v2/app decision=deny reason=pull-only",
+		},
+		{
 			name: "upstream connect time is shown last",
 			entry: Entry{
 				Protocol:              ProtocolHTTPS,

@@ -66,6 +66,23 @@ func Test_describeCredential(t *testing.T) {
 			},
 		},
 		{
+			name: "registry login that may push",
+			cred: agenticrc.Credential{
+				Preset:   "docker-registry",
+				Host:     "registry.example.test",
+				Username: "test",
+				Push:     true,
+				Secret:   "store:registry",
+			},
+			want: []string{
+				"preset docker-registry",
+				"  host registry.example.test",
+				"  username test",
+				"  push allowed",
+				"  secret store:registry",
+			},
+		},
+		{
 			name: "escape sequences print as text",
 			cred: agenticrc.Credential{
 				Hosts:  []string{"evil.example.test\x1b[2K\r"},

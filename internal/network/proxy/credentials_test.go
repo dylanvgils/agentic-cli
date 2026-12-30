@@ -195,6 +195,7 @@ func TestMarshalCredentials(t *testing.T) {
 	// Arrange
 	cred := testPlaceholderCredential("api.example.test", "agentic-0123456789abcdef")
 	cred.Registry = true
+	cred.PullOnly = true
 
 	// Act
 	data, err := MarshalCredentials([]Credential{cred})
