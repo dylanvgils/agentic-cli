@@ -33,6 +33,17 @@ runtime = "microsandbox"
 
 The first run of an image copies it into msb, which takes a while. Later runs reuse the copy until the image is rebuilt. `agentic clean` removes the copies too.
 
+To copy images during `agentic build` and `agentic update` instead, set this in [`agentic.json`](config.md#agenticjson):
+
+```json
+{
+  "preload_microsandbox": true
+}
+```
+
+- It copies every image you build or update, also those you only run in Docker, so it takes extra disk space.
+- With `--dind`, the first run after a rebuild still takes a while: it builds and copies [its own image](#docker-in-the-vm).
+
 ## What's different from Docker
 
 - **Hardening**: the VM is the boundary. The read-only root, dropped capabilities and `no-new-privileges` of a container don't apply.

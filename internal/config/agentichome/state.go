@@ -14,8 +14,16 @@ type State struct {
 	TrustedDirs          []string             `json:"trusted_dirs,omitempty"`
 	LastUpdateCheck      *time.Time           `json:"last_update_check,omitempty"`
 	LastToolVersionCheck map[string]time.Time `json:"last_tool_version_check,omitempty"`
+	// LastBaseCheck maps an image name to its last base image check
+	LastBaseCheck map[string]BaseCheck `json:"last_base_check,omitempty"`
 	// SettingApprovals maps a .agenticrc.toml path to its approved guarded settings; a missing key was approved unset
 	SettingApprovals map[string]map[string]agenticrc.ApprovedSetting `json:"setting_approvals,omitempty"`
+}
+
+// BaseCheck is when an image was last found to be on the current base image.
+type BaseCheck struct {
+	ImageID string    `json:"image_id"`
+	Checked time.Time `json:"checked"`
 }
 
 // LoadState reads $AGENTIC_HOME/state.json, returning an empty State if the file does not exist.
@@ -87,6 +95,27 @@ func (state *State) MarkToolChecked(tool string, at time.Time, toolHome string) 
 		state.LastToolVersionCheck = make(map[string]time.Time)
 	}
 	state.LastToolVersionCheck[tool] = at
+	return state.Save(toolHome)
+}
+
+// BaseCheckedAt returns when image was last checked as build imageID, or the zero time.
+func (state *State) BaseCheckedAt(image, imageID string) time.Time {
+	check := state.LastBaseCheck[image]
+	if check.ImageID != imageID {
+		return time.Time{}
+	}
+	return check.Checked
+}
+
+// MarkBaseChecked records image's build imageID as checked at and saves the state.
+func (state *State) MarkBaseChecked(image, imageID string, at time.Time, toolHome string) error {
+	if state.LastBaseCheck == nil {
+		state.LastBaseCheck = make(map[string]BaseCheck)
+	}
+	state.LastBaseCheck[image] = BaseCheck{
+		ImageID: imageID,
+		Checked: at,
+	}
 	return state.Save(toolHome)
 }
 

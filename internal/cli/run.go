@@ -2,6 +2,7 @@ package cli
 
 import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
+	"github.com/dylanvgils/agentic-cli/internal/usecase/preload"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/run"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/sidecar"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/update"
@@ -47,7 +48,8 @@ func (u toolUpdates) Offer(req run.ToolUpdate, prompter run.Prompter) error {
 		Layers: req.Layers,
 		Config: req.RC,
 	}
-	svc := update.New(u.docker, u.upstream, toolRegistry, layerSet, req.Home)
+	preloader := preload.New(u.docker, msbClient, req.Home)
+	svc := update.New(u.docker, u.upstream, preloader, toolRegistry, layerSet, req.Home)
 	return svc.Offer(req.Tool, req.Image, project, prompter)
 }
 

@@ -1,8 +1,6 @@
 package run
 
 import (
-	"io"
-
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
@@ -14,10 +12,11 @@ import (
 
 // Docker is the subset of *docker.Client this package uses.
 type Docker interface {
+	microsandbox.ImageSource
+
 	InspectImage(name string) (*docker.ImageInfo, error)
 	ListAllImages(filters ...docker.ImageFilter) ([]*docker.ImageInfo, error)
 	EnsureNamedVolumes(rs sandbox.RunSpec, chownImage string) error
-	SaveImage(image string, w io.Writer) error
 	ReadImageFile(image, path string) ([]byte, error)
 	BuildDockerdImage(image string, parent *docker.ImageInfo) error
 	DryRun(rs sandbox.RunSpec, proxyLog string) error

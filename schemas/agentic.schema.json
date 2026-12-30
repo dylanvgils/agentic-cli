@@ -41,6 +41,10 @@
     "marketplaces": {
       "$ref": "agenticrc.schema.json#/properties/marketplaces",
       "description": "Marketplaces to use in every project."
+    },
+    "preload_microsandbox": {
+      "type": "boolean",
+      "description": "Copy each image into microsandbox after build and update, so its first VM start is fast. Default: false."
     }
   }
 }

@@ -7,6 +7,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/build"
+	"github.com/dylanvgils/agentic-cli/internal/usecase/preload"
 	"github.com/spf13/cobra"
 )
 
@@ -63,7 +64,8 @@ func runBuild(cmd *cobra.Command, args []string) error {
 
 	warnSkipInstallChecksum(flags)
 
-	svc := build.New(dockerClient, toolRegistry, layerSet, toolHome)
+	preloader := preload.New(dockerClient, msbClient, toolHome)
+	svc := build.New(dockerClient, preloader, toolRegistry, layerSet, toolHome)
 	req := build.Request{
 		Names:         names,
 		All:           all,

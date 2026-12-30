@@ -26,7 +26,6 @@ type Fake struct {
 	CurrentContextFn        func() (string, error)
 	CheckDaemonFn           func() error
 	BuildToolFn             func(tools.Tool, string, toolimage.BuildOptions) error
-	RestampImageFn          func(string, docker.ImageInfo) error
 	BuildProxyImageFn       func(string, string, string, sidecars.BuildOptions) error
 	BuildDindImageFn        func(string, sidecars.BuildOptions) error
 	BuildAquaImageFn        func(sidecars.BuildOptions) error
@@ -100,13 +99,6 @@ func (f *Fake) BuildTool(t tools.Tool, image string, opts toolimage.BuildOptions
 	return f.BuildToolFn(t, image, opts)
 }
 
-func (f *Fake) RestampImage(image string, info docker.ImageInfo) error {
-	if f.RestampImageFn == nil {
-		return nil
-	}
-	return f.RestampImageFn(image, info)
-}
-
 func (f *Fake) PullBase(image, base string) (bool, error) {
 	if f.PullBaseFn == nil {
 		return false, nil
@@ -156,6 +148,15 @@ func (f *Fake) InspectImage(name string) (*docker.ImageInfo, error) {
 		return nil, nil
 	}
 	return f.InspectImageFn(name)
+}
+
+// ImageID returns the ID InspectImage reports.
+func (f *Fake) ImageID(image string) (id string, found bool, err error) {
+	info, err := f.InspectImage(image)
+	if err != nil || info == nil {
+		return "", false, err
+	}
+	return info.ID, true, nil
 }
 
 func (f *Fake) ListAllImages(filters ...docker.ImageFilter) ([]*docker.ImageInfo, error) {

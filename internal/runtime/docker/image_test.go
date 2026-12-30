@@ -122,6 +122,47 @@ func TestInspectImage(t *testing.T) {
 
 }
 
+func TestClient_ImageID(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		output    string
+		err       error
+		wantID    string
+		wantFound bool
+		wantErr   bool
+	}{
+		{
+			name:      "returns the short ID",
+			output:    fullImageJSON,
+			wantID:    "a1b2c3d4e5f6",
+			wantFound: true,
+		},
+		{
+			name: "a missing image is not found",
+			err:  errors.New("Error: No such object: agentic-claude"),
+		},
+		{
+			name:    "returns an inspect error",
+			err:     errors.New("daemon down"),
+			wantErr: true,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			client := newTestClient()
+			stubDockerRunFixed(t, client, tc.output, tc.err)
+
+			// Act
+			id, found, err := client.ImageID("agentic-claude")
+
+			// Assert
+			assert.Equal(t, tc.wantErr, err != nil)
+			assert.Equal(t, tc.wantID, id)
+			assert.Equal(t, tc.wantFound, found)
+		})
+	}
+}
+
 func TestSaveImage(t *testing.T) {
 	client := newTestClient()
 

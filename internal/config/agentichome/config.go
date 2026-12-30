@@ -35,6 +35,8 @@ type Config struct {
 	AptRefreshDays   int                     `json:"apt_refresh_days,omitempty"`
 	AllowedTools     agenticrc.ToolList      `json:"allowed_tools,omitempty"`
 	Marketplaces     []agenticrc.Marketplace `json:"marketplaces,omitempty"`
+	// PreloadMicrosandbox copies built images into msb, so the first VM start is fast
+	PreloadMicrosandbox bool `json:"preload_microsandbox,omitempty"`
 }
 
 // LoadConfig reads $AGENTIC_HOME/agentic.json, returning an empty Config if the file does not exist.

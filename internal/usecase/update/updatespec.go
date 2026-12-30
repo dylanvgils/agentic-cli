@@ -27,11 +27,12 @@ const autoPullInterval = 24 * time.Hour
 
 // Service resolves and rebuilds tool images for `agentic update`.
 type Service struct {
-	docker   Docker
-	upstream Upstream
-	tools    *tools.Registry
-	layers   *layers.Set
-	home     string // agentic data dir, for the custom installs store
+	docker    Docker
+	upstream  Upstream
+	preloader Preloader
+	tools     *tools.Registry
+	layers    *layers.Set
+	home      string // agentic data dir, for the custom installs store
 }
 
 // Target is one tool image to rebuild, with its resolved build options.
@@ -72,13 +73,16 @@ type Request struct {
 }
 
 // New returns a Service updating registry's tools, keeping custom installs under home.
-func New(d Docker, u Upstream, registry *tools.Registry, set *layers.Set, home string) *Service {
+func New(
+	d Docker, u Upstream, p Preloader, registry *tools.Registry, set *layers.Set, home string,
+) *Service {
 	return &Service{
-		docker:   d,
-		upstream: u,
-		tools:    registry,
-		layers:   set,
-		home:     home,
+		docker:    d,
+		upstream:  u,
+		preloader: p,
+		tools:     registry,
+		layers:    set,
+		home:      home,
 	}
 }
 
@@ -115,11 +119,12 @@ func (s *Service) DryRun(plan Plan) error {
 	return nil
 }
 
-// Apply rebuilds each target, then prunes; a failed target never stops the others.
+// Apply rebuilds each target, then prunes and preloads; a failed target never stops the others.
 func (s *Service) Apply(plan Plan) error {
 	// Shared, so namespaces reuse layers
 	cacheBust := docker.NewCacheBust()
 
+	var updated []string
 	failures := logging.NewFailures("update", len(plan.Targets))
 	for _, t := range plan.Targets {
 		t.Opts.CacheBust = cacheBust
@@ -129,6 +134,8 @@ func (s *Service) Apply(plan Plan) error {
 			continue
 		}
 
+		updated = append(updated, t.Image)
+
 		if err := agentichome.RecordToolBuilt(s.home, t.Tool.Name, t.Defined); err != nil {
 			logging.Warnf("could not record the build of %s: %v", t.Tool.Name, err)
 		}
@@ -136,6 +143,7 @@ func (s *Service) Apply(plan Plan) error {
 
 	// Best effort: a failed cleanup never fails the update
 	_, _ = s.docker.PruneImages()
+	s.preloader.Preload(updated)
 	return failures.Err()
 }
 
@@ -169,7 +177,7 @@ func (s *Service) resolveTargets(req Request, namespace string, rc *agenticrc.Co
 	return Plan{Targets: []Target{target}}, nil
 }
 
-// apply reports what changed for t's image, then restamps or rebuilds it.
+// apply reports what changed for t's image, then keeps or rebuilds it.
 func (s *Service) apply(t Target) error {
 	logging.Step(t.Image)
 
@@ -256,7 +264,7 @@ func (s *Service) resolveAll(filterTool string, opts toolimage.BuildOptions, pul
 			continue
 		}
 		recovered := recoverOpts(s.home, info, opts)
-		target.Opts = applyPullThrottle(recovered, info, pullExplicit)
+		target.Opts = s.applyPullThrottle(recovered, info, pullExplicit)
 		plan.Targets = append(plan.Targets, target)
 	}
 
@@ -290,7 +298,7 @@ func (s *Service) resolveTool(
 	if info != nil {
 		opts = recoverOpts(s.home, info, opts)
 	}
-	target.Opts = applyPullThrottle(opts, info, pullExplicit)
+	target.Opts = s.applyPullThrottle(opts, info, pullExplicit)
 	return target, nil
 }
 
@@ -307,11 +315,11 @@ func (s *Service) target(name, image string, info *docker.ImageInfo, rc *agentic
 	return target, err
 }
 
-// rebuild restamps t's unchanged image, or rebuilds it as info records.
+// rebuild keeps t's unchanged image, or rebuilds it as info records.
 func (s *Service) rebuild(t Target, info *docker.ImageInfo, unchanged bool) error {
 	if unchanged && !t.Opts.NoCache {
-		restamped, err := s.restampCurrent(t, info)
-		if err != nil || restamped {
+		current, err := s.baseCurrent(t, info)
+		if err != nil || current {
 			return err
 		}
 	}
@@ -339,31 +347,61 @@ func (s *Service) rebuild(t Target, info *docker.ImageInfo, unchanged bool) erro
 	return nil
 }
 
-// restampCurrent restamps t's image; false when a due pull finds a new base image.
-func (s *Service) restampCurrent(t Target, info *docker.ImageInfo) (bool, error) {
-	stamped := *info
-
-	if t.Opts.Pull {
-		base := buildsteps.DebianImageFor(t.Opts.Registry, t.Opts.Versions[layers.BaseName])
-
-		current, err := s.docker.PullBase(t.Image, base)
-		if err != nil {
-			return false, err
-		}
-
-		if !current {
-			logging.Detailf("base image: new %s", base)
-			return false, nil
-		}
-
-		stamped.Pulled = docker.NewPulled()
+// baseCurrent reports whether t's image is on the current base; without a due pull it is.
+func (s *Service) baseCurrent(t Target, info *docker.ImageInfo) (bool, error) {
+	if !t.Opts.Pull {
+		return true, nil
 	}
 
-	if err := s.docker.RestampImage(t.Image, stamped); err != nil {
+	base := buildsteps.DebianImageFor(t.Opts.Registry, t.Opts.Versions[layers.BaseName])
+	current, err := s.docker.PullBase(t.Image, base)
+	if err != nil {
 		return false, err
 	}
 
+	if !current {
+		logging.Detailf("base image: new %s", base)
+		return false, nil
+	}
+
+	if err := s.recordBaseCheck(t.Image, info.FullID); err != nil {
+		logging.Warnf("could not record the base image check of %s: %v", t.Image, err)
+	}
 	return true, nil
+}
+
+// recordBaseCheck records image's build imageID as checked now.
+func (s *Service) recordBaseCheck(image, imageID string) error {
+	state, err := agentichome.LoadState(s.home)
+	if err != nil {
+		return err
+	}
+	return state.MarkBaseChecked(image, imageID, time.Now(), s.home)
+}
+
+// applyPullThrottle drops an automatic pull within autoPullInterval of the last pull or base check.
+func (s *Service) applyPullThrottle(
+	opts toolimage.BuildOptions, info *docker.ImageInfo, pullExplicit bool,
+) toolimage.BuildOptions {
+	if pullExplicit || info == nil {
+		return opts
+	}
+
+	throttled := opts
+	if docker.IsFresh(info.Pulled, autoPullInterval) || s.baseCheckedRecently(info) {
+		throttled.Pull = false
+	}
+	return throttled
+}
+
+// baseCheckedRecently reports a base check of info within autoPullInterval; unreadable state counts as none.
+func (s *Service) baseCheckedRecently(info *docker.ImageInfo) bool {
+	state, err := agentichome.LoadState(s.home)
+	if err != nil {
+		return false
+	}
+	checked := state.BaseCheckedAt(info.Image, info.FullID)
+	return time.Since(checked) < autoPullInterval
 }
 
 // recoverRebuildOpts fills opts from info, and verifies apt only for packages new to it.
@@ -392,19 +430,6 @@ func rebuildCacheBust(opts toolimage.BuildOptions, info *docker.ImageInfo, sameI
 	}
 
 	return opts.CacheBust
-}
-
-// applyPullThrottle leaves opts.Pull untouched if --pull was explicit or there's no image to check; otherwise it disables auto-pull if agentic.pulled shows a pull within autoPullInterval.
-func applyPullThrottle(opts toolimage.BuildOptions, info *docker.ImageInfo, pullExplicit bool) toolimage.BuildOptions {
-	if pullExplicit || info == nil {
-		return opts
-	}
-
-	if docker.IsFresh(info.Pulled, autoPullInterval) {
-		opts.Pull = false
-	}
-
-	return opts
 }
 
 // recoverOpts fills opts from what info was built with; opts.CustomInstalls (the project config's) is only a fallback, see recoverCustomInstalls.

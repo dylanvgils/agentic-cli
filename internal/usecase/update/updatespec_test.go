@@ -338,7 +338,7 @@ func Test_resolveAll(t *testing.T) {
 				{Image: "agentic-claude", Namespace: "agentic", Tool: "claude"},
 			}, nil
 		}}
-		svc := New(d, &fakeUpstream{}, builtinRegistry(), layers.Builtin(), home)
+		svc := New(d, &fakeUpstream{}, &fakePreloader{}, builtinRegistry(), layers.Builtin(), home)
 
 		// Act
 		var plan Plan
@@ -368,7 +368,7 @@ func Test_resolveAll(t *testing.T) {
 			}, nil
 		}}
 		logs := iostreamstest.StubErr(t)
-		svc := New(d, &fakeUpstream{}, builtinRegistry(), layers.Builtin(), home)
+		svc := New(d, &fakeUpstream{}, &fakePreloader{}, builtinRegistry(), layers.Builtin(), home)
 
 		// Act
 		plan, err := svc.resolveAll("", toolimage.BuildOptions{}, true)
@@ -403,7 +403,7 @@ func Test_resolveAll(t *testing.T) {
 		}
 
 		// Act
-		plan, err := New(d, &fakeUpstream{}, builtinRegistry(), layers.Builtin(), home).resolveAll("", opts, true)
+		plan, err := New(d, &fakeUpstream{}, &fakePreloader{}, builtinRegistry(), layers.Builtin(), home).resolveAll("", opts, true)
 
 		// Assert - the cwd config's golangci-lint isn't added to either image
 		require.NoError(t, err)
@@ -443,7 +443,9 @@ func TestService_Apply(t *testing.T) {
 
 		// Act
 		var err error
-		iostreamstest.CaptureErr(t, func() { err = New(d, &fakeUpstream{}, builtinRegistry(), layers.Builtin(), home).Apply(plan) })
+		iostreamstest.CaptureErr(t, func() {
+			err = New(d, &fakeUpstream{}, &fakePreloader{}, builtinRegistry(), layers.Builtin(), home).Apply(plan)
+		})
 
 		// Assert - one value lets Docker reuse the tool stage for the second namespace
 		require.NoError(t, err)
@@ -462,7 +464,7 @@ func TestService_Apply(t *testing.T) {
 		home := t.TempDir()
 		defined := projectTool()
 		toolPlan := Plan{Targets: []Target{{Tool: tools.FromConfig(defined), Image: "agentic-testtool", Defined: &defined}}}
-		svc := New(&dockertest.Fake{}, &fakeUpstream{}, builtinRegistry(), layers.Builtin(), home)
+		svc := New(&dockertest.Fake{}, &fakeUpstream{}, &fakePreloader{}, builtinRegistry(), layers.Builtin(), home)
 
 		// Act
 		var err error
@@ -497,7 +499,8 @@ func TestService_Apply(t *testing.T) {
 			{Tool: claudeTool(), Image: "agentic-claude"},
 			{Tool: tools.Tool{Name: "copilot"}, Image: "agentic-copilot"},
 		}}
-		svc := New(d, &fakeUpstream{}, builtinRegistry(), layers.Builtin(), home)
+		preloader := &fakePreloader{}
+		svc := New(d, &fakeUpstream{}, preloader, builtinRegistry(), layers.Builtin(), home)
 
 		// Act
 		err := svc.Apply(failing)
@@ -506,6 +509,7 @@ func TestService_Apply(t *testing.T) {
 		require.EqualError(t, err, "update failed for agentic-testtool")
 		assert.Contains(t, logs.String(), "warning: agentic-testtool: build failed\n")
 		assert.Equal(t, []string{"agentic-claude", "agentic-copilot"}, built)
+		assert.Equal(t, built, preloader.images)
 		assert.True(t, pruned)
 		state, err := agentichome.LoadState(home)
 		require.NoError(t, err)
@@ -523,7 +527,7 @@ func TestService_Apply(t *testing.T) {
 		d := &dockertest.Fake{}
 		stubBuilds(d, errBuild)
 		lone := Plan{Targets: plan.Targets[:1]}
-		svc := New(d, &fakeUpstream{}, builtinRegistry(), layers.Builtin(), t.TempDir())
+		svc := New(d, &fakeUpstream{}, &fakePreloader{}, builtinRegistry(), layers.Builtin(), t.TempDir())
 
 		// Act
 		err := svc.Apply(lone)
@@ -590,14 +594,14 @@ func Test_Service_apply(t *testing.T) {
 		info          *docker.ImageInfo
 		inspectErr    error
 		upstream      fakeUpstream
-		wantRestamp   bool
+		wantKept      bool
 		wantUpstreams int
 	}{
 		{
-			name:          "up-to-date image is restamped instead of rebuilt",
+			name:          "up-to-date image is kept",
 			info:          built,
 			upstream:      fakeUpstream{latest: "1.0.0"},
-			wantRestamp:   true,
+			wantKept:      true,
 			wantUpstreams: 1,
 		},
 		{
@@ -626,11 +630,7 @@ func Test_Service_apply(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
-			restamped := false
-			d := &dockertest.Fake{
-				InspectImageFn: dockertest.InspectReturns(tc.info, tc.inspectErr),
-				RestampImageFn: func(string, docker.ImageInfo) error { restamped = true; return nil },
-			}
+			d := &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(tc.info, tc.inspectErr)}
 			builds := stubBuilds(d, nil)
 
 			// Act
@@ -641,8 +641,7 @@ func Test_Service_apply(t *testing.T) {
 
 			// Assert
 			require.NoError(t, err)
-			assert.Equal(t, tc.wantRestamp, restamped)
-			assert.Equal(t, !tc.wantRestamp, len(builds.images) == 1)
+			assert.Equal(t, tc.wantKept, len(builds.images) == 0)
 			assert.Equal(t, tc.wantUpstreams, tc.upstream.calls)
 		})
 	}
@@ -815,7 +814,7 @@ func Test_Service_applyRecovered(t *testing.T) {
 		// Act
 		var err error
 		iostreamstest.CaptureErr(t, func() {
-			err = New(d, &fakeUpstream{}, builtinRegistry(), layers.Builtin(), home).applyRecovered("claude", "agentic-claude", project, &agentichometest.Approver{})
+			err = New(d, &fakeUpstream{}, &fakePreloader{}, builtinRegistry(), layers.Builtin(), home).applyRecovered("claude", "agentic-claude", project, &agentichometest.Approver{})
 		})
 
 		// Assert
@@ -886,7 +885,7 @@ func Test_rebuild(t *testing.T) {
 		d := &dockertest.Fake{BuildToolFn: func(tools.Tool, string, toolimage.BuildOptions) error {
 			return agentichome.RemoveCustomInstalls(home, hash)
 		}}
-		svc := New(d, &fakeUpstream{}, builtinRegistry(), layers.Builtin(), home)
+		svc := New(d, &fakeUpstream{}, &fakePreloader{}, builtinRegistry(), layers.Builtin(), home)
 		opts := toolimage.BuildOptions{CustomInstalls: installs}
 
 		// Act
@@ -902,7 +901,7 @@ func Test_rebuild(t *testing.T) {
 		// Arrange
 		home := t.TempDir()
 		installs := []agenticrc.CustomInstall{{Name: "helm", Run: []string{"echo helm"}}}
-		svc := New(&dockertest.Fake{}, &fakeUpstream{}, builtinRegistry(), layers.Builtin(), home)
+		svc := New(&dockertest.Fake{}, &fakeUpstream{}, &fakePreloader{}, builtinRegistry(), layers.Builtin(), home)
 		opts := toolimage.BuildOptions{CustomInstalls: installs}
 
 		// Act
@@ -973,12 +972,11 @@ func Test_rebuild(t *testing.T) {
 		})
 	}
 
-	t.Run("up-to-date image is restamped with its labels instead of rebuilt", func(t *testing.T) {
+	t.Run("unchanged image without a due pull is kept", func(t *testing.T) {
 		// Arrange
-		var restamped *docker.ImageInfo
-		d := &dockertest.Fake{RestampImageFn: func(_ string, info docker.ImageInfo) error { restamped = &info; return nil }}
+		d := &dockertest.Fake{}
 		built := stubBuilds(d, nil)
-		info := &docker.ImageInfo{Version: "1.2.3", Apt: "make,gcc"}
+		info := &docker.ImageInfo{Version: "1.2.3"}
 
 		// Act
 		err := newTestService(t, d, &fakeUpstream{}).rebuild(claudeTarget(toolimage.BuildOptions{}), info, true)
@@ -986,24 +984,74 @@ func Test_rebuild(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		assert.Empty(t, built.images)
-		require.NotNil(t, restamped)
-		assert.Equal(t, *info, *restamped)
 	})
 
-	t.Run("an unchanged image on an old base is rebuilt", func(t *testing.T) {
-		// Arrange
-		iostreamstest.StubErr(t)
-		d := &dockertest.Fake{}
-		built := stubBuilds(d, nil)
-		target := claudeTarget(toolimage.BuildOptions{Pull: true})
+	for _, tc := range []struct {
+		name         string
+		current      bool
+		pullErr      error
+		wantChecked  bool
+		wantRebuilds int
+		wantErr      string
+		wantOut      string
+	}{
+		{
+			name:        "the same base keeps the image and records the check",
+			current:     true,
+			wantChecked: true,
+		},
+		{
+			name:         "a new base rebuilds",
+			wantRebuilds: 1,
+			wantOut:      "   base image: new example.test/debian:12-slim\n",
+		},
+		{
+			name:    "a failed pull is returned",
+			pullErr: errors.New("registry unreachable"),
+			wantErr: "registry unreachable",
+		},
+	} {
+		t.Run("unchanged image with a due pull: "+tc.name, func(t *testing.T) {
+			// Arrange
+			var bases []string
+			d := &dockertest.Fake{
+				PullBaseFn: func(_, base string) (bool, error) {
+					bases = append(bases, base)
+					return tc.current, tc.pullErr
+				},
+			}
+			built := stubBuilds(d, nil)
+			svc := newTestService(t, d, &fakeUpstream{})
+			target := claudeTarget(toolimage.BuildOptions{
+				Pull:     true,
+				Registry: "example.test",
+				Versions: map[string]string{layers.BaseName: "12-slim"},
+			})
+			info := &docker.ImageInfo{
+				FullID:  "sha256:abc123",
+				Version: "1.2.3",
+				Pulled:  "2020-01-01T00:00:00Z",
+			}
 
-		// Act
-		err := newTestService(t, d, &fakeUpstream{}).rebuild(target, &docker.ImageInfo{Version: "1.2.3"}, true)
+			// Act
+			var err error
+			out := iostreamstest.CaptureErr(t, func() { err = svc.rebuild(target, info, true) })
 
-		// Assert
-		require.NoError(t, err)
-		assert.Len(t, built.opts, 1)
-	})
+			// Assert
+			if tc.wantErr != "" {
+				require.EqualError(t, err, tc.wantErr)
+			} else {
+				require.NoError(t, err)
+			}
+			assert.Equal(t, []string{"example.test/debian:12-slim"}, bases)
+			assert.Equal(t, tc.wantOut, out)
+			assert.Len(t, built.opts, tc.wantRebuilds)
+			state, err := agentichome.LoadState(svc.home)
+			require.NoError(t, err)
+			checked := state.BaseCheckedAt("agentic-claude", "sha256:abc123")
+			assert.Equal(t, tc.wantChecked, time.Since(checked) < time.Hour)
+		})
+	}
 
 	t.Run("no-cache rebuilds an unchanged image without checking its base", func(t *testing.T) {
 		// Arrange
@@ -1028,89 +1076,6 @@ func Test_rebuild(t *testing.T) {
 		assert.Len(t, built.opts, 1)
 		assert.False(t, pulled)
 	})
-}
-
-func Test_Service_restampCurrent(t *testing.T) {
-	const oldPull = "2020-01-01T00:00:00Z"
-
-	for _, tc := range []struct {
-		name      string
-		pull      bool
-		current   bool
-		pullErr   error
-		want      bool
-		wantBases []string
-		wantPull  bool
-		wantErr   string
-		wantOut   string
-	}{
-		{
-			name: "keeps the pull time without a due pull",
-			want: true,
-		},
-		{
-			name:      "takes a new pull time on the same base",
-			pull:      true,
-			current:   true,
-			want:      true,
-			wantBases: []string{"example.test/debian:12-slim"},
-			wantPull:  true,
-		},
-		{
-			name:      "leaves an image with a new base",
-			pull:      true,
-			wantBases: []string{"example.test/debian:12-slim"},
-			wantOut:   "   base image: new example.test/debian:12-slim\n",
-		},
-		{
-			name:      "returns a failed pull",
-			pull:      true,
-			pullErr:   errors.New("registry unreachable"),
-			wantBases: []string{"example.test/debian:12-slim"},
-			wantErr:   "registry unreachable",
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			// Arrange
-			var bases []string
-			var stamped docker.ImageInfo
-			d := &dockertest.Fake{
-				PullBaseFn: func(_, base string) (bool, error) {
-					bases = append(bases, base)
-					return tc.current, tc.pullErr
-				},
-				RestampImageFn: func(_ string, info docker.ImageInfo) error {
-					stamped = info
-					return nil
-				},
-			}
-			svc := newTestService(t, d, &fakeUpstream{})
-			target := claudeTarget(toolimage.BuildOptions{
-				Pull:     tc.pull,
-				Registry: "example.test",
-				Versions: map[string]string{layers.BaseName: "12-slim"},
-			})
-
-			// Act
-			var got bool
-			var err error
-			out := iostreamstest.CaptureErr(t, func() {
-				got, err = svc.restampCurrent(target, &docker.ImageInfo{Pulled: oldPull})
-			})
-
-			// Assert
-			if tc.wantErr != "" {
-				require.EqualError(t, err, tc.wantErr)
-			} else {
-				require.NoError(t, err)
-			}
-			assert.Equal(t, tc.want, got)
-			assert.Equal(t, tc.wantBases, bases)
-			assert.Equal(t, tc.wantOut, out)
-			assert.Equal(t, tc.want, stamped.Pulled != "")
-			assert.Equal(t, tc.wantPull, docker.IsFresh(stamped.Pulled, time.Hour))
-		})
-	}
 }
 
 func Test_reportAptRefresh(t *testing.T) {
@@ -1286,24 +1251,70 @@ func Test_recoverCustomInstalls(t *testing.T) {
 	})
 }
 
-func Test_applyPullThrottle(t *testing.T) {
-	fresh := &docker.ImageInfo{Pulled: time.Now().UTC().Format(time.RFC3339)}
-	stale := &docker.ImageInfo{Pulled: time.Now().Add(-25 * time.Hour).UTC().Format(time.RFC3339)}
+func Test_Service_applyPullThrottle(t *testing.T) {
+	recent := time.Now().Add(-time.Hour)
+	old := time.Now().Add(-25 * time.Hour)
+	imagePulled := func(at time.Time) *docker.ImageInfo {
+		return &docker.ImageInfo{
+			Image:  "agentic-claude",
+			FullID: "sha256:abc123",
+			Pulled: at.UTC().Format(time.RFC3339),
+		}
+	}
 
 	for _, tc := range []struct {
-		name     string
-		info     *docker.ImageInfo
-		explicit bool
-		wantPull bool
+		name      string
+		info      *docker.ImageInfo
+		checkedID string
+		checked   time.Time
+		explicit  bool
+		wantPull  bool
 	}{
-		{name: "explicit pull is kept even after a recent pull", info: fresh, explicit: true, wantPull: true},
-		{name: "automatic pull is kept without an image", wantPull: true},
-		{name: "automatic pull is kept after a stale pull", info: stale, wantPull: true},
-		{name: "automatic pull is dropped after a recent pull", info: fresh},
+		{
+			name:      "explicit pull is kept even after a recent pull and check",
+			info:      imagePulled(recent),
+			checkedID: "sha256:abc123",
+			checked:   recent,
+			explicit:  true,
+			wantPull:  true,
+		},
+		{
+			name:     "automatic pull is kept without an image",
+			wantPull: true,
+		},
+		{
+			name:      "automatic pull is kept after an old pull and check",
+			info:      imagePulled(old),
+			checkedID: "sha256:abc123",
+			checked:   old,
+			wantPull:  true,
+		},
+		{
+			name: "automatic pull is dropped after a recent pull",
+			info: imagePulled(recent),
+		},
+		{
+			name:      "automatic pull is dropped after a recent check",
+			info:      imagePulled(old),
+			checkedID: "sha256:abc123",
+			checked:   recent,
+		},
+		{
+			name:      "automatic pull is kept after a check of another build",
+			info:      imagePulled(old),
+			checkedID: "sha256:def456",
+			checked:   recent,
+			wantPull:  true,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			svc := newTestService(t, &dockertest.Fake{}, &fakeUpstream{})
+			state := &agentichome.State{}
+			require.NoError(t, state.MarkBaseChecked("agentic-claude", tc.checkedID, tc.checked, svc.home))
+
 			// Act
-			result := applyPullThrottle(toolimage.BuildOptions{Pull: true}, tc.info, tc.explicit)
+			result := svc.applyPullThrottle(toolimage.BuildOptions{Pull: true}, tc.info, tc.explicit)
 
 			// Assert
 			assert.Equal(t, tc.wantPull, result.Pull)

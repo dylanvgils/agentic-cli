@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
+	"github.com/dylanvgils/agentic-cli/internal/usecase/preload"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/update"
 	"github.com/spf13/cobra"
 )
@@ -64,7 +65,8 @@ func runUpdate(cmd *cobra.Command, args []string) error {
 		All:           all,
 	}
 
-	svc := update.New(dockerClient, upstreamClient, toolRegistry, layerSet, toolHome)
+	preloader := preload.New(dockerClient, msbClient, toolHome)
+	svc := update.New(dockerClient, upstreamClient, preloader, toolRegistry, layerSet, toolHome)
 	baseSet, aptSet := buildFlagsSet(cmd)
 	req := update.Request{
 		Scope:        scope,
