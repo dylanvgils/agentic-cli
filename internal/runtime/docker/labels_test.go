@@ -382,7 +382,7 @@ func TestSameInputs(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
-			info := inputInfo(tool, set, opts)
+			info := withInputs(ImageInfo{}, tool, set, opts)
 			tc.change(&info)
 
 			// Act
@@ -408,7 +408,7 @@ func TestSameInputs_skippingChecksum(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
-			info := inputInfo(tool, set, opts)
+			info := withInputs(ImageInfo{}, tool, set, opts)
 			info.ChecksumSkipped = tc.skipped
 
 			// Act
@@ -434,83 +434,86 @@ func TestAptRefresh(t *testing.T) {
 	assert.True(t, IsFresh(got, week))
 }
 
-func TestImageLabelPairs(t *testing.T) {
-	// Act
-	pairs := imageLabelPairs(ImageInfo{})
-	keys := make([]string, len(pairs))
-	for i, p := range pairs {
-		keys[i] = p.key
-	}
-
-	// Assert - a new LabelXxx constant must be added here to be picked up by
-	// stampLabels; this fails loudly instead of letting it silently drift.
-	assert.ElementsMatch(t, []string{
-		labelNamespace,
-		labelTool,
-		labelToolDefinition,
-		labelToolVersion,
-		labelBase,
-		labelRequestedBases,
-		labelVersionArgs,
-		labelVersionPins,
-		labelApt,
-		labelAqua,
-		labelCustomInstalls,
-		labelCustomInstallsHash,
-		labelBuilt,
-		labelPulled,
-		labelCLIVersion,
-		labelCacheBust,
-		labelAptRefreshed,
-		labelInstallChecksumSkipped,
-	}, keys)
-}
-
 func TestStampLabels(t *testing.T) {
-	// Arrange
 	client := newTestClient()
 	var capturedArgs []string
 	stubDockerRunWithStdin(t, client, func(_ io.Reader, args ...string) (string, error) {
 		capturedArgs = args
 		return "", nil
 	})
-	info := ImageInfo{
-		Namespace:      "agentic",
-		Tool:           "claude",
-		Version:        "1.2.3",
-		Base:           "node@24.0.0",
-		VersionArgs:    "node@24",
-		VersionPins:    "node@24",
-		Apt:            "make,gcc",
-		CustomInstalls: "helm",
-		Built:          "2026-08-21T00:00:00Z",
-		Pulled:         "2026-08-20T00:00:00Z",
-		CLIVersion:     "1.0.0",
+
+	for _, tc := range []struct {
+		name string
+		info ImageInfo
+		want []string
+	}{
+		{
+			name: "stamps every label in order",
+			info: ImageInfo{
+				Namespace:          "agentic",
+				Tool:               "claude",
+				DefinitionHash:     "test-hash",
+				Version:            "1.2.3",
+				Base:               "node@24.0.0",
+				RequestedBases:     "node",
+				VersionArgs:        "node@24",
+				VersionPins:        "node@22",
+				Apt:                "make,gcc",
+				Aqua:               "example/tool@v1.0.0",
+				CustomInstalls:     "helm",
+				CustomInstallsHash: "abc123",
+				Built:              "2026-08-21T00:00:00Z",
+				Pulled:             "2026-08-20T00:00:00Z",
+				CLIVersion:         "1.0.0",
+				CacheBust:          "test-cachebust",
+				AptRefreshed:       "2026-08-19T00:00:00Z",
+				ChecksumSkipped:    "true",
+			},
+			want: []string{
+				"--label=" + labelNamespace + "=agentic",
+				"--label=" + labelTool + "=claude",
+				"--label=" + labelToolDefinition + "=test-hash",
+				"--label=" + labelToolVersion + "=1.2.3",
+				"--label=" + labelBase + "=node@24.0.0",
+				"--label=" + labelRequestedBases + "=node",
+				"--label=" + labelVersionArgs + "=node@24",
+				"--label=" + labelVersionPins + "=node@22",
+				"--label=" + labelApt + "=make,gcc",
+				"--label=" + labelAqua + "=example/tool@v1.0.0",
+				"--label=" + labelCustomInstalls + "=helm",
+				"--label=" + labelCustomInstallsHash + "=abc123",
+				"--label=" + labelBuilt + "=2026-08-21T00:00:00Z",
+				"--label=" + labelPulled + "=2026-08-20T00:00:00Z",
+				"--label=" + labelCLIVersion + "=1.0.0",
+				"--label=" + labelCacheBust + "=test-cachebust",
+				"--label=" + labelAptRefreshed + "=2026-08-19T00:00:00Z",
+				"--label=" + labelInstallChecksumSkipped + "=true",
+			},
+		},
+		{
+			name: "stamps only the requested bases when empty",
+			want: []string{
+				"--label=" + labelRequestedBases + "=",
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			want := []string{
+				"build",
+				"--label=" + sandbox.LabelProject + "=" + sandbox.LabelProjectVal,
+			}
+			want = append(want, tc.want...)
+			want = append(want, "--tag=agentic-claude", "-")
+
+			// Act
+			err := client.stampLabels("agentic-claude", tc.info)
+
+			// Assert
+			require.NoError(t, err)
+			assert.Equal(t, want, capturedArgs)
+		})
 	}
-
-	// Act
-	err := client.stampLabels("agentic-claude", info)
-
-	// Assert - the project label and every non-empty field plus the requested bases, tagged back onto the image without a build context
-	require.NoError(t, err)
-	assert.Equal(t, []string{
-		"build",
-		"--label=" + sandbox.LabelProject + "=" + sandbox.LabelProjectVal,
-		"--label=" + labelNamespace + "=agentic",
-		"--label=" + labelTool + "=claude",
-		"--label=" + labelToolVersion + "=1.2.3",
-		"--label=" + labelBase + "=node@24.0.0",
-		"--label=" + labelRequestedBases + "=",
-		"--label=" + labelVersionArgs + "=node@24",
-		"--label=" + labelVersionPins + "=node@24",
-		"--label=" + labelApt + "=make,gcc",
-		"--label=" + labelCustomInstalls + "=helm",
-		"--label=" + labelBuilt + "=2026-08-21T00:00:00Z",
-		"--label=" + labelPulled + "=2026-08-20T00:00:00Z",
-		"--label=" + labelCLIVersion + "=1.0.0",
-		"--tag=agentic-claude",
-		"-",
-	}, capturedArgs)
 }
 
 func TestStampImageLabels(t *testing.T) {

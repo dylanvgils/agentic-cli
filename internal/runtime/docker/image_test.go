@@ -22,13 +22,20 @@ const fullImageJSON = `{
 		"Labels": {
 			"agentic.tool": "claude",
 			"agentic.namespace": "agentic",
+			"agentic.tool.definition": "test-hash",
 			"agentic.tool.version": "1.2.3",
-			"agentic.base": "node:24",
+			"agentic.base": "node@24.0.0",
 			"agentic.base.requested": "node",
+			"agentic.version-args": "node@24",
+			"agentic.version-pins": "node@22",
+			"agentic.apt": "make,gcc",
+			"agentic.aqua": "example/tool@v1.0.0",
 			"agentic.built": "2026-05-01",
+			"agentic.pulled": "2026-04-30",
 			"agentic.version": "v1.0.0",
 			"agentic.custom-installs": "helm,golangci-lint",
 			"agentic.custom-installs.hash": "abc123",
+			"agentic.cachebust": "test-cachebust",
 			"agentic.proxy-trust": "true",
 			"agentic.apt.refreshed": "2026-08-21T00:00:00Z",
 			"agentic.install-checksum-skipped": "true",
@@ -62,28 +69,61 @@ func TestInspectImage(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		require.NotNil(t, info)
 		assert.Contains(t, inspectArgs, "agentic-claude")
 		assert.Contains(t, lsArgs, "--filter=reference=agentic-claude")
-		assert.Equal(t, "agentic-claude", info.Image)
-		assert.Equal(t, "agentic", info.Namespace)
-		assert.Equal(t, "claude", info.Tool)
-		assert.Equal(t, "a1b2c3d4e5f6", info.ID)
-		assert.Equal(t, "sha256:a1b2c3d4e5f6abcdef012345678901234567890", info.FullID)
-		assert.Equal(t, "claude", info.User)
-		assert.Equal(t, "/home/claude", info.ContainerHome)
-		assert.Equal(t, "1.2.3", info.Version)
-		assert.Equal(t, "node:24", info.Base)
-		assert.Equal(t, "node", info.RequestedBases)
-		assert.Equal(t, "2026-05-01", info.Built)
-		assert.Equal(t, "v1.0.0", info.CLIVersion)
-		assert.Equal(t, "1.23GB", info.Size)
-		assert.Equal(t, "helm,golangci-lint", info.CustomInstalls)
-		assert.Equal(t, "abc123", info.CustomInstallsHash)
-		assert.True(t, info.ProxyTrust)
-		assert.Equal(t, "sha256:0f0f0f0f0f0f", info.DockerdParent)
-		assert.Equal(t, "2026-08-21T00:00:00Z", info.AptRefreshed)
-		assert.Equal(t, "true", info.ChecksumSkipped)
+		assert.Equal(t, &ImageInfo{
+			Image:              "agentic-claude",
+			Namespace:          "agentic",
+			Tool:               "claude",
+			DefinitionHash:     "test-hash",
+			ID:                 "a1b2c3d4e5f6",
+			FullID:             "sha256:a1b2c3d4e5f6abcdef012345678901234567890",
+			User:               "claude",
+			ContainerHome:      "/home/claude",
+			Version:            "1.2.3",
+			Base:               "node@24.0.0",
+			RequestedBases:     "node",
+			VersionArgs:        "node@24",
+			VersionPins:        "node@22",
+			Apt:                "make,gcc",
+			Aqua:               "example/tool@v1.0.0",
+			CustomInstalls:     "helm,golangci-lint",
+			CustomInstallsHash: "abc123",
+			Built:              "2026-05-01",
+			Pulled:             "2026-04-30",
+			CLIVersion:         "v1.0.0",
+			CacheBust:          "test-cachebust",
+			AptRefreshed:       "2026-08-21T00:00:00Z",
+			ChecksumSkipped:    "true",
+			ProxyTrust:         true,
+			DockerdParent:      "sha256:0f0f0f0f0f0f",
+			Size:               "1.23GB",
+		}, info)
+	})
+
+	t.Run("falls back to the image name and its bases without those labels", func(t *testing.T) {
+		// Arrange
+		stubDockerRun(t, client, func(args ...string) (string, error) {
+			if args[0] == "inspect" {
+				return `{"Config": {"Labels": {"agentic.base": "node@24.0.0"}}}`, nil
+			}
+			return "1.23GB", nil
+		})
+
+		// Act
+		info, err := client.InspectImage("agentic-claude")
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, &ImageInfo{
+			Image:          "agentic-claude",
+			Namespace:      "agentic",
+			Tool:           "claude",
+			ContainerHome:  "/root",
+			Base:           "node@24.0.0",
+			RequestedBases: "node",
+			Size:           "1.23GB",
+		}, info)
 	})
 
 	t.Run("missing image returns nil", func(t *testing.T) {
