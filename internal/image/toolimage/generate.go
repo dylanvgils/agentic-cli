@@ -23,7 +23,7 @@ type BuildOptions struct {
 	CacheTo             []string                  // external build cache destinations, passed to docker build --cache-to
 	CacheBust           string                    // CACHEBUST build arg; a new value reinstalls the tool
 	AptRefresh          string                    // APT_REFRESH build arg; a new value reinstalls the apt packages
-	Pulled              string                    // when the image's base was last pulled, kept by a build that doesn't pull
+	Pulled              string                    // last base image pull, kept by a build that doesn't pull
 	Versions            map[string]string         // layer name to version override, e.g. {"node": "22", "java": "21"}
 	AptPackages         []string                  // additional apt packages to install in the base stage
 	AptExact            bool                      // true when set via --apt-exact: AptPackages is authoritative even if empty, skips rc.Build.AptPackages and per-image label recovery

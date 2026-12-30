@@ -329,7 +329,8 @@ func TestBuildImage(t *testing.T) {
 				assert.False(t, hasArgWithPrefix(args, absent), "unexpected %s arg", absent)
 			}
 			wantPulled := tc.opts.Pull || tc.opts.NoCache || tc.opts.Pulled != ""
-			assert.Equal(t, wantPulled, hasArgWithPrefix(args, "--label="+labelPulled+"="), "pulled label only when pulled")
+			hasPulled := hasArgWithPrefix(args, "--label="+labelPulled+"=")
+			assert.Equal(t, wantPulled, hasPulled, "pulled label only when pulled")
 		})
 	}
 }

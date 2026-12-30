@@ -7,7 +7,7 @@ agentic build claude                  # one tool
 agentic build --all                   # all tools
 agentic build claude --base node,java # add Node.js and Java
 agentic build claude --no-cache       # fully fresh build
-agentic build claude --pull           # refresh base images, keep the rest of the cache
+agentic build claude --pull           # fail if the base image can't be refreshed
 agentic inspect claude                # layers, packages, versions, build time
 ```
 

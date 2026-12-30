@@ -107,7 +107,7 @@ func NewCacheBust() string {
 	return time.Now().UTC().Format(time.RFC3339Nano)
 }
 
-// AptRefresh returns the start of the current interval, so all images share their apt packages.
+// AptRefresh returns the start of the current interval, the same for all images.
 func AptRefresh(interval time.Duration) string {
 	start := time.Now().UTC().Truncate(interval)
 	return formatLabelTime(start)

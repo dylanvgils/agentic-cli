@@ -121,18 +121,22 @@ func (s *Service) Apply(plan Plan) error {
 	if err != nil {
 		return err
 	}
+
 	aptRefresh := docker.AptRefresh(cfg.AptRefresh())
 
 	// Shared, so namespaces reuse layers
 	cacheBust := docker.NewCacheBust()
+
 	failures := logging.NewFailures("update", len(plan.Targets))
 	for _, t := range plan.Targets {
 		t.Opts.CacheBust = cacheBust
 		t.Opts.AptRefresh = aptRefresh
+
 		if err := s.apply(t); err != nil {
 			failures.Fail(t.Image, err)
 			continue
 		}
+
 		if err := agentichome.RecordToolBuilt(s.home, t.Tool.Name, t.Defined); err != nil {
 			logging.Warnf("could not record the build of %s: %v", t.Tool.Name, err)
 		}
@@ -363,8 +367,7 @@ func (s *Service) restampCurrent(t Target, info *docker.ImageInfo) (bool, error)
 	return true, nil
 }
 
-// recoverRebuildOpts fills opts with info's base, apt packages and pull time.
-// It verifies apt only when the user's packages add to the recovered ones.
+// recoverRebuildOpts fills opts from info, and verifies apt only for packages new to it.
 func recoverRebuildOpts(info *docker.ImageInfo, opts toolimage.BuildOptions) toolimage.BuildOptions {
 	userPkgs := opts.AptPackages
 	opts.BaseOverride = docker.RecoveredBaseOverride(info, opts)
@@ -375,10 +378,11 @@ func recoverRebuildOpts(info *docker.ImageInfo, opts toolimage.BuildOptions) too
 	if recoveredPkgs != nil {
 		opts.VerifyApt = len(userPkgs) > 0 && hasNewAptPackages(userPkgs, recoveredPkgs)
 	}
+
 	return opts
 }
 
-// rebuildCacheBust returns info's cache bust for the same install, else opts' or a new one.
+// rebuildCacheBust returns info's cache bust if sameInstall, else opts' or a new one.
 func rebuildCacheBust(opts toolimage.BuildOptions, info *docker.ImageInfo, sameInstall bool) string {
 	if sameInstall && !opts.NoCache {
 		return info.CacheBust

@@ -47,7 +47,7 @@ func LoadConfig(toolHome string) (*Config, error) {
 	return &cfg, nil
 }
 
-// CreateConfig creates a missing agentic.json without settings; a read-only toolHome stays as is.
+// CreateConfig creates a missing agentic.json without settings, unless toolHome is read-only.
 func CreateConfig(toolHome string) error {
 	path := ConfigFile(toolHome)
 
