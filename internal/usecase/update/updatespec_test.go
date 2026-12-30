@@ -541,20 +541,11 @@ func Test_Service_apply(t *testing.T) {
 		CLIVersion:   buildinfo.Version,
 		AptRefreshed: docker.NewAptRefresh(),
 	}
-	oldApt := *built
-	oldApt.AptRefreshed = "2020-01-01T00:00:00Z"
 	staleLayers := &docker.ImageInfo{
 		Version:      "1.0.0",
 		VersionArgs:  layers.BaseName + "@0-old",
 		CLIVersion:   buildinfo.Version,
 		AptRefreshed: docker.NewAptRefresh(),
-	}
-	otherDefinition := &docker.ImageInfo{
-		Version:        "1.0.0",
-		VersionArgs:    currentVersions,
-		CLIVersion:     buildinfo.Version,
-		AptRefreshed:   docker.NewAptRefresh(),
-		DefinitionHash: "test-hash",
 	}
 
 	for _, tc := range []struct {
@@ -608,19 +599,7 @@ func Test_Service_apply(t *testing.T) {
 			wantUpstreams: 1,
 		},
 		{
-			name:          "up-to-date image with old apt packages rebuilds",
-			info:          &oldApt,
-			upstream:      fakeUpstream{latest: "1.0.0"},
-			wantUpstreams: 1,
-		},
-		{
-			name:          "up-to-date image with another definition rebuilds",
-			info:          otherDefinition,
-			upstream:      fakeUpstream{latest: "1.0.0"},
-			wantUpstreams: 1,
-		},
-		{
-			name:          "up-to-date tool with other layer versions rebuilds",
+			name:          "up-to-date tool with other inputs rebuilds",
 			info:          staleLayers,
 			upstream:      fakeUpstream{latest: "1.0.0"},
 			wantUpstreams: 1,
@@ -689,7 +668,6 @@ func Test_Service_apply(t *testing.T) {
 			info := *built
 			info.CLIVersion = tc.cli
 			info.CacheBust = "recorded"
-			info.Pulled = "2026-08-21T07:18:37Z"
 			d := &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(&info, nil)}
 			builds := stubBuilds(d, nil)
 			target := claudeTarget(toolimage.BuildOptions{
@@ -708,7 +686,6 @@ func Test_Service_apply(t *testing.T) {
 			require.Len(t, builds.opts, 1)
 			assert.Equal(t, tc.apt, builds.opts[0].AptPackages)
 			assert.Equal(t, tc.wantBust, builds.opts[0].CacheBust)
-			assert.Equal(t, info.Pulled, builds.opts[0].Pulled)
 		})
 	}
 
@@ -986,7 +963,7 @@ func Test_rebuild(t *testing.T) {
 		assert.Equal(t, installs, stored)
 	})
 
-	t.Run("recovers base and apt packages from the labels", func(t *testing.T) {
+	t.Run("recovers base, apt packages and pull time from the labels", func(t *testing.T) {
 		// Arrange
 		d := &dockertest.Fake{}
 		built := stubBuilds(d, nil)
@@ -994,6 +971,7 @@ func Test_rebuild(t *testing.T) {
 			Base:           "node@24.0.0,java@21.0.1",
 			RequestedBases: "java",
 			Apt:            "make",
+			Pulled:         "2026-08-21T07:18:37Z",
 		}
 
 		// Act
@@ -1004,6 +982,7 @@ func Test_rebuild(t *testing.T) {
 		require.Len(t, built.opts, 1)
 		assert.Equal(t, []string{"java"}, built.opts[0].BaseOverride)
 		assert.Equal(t, []string{"make"}, built.opts[0].AptPackages)
+		assert.Equal(t, info.Pulled, built.opts[0].Pulled)
 	})
 
 	for _, tc := range []struct {
@@ -1059,76 +1038,20 @@ func Test_rebuild(t *testing.T) {
 		assert.Equal(t, *info, *restamped)
 	})
 
-	for _, tc := range []struct {
-		name         string
-		current      bool
-		pullErr      error
-		wantRestamp  bool
-		wantRebuilds int
-		wantErr      string
-		wantOut      string
-	}{
-		{
-			name:        "the same base restamps with a new pull time",
-			current:     true,
-			wantRestamp: true,
-		},
-		{
-			name:         "a new base rebuilds",
-			wantRebuilds: 1,
-			wantOut:      "   base image: new example.test/debian:12-slim\n",
-		},
-		{
-			name:    "a failed pull is returned",
-			pullErr: errors.New("registry unreachable"),
-			wantErr: "registry unreachable",
-		},
-	} {
-		t.Run("unchanged image with a due pull: "+tc.name, func(t *testing.T) {
-			// Arrange
-			var bases []string
-			var restamped []docker.ImageInfo
-			d := &dockertest.Fake{
-				PullBaseFn: func(_, base string) (bool, error) {
-					bases = append(bases, base)
-					return tc.current, tc.pullErr
-				},
-				RestampImageFn: func(_ string, info docker.ImageInfo) error {
-					restamped = append(restamped, info)
-					return nil
-				},
-			}
-			built := stubBuilds(d, nil)
-			svc := newTestService(t, d, &fakeUpstream{})
-			target := claudeTarget(toolimage.BuildOptions{
-				Pull:     true,
-				Registry: "example.test",
-				Versions: map[string]string{layers.BaseName: "12-slim"},
-			})
-			info := &docker.ImageInfo{
-				Version: "1.2.3",
-				Pulled:  "2020-01-01T00:00:00Z",
-			}
+	t.Run("an unchanged image on an old base is rebuilt", func(t *testing.T) {
+		// Arrange
+		iostreamstest.StubErr(t)
+		d := &dockertest.Fake{}
+		built := stubBuilds(d, nil)
+		target := claudeTarget(toolimage.BuildOptions{Pull: true})
 
-			// Act
-			var err error
-			out := iostreamstest.CaptureErr(t, func() { err = svc.rebuild(target, info, true) })
+		// Act
+		err := newTestService(t, d, &fakeUpstream{}).rebuild(target, &docker.ImageInfo{Version: "1.2.3"}, true)
 
-			// Assert
-			if tc.wantErr != "" {
-				require.EqualError(t, err, tc.wantErr)
-			} else {
-				require.NoError(t, err)
-			}
-			assert.Equal(t, []string{"example.test/debian:12-slim"}, bases)
-			assert.Equal(t, tc.wantOut, out)
-			assert.Len(t, built.opts, tc.wantRebuilds)
-			assert.Equal(t, tc.wantRestamp, len(restamped) == 1)
-			if tc.wantRestamp {
-				assert.True(t, docker.IsFresh(restamped[0].Pulled, time.Hour))
-			}
-		})
-	}
+		// Assert
+		require.NoError(t, err)
+		assert.Len(t, built.opts, 1)
+	})
 
 	t.Run("no-cache rebuilds an unchanged image without checking its base", func(t *testing.T) {
 		// Arrange
@@ -1153,6 +1076,116 @@ func Test_rebuild(t *testing.T) {
 		assert.Len(t, built.opts, 1)
 		assert.False(t, pulled)
 	})
+}
+
+func Test_Service_restampCurrent(t *testing.T) {
+	const oldPull = "2020-01-01T00:00:00Z"
+
+	for _, tc := range []struct {
+		name      string
+		pull      bool
+		current   bool
+		pullErr   error
+		want      bool
+		wantBases []string
+		wantPull  bool
+		wantErr   string
+		wantOut   string
+	}{
+		{
+			name: "keeps the pull time without a due pull",
+			want: true,
+		},
+		{
+			name:      "takes a new pull time on the same base",
+			pull:      true,
+			current:   true,
+			want:      true,
+			wantBases: []string{"example.test/debian:12-slim"},
+			wantPull:  true,
+		},
+		{
+			name:      "leaves an image with a new base",
+			pull:      true,
+			wantBases: []string{"example.test/debian:12-slim"},
+			wantOut:   "   base image: new example.test/debian:12-slim\n",
+		},
+		{
+			name:      "returns a failed pull",
+			pull:      true,
+			pullErr:   errors.New("registry unreachable"),
+			wantBases: []string{"example.test/debian:12-slim"},
+			wantErr:   "registry unreachable",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			var bases []string
+			var stamped docker.ImageInfo
+			d := &dockertest.Fake{
+				PullBaseFn: func(_, base string) (bool, error) {
+					bases = append(bases, base)
+					return tc.current, tc.pullErr
+				},
+				RestampImageFn: func(_ string, info docker.ImageInfo) error {
+					stamped = info
+					return nil
+				},
+			}
+			svc := newTestService(t, d, &fakeUpstream{})
+			target := claudeTarget(toolimage.BuildOptions{
+				Pull:     tc.pull,
+				Registry: "example.test",
+				Versions: map[string]string{layers.BaseName: "12-slim"},
+			})
+
+			// Act
+			var got bool
+			var err error
+			out := iostreamstest.CaptureErr(t, func() {
+				got, err = svc.restampCurrent(target, &docker.ImageInfo{Pulled: oldPull})
+			})
+
+			// Assert
+			if tc.wantErr != "" {
+				require.EqualError(t, err, tc.wantErr)
+			} else {
+				require.NoError(t, err)
+			}
+			assert.Equal(t, tc.want, got)
+			assert.Equal(t, tc.wantBases, bases)
+			assert.Equal(t, tc.wantOut, out)
+			assert.Equal(t, tc.want, stamped.Pulled != "")
+			assert.Equal(t, tc.wantPull, docker.IsFresh(stamped.Pulled, time.Hour))
+		})
+	}
+}
+
+func Test_reportAptRefresh(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		info *docker.ImageInfo
+		want string
+	}{
+		{name: "nothing for an unbuilt image"},
+		{
+			name: "nothing when the day stays",
+			info: &docker.ImageInfo{AptRefreshed: "2026-08-21T00:00:00Z"},
+		},
+		{
+			name: "a refresh when the day changes",
+			info: &docker.ImageInfo{AptRefreshed: "2026-08-01T00:00:00Z"},
+			want: "   apt packages: refresh\n",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			out := iostreamstest.CaptureErr(t, func() { reportAptRefresh(tc.info, "2026-08-21T00:00:00Z") })
+
+			// Assert
+			assert.Equal(t, tc.want, out)
+		})
+	}
 }
 
 func Test_rebuildCacheBust(t *testing.T) {

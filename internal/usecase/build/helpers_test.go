@@ -1,6 +1,8 @@
 package build
 
 import (
+	"time"
+
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
@@ -52,4 +54,9 @@ func projectTool(name string) agenticrc.Tool {
 			VersionCommand: name + " --version",
 		},
 	}
+}
+
+// yesterday returns an apt refresh day that is a day old.
+func yesterday() string {
+	return time.Now().Add(-24 * time.Hour).UTC().Format(time.RFC3339)
 }

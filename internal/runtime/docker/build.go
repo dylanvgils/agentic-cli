@@ -19,21 +19,37 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
-// BuildTool generates a multi-stage Dockerfile for t, builds it, and stamps labels with the detected tool version.
+// BuildTool builds t's image and stamps its labels.
 func (c *Client) BuildTool(t tools.Tool, image string, opts toolimage.BuildOptions) error {
+	if err := c.prepareToolBuild(opts); err != nil {
+		return err
+	}
+
+	if err := c.buildToolImage(t, image, opts); err != nil {
+		return err
+	}
+
+	return c.stampImageLabels(image, t, opts)
+}
+
+// prepareToolBuild checks the apt packages and pulls the base image, if opts ask for it.
+func (c *Client) prepareToolBuild(opts toolimage.BuildOptions) error {
 	if opts.VerifyApt {
 		if err := c.verifyAptPackages(opts); err != nil {
 			return err
 		}
 	}
 
-	if opts.Pull || opts.NoCache {
-		base := buildsteps.DebianImageFor(opts.Registry, opts.Versions[layers.BaseName])
-		if err := c.pullImage(base); err != nil {
-			return err
-		}
+	if !opts.Pull && !opts.NoCache {
+		return nil
 	}
 
+	base := buildsteps.DebianImageFor(opts.Registry, opts.Versions[layers.BaseName])
+	return c.pullImage(base)
+}
+
+// buildToolImage generates t's Dockerfile and builds image from it.
+func (c *Client) buildToolImage(t tools.Tool, image string, opts toolimage.BuildOptions) error {
 	toolOpts := opts.ForTool(t, c.layers)
 	content, err := toolimage.GenerateDockerfile(t, c.layers, toolOpts)
 	if err != nil {
@@ -44,7 +60,7 @@ func (c *Client) BuildTool(t tools.Tool, image string, opts toolimage.BuildOptio
 		return fmt.Errorf("tool image: %w", err)
 	}
 
-	return c.stampImageLabels(image, t, opts)
+	return nil
 }
 
 // BuildProxyImage generates the egress proxy Dockerfile and builds it: a released version

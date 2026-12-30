@@ -68,6 +68,20 @@ func TestClient_BuildTool_labelError(t *testing.T) {
 	require.EqualError(t, err, "label agentic-testtool: disk full")
 }
 
+func TestClient_BuildTool_prepareError(t *testing.T) {
+	// Arrange
+	client := newTestClient()
+	built := stubRunInteractive(t, client)
+	stubDockerRunFixed(t, client, "", errors.New("unreachable"))
+
+	// Act
+	err := client.BuildTool(tools.Tool{Name: "testtool"}, "agentic-testtool", toolimage.BuildOptions{Pull: true})
+
+	// Assert
+	require.Error(t, err)
+	assert.Empty(t, built(), "nothing is built")
+}
+
 func TestClient_BuildTool(t *testing.T) {
 	// Arrange
 	client := newTestClient()
@@ -95,14 +109,14 @@ func TestClient_BuildTool(t *testing.T) {
 	assert.Contains(t, stampArgs, "--label=agentic.base.requested=java")
 }
 
-func TestClient_BuildTool_pullsBase(t *testing.T) {
+func Test_Client_prepareToolBuild(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		opts toolimage.BuildOptions
 		want []string
 	}{
 		{
-			name: "a build that pulls also updates the local base image",
+			name: "pulls the base image with pull",
 			opts: toolimage.BuildOptions{
 				Pull:     true,
 				Registry: "example.test",
@@ -111,29 +125,27 @@ func TestClient_BuildTool_pullsBase(t *testing.T) {
 			want: []string{"example.test/debian:12-slim"},
 		},
 		{
-			name: "so does a build without cache",
+			name: "pulls the base image with no-cache",
 			opts: toolimage.BuildOptions{NoCache: true},
 			want: []string{"debian:" + versions.Defaults().Debian},
 		},
 		{
-			name: "any other build leaves it",
+			name: "leaves the local base image otherwise",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			client := newTestClient()
-			stubRunInteractive(t, client)
-			stubDockerRunWithStdinCapture(t, client, nil)
 			var pulled []string
 			stubDockerRun(t, client, func(args ...string) (string, error) {
 				if args[0] == "pull" {
 					pulled = append(pulled, args[len(args)-1])
 				}
-				return "1.0.0", nil
+				return "", nil
 			})
 
 			// Act
-			err := client.BuildTool(tools.Tool{Name: "testtool"}, "agentic-testtool", tc.opts)
+			err := client.prepareToolBuild(tc.opts)
 
 			// Assert
 			require.NoError(t, err)
@@ -141,7 +153,24 @@ func TestClient_BuildTool_pullsBase(t *testing.T) {
 		})
 	}
 
-	t.Run("a failed pull stops the build", func(t *testing.T) {
+	t.Run("checks the apt packages", func(t *testing.T) {
+		// Arrange
+		client := newTestClient()
+		stubRunInteractive(t, client)
+		stubDockerRunFixed(t, client, "badpkg", nil)
+		opts := toolimage.BuildOptions{
+			VerifyApt:   true,
+			AptPackages: []string{"badpkg"},
+		}
+
+		// Act
+		err := client.prepareToolBuild(opts)
+
+		// Assert
+		assert.EqualError(t, err, "apt packages not found: badpkg")
+	})
+
+	t.Run("returns a failed pull", func(t *testing.T) {
 		// Arrange
 		client := newTestClient()
 		stubDockerRunFixed(t, client, "", errors.New("unreachable"))
@@ -152,7 +181,7 @@ func TestClient_BuildTool_pullsBase(t *testing.T) {
 		}
 
 		// Act
-		err := client.BuildTool(tools.Tool{Name: "testtool"}, "agentic-testtool", opts)
+		err := client.prepareToolBuild(opts)
 
 		// Assert
 		assert.EqualError(t, err, "pull example.test/debian:12-slim: unreachable")

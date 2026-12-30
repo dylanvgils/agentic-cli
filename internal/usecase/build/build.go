@@ -154,30 +154,42 @@ func (s *Service) Apply(plan Plan) error {
 	return failures.Err()
 }
 
-// withCacheKeys returns opts with shared cache keys, those of t's image or new ones.
+// withCacheKeys returns opts with new cache keys, or those of an external cache or t's image.
 func (s *Service) withCacheKeys(
 	opts toolimage.BuildOptions, t Target, cacheBust string, aptInterval time.Duration,
 ) toolimage.BuildOptions {
-	info, err := s.docker.InspectImage(t.Image)
-	built := err == nil && info != nil
-
 	keyed := opts
-	switch {
-	case len(opts.CacheFrom) > 0 || len(opts.CacheTo) > 0:
+	if len(opts.CacheFrom) > 0 || len(opts.CacheTo) > 0 {
 		// Only keys every machine agrees on match an external cache
 		keyed.AptRefresh = docker.SharedAptRefresh(aptInterval)
-	case built && !opts.NoCache:
-		keyed.CacheBust = cacheBust
-		keyed.AptRefresh = docker.AptRefresh(info.AptRefreshed, aptInterval)
+		return keyed
+	}
 
-		// With other inputs, the old key can match an older install
-		sameInstalls := info.CustomInstallsHash == agentichome.CustomInstallsHash(opts.CustomInstalls)
-		if sameInstalls && docker.SameInputs(info, t.Tool, s.layers, keyed) {
-			keyed.CacheBust = info.CacheBust
-		}
-	default:
-		keyed.CacheBust = cacheBust
-		keyed.AptRefresh = docker.NewAptRefresh()
+	keyed.CacheBust = cacheBust
+	keyed.AptRefresh = docker.NewAptRefresh()
+	if opts.NoCache {
+		return keyed
+	}
+
+	info, err := s.docker.InspectImage(t.Image)
+	if err != nil || info == nil {
+		return keyed
+	}
+
+	return s.withImageKeys(keyed, t.Tool, info, aptInterval)
+}
+
+// withImageKeys returns opts with the cache keys of info that still apply.
+func (s *Service) withImageKeys(
+	opts toolimage.BuildOptions, t tools.Tool, info *docker.ImageInfo, aptInterval time.Duration,
+) toolimage.BuildOptions {
+	keyed := opts
+	keyed.AptRefresh = docker.AptRefresh(info.AptRefreshed, aptInterval)
+
+	// With other inputs, the old key can match an older install
+	sameInstalls := info.CustomInstallsHash == agentichome.CustomInstallsHash(opts.CustomInstalls)
+	if sameInstalls && docker.SameInputs(info, t, s.layers, keyed) {
+		keyed.CacheBust = info.CacheBust
 	}
 
 	return keyed

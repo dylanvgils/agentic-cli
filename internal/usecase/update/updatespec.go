@@ -166,7 +166,7 @@ func (s *Service) resolveTargets(req Request, namespace string, rc *agenticrc.Co
 	return Plan{Targets: []Target{target}}, nil
 }
 
-// apply rebuilds t's image, reporting version, base/apt and layer changes before the build starts.
+// apply reports what changed for t's image, then restamps or rebuilds it.
 func (s *Service) apply(t Target) error {
 	logging.Step(t.Image)
 
@@ -176,22 +176,13 @@ func (s *Service) apply(t Target) error {
 	}
 
 	toolUpToDate := s.toolUpToDate(t.Tool, info)
-	for _, line := range t.Opts.Overrides() {
-		logging.Detail(line)
-	}
-
-	toolOpts := t.Opts.ForTool(t.Tool, s.layers)
-	changes := layerChanges(s.layers, info, toolOpts)
-	reportLayerChanges(changes)
+	s.reportRequest(t, info)
 
 	aptRefresh, err := s.aptRefresh(info, t.Opts)
 	if err != nil {
 		return err
 	}
-
-	if info != nil && info.AptRefreshed != aptRefresh {
-		logging.Detail("apt packages: refresh")
-	}
+	reportAptRefresh(info, aptRefresh)
 
 	target := t
 	target.Opts.AptRefresh = aptRefresh
@@ -200,12 +191,19 @@ func (s *Service) apply(t Target) error {
 	sameInstall := toolUpToDate && docker.SameInputs(info, t.Tool, s.layers, target.Opts)
 	target.Opts.CacheBust = rebuildCacheBust(t.Opts, info, sameInstall)
 
-	if info != nil {
-		target.Opts.Pulled = info.Pulled
-	}
-
 	unchanged := sameInstall && info.CLIVersion == buildinfo.Version
 	return s.rebuild(target, info, unchanged)
+}
+
+// reportRequest prints t's base and apt overrides, then its layer changes since info.
+func (s *Service) reportRequest(t Target, info *docker.ImageInfo) {
+	for _, line := range t.Opts.Overrides() {
+		logging.Detail(line)
+	}
+
+	toolOpts := t.Opts.ForTool(t.Tool, s.layers)
+	changes := layerChanges(s.layers, info, toolOpts)
+	reportLayerChanges(changes)
 }
 
 // aptRefresh returns info's apt refresh day, or today when it is missing or too old.
@@ -378,11 +376,12 @@ func (s *Service) restampCurrent(t Target, info *docker.ImageInfo) (bool, error)
 	return true, nil
 }
 
-// recoverRebuildOpts fills opts with the base and apt packages info was built with; it verifies apt only when
-// the user's packages add to the recovered ones.
+// recoverRebuildOpts fills opts with info's base, apt packages and pull time.
+// It verifies apt only when the user's packages add to the recovered ones.
 func recoverRebuildOpts(info *docker.ImageInfo, opts toolimage.BuildOptions) toolimage.BuildOptions {
 	userPkgs := opts.AptPackages
 	opts.BaseOverride = docker.RecoveredBaseOverride(info, opts)
+	opts.Pulled = info.Pulled
 
 	var recoveredPkgs []string
 	opts.AptPackages, recoveredPkgs = docker.RecoveredAptPackages(info, opts)
@@ -514,6 +513,13 @@ func layerChanges(set *layers.Set, info *docker.ImageInfo, opts toolimage.BuildO
 		changes = append(changes, layerChange(name, have[name], "removed"))
 	}
 	return changes
+}
+
+// reportAptRefresh prints a line when info's apt packages get reinstalled.
+func reportAptRefresh(info *docker.ImageInfo, aptRefresh string) {
+	if info != nil && info.AptRefreshed != aptRefresh {
+		logging.Detail("apt packages: refresh")
+	}
 }
 
 // reportLayerChanges prints changes under "layers:", or nothing without changes.
