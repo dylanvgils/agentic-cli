@@ -3,6 +3,7 @@ package run
 import (
 	"errors"
 	"fmt"
+	"io"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
@@ -21,6 +22,11 @@ type microsandboxRunner struct {
 	sidecarImages SidecarImages
 	// agenticProxy enforces the allowlist with agentic-proxy instead of msb's own rules
 	agenticProxy bool
+}
+
+// dockerImages is the Docker image store msb loads tool images from.
+type dockerImages struct {
+	docker Docker
 }
 
 // Capabilities reports what msb offers with r's proxy backend.
@@ -66,7 +72,7 @@ func (r microsandboxRunner) Run(rs sandbox.RunSpec, registry, logDir string) err
 		}
 	}
 
-	ref, err := r.microsandbox.EnsureImage(r.docker, image)
+	ref, err := r.microsandbox.EnsureImage(dockerImages{docker: r.docker}, image)
 	if err != nil {
 		return err
 	}
@@ -94,7 +100,7 @@ func (r microsandboxRunner) DryRun(rs sandbox.RunSpec, logDir string) error {
 		image = toolimage.DockerdImage(rs.Image)
 	}
 
-	ref, found, err := r.microsandbox.Ref(r.docker, image)
+	ref, found, err := r.microsandbox.Ref(dockerImages{docker: r.docker}, image)
 	if err != nil {
 		return err
 	}
@@ -169,6 +175,19 @@ func (r microsandboxRunner) ensureDockerdImage(image, dockerd string) error {
 
 	logging.Infof("building %s (%s)...", dockerd, reason)
 	return r.docker.BuildDockerdImage(dockerd, parent)
+}
+
+// ImageID returns image's Docker image ID; found is false when image is missing.
+func (d dockerImages) ImageID(image string) (id string, found bool, err error) {
+	info, err := d.docker.InspectImage(image)
+	if err != nil || info == nil {
+		return "", false, err
+	}
+	return info.ID, true, nil
+}
+
+func (d dockerImages) SaveImage(image string, w io.Writer) error {
+	return d.docker.SaveImage(image, w)
 }
 
 // proxyRoute routes msb through published, trusting rs's proxy CA when it decrypts.

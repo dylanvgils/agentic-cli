@@ -19,11 +19,10 @@ import (
 
 // Service builds tool images for `agentic build`.
 type Service struct {
-	docker    Docker
-	preloader Preloader
-	tools     *tools.Registry
-	layers    *layers.Set
-	home      string // agentic data dir, for the custom installs store and update check timestamps
+	docker Docker
+	tools  *tools.Registry
+	layers *layers.Set
+	home   string // agentic data dir, for the custom installs store and update check timestamps
 }
 
 // Request is the tools to build, the build flags and the unapproved project.
@@ -52,13 +51,12 @@ type Plan struct {
 }
 
 // New returns a Service building registry's tools, keeping custom installs under home.
-func New(d Docker, p Preloader, registry *tools.Registry, set *layers.Set, home string) *Service {
+func New(d Docker, registry *tools.Registry, set *layers.Set, home string) *Service {
 	return &Service{
-		docker:    d,
-		preloader: p,
-		tools:     registry,
-		layers:    set,
-		home:      home,
+		docker: d,
+		tools:  registry,
+		layers: set,
+		home:   home,
 	}
 }
 
@@ -112,7 +110,7 @@ func (s *Service) DryRun(plan Plan) error {
 	return nil
 }
 
-// Apply builds each target, then prunes and preloads; a failed target never stops the others.
+// Apply builds each target, then prunes; a failed target never stops the others.
 func (s *Service) Apply(plan Plan) error {
 	opts := plan.Opts
 
@@ -131,7 +129,6 @@ func (s *Service) Apply(plan Plan) error {
 	// Shared, so tools reuse layers
 	newBust := docker.NewCacheBust()
 
-	var built []string
 	failures := logging.NewFailures("build", len(plan.Targets))
 	for _, t := range plan.Targets {
 		logging.Step(t.Image)
@@ -146,8 +143,6 @@ func (s *Service) Apply(plan Plan) error {
 			continue
 		}
 
-		built = append(built, t.Image)
-
 		// A prune during the build may have removed them
 		if err := agentichome.SaveCustomInstalls(s.home, opts.CustomInstalls); err != nil {
 			logging.Warnf("could not store the custom installs of %s: %v", t.Image, err)
@@ -160,7 +155,6 @@ func (s *Service) Apply(plan Plan) error {
 
 	// Best effort: a failed cleanup never fails the build
 	_, _ = s.docker.PruneImages()
-	s.preloader.Preload(built)
 	return failures.Err()
 }
 

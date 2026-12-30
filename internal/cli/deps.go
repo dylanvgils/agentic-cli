@@ -19,7 +19,6 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/usecase/aqua"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/build"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/clean"
-	"github.com/dylanvgils/agentic-cli/internal/usecase/preload"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/run"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/sidecar"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/toolruns"
@@ -99,7 +98,6 @@ type msbAPI interface {
 	run.Microsandbox
 	toolruns.Microsandbox
 	clean.ImageCleaner
-	preload.Microsandbox
 	volumes.Store
 
 	Available() error

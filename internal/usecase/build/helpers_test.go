@@ -53,12 +53,3 @@ func projectTool(name string) agenticrc.Tool {
 		},
 	}
 }
-
-// fakePreloader records the images it is asked to preload.
-type fakePreloader struct {
-	images []string
-}
-
-func (f *fakePreloader) Preload(images []string) {
-	f.images = append(f.images, images...)
-}

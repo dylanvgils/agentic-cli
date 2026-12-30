@@ -241,7 +241,7 @@ func Test_microsandboxRunner_Run(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		assert.Equal(t, "agentic-claude", gotImage)
-		assert.Same(t, d, gotSrc)
+		assert.Equal(t, dockerImages{docker: d}, gotSrc)
 		assert.Equal(t, "agentic-claude:abc123", *ran)
 	})
 
@@ -501,6 +501,48 @@ func Test_microsandboxRunner_ensureDockerdImage(t *testing.T) {
 		// Assert
 		assert.EqualError(t, err, "image agentic-claude not found")
 	})
+}
+
+func Test_dockerImages_ImageID(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		inspect   func(string) (*docker.ImageInfo, error)
+		wantID    string
+		wantFound bool
+		wantErr   string
+	}{
+		{
+			name:      "returns the image's Docker ID",
+			inspect:   inspectImageID(),
+			wantID:    "abc123",
+			wantFound: true,
+		},
+		{
+			name: "a missing image is not found",
+		},
+		{
+			name:    "returns an inspect error",
+			inspect: func(string) (*docker.ImageInfo, error) { return nil, errors.New("daemon down") },
+			wantErr: "daemon down",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			src := dockerImages{docker: &dockertest.Fake{InspectImageFn: tc.inspect}}
+
+			// Act
+			id, found, err := src.ImageID("agentic-claude")
+
+			// Assert
+			if tc.wantErr != "" {
+				require.EqualError(t, err, tc.wantErr)
+			} else {
+				require.NoError(t, err)
+			}
+			assert.Equal(t, tc.wantID, id)
+			assert.Equal(t, tc.wantFound, found)
+		})
+	}
 }
 
 func Test_proxyRoute(t *testing.T) {

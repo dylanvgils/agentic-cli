@@ -14,4 +14,6 @@ var (
 	_ CommandLog   = (*cmdlog.Log)(nil)
 
 	_ credentials.Store = (*secretstore.Store)(nil)
+
+	_ microsandbox.ImageSource = dockerImages{}
 )

@@ -338,7 +338,7 @@ func Test_resolveAll(t *testing.T) {
 				{Image: "agentic-claude", Namespace: "agentic", Tool: "claude"},
 			}, nil
 		}}
-		svc := New(d, &fakeUpstream{}, &fakePreloader{}, builtinRegistry(), layers.Builtin(), home)
+		svc := New(d, &fakeUpstream{}, builtinRegistry(), layers.Builtin(), home)
 
 		// Act
 		var plan Plan
@@ -368,7 +368,7 @@ func Test_resolveAll(t *testing.T) {
 			}, nil
 		}}
 		logs := iostreamstest.StubErr(t)
-		svc := New(d, &fakeUpstream{}, &fakePreloader{}, builtinRegistry(), layers.Builtin(), home)
+		svc := New(d, &fakeUpstream{}, builtinRegistry(), layers.Builtin(), home)
 
 		// Act
 		plan, err := svc.resolveAll("", toolimage.BuildOptions{}, true)
@@ -401,9 +401,10 @@ func Test_resolveAll(t *testing.T) {
 		opts := toolimage.BuildOptions{
 			CustomInstalls: []agenticrc.CustomInstall{{Name: "golangci-lint", Run: []string{"echo lint"}}},
 		}
+		svc := New(d, &fakeUpstream{}, builtinRegistry(), layers.Builtin(), home)
 
 		// Act
-		plan, err := New(d, &fakeUpstream{}, &fakePreloader{}, builtinRegistry(), layers.Builtin(), home).resolveAll("", opts, true)
+		plan, err := svc.resolveAll("", opts, true)
 
 		// Assert - the cwd config's golangci-lint isn't added to either image
 		require.NoError(t, err)
@@ -444,7 +445,7 @@ func TestService_Apply(t *testing.T) {
 		// Act
 		var err error
 		iostreamstest.CaptureErr(t, func() {
-			err = New(d, &fakeUpstream{}, &fakePreloader{}, builtinRegistry(), layers.Builtin(), home).Apply(plan)
+			err = New(d, &fakeUpstream{}, builtinRegistry(), layers.Builtin(), home).Apply(plan)
 		})
 
 		// Assert - one value lets Docker reuse the tool stage for the second namespace
@@ -464,7 +465,7 @@ func TestService_Apply(t *testing.T) {
 		home := t.TempDir()
 		defined := projectTool()
 		toolPlan := Plan{Targets: []Target{{Tool: tools.FromConfig(defined), Image: "agentic-testtool", Defined: &defined}}}
-		svc := New(&dockertest.Fake{}, &fakeUpstream{}, &fakePreloader{}, builtinRegistry(), layers.Builtin(), home)
+		svc := New(&dockertest.Fake{}, &fakeUpstream{}, builtinRegistry(), layers.Builtin(), home)
 
 		// Act
 		var err error
@@ -499,8 +500,7 @@ func TestService_Apply(t *testing.T) {
 			{Tool: claudeTool(), Image: "agentic-claude"},
 			{Tool: tools.Tool{Name: "copilot"}, Image: "agentic-copilot"},
 		}}
-		preloader := &fakePreloader{}
-		svc := New(d, &fakeUpstream{}, preloader, builtinRegistry(), layers.Builtin(), home)
+		svc := New(d, &fakeUpstream{}, builtinRegistry(), layers.Builtin(), home)
 
 		// Act
 		err := svc.Apply(failing)
@@ -509,7 +509,6 @@ func TestService_Apply(t *testing.T) {
 		require.EqualError(t, err, "update failed for agentic-testtool")
 		assert.Contains(t, logs.String(), "warning: agentic-testtool: build failed\n")
 		assert.Equal(t, []string{"agentic-claude", "agentic-copilot"}, built)
-		assert.Equal(t, built, preloader.images)
 		assert.True(t, pruned)
 		state, err := agentichome.LoadState(home)
 		require.NoError(t, err)
@@ -527,7 +526,7 @@ func TestService_Apply(t *testing.T) {
 		d := &dockertest.Fake{}
 		stubBuilds(d, errBuild)
 		lone := Plan{Targets: plan.Targets[:1]}
-		svc := New(d, &fakeUpstream{}, &fakePreloader{}, builtinRegistry(), layers.Builtin(), t.TempDir())
+		svc := New(d, &fakeUpstream{}, builtinRegistry(), layers.Builtin(), t.TempDir())
 
 		// Act
 		err := svc.Apply(lone)
@@ -810,11 +809,12 @@ func Test_Service_applyRecovered(t *testing.T) {
 			}, nil),
 		}
 		built := stubBuilds(d, nil)
+		svc := New(d, &fakeUpstream{}, builtinRegistry(), layers.Builtin(), home)
 
 		// Act
 		var err error
 		iostreamstest.CaptureErr(t, func() {
-			err = New(d, &fakeUpstream{}, &fakePreloader{}, builtinRegistry(), layers.Builtin(), home).applyRecovered("claude", "agentic-claude", project, &agentichometest.Approver{})
+			err = svc.applyRecovered("claude", "agentic-claude", project, &agentichometest.Approver{})
 		})
 
 		// Assert
@@ -885,7 +885,7 @@ func Test_rebuild(t *testing.T) {
 		d := &dockertest.Fake{BuildToolFn: func(tools.Tool, string, toolimage.BuildOptions) error {
 			return agentichome.RemoveCustomInstalls(home, hash)
 		}}
-		svc := New(d, &fakeUpstream{}, &fakePreloader{}, builtinRegistry(), layers.Builtin(), home)
+		svc := New(d, &fakeUpstream{}, builtinRegistry(), layers.Builtin(), home)
 		opts := toolimage.BuildOptions{CustomInstalls: installs}
 
 		// Act
@@ -901,7 +901,7 @@ func Test_rebuild(t *testing.T) {
 		// Arrange
 		home := t.TempDir()
 		installs := []agenticrc.CustomInstall{{Name: "helm", Run: []string{"echo helm"}}}
-		svc := New(&dockertest.Fake{}, &fakeUpstream{}, &fakePreloader{}, builtinRegistry(), layers.Builtin(), home)
+		svc := New(&dockertest.Fake{}, &fakeUpstream{}, builtinRegistry(), layers.Builtin(), home)
 		opts := toolimage.BuildOptions{CustomInstalls: installs}
 
 		// Act
@@ -1028,7 +1028,6 @@ func Test_rebuild(t *testing.T) {
 				Versions: map[string]string{layers.BaseName: "12-slim"},
 			})
 			info := &docker.ImageInfo{
-				FullID:  "sha256:abc123",
 				Version: "1.2.3",
 				Pulled:  "2020-01-01T00:00:00Z",
 			}
@@ -1048,10 +1047,30 @@ func Test_rebuild(t *testing.T) {
 			assert.Len(t, built.opts, tc.wantRebuilds)
 			state, err := agentichome.LoadState(svc.home)
 			require.NoError(t, err)
-			checked := state.BaseCheckedAt("agentic-claude", "sha256:abc123")
+			checked := state.LastBaseCheck["agentic-claude"]
 			assert.Equal(t, tc.wantChecked, time.Since(checked) < time.Hour)
 		})
 	}
+
+	t.Run("an unchanged image is kept when the base check can't be recorded", func(t *testing.T) {
+		// Arrange
+		d := &dockertest.Fake{PullBaseFn: func(string, string) (bool, error) { return true, nil }}
+		built := stubBuilds(d, nil)
+		svc := newTestService(t, d, &fakeUpstream{})
+		path := agentichome.StateFile(svc.home)
+		require.NoError(t, os.WriteFile(path, []byte("{"), 0o600))
+		target := claudeTarget(toolimage.BuildOptions{Pull: true})
+
+		// Act
+		var err error
+		out := iostreamstest.CaptureErr(t, func() { err = svc.rebuild(target, &docker.ImageInfo{}, true) })
+
+		// Assert
+		require.NoError(t, err)
+		assert.Empty(t, built.images)
+		assert.Equal(t, "agentic: warning: could not record the base image check of agentic-claude: "+
+			"parse "+path+": unexpected end of JSON input\n", out)
+	})
 
 	t.Run("no-cache rebuilds an unchanged image without checking its base", func(t *testing.T) {
 		// Arrange
@@ -1257,61 +1276,49 @@ func Test_Service_applyPullThrottle(t *testing.T) {
 	imagePulled := func(at time.Time) *docker.ImageInfo {
 		return &docker.ImageInfo{
 			Image:  "agentic-claude",
-			FullID: "sha256:abc123",
 			Pulled: at.UTC().Format(time.RFC3339),
 		}
 	}
 
 	for _, tc := range []struct {
-		name      string
-		info      *docker.ImageInfo
-		checkedID string
-		checked   time.Time
-		explicit  bool
-		wantPull  bool
+		name     string
+		info     *docker.ImageInfo
+		checked  time.Time
+		explicit bool
+		wantPull bool
 	}{
 		{
-			name:      "explicit pull is kept even after a recent pull and check",
-			info:      imagePulled(recent),
-			checkedID: "sha256:abc123",
-			checked:   recent,
-			explicit:  true,
-			wantPull:  true,
+			name:     "explicit pull is kept even after a recent pull and check",
+			info:     imagePulled(recent),
+			checked:  recent,
+			explicit: true,
+			wantPull: true,
 		},
 		{
 			name:     "automatic pull is kept without an image",
 			wantPull: true,
 		},
 		{
-			name:      "automatic pull is kept after an old pull and check",
-			info:      imagePulled(old),
-			checkedID: "sha256:abc123",
-			checked:   old,
-			wantPull:  true,
+			name:     "automatic pull is kept after an old pull and check",
+			info:     imagePulled(old),
+			checked:  old,
+			wantPull: true,
 		},
 		{
 			name: "automatic pull is dropped after a recent pull",
 			info: imagePulled(recent),
 		},
 		{
-			name:      "automatic pull is dropped after a recent check",
-			info:      imagePulled(old),
-			checkedID: "sha256:abc123",
-			checked:   recent,
-		},
-		{
-			name:      "automatic pull is kept after a check of another build",
-			info:      imagePulled(old),
-			checkedID: "sha256:def456",
-			checked:   recent,
-			wantPull:  true,
+			name:    "automatic pull is dropped after a recent check",
+			info:    imagePulled(old),
+			checked: recent,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			svc := newTestService(t, &dockertest.Fake{}, &fakeUpstream{})
 			state := &agentichome.State{}
-			require.NoError(t, state.MarkBaseChecked("agentic-claude", tc.checkedID, tc.checked, svc.home))
+			require.NoError(t, state.MarkBaseChecked("agentic-claude", tc.checked, svc.home))
 
 			// Act
 			result := svc.applyPullThrottle(toolimage.BuildOptions{Pull: true}, tc.info, tc.explicit)
@@ -1320,6 +1327,37 @@ func Test_Service_applyPullThrottle(t *testing.T) {
 			assert.Equal(t, tc.wantPull, result.Pull)
 		})
 	}
+
+	t.Run("a rebuild without a pull keeps the last check", func(t *testing.T) {
+		// Arrange
+		d := &dockertest.Fake{PullBaseFn: func(string, string) (bool, error) { return true, nil }}
+		stubBuilds(d, nil)
+		svc := newTestService(t, d, &fakeUpstream{})
+		info := imagePulled(old)
+		require.NoError(t, svc.rebuild(claudeTarget(toolimage.BuildOptions{Pull: true}), info, true))
+		require.NoError(t, svc.rebuild(claudeTarget(toolimage.BuildOptions{}), info, false))
+		rebuilt := imagePulled(old)
+		rebuilt.FullID = "sha256:def456"
+
+		// Act
+		result := svc.applyPullThrottle(toolimage.BuildOptions{Pull: true}, rebuilt, false)
+
+		// Assert
+		assert.False(t, result.Pull)
+	})
+
+	t.Run("automatic pull is kept when the state can't be read", func(t *testing.T) {
+		// Arrange
+		svc := newTestService(t, &dockertest.Fake{}, &fakeUpstream{})
+		path := agentichome.StateFile(svc.home)
+		require.NoError(t, os.WriteFile(path, []byte("{"), 0o600))
+
+		// Act
+		result := svc.applyPullThrottle(toolimage.BuildOptions{Pull: true}, imagePulled(old), false)
+
+		// Assert
+		assert.True(t, result.Pull)
+	})
 }
 
 func Test_reportVersionChange(t *testing.T) {

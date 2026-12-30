@@ -33,7 +33,7 @@ func TestService_Resolve(t *testing.T) {
 		}
 
 		// Act
-		plan, err := New(&dockertest.Fake{}, &fakePreloader{}, builtinRegistry(), layers.Builtin(), t.TempDir()).Resolve(req, &agentichometest.Approver{})
+		plan, err := New(&dockertest.Fake{}, builtinRegistry(), layers.Builtin(), t.TempDir()).Resolve(req, &agentichometest.Approver{})
 
 		// Assert
 		require.NoError(t, err)
@@ -53,7 +53,7 @@ func TestService_Resolve(t *testing.T) {
 			Names:   []string{"testtool", "claude"},
 			Project: agenticrc.Project{Config: &agenticrc.Config{Tools: []agenticrc.Tool{defined}}},
 		}
-		svc := New(&dockertest.Fake{}, &fakePreloader{}, builtinRegistry(), layers.Builtin(), t.TempDir())
+		svc := New(&dockertest.Fake{}, builtinRegistry(), layers.Builtin(), t.TempDir())
 
 		// Act
 		plan, err := svc.Resolve(req, &agentichometest.Approver{})
@@ -75,7 +75,7 @@ func TestService_Resolve(t *testing.T) {
 		require.NoError(t, registry.Know("testtool"))
 		info := &docker.ImageInfo{DefinitionHash: agentichome.CustomToolHash(recorded)}
 		d := &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(info, nil)}
-		svc := New(d, &fakePreloader{}, registry, layers.Builtin(), home)
+		svc := New(d, registry, layers.Builtin(), home)
 		req := Request{
 			Names:   []string{"testtool"},
 			Project: agenticrc.Project{Config: &agenticrc.Config{}},
@@ -108,7 +108,7 @@ func TestService_Resolve(t *testing.T) {
 			logs := iostreamstest.StubErr(t)
 			registry := builtinRegistry()
 			require.NoError(t, registry.Know("testtool"))
-			svc := New(&dockertest.Fake{}, &fakePreloader{}, registry, layers.Builtin(), t.TempDir())
+			svc := New(&dockertest.Fake{}, registry, layers.Builtin(), t.TempDir())
 			req := Request{
 				Names:   []string{"claude", "testtool"},
 				All:     tc.all,
@@ -134,7 +134,7 @@ func TestService_Resolve(t *testing.T) {
 		iostreamstest.StubErr(t)
 		registry := builtinRegistry()
 		require.NoError(t, registry.Know("testtool"))
-		svc := New(&dockertest.Fake{}, &fakePreloader{}, registry, layers.Builtin(), t.TempDir())
+		svc := New(&dockertest.Fake{}, registry, layers.Builtin(), t.TempDir())
 		req := Request{
 			Names:   []string{"testtool"},
 			All:     true,
@@ -156,7 +156,7 @@ func TestService_Resolve(t *testing.T) {
 			NamespaceFlag: "Invalid!",
 			Project:       agenticrc.Project{Config: &agenticrc.Config{}},
 		}
-		svc := New(&dockertest.Fake{}, &fakePreloader{}, builtinRegistry(), layers.Builtin(), t.TempDir())
+		svc := New(&dockertest.Fake{}, builtinRegistry(), layers.Builtin(), t.TempDir())
 
 		// Act
 		_, err := svc.Resolve(req, &agentichometest.Approver{})
@@ -204,7 +204,7 @@ func TestService_Resolve(t *testing.T) {
 			if tc.wantErr != "" {
 				approver = agentichometest.Refusing()
 			}
-			svc := New(&dockertest.Fake{}, &fakePreloader{}, builtinRegistry(), layers.Builtin(), t.TempDir())
+			svc := New(&dockertest.Fake{}, builtinRegistry(), layers.Builtin(), t.TempDir())
 
 			// Act
 			plan, err := svc.Resolve(req, approver)
@@ -289,7 +289,7 @@ func TestService_Resolve(t *testing.T) {
 				// A prompt would change the error
 				approver = agentichometest.Refusing()
 			}
-			svc := New(&dockertest.Fake{}, &fakePreloader{}, builtinRegistry(), layers.Builtin(), home)
+			svc := New(&dockertest.Fake{}, builtinRegistry(), layers.Builtin(), home)
 
 			// Act
 			plan, err := svc.Resolve(req, approver)
@@ -320,7 +320,7 @@ func TestService_Resolve(t *testing.T) {
 				Config: rc,
 			},
 		}
-		svc := New(&dockertest.Fake{}, &fakePreloader{}, builtinRegistry(), layers.Builtin(), t.TempDir())
+		svc := New(&dockertest.Fake{}, builtinRegistry(), layers.Builtin(), t.TempDir())
 
 		// Act
 		_, err := svc.Resolve(req, agentichometest.Refusing())
@@ -337,7 +337,7 @@ func TestService_Resolve(t *testing.T) {
 		}
 
 		// Act
-		_, err := New(&dockertest.Fake{}, &fakePreloader{}, builtinRegistry(), layers.Builtin(), t.TempDir()).Resolve(req, &agentichometest.Approver{})
+		_, err := New(&dockertest.Fake{}, builtinRegistry(), layers.Builtin(), t.TempDir()).Resolve(req, &agentichometest.Approver{})
 
 		// Assert
 		assert.ErrorContains(t, err, "unknown tool")
@@ -352,7 +352,7 @@ func TestService_Resolve(t *testing.T) {
 		}
 
 		// Act
-		_, err := New(&dockertest.Fake{}, &fakePreloader{}, builtinRegistry(), layers.Builtin(), t.TempDir()).Resolve(req, agentichometest.Refusing())
+		_, err := New(&dockertest.Fake{}, builtinRegistry(), layers.Builtin(), t.TempDir()).Resolve(req, agentichometest.Refusing())
 
 		// Assert
 		require.EqualError(t, err, "settings not approved")
@@ -367,7 +367,7 @@ func TestService_Resolve(t *testing.T) {
 		}
 
 		// Act
-		_, err := New(&dockertest.Fake{}, &fakePreloader{}, builtinRegistry(), layers.Builtin(), t.TempDir()).Resolve(req, agentichometest.Refusing())
+		_, err := New(&dockertest.Fake{}, builtinRegistry(), layers.Builtin(), t.TempDir()).Resolve(req, agentichometest.Refusing())
 
 		// Assert
 		require.EqualError(t, err, "settings not approved", "the unknown tool's image name is never derived")
@@ -383,7 +383,7 @@ func TestService_DryRun(t *testing.T) {
 		out := iostreamstest.StubOut(t)
 
 		// Act
-		err := New(d, &fakePreloader{}, builtinRegistry(), layers.Builtin(), t.TempDir()).DryRun(newPlan(toolimage.BuildOptions{}, "claude"))
+		err := New(d, builtinRegistry(), layers.Builtin(), t.TempDir()).DryRun(newPlan(toolimage.BuildOptions{}, "claude"))
 
 		// Assert
 		require.NoError(t, err)
@@ -405,7 +405,7 @@ func TestService_Apply(t *testing.T) {
 		// Act
 		var err error
 		out := iostreamstest.CaptureErr(t, func() {
-			err = New(d, &fakePreloader{}, builtinRegistry(), layers.Builtin(), home).Apply(newPlan(toolimage.BuildOptions{}, "claude", "copilot", "opencode"))
+			err = New(d, builtinRegistry(), layers.Builtin(), home).Apply(newPlan(toolimage.BuildOptions{}, "claude", "copilot", "opencode"))
 		})
 
 		// Assert
@@ -427,7 +427,7 @@ func TestService_Apply(t *testing.T) {
 			got = append(got, opts)
 			return nil
 		}}
-		svc := New(d, &fakePreloader{}, builtinRegistry(), layers.Builtin(), t.TempDir())
+		svc := New(d, builtinRegistry(), layers.Builtin(), t.TempDir())
 
 		// Act
 		err := svc.Apply(newPlan(toolimage.BuildOptions{}, "claude", "copilot"))
@@ -458,7 +458,7 @@ func TestService_Apply(t *testing.T) {
 				return nil
 			},
 		}
-		svc := New(d, &fakePreloader{}, builtinRegistry(), layers.Builtin(), t.TempDir())
+		svc := New(d, builtinRegistry(), layers.Builtin(), t.TempDir())
 
 		// Act
 		err := svc.Apply(newPlan(toolimage.BuildOptions{}, "claude", "claude"))
@@ -475,7 +475,7 @@ func TestService_Apply(t *testing.T) {
 		home := t.TempDir()
 		defined := projectTool("testtool")
 		plan := Plan{Targets: []Target{{Tool: tools.FromConfig(defined), Image: "agentic-testtool", Defined: &defined}}}
-		svc := New(&dockertest.Fake{}, &fakePreloader{}, builtinRegistry(), layers.Builtin(), home)
+		svc := New(&dockertest.Fake{}, builtinRegistry(), layers.Builtin(), home)
 
 		// Act
 		err := svc.Apply(plan)
@@ -499,7 +499,7 @@ func TestService_Apply(t *testing.T) {
 		plan := newPlan(toolimage.BuildOptions{CustomInstalls: installs}, "claude")
 
 		// Act
-		err := New(d, &fakePreloader{}, builtinRegistry(), layers.Builtin(), home).Apply(plan)
+		err := New(d, builtinRegistry(), layers.Builtin(), home).Apply(plan)
 
 		// Assert
 		require.NoError(t, err)
@@ -514,7 +514,7 @@ func TestService_Apply(t *testing.T) {
 		installs := []agenticrc.CustomInstall{{Name: "helm", Run: []string{"echo helm"}}}
 
 		// Act
-		err := New(&dockertest.Fake{}, &fakePreloader{}, builtinRegistry(), layers.Builtin(), home).Apply(newPlan(toolimage.BuildOptions{CustomInstalls: installs}, "claude"))
+		err := New(&dockertest.Fake{}, builtinRegistry(), layers.Builtin(), home).Apply(newPlan(toolimage.BuildOptions{CustomInstalls: installs}, "claude"))
 
 		// Assert
 		require.NoError(t, err)
@@ -540,7 +540,7 @@ func TestService_Apply(t *testing.T) {
 	} {
 		t.Run("reports "+tc.name, func(t *testing.T) {
 			// Arrange
-			svc := New(&dockertest.Fake{}, &fakePreloader{}, builtinRegistry(), layers.Builtin(), t.TempDir())
+			svc := New(&dockertest.Fake{}, builtinRegistry(), layers.Builtin(), t.TempDir())
 			plan := newPlan(tc.opts, "claude")
 
 			// Act
@@ -568,8 +568,7 @@ func TestService_Apply(t *testing.T) {
 			},
 		}
 		plan := newPlan(toolimage.BuildOptions{}, "claude", "copilot", "opencode")
-		preloader := &fakePreloader{}
-		svc := New(d, preloader, builtinRegistry(), layers.Builtin(), home)
+		svc := New(d, builtinRegistry(), layers.Builtin(), home)
 
 		// Act
 		err := svc.Apply(plan)
@@ -579,7 +578,6 @@ func TestService_Apply(t *testing.T) {
 		wantLogs := "=> agentic-claude\n=> agentic-copilot\nagentic: warning: agentic-copilot: no space\n=> agentic-opencode\n"
 		assert.Equal(t, wantLogs, logs.String())
 		assert.True(t, pruned)
-		assert.Equal(t, []string{"agentic-claude", "agentic-opencode"}, preloader.images)
 		state, err := agentichome.LoadState(home)
 		require.NoError(t, err)
 		recorded := slices.Sorted(maps.Keys(state.LastToolVersionCheck))
@@ -593,7 +591,7 @@ func TestService_Apply(t *testing.T) {
 		d := &dockertest.Fake{}
 		stubBuilds(d, errBuild)
 		plan := newPlan(toolimage.BuildOptions{}, "claude")
-		svc := New(d, &fakePreloader{}, builtinRegistry(), layers.Builtin(), t.TempDir())
+		svc := New(d, builtinRegistry(), layers.Builtin(), t.TempDir())
 
 		// Act
 		err := svc.Apply(plan)
@@ -608,7 +606,7 @@ func TestService_Apply(t *testing.T) {
 		d := &dockertest.Fake{PruneImagesFn: func() (string, error) { return "", errors.New("prune failed") }}
 
 		// Act
-		err := New(d, &fakePreloader{}, builtinRegistry(), layers.Builtin(), t.TempDir()).Apply(newPlan(toolimage.BuildOptions{}, "claude"))
+		err := New(d, builtinRegistry(), layers.Builtin(), t.TempDir()).Apply(newPlan(toolimage.BuildOptions{}, "claude"))
 
 		// Assert
 		require.NoError(t, err)
@@ -651,7 +649,7 @@ func Test_Service_pullBase(t *testing.T) {
 				pulled = append(pulled, image)
 				return tc.err
 			}}
-			svc := New(d, &fakePreloader{}, builtinRegistry(), layers.Builtin(), t.TempDir())
+			svc := New(d, builtinRegistry(), layers.Builtin(), t.TempDir())
 			opts := tc.opts
 			opts.Registry = "registry.example.test"
 			opts.Versions = map[string]string{layers.BaseName: "12-slim"}
@@ -735,7 +733,7 @@ func Test_Service_cacheBust(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			d := &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(tc.info, tc.err)}
-			svc := New(d, &fakePreloader{}, builtinRegistry(), set, t.TempDir())
+			svc := New(d, builtinRegistry(), set, t.TempDir())
 			target := Target{Tool: tools.Tool{Name: "testtool"}}
 
 			// Act

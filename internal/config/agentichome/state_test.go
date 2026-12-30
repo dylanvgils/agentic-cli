@@ -278,16 +278,15 @@ func Test_State_MarkBaseChecked(t *testing.T) {
 	home := t.TempDir()
 	at := time.Now().Add(-time.Minute).Truncate(time.Second)
 	other := at.Add(-2 * time.Hour)
-	state := &State{LastBaseCheck: map[string]BaseCheck{"agentic-pi": {ImageID: "sha256:def456", Checked: other}}}
+	state := &State{LastBaseCheck: map[string]time.Time{"agentic-pi": other}}
 
 	// Act
-	err := state.MarkBaseChecked("agentic-claude", "sha256:abc123", at, home)
+	err := state.MarkBaseChecked("agentic-claude", at, home)
 
 	// Assert
 	require.NoError(t, err)
 	reloaded, err := LoadState(home)
 	require.NoError(t, err)
-	assert.True(t, at.Equal(reloaded.BaseCheckedAt("agentic-claude", "sha256:abc123")))
-	assert.True(t, other.Equal(reloaded.BaseCheckedAt("agentic-pi", "sha256:def456")))
-	assert.Zero(t, reloaded.BaseCheckedAt("agentic-claude", "sha256:def456"), "a check counts only for its own build")
+	assert.True(t, at.Equal(reloaded.LastBaseCheck["agentic-claude"]))
+	assert.True(t, other.Equal(reloaded.LastBaseCheck["agentic-pi"]))
 }

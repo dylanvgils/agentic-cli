@@ -130,15 +130,6 @@ func (c *Client) ListAllImages(filters ...ImageFilter) ([]*ImageInfo, error) {
 	return images, nil
 }
 
-// ImageID returns image's short ID; found is false when image is missing.
-func (c *Client) ImageID(image string) (id string, found bool, err error) {
-	result, err := c.inspectImage(image)
-	if err != nil || result == nil {
-		return "", false, err
-	}
-	return extractShortID(result.ID), true, nil
-}
-
 // SaveImage streams the image as a `docker save` tar archive to w.
 func (c *Client) SaveImage(image string, w io.Writer) error {
 	if err := c.stream(w, "save", image); err != nil {

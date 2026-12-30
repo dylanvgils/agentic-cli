@@ -150,15 +150,6 @@ func (f *Fake) InspectImage(name string) (*docker.ImageInfo, error) {
 	return f.InspectImageFn(name)
 }
 
-// ImageID returns the ID InspectImage reports.
-func (f *Fake) ImageID(image string) (id string, found bool, err error) {
-	info, err := f.InspectImage(image)
-	if err != nil || info == nil {
-		return "", false, err
-	}
-	return info.ID, true, nil
-}
-
 func (f *Fake) ListAllImages(filters ...docker.ImageFilter) ([]*docker.ImageInfo, error) {
 	if f.ListAllImagesFn == nil {
 		return nil, nil

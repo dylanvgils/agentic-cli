@@ -48,7 +48,7 @@ type builds struct {
 // newTestService returns a Service over d and u with a temp data dir.
 func newTestService(t *testing.T, d Docker, u Upstream) *Service {
 	t.Helper()
-	return New(d, u, &fakePreloader{}, builtinRegistry(), layers.Builtin(), t.TempDir())
+	return New(d, u, builtinRegistry(), layers.Builtin(), t.TempDir())
 }
 
 // stubBuilds makes d's BuildTool record each build and return err.
@@ -113,13 +113,4 @@ func projectTool() agenticrc.Tool {
 			VersionCommand: "testtool --version",
 		},
 	}
-}
-
-// fakePreloader records the images it is asked to preload.
-type fakePreloader struct {
-	images []string
-}
-
-func (f *fakePreloader) Preload(images []string) {
-	f.images = append(f.images, images...)
 }

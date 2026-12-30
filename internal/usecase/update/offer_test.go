@@ -146,7 +146,7 @@ func Test_Service_fetchIfDue(t *testing.T) {
 			before := time.Now()
 
 			// Act
-			_, _, ok := New(&dockertest.Fake{InspectImageFn: tc.inspect}, upstream, &fakePreloader{}, builtinRegistry(), layers.Builtin(), home).fetchIfDue("claude", "agentic-claude")
+			_, _, ok := New(&dockertest.Fake{InspectImageFn: tc.inspect}, upstream, builtinRegistry(), layers.Builtin(), home).fetchIfDue("claude", "agentic-claude")
 
 			// Assert
 			assert.False(t, ok)
@@ -165,7 +165,7 @@ func Test_Service_fetchIfDue(t *testing.T) {
 		// Act
 		installed, latest, ok := New(&dockertest.Fake{
 			InspectImageFn: built,
-		}, &fakeUpstream{latest: "1.3.0"}, &fakePreloader{}, builtinRegistry(), layers.Builtin(), home).fetchIfDue("claude", "agentic-claude")
+		}, &fakeUpstream{latest: "1.3.0"}, builtinRegistry(), layers.Builtin(), home).fetchIfDue("claude", "agentic-claude")
 
 		// Assert
 		require.True(t, ok)

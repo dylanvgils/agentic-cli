@@ -22,11 +22,6 @@ type Upstream interface {
 	Latest(src version.Source) (string, error)
 }
 
-// Preloader copies built images into the other runtimes that need their own copy.
-type Preloader interface {
-	Preload(images []string)
-}
-
 // Prompter offers a tool update and approves the build settings its rebuild uses.
 type Prompter interface {
 	agentichome.SettingsApprover

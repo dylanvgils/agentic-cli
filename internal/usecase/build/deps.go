@@ -13,8 +13,3 @@ type Docker interface {
 	BuildTool(t tools.Tool, image string, opts toolimage.BuildOptions) error
 	PruneImages() (string, error)
 }
-
-// Preloader copies built images into the other runtimes that need their own copy.
-type Preloader interface {
-	Preload(images []string)
-}
