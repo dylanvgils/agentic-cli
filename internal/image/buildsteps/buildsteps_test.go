@@ -86,7 +86,10 @@ func TestDebianImageFor(t *testing.T) {
 		version string
 		want    string
 	}{
-		{name: "takes the default version", want: "debian:" + versions.Defaults().Debian},
+		{
+			name: "takes the default version",
+			want: "debian:" + versions.Defaults().Debian,
+		},
 		{
 			name:    "takes a given version",
 			version: "12-slim",

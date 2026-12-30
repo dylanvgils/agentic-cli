@@ -3,6 +3,7 @@ package agentichome
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -161,6 +162,24 @@ func TestCreateConfig(t *testing.T) {
 			assert.JSONEq(t, tc.want, string(got))
 		})
 	}
+}
+
+func TestCreateConfig_readOnlyHome(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs dir permissions that apply to the test user")
+	}
+
+	// Arrange
+	toolHome := t.TempDir()
+	require.NoError(t, os.Chmod(toolHome, 0o500))
+	t.Cleanup(func() { _ = os.Chmod(toolHome, 0o700) })
+
+	// Act
+	err := CreateConfig(toolHome)
+
+	// Assert
+	require.NoError(t, err)
+	assert.NoFileExists(t, ConfigFile(toolHome))
 }
 
 func TestConfig_AptRefresh(t *testing.T) {

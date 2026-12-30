@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
@@ -46,7 +47,7 @@ func LoadConfig(toolHome string) (*Config, error) {
 	return &cfg, nil
 }
 
-// CreateConfig creates toolHome's agentic.json without settings, if missing.
+// CreateConfig creates a missing agentic.json without settings; a read-only toolHome stays as is.
 func CreateConfig(toolHome string) error {
 	path := ConfigFile(toolHome)
 
@@ -60,7 +61,12 @@ func CreateConfig(toolHome string) error {
 	}
 
 	starter := map[string]string{"$schema": configSchemaURL}
-	return hostfs.Data.SaveJSON(path, starter)
+	err = hostfs.Data.SaveJSON(path, starter)
+	if errors.Is(err, fs.ErrPermission) || errors.Is(err, syscall.EROFS) {
+		return nil
+	}
+
+	return err
 }
 
 // LogRetention returns how long log dirs are kept: log_retention_days, else the default.

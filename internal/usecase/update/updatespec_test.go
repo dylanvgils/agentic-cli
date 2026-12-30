@@ -450,6 +450,7 @@ func TestService_Apply(t *testing.T) {
 		require.Len(t, built.opts, 2)
 		assert.NotEmpty(t, built.opts[0].CacheBust)
 		assert.Equal(t, built.opts[0].CacheBust, built.opts[1].CacheBust)
+		assert.Equal(t, docker.AptRefresh(7*24*time.Hour), built.opts[0].AptRefresh)
 		assert.True(t, pruned)
 		state, err := agentichome.LoadState(home)
 		require.NoError(t, err)
@@ -536,16 +537,15 @@ func Test_Service_apply(t *testing.T) {
 	baseLayers := layers.BuildLayers(nil)
 	currentVersions := docker.VersionArgsLabel(layers.Builtin(), baseLayers, nil)
 	built := &docker.ImageInfo{
-		Version:      "1.0.0",
-		VersionArgs:  currentVersions,
-		CLIVersion:   buildinfo.Version,
-		AptRefreshed: docker.NewAptRefresh(),
+		Version:     "1.0.0",
+		VersionArgs: currentVersions,
+		CLIVersion:  buildinfo.Version,
 	}
 	staleLayers := &docker.ImageInfo{
 		Version:      "1.0.0",
 		VersionArgs:  layers.BaseName + "@0-old",
 		CLIVersion:   buildinfo.Version,
-		AptRefreshed: docker.NewAptRefresh(),
+		AptRefreshed: "2026-08-21T00:00:00Z",
 	}
 
 	for _, tc := range []struct {
@@ -560,12 +560,13 @@ func Test_Service_apply(t *testing.T) {
 			want: "=> agentic-claude\n",
 		},
 		{
-			name:     "the version first, then overrides, then layers",
+			name:     "the version first, then overrides, layers and the apt refresh",
 			info:     staleLayers,
 			upstream: fakeUpstream{latest: "1.0.0"},
 			opts:     toolimage.BuildOptions{AptPackages: []string{"curl"}},
 			want: "=> agentic-claude\n   version: 1.0.0 (up to date)\n   apt: curl\n" +
-				"   layers:\n     debian: 0-old -> " + versions.Defaults().Debian + "\n",
+				"   layers:\n     debian: 0-old -> " + versions.Defaults().Debian + "\n" +
+				"   apt packages: refresh\n",
 		},
 	} {
 		t.Run("reports "+tc.name, func(t *testing.T) {
@@ -744,56 +745,6 @@ func Test_Service_apply(t *testing.T) {
 		// Assert
 		assert.ErrorContains(t, err, "docker daemon not running")
 	})
-}
-
-func Test_Service_aptRefresh(t *testing.T) {
-	threeDaysAgo := time.Now().Add(-72 * time.Hour).UTC().Format(time.RFC3339)
-
-	for _, tc := range []struct {
-		name   string
-		config string
-		info   *docker.ImageInfo
-		opts   toolimage.BuildOptions
-		want   string
-	}{
-		{
-			name: "keeps a day within the default age",
-			info: &docker.ImageInfo{AptRefreshed: threeDaysAgo},
-			want: threeDaysAgo,
-		},
-		{
-			name:   "is today after agentic.json's age",
-			config: `{"apt_refresh_days":2}`,
-			info:   &docker.ImageInfo{AptRefreshed: threeDaysAgo},
-			want:   docker.NewAptRefresh(),
-		},
-		{
-			name: "is today with no-cache",
-			info: &docker.ImageInfo{AptRefreshed: threeDaysAgo},
-			opts: toolimage.BuildOptions{NoCache: true},
-			want: docker.NewAptRefresh(),
-		},
-		{
-			name: "is today without an image",
-			want: docker.NewAptRefresh(),
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			// Arrange
-			svc := newTestService(t, &dockertest.Fake{}, &fakeUpstream{})
-			if tc.config != "" {
-				path := agentichome.ConfigFile(svc.home)
-				require.NoError(t, os.WriteFile(path, []byte(tc.config), 0o600))
-			}
-
-			// Act
-			got, err := svc.aptRefresh(tc.info, tc.opts)
-
-			// Assert
-			require.NoError(t, err)
-			assert.Equal(t, tc.want, got)
-		})
-	}
 }
 
 func Test_Service_toolUpToDate(t *testing.T) {

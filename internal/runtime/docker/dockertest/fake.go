@@ -32,6 +32,7 @@ type Fake struct {
 	BuildAquaImageFn        func(sidecars.BuildOptions) error
 	BuildDockerdImageFn     func(string, *docker.ImageInfo) error
 	PullBaseFn              func(string, string) (bool, error)
+	PullImageFn             func(string) error
 	InspectImageFn          func(string) (*docker.ImageInfo, error)
 	ListAllImagesFn         func(...docker.ImageFilter) ([]*docker.ImageInfo, error)
 	SaveImageFn             func(string, io.Writer) error
@@ -112,6 +113,14 @@ func (f *Fake) PullBase(image, base string) (bool, error) {
 	}
 
 	return f.PullBaseFn(image, base)
+}
+
+func (f *Fake) PullImage(image string) error {
+	if f.PullImageFn == nil {
+		return nil
+	}
+
+	return f.PullImageFn(image)
 }
 
 func (f *Fake) BuildProxyImage(image, version, sourceDir string, opts sidecars.BuildOptions) error {

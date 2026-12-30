@@ -8,6 +8,7 @@ import (
 
 // Docker is the subset of *docker.Client this package uses.
 type Docker interface {
+	PullImage(image string) error
 	InspectImage(name string) (*docker.ImageInfo, error)
 	BuildTool(t tools.Tool, image string, opts toolimage.BuildOptions) error
 	PruneImages() (string, error)

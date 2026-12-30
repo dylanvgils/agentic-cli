@@ -117,11 +117,18 @@ func (s *Service) DryRun(plan Plan) error {
 
 // Apply rebuilds each target, then prunes; a failed target never stops the others.
 func (s *Service) Apply(plan Plan) error {
+	cfg, err := agentichome.LoadConfig(s.home)
+	if err != nil {
+		return err
+	}
+	aptRefresh := docker.AptRefresh(cfg.AptRefresh())
+
 	// Shared, so namespaces reuse layers
 	cacheBust := docker.NewCacheBust()
 	failures := logging.NewFailures("update", len(plan.Targets))
 	for _, t := range plan.Targets {
 		t.Opts.CacheBust = cacheBust
+		t.Opts.AptRefresh = aptRefresh
 		if err := s.apply(t); err != nil {
 			failures.Fail(t.Image, err)
 			continue
@@ -178,17 +185,11 @@ func (s *Service) apply(t Target) error {
 	toolUpToDate := s.toolUpToDate(t.Tool, info)
 	s.reportRequest(t, info)
 
-	aptRefresh, err := s.aptRefresh(info, t.Opts)
-	if err != nil {
-		return err
-	}
-	reportAptRefresh(info, aptRefresh)
-
-	target := t
-	target.Opts.AptRefresh = aptRefresh
+	reportAptRefresh(info, t.Opts.AptRefresh)
 
 	// With other inputs, the old key can match an older install
-	sameInstall := toolUpToDate && docker.SameInputs(info, t.Tool, s.layers, target.Opts)
+	sameInstall := toolUpToDate && docker.SameInputs(info, t.Tool, s.layers, t.Opts)
+	target := t
 	target.Opts.CacheBust = rebuildCacheBust(t.Opts, info, sameInstall)
 
 	unchanged := sameInstall && info.CLIVersion == buildinfo.Version
@@ -204,20 +205,6 @@ func (s *Service) reportRequest(t Target, info *docker.ImageInfo) {
 	toolOpts := t.Opts.ForTool(t.Tool, s.layers)
 	changes := layerChanges(s.layers, info, toolOpts)
 	reportLayerChanges(changes)
-}
-
-// aptRefresh returns info's apt refresh day, or today when it is missing or too old.
-func (s *Service) aptRefresh(info *docker.ImageInfo, opts toolimage.BuildOptions) (string, error) {
-	if info == nil || opts.NoCache {
-		return docker.NewAptRefresh(), nil
-	}
-
-	cfg, err := agentichome.LoadConfig(s.home)
-	if err != nil {
-		return "", err
-	}
-
-	return docker.AptRefresh(info.AptRefreshed, cfg.AptRefresh()), nil
 }
 
 // toolUpToDate reports info's version of t against upstream; false when unbuilt or inconclusive.
@@ -454,7 +441,7 @@ func recoverCustomInstalls(home string, info *docker.ImageInfo, configInstalls [
 
 	if len(missing) > 0 {
 		names := strings.Join(missing, ", ")
-		logging.Warnf("%s: custom installs %s not found in .agenticrc.toml, rebuilding without them", info.Image, names)
+		logging.Warnf("%s: custom installs %s not found in .agenticrc.toml, a rebuild leaves them out", info.Image, names)
 	}
 	return installs
 }

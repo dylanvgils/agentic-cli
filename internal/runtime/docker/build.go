@@ -45,7 +45,7 @@ func (c *Client) prepareToolBuild(opts toolimage.BuildOptions) error {
 	}
 
 	base := buildsteps.DebianImageFor(opts.Registry, opts.Versions[layers.BaseName])
-	return c.pullImage(base)
+	return c.PullImage(base)
 }
 
 // buildToolImage generates t's Dockerfile and builds image from it.

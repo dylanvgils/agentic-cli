@@ -161,7 +161,10 @@ func resolveToolStage(t tools.Tool, prevStage string, extras []layers.Layer) doc
 
 // aptRefreshArg declares APT_REFRESH, part of the cache key of the RUNs after it.
 func aptRefreshArg() dockerfile.Instruction {
-	return dockerfile.Arg{Key: "APT_REFRESH", Default: ""}
+	return dockerfile.Arg{
+		Key:     "APT_REFRESH",
+		Default: "",
+	}
 }
 
 // cacheBustInstructions declares CACHEBUST and references it in a no-op RUN, so --build-arg CACHEBUST=<value> busts the rest of the stage's cache.

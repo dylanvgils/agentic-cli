@@ -440,6 +440,35 @@ func TestService_Apply(t *testing.T) {
 		assert.Equal(t, got[0], got[1])
 	})
 
+	t.Run("pulls the base image once and reuses an image's cache bust", func(t *testing.T) {
+		// Arrange
+		iostreamstest.StubErr(t)
+		pulls := 0
+		var got []string
+		info := &docker.ImageInfo{
+			VersionArgs:  docker.VersionArgsLabel(layers.Builtin(), layers.BuildLayers(nil), nil),
+			CacheBust:    "recorded",
+			AptRefreshed: docker.AptRefresh(7 * 24 * time.Hour),
+		}
+		d := &dockertest.Fake{
+			PullImageFn:    func(string) error { pulls++; return nil },
+			InspectImageFn: dockertest.InspectReturns(info, nil),
+			BuildToolFn: func(_ tools.Tool, _ string, opts toolimage.BuildOptions) error {
+				got = append(got, opts.CacheBust)
+				return nil
+			},
+		}
+		svc := New(d, builtinRegistry(), layers.Builtin(), t.TempDir())
+
+		// Act
+		err := svc.Apply(newPlan(toolimage.BuildOptions{}, "claude", "claude"))
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, 1, pulls)
+		assert.Equal(t, []string{"recorded", "recorded"}, got)
+	})
+
 	t.Run("remembers a built project tool", func(t *testing.T) {
 		// Arrange
 		iostreamstest.StubErr(t)
@@ -584,132 +613,128 @@ func TestService_Apply(t *testing.T) {
 	})
 }
 
-func Test_Service_withCacheKeys(t *testing.T) {
-	const aptInterval = 7 * 24 * time.Hour
-	newKeys := toolimage.BuildOptions{
-		CacheBust:  "new",
-		AptRefresh: docker.NewAptRefresh(),
+func Test_Service_pullBase(t *testing.T) {
+	const base = "registry.example.test/debian:12-slim"
+
+	for _, tc := range []struct {
+		name     string
+		opts     toolimage.BuildOptions
+		err      error
+		want     []string
+		wantLogs string
+	}{
+		{
+			name: "pulls the base image",
+			want: []string{base},
+		},
+		{
+			name:     "a failed pull only warns",
+			err:      errors.New("unreachable"),
+			want:     []string{base},
+			wantLogs: "agentic: warning: could not check for a newer base image: unreachable\n",
+		},
+		{
+			name: "leaves a requested pull to the build",
+			opts: toolimage.BuildOptions{Pull: true},
+		},
+		{
+			name: "leaves the pull of no-cache to the build",
+			opts: toolimage.BuildOptions{NoCache: true},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			var pulled []string
+			d := &dockertest.Fake{PullImageFn: func(image string) error {
+				pulled = append(pulled, image)
+				return tc.err
+			}}
+			svc := New(d, builtinRegistry(), layers.Builtin(), t.TempDir())
+			opts := tc.opts
+			opts.Registry = "registry.example.test"
+			opts.Versions = map[string]string{layers.BaseName: "12-slim"}
+
+			// Act
+			logs := iostreamstest.CaptureErr(t, func() { svc.pullBase(opts) })
+
+			// Assert
+			assert.Equal(t, tc.want, pulled)
+			assert.Equal(t, tc.wantLogs, logs)
+		})
 	}
-	shared := docker.SharedAptRefresh(aptInterval)
-	builtYesterday := &docker.ImageInfo{AptRefreshed: yesterday()}
+}
+
+func Test_Service_cacheBust(t *testing.T) {
+	set := layers.Builtin()
+	baseLayers := layers.BuildLayers(nil)
+	built := &docker.ImageInfo{
+		VersionArgs: docker.VersionArgsLabel(set, baseLayers, nil),
+		CacheBust:   "recorded",
+	}
 
 	for _, tc := range []struct {
 		name string
 		info *docker.ImageInfo
 		err  error
 		opts toolimage.BuildOptions
-		want toolimage.BuildOptions
+		want string
 	}{
 		{
-			name: "new ones without an image",
-			want: newKeys,
+			name: "keeps the image's for the same inputs",
+			info: built,
+			want: "recorded",
 		},
 		{
-			name: "new ones when the image can't be inspected",
-			err:  errors.New("inspect failed"),
-			want: newKeys,
+			name: "is new for other inputs",
+			info: built,
+			opts: toolimage.BuildOptions{AptPackages: []string{"make"}},
+			want: "new",
 		},
 		{
-			name: "new ones with no-cache",
-			info: builtYesterday,
+			name: "is new for other custom installs",
+			info: built,
+			opts: toolimage.BuildOptions{CustomInstalls: []agenticrc.CustomInstall{{Name: "helm"}}},
+			want: "new",
+		},
+		{
+			name: "is new with no-cache",
+			info: built,
 			opts: toolimage.BuildOptions{NoCache: true},
-			want: toolimage.BuildOptions{
-				NoCache:    true,
-				CacheBust:  newKeys.CacheBust,
-				AptRefresh: newKeys.AptRefresh,
-			},
+			want: "new",
 		},
 		{
-			name: "the image's",
-			info: builtYesterday,
-			want: toolimage.BuildOptions{
-				CacheBust:  newKeys.CacheBust,
-				AptRefresh: builtYesterday.AptRefreshed,
-			},
+			name: "is new without an image",
+			want: "new",
 		},
 		{
-			name: "shared ones for an imported cache",
-			info: builtYesterday,
+			name: "is new when the image can't be inspected",
+			err:  errors.New("inspect failed"),
+			want: "new",
+		},
+		{
+			name: "is empty for an imported cache",
+			info: built,
 			opts: toolimage.BuildOptions{CacheFrom: []string{"type=local,src=/a"}},
-			want: toolimage.BuildOptions{
-				CacheFrom:  []string{"type=local,src=/a"},
-				AptRefresh: shared,
-			},
 		},
 		{
-			name: "shared ones for an exported cache, also with no-cache",
+			name: "is empty for an exported cache, also with no-cache",
 			opts: toolimage.BuildOptions{
 				NoCache: true,
 				CacheTo: []string{"type=local,dest=/a"},
-			},
-			want: toolimage.BuildOptions{
-				NoCache:    true,
-				CacheTo:    []string{"type=local,dest=/a"},
-				AptRefresh: shared,
 			},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			d := &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(tc.info, tc.err)}
-			svc := New(d, builtinRegistry(), layers.Builtin(), t.TempDir())
+			svc := New(d, builtinRegistry(), set, t.TempDir())
 			target := Target{Tool: tools.Tool{Name: "testtool"}}
 
 			// Act
-			got := svc.withCacheKeys(tc.opts, target, newKeys.CacheBust, aptInterval)
+			got := svc.cacheBust(tc.opts, target, "new")
 
 			// Assert
 			assert.Equal(t, tc.want, got)
-		})
-	}
-}
-
-func Test_Service_withImageKeys(t *testing.T) {
-	set := layers.Builtin()
-	baseLayers := layers.BuildLayers(nil)
-	info := &docker.ImageInfo{
-		VersionArgs:  docker.VersionArgsLabel(set, baseLayers, nil),
-		CacheBust:    "recorded",
-		AptRefreshed: yesterday(),
-	}
-
-	for _, tc := range []struct {
-		name string
-		opts toolimage.BuildOptions
-		want string
-	}{
-		{
-			name: "keeps the cache bust for the same inputs",
-			opts: toolimage.BuildOptions{CacheBust: "new"},
-			want: "recorded",
-		},
-		{
-			name: "takes a new cache bust for other inputs",
-			opts: toolimage.BuildOptions{
-				CacheBust:   "new",
-				AptPackages: []string{"make"},
-			},
-			want: "new",
-		},
-		{
-			name: "takes a new cache bust for other custom installs",
-			opts: toolimage.BuildOptions{
-				CacheBust:      "new",
-				CustomInstalls: []agenticrc.CustomInstall{{Name: "helm"}},
-			},
-			want: "new",
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			// Arrange
-			svc := New(&dockertest.Fake{}, builtinRegistry(), set, t.TempDir())
-
-			// Act
-			got := svc.withImageKeys(tc.opts, tools.Tool{Name: "testtool"}, info, 7*24*time.Hour)
-
-			// Assert
-			assert.Equal(t, tc.want, got.CacheBust)
-			assert.Equal(t, info.AptRefreshed, got.AptRefresh)
 		})
 	}
 }

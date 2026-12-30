@@ -70,10 +70,10 @@ run = [
 - To change an image during `agentic update`, pass `--apt` or `--<layer>` to add packages or pins, or a `--*-exact` flag. `--base` replaces the image's runtimes with the config's plus the ones you pass.
 - `agentic update` prints `version: X -> Y` (or `X (up to date)`) first. Without changes it skips the build, except after an `agentic upgrade`; `--no-cache` forces one.
 - `agentic build` reuses the installed tool while the steps before it are unchanged; `agentic update` gets the latest.
-- Both reinstall apt packages older than [`apt_refresh_days`](config.md#agenticjson).
+- Both reinstall the apt packages once every [`apt_refresh_days`](config.md#agenticjson), on the same day for all images.
 - Unpinned runtimes follow agentic's defaults: `agentic update` rebuilds when one changes and lists each change under `layers:`.
 - If an image's custom installs are missing from the [data directory](disk-space.md#data-directory), `agentic update` takes them from `.agenticrc.toml` and warns about any it can't find.
-- Base images use floating tags. `agentic update` checks for a new one at most once every 24h per image and rebuilds on it; `--pull` checks now, `--pull=false` never. `agentic build` pulls with `--pull` or `--no-cache`, and always pulls Debian when you add apt packages.
+- Base images use floating tags. `agentic update` checks for a new one at most once every 24h per image and rebuilds on it; `--pull` checks now, `--pull=false` never. `agentic build` always uses the newest Debian image; if the registry is unreachable it warns and uses the local one, unless you pass `--pull` or `--no-cache` or add apt packages.
 - `agentic run` checks for a newer tool version at most every 6 hours and, in a terminal, offers to update first. Turn it off with `check_updates = false` under `[run]`.
 
 ### Updating aqua packages
@@ -121,4 +121,4 @@ To pull base images through a registry proxy (Harbor, Nexus, Artifactory, an ECR
 Each tool's install script is checked against a pinned SHA256 before it runs. If a build fails on a stale checksum:
 
 1. Run `agentic upgrade` to get the current pins, and build again.
-2. If it still fails, build with `--skip-install-checksum` to skip the check once.
+2. If it still fails, build with `--skip-install-checksum` to skip the check once. The next `build` or `update` without the flag installs the tool again, with the check.

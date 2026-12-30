@@ -315,36 +315,6 @@ func TestIsFresh(t *testing.T) {
 	}
 }
 
-func TestAptRefresh(t *testing.T) {
-	yesterday := formatLabelTime(time.Now().Add(-24 * time.Hour))
-
-	for _, tc := range []struct {
-		name      string
-		refreshed string
-		want      string
-	}{
-		{
-			name:      "keeps a recent day",
-			refreshed: yesterday,
-			want:      yesterday,
-		},
-		{
-			name:      "replaces an old day",
-			refreshed: "2020-01-01T00:00:00Z",
-			want:      NewAptRefresh(),
-		},
-		{name: "replaces a missing day", want: NewAptRefresh()},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			// Act
-			got := AptRefresh(tc.refreshed, 48*time.Hour)
-
-			// Assert
-			assert.Equal(t, tc.want, got)
-		})
-	}
-}
-
 func TestSameInputs(t *testing.T) {
 	set := layers.Builtin()
 	tool := tools.Tool{
@@ -378,13 +348,38 @@ func TestSameInputs(t *testing.T) {
 			},
 			want: true,
 		},
-		{name: "another definition", change: func(info *ImageInfo) { info.DefinitionHash = "other" }},
-		{name: "other bases", change: func(info *ImageInfo) { info.RequestedBases = "" }},
-		{name: "other layer versions", change: func(info *ImageInfo) { info.VersionArgs = "java@0-old" }},
-		{name: "other pins", change: func(info *ImageInfo) { info.VersionPins = "" }},
-		{name: "other apt packages", change: func(info *ImageInfo) { info.Apt = "" }},
-		{name: "other aqua packages", change: func(info *ImageInfo) { info.Aqua = "" }},
-		{name: "older apt packages", change: func(info *ImageInfo) { info.AptRefreshed = "" }},
+		{
+			name:   "another definition",
+			change: func(info *ImageInfo) { info.DefinitionHash = "other" },
+		},
+		{
+			name:   "a skipped checksum",
+			change: func(info *ImageInfo) { info.Checksum = "skipped" },
+		},
+		{
+			name:   "other bases",
+			change: func(info *ImageInfo) { info.RequestedBases = "" },
+		},
+		{
+			name:   "other layer versions",
+			change: func(info *ImageInfo) { info.VersionArgs = "java@0-old" },
+		},
+		{
+			name:   "other pins",
+			change: func(info *ImageInfo) { info.VersionPins = "" },
+		},
+		{
+			name:   "other apt packages",
+			change: func(info *ImageInfo) { info.Apt = "" },
+		},
+		{
+			name:   "other aqua packages",
+			change: func(info *ImageInfo) { info.Aqua = "" },
+		},
+		{
+			name:   "older apt packages",
+			change: func(info *ImageInfo) { info.AptRefreshed = "" },
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
@@ -400,12 +395,12 @@ func TestSameInputs(t *testing.T) {
 	}
 }
 
-func TestSharedAptRefresh(t *testing.T) {
+func TestAptRefresh(t *testing.T) {
 	// Arrange
 	week := 7 * 24 * time.Hour
 
 	// Act
-	got := SharedAptRefresh(week)
+	got := AptRefresh(week)
 
 	// Assert
 	start, err := time.Parse(time.RFC3339, got)
@@ -429,6 +424,7 @@ func TestImageLabelPairs(t *testing.T) {
 		labelTool,
 		labelToolDefinition,
 		labelToolVersion,
+		labelToolChecksum,
 		labelBase,
 		labelRequestedBases,
 		labelVersionArgs,
@@ -509,12 +505,13 @@ func TestStampImageLabels(t *testing.T) {
 			{Name: "golangci-lint", Run: []string{"echo lint"}},
 		}
 		opts := toolimage.BuildOptions{
-			BaseOverride:   []string{"java"},
-			Versions:       map[string]string{"java": "17"},
-			AptPackages:    []string{"make", "gcc"},
-			CustomInstalls: installs,
-			CacheBust:      "2026-08-21T07:18:37Z",
-			AptRefresh:     "2026-08-21T00:00:00Z",
+			BaseOverride:        []string{"java"},
+			Versions:            map[string]string{"java": "17"},
+			AptPackages:         []string{"make", "gcc"},
+			CustomInstalls:      installs,
+			CacheBust:           "2026-08-21T07:18:37Z",
+			AptRefresh:          "2026-08-21T00:00:00Z",
+			SkipInstallChecksum: true,
 		}
 
 		// Act
@@ -526,6 +523,7 @@ func TestStampImageLabels(t *testing.T) {
 		assert.Contains(t, capturedArgs, "--label="+labelTool+"=claude")
 		assert.Contains(t, capturedArgs, "--label="+labelToolDefinition+"=test-hash")
 		assert.Contains(t, capturedArgs, "--label="+labelToolVersion+"=21.0.1")
+		assert.Contains(t, capturedArgs, "--label="+labelToolChecksum+"=skipped")
 		assert.Contains(t, capturedArgs, "--label="+labelBase+"=java@21.0.1")
 		assert.Contains(t, capturedArgs, "--label="+labelVersionArgs+"="+layers.BaseName+"@"+versions.Defaults().Debian+",java@17")
 		assert.Contains(t, capturedArgs, "--label="+labelVersionPins+"=java@17", "records only the pinned versions")
@@ -547,7 +545,15 @@ func TestStampImageLabels(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		for _, key := range []string{labelToolDefinition, labelToolVersion, labelApt, labelCustomInstalls, labelCacheBust} {
+		unset := []string{
+			labelToolDefinition,
+			labelToolVersion,
+			labelToolChecksum,
+			labelApt,
+			labelCustomInstalls,
+			labelCacheBust,
+		}
+		for _, key := range unset {
 			assert.False(t, hasArgWithPrefix(capturedArgs, "--label="+key+"="), "unexpected %s label in args", key)
 		}
 	})

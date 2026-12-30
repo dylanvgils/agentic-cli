@@ -7,7 +7,7 @@ import (
 
 // PullBase pulls base and reports whether image is built on it.
 func (c *Client) PullBase(image, base string) (bool, error) {
-	if err := c.pullImage(base); err != nil {
+	if err := c.PullImage(base); err != nil {
 		return false, err
 	}
 
@@ -24,8 +24,8 @@ func (c *Client) PullBase(image, base string) (bool, error) {
 	return hasBaseLayers(layers, baseLayers), nil
 }
 
-// pullImage pulls image, so later builds without a pull don't use an older local copy.
-func (c *Client) pullImage(image string) error {
+// PullImage pulls image, so later builds without a pull don't use an older local copy.
+func (c *Client) PullImage(image string) error {
 	if _, err := c.run("pull", arg("quiet"), image); err != nil {
 		return fmt.Errorf("pull %s: %w", image, err)
 	}

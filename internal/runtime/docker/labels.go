@@ -107,23 +107,8 @@ func NewCacheBust() string {
 	return time.Now().UTC().Format(time.RFC3339Nano)
 }
 
-// NewAptRefresh returns today, so images built on one day share their apt packages.
-func NewAptRefresh() string {
-	today := time.Now().UTC().Truncate(24 * time.Hour)
-	return formatLabelTime(today)
-}
-
-// AptRefresh returns refreshed while within interval, else a new one.
-func AptRefresh(refreshed string, interval time.Duration) string {
-	if IsFresh(refreshed, interval) {
-		return refreshed
-	}
-
-	return NewAptRefresh()
-}
-
-// SharedAptRefresh returns the start of the current interval, the same on every machine.
-func SharedAptRefresh(interval time.Duration) string {
+// AptRefresh returns the start of the current interval, so all images share their apt packages.
+func AptRefresh(interval time.Duration) string {
 	start := time.Now().UTC().Truncate(interval)
 	return formatLabelTime(start)
 }
@@ -203,6 +188,7 @@ func imageLabelPairs(info ImageInfo) []struct{ key, value string } {
 		{labelTool, info.Tool},
 		{labelToolDefinition, info.DefinitionHash},
 		{labelToolVersion, info.Version},
+		{labelToolChecksum, info.Checksum},
 		{labelBase, info.Base},
 		{labelRequestedBases, info.RequestedBases},
 		{labelVersionArgs, info.VersionArgs},
@@ -272,6 +258,7 @@ func (c *Client) stampImageLabels(image string, t tools.Tool, opts toolimage.Bui
 func SameInputs(info *ImageInfo, t tools.Tool, set *layers.Set, opts toolimage.BuildOptions) bool {
 	recorded := ImageInfo{
 		DefinitionHash: info.DefinitionHash,
+		Checksum:       info.Checksum,
 		RequestedBases: info.RequestedBases,
 		VersionArgs:    info.VersionArgs,
 		VersionPins:    info.VersionPins,
@@ -288,8 +275,14 @@ func inputInfo(t tools.Tool, set *layers.Set, opts toolimage.BuildOptions) Image
 	toolOpts := opts.ForTool(t, set)
 	buildLayers := layers.BuildLayers(toolOpts.BaseOverride)
 
+	checksum := ""
+	if opts.SkipInstallChecksum {
+		checksum = "skipped"
+	}
+
 	return ImageInfo{
 		DefinitionHash: t.DefinitionHash,
+		Checksum:       checksum,
 		RequestedBases: strings.Join(opts.BaseOverride, ","),
 		VersionArgs:    VersionArgsLabel(set, buildLayers, opts.Versions),
 		VersionPins:    buildVersionPinsLabel(opts.Versions),

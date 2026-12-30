@@ -237,7 +237,10 @@ func TestBuildImage(t *testing.T) {
 	}{
 		{
 			name: "no-cache pulls and keeps the cache bust",
-			opts: toolimage.BuildOptions{NoCache: true, CacheBust: "shared-value"},
+			opts: toolimage.BuildOptions{
+				NoCache:   true,
+				CacheBust: "shared-value",
+			},
 			want: []string{
 				"--no-cache",
 				"--pull",

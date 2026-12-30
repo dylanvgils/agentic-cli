@@ -21,7 +21,7 @@ Stored at `$AGENTIC_HOME/agentic.json`. Agentic creates it when missing and neve
 | `registry`           | scalar | Registry prefix for base image pulls. See [Registry proxy](images.md#registry-proxy).                                      | `--registry`       |
 | `docker_context`     | scalar | Machine-wide default Docker context. See [Precedence](#precedence).                                                        | `--docker-context` |
 | `log_retention_days` | scalar | Days to keep [log dirs](disk-space.md#data-directory). Default: `3`.                                                       | -                  |
-| `apt_refresh_days`   | scalar | Days before an image's apt packages are [reinstalled](images.md#versions-and-updates). Default: `7`.                       | -                  |
+| `apt_refresh_days`   | scalar | Days between [reinstalls](images.md#versions-and-updates) of the apt packages. Default: `7`.                               | -                  |
 | `allowed_tools`      | list   | Tools you can build and run on this machine; projects can only narrow it, and `update --all` skips the rest. Default: all. | -                  |
 | `marketplaces`       | list   | [Marketplaces](#marketplaces) to [use in every project](marketplaces.md#use-in-every-project).                             | -                  |
 

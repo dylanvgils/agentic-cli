@@ -4,11 +4,11 @@ package build
 import (
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
+	"github.com/dylanvgils/agentic-cli/internal/image/buildsteps"
 	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
@@ -123,8 +123,11 @@ func (s *Service) Apply(plan Plan) error {
 		return err
 	}
 
+	opts.AptRefresh = docker.AptRefresh(cfg.AptRefresh())
+	s.pullBase(opts)
+
 	// Shared, so tools reuse layers
-	cacheBust := docker.NewCacheBust()
+	newBust := docker.NewCacheBust()
 
 	failures := logging.NewFailures("build", len(plan.Targets))
 	for _, t := range plan.Targets {
@@ -133,7 +136,8 @@ func (s *Service) Apply(plan Plan) error {
 			logging.Detail(line)
 		}
 
-		targetOpts := s.withCacheKeys(opts, t, cacheBust, cfg.AptRefresh())
+		targetOpts := opts
+		targetOpts.CacheBust = s.cacheBust(opts, t, newBust)
 		if err := s.docker.BuildTool(t.Tool, t.Image, targetOpts); err != nil {
 			failures.Fail(t.Image, err)
 			continue
@@ -154,45 +158,42 @@ func (s *Service) Apply(plan Plan) error {
 	return failures.Err()
 }
 
-// withCacheKeys returns opts with new cache keys, or those of an external cache or t's image.
-func (s *Service) withCacheKeys(
-	opts toolimage.BuildOptions, t Target, cacheBust string, aptInterval time.Duration,
-) toolimage.BuildOptions {
-	keyed := opts
-	if len(opts.CacheFrom) > 0 || len(opts.CacheTo) > 0 {
-		// Only keys every machine agrees on match an external cache
-		keyed.AptRefresh = docker.SharedAptRefresh(aptInterval)
-		return keyed
+// pullBase pulls the newest base image; on a failure the build uses the local one.
+func (s *Service) pullBase(opts toolimage.BuildOptions) {
+	// BuildTool pulls it, and fails when it can't
+	if opts.Pull || opts.NoCache {
+		return
 	}
 
-	keyed.CacheBust = cacheBust
-	keyed.AptRefresh = docker.NewAptRefresh()
+	base := buildsteps.DebianImageFor(opts.Registry, opts.Versions[layers.BaseName])
+	if err := s.docker.PullImage(base); err != nil {
+		logging.Warnf("could not check for a newer base image: %v", err)
+	}
+}
+
+// cacheBust returns the cache bust of t's image for the same inputs, else newBust.
+func (s *Service) cacheBust(opts toolimage.BuildOptions, t Target, newBust string) string {
+	// Only a key every machine agrees on matches an external cache
+	if len(opts.CacheFrom) > 0 || len(opts.CacheTo) > 0 {
+		return ""
+	}
+
 	if opts.NoCache {
-		return keyed
+		return newBust
 	}
 
 	info, err := s.docker.InspectImage(t.Image)
 	if err != nil || info == nil {
-		return keyed
+		return newBust
 	}
-
-	return s.withImageKeys(keyed, t.Tool, info, aptInterval)
-}
-
-// withImageKeys returns opts with the cache keys of info that still apply.
-func (s *Service) withImageKeys(
-	opts toolimage.BuildOptions, t tools.Tool, info *docker.ImageInfo, aptInterval time.Duration,
-) toolimage.BuildOptions {
-	keyed := opts
-	keyed.AptRefresh = docker.AptRefresh(info.AptRefreshed, aptInterval)
 
 	// With other inputs, the old key can match an older install
 	sameInstalls := info.CustomInstallsHash == agentichome.CustomInstallsHash(opts.CustomInstalls)
-	if sameInstalls && docker.SameInputs(info, t, s.layers, keyed) {
-		keyed.CacheBust = info.CacheBust
+	if sameInstalls && docker.SameInputs(info, t.Tool, s.layers, opts) {
+		return info.CacheBust
 	}
 
-	return keyed
+	return newBust
 }
 
 // resolveNames returns the allowed tools req builds, after checkDefinition on each.
