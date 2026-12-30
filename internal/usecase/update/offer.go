@@ -9,6 +9,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/version"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 )
 
 // checkInterval bounds how often `agentic run` re-checks a tool's upstream version.
@@ -83,6 +84,9 @@ func (s *Service) applyRecovered(tool, image string, project agenticrc.Project, 
 	if info != nil {
 		target.Opts = recoverOpts(s.home, info, target.Opts)
 	}
+
+	target.Opts.CacheBust = docker.NewCacheBust()
+
 	return s.updateImage(target)
 }
 

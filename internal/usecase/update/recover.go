@@ -14,13 +14,32 @@ import (
 
 // recoverOpts fills opts from info; only pinned layer versions carry over.
 func recoverOpts(home string, info *docker.ImageInfo, opts toolimage.BuildOptions) toolimage.BuildOptions {
-	opts.BaseOverride = docker.RecoveredBaseOverride(info, opts)
+	opts.BaseOverride = recoveredBaseOverride(info, opts)
 	pins := docker.RecoverVersionArgs(info.VersionPins)
 	opts.Versions = mergeVersions(pins, opts.Versions)
-	opts.AptPackages, _ = docker.RecoveredAptPackages(info, opts)
+	opts.AptPackages, _ = recoveredAptPackages(info, opts)
 	opts.AquaPackages = docker.RecoverList(info.Aqua)
 	opts.CustomInstalls = recoverCustomInstalls(home, info, opts.CustomInstalls)
 	return opts
+}
+
+// recoveredBaseOverride returns the bases set in opts, else info's requested ones.
+func recoveredBaseOverride(info *docker.ImageInfo, opts toolimage.BuildOptions) []string {
+	if !opts.BaseExact && len(opts.BaseOverride) == 0 {
+		return docker.RecoverList(info.RequestedBases)
+	}
+
+	return opts.BaseOverride
+}
+
+// recoveredAptPackages adds info's packages to opts' unless exact, and returns info's.
+func recoveredAptPackages(info *docker.ImageInfo, opts toolimage.BuildOptions) (merged, recovered []string) {
+	if opts.AptExact || info.Apt == "" {
+		return opts.AptPackages, nil
+	}
+
+	recovered = docker.RecoverList(info.Apt)
+	return toolimage.MergePackages(recovered, opts.AptPackages), recovered
 }
 
 // recoverCustomInstalls returns info's stored custom installs, else its configInstalls.
@@ -53,21 +72,6 @@ func recoverCustomInstalls(
 		logging.Warnf("%s: custom installs %s not found in .agenticrc.toml, a rebuild leaves them out", info.Image, names)
 	}
 	return installs
-}
-
-// recoverRebuildOpts fills opts from info, and verifies apt only for packages new to it.
-func recoverRebuildOpts(info *docker.ImageInfo, opts toolimage.BuildOptions) toolimage.BuildOptions {
-	userPkgs := opts.AptPackages
-	opts.BaseOverride = docker.RecoveredBaseOverride(info, opts)
-	opts.Pulled = info.Pulled
-
-	var recoveredPkgs []string
-	opts.AptPackages, recoveredPkgs = docker.RecoveredAptPackages(info, opts)
-	if recoveredPkgs != nil {
-		opts.VerifyApt = len(userPkgs) > 0 && hasNewAptPackages(userPkgs, recoveredPkgs)
-	}
-
-	return opts
 }
 
 // mergeVersions combines recovered per-layer versions with user overrides, with overrides winning.

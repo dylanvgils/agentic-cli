@@ -235,7 +235,7 @@ func Test_Service_applyRecovered(t *testing.T) {
 		}, built.opts[0].CustomInstalls)
 	})
 
-	t.Run("missing image builds with the rc's custom installs", func(t *testing.T) {
+	t.Run("missing image builds with the rc's custom installs and a new cache bust", func(t *testing.T) {
 		// Arrange
 		d := &dockertest.Fake{}
 		built := stubBuilds(d, nil)
@@ -251,6 +251,7 @@ func Test_Service_applyRecovered(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, []string{"agentic-claude"}, built.images)
 		assert.Equal(t, rc.Build.CustomInstalls, built.opts[0].CustomInstalls)
+		assert.NotEmpty(t, built.opts[0].CacheBust)
 	})
 
 	t.Run("build error propagates", func(t *testing.T) {
