@@ -17,10 +17,14 @@ paths:
 - A comment you add or change is one line, max 90 characters:
   - Say what the code does. Give a reason only for a constraint the code doesn't show.
   - Rewrite an existing comment instead of extending it.
+  - Write "the tool" instead of a tool's name, also in help text. Exempt: that tool's own package and command examples.
+  - Never add a `TODO`: report the open question in your reply.
 - The package comment of a `main` package is `// Command x ...`.
 
 ## Statements
 
+- When a block in a func needs a comment to say what it does, move it to a func with that name.
+- Put a blank line after each step in a func you add or change: a call with its error check, a loop or an `if` block.
 - Put one item per line in:
   - Struct literals with 2+ fields.
   - Slice and map literals with 2+ entries.
@@ -36,6 +40,7 @@ paths:
 - A field chain of 3+ hops (`rc.Run.Proxy.Credentials`) used twice in a func gets a local variable.
 - The same condition on a field chain in 2+ files becomes a method (`RunSpec.ProxyEnabled()`).
 - Never reassign a param; bind a new local.
+- Pass external commands their long flags (`--quiet`, not `-q`), if they have one.
 - Command args with 3+ flags go one flag per line. Start from a variable, never `append([]string{...}, f()...)`.
 - Merge two loops over one collection that skip each other's items into one loop with a branch.
 - When a format changes, delete the checks and comments for the old one.

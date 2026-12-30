@@ -14,6 +14,7 @@ How to run them: `docs/development.md`.
   - `proxy`: everything else, against `ServingUpstream`.
 - `perf` never asserts timings.
 - `TestMain` calls the `...Main` func in `platform/setup.go` that builds the images it needs.
+- A shell script goes in a named func or const in `helpers_test.go`, never inline in the test.
 - A helper used by 2+ packages goes in `platform`.
 - Packages share one daemon and run in parallel: scope checks with `ToolRun.Containers`/`Proxy`, never count the daemon's containers.
 - Only `cmd/cleanup` removes shared resources.

@@ -15,6 +15,7 @@ paths:
   - Shared setup in a parent test gets no marker.
   - `// Act + Assert` is only for asserts that run the call themselves (`assert.Panics`, `assert.Eventually`).
 - Compare whole values: `Equal`, not several `Contains`; `EqualError`, not `ErrorContains`. Use `Contains` only for output the test doesn't control.
+- Use dummy values: `*.example.test` hosts, `test-secret`, `/example/...` paths. Use a real host, token or key format only when the code under test checks for it.
 - Helpers used by 2+ test files go in `helpers_test.go`. Helpers clean up with `t.Cleanup`.
 - Name fake types `fake...`, and funcs that replace a dependency `stub...`.
 - Fake runtime clients with `dockertest.Fake` and `microsandboxtest.Fake`, in `internal/cli` with `stubDocker`. A newly used client method gets a `<Method>Fn` field there.
