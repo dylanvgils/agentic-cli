@@ -14,4 +14,6 @@ Templates: `internal/image/sidecars/aqua-update.sh` for a script, `internal/imag
 - A script with 2+ tasks gives each its own function. Main then holds only variables, conditions, loops and calls.
 - One step per line: `if` blocks, never `&& ... || continue`. A single `cmd || warn "..."` or `cmd || return 1` is allowed.
 - A pipeline of 3+ commands gets its own function, one command per line.
+- Use a command's long flags (`--quiet`, not `-q`), if it has one.
+- Never add a `TODO`: report the open question in your reply.
 - A comment you add or change is one line, max 90 characters.

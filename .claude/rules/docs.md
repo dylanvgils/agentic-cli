@@ -12,6 +12,7 @@ paths:
 - When you change the feature list in `README.md`, make the same change in `docs/overview.md`, and the other way around.
 - When behavior changes, edit the text that describes it; never append a bullet.
 - Give a reason only if the user acts on it.
+- Write "the tool" instead of a tool's name. Exempt: behavior only that tool has, and command examples.
 - Leave out internals a user can't act on. Contributor details go in `docs/development.md`.
 - Only `development.md`, `dockerfile-dsl.md` and `lifecycle.md` name Go funcs or `internal/` paths.
 - Max 3 sentences per paragraph. A table cell has 1, plus a link.
