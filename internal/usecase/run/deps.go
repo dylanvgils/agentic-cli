@@ -56,6 +56,8 @@ type ToolUpdate struct {
 	Layers []agenticrc.Layer
 	Tool   string
 	Image  string
+	// Registry is the base image prefix
+	Registry string
 }
 
 // ToolUpdates offers a due tool update through prompter and applies it when accepted.

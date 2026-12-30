@@ -15,9 +15,8 @@ import (
 // checkInterval bounds how often `agentic run` re-checks a tool's upstream version.
 const checkInterval = 6 * time.Hour
 
-// Offer checks upstream for a newer version of tool at most once per checkInterval and, when prompter accepts,
-// rebuilds image with its recovered options; only a confirmed update that fails returns an error.
-func (s *Service) Offer(tool, image string, project agenticrc.Project, prompter Prompter) error {
+// Offer checks for a newer tool version when due and rebuilds image if prompter accepts.
+func (s *Service) Offer(tool, image, registry string, project agenticrc.Project, prompter Prompter) error {
 	if !precedence.CheckUpdates(project.Config) {
 		return nil
 	}
@@ -27,9 +26,10 @@ func (s *Service) Offer(tool, image string, project agenticrc.Project, prompter 
 		return nil
 	}
 
-	if err := s.applyRecovered(tool, image, project, prompter); err != nil {
+	if err := s.applyRecovered(tool, image, registry, project, prompter); err != nil {
 		return fmt.Errorf("update failed: %w - run: agentic update %s", err, tool)
 	}
+
 	return nil
 }
 
@@ -64,7 +64,9 @@ func (s *Service) fetchIfDue(tool, image string) (installed, latest string, ok b
 }
 
 // applyRecovered rebuilds image with its recovered options once approver approved changed build settings.
-func (s *Service) applyRecovered(tool, image string, project agenticrc.Project, approver agentichome.SettingsApprover) error {
+func (s *Service) applyRecovered(
+	tool, image, registry string, project agenticrc.Project, approver agentichome.SettingsApprover,
+) error {
 	approved, err := agentichome.CheckSettings(project, s.home, agenticrc.PhaseBuild, approver)
 	if err != nil {
 		return err
@@ -75,12 +77,17 @@ func (s *Service) applyRecovered(tool, image string, project agenticrc.Project, 
 	if err != nil {
 		info = nil
 	}
+
 	target, err := s.target(tool, image, info, rc)
 	if err != nil {
 		return err
 	}
 
-	target.Opts = toolimage.BuildOptions{CustomInstalls: rc.Build.CustomInstalls}
+	target.Opts = toolimage.BuildOptions{
+		Registry:       registry,
+		CustomInstalls: rc.Build.CustomInstalls,
+	}
+
 	if info != nil {
 		target.Opts = recoverOpts(s.home, info, target.Opts)
 	}

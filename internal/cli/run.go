@@ -48,7 +48,7 @@ func (u toolUpdates) Offer(req run.ToolUpdate, prompter run.Prompter) error {
 		Config: req.RC,
 	}
 	svc := update.New(u.docker, u.upstream, toolRegistry, layerSet, req.Home)
-	return svc.Offer(req.Tool, req.Image, project, prompter)
+	return svc.Offer(req.Tool, req.Image, req.Registry, project, prompter)
 }
 
 func init() {
