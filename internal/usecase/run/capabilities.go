@@ -2,6 +2,7 @@ package run
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
@@ -71,6 +72,13 @@ var featureRules = []featureRule{
 		spec:    "credential injection",
 	},
 	{
+		has:      func(f sandbox.Features) bool { return f.PullOnlyCredentials },
+		policy:   policyRefuse,
+		shadowed: func(f sandbox.Features) bool { return f.CredentialInjection },
+		refuse:   refusePullOnly,
+		spec:     "pull-only registry logins",
+	},
+	{
 		has:    func(f sandbox.Features) bool { return f.PathRules },
 		policy: policyWarn,
 		warn: func(req Request) string {
@@ -123,6 +131,7 @@ func requiredFeatures(flags Flags, rc *agenticrc.Config) sandbox.Features {
 		Dind:                dind,
 		DindLimits:          dind && dindLimitsSet(flags, rc),
 		CredentialInjection: hasCredentials,
+		PullOnlyCredentials: setsPullOnly(rc),
 		PathRules:           len(proxy.AllowedPaths) > 0 && viaProxy,
 		ProxyIntegrations:   len(integrations) > 0 && viaProxy,
 		PidsLimit:           flags.Limits.PidsLimit != "" || rc.Run.PidsLimit != "",
@@ -136,6 +145,7 @@ func specFeatures(rs sandbox.RunSpec) sandbox.Features {
 		Proxy:               rs.ProxyEnabled(),
 		ProxyMonitor:        rs.Egress.Mode == sandbox.EgressMonitor,
 		CredentialInjection: len(rs.Credentials) > 0,
+		PullOnlyCredentials: slices.ContainsFunc(rs.Credentials, isPullOnly),
 		PathRules:           rs.ProxyEnabled() && rs.Egress.HasPathRules(),
 		PortsWithProxy:      rs.ProxyEnabled() && len(rs.Ports) > 0,
 	}
@@ -285,6 +295,12 @@ func refusePortsWithProxy(req Request, runtime sandbox.Runtime) error {
 	return fmt.Errorf("%s can't be used with the egress proxy (%s) on the %s runtime, as its run network has no route to the host; %s", ports, cause, runtime, hint)
 }
 
+// refusePullOnly errors on a pull-only registry login msb can't enforce.
+func refusePullOnly(req Request, _ sandbox.Runtime) error {
+	source := layerSource(req.Project.Layers, "[[run.proxy.credentials]]", setsPullOnly)
+	return fmt.Errorf("msb's network rules can't keep the docker-registry login of %s pull-only; use --proxy-backend agentic, or set push = true on it to allow pushes", source)
+}
+
 // dindLimitsSet reports whether flags or rc set Docker daemon limits.
 func dindLimitsSet(flags Flags, rc *agenticrc.Config) bool {
 	return flags.DindLimits != (sandbox.ResourceLimits{}) || rc.Run.Dind.Limits != (agenticrc.Limits{})
@@ -326,6 +342,16 @@ func setsDindEnabled(rc *agenticrc.Config) bool {
 // setsCredentials reports whether rc declares proxy credentials.
 func setsCredentials(rc *agenticrc.Config) bool {
 	return len(rc.Run.Proxy.Credentials) > 0
+}
+
+// setsPullOnly reports whether rc declares a pull-only registry login.
+func setsPullOnly(rc *agenticrc.Config) bool {
+	return slices.ContainsFunc(rc.Run.Proxy.Credentials, agenticrc.Credential.PullOnly)
+}
+
+// isPullOnly reports whether cred is a pull-only registry login.
+func isPullOnly(cred sandbox.Credential) bool {
+	return cred.PullOnly
 }
 
 // setsPathRules reports whether rc declares proxy path rules.

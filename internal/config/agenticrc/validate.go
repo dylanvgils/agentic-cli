@@ -171,7 +171,7 @@ func validateCredential(cred Credential) error {
 		return fmt.Errorf("set either preset or both hosts and header")
 	}
 
-	if err := validateUsername(cred); err != nil {
+	if err := validateRegistryLogin(cred); err != nil {
 		return err
 	}
 
@@ -182,11 +182,15 @@ func validateCredential(cred Credential) error {
 	return nil
 }
 
-// validateUsername requires a username for registry logins only.
-func validateUsername(cred Credential) error {
+// validateRegistryLogin checks the keys only a registry login may set.
+func validateRegistryLogin(cred Credential) error {
 	if cred.Preset != PresetDockerRegistry {
 		if cred.Username != "" {
 			return fmt.Errorf("username needs preset %q", PresetDockerRegistry)
+		}
+
+		if cred.Push {
+			return fmt.Errorf("push needs preset %q", PresetDockerRegistry)
 		}
 
 		return nil

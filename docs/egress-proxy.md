@@ -31,7 +31,7 @@ Only ports 80 and 443 are allowed. Git over SSH fails, so use HTTPS remotes.
 `--proxy-monitor` (or `mode = "monitor"`) blocks only [local and private addresses](#local-and-private-addresses). To find what a tool needs:
 
 1. Run with `--proxy-monitor` and use the tool as usual.
-2. At the end, the run lists the hosts and paths that _would_ have been blocked.
+2. At the end, the run lists the hosts, paths and registry pushes that _would_ have been blocked.
 3. Add the ones you trust to `allowed_hosts` or `allowed_paths`.
 4. Switch to `--proxy`.
 
@@ -90,6 +90,7 @@ With the [microsandbox runtime](microsandbox.md), msb's own network rules enforc
 | Monitor mode                                                      | Refused                                                                                | Yes                       |
 | [Path rules](#path-rules)                                         | Not enforced: the host, and its credentials, are allowed on every path, with a warning | Yes                       |
 | [Credentials](credential-injection.md)                            | Injected by msb                                                                        | Injected by the proxy     |
+| [Pull-only registries](docker-in-docker.md#private-registries)    | Refused: needs `push = true`                                                           | Yes                       |
 | Proxy env vars, [integrations](#tools-that-ignore-proxy-env-vars) | Not set, not needed                                                                    | Yes, with a per-run token |
 | Reachable                                                         | DNS and allowed hosts on ports 80 and 443                                              | Only the proxy, no DNS    |
 
@@ -108,16 +109,17 @@ Blocked hosts are printed at the end of the run. Every attempt is logged as JSON
 
 A host that isn't on the allowlist gets a 403 and `deny`, without a reason. Other failed requests get a `"reason"`, with the cause in `"error"`:
 
-| Reason            | Tool sees                 | When                                                                                                    |
-| ----------------- | ------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `upstream-failed` | 502                       | The upstream host fails; `"error"` can name resolved IPs the tool shouldn't see.                        |
-| `proxy-failed`    | 500, or a closed tunnel   | The proxy itself fails, e.g. on a TLS handshake the tool rejects.                                       |
-| `client-closed`   | -                         | The tool hung up before the response, harmless when it races connections.                               |
-| `no-placeholder`  | The host's 401 or 403     | The tool never sent the [placeholder](credential-injection.md#how-it-works).                            |
-| `no-login`        | The registry's 401 or 403 | `docker` didn't send its login, normal when the host also has a `login` event.                          |
-| `path-blocked`    | 403                       | No [path rule](#path-rules) allows the `"path"`.                                                        |
-| `blocked-address` | 403                       | The host resolves to a [refused address](#local-and-private-addresses).                                 |
-| `sni-mismatch`    | Closed tunnel             | The tunnel's TLS server name isn't the host it asked for, or it isn't TLS (e.g. SSH through `CONNECT`). |
+| Reason            | Tool sees                 | When                                                                                                                         |
+| ----------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `upstream-failed` | 502                       | The upstream host fails; `"error"` can name resolved IPs the tool shouldn't see.                                             |
+| `proxy-failed`    | 500, or a closed tunnel   | The proxy itself fails, e.g. on a TLS handshake the tool rejects.                                                            |
+| `client-closed`   | -                         | The tool hung up before the response, harmless when it races connections.                                                    |
+| `no-placeholder`  | The host's 401 or 403     | The tool never sent the [placeholder](credential-injection.md#how-it-works).                                                 |
+| `no-login`        | The registry's 401 or 403 | `docker` didn't send its login, normal when the host also has a `login` event.                                               |
+| `path-blocked`    | 403                       | No [path rule](#path-rules) allows the `"path"`.                                                                             |
+| `pull-only`       | 405                       | A `"method"` other than a pull, or an undecrypted tunnel, to a [pull-only registry](docker-in-docker.md#private-registries). |
+| `blocked-address` | 403                       | The host resolves to a [refused address](#local-and-private-addresses).                                                      |
+| `sni-mismatch`    | Closed tunnel             | The tunnel's TLS server name isn't the host it asked for, or it isn't TLS (e.g. SSH through `CONNECT`).                      |
 
 ## Limits
 

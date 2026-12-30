@@ -15,6 +15,7 @@ func TestFeatures_Missing(t *testing.T) {
 		Dind:                true,
 		DindLimits:          true,
 		CredentialInjection: true,
+		PullOnlyCredentials: true,
 		PathRules:           true,
 		ProxyIntegrations:   true,
 		PidsLimit:           true,

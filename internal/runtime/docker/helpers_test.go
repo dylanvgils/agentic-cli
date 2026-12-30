@@ -560,6 +560,7 @@ var testRegistryLogin = sandbox.Credential{
 	Headers:  []string{"Authorization"},
 	Secret:   "test-secret",
 	Username: "robot$test",
+	PullOnly: true,
 }
 
 // newProxyRun returns spec as a run on agentic-run-abc with a temp proxy log, run as testUser unless spec sets a user.

@@ -76,6 +76,16 @@ func Test_requiredFeatures(t *testing.T) {
 			want: sandbox.Features{CredentialInjection: true},
 		},
 		{
+			name: "a registry login asks for pull-only support",
+			rc:   agenticrc.Config{Run: agenticrc.Run{Proxy: agenticrc.Proxy{Credentials: registryLogin(false)}}},
+			want: sandbox.Features{CredentialInjection: true, PullOnlyCredentials: true},
+		},
+		{
+			name: "a registry login with push doesn't",
+			rc:   agenticrc.Config{Run: agenticrc.Run{Proxy: agenticrc.Proxy{Credentials: registryLogin(true)}}},
+			want: sandbox.Features{CredentialInjection: true},
+		},
+		{
 			name: "path rules without the proxy or credentials need nothing",
 			rc:   agenticrc.Config{Run: agenticrc.Run{Proxy: agenticrc.Proxy{AllowedPaths: paths}}},
 			want: sandbox.Features{},
@@ -206,6 +216,14 @@ func Test_checkCapabilities(t *testing.T) {
 			wantErr: "[run] ports in /example.test/project/.agenticrc.toml can't be used with the egress proxy ([[run.proxy.credentials]] in /example.test/project/.agenticrc.toml) on the docker runtime, as its run network has no route to the host; use --runtime microsandbox",
 		},
 		{
+			name: "a pull-only login msb can't enforce is an error with both ways out",
+			req: msbRequest(Flags{}, func(rc *agenticrc.Config) {
+				rc.Run.Proxy.Credentials = registryLogin(false)
+			}),
+			offered: msb,
+			wantErr: "msb's network rules can't keep the docker-registry login of [[run.proxy.credentials]] in /example.test/project/.agenticrc.toml pull-only; use --proxy-backend agentic, or set push = true on it to allow pushes",
+		},
+		{
 			name:    "a missing monitor mode asked for in config names the layer",
 			req:     msbRequest(Flags{}, func(rc *agenticrc.Config) { rc.Run.Proxy.Mode = agenticrc.ModeMonitor }),
 			offered: msb,
@@ -263,6 +281,12 @@ func Test_checkCapabilities(t *testing.T) {
 		{
 			name: "an enforcing proxy passes silently without monitor mode",
 			req:  msbRequest(Flags{Proxy: precedence.ProxyInput{ProxyFlag: true}}, nil),
+		},
+		{
+			name: "a registry login with push passes silently",
+			req: msbRequest(Flags{}, func(rc *agenticrc.Config) {
+				rc.Run.Proxy.Credentials = registryLogin(true)
+			}),
 		},
 		{
 			name: "a missing pids limit is silent",
@@ -455,6 +479,16 @@ func Test_specFeatures(t *testing.T) {
 			want: sandbox.Features{Proxy: true, CredentialInjection: true},
 		},
 		{
+			name: "a pull-only login counts",
+			rs: sandbox.RunSpec{Credentials: []sandbox.Credential{
+				{
+					Username: "test",
+					PullOnly: true,
+				},
+			}},
+			want: sandbox.Features{CredentialInjection: true, PullOnlyCredentials: true},
+		},
+		{
 			name: "path rules without the proxy don't count",
 			rs:   sandbox.RunSpec{Egress: sandbox.EgressPolicy{Rules: paths}},
 		},
@@ -541,4 +575,14 @@ func Test_checkSpec(t *testing.T) {
 		// Assert
 		assert.EqualError(t, err, "the runtime can't enforce proxy monitor mode that the run asks for")
 	})
+}
+
+// registryLogin returns a registry login, with push or pull-only.
+func registryLogin(push bool) []agenticrc.Credential {
+	return []agenticrc.Credential{
+		{
+			Preset: agenticrc.PresetDockerRegistry,
+			Push:   push,
+		},
+	}
 }

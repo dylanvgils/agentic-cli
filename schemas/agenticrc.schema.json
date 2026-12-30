@@ -225,6 +225,10 @@
                     "pattern": "^[^:]+$",
                     "description": "Registry user name, e.g. \"robot$agentic\". Required with preset docker-registry, refused otherwise."
                   },
+                  "push": {
+                    "type": "boolean",
+                    "description": "Let the agent push to and delete from the registry, as far as the account may. Only with preset docker-registry. Default: false, so it can only pull."
+                  },
                   "env": {
                     "type": "array",
                     "items": { "type": "string" },
@@ -263,7 +267,7 @@
                   "not": { "required": ["env"] }
                 },
                 "else": {
-                  "not": { "required": ["username"] },
+                  "not": { "anyOf": [{ "required": ["username"] }, { "required": ["push"] }] },
                   "properties": { "host": { "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?\\.ghe\\.com$" } }
                 }
               }

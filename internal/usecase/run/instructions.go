@@ -35,6 +35,7 @@ type instructionsFacts struct {
 	ports         []sandbox.PortMapping
 	rules         []sandbox.AllowRule
 	registries    []string // docker is logged in to these
+	pullOnly      []string // registries the proxy blocks pushes to
 	webSearchTool string
 	custom        string
 }
@@ -121,9 +122,20 @@ func (s *Service) instructionsFacts(c runConfig) instructionsFacts {
 		ports:         c.Ports,
 		rules:         proxyRules(c),
 		registries:    credentials.RegistryHosts(c.RC.Run.Proxy.Credentials),
+		pullOnly:      pullOnlyRegistries(c),
 		webSearchTool: c.Tool.Runtime.WebSearchTool,
 		custom:        c.RC.Run.Instructions.Custom,
 	}
+}
+
+// pullOnlyRegistries returns the registries the proxy blocks pushes to.
+func pullOnlyRegistries(c runConfig) []string {
+	// Monitor mode blocks nothing
+	if c.Egress.Mode == sandbox.EgressMonitor {
+		return nil
+	}
+
+	return credentials.PullOnlyHosts(c.RC.Run.Proxy.Credentials)
 }
 
 // renderInstructions writes f as the environment-instructions Markdown, one section per writer.
@@ -377,6 +389,7 @@ func writeDockerSection(b *strings.Builder, f instructionsFacts) {
 	fmt.Fprintf(b, "- Daemon limits, shared by all its containers: %s processes, %s CPUs, %s memory. To raise them, tell the user to set pids_limit/cpus/memory under [run.dind] in .agenticrc.toml (or --dind-pids-limit/--dind-cpus/--dind-memory).\n", limits.PidsLimit, limits.CPUs, limits.Memory)
 	writeDaemonAllowlistLine(b, f.proxyMode)
 	writeRegistriesLine(b, f.registries)
+	writePullOnlyLine(b, f.pullOnly)
 	b.WriteString("\n")
 }
 
@@ -388,6 +401,7 @@ func writeVMDockerSection(b *strings.Builder, f instructionsFacts) {
 	b.WriteString("- The daemon shares the VM's CPUs and memory (see Resource limits).\n")
 	writeDaemonAllowlistLine(b, f.proxyMode)
 	writeRegistriesLine(b, f.registries)
+	writePullOnlyLine(b, f.pullOnly)
 	if f.proxyMode.Enabled() && !f.caps.EgressViaProxy {
 		b.WriteString("- Containers don't trust the VM's HTTPS inspection CA. For HTTPS inside a container, mount it: `-v /etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro`. `docker build` steps that use HTTPS fail unless the Dockerfile adds that CA.\n")
 	}
@@ -407,6 +421,16 @@ func writeDaemonAllowlistLine(b *strings.Builder, mode sandbox.EgressMode) {
 	if mode.Enabled() {
 		b.WriteString("- Image pulls, builds and containers use the same allowlist; a registry other than Docker Hub must be added to allowed_hosts.\n")
 	}
+}
+
+// writePullOnlyLine lists the registries that refuse pushes.
+func writePullOnlyLine(b *strings.Builder, registries []string) {
+	if len(registries) == 0 {
+		return
+	}
+
+	hosts := strings.Join(registries, ", ")
+	fmt.Fprintf(b, "- Only pulls work on: %s. A push or delete gets HTTP 405 from the proxy. Don't retry it; tell the user, who can set push = true on the registry's credential in .agenticrc.toml.\n", hosts)
 }
 
 // writeRegistriesLine lists the registries docker is logged in to.

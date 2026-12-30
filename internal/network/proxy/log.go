@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	// maxLoggedHost is the most bytes of a host or port the log keeps.
+	// maxLoggedHost is the most bytes of a host, port or method the log keeps.
 	maxLoggedHost = 256
 
 	// maxLoggedPath is the most bytes of a path or error the log keeps.
@@ -69,6 +69,9 @@ const (
 	// or a tunnel to one the proxy couldn't decrypt to check.
 	ReasonPathBlocked Reason = "path-blocked"
 
+	// ReasonPullOnly is a non-pull request or plain tunnel to a pull-only registry.
+	ReasonPullOnly Reason = "pull-only"
+
 	// ReasonNoPlaceholder is a closed credential tunnel the upstream rejected (401/403) and whose requests never carried
 	// the placeholder. It repeats the tunnel's entry rather than counting a new attempt.
 	ReasonNoPlaceholder Reason = "no-placeholder"
@@ -106,7 +109,9 @@ type Entry struct {
 	// Intercepted reports whether the tunnel was TLS-terminated for a credential or path rule host; not whether a secret
 	// was swapped in.
 	Intercepted bool `json:"intercepted,omitempty"`
-	// Path is the escaped request path a path rule refused, without the query, which can carry tokens.
+	// Method is the request method a pull-only registry refused.
+	Method string `json:"method,omitempty"`
+	// Path is a refused request's escaped path, without the query, which can carry tokens.
 	Path string `json:"path,omitempty"`
 	// Reason says why an allowed host was still refused or failed, e.g. ReasonBlockedAddr.
 	Reason Reason `json:"reason,omitempty"`
@@ -162,6 +167,7 @@ func (e Entry) refused(reason Reason, monitor bool) Entry {
 func (e Entry) bounded() Entry {
 	e.Host = textutil.Truncate(e.Host, maxLoggedHost)
 	e.Port = textutil.Truncate(e.Port, maxLoggedHost)
+	e.Method = textutil.Truncate(e.Method, maxLoggedHost)
 	e.Path = textutil.Truncate(e.Path, maxLoggedPath)
 	e.Error = textutil.Truncate(e.Error, maxLoggedPath)
 	return e
@@ -229,6 +235,9 @@ func requestRecord(entry Entry) slog.Record {
 		slog.String("host", entry.Host),
 		slog.String("port", entry.Port),
 	)
+	if entry.Method != "" {
+		r.AddAttrs(slog.String("method", entry.Method))
+	}
 	if entry.Path != "" {
 		r.AddAttrs(slog.String("path", entry.Path))
 	}

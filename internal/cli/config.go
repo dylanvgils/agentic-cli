@@ -397,6 +397,8 @@ func credentialNames(rc *agenticrc.Config) []string {
 		switch {
 		case cred.Preset == "":
 			names[i] = strings.Join(cred.Hosts, ", ")
+		case cred.Push:
+			names[i] = cred.Preset + " (" + cred.Host + ", push)"
 		case cred.Host != "":
 			names[i] = cred.Preset + " (" + cred.Host + ")"
 		default:

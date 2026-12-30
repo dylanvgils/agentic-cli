@@ -141,6 +141,7 @@ func Test_sandboxCredentials(t *testing.T) {
 			Hosts:    []string{"registry.example.test"},
 			Headers:  []string{"Authorization"},
 			Username: "robot$test",
+			PullOnly: true,
 			Secret:   credentials.Secret{Value: "other-secret"},
 		},
 	}
@@ -165,6 +166,7 @@ func Test_sandboxCredentials(t *testing.T) {
 			Headers:  []string{"Authorization"},
 			Secret:   "other-secret",
 			Username: "robot$test",
+			PullOnly: true,
 		},
 	}, creds)
 }

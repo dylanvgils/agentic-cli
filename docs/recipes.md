@@ -117,7 +117,7 @@ For other registries:
 
 Let the agent pull private images with [`--dind`](docker-in-docker.md#private-registries):
 
-1. In Harbor, create a robot account with only the **Pull** permission.
+1. In Harbor, create a robot account with only the **Pull** permission. If you can't, use [your own account](#with-your-own-harbor-account).
 
 2. Store its token:
 
@@ -146,7 +146,35 @@ Let the agent pull private images with [`--dind`](docker-in-docker.md#private-re
     agentic run claude -- docker pull harbor.example.com/<project>/<image>
     ```
 
-A Harbor on a private IP works too, if its certificate comes from a public CA. With microsandbox, that needs [`backend = "agentic"`](egress-proxy.md#with-microsandbox).
+A Harbor on a private IP works too, if its certificate comes from a public CA. With microsandbox, this recipe needs [`backend = "agentic"`](egress-proxy.md#with-microsandbox).
+
+### With your own Harbor account
+
+The login is [pull-only](docker-in-docker.md#private-registries), but it can read everything you can, also through Harbor's own API. Limit it to the projects the agent needs, e.g. your own and one that caches public images:
+
+1. In Harbor, open your user profile and copy the **CLI secret**. Without single sign-on, use your password.
+
+2. Follow the steps above with that secret and your own user name.
+
+3. Add the projects, which also blocks the API:
+
+    ```toml
+    # .agenticrc.toml
+    [[run.proxy.allowed_paths]]
+    host = "harbor.example.com"
+    paths = [
+      "/service/token",
+      "/v2/",
+      "/v2/<your-project>/**",
+      "/v2/<cache-project>/**",
+    ]
+    ```
+
+4. Pull public images by their full name, as `docker pull golang` still goes to Docker Hub:
+
+    ```bash
+    docker pull harbor.example.com/<cache-project>/library/golang:1.27
+    ```
 
 ## Per-project image set
 

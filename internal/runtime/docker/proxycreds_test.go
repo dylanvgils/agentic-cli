@@ -87,6 +87,7 @@ func Test_proxyCredentials(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, proxyCreds, 1)
 		assert.True(t, proxyCreds[0].Registry)
+		assert.True(t, proxyCreds[0].PullOnly)
 		assert.Empty(t, env)
 	})
 

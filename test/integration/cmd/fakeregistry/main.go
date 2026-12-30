@@ -32,6 +32,9 @@ const (
 
 	tokenPath = "/service/token"
 
+	// imageTag is the only tag, so a push of another one has something to send.
+	imageTag = "latest"
+
 	// Bearer tokens the token service issues.
 	pullToken      = "pull-token"
 	anonymousToken = "anonymous-token"
@@ -48,7 +51,7 @@ type descriptor struct {
 	Size      int    `json:"size"`
 }
 
-// image is the registry's only image, served under every name and tag.
+// image is the registry's only image, served under every name.
 type image struct {
 	manifest []byte
 	blobs    map[string][]byte // by digest
@@ -173,10 +176,11 @@ func (i image) serve(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ref := r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:]
+	isManifest := strings.Contains(r.URL.Path, "/manifests/")
 	switch {
 	case r.URL.Path == "/v2/":
 		w.WriteHeader(http.StatusOK)
-	case strings.Contains(r.URL.Path, "/manifests/"):
+	case isManifest && (ref == imageTag || ref == digest(i.manifest)):
 		write(w, manifestType, i.manifest)
 	case i.blobs[ref] != nil:
 		write(w, "application/octet-stream", i.blobs[ref])

@@ -1,6 +1,7 @@
 package agenticrc
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -192,6 +193,48 @@ func TestConfig_WithCredentialsFor(t *testing.T) {
 			assert.Len(t, rc.Run.Proxy.Credentials, 1)
 		})
 	}
+}
+
+func TestCredential_PullOnly(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		cred Credential
+		want bool
+	}{
+		{
+			name: "a registry login by default",
+			cred: Credential{Preset: PresetDockerRegistry},
+			want: true,
+		},
+		{
+			name: "not a registry login with push",
+			cred: Credential{Preset: PresetDockerRegistry, Push: true},
+		},
+		{
+			name: "not another preset",
+			cred: Credential{Preset: PresetGitHub},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			got := tc.cred.PullOnly()
+
+			// Assert
+			assert.Equal(t, tc.want, got)
+		})
+	}
+}
+
+func TestCredential_unsetPushKeepsApprovals(t *testing.T) {
+	// Arrange
+	cred := Credential{Preset: PresetDockerRegistry}
+
+	// Act
+	data, err := json.Marshal(cred)
+
+	// Assert
+	require.NoError(t, err)
+	assert.NotContains(t, string(data), "Push")
 }
 
 func TestConfig_WithActiveCredentials(t *testing.T) {

@@ -23,6 +23,7 @@ const (
 	ReasonBlockedAddr = "blocked-address"
 	ReasonSNIMismatch = "sni-mismatch"
 	ReasonPathBlocked = "path-blocked"
+	ReasonPullOnly    = "pull-only"
 
 	EventClose = "close"
 )
@@ -37,6 +38,7 @@ type ProxyEntry struct {
 	Decision              string `json:"decision"`
 	Enforced              bool   `json:"enforced"`
 	Intercepted           bool   `json:"intercepted,omitempty"`
+	Method                string `json:"method,omitempty"`
 	Path                  string `json:"path,omitempty"`
 	Reason                string `json:"reason,omitempty"`
 	Error                 string `json:"error,omitempty"`

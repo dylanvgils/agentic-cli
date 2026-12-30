@@ -119,6 +119,7 @@ func proxyCredentials(creds []sandbox.Credential) ([]proxy.Credential, []string,
 			Placeholder: placeholder,
 			Secret:      cred.Secret,
 			Registry:    cred.IsRegistryLogin(),
+			PullOnly:    cred.PullOnly,
 		})
 		env = append(env, credentialEnv(cred, placeholder)...)
 	}

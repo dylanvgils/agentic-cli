@@ -283,6 +283,7 @@ func Test_validateCredential(t *testing.T) {
 				Preset:   "docker-registry",
 				Host:     "registry.example.test",
 				Username: "robot$test",
+				Push:     true,
 				Secret:   "/example.test/secret",
 			},
 		} {
@@ -306,6 +307,7 @@ func Test_validateCredential(t *testing.T) {
 			"set either preset or both hosts and header": {Hosts: []string{"api.example.test"}, Secret: "/s"},
 			`preset "docker-registry" needs username`:    {Preset: "docker-registry", Secret: "/s"},
 			`username needs preset "docker-registry"`:    {Preset: "github", Username: "test", Secret: "/s"},
+			`push needs preset "docker-registry"`:        {Preset: "github", Push: true, Secret: "/s"},
 			`username "a:b" must not contain ":", which separates it from the password`: {
 				Preset:   "docker-registry",
 				Username: "a:b",

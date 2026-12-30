@@ -223,6 +223,9 @@ func describeCredential(cred agenticrc.Credential) []string {
 	if cred.Username != "" {
 		lines = append(lines, nested+"username "+showText(cred.Username))
 	}
+	if cred.Push {
+		lines = append(lines, nested+"push allowed")
+	}
 	lines = append(lines, nested+"secret "+showText(cred.Secret))
 	if len(cred.Env) > 0 {
 		lines = append(lines, nested+"env "+showAll(cred.Env))

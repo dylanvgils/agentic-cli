@@ -18,6 +18,7 @@ func Test_printProxySummary(t *testing.T) {
 			`{"host":"localhost","decision":"deny","reason":"blocked-address"}`,
 			`{"host":"api.example.test","decision":"allow","intercepted":true,"reason":"no-placeholder"}`,
 			`{"host":"registry.example.test","decision":"allow","intercepted":true,"reason":"no-login"}`,
+			`{"host":"pull.example.test","decision":"deny","intercepted":true,"path":"/v2/app","reason":"pull-only"}`,
 		)
 		buf := iostreamstest.StubErr(t)
 
@@ -29,6 +30,7 @@ func Test_printProxySummary(t *testing.T) {
 		assert.Contains(t, buf.String(), "proxy refused 1 request(s)")
 		assert.Contains(t, buf.String(), "without the placeholder")
 		assert.Contains(t, buf.String(), "registries without their login")
+		assert.Contains(t, buf.String(), "pull-only registries: pull.example.test")
 	})
 
 	t.Run("nothing flagged prints nothing", func(t *testing.T) {
@@ -45,6 +47,7 @@ func Test_printProxySummary(t *testing.T) {
 }
 
 func Test_printFlagged(t *testing.T) {
+	pushes := proxy.HostCount{Hosts: []string{"registry.example.test"}, Count: 2}
 	paths := proxy.HostCount{Hosts: []string{"raw.example.test/other"}, Count: 2}
 	summary := proxy.Summary{Denied: proxy.HostCount{Hosts: []string{"evil.example.test"}, Count: 1}, Attempts: 2}
 	mismatched := proxy.HostCount{Hosts: []string{"cdn.example.test"}, Count: 1}
@@ -69,6 +72,22 @@ func Test_printFlagged(t *testing.T) {
 		{
 			name:  "no blocked paths print nothing",
 			print: func() { printPaths(proxy.HostCount{}, false) },
+		},
+		{
+			name:  "enforced mode reports blocked pushes",
+			print: func() { printPushes(pushes, false) },
+			want: "agentic: proxy blocked 2 push or delete request(s) to pull-only registries: registry.example.test\n" +
+				"   set push = true on the registry's [[run.proxy.credentials]] entry to permit.\n",
+		},
+		{
+			name:  "monitor mode reports would-be-blocked pushes",
+			print: func() { printPushes(pushes, true) },
+			want: "agentic: proxy would block 2 push or delete request(s) to pull-only registries: registry.example.test\n" +
+				"   set push = true on the registry's [[run.proxy.credentials]] entry to permit.\n",
+		},
+		{
+			name:  "no blocked pushes print nothing",
+			print: func() { printPushes(proxy.HostCount{}, false) },
 		},
 		{
 			name:  "enforced mode reports blocked hosts",
