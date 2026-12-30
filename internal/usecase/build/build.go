@@ -171,7 +171,8 @@ func (s *Service) withCacheKeys(
 		keyed.AptRefresh = docker.AptRefresh(info.AptRefreshed, aptInterval)
 
 		// With other inputs, the old key can match an older install
-		if docker.SameInputs(info, t.Tool, s.layers, keyed) {
+		sameInstalls := info.CustomInstallsHash == agentichome.CustomInstallsHash(opts.CustomInstalls)
+		if sameInstalls && docker.SameInputs(info, t.Tool, s.layers, keyed) {
 			keyed.CacheBust = info.CacheBust
 		}
 	default:

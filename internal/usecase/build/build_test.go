@@ -456,6 +456,13 @@ func TestService_Apply(t *testing.T) {
 			freshBust: true,
 		},
 		{
+			name:      "installs fresh after another custom install",
+			info:      built,
+			opts:      toolimage.BuildOptions{CustomInstalls: []agenticrc.CustomInstall{{Name: "helm"}}},
+			wantApt:   recent,
+			freshBust: true,
+		},
+		{
 			name:      "installs fresh after another request",
 			info:      built,
 			opts:      toolimage.BuildOptions{Versions: map[string]string{layers.BaseName: "12-slim"}},

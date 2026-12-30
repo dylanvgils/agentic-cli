@@ -352,12 +352,11 @@ func TestSameInputs(t *testing.T) {
 		DefinitionHash: "test-hash",
 	}
 	opts := toolimage.BuildOptions{
-		BaseOverride:   []string{"java"},
-		Versions:       map[string]string{"java": "17"},
-		AptPackages:    []string{"make"},
-		AquaPackages:   []string{"example/tool@v1.0.0"},
-		CustomInstalls: []agenticrc.CustomInstall{{Name: "helm"}},
-		AptRefresh:     "2026-08-21T00:00:00Z",
+		BaseOverride: []string{"java"},
+		Versions:     map[string]string{"java": "17"},
+		AptPackages:  []string{"make"},
+		AquaPackages: []string{"example/tool@v1.0.0"},
+		AptRefresh:   "2026-08-21T00:00:00Z",
 	}
 
 	for _, tc := range []struct {
@@ -371,9 +370,13 @@ func TestSameInputs(t *testing.T) {
 			want:   true,
 		},
 		{
-			name:   "ignores the tool version and CLI version",
-			change: func(info *ImageInfo) { info.Version, info.CLIVersion = "1.0.0", "0-old" },
-			want:   true,
+			name: "ignores versions and custom installs",
+			change: func(info *ImageInfo) {
+				info.Version = "1.0.0"
+				info.CLIVersion = "0-old"
+				info.CustomInstallsHash = "abc123"
+			},
+			want: true,
 		},
 		{name: "another definition", change: func(info *ImageInfo) { info.DefinitionHash = "other" }},
 		{name: "other bases", change: func(info *ImageInfo) { info.RequestedBases = "" }},
@@ -381,7 +384,6 @@ func TestSameInputs(t *testing.T) {
 		{name: "other pins", change: func(info *ImageInfo) { info.VersionPins = "" }},
 		{name: "other apt packages", change: func(info *ImageInfo) { info.Apt = "" }},
 		{name: "other aqua packages", change: func(info *ImageInfo) { info.Aqua = "" }},
-		{name: "other custom installs", change: func(info *ImageInfo) { info.CustomInstallsHash = "" }},
 		{name: "older apt packages", change: func(info *ImageInfo) { info.AptRefreshed = "" }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

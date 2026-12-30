@@ -189,25 +189,22 @@ func (s *Service) apply(t Target) error {
 		return err
 	}
 
-	aptFresh := info != nil && info.AptRefreshed == aptRefresh
-	if info != nil && !aptFresh {
+	if info != nil && info.AptRefreshed != aptRefresh {
 		logging.Detail("apt packages: refresh")
 	}
-
-	sameTool := toolUpToDate && info.DefinitionHash == t.Tool.DefinitionHash
-	unchanged := sameTool && aptFresh && len(changes) == 0 && builtAsRequested(info, t.Opts)
 
 	target := t
 	target.Opts.AptRefresh = aptRefresh
 
 	// With other inputs, the old key can match an older install
-	sameInstall := sameTool && docker.SameInputs(info, t.Tool, s.layers, target.Opts)
+	sameInstall := toolUpToDate && docker.SameInputs(info, t.Tool, s.layers, target.Opts)
 	target.Opts.CacheBust = rebuildCacheBust(t.Opts, info, sameInstall)
 
 	if info != nil {
 		target.Opts.Pulled = info.Pulled
 	}
 
+	unchanged := sameInstall && info.CLIVersion == buildinfo.Version
 	return s.rebuild(target, info, unchanged)
 }
 
@@ -406,18 +403,6 @@ func rebuildCacheBust(opts toolimage.BuildOptions, info *docker.ImageInfo, sameI
 	}
 
 	return opts.CacheBust
-}
-
-// builtAsRequested reports whether this CLI version built info from opts' request.
-func builtAsRequested(info *docker.ImageInfo, opts toolimage.BuildOptions) bool {
-	bases := docker.RecoverList(info.RequestedBases)
-	pins := docker.RecoverVersionArgs(info.VersionPins)
-	apt := docker.RecoverList(info.Apt)
-
-	return info.CLIVersion == buildinfo.Version &&
-		slices.Equal(bases, opts.BaseOverride) &&
-		maps.Equal(pins, opts.Versions) &&
-		slices.Equal(apt, opts.AptPackages)
 }
 
 // applyPullThrottle leaves opts.Pull untouched if --pull was explicit or there's no image to check; otherwise it disables auto-pull if agentic.pulled shows a pull within autoPullInterval.

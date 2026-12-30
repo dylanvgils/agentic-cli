@@ -259,6 +259,7 @@ func (c *Client) stampImageLabels(image string, t tools.Tool, opts toolimage.Bui
 	info.Tool = t.Name
 	info.Base = c.collectBaseLabel(image, toolOpts.BaseOverride)
 	info.CustomInstalls = strings.Join(customInstallNames, ",")
+	info.CustomInstallsHash = agentichome.CustomInstallsHash(opts.CustomInstalls)
 	info.Built = buildBuiltLabel()
 	info.CLIVersion = buildinfo.Version
 	info.CacheBust = opts.CacheBust
@@ -267,17 +268,16 @@ func (c *Client) stampImageLabels(image string, t tools.Tool, opts toolimage.Bui
 	return c.stampLabels(image, info)
 }
 
-// SameInputs reports whether info was built from t and opts, up to the tool's install.
+// SameInputs reports whether info records t and opts; it leaves out custom installs.
 func SameInputs(info *ImageInfo, t tools.Tool, set *layers.Set, opts toolimage.BuildOptions) bool {
 	recorded := ImageInfo{
-		DefinitionHash:     info.DefinitionHash,
-		RequestedBases:     info.RequestedBases,
-		VersionArgs:        info.VersionArgs,
-		VersionPins:        info.VersionPins,
-		Apt:                info.Apt,
-		Aqua:               info.Aqua,
-		CustomInstallsHash: info.CustomInstallsHash,
-		AptRefreshed:       info.AptRefreshed,
+		DefinitionHash: info.DefinitionHash,
+		RequestedBases: info.RequestedBases,
+		VersionArgs:    info.VersionArgs,
+		VersionPins:    info.VersionPins,
+		Apt:            info.Apt,
+		Aqua:           info.Aqua,
+		AptRefreshed:   info.AptRefreshed,
 	}
 
 	return recorded == inputInfo(t, set, opts)
@@ -289,13 +289,12 @@ func inputInfo(t tools.Tool, set *layers.Set, opts toolimage.BuildOptions) Image
 	buildLayers := layers.BuildLayers(toolOpts.BaseOverride)
 
 	return ImageInfo{
-		DefinitionHash:     t.DefinitionHash,
-		RequestedBases:     strings.Join(opts.BaseOverride, ","),
-		VersionArgs:        VersionArgsLabel(set, buildLayers, opts.Versions),
-		VersionPins:        buildVersionPinsLabel(opts.Versions),
-		Apt:                strings.Join(opts.AptPackages, ","),
-		Aqua:               strings.Join(opts.AquaPackages, ","),
-		CustomInstallsHash: agentichome.CustomInstallsHash(opts.CustomInstalls),
-		AptRefreshed:       opts.AptRefresh,
+		DefinitionHash: t.DefinitionHash,
+		RequestedBases: strings.Join(opts.BaseOverride, ","),
+		VersionArgs:    VersionArgsLabel(set, buildLayers, opts.Versions),
+		VersionPins:    buildVersionPinsLabel(opts.Versions),
+		Apt:            strings.Join(opts.AptPackages, ","),
+		Aqua:           strings.Join(opts.AquaPackages, ","),
+		AptRefreshed:   opts.AptRefresh,
 	}
 }

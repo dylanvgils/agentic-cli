@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/buildsteps"
 	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
@@ -22,6 +23,13 @@ import (
 func (c *Client) BuildTool(t tools.Tool, image string, opts toolimage.BuildOptions) error {
 	if opts.VerifyApt {
 		if err := c.verifyAptPackages(opts); err != nil {
+			return err
+		}
+	}
+
+	if opts.Pull || opts.NoCache {
+		base := buildsteps.DebianImageFor(opts.Registry, opts.Versions[layers.BaseName])
+		if err := c.pullImage(base); err != nil {
 			return err
 		}
 	}

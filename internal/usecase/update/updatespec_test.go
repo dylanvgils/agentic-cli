@@ -712,6 +712,25 @@ func Test_Service_apply(t *testing.T) {
 		})
 	}
 
+	t.Run("an up-to-date image whose custom installs aren't found keeps them", func(t *testing.T) {
+		// Arrange
+		info := *built
+		info.CustomInstalls = "helm"
+		info.CustomInstallsHash = "abc123"
+		d := &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(&info, nil)}
+		builds := stubBuilds(d, nil)
+
+		// Act
+		var err error
+		iostreamstest.CaptureErr(t, func() {
+			err = newTestService(t, d, &fakeUpstream{latest: "1.0.0"}).apply(claudeTarget(toolimage.BuildOptions{}))
+		})
+
+		// Assert
+		require.NoError(t, err)
+		assert.Empty(t, builds.opts)
+	})
+
 	t.Run("a new version of the tool's own base rebuilds", func(t *testing.T) {
 		// Arrange
 		current := docker.VersionArgsLabel(layers.Builtin(), []string{layers.BaseName}, nil)
@@ -1182,68 +1201,6 @@ func Test_rebuildCacheBust(t *testing.T) {
 		// Assert
 		assert.NotEmpty(t, got)
 	})
-}
-
-func Test_builtAsRequested(t *testing.T) {
-	info := &docker.ImageInfo{
-		CLIVersion:     buildinfo.Version,
-		RequestedBases: "node,java",
-		VersionPins:    "java@17",
-		Apt:            "make,gcc",
-	}
-
-	for _, tc := range []struct {
-		name   string
-		change func(info *docker.ImageInfo, opts *toolimage.BuildOptions)
-		want   bool
-	}{
-		{
-			name:   "the same request",
-			change: func(*docker.ImageInfo, *toolimage.BuildOptions) {},
-			want:   true,
-		},
-		{
-			name:   "another CLI version",
-			change: func(info *docker.ImageInfo, _ *toolimage.BuildOptions) { info.CLIVersion = "0-old" },
-		},
-		{
-			name:   "another base",
-			change: func(_ *docker.ImageInfo, opts *toolimage.BuildOptions) { opts.BaseOverride = []string{"node"} },
-		},
-		{
-			name: "another pin",
-			change: func(_ *docker.ImageInfo, opts *toolimage.BuildOptions) {
-				opts.Versions = map[string]string{"java": "21"}
-			},
-		},
-		{
-			name:   "no apt packages",
-			change: func(_ *docker.ImageInfo, opts *toolimage.BuildOptions) { opts.AptPackages = nil },
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			// Arrange
-			changed := *info
-			opts := toolimage.BuildOptions{
-				BaseOverride: []string{
-					"node",
-					"java",
-				},
-				Versions: map[string]string{"java": "17"},
-				AptPackages: []string{
-					"make",
-					"gcc",
-				},
-			}
-			tc.change(&changed, &opts)
-
-			// Act
-			got := builtAsRequested(&changed, opts)
-
-			// Assert
-			assert.Equal(t, tc.want, got)
-		})
-	}
 }
 
 func Test_recoverOpts(t *testing.T) {
