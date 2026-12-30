@@ -248,31 +248,54 @@ func (c *Client) stampLabels(image string, info ImageInfo) error {
 // stampImageLabels stamps the built image's versions; opts exclude the tool's own bases.
 func (c *Client) stampImageLabels(image string, t tools.Tool, opts toolimage.BuildOptions) error {
 	toolOpts := opts.ForTool(t, c.layers)
-	buildLayers := layers.BuildLayers(toolOpts.BaseOverride)
 
 	customInstallNames := make([]string, len(opts.CustomInstalls))
 	for i, install := range opts.CustomInstalls {
 		customInstallNames[i] = install.Name
 	}
 
-	info := ImageInfo{
-		Namespace:          strings.TrimSuffix(image, "-"+t.Name),
-		Tool:               t.Name,
-		DefinitionHash:     t.DefinitionHash,
-		Base:               c.collectBaseLabel(image, toolOpts.BaseOverride),
-		RequestedBases:     strings.Join(opts.BaseOverride, ","),
-		VersionArgs:        VersionArgsLabel(c.layers, buildLayers, opts.Versions),
-		VersionPins:        buildVersionPinsLabel(opts.Versions),
-		Apt:                strings.Join(opts.AptPackages, ","),
-		Aqua:               strings.Join(opts.AquaPackages, ","),
-		CustomInstalls:     strings.Join(customInstallNames, ","),
-		CustomInstallsHash: agentichome.CustomInstallsHash(opts.CustomInstalls),
-		Built:              buildBuiltLabel(),
-		CLIVersion:         buildinfo.Version,
-		CacheBust:          opts.CacheBust,
-		AptRefreshed:       opts.AptRefresh,
-	}
+	info := inputInfo(t, c.layers, opts)
+	info.Namespace = strings.TrimSuffix(image, "-"+t.Name)
+	info.Tool = t.Name
+	info.Base = c.collectBaseLabel(image, toolOpts.BaseOverride)
+	info.CustomInstalls = strings.Join(customInstallNames, ",")
+	info.Built = buildBuiltLabel()
+	info.CLIVersion = buildinfo.Version
+	info.CacheBust = opts.CacheBust
 	info.Version = c.runVersionScript(image, buildsteps.VersionScript(t.Name))
 
 	return c.stampLabels(image, info)
+}
+
+// SameInputs reports whether info was built from t and opts, up to the tool's install.
+func SameInputs(info *ImageInfo, t tools.Tool, set *layers.Set, opts toolimage.BuildOptions) bool {
+	recorded := ImageInfo{
+		DefinitionHash:     info.DefinitionHash,
+		RequestedBases:     info.RequestedBases,
+		VersionArgs:        info.VersionArgs,
+		VersionPins:        info.VersionPins,
+		Apt:                info.Apt,
+		Aqua:               info.Aqua,
+		CustomInstallsHash: info.CustomInstallsHash,
+		AptRefreshed:       info.AptRefreshed,
+	}
+
+	return recorded == inputInfo(t, set, opts)
+}
+
+// inputInfo returns the labels that record what t's install step builds on.
+func inputInfo(t tools.Tool, set *layers.Set, opts toolimage.BuildOptions) ImageInfo {
+	toolOpts := opts.ForTool(t, set)
+	buildLayers := layers.BuildLayers(toolOpts.BaseOverride)
+
+	return ImageInfo{
+		DefinitionHash:     t.DefinitionHash,
+		RequestedBases:     strings.Join(opts.BaseOverride, ","),
+		VersionArgs:        VersionArgsLabel(set, buildLayers, opts.Versions),
+		VersionPins:        buildVersionPinsLabel(opts.Versions),
+		Apt:                strings.Join(opts.AptPackages, ","),
+		Aqua:               strings.Join(opts.AquaPackages, ","),
+		CustomInstallsHash: agentichome.CustomInstallsHash(opts.CustomInstalls),
+		AptRefreshed:       opts.AptRefresh,
+	}
 }

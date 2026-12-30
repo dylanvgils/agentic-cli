@@ -133,7 +133,7 @@ func (s *Service) Apply(plan Plan) error {
 			logging.Detail(line)
 		}
 
-		targetOpts := s.withCacheKeys(opts, t.Image, cacheBust, cfg.AptRefresh())
+		targetOpts := s.withCacheKeys(opts, t, cacheBust, cfg.AptRefresh())
 		if err := s.docker.BuildTool(t.Tool, t.Image, targetOpts); err != nil {
 			failures.Fail(t.Image, err)
 			continue
@@ -154,11 +154,11 @@ func (s *Service) Apply(plan Plan) error {
 	return failures.Err()
 }
 
-// withCacheKeys returns opts with shared, image's or new cache keys.
+// withCacheKeys returns opts with shared cache keys, those of t's image or new ones.
 func (s *Service) withCacheKeys(
-	opts toolimage.BuildOptions, image, cacheBust string, aptInterval time.Duration,
+	opts toolimage.BuildOptions, t Target, cacheBust string, aptInterval time.Duration,
 ) toolimage.BuildOptions {
-	info, err := s.docker.InspectImage(image)
+	info, err := s.docker.InspectImage(t.Image)
 	built := err == nil && info != nil
 
 	keyed := opts
@@ -167,8 +167,13 @@ func (s *Service) withCacheKeys(
 		// Only keys every machine agrees on match an external cache
 		keyed.AptRefresh = docker.SharedAptRefresh(aptInterval)
 	case built && !opts.NoCache:
-		keyed.CacheBust = info.CacheBust
+		keyed.CacheBust = cacheBust
 		keyed.AptRefresh = docker.AptRefresh(info.AptRefreshed, aptInterval)
+
+		// With other inputs, the old key can match an older install
+		if docker.SameInputs(info, t.Tool, s.layers, keyed) {
+			keyed.CacheBust = info.CacheBust
+		}
 	default:
 		keyed.CacheBust = cacheBust
 		keyed.AptRefresh = docker.NewAptRefresh()

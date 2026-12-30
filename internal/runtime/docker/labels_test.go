@@ -345,6 +345,59 @@ func TestAptRefresh(t *testing.T) {
 	}
 }
 
+func TestSameInputs(t *testing.T) {
+	set := layers.Builtin()
+	tool := tools.Tool{
+		Name:           "testtool",
+		DefinitionHash: "test-hash",
+	}
+	opts := toolimage.BuildOptions{
+		BaseOverride:   []string{"java"},
+		Versions:       map[string]string{"java": "17"},
+		AptPackages:    []string{"make"},
+		AquaPackages:   []string{"example/tool@v1.0.0"},
+		CustomInstalls: []agenticrc.CustomInstall{{Name: "helm"}},
+		AptRefresh:     "2026-08-21T00:00:00Z",
+	}
+
+	for _, tc := range []struct {
+		name   string
+		change func(info *ImageInfo)
+		want   bool
+	}{
+		{
+			name:   "the same inputs",
+			change: func(*ImageInfo) {},
+			want:   true,
+		},
+		{
+			name:   "ignores the tool version and CLI version",
+			change: func(info *ImageInfo) { info.Version, info.CLIVersion = "1.0.0", "0-old" },
+			want:   true,
+		},
+		{name: "another definition", change: func(info *ImageInfo) { info.DefinitionHash = "other" }},
+		{name: "other bases", change: func(info *ImageInfo) { info.RequestedBases = "" }},
+		{name: "other layer versions", change: func(info *ImageInfo) { info.VersionArgs = "java@0-old" }},
+		{name: "other pins", change: func(info *ImageInfo) { info.VersionPins = "" }},
+		{name: "other apt packages", change: func(info *ImageInfo) { info.Apt = "" }},
+		{name: "other aqua packages", change: func(info *ImageInfo) { info.Aqua = "" }},
+		{name: "other custom installs", change: func(info *ImageInfo) { info.CustomInstallsHash = "" }},
+		{name: "older apt packages", change: func(info *ImageInfo) { info.AptRefreshed = "" }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			info := inputInfo(tool, set, opts)
+			tc.change(&info)
+
+			// Act
+			got := SameInputs(&info, tool, set, opts)
+
+			// Assert
+			assert.Equal(t, tc.want, got)
+		})
+	}
+}
+
 func TestSharedAptRefresh(t *testing.T) {
 	// Arrange
 	week := 7 * 24 * time.Hour

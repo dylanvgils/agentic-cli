@@ -666,31 +666,51 @@ func Test_Service_apply(t *testing.T) {
 		})
 	}
 
-	t.Run("a new apt package rebuilds an up-to-date tool with its recorded cache bust and pull time", func(t *testing.T) {
-		// Arrange
-		info := *built
-		info.CacheBust = "recorded"
-		info.Pulled = "2026-08-21T07:18:37Z"
-		d := &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(&info, nil)}
-		builds := stubBuilds(d, nil)
-		target := claudeTarget(toolimage.BuildOptions{
-			AptPackages: []string{"make"},
-			CacheBust:   "shared",
-		})
+	for _, tc := range []struct {
+		name     string
+		cli      string
+		apt      []string
+		wantBust string
+	}{
+		{
+			name:     "a new apt package rebuilds an up-to-date tool with a new cache bust",
+			cli:      buildinfo.Version,
+			apt:      []string{"make"},
+			wantBust: "shared",
+		},
+		{
+			name:     "another CLI version rebuilds an up-to-date tool with its recorded cache bust",
+			cli:      "0-old",
+			wantBust: "recorded",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			info := *built
+			info.CLIVersion = tc.cli
+			info.CacheBust = "recorded"
+			info.Pulled = "2026-08-21T07:18:37Z"
+			d := &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(&info, nil)}
+			builds := stubBuilds(d, nil)
+			target := claudeTarget(toolimage.BuildOptions{
+				AptPackages: tc.apt,
+				CacheBust:   "shared",
+			})
 
-		// Act
-		var err error
-		iostreamstest.CaptureErr(t, func() {
-			err = newTestService(t, d, &fakeUpstream{latest: "1.0.0"}).apply(target)
-		})
+			// Act
+			var err error
+			iostreamstest.CaptureErr(t, func() {
+				err = newTestService(t, d, &fakeUpstream{latest: "1.0.0"}).apply(target)
+			})
 
-		// Assert
-		require.NoError(t, err)
-		require.Len(t, builds.opts, 1)
-		assert.Equal(t, []string{"make"}, builds.opts[0].AptPackages)
-		assert.Equal(t, "recorded", builds.opts[0].CacheBust)
-		assert.Equal(t, info.Pulled, builds.opts[0].Pulled)
-	})
+			// Assert
+			require.NoError(t, err)
+			require.Len(t, builds.opts, 1)
+			assert.Equal(t, tc.apt, builds.opts[0].AptPackages)
+			assert.Equal(t, tc.wantBust, builds.opts[0].CacheBust)
+			assert.Equal(t, info.Pulled, builds.opts[0].Pulled)
+		})
+	}
 
 	t.Run("a new version of the tool's own base rebuilds", func(t *testing.T) {
 		// Arrange
@@ -1120,19 +1140,19 @@ func Test_rebuildCacheBust(t *testing.T) {
 	info := &docker.ImageInfo{CacheBust: "recorded"}
 
 	for _, tc := range []struct {
-		name     string
-		opts     toolimage.BuildOptions
-		sameTool bool
-		want     string
+		name        string
+		opts        toolimage.BuildOptions
+		sameInstall bool
+		want        string
 	}{
 		{
-			name:     "the same tool keeps the recorded one",
-			opts:     toolimage.BuildOptions{CacheBust: "shared"},
-			sameTool: true,
-			want:     "recorded",
+			name:        "the same install keeps the recorded one",
+			opts:        toolimage.BuildOptions{CacheBust: "shared"},
+			sameInstall: true,
+			want:        "recorded",
 		},
 		{
-			name: "another tool takes the shared one",
+			name: "another install takes the shared one",
 			opts: toolimage.BuildOptions{CacheBust: "shared"},
 			want: "shared",
 		},
@@ -1142,13 +1162,13 @@ func Test_rebuildCacheBust(t *testing.T) {
 				NoCache:   true,
 				CacheBust: "shared",
 			},
-			sameTool: true,
-			want:     "shared",
+			sameInstall: true,
+			want:        "shared",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			got := rebuildCacheBust(tc.opts, info, tc.sameTool)
+			got := rebuildCacheBust(tc.opts, info, tc.sameInstall)
 
 			// Assert
 			assert.Equal(t, tc.want, got)

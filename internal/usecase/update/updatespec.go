@@ -198,8 +198,12 @@ func (s *Service) apply(t Target) error {
 	unchanged := sameTool && aptFresh && len(changes) == 0 && builtAsRequested(info, t.Opts)
 
 	target := t
-	target.Opts.CacheBust = rebuildCacheBust(t.Opts, info, sameTool)
 	target.Opts.AptRefresh = aptRefresh
+
+	// With other inputs, the old key can match an older install
+	sameInstall := sameTool && docker.SameInputs(info, t.Tool, s.layers, target.Opts)
+	target.Opts.CacheBust = rebuildCacheBust(t.Opts, info, sameInstall)
+
 	if info != nil {
 		target.Opts.Pulled = info.Pulled
 	}
@@ -391,9 +395,9 @@ func recoverRebuildOpts(info *docker.ImageInfo, opts toolimage.BuildOptions) too
 	return opts
 }
 
-// rebuildCacheBust returns info's cache bust for the same tool, else opts' or a new one.
-func rebuildCacheBust(opts toolimage.BuildOptions, info *docker.ImageInfo, sameTool bool) string {
-	if sameTool && !opts.NoCache {
+// rebuildCacheBust returns info's cache bust for the same install, else opts' or a new one.
+func rebuildCacheBust(opts toolimage.BuildOptions, info *docker.ImageInfo, sameInstall bool) string {
+	if sameInstall && !opts.NoCache {
 		return info.CacheBust
 	}
 

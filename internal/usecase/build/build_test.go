@@ -420,12 +420,16 @@ func TestService_Apply(t *testing.T) {
 	})
 
 	recent := docker.NewAptRefresh()
+	baseLayers := layers.BuildLayers(nil)
+	versionArgs := docker.VersionArgsLabel(layers.Builtin(), baseLayers, nil)
 	built := &docker.ImageInfo{
+		VersionArgs:  versionArgs,
 		CacheBust:    "recorded",
 		AptRefreshed: recent,
 	}
 	shared := docker.SharedAptRefresh(7 * 24 * time.Hour)
 	oldApt := &docker.ImageInfo{
+		VersionArgs:  versionArgs,
 		CacheBust:    "recorded",
 		AptRefreshed: "2020-01-01T00:00:00Z",
 	}
@@ -446,10 +450,17 @@ func TestService_Apply(t *testing.T) {
 			wantBust: "recorded",
 		},
 		{
-			name:     "refreshes old apt packages",
-			info:     oldApt,
-			wantApt:  recent,
-			wantBust: "recorded",
+			name:      "refreshes old apt packages, with a fresh install",
+			info:      oldApt,
+			wantApt:   recent,
+			freshBust: true,
+		},
+		{
+			name:      "installs fresh after another request",
+			info:      built,
+			opts:      toolimage.BuildOptions{Versions: map[string]string{layers.BaseName: "12-slim"}},
+			wantApt:   recent,
+			freshBust: true,
 		},
 		{
 			name:      "installs fresh without an image",
