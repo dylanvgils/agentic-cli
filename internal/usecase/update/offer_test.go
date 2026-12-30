@@ -34,11 +34,10 @@ func TestService_Offer(t *testing.T) {
 			// Arrange
 			upstream := &fakeUpstream{latest: "1.2.3"}
 			project := agenticrc.Project{Config: &agenticrc.Config{Run: agenticrc.Run{CheckUpdates: tc.checkUpdates}}}
+			svc := newTestService(t, &dockertest.Fake{InspectImageFn: built}, upstream)
 
 			// Act
-			err := newTestService(t, &dockertest.Fake{
-				InspectImageFn: built,
-			}, upstream).Offer("claude", "agentic-claude", project, &fakePrompter{})
+			err := svc.Offer("claude", "agentic-claude", "", project, &fakePrompter{})
 
 			// Assert
 			require.NoError(t, err)
@@ -51,11 +50,12 @@ func TestService_Offer(t *testing.T) {
 		d := &dockertest.Fake{InspectImageFn: built}
 		builds := stubBuilds(d, nil)
 		prompter := &fakePrompter{accept: true}
+		svc := newTestService(t, d, &fakeUpstream{latest: "1.3.0"})
 
 		// Act
 		var err error
 		iostreamstest.CaptureErr(t, func() {
-			err = newTestService(t, d, &fakeUpstream{latest: "1.3.0"}).Offer("claude", "agentic-claude", emptyProject(), prompter)
+			err = svc.Offer("claude", "agentic-claude", "", emptyProject(), prompter)
 		})
 
 		// Assert
@@ -69,13 +69,12 @@ func TestService_Offer(t *testing.T) {
 		// Arrange
 		d := &dockertest.Fake{InspectImageFn: built}
 		stubBuilds(d, errors.New("build failed"))
+		svc := newTestService(t, d, &fakeUpstream{latest: "1.3.0"})
 
 		// Act
 		var err error
 		iostreamstest.CaptureErr(t, func() {
-			err = newTestService(t, d, &fakeUpstream{latest: "1.3.0"}).Offer("claude", "agentic-claude", emptyProject(), &fakePrompter{
-				accept: true,
-			})
+			err = svc.Offer("claude", "agentic-claude", "", emptyProject(), &fakePrompter{accept: true})
 		})
 
 		// Assert
@@ -86,9 +85,10 @@ func TestService_Offer(t *testing.T) {
 		// Arrange
 		d := &dockertest.Fake{InspectImageFn: built}
 		builds := stubBuilds(d, nil)
+		svc := newTestService(t, d, &fakeUpstream{latest: "1.3.0"})
 
 		// Act
-		err := newTestService(t, d, &fakeUpstream{latest: "1.3.0"}).Offer("claude", "agentic-claude", emptyProject(), &fakePrompter{})
+		err := svc.Offer("claude", "agentic-claude", "", emptyProject(), &fakePrompter{})
 
 		// Assert
 		require.NoError(t, err)
@@ -224,7 +224,7 @@ func Test_Service_applyRecovered(t *testing.T) {
 		// Act
 		var err error
 		iostreamstest.CaptureErr(t, func() {
-			err = svc.applyRecovered("claude", "agentic-claude", project, &agentichometest.Approver{})
+			err = svc.applyRecovered("claude", "agentic-claude", "", project, &agentichometest.Approver{})
 		})
 
 		// Assert
@@ -244,7 +244,7 @@ func Test_Service_applyRecovered(t *testing.T) {
 		// Act
 		var err error
 		iostreamstest.CaptureErr(t, func() {
-			err = svc.applyRecovered("claude", "agentic-claude", project, &agentichometest.Approver{})
+			err = svc.applyRecovered("claude", "agentic-claude", "", project, &agentichometest.Approver{})
 		})
 
 		// Assert
@@ -263,11 +263,32 @@ func Test_Service_applyRecovered(t *testing.T) {
 		// Act
 		var err error
 		iostreamstest.CaptureErr(t, func() {
-			err = svc.applyRecovered("claude", "agentic-claude", project, &agentichometest.Approver{})
+			err = svc.applyRecovered("claude", "agentic-claude", "", project, &agentichometest.Approver{})
 		})
 
 		// Assert
 		assert.ErrorContains(t, err, "build failed")
+	})
+
+	t.Run("base images come from the given registry", func(t *testing.T) {
+		// Arrange
+		d := &dockertest.Fake{
+			InspectImageFn: dockertest.InspectReturns(&docker.ImageInfo{Version: "1.2.3"}, nil),
+		}
+		built := stubBuilds(d, nil)
+		svc := newTestService(t, d, &fakeUpstream{})
+		approver := &agentichometest.Approver{}
+
+		// Act
+		var err error
+		iostreamstest.CaptureErr(t, func() {
+			err = svc.applyRecovered("claude", "agentic-claude", "registry.example.test", project, approver)
+		})
+
+		// Assert
+		require.NoError(t, err)
+		require.Len(t, built.opts, 1)
+		assert.Equal(t, "registry.example.test", built.opts[0].Registry)
 	})
 
 	t.Run("refused build settings stop the update before building", func(t *testing.T) {
@@ -279,7 +300,7 @@ func Test_Service_applyRecovered(t *testing.T) {
 		svc := newTestService(t, d, &fakeUpstream{})
 
 		// Act
-		err := svc.applyRecovered("claude", "agentic-claude", refused, agentichometest.Refusing())
+		err := svc.applyRecovered("claude", "agentic-claude", "", refused, agentichometest.Refusing())
 
 		// Assert
 		require.EqualError(t, err, "settings not approved")

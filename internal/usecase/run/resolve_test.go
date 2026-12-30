@@ -626,6 +626,7 @@ func Test_Service_approvedRun_changedDefinition(t *testing.T) {
 func Test_Service_offerToolUpdate(t *testing.T) {
 	// Arrange
 	req := newResolveRequest(t)
+	req.Flags.Registry = "registry.example.test"
 	approved := approvedProject(t, agenticrc.Project{Config: &agenticrc.Config{}})
 	var got ToolUpdate
 	u := &fakeToolUpdates{offer: func(update ToolUpdate, _ Prompter) error {
@@ -640,6 +641,7 @@ func Test_Service_offerToolUpdate(t *testing.T) {
 	// Assert
 	require.NoError(t, err)
 	assert.Same(t, approved.Config(), got.RC)
+	assert.Equal(t, "registry.example.test", got.Registry)
 }
 
 func TestCheckProjectDir(t *testing.T) {

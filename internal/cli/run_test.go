@@ -149,19 +149,25 @@ func Test_toolUpdates_Offer(t *testing.T) {
 		InspectImageFn: func(name string) (*docker.ImageInfo, error) {
 			return &docker.ImageInfo{Image: name, Version: "1.0.0"}, nil
 		},
-		BuildToolFn: func(tool tools.Tool, image string, _ toolimage.BuildOptions) error {
-			built = []string{tool.Name, image}
+		BuildToolFn: func(tool tools.Tool, image string, opts toolimage.BuildOptions) error {
+			built = []string{tool.Name, image, opts.Registry}
 			return nil
 		},
 	})
 	stubUpstream(t, "2.0.0")
 	u := toolUpdates{docker: dockerClient, upstream: upstreamClient}
-	req := run.ToolUpdate{Home: t.TempDir(), RC: &agenticrc.Config{}, Tool: "claude", Image: "agentic-claude"}
+	req := run.ToolUpdate{
+		Home:     t.TempDir(),
+		RC:       &agenticrc.Config{},
+		Tool:     "claude",
+		Image:    "agentic-claude",
+		Registry: "registry.example.test",
+	}
 
 	// Act
 	err := u.Offer(req, acceptingPrompter{})
 
 	// Assert
 	require.NoError(t, err)
-	assert.Equal(t, []string{"claude", "agentic-claude"}, built)
+	assert.Equal(t, []string{"claude", "agentic-claude", "registry.example.test"}, built)
 }
