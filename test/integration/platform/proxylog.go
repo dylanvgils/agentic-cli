@@ -39,6 +39,7 @@ type ProxyEntry struct {
 	Enforced              bool   `json:"enforced"`
 	Intercepted           bool   `json:"intercepted,omitempty"`
 	Method                string `json:"method,omitempty"`
+	HasAuthorization      bool   `json:"has_authorization,omitempty"`
 	Path                  string `json:"path,omitempty"`
 	Reason                string `json:"reason,omitempty"`
 	Error                 string `json:"error,omitempty"`
