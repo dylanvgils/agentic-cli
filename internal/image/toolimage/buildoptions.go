@@ -24,83 +24,76 @@ type BuildFlags struct {
 
 // BuildOptionsFor merges in with rc into the effective BuildOptions.
 func BuildOptionsFor(in BuildFlags, rc *agenticrc.Config, set *layers.Set) BuildOptions {
-	opts := BuildOptions{}
-
-	if in.BasesExact != nil {
-		opts.BaseOverride = basesExact(set, *in.BasesExact)
-		opts.BaseExact = true
-	} else {
-		opts.BaseOverride = bases(set, in.Bases, rc)
-	}
-
-	opts.NoCache = in.NoCache
-	opts.Pull = in.Pull
-	opts.CacheFrom = in.CacheFrom
-	opts.CacheTo = in.CacheTo
-	opts.Versions = layerVersions(in.VersionOverrides, rc)
-
-	if in.AptPackagesExact != nil {
-		opts.AptPackages = aptPackagesExact(*in.AptPackagesExact)
-		opts.AptExact = true
-	} else {
-		opts.AptPackages = aptPackages(in.AptPackages, rc)
-	}
+	opts := flagOptions(in)
+	opts.BaseOverride = bases(in, rc, set)
+	opts.Versions = layerVersions(in.VersionOverrides, rc.Build.Versions)
+	opts.AptPackages = aptPackages(in, rc)
 	opts.VerifyApt = len(opts.AptPackages) > 0
-	opts.Registry = in.Registry
 	opts.AquaPackages = MergePackages(rc.Build.AquaPackages, nil)
 	opts.CustomInstalls = rc.Build.CustomInstalls
-	opts.SkipInstallChecksum = in.SkipInstallChecksum
-
 	return opts
 }
 
-// UpdateOptionsFor is BuildOptionsFor for update: config bases, apt packages and versions apply only with their flags;
-// aqua packages and custom installs come from the image.
+// UpdateOptionsFor is BuildOptionsFor for update, where the image is the default, not rc.
 func UpdateOptionsFor(in BuildFlags, baseSet, aptSet bool, rc *agenticrc.Config, set *layers.Set) BuildOptions {
-	opts := BuildOptionsFor(in, rc, set)
-	opts.Versions = layerVersions(in.VersionOverrides, &agenticrc.Config{})
+	opts := flagOptions(in)
+	opts.Versions = layerVersions(in.VersionOverrides, nil)
+	opts.CustomInstalls = rc.Build.CustomInstalls
 
-	if !baseSet {
-		opts.BaseOverride = nil
+	if baseSet {
+		opts.BaseOverride = bases(in, rc, set)
 	}
-	if !aptSet {
-		opts.AptPackages = nil
+
+	if aptSet {
+		opts.AptPackages = aptPackages(in, rc)
 	}
-	opts.AquaPackages = nil
 
 	return opts
 }
 
-// bases merges extra base layers from the project config with flagBases.
-func bases(set *layers.Set, flagBases []string, rc *agenticrc.Config) []string {
-	merged := MergePackages(rc.Build.Bases, flagBases)
+// flagOptions returns the options that only the flags set.
+func flagOptions(in BuildFlags) BuildOptions {
+	return BuildOptions{
+		BaseExact:           in.BasesExact != nil,
+		NoCache:             in.NoCache,
+		Pull:                in.Pull,
+		CacheFrom:           in.CacheFrom,
+		CacheTo:             in.CacheTo,
+		AptExact:            in.AptPackagesExact != nil,
+		Registry:            in.Registry,
+		SkipInstallChecksum: in.SkipInstallChecksum,
+	}
+}
+
+// bases returns the exact flag bases, else the config's plus the flag's, in set's order.
+func bases(in BuildFlags, rc *agenticrc.Config, set *layers.Set) []string {
+	if in.BasesExact != nil {
+		return set.SortExtras(*in.BasesExact)
+	}
+
+	merged := MergePackages(rc.Build.Bases, in.Bases)
 	return set.SortExtras(merged)
 }
 
-// basesExact returns flagBases sorted by canonical order, ignoring rc.Build.Bases entirely.
-func basesExact(set *layers.Set, flagBases []string) []string {
-	return set.SortExtras(flagBases)
-}
-
-// layerVersions builds the per-layer version map with RC values as defaults, overridden by flagOverrides.
-func layerVersions(flagOverrides map[string]string, rc *agenticrc.Config) map[string]string {
-	merged := make(map[string]string, len(rc.Build.Versions))
-	maps.Copy(merged, rc.Build.Versions)
+// layerVersions returns the configured version per layer, overridden by flagOverrides.
+func layerVersions(flagOverrides, configured map[string]string) map[string]string {
+	merged := make(map[string]string, len(configured))
+	maps.Copy(merged, configured)
 
 	for name, v := range flagOverrides {
 		if v != "" {
 			merged[name] = v
 		}
 	}
+
 	return merged
 }
 
-// aptPackages merges apt packages from the project config with flagPkgs.
-func aptPackages(flagPkgs []string, rc *agenticrc.Config) []string {
-	return MergePackages(rc.Build.AptPackages, flagPkgs)
-}
+// aptPackages returns the exact flag packages, else the config's plus the flag's.
+func aptPackages(in BuildFlags, rc *agenticrc.Config) []string {
+	if in.AptPackagesExact != nil {
+		return MergePackages(nil, *in.AptPackagesExact)
+	}
 
-// aptPackagesExact deduplicates flagPkgs while preserving order, ignoring rc.Build.AptPackages entirely.
-func aptPackagesExact(flagPkgs []string) []string {
-	return MergePackages(nil, flagPkgs)
+	return MergePackages(rc.Build.AptPackages, in.AptPackages)
 }

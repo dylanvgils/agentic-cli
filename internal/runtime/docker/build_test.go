@@ -190,12 +190,13 @@ func Test_Client_prepareToolBuild(t *testing.T) {
 
 func TestBuildImage(t *testing.T) {
 	client := newTestClient()
+	tool := tools.Tool{Name: "claude"}
 
 	get := stubRunInteractive(t, client)
 
 	t.Run("default options build the context with the tag, host user and labels", func(t *testing.T) {
 		// Act
-		err := client.buildImage("/tmp/x", "ns-claude", "claude", toolimage.BuildOptions{})
+		err := client.buildImage("/tmp/x", "ns-claude", tool, toolimage.BuildOptions{})
 
 		// Assert
 		require.NoError(t, err)
@@ -317,7 +318,7 @@ func TestBuildImage(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			err := client.buildImage("/tmp/x", "agentic-test", "claude", tc.opts)
+			err := client.buildImage("/tmp/x", "agentic-test", tool, tc.opts)
 
 			// Assert
 			require.NoError(t, err)
@@ -333,15 +334,33 @@ func TestBuildImage(t *testing.T) {
 			assert.Equal(t, wantPulled, hasPulled, "pulled label only when pulled")
 		})
 	}
+
+	t.Run("an extra the tool requires adds its version build arg", func(t *testing.T) {
+		// Arrange
+		nodeTool := tools.Tool{
+			Name:  "testtool",
+			Build: tools.Build{Extras: []string{"node"}},
+		}
+		opts := toolimage.BuildOptions{Versions: map[string]string{"node": "24"}}
+
+		// Act
+		err := client.buildImage("/tmp/x", "agentic-testtool", nodeTool, opts)
+
+		// Assert
+		require.NoError(t, err)
+		args := get()
+		assert.Contains(t, args, "--build-arg=NODE_VERSION=24")
+	})
 }
 
 func TestBuildFromContent_wiresDockerfileAndImageBuild(t *testing.T) {
 	// Arrange
 	client := newTestClient()
 	get := stubRunInteractive(t, client)
+	tool := tools.Tool{Name: "claude"}
 
 	// Act
-	err := client.buildFromContent("FROM scratch\n", "agentic-test", "claude", toolimage.BuildOptions{})
+	err := client.buildFromContent("FROM scratch\n", "agentic-test", tool, toolimage.BuildOptions{})
 
 	// Assert
 	require.NoError(t, err)

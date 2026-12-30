@@ -17,8 +17,7 @@ func (s *Service) reportRequest(t Target, info *docker.ImageInfo) {
 		logging.Detail(line)
 	}
 
-	toolOpts := t.Opts.ForTool(t.Tool, s.layers)
-	changes := layerChanges(s.layers, info, toolOpts)
+	changes := layerChanges(s.layers, info, t)
 	reportLayerChanges(changes)
 }
 
@@ -81,14 +80,15 @@ func reportSkippedChecksum(info *docker.ImageInfo, opts toolimage.BuildOptions) 
 	}
 }
 
-// layerChanges returns the layer versions that differ from info's, removed ones last.
-func layerChanges(set *layers.Set, info *docker.ImageInfo, opts toolimage.BuildOptions) []string {
+// layerChanges returns t's layer versions that differ from info's, removed ones last.
+func layerChanges(set *layers.Set, info *docker.ImageInfo, t Target) []string {
 	if info == nil {
 		return nil
 	}
 
-	names := layers.BuildLayers(opts.BaseOverride)
-	wantLabel := docker.VersionArgsLabel(set, names, opts.Versions)
+	extras := t.Opts.Extras(t.Tool, set)
+	names := layers.BuildLayers(extras)
+	wantLabel := docker.VersionArgsLabel(set, names, t.Opts.Versions)
 	want := docker.RecoverVersionArgs(wantLabel)
 	have := docker.RecoverVersionArgs(info.VersionArgs)
 
@@ -99,9 +99,11 @@ func layerChanges(set *layers.Set, info *docker.ImageInfo, opts toolimage.BuildO
 		}
 		delete(have, name)
 	}
+
 	for _, name := range slices.Sorted(maps.Keys(have)) {
 		changes = append(changes, layerChange(name, have[name], "removed"))
 	}
+
 	return changes
 }
 

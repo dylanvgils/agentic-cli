@@ -184,7 +184,7 @@ func Test_runUpdate(t *testing.T) {
 	}
 }
 
-// Test_buildFlagsSet only checks which flags count as given; the rule itself is covered by TestUpdateOptionsFor in internal/image/tools.
+// Test_buildFlagsSet checks which flags count; TestUpdateOptionsFor covers their effect.
 func Test_buildFlagsSet(t *testing.T) {
 	for _, tc := range []struct {
 		name        string

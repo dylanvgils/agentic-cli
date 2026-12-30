@@ -59,25 +59,25 @@ func (o BuildOptions) NeedsNewCacheBust() bool {
 	return o.NoCache || o.SkipInstallChecksum
 }
 
-// ForTool returns the BuildOptions with t's required extra layers added to BaseOverride.
-// Idempotent: BuildTool and GenerateDockerfile both apply it.
-func (o BuildOptions) ForTool(t tools.Tool, set *layers.Set) BuildOptions {
+// Extras returns the image's extra layers: the requested ones plus those t requires.
+func (o BuildOptions) Extras(t tools.Tool, set *layers.Set) []string {
 	required := t.Build.Extras
 	if len(required) == 0 {
-		return o
+		return o.BaseOverride
 	}
+
 	combined := slices.Concat(o.BaseOverride, required)
-	o.BaseOverride = set.SortExtras(combined)
-	return o
+	return set.SortExtras(combined)
 }
 
 // GenerateDockerfile returns t's Dockerfile content without building it.
 func GenerateDockerfile(t tools.Tool, set *layers.Set, opts BuildOptions) (string, error) {
-	toolOpts := opts.ForTool(t, set)
-	stages, err := composeStages(t, set, toolOpts.BaseOverride, toolOpts)
+	extras := opts.Extras(t, set)
+	stages, err := composeStages(t, set, extras, opts)
 	if err != nil {
 		return "", err
 	}
+
 	return dockerfile.File{Stages: stages}.Render(), nil
 }
 
