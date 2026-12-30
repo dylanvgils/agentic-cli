@@ -260,8 +260,9 @@ func SameInputs(info *ImageInfo, t tools.Tool, set *layers.Set, opts toolimage.B
 		ChecksumSkipped: info.ChecksumSkipped,
 	}
 
-	// A verified install also does for a build that skips the check
 	want := inputInfo(t, set, opts)
+
+	// A verified install is also fine when the check is skipped
 	if opts.SkipInstallChecksum {
 		recorded.ChecksumSkipped = want.ChecksumSkipped
 	}

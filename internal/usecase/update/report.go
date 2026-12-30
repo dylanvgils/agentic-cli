@@ -75,7 +75,8 @@ func reportAptRefresh(info *docker.ImageInfo, aptRefresh string) {
 
 // reportSkippedChecksum prints a line when info's skipped install checksum gets checked.
 func reportSkippedChecksum(info *docker.ImageInfo, opts toolimage.BuildOptions) {
-	if info != nil && info.ChecksumSkipped != "" && !opts.SkipInstallChecksum {
+	wasSkipped := info != nil && info.ChecksumSkipped != ""
+	if wasSkipped && !opts.SkipInstallChecksum {
 		logging.Detail("install checksum: was skipped, check again")
 	}
 }
