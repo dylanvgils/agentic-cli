@@ -29,7 +29,6 @@ type ImageInfo struct {
 	User               string // the image's USER
 	ContainerHome      string // the image's TOOL_HOME env var, "/root" when unset
 	Version            string // agentic.tool.version label
-	Checksum           string // agentic.tool.checksum label ("skipped" or empty)
 	Base               string // agentic.base label
 	RequestedBases     string // agentic.base.requested label (comma-separated)
 	VersionArgs        string // agentic.version-args label (layer name@version pairs used to build, e.g. "node@24,java@17")
@@ -90,7 +89,6 @@ func (c *Client) InspectImage(name string) (*ImageInfo, error) {
 		User:               result.Config.User,
 		ContainerHome:      home,
 		Version:            labels[labelToolVersion],
-		Checksum:           labels[labelToolChecksum],
 		Base:               labels[labelBase],
 		RequestedBases:     requestedBases(labels),
 		VersionArgs:        labels[labelVersionArgs],

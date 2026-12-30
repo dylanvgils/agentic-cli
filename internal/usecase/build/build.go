@@ -178,7 +178,8 @@ func (s *Service) cacheBust(opts toolimage.BuildOptions, t Target, newBust strin
 		return ""
 	}
 
-	if opts.NoCache {
+	// The flag changes the install step, so the old key can match an older install
+	if opts.NoCache || opts.SkipInstallChecksum {
 		return newBust
 	}
 

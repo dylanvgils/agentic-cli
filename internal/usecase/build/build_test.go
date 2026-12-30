@@ -703,6 +703,12 @@ func Test_Service_cacheBust(t *testing.T) {
 			want: "new",
 		},
 		{
+			name: "is new with a skipped install checksum",
+			info: built,
+			opts: toolimage.BuildOptions{SkipInstallChecksum: true},
+			want: "new",
+		},
+		{
 			name: "is new without an image",
 			want: "new",
 		},

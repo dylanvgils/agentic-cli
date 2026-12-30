@@ -353,10 +353,6 @@ func TestSameInputs(t *testing.T) {
 			change: func(info *ImageInfo) { info.DefinitionHash = "other" },
 		},
 		{
-			name:   "a skipped checksum",
-			change: func(info *ImageInfo) { info.Checksum = "skipped" },
-		},
-		{
 			name:   "other bases",
 			change: func(info *ImageInfo) { info.RequestedBases = "" },
 		},
@@ -424,7 +420,6 @@ func TestImageLabelPairs(t *testing.T) {
 		labelTool,
 		labelToolDefinition,
 		labelToolVersion,
-		labelToolChecksum,
 		labelBase,
 		labelRequestedBases,
 		labelVersionArgs,
@@ -505,13 +500,12 @@ func TestStampImageLabels(t *testing.T) {
 			{Name: "golangci-lint", Run: []string{"echo lint"}},
 		}
 		opts := toolimage.BuildOptions{
-			BaseOverride:        []string{"java"},
-			Versions:            map[string]string{"java": "17"},
-			AptPackages:         []string{"make", "gcc"},
-			CustomInstalls:      installs,
-			CacheBust:           "2026-08-21T07:18:37Z",
-			AptRefresh:          "2026-08-21T00:00:00Z",
-			SkipInstallChecksum: true,
+			BaseOverride:   []string{"java"},
+			Versions:       map[string]string{"java": "17"},
+			AptPackages:    []string{"make", "gcc"},
+			CustomInstalls: installs,
+			CacheBust:      "2026-08-21T07:18:37Z",
+			AptRefresh:     "2026-08-21T00:00:00Z",
 		}
 
 		// Act
@@ -523,7 +517,6 @@ func TestStampImageLabels(t *testing.T) {
 		assert.Contains(t, capturedArgs, "--label="+labelTool+"=claude")
 		assert.Contains(t, capturedArgs, "--label="+labelToolDefinition+"=test-hash")
 		assert.Contains(t, capturedArgs, "--label="+labelToolVersion+"=21.0.1")
-		assert.Contains(t, capturedArgs, "--label="+labelToolChecksum+"=skipped")
 		assert.Contains(t, capturedArgs, "--label="+labelBase+"=java@21.0.1")
 		assert.Contains(t, capturedArgs, "--label="+labelVersionArgs+"="+layers.BaseName+"@"+versions.Defaults().Debian+",java@17")
 		assert.Contains(t, capturedArgs, "--label="+labelVersionPins+"=java@17", "records only the pinned versions")
@@ -548,7 +541,6 @@ func TestStampImageLabels(t *testing.T) {
 		unset := []string{
 			labelToolDefinition,
 			labelToolVersion,
-			labelToolChecksum,
 			labelApt,
 			labelCustomInstalls,
 			labelCacheBust,

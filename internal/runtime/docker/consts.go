@@ -107,9 +107,6 @@ const (
 	// labelToolVersion records the detected tool version, read via its version script (see runVersionScript).
 	labelToolVersion = "agentic.tool.version"
 
-	// labelToolChecksum is "skipped" when the tool was installed with --skip-install-checksum.
-	labelToolChecksum = "agentic.tool.checksum"
-
 	// labelToolDefinition records a custom tool's DefinitionHash.
 	labelToolDefinition = "agentic.tool.definition"
 
