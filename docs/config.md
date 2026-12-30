@@ -35,6 +35,7 @@ Agentic records what it learns at `$AGENTIC_HOME/state.json`, apart from your se
 | `setting_approvals`       | Your [setting approvals](#setting-approval) per `.agenticrc.toml` or `.agentic/tools` dir |
 | `last_update_check`       | When agentic last checked for a new release                                               |
 | `last_tool_version_check` | When agentic last checked each tool for an update                                         |
+| `last_base_check`         | When agentic last found each image on the current base image                              |
 
 ## `.agenticrc.toml`
 

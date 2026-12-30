@@ -83,7 +83,7 @@ func (s *Service) applyRecovered(tool, image string, project agenticrc.Project, 
 	if info != nil {
 		target.Opts = recoverOpts(s.home, info, target.Opts)
 	}
-	return s.apply(target)
+	return s.updateImage(target)
 }
 
 // shouldCheck reports whether tool is due for a check: never checked, or the interval has elapsed.

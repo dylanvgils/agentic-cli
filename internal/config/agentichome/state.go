@@ -14,6 +14,8 @@ type State struct {
 	TrustedDirs          []string             `json:"trusted_dirs,omitempty"`
 	LastUpdateCheck      *time.Time           `json:"last_update_check,omitempty"`
 	LastToolVersionCheck map[string]time.Time `json:"last_tool_version_check,omitempty"`
+	// LastBaseCheck maps an image name to its last base image check
+	LastBaseCheck map[string]time.Time `json:"last_base_check,omitempty"`
 	// SettingApprovals maps a .agenticrc.toml path to its approved guarded settings; a missing key was approved unset
 	SettingApprovals map[string]map[string]agenticrc.ApprovedSetting `json:"setting_approvals,omitempty"`
 }
@@ -87,6 +89,17 @@ func (state *State) MarkToolChecked(tool string, at time.Time, toolHome string) 
 		state.LastToolVersionCheck = make(map[string]time.Time)
 	}
 	state.LastToolVersionCheck[tool] = at
+	return state.Save(toolHome)
+}
+
+// MarkBaseChecked records image's base as checked at and saves the state.
+func (state *State) MarkBaseChecked(image string, at time.Time, toolHome string) error {
+	if state.LastBaseCheck == nil {
+		state.LastBaseCheck = make(map[string]time.Time)
+	}
+
+	state.LastBaseCheck[image] = at
+
 	return state.Save(toolHome)
 }
 

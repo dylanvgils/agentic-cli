@@ -272,3 +272,21 @@ func Test_State_MarkToolChecked(t *testing.T) {
 		assert.True(t, other.Equal(reloaded.LastToolVersionCheck["copilot"]))
 	})
 }
+
+func Test_State_MarkBaseChecked(t *testing.T) {
+	// Arrange
+	home := t.TempDir()
+	at := time.Now().Add(-time.Minute).Truncate(time.Second)
+	other := at.Add(-2 * time.Hour)
+	state := &State{LastBaseCheck: map[string]time.Time{"agentic-pi": other}}
+
+	// Act
+	err := state.MarkBaseChecked("agentic-claude", at, home)
+
+	// Assert
+	require.NoError(t, err)
+	reloaded, err := LoadState(home)
+	require.NoError(t, err)
+	assert.True(t, at.Equal(reloaded.LastBaseCheck["agentic-claude"]))
+	assert.True(t, other.Equal(reloaded.LastBaseCheck["agentic-pi"]))
+}

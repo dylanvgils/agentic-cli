@@ -113,8 +113,8 @@ func AptRefresh(interval time.Duration) string {
 	return formatLabelTime(start)
 }
 
-// NewPulled returns the agentic.pulled label value of an image pulled now.
-func NewPulled() string {
+// newPulled returns the agentic.pulled label value of an image pulled now.
+func newPulled() string {
 	return formatLabelTime(time.Now())
 }
 
@@ -202,13 +202,6 @@ func imageLabelPairs(info ImageInfo) []struct{ key, value string } {
 		{labelCacheBust, info.CacheBust},
 		{labelAptRefreshed, info.AptRefreshed},
 	}
-}
-
-// RestampImage marks image as freshly built by this CLI, keeping its other labels from info.
-func (c *Client) RestampImage(image string, info ImageInfo) error {
-	info.Built = buildBuiltLabel()
-	info.CLIVersion = buildinfo.Version
-	return c.stampLabels(image, info)
 }
 
 // stampLabels relabels image with sandbox.LabelProject plus info's non-empty labels and requested bases.
