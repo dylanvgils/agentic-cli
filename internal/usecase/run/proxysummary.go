@@ -56,7 +56,7 @@ func printPaths(paths proxy.HostCount, monitor bool) {
 	logging.Detail("add the ones you want to allow to their host's paths in [[run.proxy.allowed_paths]].")
 }
 
-// printPushes reports pull-only registries with blocked pushes, or would-be ones in monitor mode.
+// printPushes reports pushes to pull-only registries, blocked or only logged.
 func printPushes(pushes proxy.HostCount, monitor bool) {
 	if pushes.Count == 0 {
 		return

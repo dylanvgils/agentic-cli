@@ -182,7 +182,7 @@ func validateCredential(cred Credential) error {
 	return nil
 }
 
-// validateRegistryLogin requires a username for registry logins and refuses their keys elsewhere.
+// validateRegistryLogin checks the keys only a registry login may set.
 func validateRegistryLogin(cred Credential) error {
 	if cred.Preset != PresetDockerRegistry {
 		if cred.Username != "" {

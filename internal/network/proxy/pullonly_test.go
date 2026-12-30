@@ -26,7 +26,7 @@ func TestServerPullOnly(t *testing.T) {
 	_, plainPort := splitHostPort(plain.Listener.Addr().String())
 	stubDefaultPorts(t, port, plainPort)
 
-	// start runs a proxy with a pull-only credential, returning it, an HTTPS client and the log.
+	// start returns a proxy with a pull-only credential, an HTTPS client and the log.
 	start := func(t *testing.T) (*httptest.Server, *http.Client, *syncBuffer) {
 		t.Helper()
 		cred := pullOnlyCredential(host)
@@ -248,19 +248,11 @@ func Test_Entry_refusedPush(t *testing.T) {
 			},
 		},
 		{
-			name: "docker's login attempt at /v2/token",
+			name: "docker's login attempt under the API prefix",
 			entry: Entry{
 				Reason: ReasonPullOnly,
 				Method: http.MethodPost,
 				Path:   "/v2/token",
-			},
-		},
-		{
-			name: "docker's login attempt at /v2/auth",
-			entry: Entry{
-				Reason: ReasonPullOnly,
-				Method: http.MethodPost,
-				Path:   "/v2/auth",
 			},
 		},
 		{

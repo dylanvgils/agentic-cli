@@ -117,7 +117,7 @@ func (l *loginTracker) missing() HostCount {
 	return missing
 }
 
-// repeatsAttempt reports whether e follows its tunnel's own entry or is a monitor mode verdict.
+// repeatsAttempt reports whether e adds to an attempt that has its own entry.
 func (e Entry) repeatsAttempt() bool {
 	isVerdict := e.Reason == ReasonPathBlocked || e.Reason == ReasonPullOnly
 	insideTunnel := e.Intercepted && e.Reason != ""

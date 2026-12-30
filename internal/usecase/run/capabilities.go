@@ -295,7 +295,7 @@ func refusePortsWithProxy(req Request, runtime sandbox.Runtime) error {
 	return fmt.Errorf("%s can't be used with the egress proxy (%s) on the %s runtime, as its run network has no route to the host; %s", ports, cause, runtime, hint)
 }
 
-// refusePullOnly errors on a pull-only registry login msb can't enforce, naming its layer.
+// refusePullOnly errors on a pull-only registry login msb can't enforce.
 func refusePullOnly(req Request, _ sandbox.Runtime) error {
 	source := layerSource(req.Project.Layers, "[[run.proxy.credentials]]", setsPullOnly)
 	return fmt.Errorf("msb's network rules can't keep the docker-registry login of %s pull-only; use --proxy-backend agentic, or set push = true on it to allow pushes", source)
