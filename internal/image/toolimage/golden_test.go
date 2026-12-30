@@ -12,6 +12,8 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools/builtin"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools/claude"
+	"github.com/dylanvgils/agentic-cli/internal/image/versions"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -21,18 +23,36 @@ var update = flag.Bool("update", false, "rewrite the expected Dockerfiles in tes
 
 func TestGenerateDockerfile_golden(t *testing.T) {
 	set := layers.Builtin()
-	allExtras := set.Extras()
-	variants := []struct {
+
+	for _, tool := range builtin.Tools() {
+		t.Run(tool.Name, func(t *testing.T) {
+			// Arrange
+			path := filepath.Join("testdata", "golden", tool.Name+"-default.Dockerfile")
+
+			// Act
+			content, err := GenerateDockerfile(tool, set, BuildOptions{})
+
+			// Assert
+			require.NoError(t, err)
+			dockerfiletest.AssertGolden(t, path, content, *update)
+		})
+	}
+}
+
+// One tool is enough, as build options add the same steps for every tool.
+func TestGenerateDockerfile_goldenOptions(t *testing.T) {
+	set := layers.Builtin()
+	checksum, ok := versions.InstallChecksum("claude")
+	require.True(t, ok)
+	tool := claude.New(checksum)
+
+	for _, tc := range []struct {
 		name string
 		opts BuildOptions
 	}{
 		{
-			name: "default",
-			opts: BuildOptions{},
-		},
-		{
 			name: "all-extras",
-			opts: BuildOptions{BaseOverride: allExtras},
+			opts: BuildOptions{BaseOverride: set.Extras()},
 		},
 		{
 			name: "kitchen-sink",
@@ -48,23 +68,18 @@ func TestGenerateDockerfile_golden(t *testing.T) {
 				Versions: map[string]string{"node": "22"},
 			},
 		},
-	}
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			path := filepath.Join("testdata", "golden", "claude-"+tc.name+".Dockerfile")
 
-	for _, tool := range builtin.Tools() {
-		for _, variant := range variants {
-			name := tool.Name + "-" + variant.name
-			t.Run(name, func(t *testing.T) {
-				// Arrange
-				path := filepath.Join("testdata", "golden", name+".Dockerfile")
+			// Act
+			content, err := GenerateDockerfile(tool, set, tc.opts)
 
-				// Act
-				content, err := GenerateDockerfile(tool, set, variant.opts)
-
-				// Assert
-				require.NoError(t, err)
-				dockerfiletest.AssertGolden(t, path, content, *update)
-			})
-		}
+			// Assert
+			require.NoError(t, err)
+			dockerfiletest.AssertGolden(t, path, content, *update)
+		})
 	}
 }
 
