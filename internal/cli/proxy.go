@@ -61,7 +61,15 @@ func runProxyUpdate(cmd *cobra.Command, _ []string) error {
 
 // runProxyBuildOrUpdate builds the proxy image; `update` always forces noCache so a stale cached layer can't mask a proxy source or base-image change.
 func runProxyBuildOrUpdate(cmd *cobra.Command, noCache bool) error {
-	opts := sidecars.BuildOptions{NoCache: noCache, Registry: collectRegistry(cmd)}
+	registry, err := collectRegistry(cmd)
+	if err != nil {
+		return err
+	}
+
+	opts := sidecars.BuildOptions{
+		NoCache:  noCache,
+		Registry: registry,
+	}
 
 	if dryRun, _ := cmd.Flags().GetBool(dryRunFlagName); dryRun {
 		printProxyDockerfile(opts.Registry)

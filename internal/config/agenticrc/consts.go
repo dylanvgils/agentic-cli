@@ -9,6 +9,12 @@ const (
 	// CredentialsSetting is the guarded key of the proxy credentials, which read host secrets and send them out.
 	CredentialsSetting = "run.proxy.credentials"
 
+	// DockerContextSetting is the guarded key of the Docker context.
+	DockerContextSetting = "docker_context"
+
+	// RootSetting is the guarded key that stops loading outer files.
+	RootSetting = "root"
+
 	// ToolsSetting is the guarded key of the tool files.
 	ToolsSetting = "tools"
 )

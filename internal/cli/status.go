@@ -30,7 +30,11 @@ func init() {
 	rootCmd.AddCommand(statusCmd)
 }
 
-func runStatus(_ *cobra.Command, _ []string) error {
+func runStatus(cmd *cobra.Command, _ []string) error {
+	if _, err := readConfig(cmd); err != nil {
+		logging.Warnf("can't read the config: %v", err)
+	}
+
 	// A failed lookup shouldn't hide the rest of the status
 	ctx, _ := dockerClient.CurrentContext()
 

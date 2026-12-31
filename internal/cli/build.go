@@ -53,7 +53,11 @@ func runBuild(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	flags := buildInput(cmd)
+	flags, err := buildInput(cmd)
+	if err != nil {
+		return err
+	}
+
 	dryRun, _ := cmd.Flags().GetBool(dryRunFlagName)
 	names := args
 	all, _ := cmd.Flags().GetBool(allFlagName)

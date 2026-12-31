@@ -2,6 +2,7 @@ package agentichome
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -82,6 +83,83 @@ func TestCheckContextTrust(t *testing.T) {
 			}
 			assert.Equal(t, tc.wantTrust, len(approver.TrustAsked) == 1, "asked to trust the dir")
 			assert.Equal(t, tc.wantSettings, approver.SettingsAsked)
+		})
+	}
+}
+
+func TestCheckContextTrust_removedContext(t *testing.T) {
+	const withContext = "namespace = \"example\"\ndocker_context = \"prod\"\n"
+
+	for _, tc := range []struct {
+		name  string
+		after string
+		want  [][]string
+	}{
+		{
+			name: "removed file asks",
+			want: [][]string{{"namespace", "docker_context"}},
+		},
+		{
+			name:  "removed key asks",
+			after: "namespace = \"example\"\n",
+			want:  [][]string{{"docker_context"}},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			dir, toolHome := t.TempDir(), t.TempDir()
+			path := writeFile(t, dir, ".agenticrc.toml", withContext)
+			checkDir(t, dir, toolHome, agenticrc.PhaseAny)
+			require.NoError(t, os.Remove(path))
+			if tc.after != "" {
+				writeFile(t, dir, ".agenticrc.toml", tc.after)
+			}
+			project, err := agenticrc.Load(dir)
+			require.NoError(t, err)
+			approver := &agentichometest.Approver{}
+
+			// Act
+			_, err = CheckContextTrust(project, toolHome, false, approver)
+
+			// Assert
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, approver.SettingsAsked)
+		})
+	}
+}
+
+func TestCheckContextTrust_root(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		approved bool
+		want     [][]string
+	}{
+		{
+			name: "new root asks, as it can hide an outer context",
+			want: [][]string{{"root"}},
+		},
+		{
+			name:     "approved root doesn't ask",
+			approved: true,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			dir, toolHome := t.TempDir(), t.TempDir()
+			writeFile(t, dir, ".agenticrc.toml", "root = true\n")
+			if tc.approved {
+				checkDir(t, dir, toolHome, agenticrc.PhaseAny)
+			}
+			project, err := agenticrc.Load(dir)
+			require.NoError(t, err)
+			approver := &agentichometest.Approver{}
+
+			// Act
+			_, err = CheckContextTrust(project, toolHome, false, approver)
+
+			// Assert
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, approver.SettingsAsked)
 		})
 	}
 }

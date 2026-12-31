@@ -61,7 +61,7 @@ func resolveNamespace(cmd *cobra.Command, rc *agenticrc.Config) string {
 }
 
 // collectRegistry returns the registry prefix from the --registry flag or the tool home config.
-func collectRegistry(cmd *cobra.Command) string {
+func collectRegistry(cmd *cobra.Command) (string, error) {
 	v, _ := cmd.Flags().GetString("registry")
 	return precedence.Registry(v, toolHome)
 }
@@ -180,7 +180,12 @@ func runtimeFlags(cmd *cobra.Command) (run.Flags, error) {
 }
 
 // buildInput reads the build flags.
-func buildInput(cmd *cobra.Command) toolimage.BuildFlags {
+func buildInput(cmd *cobra.Command) (toolimage.BuildFlags, error) {
+	registry, err := collectRegistry(cmd)
+	if err != nil {
+		return toolimage.BuildFlags{}, err
+	}
+
 	flagBases, _ := cmd.Flags().GetStringSlice("base")
 	flagApt, _ := cmd.Flags().GetStringSlice("apt")
 	noCache, _ := cmd.Flags().GetBool(noCacheFlagName)
@@ -199,9 +204,9 @@ func buildInput(cmd *cobra.Command) toolimage.BuildFlags {
 		Pull:                pull,
 		CacheFrom:           cacheFrom,
 		CacheTo:             cacheTo,
-		Registry:            collectRegistry(cmd),
+		Registry:            registry,
 		SkipInstallChecksum: skipInstallChecksum,
-	}
+	}, nil
 }
 
 // collectVersionOverrides reads every registered --<layer> flag into a map, omitting unset ones.

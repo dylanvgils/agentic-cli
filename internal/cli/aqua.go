@@ -68,7 +68,11 @@ func init() {
 }
 
 func runAquaSearch(cmd *cobra.Command, args []string) error {
-	registry := collectRegistry(cmd)
+	registry, err := collectRegistry(cmd)
+	if err != nil {
+		return err
+	}
+
 	svc := aqua.New(dockerClient, githubToken)
 	result, err := svc.Search(args[0], registry)
 	if err != nil {
@@ -93,9 +97,14 @@ func runAquaUpdate(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
+	registry, err := collectRegistry(cmd)
+	if err != nil {
+		return err
+	}
+
 	logging.Info("checking aqua packages for updates")
 	service := aqua.New(dockerClient, githubToken)
-	plan, err := service.Resolve(project, args, collectRegistry(cmd))
+	plan, err := service.Resolve(project, args, registry)
 	if err != nil {
 		return err
 	}

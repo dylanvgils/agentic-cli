@@ -145,9 +145,14 @@ func runRequest(cmd *cobra.Command, inv invocation) (run.Request, error) {
 		return run.Request{}, err
 	}
 
+	registry, err := collectRegistry(cmd)
+	if err != nil {
+		return run.Request{}, err
+	}
+
 	flags.TrustDir = flagTrustDir
 	flags.DryRun, _ = cmd.Flags().GetBool(dryRunFlagName)
-	flags.Registry = collectRegistry(cmd)
+	flags.Registry = registry
 	flags.Namespace = namespaceFlag(cmd)
 	flags.Volumes = flagVolumes
 	flags.Env = flagEnv

@@ -124,9 +124,10 @@ func Test_buildInput(t *testing.T) {
 	require.NoError(t, cmd.Flags().Set("base-exact", ""))
 
 	// Act
-	flags := buildInput(cmd)
+	flags, err := buildInput(cmd)
 
 	// Assert - an empty --base-exact still sets exact mode, for debian only
+	require.NoError(t, err)
 	assert.Equal(t, &[]string{}, flags.BasesExact)
 	assert.Nil(t, flags.AptPackagesExact)
 }

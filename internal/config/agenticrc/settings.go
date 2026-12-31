@@ -71,7 +71,7 @@ func (s GuardedSetting) hash() string {
 func (c *Config) GuardedSettings() []GuardedSetting { //nolint:funlen // one flat entry per setting
 	return []GuardedSetting{
 		{
-			Key:    "root",
+			Key:    RootSetting,
 			Value:  c.Root,
 			Phase:  PhaseAny,
 			Effect: "stops loading .agenticrc.toml files above this one",
@@ -83,7 +83,7 @@ func (c *Config) GuardedSettings() []GuardedSetting { //nolint:funlen // one fla
 			Effect: "which image set runs are started from",
 		},
 		{
-			Key:    "docker_context",
+			Key:    DockerContextSetting,
 			Value:  c.DockerContext,
 			Phase:  PhaseAny,
 			Effect: "which Docker daemon runs the container",
