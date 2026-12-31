@@ -140,6 +140,25 @@ func (m mountSet) checkConfigNotMounted() error {
 	return nil
 }
 
+// runMountList lists the tool's mounts: its own, flag and config mounts, sandbox dirs, marketplaces, instructions, then the CA bundle.
+func runMountList(c runConfig, marketplaceMounts []string) ([]sandbox.Mount, error) {
+	mounts := slices.Concat(c.Mounts.Base, c.Mounts.SandboxDirs)
+	specs := slices.Clone(marketplaceMounts)
+	for _, spec := range []string{c.Mounts.Instructions, c.Mounts.CABundle} {
+		if spec != "" {
+			specs = append(specs, spec)
+		}
+	}
+	for _, spec := range specs {
+		m, err := sandbox.ParseMount(spec, c.Homes.Tool, c.Homes.Container)
+		if err != nil {
+			return nil, err
+		}
+		mounts = append(mounts, m)
+	}
+	return mounts, nil
+}
+
 // recheckMounts runs the mount checks on rs's mounts again.
 func recheckMounts(rs sandbox.RunSpec) error {
 	m := mountSet{mounts: rs.Mounts, toolHome: rs.ToolHome}

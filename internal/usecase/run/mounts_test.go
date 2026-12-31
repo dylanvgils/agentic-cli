@@ -237,6 +237,29 @@ func Test_mountSet_checkConfigNotMounted(t *testing.T) {
 	})
 }
 
+func Test_runMountList(t *testing.T) {
+	// Arrange
+	base := sandbox.Mount{Source: "/flag", Target: "/flag"}
+	c := runConfig{
+		Homes: homes{Tool: "/tool-home", Container: "/home/agent"},
+		Mounts: runMounts{
+			Base:         []sandbox.Mount{base},
+			Instructions: "/snapshot.md:$CONTAINER_HOME/instructions.md",
+		},
+	}
+
+	// Act
+	result, err := runMountList(c, []string{"$TOOL_HOME/marketplace:/marketplace:ro"})
+
+	// Assert
+	require.NoError(t, err)
+	assert.Equal(t, []sandbox.Mount{
+		base,
+		{Source: "/tool-home/marketplace", Target: "/marketplace", ReadOnly: true},
+		{Source: "/snapshot.md", Target: "/home/agent/instructions.md"},
+	}, result)
+}
+
 func Test_recheckMounts(t *testing.T) {
 	ws := chdirSymlinkWorkspace(t)
 
