@@ -257,11 +257,12 @@ func (s *Service) approvedRun(req Request, approved agentichome.Approved, choice
 	return c, nil
 }
 
-// resolveRun resolves req against rc on r, minus what only a run reads.
+// resolveRun resolves req against rc on r, without the marketplaces and credentials.
 func (s *Service) resolveRun(req Request, rc *agenticrc.Config, choice runtimeChoice, r runner) (runConfig, error) {
+	target := req.Target
 	flags := req.Flags
 	caps := r.Capabilities()
-	egress, err := resolveEgress(flags.Proxy, rc, choice.backend, caps)
+	egress, err := resolveEgress(req, rc, caps)
 	if err != nil {
 		return runConfig{}, err
 	}
@@ -272,7 +273,7 @@ func (s *Service) resolveRun(req Request, rc *agenticrc.Config, choice runtimeCh
 	}
 
 	// After the tool update, which can rebuild the image
-	image, containerHome, err := s.inspectToolImage(req.Target.ImageName)
+	image, containerHome, err := s.inspectToolImage(target.ImageName)
 	if err != nil {
 		return runConfig{}, err
 	}
@@ -284,7 +285,7 @@ func (s *Service) resolveRun(req Request, rc *agenticrc.Config, choice runtimeCh
 
 	limits, dind := resolveLimits(flags, rc, r)
 	return runConfig{
-		Target: req.Target,
+		Target: target,
 		Tool:   req.Tool,
 		RC:     rc,
 		Image:  image,
@@ -300,20 +301,17 @@ func (s *Service) resolveRun(req Request, rc *agenticrc.Config, choice runtimeCh
 		Limits:   limits,
 		Dind:     dind,
 		Mounts:   mounts,
-		Env:      flags.Env,
+		Env:      precedence.Env(flags.Env, rc),
+		ToolArgs: precedence.ToolArgs(target.ToolName, target.ToolArgs, target.SkipEntrypoint, rc),
 		Ports:    ports,
 		Registry: flags.Registry,
 		DryRun:   flags.DryRun,
 	}, nil
 }
 
-// resolveEgress resolves the proxy flags against rc on a runtime offering caps.
-func resolveEgress(
-	flags precedence.ProxyInput,
-	rc *agenticrc.Config,
-	backend string,
-	caps sandbox.Capabilities,
-) (egressConfig, error) {
+// resolveEgress resolves req's proxy settings against rc on a runtime offering caps.
+func resolveEgress(req Request, rc *agenticrc.Config, caps sandbox.Capabilities) (egressConfig, error) {
+	flags := req.Flags.Proxy
 	if err := sandbox.CheckEgressIntegrations(flags.Integrations); err != nil {
 		return egressConfig{}, fmt.Errorf("--proxy-integration: %w", err)
 	}
@@ -323,9 +321,10 @@ func resolveEgress(
 		return egressConfig{}, err
 	}
 
+	dindEnabled := precedence.DindEnabled(req.Flags.Dind, rc)
 	return egressConfig{
 		Mode:         mode,
-		Backend:      backend,
+		Rules:        proxyRules(req.Tool, rc, dindEnabled, caps),
 		Integrations: proxyIntegrations(flags, rc, mode, caps),
 	}, nil
 }

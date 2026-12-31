@@ -3,46 +3,19 @@ package run
 import (
 	"fmt"
 
-	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams"
 	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
-// build assembles the sandbox.RunSpec for c, syncing marketplaces; the runtime readies its own host resources in Run.
-func (s *Service) build(c runConfig) (sandbox.RunSpec, error) {
-	marketplaceMounts, marketplaceNames, err := s.syncToolMarketplaces(c)
+// build creates run id's files and assembles c's RunSpec with them.
+func (s *Service) build(id sandbox.RunID, c runConfig) (sandbox.RunSpec, error) {
+	files, err := s.createRunFiles(id, c)
 	if err != nil {
 		return sandbox.RunSpec{}, err
 	}
 
-	mounts, err := newMountSet(c, marketplaceMounts)
-	if err != nil {
-		return sandbox.RunSpec{}, err
-	}
-
-	env, err := runEnv(c, mounts, marketplaceNames)
-	if err != nil {
-		return sandbox.RunSpec{}, err
-	}
-
-	return newRunSpec(c, mounts, env), nil
-}
-
-// buildWithInstructions wraps build with run id's instructions snapshot and CA bundle; endRun saves the snapshot back.
-func (s *Service) buildWithInstructions(id sandbox.RunID, c runConfig) (sandbox.RunSpec, error) {
-	content := s.buildInstructions(c)
-	instructions, err := s.prepareInstructions(c, id, content)
-	if err != nil {
-		return sandbox.RunSpec{}, fmt.Errorf("prepare instructions for %s: %w", c.Target.ToolName, err)
-	}
-	c.Mounts.Instructions = instructions
-
-	if c.Egress.CA, c.Mounts.CABundle, err = s.prepareProxyTrust(c, id); err != nil {
-		return sandbox.RunSpec{}, err
-	}
-
-	rs, err := s.build(c)
+	rs, err := s.buildSpec(c, files)
 	if err != nil {
 		return sandbox.RunSpec{}, err
 	}
@@ -51,8 +24,48 @@ func (s *Service) buildWithInstructions(id sandbox.RunID, c runConfig) (sandbox.
 	return rs, nil
 }
 
+// createRunFiles creates c's instructions snapshot and CA bundle in run id's temp dir.
+func (s *Service) createRunFiles(id sandbox.RunID, c runConfig) (runFiles, error) {
+	content := s.buildInstructions(c)
+	instructions, err := s.prepareInstructions(c, id, content)
+	if err != nil {
+		return runFiles{}, fmt.Errorf("prepare instructions for %s: %w", c.Target.ToolName, err)
+	}
+
+	ca, caBundle, err := s.prepareProxyTrust(c, id)
+	if err != nil {
+		return runFiles{}, err
+	}
+
+	return runFiles{
+		Instructions: instructions,
+		CABundle:     caBundle,
+		CA:           ca,
+	}, nil
+}
+
+// buildSpec syncs c's marketplaces and assembles its RunSpec with files.
+func (s *Service) buildSpec(c runConfig, files runFiles) (sandbox.RunSpec, error) {
+	marketplaceMounts, marketplaceNames, err := s.syncToolMarketplaces(c)
+	if err != nil {
+		return sandbox.RunSpec{}, err
+	}
+
+	mounts, err := newMountSet(c, files, marketplaceMounts)
+	if err != nil {
+		return sandbox.RunSpec{}, err
+	}
+
+	env, err := runEnv(c, files, mounts, marketplaceNames)
+	if err != nil {
+		return sandbox.RunSpec{}, err
+	}
+
+	return newRunSpec(c, files, mounts, env), nil
+}
+
 // newRunSpec assembles the RunSpec from the resolved run parts, including the egress policy and the Docker daemon.
-func newRunSpec(c runConfig, mounts mountSet, env []string) sandbox.RunSpec {
+func newRunSpec(c runConfig, files runFiles, mounts mountSet, env []string) sandbox.RunSpec {
 	user := platform.HostUser()
 	return sandbox.RunSpec{
 		Image:          c.Target.ImageName,
@@ -64,15 +77,15 @@ func newRunSpec(c runConfig, mounts mountSet, env []string) sandbox.RunSpec {
 		Env:            env,
 		Ports:          c.Ports,
 		SkipEntrypoint: c.Target.SkipEntrypoint,
-		ToolArgs:       precedence.ToolArgs(c.Target.ToolName, c.Target.ToolArgs, c.Target.SkipEntrypoint, c.RC),
+		ToolArgs:       c.ToolArgs,
 		EphemeralDirs:  c.ephemeralDirs(),
 		Limits:         c.Limits,
 		Credentials:    sandboxCredentials(c.Egress.Credentials),
 		Egress: sandbox.EgressPolicy{
 			Mode:         c.Egress.Mode,
-			Rules:        proxyRules(c),
+			Rules:        c.Egress.Rules,
 			Integrations: c.Egress.Integrations,
-			CA:           c.Egress.CA,
+			CA:           files.CA,
 		},
 		Dind: c.Dind,
 	}

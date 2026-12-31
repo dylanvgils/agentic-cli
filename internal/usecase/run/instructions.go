@@ -96,7 +96,7 @@ func (s *Service) instructionsFacts(c runConfig) instructionsFacts {
 		proxyMode:     c.Egress.Mode,
 		dindEnabled:   c.Dind.Enabled,
 		ports:         c.Ports,
-		rules:         proxyRules(c),
+		rules:         c.Egress.Rules,
 		registries:    credentials.RegistryHosts(creds),
 		pullOnly:      credentials.PullOnlyHosts(creds),
 		webSearchTool: c.Tool.Runtime.WebSearchTool,

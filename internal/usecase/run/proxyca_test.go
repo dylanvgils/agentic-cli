@@ -7,7 +7,6 @@ import (
 	"os"
 	"testing"
 
-	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/network/credentials"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
@@ -107,7 +106,7 @@ func Test_proxyDecrypts(t *testing.T) {
 		Isolation: sandbox.Isolation{CredentialsViaProxy: true},
 	}
 	creds := testResolved("EXAMPLE_API_KEY")
-	paths := []agenticrc.AllowedPath{{
+	pathRules := []sandbox.AllowRule{{
 		Host:  "raw.example.test",
 		Paths: []string{"/org/**"},
 	}}
@@ -117,7 +116,7 @@ func Test_proxyDecrypts(t *testing.T) {
 		caps  sandbox.Capabilities
 		mode  sandbox.EgressMode
 		creds []credentials.Resolved
-		paths []agenticrc.AllowedPath
+		rules []sandbox.AllowRule
 		want  bool
 	}{
 		{
@@ -141,13 +140,13 @@ func Test_proxyDecrypts(t *testing.T) {
 			name:  "path rules",
 			caps:  viaProxy,
 			mode:  sandbox.EgressEnforce,
-			paths: paths,
+			rules: pathRules,
 			want:  true,
 		},
 		{
 			name:  "path rules with egress off",
 			caps:  viaProxy,
-			paths: paths,
+			rules: pathRules,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -156,7 +155,7 @@ func Test_proxyDecrypts(t *testing.T) {
 			c.Runtime.Caps = tc.caps
 			c.Egress.Mode = tc.mode
 			c.Egress.Credentials = tc.creds
-			c.RC.Run.Proxy.AllowedPaths = tc.paths
+			c.Egress.Rules = tc.rules
 
 			// Act
 			decrypts := proxyDecrypts(c)

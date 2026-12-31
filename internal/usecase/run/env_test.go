@@ -40,7 +40,7 @@ func Test_runEnv(t *testing.T) {
 			c := marketplaceRun(t, t.TempDir(), &agenticrc.Config{Marketplaces: tc.marketplaces})
 
 			// Act
-			env, err := runEnv(c, mountSet{}, tc.names)
+			env, err := runEnv(c, runFiles{}, mountSet{}, tc.names)
 
 			// Assert
 			require.NoError(t, err)

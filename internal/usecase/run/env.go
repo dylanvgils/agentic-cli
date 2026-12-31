@@ -5,13 +5,12 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
-// runEnv resolves the tool's env, refusing managed names, checks the credentials and adds the trust and marketplace vars.
-func runEnv(c runConfig, mounts mountSet, marketplaceNames []string) ([]string, error) {
-	env := precedence.Env(c.Env, c.RC)
+// runEnv checks c's env and credentials and adds the trust and marketplace vars.
+func runEnv(c runConfig, files runFiles, mounts mountSet, marketplaceNames []string) ([]string, error) {
+	env := c.Env
 	proxyEnabled := c.Egress.Mode.Enabled()
 	if err := validateEnv(env, proxyEnabled, c.Dind.Enabled, c.Egress.Integrations); err != nil {
 		return nil, err
@@ -21,7 +20,7 @@ func runEnv(c runConfig, mounts mountSet, marketplaceNames []string) ([]string, 
 		return nil, err
 	}
 
-	if c.Egress.CA != nil {
+	if files.CA != nil {
 		if err := checkProxyTrustEnv(env); err != nil {
 			return nil, err
 		}

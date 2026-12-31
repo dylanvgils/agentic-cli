@@ -94,7 +94,7 @@ func (s *Service) start(plan *Plan, watch bool) (sandbox.RunRef, sandbox.RunSpec
 		return sandbox.RunRef{}, sandbox.RunSpec{}, err
 	}
 
-	rs, err := s.buildWithInstructions(run.ID, plan.config)
+	rs, err := s.build(run.ID, plan.config)
 	if err == nil {
 		caps := plan.runner.Capabilities()
 		err = checkSpec(rs, caps.Features)

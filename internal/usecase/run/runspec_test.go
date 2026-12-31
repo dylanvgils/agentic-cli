@@ -20,7 +20,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func Test_Service_build(t *testing.T) {
+func Test_Service_buildSpec(t *testing.T) {
 	trusted := func(string) (*docker.ImageInfo, error) { return &docker.ImageInfo{ProxyTrust: true}, nil }
 	d := &dockertest.Fake{InspectImageFn: trusted}
 
@@ -42,7 +42,7 @@ func Test_Service_build(t *testing.T) {
 		c := resolvedConfig(t, svc, target, flags, rc)
 
 		// Act
-		rs, err := svc.build(c)
+		rs, err := svc.buildSpec(c, runFiles{})
 
 		// Assert
 		require.NoError(t, err)
@@ -74,7 +74,7 @@ func Test_Service_build(t *testing.T) {
 		c := resolvedConfig(t, svc, target, Flags{ToolHome: t.TempDir()}, rc)
 
 		// Act
-		_, err := svc.build(c)
+		_, err := svc.buildSpec(c, runFiles{})
 
 		// Assert
 		assert.ErrorContains(t, err, "goes through workspace symlink")
@@ -95,7 +95,7 @@ func Test_Service_build(t *testing.T) {
 		c := resolvedConfig(t, svc, target, flags, rc)
 
 		// Act
-		rs, err := svc.build(c)
+		rs, err := svc.buildSpec(c, runFiles{})
 
 		// Assert
 		require.NoError(t, err)
@@ -130,10 +130,10 @@ func Test_Service_build(t *testing.T) {
 				Env:      tc.env,
 			}
 			c := resolvedConfig(t, svc, target, flags, &agenticrc.Config{})
-			c.Egress.CA = &sandbox.ProxyCA{CertPEM: []byte("test-ca")}
+			files := runFiles{CA: &sandbox.ProxyCA{CertPEM: []byte("test-ca")}}
 
 			// Act
-			rs, err := svc.build(c)
+			rs, err := svc.buildSpec(c, files)
 
 			// Assert
 			if tc.wantErr != "" {
@@ -142,6 +142,7 @@ func Test_Service_build(t *testing.T) {
 			}
 			require.NoError(t, err)
 			assert.Contains(t, rs.Env, "SSL_CERT_FILE="+toolimage.SystemCABundlePath)
+			assert.Equal(t, files.CA, rs.Egress.CA)
 		})
 	}
 
@@ -180,7 +181,7 @@ func Test_Service_build(t *testing.T) {
 			}}
 
 			// Act
-			rs, err := tc.svc.build(c)
+			rs, err := tc.svc.buildSpec(c, runFiles{})
 
 			// Assert
 			require.NoError(t, err)
@@ -212,7 +213,7 @@ func Test_Service_build(t *testing.T) {
 		}}
 
 		// Act
-		_, err := svc.build(c)
+		_, err := svc.buildSpec(c, runFiles{})
 
 		// Assert
 		assert.ErrorContains(t, err, "which the tool container can access")
@@ -231,7 +232,7 @@ func Test_Service_build(t *testing.T) {
 		c := resolvedConfig(t, svc, target, flags, &agenticrc.Config{})
 
 		// Act
-		_, err := svc.build(c)
+		_, err := svc.buildSpec(c, runFiles{})
 
 		// Assert
 		assert.ErrorContains(t, err, "DOCKER_HOST")
@@ -249,7 +250,7 @@ func Test_Service_build(t *testing.T) {
 		}
 
 		// Act
-		rs, err := svc.build(c)
+		rs, err := svc.buildSpec(c, runFiles{})
 
 		// Assert
 		require.NoError(t, err)
@@ -257,7 +258,28 @@ func Test_Service_build(t *testing.T) {
 	})
 }
 
-func Test_Service_buildWithInstructions(t *testing.T) {
+func Test_Service_createRunFiles(t *testing.T) {
+	// Arrange
+	stubRunTempDir(t)
+	c := newTestRunConfig(t)
+	c.Runtime.Caps.CredentialsViaProxy = true
+	c.Egress.Credentials = testResolved("EXAMPLE_API_KEY")
+	c.Egress.Credentials[0].Credential.Hosts = []string{"api.example.test"}
+	require.NoError(t, setupToolState(c.Tool, c.Homes.Tool))
+	d := &dockertest.Fake{ReadImageFileFn: func(string, string) ([]byte, error) { return []byte("test-roots"), nil }}
+	svc := newTestService(d, nil)
+
+	// Act
+	files, err := svc.createRunFiles(testRunID, c)
+
+	// Assert
+	require.NoError(t, err)
+	assert.Contains(t, files.Instructions, "/.claude/CLAUDE.md")
+	assert.Contains(t, files.CABundle, toolimage.SystemCABundlePath)
+	assert.NotNil(t, files.CA)
+}
+
+func Test_Service_build(t *testing.T) {
 	// Arrange
 	stubRunTempDir(t)
 	c := newTestRunConfig(t)
@@ -265,7 +287,7 @@ func Test_Service_buildWithInstructions(t *testing.T) {
 	require.NoError(t, setupToolState(c.Tool, c.Homes.Tool))
 
 	// Act
-	rs, err := newTestService(&dockertest.Fake{}, nil).buildWithInstructions(testRunID, c)
+	rs, err := newTestService(&dockertest.Fake{}, nil).build(testRunID, c)
 
 	// Assert
 	require.NoError(t, err)

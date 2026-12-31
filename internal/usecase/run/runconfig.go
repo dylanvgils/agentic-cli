@@ -23,7 +23,7 @@ type Target struct {
 	ToolArgs []string
 }
 
-// runConfig is a run resolved against its approved config: what building the RunSpec and the instructions read.
+// runConfig is a run resolved against its config, before it creates anything.
 type runConfig struct {
 	Target Target
 	Tool   tools.Tool
@@ -38,7 +38,8 @@ type runConfig struct {
 
 	Mounts       runMounts
 	Marketplaces []precedence.Marketplace // the tool's, from agentic.json and the config
-	Env          []string                 // extra env from the flags; precedence.Env merges the config's
+	Env          []string                 // from the config and the flags
+	ToolArgs     []string                 // from the config and the command line
 	Ports        []sandbox.PortMapping
 
 	Registry string
@@ -59,18 +60,22 @@ type homes struct {
 
 // runMounts are the mounts a run adds to the tool's own.
 type runMounts struct {
-	Base         []sandbox.Mount // the tool's own, the flags' and the config's
-	SandboxDirs  []sandbox.Mount // the volumes for sandbox_dirs
-	Instructions string          // the instructions snapshot, empty when disabled
-	CABundle     string          // the system CA bundle with the proxy CA, empty when the proxy doesn't decrypt
+	Base        []sandbox.Mount // the tool's own, the flags' and the config's
+	SandboxDirs []sandbox.Mount // the volumes for sandbox_dirs
 }
 
 // egressConfig is how the run's egress is controlled.
 type egressConfig struct {
 	Mode         sandbox.EgressMode
-	Backend      string // empty means the runtime's default
+	Rules        []sandbox.AllowRule
 	Integrations []string
-	Credentials  []credentials.Resolved
+	Credentials  []credentials.Resolved // empty in a preview
+}
+
+// runFiles are the files a run creates in its temp dir, as mount specs, and its proxy CA.
+type runFiles struct {
+	Instructions string           // the instructions snapshot, empty when disabled
+	CABundle     string           // the system CA bundle with CA, empty without one
 	CA           *sandbox.ProxyCA // set when the proxy decrypts
 }
 
