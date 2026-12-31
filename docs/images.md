@@ -116,6 +116,8 @@ To pull base images through a registry proxy (Harbor, Nexus, Artifactory, an ECR
 }
 ```
 
+`agentic update` uses `--registry` or the `registry` in `agentic.json`, not the one the image was built with. If they differ, it rebuilds the image.
+
 ## Install script checksums
 
 Each tool's install script is checked against a pinned SHA256 before it runs. If a build fails on a stale checksum:
