@@ -24,9 +24,6 @@ type ttyPrompter struct {
 	home     string // agentic data dir, to warn about a tool name in use
 }
 
-// refusingApprover refuses everything without asking.
-type refusingApprover struct{}
-
 // newTTYPrompter returns a ttyPrompter for the default In.
 func newTTYPrompter() ttyPrompter {
 	return ttyPrompter{
@@ -177,17 +174,6 @@ func (p ttyPrompter) ask(question, hint string) bool {
 
 	logging.Prompt(question + " [y/N] ")
 	return confirmed()
-}
-
-// TrustDir refuses dir.
-func (refusingApprover) TrustDir(dir string) error {
-	return fmt.Errorf("directory %s is not trusted, run `agentic ps` to approve", describeDir(dir))
-}
-
-// ApproveSettings refuses layer's changed settings.
-func (refusingApprover) ApproveSettings(layer agenticrc.Layer, _ []agenticrc.GuardedSetting) error {
-	path := cmp.Or(layer.Removed, layer.Path)
-	return fmt.Errorf("settings in %s not approved, run `agentic ps` to approve", path)
 }
 
 // unapprovedError returns the error for layer's changed settings without a terminal.

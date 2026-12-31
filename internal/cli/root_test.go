@@ -201,10 +201,7 @@ func Test_resolveContext_unapproved(t *testing.T) {
 	require.NoError(t, os.WriteFile(agentichome.ConfigFile(home), config, 0o600))
 	t.Chdir(dir)
 	stubToolHome(t, home)
-	warning := fmt.Sprintf(
-		"agentic: warning: the Docker context may not be the project's: settings in %s not approved, run `agentic ps` to approve\n",
-		agenticrc.RCPath(dir),
-	)
+	warning := "agentic: warning: the Docker context may not be the project's, run `agentic ps` to see why\n"
 
 	for _, tc := range []struct {
 		use      string

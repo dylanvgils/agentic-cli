@@ -150,13 +150,14 @@ func configuredContext(cmd *cobra.Command) (string, error) {
 		return approvedContext(cmd, newTTYPrompter())
 	}
 
-	configured, err := approvedContext(cmd, refusingApprover{})
+	// Without a terminal it refuses instead of asking
+	configured, err := approvedContext(cmd, ttyPrompter{})
 	if err == nil {
 		return configured, nil
 	}
 
 	if inCommandChain(cmd, showDockerCmds) {
-		logging.Warnf("the Docker context may not be the project's: %v", err)
+		logging.Warn("the Docker context may not be the project's, run `agentic ps` to see why")
 	}
 
 	machineWide, _ := precedence.DockerContext(nil, toolHome)
