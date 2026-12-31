@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"crypto/x509"
+	"encoding/json"
 	"io"
 	"net"
 	"net/http"
@@ -21,6 +22,22 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+// fakeTransport answers every request with an empty 200 and records them.
+type fakeTransport struct {
+	requests []*http.Request
+}
+
+// RoundTrip records r and answers it.
+func (f *fakeTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	f.requests = append(f.requests, r)
+	return &http.Response{
+		StatusCode: http.StatusOK,
+		Header:     http.Header{},
+		Body:       http.NoBody,
+		Request:    r,
+	}, nil
+}
 
 func TestServerConnectInject(t *testing.T) {
 	release := make(chan struct{})
@@ -674,37 +691,206 @@ func Test_leaf(t *testing.T) {
 	})
 }
 
-func Test_blockMethods(t *testing.T) {
-	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
-	handler := blockMethods(next)
+func Test_Server_interceptHandler(t *testing.T) {
+	const (
+		pathHost  = "raw.example.test"
+		plainHost = "api.example.test"
+		wildHost  = "sub.wild.example.test"
+	)
+	rules := []Rule{
+		{
+			Host:  pathHost,
+			Paths: []string{"/org/repo/**"},
+		},
+		{
+			Host: plainHost,
+		},
+		{
+			Host: "*.wild.example.test",
+		},
+	}
 
-	t.Run("header-reflecting and tunnel methods are refused in any case", func(t *testing.T) {
-		for _, method := range []string{http.MethodTrace, "trace", "Track", http.MethodConnect} {
+	// start returns the handler for host's tunnel, the requests it forwards and its log.
+	start := func(host string, pullOnly, monitor bool) (http.Handler, *fakeTransport, *syncBuffer) {
+		cred := Credential{}
+		if pullOnly {
+			cred = pullOnlyCredential(host)
+		}
+
+		transport := &fakeTransport{}
+		log := &syncBuffer{}
+		inject := &Injector{transport: transport}
+		s := NewServer(NewAllowlist(rules), NewLogger(log), monitor, inject)
+		entry := Entry{
+			Host: host,
+			Port: portHTTPS,
+		}
+		return s.interceptHandler(entry, cred, &authWatch{}), transport, log
+	}
+
+	for _, tc := range []struct {
+		name     string
+		method   string
+		path     string
+		monitor  bool
+		wantCode int
+		wantBody string
+		wantLogs []string // reasons, in order
+	}{
+		{
+			name:     "a request passing every check is forwarded",
+			method:   http.MethodGet,
+			path:     "/org/repo/x",
+			wantCode: http.StatusOK,
+		},
+		{
+			name:     "a blocked method is refused before the path, unlogged",
+			method:   http.MethodTrace,
+			path:     "/other",
+			wantCode: http.StatusMethodNotAllowed,
+			wantBody: methodBlockedText + "\n",
+		},
+		{
+			name:     "monitor mode refuses a blocked method too",
+			method:   http.MethodTrace,
+			path:     "/other",
+			monitor:  true,
+			wantCode: http.StatusMethodNotAllowed,
+			wantBody: methodBlockedText + "\n",
+		},
+		{
+			name:     "a path is refused before the pull check",
+			method:   http.MethodPut,
+			path:     "/other",
+			wantCode: http.StatusForbidden,
+			wantBody: pathBlockedText + "\n",
+			wantLogs: []string{"path-blocked"},
+		},
+		{
+			name:     "a push to an allowed path is refused",
+			method:   http.MethodPut,
+			path:     "/org/repo/x",
+			wantCode: http.StatusMethodNotAllowed,
+			wantBody: pullOnlyText + "\n",
+			wantLogs: []string{"pull-only"},
+		},
+		{
+			name:     "monitor mode logs the path and still refuses the push",
+			method:   http.MethodPut,
+			path:     "/other",
+			monitor:  true,
+			wantCode: http.StatusMethodNotAllowed,
+			wantBody: pullOnlyText + "\n",
+			wantLogs: []string{"path-blocked", "pull-only"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
+			handler, transport, log := start(pathHost, true, tc.monitor)
+			req := httptest.NewRequest(tc.method, "https://"+pathHost+tc.path, nil)
 			rec := httptest.NewRecorder()
-			req := httptest.NewRequest(method, "https://api.example.test/", nil)
 
 			// Act
 			handler.ServeHTTP(rec, req)
 
 			// Assert
-			assert.Equal(t, http.StatusMethodNotAllowed, rec.Code, method)
-		}
-	})
+			assert.Equal(t, tc.wantCode, rec.Code)
+			assert.Equal(t, tc.wantBody, rec.Body.String())
+			assert.Equal(t, tc.wantLogs, loggedReasons(t, log))
+			assert.Equal(t, tc.wantCode == http.StatusOK, len(transport.requests) == 1)
+		})
+	}
 
-	t.Run("other methods are forwarded", func(t *testing.T) {
-		for _, method := range []string{http.MethodGet, http.MethodPost, http.MethodOptions} {
+	for _, tc := range []struct {
+		name     string
+		host     string
+		pullOnly bool
+		want     []string // the forwarded Upgrade and HTTP2-Settings
+	}{
+		{
+			name: "a path rule host drops the upgrade",
+			host: pathHost,
+			want: []string{"", ""},
+		},
+		{
+			name:     "a pull-only host drops the upgrade",
+			host:     plainHost,
+			pullOnly: true,
+			want:     []string{"", ""},
+		},
+		{
+			name: "any other host keeps it",
+			host: plainHost,
+			want: []string{"h2c", "AAMAAABkAARAAAAAAAIAAAAA"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
-			rec := httptest.NewRecorder()
-			req := httptest.NewRequest(method, "https://api.example.test/", nil)
+			handler, transport, _ := start(tc.host, tc.pullOnly, false)
+			req := httptest.NewRequest(http.MethodGet, "https://"+tc.host+"/org/repo/x", nil)
+			req.Header.Set("Connection", "Upgrade")
+			req.Header.Set("Upgrade", "h2c")
+			req.Header.Set("HTTP2-Settings", "AAMAAABkAARAAAAAAAIAAAAA")
 
 			// Act
-			handler.ServeHTTP(rec, req)
+			handler.ServeHTTP(httptest.NewRecorder(), req)
 
 			// Assert
-			assert.Equal(t, http.StatusNoContent, rec.Code, method)
-		}
-	})
+			require.Len(t, transport.requests, 1)
+			sent := transport.requests[0].Header
+			assert.Equal(t, tc.want, []string{sent.Get("Upgrade"), sent.Get("HTTP2-Settings")})
+		})
+	}
+
+	for _, tc := range []struct {
+		name string
+		host string
+		want bool
+	}{
+		{
+			name: "an exact host may resolve to a private address",
+			host: plainHost,
+			want: true,
+		},
+		{
+			name: "a wildcard host may not",
+			host: wildHost,
+			want: false,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			handler, transport, _ := start(tc.host, false, false)
+			req := httptest.NewRequest(http.MethodGet, "https://"+tc.host+"/", nil)
+
+			// Act
+			handler.ServeHTTP(httptest.NewRecorder(), req)
+
+			// Assert
+			require.Len(t, transport.requests, 1)
+			assert.Equal(t, tc.want, privateOK(transport.requests[0].Context()))
+		})
+	}
+}
+
+func Test_methodBlocked(t *testing.T) {
+	for method, want := range map[string]bool{
+		http.MethodTrace:   true,
+		"trace":            true,
+		"Track":            true,
+		http.MethodConnect: true,
+		http.MethodGet:     false,
+		http.MethodPost:    false,
+		http.MethodOptions: false,
+	} {
+		t.Run(method, func(t *testing.T) {
+			// Act
+			got := methodBlocked(method)
+
+			// Assert
+			assert.Equal(t, want, got)
+		})
+	}
 }
 
 func Test_authWatch_missedPlaceholder(t *testing.T) {
@@ -831,4 +1017,17 @@ func assertLogged(t *testing.T, log *syncBuffer, want string) {
 	t.Helper()
 	logged := func() bool { return strings.Contains(log.String(), want) }
 	assert.Eventually(t, logged, 2*time.Second, 10*time.Millisecond)
+}
+
+// loggedReasons returns the reason of each entry in log.
+func loggedReasons(t *testing.T, log *syncBuffer) []string {
+	t.Helper()
+
+	var reasons []string
+	for line := range strings.Lines(log.String()) {
+		var entry Entry
+		require.NoError(t, json.Unmarshal([]byte(line), &entry))
+		reasons = append(reasons, string(entry.Reason))
+	}
+	return reasons
 }

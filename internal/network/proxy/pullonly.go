@@ -27,18 +27,6 @@ func (i *Injector) pullOnly(host string) bool {
 	return i.creds[urlmatch.NormalizeHost(host)].PullOnly
 }
 
-// checkPull refuses requests to a pull-only host other than pulls, and drops upgrades.
-func (s *Server) checkPull(next http.Handler, entry Entry) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !s.passPull(w, entry, r) {
-			return
-		}
-
-		dropUpgrade(r.Header)
-		next.ServeHTTP(w, r)
-	})
-}
-
 // passPull reports whether r to a pull-only host may go on, which only a read may.
 func (s *Server) passPull(w http.ResponseWriter, entry Entry, r *http.Request) bool {
 	if r.Method == http.MethodGet || r.Method == http.MethodHead {

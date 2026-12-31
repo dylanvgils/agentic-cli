@@ -13,19 +13,6 @@ const pathBlockedText = "path not allowed by agentic proxy allowlist"
 // unsafePathParts may decode or split differently upstream than in the rule check (lowercased escaped path).
 var unsafePathParts = []string{"%2f", "%5c", "%2e", "%25", "%3b", "\\", ";"}
 
-// checkPaths refuses paths entry's host rules don't allow and drops upgrades on path rule hosts.
-func (s *Server) checkPaths(next http.Handler, entry Entry) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !s.passPath(w, entry, r.URL) {
-			return
-		}
-		if s.allow.pathRestricted(entry.Host) {
-			dropUpgrade(r.Header)
-		}
-		next.ServeHTTP(w, r)
-	})
-}
-
 // passPath reports whether a request to u may go on, refusing a path no rule allows.
 func (s *Server) passPath(w http.ResponseWriter, entry Entry, u *url.URL) bool {
 	if !s.allow.pathRestricted(entry.Host) {

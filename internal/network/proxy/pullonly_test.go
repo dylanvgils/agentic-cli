@@ -255,7 +255,7 @@ func TestServerPullOnly_summary(t *testing.T) {
 	assert.NotContains(t, string(log), "test-secret")
 }
 
-func Test_Server_checkPull(t *testing.T) {
+func Test_Server_passPull(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		method  string
@@ -324,40 +324,19 @@ func Test_Server_checkPull(t *testing.T) {
 			// Arrange
 			var log syncBuffer
 			s := NewServer(NewAllowlist(nil), NewLogger(&log), tc.monitor, nil)
-			next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				w.WriteHeader(http.StatusOK)
-			})
-			handler := s.checkPull(next, Entry{Host: testRegistryHost})
 			req := httptest.NewRequest(tc.method, "https://"+testRegistryHost+tc.path, nil)
 			recorder := httptest.NewRecorder()
 
 			// Act
-			handler.ServeHTTP(recorder, req)
+			got := s.passPull(recorder, Entry{Host: testRegistryHost}, req)
 
 			// Assert
+			assert.Equal(t, tc.want == http.StatusOK, got)
 			assert.Equal(t, tc.want, recorder.Code)
 			assert.Contains(t, log.String(), tc.wantLog)
 			assert.Equal(t, tc.wantLog != "", strings.Contains(log.String(), "pull-only"))
 		})
 	}
-
-	t.Run("drops an upgrade that would skip the check", func(t *testing.T) {
-		// Arrange
-		s := NewServer(NewAllowlist(nil), NewLogger(nil), false, nil)
-		upgrade := "unset"
-		next := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
-			upgrade = r.Header.Get("Upgrade")
-		})
-		handler := s.checkPull(next, Entry{Host: testRegistryHost})
-		req := httptest.NewRequest(http.MethodGet, "https://"+testRegistryHost+"/v2/", nil)
-		req.Header.Set("Upgrade", "h2c")
-
-		// Act
-		handler.ServeHTTP(httptest.NewRecorder(), req)
-
-		// Assert
-		assert.Empty(t, upgrade)
-	})
 }
 
 func Test_Entry_refusedPush(t *testing.T) {
