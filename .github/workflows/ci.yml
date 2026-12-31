@@ -54,3 +54,26 @@ jobs:
     with:
       ref: ${{ needs.renovate-checksums.outputs.sha }}
     secrets: inherit
+
+  pr-title:
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: ./.github/workflows/reusable-pr-title.yml
+
+  # The only check main's ruleset requires; a new job that must pass goes in needs
+  all-checks-passed:
+    name: all-checks-passed
+    needs: [renovate-checksums, pr-title, validate]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Check upstream job results
+        run: |
+          echo "Job results: ${{ join(needs.*.result, ', ') }}"
+          if [[ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" == "true" ]]; then
+            echo "One or more required jobs failed or were cancelled."
+            exit 1
+          fi
