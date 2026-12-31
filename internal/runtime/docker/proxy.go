@@ -41,7 +41,9 @@ type proxyHandle struct {
 	id        sandbox.RunID
 	container string
 	// owner is the tool container, or a pidOwner for a published proxy
-	owner       string
+	owner string
+	// network is the run network, or the egress network for a published proxy
+	network     string
 	logPath     string
 	monitor     bool
 	credentials []proxy.Credential
@@ -83,6 +85,7 @@ func (c *Client) newProxyHandle(rs toolRun) (proxyHandle, error) {
 		id:             rs.RunID,
 		container:      proxyContainerName(rs.RunID),
 		owner:          rs.container,
+		network:        rs.network,
 		logPath:        rs.proxyLog,
 		monitor:        rs.Egress.Mode == sandbox.EgressMonitor,
 		credentials:    creds,
@@ -139,60 +142,60 @@ func proxyEnvArgs(dind bool) []string {
 }
 
 // startProxy creates, boots and connects h's proxy; it fails if interrupt fired meanwhile.
-func (c *Client) startProxy(h proxyHandle, rs toolRun, interrupt <-chan os.Signal) (proxyHandle, error) {
+func (c *Client) startProxy(h proxyHandle, interrupt <-chan os.Signal) error {
 	logging.Info("starting egress proxy...")
-	h, err := c.createProxy(h, rs)
-	if err != nil {
-		return proxyHandle{}, err
+	if err := c.createProxy(h); err != nil {
+		return err
 	}
 
 	if err := h.boot(); err != nil {
-		return proxyHandle{}, err
+		return err
 	}
 
 	select {
 	case <-interrupt:
-		return proxyHandle{}, fmt.Errorf("interrupted while starting egress proxy")
+		return fmt.Errorf("interrupted while starting egress proxy")
 	default:
 	}
-	return h, nil
+
+	return nil
 }
 
 // createProxy prepares the egress network and log file and creates h's proxy container without starting it.
-func (c *Client) createProxy(h proxyHandle, rs toolRun) (proxyHandle, error) {
+func (c *Client) createProxy(h proxyHandle) error {
 	if err := c.ensureEgressNetwork(); err != nil {
-		return proxyHandle{}, err
+		return err
 	}
 
-	h, err := c.withClientNets(h, rs)
+	restricted, err := c.withClientNets(h)
 	if err != nil {
-		return proxyHandle{}, err
+		return err
 	}
 
 	if err := h.createLogFile(); err != nil {
-		return proxyHandle{}, err
+		return err
 	}
 
 	tokenFile, removeTokenFile, err := h.writeTokenFile()
 	if err != nil {
-		return proxyHandle{}, err
+		return err
 	}
 	defer removeTokenFile()
 
-	if _, err := c.run(h.createArgs(rs, tokenFile)...); err != nil {
-		return proxyHandle{}, fmt.Errorf("create proxy: %w", err)
+	if _, err := c.run(restricted.createArgs(tokenFile)...); err != nil {
+		return fmt.Errorf("create proxy: %w", err)
 	}
-	return h, nil
+
+	return nil
 }
 
-// withClientNets returns h admitting only rs's run network, as the proxy also joins the shared egress network; a
-// published proxy admits by token instead.
-func (c *Client) withClientNets(h proxyHandle, rs toolRun) (proxyHandle, error) {
+// withClientNets returns h admitting only its run network; a published proxy admits by token.
+func (c *Client) withClientNets(h proxyHandle) (proxyHandle, error) {
 	if h.published() {
 		return h, nil
 	}
 
-	nets, err := c.networkSubnets(rs.network)
+	nets, err := c.networkSubnets(h.network)
 	if err != nil {
 		return proxyHandle{}, err
 	}
@@ -207,13 +210,15 @@ func (c *Client) dryRunProxy(rs toolRun) (proxyEnv []string, err error) {
 		return nil, err
 	}
 
+	handle.clientNets = []string{dryRunClientNetsPlaceholder}
+
 	// The real CA cert would print as a long PEM the command never uses
 	if handle.ca != nil {
 		handle.ca = &sandbox.ProxyCA{CertPEM: []byte(dryRunCAPlaceholder)}
 	}
 
 	// Shows no secrets: those are only copied in before start
-	sandbox.PrintDryRun("egress proxy", "docker", handle.createArgs(rs, ""))
+	sandbox.PrintDryRun("egress proxy", "docker", handle.createArgs(""))
 	sandbox.PrintDryRun("egress network", "docker", handle.connectArgs())
 
 	return handle.toolEnvArgs(rs.Dind.Enabled), nil
@@ -226,13 +231,17 @@ func (c *Client) launchProxy(rs toolRun, interrupt <-chan os.Signal) (proxyHandl
 		return proxyHandle{}, err
 	}
 
-	return c.startProxy(h, rs, interrupt)
+	if err := c.startProxy(h, interrupt); err != nil {
+		return proxyHandle{}, err
+	}
+
+	return h, nil
 }
 
 // createArgs builds the `docker create` arguments for the hardened proxy sidecar: on the run network it registers
 // tools.ProxyHostAlias so tool config can reference a stable hostname, and published it joins the egress network
 // directly with its port on host loopback, reading its token from tokenFile so the token never shows in process args.
-func (h proxyHandle) createArgs(rs toolRun, tokenFile string) []string {
+func (h proxyHandle) createArgs(tokenFile string) []string {
 	// No --rm, so a proxy that exits on start keeps its logs for checkStarted
 	args := []string{
 		"create",
@@ -240,7 +249,7 @@ func (h proxyHandle) createArgs(rs toolRun, tokenFile string) []string {
 		pullNeverFlag,
 		arg("name", h.container),
 	}
-	args = append(args, h.networkArgs(rs)...)
+	args = append(args, h.networkArgs()...)
 	args = append(args, h.hardeningArgs()...)
 	args = append(args, h.settingsArgs()...)
 	args = append(args, h.clientAuthArgs(tokenFile)...)
@@ -249,15 +258,15 @@ func (h proxyHandle) createArgs(rs toolRun, tokenFile string) []string {
 }
 
 // networkArgs joins a published proxy to the egress network on a loopback port, else the run network under its alias.
-func (h proxyHandle) networkArgs(rs toolRun) []string {
+func (h proxyHandle) networkArgs() []string {
 	if h.published() {
 		return []string{
-			arg("network", networkName),
+			arg("network", h.network),
 			arg("publish", sandbox.PortLoopback+"::"+sidecars.ProxyPort),
 		}
 	}
 	return []string{
-		arg("network", rs.network),
+		arg("network", h.network),
 		// Aliases are per network, so concurrent runs can share it
 		arg("network-alias", sidecars.ProxyHostAlias),
 	}
@@ -301,16 +310,10 @@ func (h proxyHandle) settingsArgs() []string {
 // clientAuthArgs admits clients by the token in tokenFile when published, else by the run network's subnets.
 func (h proxyHandle) clientAuthArgs(tokenFile string) []string {
 	if h.published() {
-		if tokenFile == "" {
-			tokenFile = dryRunTokenFilePlaceholder
-		}
 		return []string{arg("env-file", tokenFile)}
 	}
 
 	clientNets := strings.Join(h.clientNets, ",")
-	if clientNets == "" {
-		clientNets = dryRunClientNetsPlaceholder
-	}
 	return []string{sandbox.EnvArg(proxy.EnvClientNets, clientNets)}
 }
 

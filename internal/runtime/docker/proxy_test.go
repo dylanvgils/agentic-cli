@@ -31,9 +31,10 @@ func TestStartProxy(t *testing.T) {
 			Credentials: testCredentials,
 			Egress:      sandbox.EgressPolicy{CA: testProxyCA},
 		})
+		handle := newTestProxyHandle(t, client, rs)
 
 		// Act
-		handle, err := client.startProxy(newTestProxyHandle(t, client, rs), rs, nil)
+		err := client.startProxy(handle, nil)
 
 		// Assert
 		require.NoError(t, err)
@@ -45,9 +46,10 @@ func TestStartProxy(t *testing.T) {
 		// Arrange
 		stubProxyDocker(t, client, "true", "create")
 		rs := newProxyRun(t, sandbox.RunSpec{})
+		handle := newTestProxyHandle(t, client, rs)
 
 		// Act
-		_, err := client.startProxy(newTestProxyHandle(t, client, rs), rs, nil)
+		err := client.startProxy(handle, nil)
 
 		// Assert
 		require.ErrorContains(t, err, "create proxy")
@@ -59,9 +61,10 @@ func TestStartProxy(t *testing.T) {
 		rs := newProxyRun(t, sandbox.RunSpec{})
 		interrupt := make(chan os.Signal, 1)
 		interrupt <- os.Interrupt
+		handle := newTestProxyHandle(t, client, rs)
 
 		// Act
-		_, err := client.startProxy(newTestProxyHandle(t, client, rs), rs, interrupt)
+		err := client.startProxy(handle, interrupt)
 
 		// Assert
 		require.EqualError(t, err, "interrupted while starting egress proxy")
@@ -78,9 +81,10 @@ func TestClient_createProxy(t *testing.T) {
 			Egress: sandbox.EgressPolicy{Rules: []sandbox.AllowRule{{Host: "api.anthropic.com"}}},
 		})
 		rs.container = "agentic-claude-abc"
+		handle := newTestProxyHandle(t, client, rs)
 
 		// Act
-		handle, err := client.createProxy(newTestProxyHandle(t, client, rs), rs)
+		err := client.createProxy(handle)
 
 		// Assert
 		require.NoError(t, err)
@@ -118,9 +122,10 @@ func TestClient_createProxy(t *testing.T) {
 		// Arrange
 		get := stubProxyDocker(t, client, "true")
 		rs := newProxyRun(t, sandbox.RunSpec{})
+		handle := newTestProxyHandle(t, client, rs)
 
 		// Act
-		_, err := client.createProxy(newTestProxyHandle(t, client, rs), rs)
+		err := client.createProxy(handle)
 
 		// Assert
 		require.NoError(t, err)
@@ -136,9 +141,10 @@ func TestClient_createProxy(t *testing.T) {
 			Credentials: testCredentials,
 			Egress:      sandbox.EgressPolicy{CA: testProxyCA},
 		})
+		handle := newTestProxyHandle(t, client, rs)
 
 		// Act
-		_, err := client.createProxy(newTestProxyHandle(t, client, rs), rs)
+		err := client.createProxy(handle)
 
 		// Assert
 		require.NoError(t, err)
@@ -159,9 +165,10 @@ func TestClient_createProxy(t *testing.T) {
 			Rules: rules,
 			CA:    testProxyCA,
 		}})
+		handle := newTestProxyHandle(t, client, rs)
 
 		// Act
-		_, err := client.createProxy(newTestProxyHandle(t, client, rs), rs)
+		err := client.createProxy(handle)
 
 		// Assert
 		require.NoError(t, err)
@@ -175,9 +182,10 @@ func TestClient_createProxy(t *testing.T) {
 		// Arrange
 		get := stubProxyDocker(t, client, "true")
 		rs := newProxyRun(t, sandbox.RunSpec{})
+		handle := newTestProxyHandle(t, client, rs)
 
 		// Act
-		_, err := client.createProxy(newTestProxyHandle(t, client, rs), rs)
+		err := client.createProxy(handle)
 
 		// Assert
 		require.NoError(t, err)
@@ -197,9 +205,10 @@ func TestClient_createProxy(t *testing.T) {
 			return "", nil
 		})
 		rs := newProxyRun(t, sandbox.RunSpec{})
+		handle := newTestProxyHandle(t, client, rs)
 
 		// Act
-		_, err := client.createProxy(newTestProxyHandle(t, client, rs), rs)
+		err := client.createProxy(handle)
 
 		// Assert
 		require.ErrorContains(t, err, "has no subnet")
