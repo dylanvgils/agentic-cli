@@ -100,6 +100,7 @@ func persistentPreRunE(cmd *cobra.Command, args []string) error {
 	if err := resolveContext(cmd); err != nil {
 		return err
 	}
+
 	secretStore = secretstore.New(toolHome)
 
 	if err := checkDocker(cmd, args); err != nil {

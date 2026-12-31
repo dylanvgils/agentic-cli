@@ -200,12 +200,13 @@ func Test_persistentPreRunE(t *testing.T) {
 		require.NoError(t, os.WriteFile(agentichome.ConfigFile(home), []byte(legacy), 0o644))
 		stubToolHome(t, home)
 		cmd := newCmd(t, "status")
+		wantErr := fmt.Sprintf("directory %s is not trusted; run interactively or pass --trust-dir to approve", describeDir(dir))
 
 		// Act
 		err := persistentPreRunE(cmd, nil)
 
 		// Assert
-		require.ErrorContains(t, err, "is not trusted")
+		require.EqualError(t, err, wantErr)
 		state, err := agentichome.LoadState(home)
 		require.NoError(t, err)
 		assert.Equal(t, []string{"/example/other"}, state.TrustedDirs)
