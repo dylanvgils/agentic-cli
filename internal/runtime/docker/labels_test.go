@@ -307,6 +307,10 @@ func TestSameInputs(t *testing.T) {
 			name:   "a skipped install checksum",
 			change: func(info *ImageInfo) { info.ChecksumSkipped = "true" },
 		},
+		{
+			name:   "another inputs hash",
+			change: func(info *ImageInfo) { info.InputsHash = "other" },
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
@@ -396,6 +400,7 @@ func TestStampLabels(t *testing.T) {
 				CacheBust:          "test-cachebust",
 				AptRefreshed:       "2026-08-19T00:00:00Z",
 				ChecksumSkipped:    "true",
+				InputsHash:         "test-inputs",
 			},
 			want: []string{
 				"--label=" + labelNamespace + "=agentic",
@@ -416,6 +421,7 @@ func TestStampLabels(t *testing.T) {
 				"--label=" + labelCacheBust + "=test-cachebust",
 				"--label=" + labelAptRefreshed + "=2026-08-19T00:00:00Z",
 				"--label=" + labelInstallChecksumSkipped + "=true",
+				"--label=" + labelInputsHash + "=test-inputs",
 			},
 		},
 		{
@@ -468,9 +474,14 @@ func TestStampImageLabels(t *testing.T) {
 			CacheBust:      "2026-08-21T07:18:37Z",
 			AptRefresh:     "2026-08-21T00:00:00Z",
 		}
+		tool := tools.Tool{
+			Name:           "claude",
+			DefinitionHash: "test-hash",
+		}
+		inputsHash := toolimage.InputsHash(tool, client.layers, opts)
 
 		// Act
-		err := client.stampImageLabels("myproject-claude", tools.Tool{Name: "claude", DefinitionHash: "test-hash"}, opts)
+		err := client.stampImageLabels("myproject-claude", tool, opts)
 
 		// Assert
 		require.NoError(t, err)
@@ -486,6 +497,7 @@ func TestStampImageLabels(t *testing.T) {
 		assert.Contains(t, capturedArgs, "--label="+labelCustomInstallsHash+"="+agentichome.CustomInstallsHash(installs))
 		assert.Contains(t, capturedArgs, "--label="+labelCacheBust+"=2026-08-21T07:18:37Z")
 		assert.Contains(t, capturedArgs, "--label="+labelAptRefreshed+"=2026-08-21T00:00:00Z")
+		assert.Contains(t, capturedArgs, "--label="+labelInputsHash+"="+inputsHash)
 		assert.True(t, hasArgWithPrefix(capturedArgs, "--label="+labelBuilt+"="))
 		assert.True(t, hasArgWithPrefix(capturedArgs, "--label="+labelCLIVersion+"="))
 	})

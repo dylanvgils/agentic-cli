@@ -60,7 +60,7 @@ curl -sSfL https://golangci-lint.run/install.sh | sh -s -- \
 
 ## Adding a tool or runtime layer
 
-See [tools.md](https://github.com/dylanvgils/agentic-cli/blob/main/.claude/rules/tools.md). Images record resolved and pinned layer versions and apt packages as labels (`agentic.version-args`, `agentic.version-pins`, `agentic.apt`). `agentic update` replays the pins and packages, and rebuilds when resolved versions change, a new `apt_refresh_days` period starts (`agentic.apt.refreshed`) or the image skipped its install checksum (`agentic.install-checksum-skipped`).
+See [tools.md](https://github.com/dylanvgils/agentic-cli/blob/main/.claude/rules/tools.md). Images record resolved and pinned layer versions and apt packages as labels (`agentic.version-args`, `agentic.version-pins`, `agentic.apt`). `agentic update` replays the pins and packages, and rebuilds when resolved versions change, a new `apt_refresh_days` period starts (`agentic.apt.refreshed`), the image skipped its install checksum (`agentic.install-checksum-skipped`) or its Dockerfile or host user differs (`agentic.inputs.hash`).
 
 ## Sidecar and derived images
 

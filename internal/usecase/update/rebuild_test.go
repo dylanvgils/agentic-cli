@@ -28,6 +28,7 @@ func Test_Service_updateImage(t *testing.T) {
 		VersionArgs:  currentVersions,
 		CLIVersion:   buildinfo.Version,
 		AptRefreshed: docker.AptRefresh(7 * 24 * time.Hour),
+		InputsHash:   toolimage.InputsHash(claudeTool(), layers.Builtin(), toolimage.BuildOptions{}),
 	}
 	staleLayers := &docker.ImageInfo{
 		Version:         "1.0.0",
@@ -134,12 +135,19 @@ func Test_Service_updateImage(t *testing.T) {
 		name     string
 		cli      string
 		apt      []string
+		registry string
 		wantBust string
 	}{
 		{
 			name:     "a new apt package rebuilds an up-to-date tool with a new cache bust",
 			cli:      buildinfo.Version,
 			apt:      []string{"make"},
+			wantBust: "shared",
+		},
+		{
+			name:     "another registry rebuilds an up-to-date tool with a new cache bust",
+			cli:      buildinfo.Version,
+			registry: "registry.example.test",
 			wantBust: "shared",
 		},
 		{
@@ -158,6 +166,7 @@ func Test_Service_updateImage(t *testing.T) {
 			target := claudeTarget(toolimage.BuildOptions{
 				AptPackages: tc.apt,
 				CacheBust:   "shared",
+				Registry:    tc.registry,
 			})
 			svc := newTestService(t, d, &fakeUpstream{latest: "1.0.0"})
 

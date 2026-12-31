@@ -150,4 +150,7 @@ const (
 
 	// labelAptRefreshed records the APT_REFRESH build arg: the apt install day.
 	labelAptRefreshed = "agentic.apt.refreshed"
+
+	// labelInputsHash records toolimage.InputsHash, for the inputs without their own label.
+	labelInputsHash = "agentic.inputs.hash"
 )
