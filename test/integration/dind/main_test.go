@@ -1,6 +1,6 @@
 //go:build integration
 
-// Package dind checks pulls and builds with a --dind Docker daemon through agentic-proxy.
+// Package dind checks the --dind Docker daemon, also through agentic-proxy.
 package dind
 
 import (
