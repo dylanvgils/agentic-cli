@@ -8,7 +8,7 @@ agentic build --all                   # all tools
 agentic build claude --base node,java # add Node.js and Java
 agentic build claude --no-cache       # fully fresh build
 agentic build claude --pull           # fail if the base image can't be refreshed
-agentic inspect claude                # layers, packages, versions, build time
+agentic inspect claude                # layers, pinned versions, packages, build time
 ```
 
 `--cache-from` and `--cache-to` pass an external build cache to `docker build`, e.g. `type=registry,ref=registry.example.com/agentic-cache` to share layers between machines or CI with the same [`apt_refresh_days`](config.md#agenticjson). Both take [Docker's cache backend syntax](https://docs.docker.com/build/cache/backends/).

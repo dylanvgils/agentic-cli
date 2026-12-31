@@ -3,6 +3,8 @@ package cli
 import (
 	"cmp"
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
@@ -33,6 +35,7 @@ type imageDetail struct {
 	image      string `field:"image"`
 	version    string `field:"version"`
 	base       string `field:"base"`
+	pinned     string `field:"pinned"`
 	apt        string `field:"apt"`
 	aqua       string `field:"aqua"`
 	installs   string `field:"installs"`
@@ -112,7 +115,7 @@ func printImageDetail(tool, namespace string) error {
 	return printInfoDetail(info)
 }
 
-// printInfoDetail prints one image's labels, with placeholders for missing ones and no line for an empty apt, aqua or installs.
+// printInfoDetail prints info's labels; an empty one gets a placeholder or no line.
 func printInfoDetail(info *docker.ImageInfo) error {
 	proxy := "trusts the proxy CA"
 	if !info.ProxyTrust {
@@ -123,6 +126,7 @@ func printInfoDetail(info *docker.ImageInfo) error {
 		image:      fmt.Sprintf("%s (%s)", info.Image, info.ID),
 		version:    cmp.Or(info.Version, "(unknown - rebuild to capture)"),
 		base:       cmp.Or(info.Base, unknownValue),
+		pinned:     builtPins(info),
 		apt:        info.Apt,
 		aqua:       info.Aqua,
 		installs:   info.CustomInstalls,
@@ -132,4 +136,15 @@ func printInfoDetail(info *docker.ImageInfo) error {
 		proxy:      proxy,
 		size:       cmp.Or(info.Size, unknownValue),
 	})
+}
+
+// builtPins returns info's version pins, without those of layers it wasn't built with.
+func builtPins(info *docker.ImageInfo) string {
+	built := docker.RecoverList(info.VersionArgs)
+	pins := docker.RecoverList(info.VersionPins)
+
+	unused := func(pin string) bool { return !slices.Contains(built, pin) }
+	used := slices.DeleteFunc(pins, unused)
+
+	return strings.Join(used, ",")
 }

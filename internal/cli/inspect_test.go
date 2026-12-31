@@ -117,6 +117,8 @@ func Test_printInfoDetail(t *testing.T) {
 				ID:             "a1b2c3d4e5f6",
 				Version:        "1.2.3",
 				Base:           "node:24",
+				VersionArgs:    "debian@13,node@24",
+				VersionPins:    "node@24",
 				Apt:            "jq,curl",
 				CustomInstalls: "helm,golangci-lint",
 				Built:          "2026-05-01",
@@ -128,6 +130,7 @@ func Test_printInfoDetail(t *testing.T) {
 			want: "   image:     agentic-claude (a1b2c3d4e5f6)\n" +
 				"   version:   1.2.3\n" +
 				"   base:      node:24\n" +
+				"   pinned:    node@24\n" +
 				"   apt:       jq,curl\n" +
 				"   installs:  helm,golangci-lint\n" +
 				"   built:     2026-05-01\n" +
@@ -137,7 +140,7 @@ func Test_printInfoDetail(t *testing.T) {
 				"   size:      512MB\n",
 		},
 		{
-			name: "empty labels show fallbacks and omit apt and installs",
+			name: "empty labels show fallbacks and omit pinned, apt and installs",
 			info: &docker.ImageInfo{Image: "agentic-claude", Tool: "claude", ID: "a1b2c3d4e5f6"},
 			want: "   image:    agentic-claude (a1b2c3d4e5f6)\n" +
 				"   version:  (unknown - rebuild to capture)\n" +
@@ -157,6 +160,44 @@ func Test_printInfoDetail(t *testing.T) {
 			// Assert
 			require.NoError(t, err)
 			assert.Equal(t, tc.want, out)
+		})
+	}
+}
+
+func Test_builtPins(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		info *docker.ImageInfo
+		want string
+	}{
+		{
+			name: "keeps the pins of built layers",
+			info: &docker.ImageInfo{
+				VersionArgs: "debian@13,node@22,java@17",
+				VersionPins: "java@17,node@22",
+			},
+			want: "java@17,node@22",
+		},
+		{
+			name: "leaves out a pin of a layer that wasn't built",
+			info: &docker.ImageInfo{
+				VersionArgs: "debian@13,node@22",
+				VersionPins: "java@17,node@22",
+			},
+			want: "node@22",
+		},
+		{
+			name: "is empty without pins",
+			info: &docker.ImageInfo{VersionArgs: "debian@13,node@22"},
+			want: "",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			result := builtPins(tc.info)
+
+			// Assert
+			assert.Equal(t, tc.want, result)
 		})
 	}
 }
