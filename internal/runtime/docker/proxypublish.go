@@ -47,19 +47,19 @@ func (p PublishedProxy) Stop() {
 
 // DryRunPublishedProxy prints spec's published proxy command, starting nothing, and returns it with placeholder values.
 func (c *Client) DryRunPublishedProxy(spec sandbox.RunSpec, proxyLog string, owner sandbox.Runtime) (PublishedProxy, error) {
-	rs, h, err := c.publishedRun(spec, proxyLog, owner)
+	h, err := c.newPublishedHandle(spec, proxyLog, owner)
 	if err != nil {
 		return PublishedProxy{}, err
 	}
 
-	sandbox.PrintDryRun("egress proxy", "docker", h.createArgs(rs, ""))
+	sandbox.PrintDryRun("egress proxy", "docker", h.createArgs(dryRunTokenFilePlaceholder))
 	return h.printedProxy(), nil
 }
 
 // StartPublishedProxy starts spec's proxy on a random 127.0.0.1 port with a fresh auth token, logging to proxyLog. This
 // process owns it, labelled with owner's runtime.
 func (c *Client) StartPublishedProxy(spec sandbox.RunSpec, proxyLog string, owner sandbox.Runtime) (PublishedProxy, error) {
-	rs, h, err := c.publishedRun(spec, proxyLog, owner)
+	h, err := c.newPublishedHandle(spec, proxyLog, owner)
 	if err != nil {
 		return PublishedProxy{}, err
 	}
@@ -72,7 +72,7 @@ func (c *Client) StartPublishedProxy(spec sandbox.RunSpec, proxyLog string, owne
 
 	// Guard first, so Ctrl-C during startup still tears it down
 	guard := c.guardRun(spec.ToolHome, spec.RunID, true)
-	published, err := c.startPublished(h, rs, guard.signals)
+	published, err := c.startPublished(h, guard.signals)
 	if err != nil {
 		guard.release()
 		return PublishedProxy{}, err
@@ -81,30 +81,31 @@ func (c *Client) StartPublishedProxy(spec sandbox.RunSpec, proxyLog string, owne
 	return published, nil
 }
 
-// publishedRun returns spec's run and its proxy handle with a fresh auth token, owned by this process's run on owner.
-func (c *Client) publishedRun(spec sandbox.RunSpec, proxyLog string, owner sandbox.Runtime) (toolRun, proxyHandle, error) {
+// newPublishedHandle returns spec's proxy with a fresh auth token, owned by this process.
+func (c *Client) newPublishedHandle(spec sandbox.RunSpec, proxyLog string, owner sandbox.Runtime) (proxyHandle, error) {
 	rs, err := newToolRun(spec, proxyLog)
 	if err != nil {
-		return toolRun{}, proxyHandle{}, err
+		return proxyHandle{}, err
 	}
 
 	h, err := c.newProxyHandle(rs)
 	if err != nil {
-		return toolRun{}, proxyHandle{}, err
+		return proxyHandle{}, err
 	}
 
 	h.token, err = authToken()
 	if err != nil {
-		return toolRun{}, proxyHandle{}, err
+		return proxyHandle{}, err
 	}
+
+	h.network = networkName
 	h.owner = pidOwner(owner, os.Getpid())
-	return rs, h, nil
+	return h, nil
 }
 
 // startPublished starts h's proxy and reads its published port.
-func (c *Client) startPublished(h proxyHandle, rs toolRun, interrupt <-chan os.Signal) (PublishedProxy, error) {
-	h, err := c.startProxy(h, rs, interrupt)
-	if err != nil {
+func (c *Client) startPublished(h proxyHandle, interrupt <-chan os.Signal) (PublishedProxy, error) {
+	if err := c.startProxy(h, interrupt); err != nil {
 		return PublishedProxy{}, err
 	}
 
