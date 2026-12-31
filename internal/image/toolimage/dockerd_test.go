@@ -50,7 +50,7 @@ func TestGenerateDockerdDockerfile(t *testing.T) {
 	assert.Contains(t, result, "agentic_config_dir="+dockerdConfigDir+"\n")
 	assert.Contains(t, result, "${"+sandbox.DockerConfigDataEnv+":-}")
 	assert.Contains(t, result, "${"+sandbox.SkipEntrypointEnv+":-}")
-	assert.Contains(t, result, "agentic_entrypoint="+entrypointPath+"\n")
+	assert.Contains(t, result, "agentic_entrypoint="+EntrypointPath+"\n")
 	assert.Contains(t, result, `exec "$agentic_entrypoint" "$@"`)
 
 	// Assert - drops back to the tool user

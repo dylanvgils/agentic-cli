@@ -28,7 +28,7 @@ func buildToolStage(t tools.Tool, prevStage string, extras []layers.Layer) df.St
 		Add(envInstructions(home, build.Env)...).
 		Add(df.Workdir{Path: sandbox.WorkspaceContainerPath}).
 		Add(proxyTrustLabel()).
-		Add(df.Entrypoint{Cmd: []string{entrypointPath}}).
+		Add(df.Entrypoint{Cmd: []string{EntrypointPath}}).
 		Build()
 }
 
@@ -184,7 +184,7 @@ func toolEntrypoint(name, marketplacesScript string, extras []layers.Layer) df.H
 		layerBlocks = append(layerBlocks, extra.Entrypoint...)
 	}
 	return df.Heredoc{
-		Dest: entrypointPath,
+		Dest: EntrypointPath,
 		Blocks: slices.Concat(
 			header,
 			layerBlocks,

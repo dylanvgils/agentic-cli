@@ -98,7 +98,7 @@ sequenceDiagram
 | Apply   | Runner          | `docker.go`, `microsandbox.go`                         | See below.                                                                                           |
 | End     | Cleanup         | `runtime.go`                                           | Saves the instructions snapshot back and removes the temp dir, also when the runner failed.          |
 
-The **docker runner** creates named volumes and missing sidecar images, then `runtime/docker` sweeps orphans, creates the run network, starts the proxy and dind sidecars, runs the tool attached to the terminal, and stops the sidecars. It prints the proxy summary from the log last.
+The **docker runner** creates named volumes and missing sidecar images, then `runtime/docker` sweeps orphans, creates the run network, starts the proxy and dind sidecars, runs the tool attached to the terminal in a shell that reaps orphaned processes, and stops the sidecars. It prints the proxy summary from the log last.
 
 The **microsandbox runner** builds the dockerd image with `--dind`, loads the image into msb unless it's there, sets up new or half-made `sandbox_dirs` disks in a VM, starts agentic-proxy on host loopback with `backend = "agentic"`, and runs the tool VM (`runtime/microsandbox`).
 

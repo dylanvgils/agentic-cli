@@ -3,6 +3,7 @@ package docker
 import (
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -214,4 +215,43 @@ func Test_helperRunArgs(t *testing.T) {
 		"--security-opt=no-new-privileges:true",
 		"--user=1000:1000",
 	}, args)
+}
+
+func Test_buildCommandArgs(t *testing.T) {
+	t.Run("runs the entrypoint with the tool args", func(t *testing.T) {
+		// Arrange
+		rs := sandbox.RunSpec{
+			Image:    "agentic-claude",
+			ToolArgs: []string{"--resume"},
+		}
+
+		// Act
+		args, err := buildCommandArgs(rs)
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, []string{
+			"--entrypoint=bash",
+			"agentic-claude",
+			"-c",
+			initScript,
+			"bash",
+			toolimage.EntrypointPath,
+			"--resume",
+		}, args)
+	})
+
+	t.Run("refuses a skipped entrypoint without a command", func(t *testing.T) {
+		// Arrange
+		rs := sandbox.RunSpec{
+			Image:          "agentic-claude",
+			SkipEntrypoint: true,
+		}
+
+		// Act
+		_, err := buildCommandArgs(rs)
+
+		// Assert
+		assert.EqualError(t, err, "skipping the entrypoint needs a command")
+	})
 }

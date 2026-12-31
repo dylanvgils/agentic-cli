@@ -45,6 +45,22 @@ func TestToolContainer(t *testing.T) {
 		assert.Contains(t, out, "user="+strconv.Itoa(os.Getuid())+":"+strconv.Itoa(os.Getgid()))
 	})
 
+	t.Run("orphaned processes are reaped", func(t *testing.T) {
+		// Act
+		out := platform.NewToolRun(t).Run(orphanScript())
+
+		// Assert
+		assert.Contains(t, out, "zombies=0")
+	})
+
+	t.Run("a suspend signal doesn't stop the tool", func(t *testing.T) {
+		// Act
+		out := platform.NewToolRun(t).Run(suspendScript())
+
+		// Assert
+		assert.Contains(t, out, "suspended=no")
+	})
+
 	t.Run("pids limit applied", func(t *testing.T) {
 		// Arrange
 		skipWithoutCgroups(t)

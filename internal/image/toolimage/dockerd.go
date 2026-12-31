@@ -86,7 +86,7 @@ func dockerdInitScript() df.Heredoc {
 // defaultDockerdEntrypointVars returns the dockerdEntrypointVars the dockerd image bakes in.
 func defaultDockerdEntrypointVars() dockerdEntrypointVars {
 	return dockerdEntrypointVars{
-		Entrypoint:     entrypointPath,
+		Entrypoint:     EntrypointPath,
 		HostAlias:      MicrosandboxHostAlias,
 		ConfigDir:      dockerdConfigDir,
 		DockerdTimeout: dockerdTimeout,

@@ -3,8 +3,8 @@ package toolimage
 // toolStage names each image's final tool stage.
 const toolStage = "tool"
 
-// entrypointPath is each tool image's entrypoint script.
-const entrypointPath = "/usr/local/bin/entrypoint.sh"
+// EntrypointPath is each tool image's entrypoint script.
+const EntrypointPath = "/usr/local/bin/entrypoint.sh"
 
 // ProxyTrustLabel marks a tool image that trusts the proxy CA; older images ignore it.
 const ProxyTrustLabel = "agentic.proxy-trust"

@@ -31,6 +31,9 @@ const (
 	// rmFlag removes a container when it exits.
 	rmFlag = "--rm"
 
+	// initScript runs its args and reaps orphans; with --init, Ctrl+Z would freeze the tool.
+	initScript = `"$@"; exit $?`
+
 	// loopbackNoProxy keeps loopback traffic off the proxy.
 	loopbackNoProxy = "localhost,127.0.0.1"
 )

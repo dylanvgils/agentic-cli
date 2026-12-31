@@ -211,16 +211,6 @@ func stubRunInteractiveFunc(t *testing.T, client *Client, fn func(...string) err
 	t.Cleanup(func() { f.runInteractive = orig })
 }
 
-// argAfter returns the value immediately following flag in args, or "".
-func argAfter(args []string, flag string) string {
-	for i, a := range args {
-		if a == flag && i+1 < len(args) {
-			return args[i+1]
-		}
-	}
-	return ""
-}
-
 // stubRunInteractiveCapture captures the last client.runInteractive or runProgress call's args and, if present, its
 // --file Dockerfile content (read inside the stub before the temp file is removed).
 func stubRunInteractiveCapture(t *testing.T, client *Client) func() (args []string, dockerfile string) {

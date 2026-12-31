@@ -78,3 +78,19 @@ func fetchLocal(port string) string {
 	}
 	return strings.TrimSpace(string(body))
 }
+
+// orphanScript counts zombies after an orphan exits; it execs sleep, as a shell would reap.
+func orphanScript() string {
+	return "(sleep 0.5 &)\n" +
+		"(sleep 2; echo zombies=$(grep --files-with-matches '^State:.Z' /proc/[0-9]*/status 2>/dev/null | wc --lines)) &\n" +
+		"exec sleep 3"
+}
+
+// suspendScript sends itself Ctrl+Z's signal, resumed after 2 seconds so it can't hang.
+func suspendScript() string {
+	return "trap 'suspended=yes' CONT\n" +
+		"suspended=no\n" +
+		"(sleep 2; kill -CONT $$) &\n" +
+		"kill -TSTP $$\n" +
+		"echo suspended=$suspended"
+}
