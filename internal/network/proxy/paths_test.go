@@ -185,23 +185,96 @@ func TestServerPaths(t *testing.T) {
 	})
 }
 
-func Test_Server_passTunnelPath_monitor(t *testing.T) {
-	// Arrange
+func Test_Server_passPath(t *testing.T) {
 	rule := Rule{
 		Host:  "raw.example.test",
 		Paths: []string{"/org/repo/**"},
 	}
-	var logBuf bytes.Buffer
-	s := NewServer(NewAllowlist([]Rule{rule}), NewLogger(&logBuf), true, nil)
-	rec := httptest.NewRecorder()
 
-	// Act
-	pass := s.passTunnelPath(rec, Entry{Host: "raw.example.test"})
+	for _, tc := range []struct {
+		name     string
+		monitor  bool
+		path     string
+		want     bool
+		wantBody string
+		wantLog  string
+	}{
+		{
+			name: "allowed path passes unlogged",
+			path: "/org/repo/x",
+			want: true,
+		},
+		{
+			name:     "refused path stops and is logged escaped",
+			path:     "/other%20path",
+			wantBody: pathBlockedText + "\n",
+			wantLog:  `"decision":"deny","enforced":true,"path":"/other%20path","reason":"path-blocked"`,
+		},
+		{
+			name:    "monitor mode only logs a refused path",
+			monitor: true,
+			path:    "/other",
+			want:    true,
+			wantLog: `"decision":"deny","enforced":false,"path":"/other","reason":"path-blocked"`,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			var logBuf bytes.Buffer
+			s := NewServer(NewAllowlist([]Rule{rule}), NewLogger(&logBuf), tc.monitor, nil)
+			req := mustGet(t, "https://raw.example.test"+tc.path)
+			rec := httptest.NewRecorder()
 
-	// Assert
-	assert.True(t, pass)
-	assert.Empty(t, rec.Body.String())
-	assert.Contains(t, logBuf.String(), `"decision":"deny","enforced":false,"reason":"path-blocked"`)
+			// Act
+			got := s.passPath(rec, Entry{Host: "raw.example.test"}, req.URL)
+
+			// Assert
+			assert.Equal(t, tc.want, got)
+			assert.Equal(t, tc.wantBody, rec.Body.String())
+			assert.Contains(t, logBuf.String(), tc.wantLog)
+			assert.Equal(t, tc.wantLog == "", logBuf.Len() == 0)
+		})
+	}
+}
+
+func Test_Server_passTunnelPath(t *testing.T) {
+	rule := Rule{
+		Host:  "raw.example.test",
+		Paths: []string{"/org/repo/**"},
+	}
+
+	for _, tc := range []struct {
+		name     string
+		monitor  bool
+		wantBody string
+		wantLog  string
+	}{
+		{
+			name:     "tunnel to a path rule host stops",
+			wantBody: pathBlockedText + "\n",
+			wantLog:  `"decision":"deny","enforced":true,"reason":"path-blocked"`,
+		},
+		{
+			name:    "monitor mode only logs it",
+			monitor: true,
+			wantLog: `"decision":"deny","enforced":false,"reason":"path-blocked"`,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			var logBuf bytes.Buffer
+			s := NewServer(NewAllowlist([]Rule{rule}), NewLogger(&logBuf), tc.monitor, nil)
+			rec := httptest.NewRecorder()
+
+			// Act
+			got := s.passTunnelPath(rec, Entry{Host: "raw.example.test"})
+
+			// Assert
+			assert.Equal(t, tc.monitor, got)
+			assert.Equal(t, tc.wantBody, rec.Body.String())
+			assert.Contains(t, logBuf.String(), tc.wantLog)
+		})
+	}
 }
 
 func Test_Server_checkPaths(t *testing.T) {
