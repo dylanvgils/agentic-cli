@@ -43,7 +43,7 @@ func Test_newMountSet(t *testing.T) {
 		c.Mounts.Base = parseMounts(t, "", "$PWD/real:/data")
 
 		// Act
-		mounts, err := newMountSet(c, nil)
+		mounts, err := newMountSet(c, runFiles{}, nil)
 
 		// Assert
 		require.NoError(t, err)
@@ -56,7 +56,7 @@ func Test_newMountSet(t *testing.T) {
 		c.Mounts.Base = parseMounts(t, "", "$PWD/link:/data")
 
 		// Act
-		_, err := newMountSet(c, nil)
+		_, err := newMountSet(c, runFiles{}, nil)
 
 		// Assert
 		assert.ErrorContains(t, err, "goes through workspace symlink "+filepath.Join(ws.dir, "link"))
@@ -241,15 +241,13 @@ func Test_runMountList(t *testing.T) {
 	// Arrange
 	base := sandbox.Mount{Source: "/flag", Target: "/flag"}
 	c := runConfig{
-		Homes: homes{Tool: "/tool-home", Container: "/home/agent"},
-		Mounts: runMounts{
-			Base:         []sandbox.Mount{base},
-			Instructions: "/snapshot.md:$CONTAINER_HOME/instructions.md",
-		},
+		Homes:  homes{Tool: "/tool-home", Container: "/home/agent"},
+		Mounts: runMounts{Base: []sandbox.Mount{base}},
 	}
+	files := runFiles{Instructions: "/snapshot.md:$CONTAINER_HOME/instructions.md"}
 
 	// Act
-	result, err := runMountList(c, []string{"$TOOL_HOME/marketplace:/marketplace:ro"})
+	result, err := runMountList(c, files, []string{"$TOOL_HOME/marketplace:/marketplace:ro"})
 
 	// Assert
 	require.NoError(t, err)

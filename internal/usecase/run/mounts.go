@@ -26,8 +26,8 @@ type mountSet struct {
 }
 
 // newMountSet parses the run's mounts and checks them, so an unchecked set never reaches a runtime.
-func newMountSet(c runConfig, marketplaceMounts []string) (mountSet, error) {
-	mounts, err := runMountList(c, marketplaceMounts)
+func newMountSet(c runConfig, files runFiles, marketplaceMounts []string) (mountSet, error) {
+	mounts, err := runMountList(c, files, marketplaceMounts)
 	if err != nil {
 		return mountSet{}, err
 	}
@@ -141,10 +141,10 @@ func (m mountSet) checkConfigNotMounted() error {
 }
 
 // runMountList lists the tool's mounts: its own, flag and config mounts, sandbox dirs, marketplaces, instructions, then the CA bundle.
-func runMountList(c runConfig, marketplaceMounts []string) ([]sandbox.Mount, error) {
+func runMountList(c runConfig, files runFiles, marketplaceMounts []string) ([]sandbox.Mount, error) {
 	mounts := slices.Concat(c.Mounts.Base, c.Mounts.SandboxDirs)
 	specs := slices.Clone(marketplaceMounts)
-	for _, spec := range []string{c.Mounts.Instructions, c.Mounts.CABundle} {
+	for _, spec := range []string{files.Instructions, files.CABundle} {
 		if spec != "" {
 			specs = append(specs, spec)
 		}

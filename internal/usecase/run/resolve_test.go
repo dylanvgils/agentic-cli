@@ -703,9 +703,13 @@ func Test_Service_resolveRun(t *testing.T) {
 		ImageName: "agentic-claude",
 	}
 
-	t.Run("copies the flags and resolves proxy, dind and limits against the config", func(t *testing.T) {
+	t.Run("copies the flags and resolves them against the config", func(t *testing.T) {
 		// Arrange
-		rc := &agenticrc.Config{}
+		rc := &agenticrc.Config{Run: agenticrc.Run{
+			Args:  map[string][]string{"claude": {"--from-rc"}},
+			Env:   []string{"FROM=rc"},
+			Proxy: agenticrc.Proxy{AllowedHosts: []string{"extra.example.test"}},
+		}}
 		tool := tools.Tool{Runtime: tools.Runtime{
 			WebSearchTool: "WebSearch",
 			Mounts:        []string{"$TOOL_HOME/data:$CONTAINER_HOME/.data"},
@@ -748,7 +752,16 @@ func Test_Service_resolveRun(t *testing.T) {
 				Tool:      "/example.test/home",
 				Container: "/home/agent",
 			},
-			Egress: egressConfig{Mode: sandbox.EgressMonitor},
+			Egress: egressConfig{
+				Mode: sandbox.EgressMonitor,
+				Rules: []sandbox.AllowRule{
+					{Host: "registry-1.docker.io"},
+					{Host: "auth.docker.io"},
+					{Host: "production.cloudflare.docker.com"},
+					{Host: "production.cloudfront.docker.com"},
+					{Host: "extra.example.test"},
+				},
+			},
 			Limits: limits,
 			Dind: sandbox.DindSpec{
 				Enabled: true,
@@ -758,7 +771,8 @@ func Test_Service_resolveRun(t *testing.T) {
 				{Source: "/example.test/home/data", Target: "/home/agent/.data"},
 				{Source: "/example.test/a", Target: "/a", ReadOnly: true},
 			}},
-			Env:      []string{"FOO=bar"},
+			Env:      []string{"FROM=rc", "FOO=bar"},
+			ToolArgs: []string{"--from-rc"},
 			Ports:    []sandbox.PortMapping{{Host: 3000, Guest: 3000}},
 			Registry: "registry.example.test",
 			DryRun:   true,

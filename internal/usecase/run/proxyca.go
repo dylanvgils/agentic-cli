@@ -25,7 +25,7 @@ func (s *Service) prepareProxyTrust(c runConfig, id sandbox.RunID) (*sandbox.Pro
 		return nil, "", err
 	}
 
-	ca, err := newProxyCA(sandboxCredentials(c.Egress.Credentials), proxyRules(c))
+	ca, err := newProxyCA(sandboxCredentials(c.Egress.Credentials), c.Egress.Rules)
 	if err != nil {
 		return nil, "", fmt.Errorf("issue proxy CA: %w", err)
 	}
@@ -68,7 +68,7 @@ func proxyDecrypts(c runConfig) bool {
 		return true
 	}
 
-	policy := sandbox.EgressPolicy{Rules: proxyRules(c)}
+	policy := sandbox.EgressPolicy{Rules: c.Egress.Rules}
 	return c.Egress.Mode.Enabled() && policy.HasPathRules()
 }
 
