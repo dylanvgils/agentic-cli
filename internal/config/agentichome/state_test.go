@@ -211,22 +211,53 @@ func Test_State_ApprovedSettingsOf(t *testing.T) {
 }
 
 func Test_State_SaveApprovals(t *testing.T) {
-	// Arrange
-	toolHome := t.TempDir()
 	dir, err := filepath.EvalSymlinks(t.TempDir())
 	require.NoError(t, err)
-	path := filepath.Join(dir, ".agenticrc.toml")
+	rcPath := agenticrc.RCPath(dir)
 	records := map[string]agenticrc.ApprovalRecord{"namespace": {Hash: "example-hash", Value: json.RawMessage(`"work"`)}}
-	cfg := &State{}
 
-	// Act
-	err = cfg.SaveApprovals(path, records, toolHome)
+	for _, tc := range []struct {
+		name  string
+		saved map[string]map[string]agenticrc.ApprovalRecord
+		path  string
+		// approved is what gets saved
+		approved map[string]agenticrc.ApprovalRecord
+		want     map[string]map[string]agenticrc.ApprovalRecord
+	}{
+		{
+			name:     "saves the records of a config file",
+			path:     rcPath,
+			approved: records,
+			want:     map[string]map[string]agenticrc.ApprovalRecord{rcPath: records},
+		},
+		{
+			name:     "saves the records of a tools dir under its config file",
+			path:     agenticrc.ToolsPath(dir),
+			approved: records,
+			want:     map[string]map[string]agenticrc.ApprovalRecord{rcPath: records},
+		},
+		{
+			name:     "deletes an empty record",
+			saved:    map[string]map[string]agenticrc.ApprovalRecord{rcPath: records},
+			path:     rcPath,
+			approved: map[string]agenticrc.ApprovalRecord{},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			toolHome := t.TempDir()
+			cfg := &State{SettingApprovals: tc.saved}
 
-	// Assert
-	require.NoError(t, err)
-	reloaded, err := LoadState(toolHome)
-	require.NoError(t, err)
-	assert.Equal(t, records, reloaded.SettingApprovals[path])
+			// Act
+			err := cfg.SaveApprovals(tc.path, tc.approved, toolHome)
+
+			// Assert
+			require.NoError(t, err)
+			reloaded, err := LoadState(toolHome)
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, reloaded.SettingApprovals)
+		})
+	}
 }
 
 func TestStateFile(t *testing.T) {

@@ -16,7 +16,7 @@ type State struct {
 	LastToolVersionCheck map[string]time.Time `json:"last_tool_version_check,omitempty"`
 	// LastBaseCheck maps an image name to its last base image check
 	LastBaseCheck map[string]time.Time `json:"last_base_check,omitempty"`
-	// SettingApprovals maps a .agenticrc.toml path to its approved guarded settings; a missing key was approved unset
+	// SettingApprovals maps a dir's .agenticrc.toml path to its approved settings
 	SettingApprovals map[string]map[string]agenticrc.ApprovalRecord `json:"setting_approvals,omitempty"`
 }
 
@@ -69,18 +69,26 @@ func (state *State) Trust(dir, toolHome string) error {
 	return state.Save(toolHome)
 }
 
-// ApprovedSettingsOf returns the settings the user last approved for the config file at path.
+// ApprovedSettingsOf returns the approved settings for the dir of the config at path.
 func (state *State) ApprovedSettingsOf(path string) map[string]agenticrc.ApprovalRecord {
-	return state.SettingApprovals[approvalKey(path)]
+	dir := realLevelDir(path)
+	return state.SettingApprovals[agenticrc.RCPath(dir)]
 }
 
-// SaveApprovals saves approved as the records of the config file at path.
+// SaveApprovals saves approved as the record for the dir of the config at path.
 func (state *State) SaveApprovals(path string, approved map[string]agenticrc.ApprovalRecord, toolHome string) error {
 	if state.SettingApprovals == nil {
 		state.SettingApprovals = make(map[string]map[string]agenticrc.ApprovalRecord)
 	}
 
-	state.SettingApprovals[approvalKey(path)] = approved
+	dir := realLevelDir(path)
+	rcPath := agenticrc.RCPath(dir)
+	if len(approved) == 0 {
+		delete(state.SettingApprovals, rcPath)
+	} else {
+		state.SettingApprovals[rcPath] = approved
+	}
+
 	return state.Save(toolHome)
 }
 
@@ -109,12 +117,11 @@ func StateFile(toolHome string) string {
 	return filepath.Join(toolHome, "state.json")
 }
 
-// approvalKey returns path with its dir resolved but not the file itself, so a config file linked to another project's gets its own approval.
-func approvalKey(path string) string {
-	dir := filepath.Dir(path)
+// realLevelDir returns the real dir of the config at path, not following the file itself.
+func realLevelDir(path string) string {
+	dir := agenticrc.LevelDir(path)
 	if resolved, err := filepath.EvalSymlinks(dir); err == nil {
-		dir = resolved
+		return resolved
 	}
-	base := filepath.Base(path)
-	return filepath.Join(dir, base)
+	return dir
 }

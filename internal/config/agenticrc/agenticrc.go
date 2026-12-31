@@ -143,13 +143,17 @@ type Config struct {
 type Layer struct {
 	Path   string
 	Config *Config
+	// Removed is the approved config file that is gone, set only when asking for approval
+	Removed string
 }
 
 // Project is a work dir's .agenticrc.toml layers and their merge, loaded once so every step of a command sees the same config.
 type Project struct {
 	WorkDir string
 	Layers  []Layer
-	Config  *Config
+	// BareDirs are the dirs Load walked that have no config, outermost first
+	BareDirs []string
+	Config   *Config
 }
 
 // Allows reports whether l includes tool.
@@ -250,7 +254,7 @@ func (p Project) CheckTool(tool string) error {
 // Load merges the layers from workDir up to root=true: the innermost scalar wins, lists add up outermost first.
 // On error only WorkDir is set.
 func Load(workDir string) (Project, error) {
-	layers, err := findLayers(workDir)
+	layers, bareDirs, err := findLayers(workDir)
 	if err != nil {
 		return Project{WorkDir: workDir}, err
 	}
@@ -261,9 +265,10 @@ func Load(workDir string) (Project, error) {
 	}
 
 	return Project{
-		WorkDir: workDir,
-		Layers:  layers,
-		Config:  rc,
+		WorkDir:  workDir,
+		Layers:   layers,
+		BareDirs: bareDirs,
+		Config:   rc,
 	}, nil
 }
 

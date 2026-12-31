@@ -51,11 +51,10 @@ type Microsandbox interface {
 // ToolUpdate names the tool image a run offers an update for, and where its check state and config live.
 type ToolUpdate struct {
 	Home string
-	RC   *agenticrc.Config
-	// Layers are RC's files, approved before an accepted update builds
-	Layers []agenticrc.Layer
-	Tool   string
-	Image  string
+	// Project is approved for the run; an accepted update asks for its build settings
+	Project agenticrc.Project
+	Tool    string
+	Image   string
 	// Registry is the base image prefix
 	Registry string
 }

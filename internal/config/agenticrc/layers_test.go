@@ -12,7 +12,7 @@ import (
 func Test_findLayers(t *testing.T) {
 	t.Run("no files", func(t *testing.T) {
 		// Act
-		layers, err := findLayers(t.TempDir())
+		layers, _, err := findLayers(t.TempDir())
 
 		// Assert
 		require.NoError(t, err)
@@ -26,7 +26,7 @@ func Test_findLayers(t *testing.T) {
 		childRC := writeRCIn(t, dirs[1], "[run]\ncpus = \"8\"\n")
 
 		// Act
-		layers, err := findLayers(dirs[1])
+		layers, _, err := findLayers(dirs[1])
 
 		// Assert
 		require.NoError(t, err)
@@ -45,7 +45,7 @@ func Test_findLayers(t *testing.T) {
 		childRC := writeRCIn(t, dirs[2], "[run]\ncpus = \"8\"\n")
 
 		// Act
-		layers, err := findLayers(dirs[2])
+		layers, _, err := findLayers(dirs[2])
 
 		// Assert - grandparent excluded because parent has root=true
 		require.NoError(t, err)
@@ -62,7 +62,7 @@ func Test_findLayers(t *testing.T) {
 		writeToolFile(t, dirs[1], "othertool")
 
 		// Act
-		layers, err := findLayers(dirs[1])
+		layers, _, err := findLayers(dirs[1])
 
 		// Assert
 		require.NoError(t, err)
@@ -80,11 +80,40 @@ func Test_findLayers(t *testing.T) {
 		require.NoError(t, os.MkdirAll(stateDir, 0o755))
 
 		// Act
-		layers, err := findLayers(dirs[1])
+		layers, _, err := findLayers(dirs[1])
 
 		// Assert
 		require.NoError(t, err)
 		assert.Empty(t, layers)
+	})
+
+	t.Run("returns the dirs without a config below root", func(t *testing.T) {
+		// Arrange
+		dirs := nestedDirs(t, 4)
+		writeRCIn(t, dirs[1], "root = true\n")
+		require.NoError(t, os.MkdirAll(filepath.Join(dirs[3], ".agentic", "tools"), 0o755))
+
+		// Act
+		_, bareDirs, err := findLayers(dirs[4])
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, dirs[2:], bareDirs)
+	})
+
+	t.Run("returns the dirs without a config up to the filesystem root", func(t *testing.T) {
+		// Arrange
+		dirs := nestedDirs(t, 1)
+		writeRCIn(t, dirs[1], "")
+
+		// Act
+		_, bareDirs, err := findLayers(dirs[1])
+
+		// Assert
+		require.NoError(t, err)
+		require.NotEmpty(t, bareDirs)
+		assert.Equal(t, dirs[0], bareDirs[len(bareDirs)-1])
+		assert.Equal(t, filepath.Dir(bareDirs[0]), bareDirs[0])
 	})
 
 	t.Run("returns error on invalid file", func(t *testing.T) {
@@ -93,7 +122,7 @@ func Test_findLayers(t *testing.T) {
 		rcPath := writeRCIn(t, dir, "not valid toml [[[")
 
 		// Act
-		layers, err := findLayers(dir)
+		layers, _, err := findLayers(dir)
 
 		// Assert
 		require.ErrorContains(t, err, rcPath)
@@ -119,8 +148,8 @@ func Test_collectLevels(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			dirs := nestedDirs(t, 1)
-			child := level{}
-			parent := level{}
+			child := level{dir: dirs[1]}
+			parent := level{dir: dirs[0]}
 			if tc.childRC {
 				child.rc = writeRCIn(t, dirs[1], "")
 			}
@@ -133,18 +162,48 @@ func Test_collectLevels(t *testing.T) {
 			if tc.parentTools {
 				parent.tools = writeToolFile(t, dirs[0], "testtool")
 			}
-			var want []level
-			for _, lvl := range []level{child, parent} {
-				if lvl != (level{}) {
-					want = append(want, lvl)
-				}
-			}
 
 			// Act
 			levels := collectLevels(dirs[1])
 
 			// Assert
-			assert.Equal(t, want, levels)
+			require.Greater(t, len(levels), 2)
+			assert.Equal(t, []level{child, parent}, levels[:2])
+		})
+	}
+}
+
+func TestLevelDir(t *testing.T) {
+	root := string(filepath.Separator)
+	dir := filepath.Join(root, "example", "project")
+
+	for _, tc := range []struct {
+		name string
+		path string
+		want string
+	}{
+		{
+			name: "config file",
+			path: RCPath(dir),
+			want: dir,
+		},
+		{
+			name: "tools dir",
+			path: ToolsPath(dir),
+			want: dir,
+		},
+		{
+			name: "tools dir in the filesystem root",
+			path: ToolsPath(root),
+			want: root,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			got := LevelDir(tc.path)
+
+			// Assert
+			assert.Equal(t, tc.want, got)
 		})
 	}
 }

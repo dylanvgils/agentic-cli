@@ -2,6 +2,7 @@ package agentichome
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 )
@@ -13,21 +14,25 @@ type SettingsApprover interface {
 
 // Approved is a project's config once CheckSettings approved it for a phase; only CheckSettings builds one.
 type Approved struct {
-	layers []agenticrc.Layer
-	config *agenticrc.Config
+	project agenticrc.Project
+}
+
+// Project returns the approved project.
+func (a Approved) Project() agenticrc.Project {
+	return a.project
 }
 
 // Config returns the approved merged config.
 func (a Approved) Config() *agenticrc.Config {
-	return a.config
+	return a.project.Config
 }
 
 // Layers returns the approved config files.
 func (a Approved) Layers() []agenticrc.Layer {
-	return a.layers
+	return a.project.Layers
 }
 
-// CheckSettings has approver confirm each layer's changed phase settings, since the agent can edit them, and records it.
+// CheckSettings records changed phase settings, also of removed files, once approved.
 func CheckSettings(project agenticrc.Project, toolHome string, phase agenticrc.Phase, approver SettingsApprover) (Approved, error) {
 	state, err := LoadState(toolHome)
 	if err != nil {
@@ -39,7 +44,18 @@ func CheckSettings(project agenticrc.Project, toolHome string, phase agenticrc.P
 			return Approved{}, err
 		}
 	}
-	return Approved{layers: project.Layers, config: project.Config}, nil
+
+	for _, dir := range project.BareDirs {
+		bare := agenticrc.Layer{
+			Path:   agenticrc.ToolsPath(dir),
+			Config: &agenticrc.Config{},
+		}
+		if err := checkLayer(state, bare, toolHome, phase, approver); err != nil {
+			return Approved{}, err
+		}
+	}
+
+	return Approved{project: project}, nil
 }
 
 // checkLayer has approver confirm layer's changed phase settings and records them; a no-op when none changed.
@@ -50,7 +66,9 @@ func checkLayer(state *State, layer agenticrc.Layer, toolHome string, phase agen
 		return nil
 	}
 
-	if err := approver.ApproveSettings(layer, changed); err != nil {
+	asked := layer
+	asked.Removed = removedFile(layer, changed)
+	if err := approver.ApproveSettings(asked, changed); err != nil {
 		return err
 	}
 
@@ -60,4 +78,23 @@ func checkLayer(state *State, layer agenticrc.Layer, toolHome string, phase agen
 	}
 
 	return nil
+}
+
+// removedFile returns the config file or tools dir gone from layer's dir, "" if none.
+func removedFile(layer agenticrc.Layer, changed []agenticrc.GuardedSetting) string {
+	dir := agenticrc.LevelDir(layer.Path)
+	hasRC := layer.Path != agenticrc.ToolsPath(dir)
+	if hasRC {
+		return ""
+	}
+
+	fromRC := func(s agenticrc.GuardedSetting) bool { return s.Key != agenticrc.ToolsSetting }
+	if slices.ContainsFunc(changed, fromRC) {
+		return agenticrc.RCPath(dir)
+	}
+
+	if len(layer.Config.Tools) == 0 {
+		return layer.Path
+	}
+	return ""
 }
