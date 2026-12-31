@@ -449,6 +449,7 @@ func TestService_Apply(t *testing.T) {
 			VersionArgs:  docker.VersionArgsLabel(layers.Builtin(), layers.BuildLayers(nil), nil),
 			CacheBust:    "recorded",
 			AptRefreshed: docker.AptRefresh(7 * 24 * time.Hour),
+			InputsHash:   toolimage.InputsHash(builtinTool("claude"), layers.Builtin(), toolimage.BuildOptions{}),
 		}
 		d := &dockertest.Fake{
 			PullImageFn:    func(string) error { pulls++; return nil },
@@ -667,9 +668,11 @@ func Test_Service_pullBase(t *testing.T) {
 func Test_Service_cacheBust(t *testing.T) {
 	set := layers.Builtin()
 	baseLayers := layers.BuildLayers(nil)
+	tool := tools.Tool{Name: "testtool"}
 	built := &docker.ImageInfo{
 		VersionArgs: docker.VersionArgsLabel(set, baseLayers, nil),
 		CacheBust:   "recorded",
+		InputsHash:  toolimage.InputsHash(tool, set, toolimage.BuildOptions{}),
 	}
 
 	for _, tc := range []struct {
@@ -688,6 +691,12 @@ func Test_Service_cacheBust(t *testing.T) {
 			name: "is new for other inputs",
 			info: built,
 			opts: toolimage.BuildOptions{AptPackages: []string{"make"}},
+			want: "new",
+		},
+		{
+			name: "is new for another registry",
+			info: built,
+			opts: toolimage.BuildOptions{Registry: "registry.example.test"},
 			want: "new",
 		},
 		{
@@ -734,7 +743,7 @@ func Test_Service_cacheBust(t *testing.T) {
 			// Arrange
 			d := &dockertest.Fake{InspectImageFn: dockertest.InspectReturns(tc.info, tc.err)}
 			svc := New(d, builtinRegistry(), set, t.TempDir())
-			target := Target{Tool: tools.Tool{Name: "testtool"}}
+			target := Target{Tool: tool}
 
 			// Act
 			got := svc.cacheBust(tc.opts, target, "new")

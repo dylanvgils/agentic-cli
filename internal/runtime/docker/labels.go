@@ -191,6 +191,7 @@ func imageLabels(info *ImageInfo) []imageLabel {
 		{labelCacheBust, &info.CacheBust},
 		{labelAptRefreshed, &info.AptRefreshed},
 		{labelInstallChecksumSkipped, &info.ChecksumSkipped},
+		{labelInputsHash, &info.InputsHash},
 	}
 }
 
@@ -269,6 +270,7 @@ func withInputs(info ImageInfo, t tools.Tool, set *layers.Set, opts toolimage.Bu
 	result.Apt = strings.Join(opts.AptPackages, ",")
 	result.Aqua = strings.Join(opts.AquaPackages, ",")
 	result.AptRefreshed = opts.AptRefresh
+	result.InputsHash = toolimage.InputsHash(t, set, opts)
 	result.ChecksumSkipped = ""
 
 	if opts.SkipInstallChecksum {

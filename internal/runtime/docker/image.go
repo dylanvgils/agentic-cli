@@ -43,6 +43,7 @@ type ImageInfo struct {
 	CacheBust          string // agentic.cachebust label (CACHEBUST build-arg baked into the tool stage)
 	AptRefreshed       string // agentic.apt.refreshed label (day the apt packages were installed)
 	ChecksumSkipped    string // agentic.install-checksum-skipped label ("true" when skipped)
+	InputsHash         string // agentic.inputs.hash label
 	ProxyTrust         bool   // agentic.proxy-trust label (entrypoint trusts the proxy CA)
 	DockerdParent      string // agentic.dockerd.parent label (full ID of the tool image a dockerd image derives from)
 	Size               string // formatted size from docker image ls

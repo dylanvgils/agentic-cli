@@ -69,7 +69,7 @@ run = [
 - `agentic update` keeps what the image was built with (the runtimes you asked for, pinned versions, packages, custom installs) and ignores `[build]`. To pick up config edits, use `agentic build`.
 - To change an image during `agentic update`, pass `--apt` or `--<layer>` to add packages or pins, or a `--*-exact` flag. `--base` replaces the image's runtimes with the config's plus the ones you pass.
 - `agentic update` prints `version: X -> Y` (or `X (up to date)`) first. Without changes it skips the build, except after an `agentic upgrade`; `--no-cache` forces one.
-- `agentic build` reuses the installed tool while the steps before it are unchanged; `agentic update` gets the latest.
+- `agentic build` reuses the installed tool until what the image is built from changes, such as its packages, the registry or, after an `agentic upgrade`, the build steps; `agentic update` gets the latest.
 - Both reinstall the apt packages once every [`apt_refresh_days`](config.md#agenticjson), on the same day for all images.
 - Unpinned runtimes follow agentic's defaults: `agentic update` rebuilds when one changes and lists each change under `layers:`.
 - If an image's custom installs are missing from the [data directory](disk-space.md#data-directory), `agentic update` takes them from `.agenticrc.toml` and warns about any it can't find.
@@ -115,6 +115,8 @@ To pull base images through a registry proxy (Harbor, Nexus, Artifactory, an ECR
   "registry": "myregistry.example.com"
 }
 ```
+
+`agentic update` uses `--registry` or the `registry` in `agentic.json`, not the one the image was built with. If they differ, it rebuilds the image.
 
 ## Install script checksums
 

@@ -39,6 +39,7 @@ const fullImageJSON = `{
 			"agentic.proxy-trust": "true",
 			"agentic.apt.refreshed": "2026-08-21T00:00:00Z",
 			"agentic.install-checksum-skipped": "true",
+			"agentic.inputs.hash": "test-inputs",
 			"agentic.dockerd.parent": "sha256:0f0f0f0f0f0f"
 		}
 	}
@@ -95,6 +96,7 @@ func TestInspectImage(t *testing.T) {
 			CacheBust:          "test-cachebust",
 			AptRefreshed:       "2026-08-21T00:00:00Z",
 			ChecksumSkipped:    "true",
+			InputsHash:         "test-inputs",
 			ProxyTrust:         true,
 			DockerdParent:      "sha256:0f0f0f0f0f0f",
 			Size:               "1.23GB",
