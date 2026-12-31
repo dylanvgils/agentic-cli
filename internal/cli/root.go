@@ -86,11 +86,7 @@ func persistentPreRunE(cmd *cobra.Command, args []string) error {
 
 	withProject(cmd)
 
-	if err := resolveContext(cmd); err != nil {
-		return err
-	}
-	secretStore = secretstore.New(toolHome)
-
+	// Before the context, as approving one saves to the agentic home
 	if cmd.Parent() != nil && !inCommandChain(cmd, noMigrateCmds) {
 		if _, err := migrate.Run(toolHome); err != nil {
 			return err
@@ -100,6 +96,11 @@ func persistentPreRunE(cmd *cobra.Command, args []string) error {
 			logging.Warnf("could not create agentic.json: %v", err)
 		}
 	}
+
+	if err := resolveContext(cmd); err != nil {
+		return err
+	}
+	secretStore = secretstore.New(toolHome)
 
 	if err := checkDocker(cmd, args); err != nil {
 		return err

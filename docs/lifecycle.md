@@ -6,7 +6,7 @@ What a command does from start to exit, and which package does each step. For wh
 
 ```mermaid
 flowchart LR
-    exec["cli.Execute"] --> pre["root pre-run<br/>config, context, migrate, checks, upgrade"]
+    exec["cli.Execute"] --> pre["root pre-run<br/>config, migrate, context, checks, upgrade"]
     pre --> parse["command<br/>parse flags and args"]
     parse --> resolve["usecase<br/>Resolve"]
     resolve --> apply["usecase<br/>DryRun or Apply"]
@@ -18,8 +18,8 @@ The root pre-run (`internal/cli/root.go`) runs before every subcommand, except a
 | Step           | Why                                                                           |
 | -------------- | ----------------------------------------------------------------------------- |
 | Config         | Loads `.agenticrc.toml` once for every later step.                            |
-| Docker context | Picks the context; one from a config file needs approval first.               |
 | Migrate        | Updates `$AGENTIC_HOME` (`usecase/migrate`) and creates `agentic.json`.       |
+| Docker context | Picks the context; one from a config file needs approval first.               |
 | Docker         | Fails early when the daemon is unreachable.                                   |
 | git            | Only for `run`, when the tool syncs marketplaces.                             |
 | Upgrade        | Offers a due upgrade, then reruns on the new binary (`usecase/upgradecheck`). |
