@@ -176,7 +176,7 @@ func (p ttyPrompter) ask(question, hint string) bool {
 	return confirmed()
 }
 
-// unapprovedError returns the error for layer's changed settings without a terminal to ask on.
+// unapprovedError returns the error for layer's changed settings without a terminal.
 func unapprovedError(layer agenticrc.Layer, changed []agenticrc.GuardedSetting) error {
 	keys := settingKeys(changed)
 	if layer.Removed != "" {

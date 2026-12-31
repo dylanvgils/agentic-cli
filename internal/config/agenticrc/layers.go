@@ -39,7 +39,7 @@ func LevelDir(path string) string {
 	return parent
 }
 
-// findLayers returns the layers Load merges and the dirs without one, both outermost first.
+// findLayers returns the layers and the dirs without one, both outermost first.
 func findLayers(startDir string) ([]Layer, []string, error) {
 	var layers []Layer
 	var bareDirs []string

@@ -158,7 +158,7 @@ func Test_toolUpdates_Offer(t *testing.T) {
 	u := toolUpdates{docker: dockerClient, upstream: upstreamClient}
 	req := run.ToolUpdate{
 		Home:     t.TempDir(),
-		RC:       &agenticrc.Config{},
+		Project:  agenticrc.Project{Config: &agenticrc.Config{}},
 		Tool:     "claude",
 		Image:    "agentic-claude",
 		Registry: "registry.example.test",

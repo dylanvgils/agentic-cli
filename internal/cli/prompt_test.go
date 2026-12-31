@@ -210,6 +210,18 @@ func Test_ttyPrompter_ApproveSettings(t *testing.T) {
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "not approved")
 	})
+
+	t.Run("tty answers n names the removed file", func(t *testing.T) {
+		// Arrange
+		iostreamstest.StubIn(t, "n\n")
+		iostreamstest.StubErr(t)
+
+		// Act
+		err := ttyPrompter{terminal: true}.ApproveSettings(removed, changed)
+
+		// Assert
+		require.EqualError(t, err, "settings in /example.test/.agenticrc.toml not approved")
+	})
 }
 
 func Test_ttyPrompter_yesNo(t *testing.T) {

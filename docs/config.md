@@ -224,7 +224,7 @@ Point your editor at a file's schema to get validation and autocomplete.
 
 The agent can edit `.agenticrc.toml` and tool files, so a changed key below needs your approval before a command uses it. Non-interactive commands fail until approved, and a file symlinked to another project's asks again.
 
-Removing an approved file or tool file also needs your approval, as its settings no longer apply. You're asked too after switching to a git branch without the file.
+Removing an approved file also needs your approval, even if you only switched to a git branch without it.
 
 The prompt shows each changed key, what it controls and what was added (`+`) or removed (`-`), a screen at a time. It warns when a new [tool](tools.md#your-own-tool) reuses a name.
 

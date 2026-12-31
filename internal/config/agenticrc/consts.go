@@ -9,7 +9,7 @@ const (
 	// CredentialsSetting is the guarded key of the proxy credentials, which read host secrets and send them out.
 	CredentialsSetting = "run.proxy.credentials"
 
-	// ToolsSetting is the guarded key of the tool files, the only one not set in .agenticrc.toml.
+	// ToolsSetting is the guarded key of the tool files.
 	ToolsSetting = "tools"
 )
 

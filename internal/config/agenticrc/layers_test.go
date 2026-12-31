@@ -174,16 +174,29 @@ func Test_collectLevels(t *testing.T) {
 }
 
 func TestLevelDir(t *testing.T) {
-	dir := filepath.Join(string(filepath.Separator), "example", "project")
+	root := string(filepath.Separator)
+	dir := filepath.Join(root, "example", "project")
 
 	for _, tc := range []struct {
 		name string
 		path string
 		want string
 	}{
-		{name: "config file", path: RCPath(dir), want: dir},
-		{name: "tools dir", path: ToolsPath(dir), want: dir},
-		{name: "tools dir in the filesystem root", path: ToolsPath(filepath.Dir(filepath.Dir(dir))), want: filepath.Dir(filepath.Dir(dir))},
+		{
+			name: "config file",
+			path: RCPath(dir),
+			want: dir,
+		},
+		{
+			name: "tools dir",
+			path: ToolsPath(dir),
+			want: dir,
+		},
+		{
+			name: "tools dir in the filesystem root",
+			path: ToolsPath(root),
+			want: root,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act

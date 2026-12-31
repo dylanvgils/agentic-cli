@@ -209,8 +209,7 @@ func (s *Service) checkTool(req Request, approved agentichome.Approved, prompter
 func (s *Service) offerToolUpdate(req Request, approved agentichome.Approved, prompter Prompter) error {
 	u := ToolUpdate{
 		Home:     req.Flags.ToolHome,
-		RC:       approved.Config(),
-		Layers:   approved.Layers(),
+		Project:  approved.Project(),
 		Tool:     req.Target.ToolName,
 		Image:    req.Target.ImageName,
 		Registry: req.Flags.Registry,

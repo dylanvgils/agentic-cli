@@ -220,11 +220,10 @@ func TestService_Resolve(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		assert.Equal(t, ToolUpdate{
-			Home:   req.Flags.ToolHome,
-			RC:     req.Project.Config,
-			Layers: req.Project.Layers,
-			Tool:   "claude",
-			Image:  "agentic-claude",
+			Home:    req.Flags.ToolHome,
+			Project: req.Project,
+			Tool:    "claude",
+			Image:   "agentic-claude",
 		}, got)
 		assert.Equal(t, []string{"claude"}, p.updatesOffered)
 	})
@@ -674,7 +673,11 @@ func Test_Service_offerToolUpdate(t *testing.T) {
 	// Arrange
 	req := newResolveRequest(t)
 	req.Flags.Registry = "registry.example.test"
-	approved := approvedProject(t, agenticrc.Project{Config: &agenticrc.Config{}})
+	project := agenticrc.Project{
+		Config:   &agenticrc.Config{},
+		BareDirs: []string{"/example.test/project"},
+	}
+	approved := approvedProject(t, project)
 	var got ToolUpdate
 	u := &fakeToolUpdates{offer: func(update ToolUpdate, _ Prompter) error {
 		got = update
@@ -687,7 +690,7 @@ func Test_Service_offerToolUpdate(t *testing.T) {
 
 	// Assert
 	require.NoError(t, err)
-	assert.Same(t, approved.Config(), got.RC)
+	assert.Equal(t, project, got.Project)
 	assert.Equal(t, "registry.example.test", got.Registry)
 }
 

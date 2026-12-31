@@ -23,9 +23,7 @@ func symlinkOrSkip(t *testing.T, target, link string) {
 func loadToolFile(t *testing.T, content string) agenticrc.Tool {
 	t.Helper()
 	project := t.TempDir()
-	dir := filepath.Join(project, ".agentic", "tools")
-	require.NoError(t, os.MkdirAll(dir, 0o755))
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "testtool.toml"), []byte(content), 0o644))
+	writeFile(t, project, ".agentic/tools/testtool.toml", content)
 
 	loaded, err := agenticrc.Load(project)
 	require.NoError(t, err)

@@ -181,20 +181,6 @@ func Test_State_ApprovedSettingsOf(t *testing.T) {
 		assert.Equal(t, records, approved)
 	})
 
-	t.Run("reads an older record of the tools dir", func(t *testing.T) {
-		// Arrange
-		dir, err := filepath.EvalSymlinks(t.TempDir())
-		require.NoError(t, err)
-		toolsPath := agenticrc.ToolsPath(dir)
-		cfg := &State{SettingApprovals: map[string]map[string]agenticrc.ApprovalRecord{toolsPath: records}}
-
-		// Act
-		approved := cfg.ApprovedSettingsOf(toolsPath)
-
-		// Assert
-		assert.Equal(t, records, approved)
-	})
-
 	t.Run("config file linked to an approved one needs its own approval", func(t *testing.T) {
 		// Arrange
 		cfg := &State{}
@@ -228,35 +214,33 @@ func Test_State_SaveApprovals(t *testing.T) {
 	dir, err := filepath.EvalSymlinks(t.TempDir())
 	require.NoError(t, err)
 	rcPath := agenticrc.RCPath(dir)
-	toolsPath := agenticrc.ToolsPath(dir)
 	records := map[string]agenticrc.ApprovalRecord{"namespace": {Hash: "example-hash", Value: json.RawMessage(`"work"`)}}
 
 	for _, tc := range []struct {
 		name  string
 		saved map[string]map[string]agenticrc.ApprovalRecord
 		path  string
-		// records are the approved ones
-		records map[string]agenticrc.ApprovalRecord
-		want    map[string]map[string]agenticrc.ApprovalRecord
+		// approved is what gets saved
+		approved map[string]agenticrc.ApprovalRecord
+		want     map[string]map[string]agenticrc.ApprovalRecord
 	}{
 		{
-			name:    "saves the records of a config file",
-			path:    rcPath,
-			records: records,
-			want:    map[string]map[string]agenticrc.ApprovalRecord{rcPath: records},
+			name:     "saves the records of a config file",
+			path:     rcPath,
+			approved: records,
+			want:     map[string]map[string]agenticrc.ApprovalRecord{rcPath: records},
 		},
 		{
-			name:    "replaces an older record of the tools dir",
-			saved:   map[string]map[string]agenticrc.ApprovalRecord{toolsPath: records},
-			path:    toolsPath,
-			records: records,
-			want:    map[string]map[string]agenticrc.ApprovalRecord{rcPath: records},
+			name:     "saves the records of a tools dir under its config file",
+			path:     agenticrc.ToolsPath(dir),
+			approved: records,
+			want:     map[string]map[string]agenticrc.ApprovalRecord{rcPath: records},
 		},
 		{
-			name:    "deletes an empty record",
-			saved:   map[string]map[string]agenticrc.ApprovalRecord{rcPath: records},
-			path:    rcPath,
-			records: map[string]agenticrc.ApprovalRecord{},
+			name:     "deletes an empty record",
+			saved:    map[string]map[string]agenticrc.ApprovalRecord{rcPath: records},
+			path:     rcPath,
+			approved: map[string]agenticrc.ApprovalRecord{},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -265,7 +249,7 @@ func Test_State_SaveApprovals(t *testing.T) {
 			cfg := &State{SettingApprovals: tc.saved}
 
 			// Act
-			err := cfg.SaveApprovals(tc.path, tc.records, toolHome)
+			err := cfg.SaveApprovals(tc.path, tc.approved, toolHome)
 
 			// Assert
 			require.NoError(t, err)

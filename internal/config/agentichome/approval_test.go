@@ -53,7 +53,7 @@ func TestCheckSettings(t *testing.T) {
 			// Assert
 			require.NoError(t, err)
 			assert.Equal(t, tc.want, approver.SettingsAsked)
-			assert.Equal(t, Approved{layers: layers, config: project.Config}, approved)
+			assert.Equal(t, Approved{project: project}, approved)
 			state, err := LoadState(toolHome)
 			require.NoError(t, err)
 			for _, layer := range layers {
@@ -123,7 +123,7 @@ func TestCheckSettings_removedFile(t *testing.T) {
 			},
 		},
 	} {
-		t.Run(tc.name+" asks once for the removed settings", func(t *testing.T) {
+		t.Run(tc.name+" asks for the removed settings", func(t *testing.T) {
 			// Arrange
 			dir, toolHome := t.TempDir(), t.TempDir()
 			path := writeFile(t, dir, rcName, proxyOn)
@@ -131,21 +131,38 @@ func TestCheckSettings_removedFile(t *testing.T) {
 			tc.remove(t, path)
 
 			// Act
-			first := checkDir(t, dir, toolHome, agenticrc.PhaseRun)
-			second := checkDir(t, dir, toolHome, agenticrc.PhaseRun)
+			approver := checkDir(t, dir, toolHome, agenticrc.PhaseRun)
 
 			// Assert
-			assert.Equal(t, [][]string{{"run.proxy.enabled"}}, first.SettingsAsked)
-			assert.Equal(t, []string{path}, first.RemovedAsked)
-			assert.Empty(t, second.SettingsAsked)
+			assert.Equal(t, [][]string{{"run.proxy.enabled"}}, approver.SettingsAsked)
+			assert.Equal(t, []string{path}, approver.RemovedAsked)
 		})
 	}
+
+	t.Run("an approved removal doesn't ask again and leaves no record", func(t *testing.T) {
+		// Arrange
+		dir, toolHome := t.TempDir(), t.TempDir()
+		path := writeFile(t, dir, rcName, proxyOn)
+		checkDir(t, dir, toolHome, agenticrc.PhaseRun)
+		require.NoError(t, os.Remove(path))
+		checkDir(t, dir, toolHome, agenticrc.PhaseRun)
+
+		// Act
+		approver := checkDir(t, dir, toolHome, agenticrc.PhaseRun)
+
+		// Assert
+		assert.Empty(t, approver.SettingsAsked)
+		state, err := LoadState(toolHome)
+		require.NoError(t, err)
+		assert.Empty(t, state.SettingApprovals)
+	})
 
 	t.Run("a parent dir's file asks", func(t *testing.T) {
 		// Arrange
 		parent, toolHome := t.TempDir(), t.TempDir()
 		path := writeFile(t, parent, rcName, proxyOn)
-		dir := filepath.Dir(writeFile(t, parent, "project/"+rcName, "namespace = \"example\"\n"))
+		writeFile(t, parent, "project/"+rcName, "namespace = \"example\"\n")
+		dir := filepath.Join(parent, "project")
 		checkDir(t, dir, toolHome, agenticrc.PhaseRun)
 		require.NoError(t, os.Remove(path))
 
@@ -161,7 +178,8 @@ func TestCheckSettings_removedFile(t *testing.T) {
 		parent, toolHome := t.TempDir(), t.TempDir()
 		path := writeFile(t, parent, rcName, proxyOn)
 		checkDir(t, parent, toolHome, agenticrc.PhaseRun)
-		dir := filepath.Dir(writeFile(t, parent, "project/"+rcName, "root = true\n"))
+		writeFile(t, parent, "project/"+rcName, "root = true\n")
+		dir := filepath.Join(parent, "project")
 		checkDir(t, dir, toolHome, agenticrc.PhaseRun)
 		require.NoError(t, os.Remove(path))
 
@@ -201,7 +219,7 @@ func TestCheckSettings_removedFile(t *testing.T) {
 		assert.Equal(t, before, after)
 	})
 
-	t.Run("build and run each ask for their own settings and leave no record", func(t *testing.T) {
+	t.Run("build asks for its own settings and leaves the run ones for a run", func(t *testing.T) {
 		// Arrange
 		dir, toolHome := t.TempDir(), t.TempDir()
 		path := writeFile(t, dir, rcName, buildRun)
@@ -210,15 +228,15 @@ func TestCheckSettings_removedFile(t *testing.T) {
 		require.NoError(t, os.Remove(path))
 
 		// Act
-		build := checkDir(t, dir, toolHome, agenticrc.PhaseBuild)
-		run := checkDir(t, dir, toolHome, agenticrc.PhaseRun)
+		approver := checkDir(t, dir, toolHome, agenticrc.PhaseBuild)
 
 		// Assert
-		assert.Equal(t, [][]string{{"build.apt_packages"}}, build.SettingsAsked)
-		assert.Equal(t, [][]string{{"run.proxy.enabled"}}, run.SettingsAsked)
+		assert.Equal(t, [][]string{{"build.apt_packages"}}, approver.SettingsAsked)
 		state, err := LoadState(toolHome)
 		require.NoError(t, err)
-		assert.Empty(t, state.SettingApprovals)
+		left := state.ApprovedSettingsOf(path)
+		assert.Len(t, left, 1)
+		assert.Contains(t, left, "run.proxy.enabled")
 	})
 
 	t.Run("a removed .agentic dir reached through a linked dir asks", func(t *testing.T) {
@@ -238,30 +256,39 @@ func TestCheckSettings_removedFile(t *testing.T) {
 		assert.Equal(t, []string{agenticrc.ToolsPath(link)}, approver.RemovedAsked)
 	})
 
-	t.Run("unchanged tools aren't asked when the config file comes and goes", func(t *testing.T) {
+	t.Run("a new config file doesn't ask for unchanged tools", func(t *testing.T) {
 		// Arrange
 		dir, toolHome := t.TempDir(), t.TempDir()
 		writeFile(t, dir, toolName, toolsOnly)
 		checkDir(t, dir, toolHome, agenticrc.PhaseRun)
+		writeFile(t, dir, rcName, proxyOn)
 
 		// Act
-		path := writeFile(t, dir, rcName, proxyOn)
-		added := checkDir(t, dir, toolHome, agenticrc.PhaseRun)
-		require.NoError(t, os.Remove(path))
-		removed := checkDir(t, dir, toolHome, agenticrc.PhaseRun)
+		approver := checkDir(t, dir, toolHome, agenticrc.PhaseRun)
 
 		// Assert
-		assert.Equal(t, [][]string{{"run.proxy.enabled"}}, added.SettingsAsked)
-		assert.Equal(t, []string{""}, added.RemovedAsked)
-		assert.Equal(t, [][]string{{"run.proxy.enabled"}}, removed.SettingsAsked)
-		assert.Equal(t, []string{path}, removed.RemovedAsked)
-		state, err := LoadState(toolHome)
-		require.NoError(t, err)
-		assert.Len(t, state.SettingApprovals, 1)
+		assert.Equal(t, [][]string{{"run.proxy.enabled"}}, approver.SettingsAsked)
+		assert.Equal(t, []string{""}, approver.RemovedAsked)
+	})
+
+	t.Run("a removed config file doesn't ask for unchanged tools", func(t *testing.T) {
+		// Arrange
+		dir, toolHome := t.TempDir(), t.TempDir()
+		writeFile(t, dir, toolName, toolsOnly)
+		path := writeFile(t, dir, rcName, proxyOn)
+		checkDir(t, dir, toolHome, agenticrc.PhaseRun)
+		require.NoError(t, os.Remove(path))
+
+		// Act
+		approver := checkDir(t, dir, toolHome, agenticrc.PhaseRun)
+
+		// Assert
+		assert.Equal(t, [][]string{{"run.proxy.enabled"}}, approver.SettingsAsked)
+		assert.Equal(t, []string{path}, approver.RemovedAsked)
 	})
 }
 
-// checkDir approves the settings of the project in dir for phase and returns what was asked.
+// checkDir approves the project in dir for phase and returns what was asked.
 func checkDir(t *testing.T, dir, toolHome string, phase agenticrc.Phase) *agentichometest.Approver {
 	t.Helper()
 	project, err := agenticrc.Load(dir)
