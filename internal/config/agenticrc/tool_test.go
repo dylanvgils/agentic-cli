@@ -1,9 +1,11 @@
 package agenticrc
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc/agenticrctest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -284,56 +286,78 @@ func TestTool_InstructionsState(t *testing.T) {
 }
 
 func Test_Tool_textValues(t *testing.T) {
-	// Arrange
-	tool := Tool{
-		Name: "testtool",
-		Install: ToolInstall{
-			URL:            "https://example.test/install.sh",
-			Checksum:       "checksum",
-			Args:           []string{"arg"},
-			After:          []string{"after"},
-			PathDirs:       []string{"path-dir"},
-			VersionCommand: "version",
-		},
-		Build: ToolBuild{
-			Bases:       []string{"base"},
-			AptPackages: []string{"package"},
-			HomeDirs:    []string{"home-dir"},
-			Env:         map[string]string{"env-key": "env-value"},
-		},
-		Run: ToolRun{
-			AllowedHosts:      []string{"host"},
-			CredentialPresets: []string{"preset"},
-			State: []ToolState{
-				{
-					Name: "state-name",
-					Path: "state-path",
-				},
+	t.Run("returns each text except the name and install url", func(t *testing.T) {
+		// Arrange
+		tool := Tool{
+			Name: "testtool",
+			Install: ToolInstall{
+				URL:            "https://example.test/install.sh",
+				Checksum:       "checksum",
+				Args:           []string{"arg"},
+				After:          []string{"after"},
+				PathDirs:       []string{"path-dir"},
+				VersionCommand: "version",
 			},
-			Instructions: "instructions",
-		},
-	}
+			Build: ToolBuild{
+				Bases:       []string{"base"},
+				AptPackages: []string{"package"},
+				HomeDirs:    []string{"home-dir"},
+				Env:         map[string]string{"env-key": "env-value"},
+			},
+			Run: ToolRun{
+				AllowedHosts:      []string{"host"},
+				CredentialPresets: []string{"preset"},
+				State: []ToolState{
+					{
+						Name: "state-name",
+						Path: "state-path",
+					},
+				},
+				Instructions: "instructions",
+			},
+		}
 
-	// Act
-	values := tool.textValues()
+		// Act
+		values := tool.textValues()
 
-	// Assert
-	want := []string{
-		"checksum",
-		"version",
-		"instructions",
-		"arg",
-		"after",
-		"path-dir",
-		"base",
-		"package",
-		"home-dir",
-		"host",
-		"preset",
-		"env-key",
-		"env-value",
-		"state-name",
-		"state-path",
-	}
-	assert.Equal(t, want, values)
+		// Assert
+		want := []string{
+			"checksum",
+			"version",
+			"instructions",
+			"arg",
+			"after",
+			"path-dir",
+			"base",
+			"package",
+			"home-dir",
+			"host",
+			"preset",
+			"env-key",
+			"env-value",
+			"state-name",
+			"state-path",
+		}
+		assert.Equal(t, want, values)
+	})
+
+	t.Run("covers every key of a tool file", func(t *testing.T) {
+		// Arrange
+		const text = "test-value"
+		tool := agenticrctest.Filled[Tool](text)
+		tool.Name = ""
+		tool.Install.URL = ""
+
+		encoded, err := json.Marshal(tool)
+		require.NoError(t, err)
+
+		want := strings.Count(string(encoded), text)
+
+		// Act
+		values := tool.textValues()
+
+		// Assert
+		result := strings.Count(strings.Join(values, "\n"), text)
+		assert.Equal(t, want, result, "textValues misses a key, so it skips the control character check")
+	})
 }
