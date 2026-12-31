@@ -154,6 +154,13 @@ func (s *Server) verdict(protocol Protocol, host, port string) (Entry, bool) {
 	return entry, allowed || s.monitor
 }
 
+// refusedUnlessMonitor returns entry denied for reason, not enforced in monitor mode.
+func (s *Server) refusedUnlessMonitor(entry Entry, reason Reason) Entry {
+	refused := entry.refused(reason)
+	refused.Enforced = !s.monitor
+	return refused
+}
+
 // upstreamContext returns r's context, letting the dial reach private addresses only for an exact allowlist host.
 func (s *Server) upstreamContext(r *http.Request, host string) context.Context {
 	return withPrivateOK(r.Context(), s.allow.exactMatch(host))
@@ -175,7 +182,7 @@ func (s *Server) refuseHost(w http.ResponseWriter, entry Entry) {
 
 // refuseBlocked logs entry as denied by the address guard, which monitor mode also enforces, and answers 403.
 func (s *Server) refuseBlocked(w http.ResponseWriter, entry Entry) {
-	s.logger.Log(entry.refused(ReasonBlockedAddr, false))
+	s.logger.Log(entry.refused(ReasonBlockedAddr))
 	http.Error(w, errBlockedAddr.Error(), http.StatusForbidden)
 }
 

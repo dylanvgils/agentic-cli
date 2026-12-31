@@ -54,7 +54,7 @@ func (s *Server) passPull(w http.ResponseWriter, entry Entry, r *http.Request) b
 
 // refuseNonPull logs a pull-only refusal and answers 405, also in monitor mode.
 func (s *Server) refuseNonPull(w http.ResponseWriter, entry Entry) {
-	s.logger.Log(entry.refused(ReasonPullOnly, false))
+	s.logger.Log(entry.refused(ReasonPullOnly))
 	w.Header().Set("Allow", pullMethods)
 	http.Error(w, pullOnlyText, http.StatusMethodNotAllowed)
 }

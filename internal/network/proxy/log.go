@@ -157,10 +157,10 @@ func (e Entry) failed(reason Reason, err error) Entry {
 	return e
 }
 
-// refused returns e denied for reason, enforced unless in monitor mode.
-func (e Entry) refused(reason Reason, monitor bool) Entry {
+// refused returns e denied for reason and enforced.
+func (e Entry) refused(reason Reason) Entry {
 	e.Decision = DecisionDeny
-	e.Enforced = !monitor
+	e.Enforced = true
 	e.Reason = reason
 	return e
 }

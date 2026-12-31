@@ -478,6 +478,39 @@ func Test_Server_decrypt_matchesDecryptedHosts(t *testing.T) {
 	}
 }
 
+func Test_Server_refusedUnlessMonitor(t *testing.T) {
+	cases := map[string]struct {
+		monitor      bool
+		wantEnforced bool
+	}{
+		"enforced":     {false, true},
+		"monitor mode": {true, false},
+	}
+
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			// Arrange
+			s := NewServer(NewAllowlist(nil), NewLogger(nil), c.monitor, nil)
+			entry := Entry{
+				Host:     "api.example.test",
+				Decision: DecisionAllow,
+			}
+
+			// Act
+			got := s.refusedUnlessMonitor(entry, ReasonPathBlocked)
+
+			// Assert
+			want := Entry{
+				Host:     "api.example.test",
+				Decision: DecisionDeny,
+				Enforced: c.wantEnforced,
+				Reason:   ReasonPathBlocked,
+			}
+			assert.Equal(t, want, got)
+		})
+	}
+}
+
 func Test_Server_upstreamContext(t *testing.T) {
 	s := NewServer(NewAllowlist(hostRules("exact.example.test", ".example.test")), NewLogger(nil), false, nil)
 

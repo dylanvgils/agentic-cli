@@ -1,6 +1,7 @@
 package proxy
 
 import (
+	"bytes"
 	"io"
 	"net"
 	"net/http"
@@ -182,6 +183,25 @@ func TestServerPaths(t *testing.T) {
 		assert.Zero(t, summary.Denied.Count)
 		assert.Equal(t, 1, summary.Attempts)
 	})
+}
+
+func Test_Server_passTunnelPath_monitor(t *testing.T) {
+	// Arrange
+	rule := Rule{
+		Host:  "raw.example.test",
+		Paths: []string{"/org/repo/**"},
+	}
+	var logBuf bytes.Buffer
+	s := NewServer(NewAllowlist([]Rule{rule}), NewLogger(&logBuf), true, nil)
+	rec := httptest.NewRecorder()
+
+	// Act
+	pass := s.passTunnelPath(rec, Entry{Host: "raw.example.test"})
+
+	// Assert
+	assert.True(t, pass)
+	assert.Empty(t, rec.Body.String())
+	assert.Contains(t, logBuf.String(), `"decision":"deny","enforced":false,"reason":"path-blocked"`)
 }
 
 func Test_Server_checkPaths(t *testing.T) {
