@@ -32,7 +32,7 @@ Agentic records what it learns at `$AGENTIC_HOME/state.json`, apart from your se
 | Key                       | Description                                                                               |
 | ------------------------- | ----------------------------------------------------------------------------------------- |
 | `trusted_dirs`            | Directories you trusted, by prompt or `--trust-dir`, stored as real paths                 |
-| `setting_approvals`       | Your [setting approvals](#setting-approval) per `.agenticrc.toml` or `.agentic/tools` dir |
+| `setting_approvals`       | Your [setting approvals](#setting-approval) per dir with a config or tool files           |
 | `last_update_check`       | When agentic last checked for a new release                                               |
 | `last_tool_version_check` | When agentic last checked each tool for an update                                         |
 | `last_base_check`         | When agentic last found each image on the current base image                              |
@@ -223,6 +223,8 @@ Point your editor at a file's schema to get validation and autocomplete.
 ## Setting approval
 
 The agent can edit `.agenticrc.toml` and tool files, so a changed key below needs your approval before a command uses it. Non-interactive commands fail until approved, and a file symlinked to another project's asks again.
+
+Removing an approved file or tool file also needs your approval, as its settings no longer apply. You're asked too after switching to a git branch without the file.
 
 The prompt shows each changed key, what it controls and what was added (`+`) or removed (`-`), a screen at a time. It warns when a new [tool](tools.md#your-own-tool) reuses a name.
 

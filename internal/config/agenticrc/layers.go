@@ -6,30 +6,53 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/BurntSushi/toml"
 )
 
 const rcFilename = ".agenticrc.toml"
 
-// level is one dir's .agenticrc.toml and tools dir paths, each empty if missing.
+// level is a dir with its .agenticrc.toml and tools dir paths, each empty if missing.
 type level struct {
+	dir   string
 	rc    string
 	tools string
 }
 
-// findLayers returns the layers Load merges, outermost first.
-func findLayers(startDir string) ([]Layer, error) {
+// RCPath returns the path of dir's .agenticrc.toml.
+func RCPath(dir string) string {
+	return filepath.Join(dir, rcFilename)
+}
+
+// ToolsPath returns the path of dir's tools dir.
+func ToolsPath(dir string) string {
+	return filepath.Join(dir, toolsDir)
+}
+
+// LevelDir returns the dir that the .agenticrc.toml or tools dir at path belongs to.
+func LevelDir(path string) string {
+	parent := filepath.Dir(path)
+	if strings.HasSuffix(path, toolsDir) {
+		return filepath.Dir(parent)
+	}
+	return parent
+}
+
+// findLayers returns the layers Load merges and the dirs without one, both outermost first.
+func findLayers(startDir string) ([]Layer, []string, error) {
 	var layers []Layer
+	var bareDirs []string
 
 	for _, lvl := range collectLevels(startDir) {
 		layer, err := loadLevel(lvl)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 
-		onlyEmptyToolsDir := lvl.rc == "" && len(layer.Config.Tools) == 0
-		if onlyEmptyToolsDir {
+		isBare := lvl.rc == "" && len(layer.Config.Tools) == 0
+		if isBare {
+			bareDirs = append(bareDirs, lvl.dir)
 			continue
 		}
 
@@ -40,7 +63,8 @@ func findLayers(startDir string) ([]Layer, error) {
 	}
 
 	slices.Reverse(layers)
-	return layers, nil
+	slices.Reverse(bareDirs)
+	return layers, bareDirs, nil
 }
 
 // collectLevels returns the levels from startDir up, innermost first.
@@ -50,12 +74,11 @@ func collectLevels(startDir string) []level {
 
 	for {
 		lvl := level{
-			rc:    existingPath(filepath.Join(dir, rcFilename), false),
-			tools: existingPath(filepath.Join(dir, toolsDir), true),
+			dir:   dir,
+			rc:    existingPath(RCPath(dir), false),
+			tools: existingPath(ToolsPath(dir), true),
 		}
-		if lvl.rc != "" || lvl.tools != "" {
-			levels = append(levels, lvl)
-		}
+		levels = append(levels, lvl)
 
 		parent := filepath.Dir(dir)
 		if parent == dir {

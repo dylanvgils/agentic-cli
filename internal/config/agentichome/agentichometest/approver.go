@@ -17,6 +17,8 @@ type Approver struct {
 	TrustAsked []string
 	// SettingsAsked holds the keys of each ApproveSettings call
 	SettingsAsked [][]string
+	// RemovedAsked holds the removed file of each ApproveSettings call, "" for none
+	RemovedAsked []string
 }
 
 // Refusing returns an Approver that refuses every dir and setting change.
@@ -33,13 +35,14 @@ func (a *Approver) TrustDir(dir string) error {
 	return a.TrustErr
 }
 
-// ApproveSettings records the changed keys and returns ApproveErr.
-func (a *Approver) ApproveSettings(_ agenticrc.Layer, changed []agenticrc.GuardedSetting) error {
+// ApproveSettings records the changed keys and the removed file, and returns ApproveErr.
+func (a *Approver) ApproveSettings(layer agenticrc.Layer, changed []agenticrc.GuardedSetting) error {
 	var keys []string
 	for _, setting := range changed {
 		keys = append(keys, setting.Key)
 	}
 	a.SettingsAsked = append(a.SettingsAsked, keys)
+	a.RemovedAsked = append(a.RemovedAsked, layer.Removed)
 	return a.ApproveErr
 }
 

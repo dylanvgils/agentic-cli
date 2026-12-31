@@ -92,6 +92,11 @@ func Test_describeDir(t *testing.T) {
 
 func Test_ttyPrompter_ApproveSettings(t *testing.T) {
 	layer := agenticrc.Layer{Path: "/example.test/.agenticrc.toml", Config: &agenticrc.Config{}}
+	removed := agenticrc.Layer{
+		Path:    "/example.test/.agentic/tools",
+		Config:  &agenticrc.Config{},
+		Removed: "/example.test/.agenticrc.toml",
+	}
 	changed := []agenticrc.GuardedSetting{{Key: "run.mounts", Value: []string{"~/.example:/x:rw"}}}
 
 	t.Run("no tty names the changed keys and hints to run interactively", func(t *testing.T) {
@@ -138,6 +143,35 @@ func Test_ttyPrompter_ApproveSettings(t *testing.T) {
 			"\n" +
 			"agentic: apply these settings? [y/N] "
 		assert.Equal(t, want, logs.String())
+	})
+
+	t.Run("removed file is named as gone", func(t *testing.T) {
+		// Arrange
+		iostreamstest.StubIn(t, "y\n")
+		logs := iostreamstest.StubErr(t)
+		settings := []agenticrc.GuardedSetting{{Key: "run.env", Value: []string(nil), Effect: "example env effect"}}
+
+		// Act
+		err := ttyPrompter{terminal: true}.ApproveSettings(removed, settings)
+
+		// Assert
+		require.NoError(t, err)
+		want := "agentic: /example.test/.agenticrc.toml is gone, which changes settings that reach outside the container.\n" +
+			"agentic: the agent can remove this file - approve only changes you made.\n" +
+			"\n" +
+			"=> run.env (removed) - example env effect\n" +
+			"\n" +
+			"agentic: apply these settings? [y/N] "
+		assert.Equal(t, want, logs.String())
+	})
+
+	t.Run("no tty names the removed file", func(t *testing.T) {
+		// Act
+		err := ttyPrompter{}.ApproveSettings(removed, changed)
+
+		// Assert
+		require.EqualError(t, err, "/example.test/.agenticrc.toml is gone, which changes settings that reach outside "+
+			"the container or into its image (run.mounts); run interactively to approve this")
 	})
 
 	t.Run("warns about a tool name in use above the settings", func(t *testing.T) {

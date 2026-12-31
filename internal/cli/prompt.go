@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"cmp"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -55,13 +56,12 @@ func (p ttyPrompter) TrustDir(dir string) error {
 // ApproveSettings pages a layer's changed settings and errors unless approved.
 func (p ttyPrompter) ApproveSettings(layer agenticrc.Layer, changed []agenticrc.GuardedSetting) error {
 	if !p.terminal {
-		return fmt.Errorf("settings in %s that reach outside the container or into its image changed (%s); run interactively to approve them", layer.Path, settingKeys(changed))
+		return unapprovedError(layer, changed)
 	}
 
 	var buf bytes.Buffer
 	log := logging.Default().To(&buf)
-	log.Infof("%s has changed settings that reach outside the container.", showText(layer.Path))
-	log.Info("the agent can edit this file - approve only changes you made.")
+	showChangedFile(log, layer)
 	// On top and unindented, so a tool file can't hide or fake them
 	for _, setting := range changed {
 		showReusedTools(log, setting, p.home)
@@ -70,14 +70,15 @@ func (p ttyPrompter) ApproveSettings(layer agenticrc.Layer, changed []agenticrc.
 		showSetting(log, setting)
 	}
 
+	path := cmp.Or(layer.Removed, layer.Path)
 	if err := pager.Show(iostreams.Default(), buf.String()); err != nil {
-		return fmt.Errorf("settings in %s not approved: %w", layer.Path, err)
+		return fmt.Errorf("settings in %s not approved: %w", path, err)
 	}
 
 	logging.Blank()
 	logging.Prompt("apply these settings? [y/N] ")
 	if !confirmed() {
-		return fmt.Errorf("settings in %s not approved", layer.Path)
+		return fmt.Errorf("settings in %s not approved", path)
 	}
 
 	return nil
@@ -173,6 +174,27 @@ func (p ttyPrompter) ask(question, hint string) bool {
 
 	logging.Prompt(question + " [y/N] ")
 	return confirmed()
+}
+
+// unapprovedError returns the error for layer's changed settings without a terminal to ask on.
+func unapprovedError(layer agenticrc.Layer, changed []agenticrc.GuardedSetting) error {
+	keys := settingKeys(changed)
+	if layer.Removed != "" {
+		return fmt.Errorf("%s is gone, which changes settings that reach outside the container or into its image (%s); run interactively to approve this", layer.Removed, keys)
+	}
+	return fmt.Errorf("settings in %s that reach outside the container or into its image changed (%s); run interactively to approve them", layer.Path, keys)
+}
+
+// showChangedFile writes which file of layer changed or is gone.
+func showChangedFile(log *logging.Logger, layer agenticrc.Layer) {
+	if layer.Removed != "" {
+		log.Infof("%s is gone, which changes settings that reach outside the container.", showText(layer.Removed))
+		log.Info("the agent can remove this file - approve only changes you made.")
+		return
+	}
+
+	log.Infof("%s has changed settings that reach outside the container.", showText(layer.Path))
+	log.Info("the agent can edit this file - approve only changes you made.")
 }
 
 // showReusedTools writes setting's reusedToolWarnings.

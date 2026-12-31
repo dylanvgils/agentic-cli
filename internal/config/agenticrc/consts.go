@@ -8,6 +8,9 @@ const (
 
 	// CredentialsSetting is the guarded key of the proxy credentials, which read host secrets and send them out.
 	CredentialsSetting = "run.proxy.credentials"
+
+	// ToolsSetting is the guarded key of the tool files, the only one not set in .agenticrc.toml.
+	ToolsSetting = "tools"
 )
 
 // ModeEnforce and ModeMonitor are the only valid Proxy.Mode values, besides unset "" (treated as ModeEnforce).
