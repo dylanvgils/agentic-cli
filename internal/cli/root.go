@@ -30,7 +30,9 @@ var (
 	completionCmds = []string{cobra.ShellCompRequestCmd, cobra.ShellCompNoDescRequestCmd}
 
 	// noDockerCmds lists subcommands that do not require a running Docker daemon.
-	noDockerCmds = append([]string{"completion", "help", "aliases", "version", "upgrade", "status", "marketplace", "marketplaces", "instructions", "migrate", "secret", "secrets"}, completionCmds...)
+	noDockerCmds = append([]string{"completion", "help", "aliases", "version", "upgrade", statusCmdName, "marketplace", "marketplaces", "instructions", "migrate", "secret", "secrets"}, completionCmds...)
+	// showDockerCmds lists the noDockerCmds that show Docker data.
+	showDockerCmds = []string{"aliases", "instructions", statusCmdName}
 	// noUpdateCmds lists subcommands that skip the automatic update check.
 	noUpdateCmds = append([]string{"completion", "aliases", "upgrade"}, completionCmds...)
 	// noMigrateCmds lists subcommands that skip the automatic migration check.
@@ -129,32 +131,46 @@ func resolveContext(cmd *cobra.Command) error {
 		if err != nil {
 			return err
 		}
+
 		dockerContext = configured
 	}
 
 	dockerClient.UseContext(dockerContext)
+
 	return nil
 }
 
-// configuredContext returns the config's Docker context; other commands may lack one.
+// configuredContext returns the config's context; only a Docker command asks or fails.
 func configuredContext(cmd *cobra.Command) (string, error) {
-	project, err := readConfig(cmd)
-	if err != nil {
-		if needsDocker(cmd) {
+	if needsDocker(cmd) {
+		if _, err := readConfig(cmd); err != nil {
 			return "", err
 		}
 
-		machineWide, _ := precedence.DockerContext(nil, toolHome)
-		return machineWide, nil
+		return approvedContext(cmd, newTTYPrompter())
 	}
 
-	prompter := newTTYPrompter()
-	if inCommandChain(cmd, completionCmds) {
-		// A prompt would hang the shell
-		prompter.terminal = false
+	configured, err := approvedContext(cmd, refusingApprover{})
+	if err == nil {
+		return configured, nil
 	}
 
-	approved, err := agentichome.CheckContextTrust(project, toolHome, flagTrustDir, prompter)
+	if inCommandChain(cmd, showDockerCmds) {
+		logging.Warnf("the Docker context may not be the project's: %v", err)
+	}
+
+	machineWide, _ := precedence.DockerContext(nil, toolHome)
+	return machineWide, nil
+}
+
+// approvedContext returns the config's Docker context once approver approved it.
+func approvedContext(cmd *cobra.Command, approver agentichome.Approver) (string, error) {
+	project, err := currentProject(cmd)
+	if err != nil {
+		return "", err
+	}
+
+	approved, err := agentichome.CheckContextTrust(project, toolHome, flagTrustDir, approver)
 	if err != nil {
 		return "", err
 	}

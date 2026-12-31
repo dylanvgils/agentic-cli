@@ -11,7 +11,7 @@ import (
 )
 
 var statusCmd = &cobra.Command{
-	Use:   "status",
+	Use:   statusCmdName,
 	Short: "Show Docker and microsandbox status and how many agentic containers and VMs are running",
 	Args:  cobra.NoArgs,
 	RunE:  runStatus,

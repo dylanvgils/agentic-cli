@@ -100,7 +100,7 @@ func SkipWithoutInternet(t *testing.T, host string) {
 	_ = conn.Close()
 }
 
-// ApproveSettings records the guarded settings in the .agenticrc.toml at rcPath as approved, as the settings prompt would.
+// ApproveSettings records the guarded settings in the config at rcPath as approved.
 func ApproveSettings(rcPath string) error {
 	project, err := agenticrc.Load(filepath.Dir(rcPath))
 	if err != nil {
