@@ -1,6 +1,9 @@
 package docker
 
 import (
+	"errors"
+
+	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
@@ -11,6 +14,11 @@ func buildRunArgs(rs toolRun, sidecarArgs, owner []string) ([]string, error) {
 		return nil, errNoHostUser
 	}
 
+	command, err := buildCommandArgs(rs.RunSpec)
+	if err != nil {
+		return nil, err
+	}
+
 	args := buildBaseArgs(rs, owner)
 	args = append(args, buildTTYArgs(rs.RunSpec)...)
 	args = append(args, sandbox.EnvArgs(rs.Env)...)
@@ -19,12 +27,7 @@ func buildRunArgs(rs toolRun, sidecarArgs, owner []string) ([]string, error) {
 	args = append(args, buildVolumeArgs(rs.RunSpec)...)
 	args = append(args, buildPortArgs(rs.RunSpec)...)
 
-	if rs.SkipEntrypoint {
-		args = append(args, arg("entrypoint", ""))
-	}
-
-	args = append(args, rs.Image)
-	return append(args, rs.ToolArgs...), nil
+	return append(args, command...), nil
 }
 
 // buildBaseArgs builds the mandatory security and resource-limit args for running the container with minimal permissions.
@@ -101,6 +104,29 @@ func buildPortArgs(rs sandbox.RunSpec) []string {
 		args = append(args, arg("publish", sandbox.PortLoopback+":"+port.String()))
 	}
 	return args
+}
+
+// buildCommandArgs returns the args from --entrypoint on, running the command in initScript.
+func buildCommandArgs(rs sandbox.RunSpec) ([]string, error) {
+	args := []string{
+		arg("entrypoint", "bash"),
+		rs.Image,
+		"-c",
+		initScript,
+		// $0, the name in bash's own messages
+		"bash",
+	}
+
+	if !rs.SkipEntrypoint {
+		args = append(args, toolimage.EntrypointPath)
+		return append(args, rs.ToolArgs...), nil
+	}
+
+	if len(rs.ToolArgs) == 0 {
+		return nil, errors.New("skipping the entrypoint needs a command")
+	}
+
+	return append(args, rs.ToolArgs...), nil
 }
 
 // hardenedRunArgs returns helperRunArgs with a read-only root filesystem.
