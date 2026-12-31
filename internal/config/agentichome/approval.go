@@ -54,9 +54,10 @@ func checkLayer(state *State, layer agenticrc.Layer, toolHome string, phase agen
 		return err
 	}
 
-	settings := layer.Approve(approved, phase)
-	if err := state.ApproveSettings(layer.Path, settings, toolHome); err != nil {
+	records := layer.RecordsAfterApproval(approved, phase)
+	if err := state.SaveApprovals(layer.Path, records, toolHome); err != nil {
 		return fmt.Errorf("save settings approval: %w", err)
 	}
+
 	return nil
 }
