@@ -66,7 +66,7 @@ func (s *Server) checkServerName(client net.Conn, entry Entry) ([]byte, Entry, b
 		return hello, entry, true
 	}
 
-	return hello, entry.refused(ReasonSNIMismatch, s.monitor), s.monitor
+	return hello, s.refusedUnlessMonitor(entry, ReasonSNIMismatch), s.monitor
 }
 
 // readServerName reads the tunnel's ClientHello and returns its SNI plus the bytes read.

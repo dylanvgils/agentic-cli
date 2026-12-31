@@ -26,56 +26,40 @@ func (s *Server) checkPaths(next http.Handler, entry Entry) http.Handler {
 	})
 }
 
-// passPath reports whether a request to u may go on; monitor mode logs a refused path on its own line first.
+// passPath reports whether a request to u may go on, refusing a path no rule allows.
 func (s *Server) passPath(w http.ResponseWriter, entry Entry, u *url.URL) bool {
-	blocked, ok := s.pathVerdict(entry, u)
-	return ok || s.passBlocked(w, blocked)
-}
-
-// passTunnelPath refuses a plain tunnel to a path rule host, as it hides the path; monitor mode only logs it.
-func (s *Server) passTunnelPath(w http.ResponseWriter, entry Entry) bool {
 	if !s.allow.pathRestricted(entry.Host) {
 		return true
-	}
-	blocked := s.markPathBlocked(entry)
-	return s.passBlocked(w, blocked)
-}
-
-// passBlocked refuses a path-blocked entry, or only logs it in monitor mode and lets it pass.
-func (s *Server) passBlocked(w http.ResponseWriter, blocked Entry) bool {
-	if blocked.Enforced {
-		s.refusePath(w, blocked)
-		return false
-	}
-	s.logger.Log(blocked)
-	return true
-}
-
-// refusePath logs entry and answers 403 for a path its host's rules don't allow.
-func (s *Server) refusePath(w http.ResponseWriter, entry Entry) {
-	s.logger.Log(entry)
-	http.Error(w, pathBlockedText, http.StatusForbidden)
-}
-
-// pathVerdict reports whether u's path is allowed on entry's host, else returns entry marked path-blocked.
-func (s *Server) pathVerdict(entry Entry, u *url.URL) (Entry, bool) {
-	if !s.allow.pathRestricted(entry.Host) {
-		return entry, true
 	}
 
 	path, safe := requestPath(u)
 	if safe && s.allow.AllowsPath(entry.Host, path) {
-		return entry, true
+		return true
 	}
 
-	entry = s.markPathBlocked(entry)
 	entry.Path = u.EscapedPath()
-	return entry, false
+	s.blockPath(w, entry)
+	return s.monitor
 }
 
-// markPathBlocked returns entry denied for its path, enforced unless in monitor mode.
-func (s *Server) markPathBlocked(entry Entry) Entry {
-	return entry.refused(ReasonPathBlocked, s.monitor)
+// passTunnelPath refuses a plain tunnel to a path rule host, as it hides the path.
+func (s *Server) passTunnelPath(w http.ResponseWriter, entry Entry) bool {
+	if !s.allow.pathRestricted(entry.Host) {
+		return true
+	}
+
+	s.blockPath(w, entry)
+	return s.monitor
+}
+
+// blockPath logs entry as path-blocked and answers 403; monitor mode only logs it.
+func (s *Server) blockPath(w http.ResponseWriter, entry Entry) {
+	blocked := s.refusedUnlessMonitor(entry, ReasonPathBlocked)
+	s.logger.Log(blocked)
+
+	if blocked.Enforced {
+		http.Error(w, pathBlockedText, http.StatusForbidden)
+	}
 }
 
 // requestPath returns u's decoded path ("/" when empty), or ok=false for one an upstream may read differently.

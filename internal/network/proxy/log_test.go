@@ -240,28 +240,23 @@ func Test_httpErrorLog(t *testing.T) {
 }
 
 func Test_Entry_refused(t *testing.T) {
-	cases := map[string]struct {
-		monitor      bool
-		wantEnforced bool
-	}{
-		"enforced":     {false, true},
-		"monitor mode": {true, false},
+	// Arrange
+	entry := Entry{
+		Host:     "api.example.test",
+		Decision: DecisionAllow,
 	}
 
-	for name, c := range cases {
-		t.Run(name, func(t *testing.T) {
-			// Arrange
-			entry := Entry{Host: "api.example.test", Decision: DecisionAllow}
+	// Act
+	got := entry.refused(ReasonPullOnly)
 
-			// Act
-			got := entry.refused(ReasonPathBlocked, c.monitor)
-
-			// Assert
-			assert.Equal(t, DecisionDeny, got.Decision)
-			assert.Equal(t, c.wantEnforced, got.Enforced)
-			assert.Equal(t, ReasonPathBlocked, got.Reason)
-		})
+	// Assert
+	want := Entry{
+		Host:     "api.example.test",
+		Decision: DecisionDeny,
+		Enforced: true,
+		Reason:   ReasonPullOnly,
 	}
+	assert.Equal(t, want, got)
 }
 
 func Test_Entry_closed(t *testing.T) {
