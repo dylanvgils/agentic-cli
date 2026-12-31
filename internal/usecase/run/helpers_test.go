@@ -249,7 +249,9 @@ func approveSettings(t *testing.T, layer agenticrc.Layer, toolHome string) {
 	t.Helper()
 	cfg, err := agentichome.LoadState(toolHome)
 	require.NoError(t, err)
-	require.NoError(t, cfg.ApproveSettings(layer.Path, layer.Approve(nil, agenticrc.PhaseRun), toolHome))
+
+	records := layer.RecordsAfterApproval(nil, agenticrc.PhaseRun)
+	require.NoError(t, cfg.SaveApprovals(layer.Path, records, toolHome))
 }
 
 // newResolveRequest returns a Request for claude in a fresh home and cwd, without an image name.

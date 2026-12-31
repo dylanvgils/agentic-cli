@@ -220,26 +220,26 @@ func TestGuardedSetting_ReadBy(t *testing.T) {
 	}
 }
 
-func TestLayer_Approve(t *testing.T) {
+func TestLayer_RecordsAfterApproval(t *testing.T) {
 	rc := &Config{Namespace: "work"}
 	rc.Run.Env = []string{"A=1"}
 	layer := Layer{Path: "/example.test/.agenticrc.toml", Config: rc}
 	namespaceHash := GuardedSetting{Value: "work"}.hash()
 	envHash := GuardedSetting{Value: rc.Run.Env}.hash()
 	buildHash := GuardedSetting{Value: []string{"jq"}}.hash()
-	namespace := ApprovedSetting{Hash: namespaceHash, Value: json.RawMessage(`"work"`)}
-	env := ApprovedSetting{Hash: envHash, Value: json.RawMessage(`["A=1"]`)}
-	build := ApprovedSetting{Hash: buildHash}
+	namespace := ApprovalRecord{Hash: namespaceHash, Value: json.RawMessage(`"work"`)}
+	env := ApprovalRecord{Hash: envHash, Value: json.RawMessage(`["A=1"]`)}
+	build := ApprovalRecord{Hash: buildHash}
 
 	for _, tc := range []struct {
 		name  string
 		phase Phase
-		want  map[string]ApprovedSetting
+		want  map[string]ApprovalRecord
 	}{
 		{
 			name:  "records the phase's set settings with their value and keeps the others",
 			phase: PhaseRun,
-			want: map[string]ApprovedSetting{
+			want: map[string]ApprovalRecord{
 				"namespace":          namespace,
 				"run.env":            env,
 				"build.apt_packages": build,
@@ -248,19 +248,19 @@ func TestLayer_Approve(t *testing.T) {
 		{
 			name:  "drops the phase's cleared settings",
 			phase: PhaseBuild,
-			want:  map[string]ApprovedSetting{"namespace": namespace},
+			want:  map[string]ApprovalRecord{"namespace": namespace},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
-			approved := map[string]ApprovedSetting{"build.apt_packages": build}
+			approved := map[string]ApprovalRecord{"build.apt_packages": build}
 
 			// Act
-			records := layer.Approve(approved, tc.phase)
+			records := layer.RecordsAfterApproval(approved, tc.phase)
 
 			// Assert
 			assert.Equal(t, tc.want, records)
-			assert.Equal(t, map[string]ApprovedSetting{"build.apt_packages": build}, approved, "approved is left as is")
+			assert.Equal(t, map[string]ApprovalRecord{"build.apt_packages": build}, approved, "approved is left as is")
 		})
 	}
 }
@@ -279,29 +279,29 @@ func TestLayer_ChangedSettings(t *testing.T) {
 	}
 	otherTenant := layerWith(func(rc *Config) { rc.Run.Proxy.Credentials = tenantCreds("other.ghe.com") })
 	acmeTenant := layerWith(func(rc *Config) { rc.Run.Proxy.Credentials = tenantCreds("acme.ghe.com") })
-	approvedTenant := acmeTenant.Approve(nil, PhaseRun)
-	approvedMounts := mounts.Approve(nil, PhaseRun)
+	approvedTenant := acmeTenant.RecordsAfterApproval(nil, PhaseRun)
+	approvedMounts := mounts.RecordsAfterApproval(nil, PhaseRun)
 	acmeWith := func(plugins ...string) []Marketplace {
 		return []Marketplace{{Name: "acme", URL: "https://example.test/acme.git", Plugins: plugins}}
 	}
 	noPlugins := layerWith(func(rc *Config) { rc.Marketplaces = acmeWith() })
 	withPlugin := layerWith(func(rc *Config) { rc.Marketplaces = acmeWith("dev") })
-	approvedNoPlugins := noPlugins.Approve(nil, PhaseRun)
-	otherMount := map[string]ApprovedSetting{
+	approvedNoPlugins := noPlugins.RecordsAfterApproval(nil, PhaseRun)
+	otherMount := map[string]ApprovalRecord{
 		"run.mounts": {Hash: "example-hash", Value: json.RawMessage(`["~/.old:/x:ro"]`)},
 	}
-	notDecodable := map[string]ApprovedSetting{
+	notDecodable := map[string]ApprovalRecord{
 		"run.mounts": {Hash: "example-hash", Value: json.RawMessage(`{}`)},
 	}
 	tools := layerWith(func(rc *Config) { rc.Tools = []Tool{{Name: "example"}} })
-	olderToolFormat := map[string]ApprovedSetting{
+	olderToolFormat := map[string]ApprovalRecord{
 		"tools": {Hash: "example-hash", Value: json.RawMessage(`[{"name":"example","install_url":"https://example.test"}]`)},
 	}
 
 	for _, tc := range []struct {
 		name     string
 		layer    Layer
-		approved map[string]ApprovedSetting
+		approved map[string]ApprovalRecord
 		phase    Phase
 		want     []GuardedSetting
 	}{

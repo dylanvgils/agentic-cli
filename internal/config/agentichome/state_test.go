@@ -167,12 +167,12 @@ func Test_State_Trust(t *testing.T) {
 
 func Test_State_ApprovedSettingsOf(t *testing.T) {
 	path := filepath.Join(t.TempDir(), ".agenticrc.toml")
-	records := map[string]agenticrc.ApprovedSetting{"run.mounts": {Hash: "example-hash"}}
+	records := map[string]agenticrc.ApprovalRecord{"run.mounts": {Hash: "example-hash"}}
 
 	t.Run("returns what was approved for the file", func(t *testing.T) {
 		// Arrange
 		cfg := &State{}
-		require.NoError(t, cfg.ApproveSettings(path, records, t.TempDir()))
+		require.NoError(t, cfg.SaveApprovals(path, records, t.TempDir()))
 
 		// Act
 		approved := cfg.ApprovedSettingsOf(path)
@@ -184,7 +184,7 @@ func Test_State_ApprovedSettingsOf(t *testing.T) {
 	t.Run("config file linked to an approved one needs its own approval", func(t *testing.T) {
 		// Arrange
 		cfg := &State{}
-		require.NoError(t, cfg.ApproveSettings(path, records, t.TempDir()))
+		require.NoError(t, cfg.SaveApprovals(path, records, t.TempDir()))
 		planted := filepath.Join(t.TempDir(), ".agenticrc.toml")
 		symlinkOrSkip(t, path, planted)
 
@@ -198,7 +198,7 @@ func Test_State_ApprovedSettingsOf(t *testing.T) {
 	t.Run("approved file reached through a linked dir keeps its approval", func(t *testing.T) {
 		// Arrange
 		cfg := &State{}
-		require.NoError(t, cfg.ApproveSettings(path, records, t.TempDir()))
+		require.NoError(t, cfg.SaveApprovals(path, records, t.TempDir()))
 		link := filepath.Join(t.TempDir(), "link")
 		symlinkOrSkip(t, filepath.Dir(path), link)
 
@@ -210,17 +210,17 @@ func Test_State_ApprovedSettingsOf(t *testing.T) {
 	})
 }
 
-func Test_State_ApproveSettings(t *testing.T) {
+func Test_State_SaveApprovals(t *testing.T) {
 	// Arrange
 	toolHome := t.TempDir()
 	dir, err := filepath.EvalSymlinks(t.TempDir())
 	require.NoError(t, err)
 	path := filepath.Join(dir, ".agenticrc.toml")
-	records := map[string]agenticrc.ApprovedSetting{"namespace": {Hash: "example-hash", Value: json.RawMessage(`"work"`)}}
+	records := map[string]agenticrc.ApprovalRecord{"namespace": {Hash: "example-hash", Value: json.RawMessage(`"work"`)}}
 	cfg := &State{}
 
 	// Act
-	err = cfg.ApproveSettings(path, records, toolHome)
+	err = cfg.SaveApprovals(path, records, toolHome)
 
 	// Assert
 	require.NoError(t, err)

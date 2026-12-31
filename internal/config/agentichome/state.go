@@ -17,7 +17,7 @@ type State struct {
 	// LastBaseCheck maps an image name to its last base image check
 	LastBaseCheck map[string]time.Time `json:"last_base_check,omitempty"`
 	// SettingApprovals maps a .agenticrc.toml path to its approved guarded settings; a missing key was approved unset
-	SettingApprovals map[string]map[string]agenticrc.ApprovedSetting `json:"setting_approvals,omitempty"`
+	SettingApprovals map[string]map[string]agenticrc.ApprovalRecord `json:"setting_approvals,omitempty"`
 }
 
 // LoadState reads $AGENTIC_HOME/state.json, returning an empty State if the file does not exist.
@@ -70,15 +70,16 @@ func (state *State) Trust(dir, toolHome string) error {
 }
 
 // ApprovedSettingsOf returns the settings the user last approved for the config file at path.
-func (state *State) ApprovedSettingsOf(path string) map[string]agenticrc.ApprovedSetting {
+func (state *State) ApprovedSettingsOf(path string) map[string]agenticrc.ApprovalRecord {
 	return state.SettingApprovals[approvalKey(path)]
 }
 
-// ApproveSettings records approved as the guarded settings of the config file at path and saves the state.
-func (state *State) ApproveSettings(path string, approved map[string]agenticrc.ApprovedSetting, toolHome string) error {
+// SaveApprovals saves approved as the records of the config file at path.
+func (state *State) SaveApprovals(path string, approved map[string]agenticrc.ApprovalRecord, toolHome string) error {
 	if state.SettingApprovals == nil {
-		state.SettingApprovals = make(map[string]map[string]agenticrc.ApprovedSetting)
+		state.SettingApprovals = make(map[string]map[string]agenticrc.ApprovalRecord)
 	}
+
 	state.SettingApprovals[approvalKey(path)] = approved
 	return state.Save(toolHome)
 }

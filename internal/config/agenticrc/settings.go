@@ -21,8 +21,8 @@ const (
 	PhaseAny = PhaseBuild | PhaseRun
 )
 
-// ApprovedSetting is a guarded setting the user approved; the hash decides, the value is for the diff.
-type ApprovedSetting struct {
+// ApprovalRecord is an approved guarded setting; the hash decides, the value is for the diff.
+type ApprovalRecord struct {
 	Hash  string          `json:"hash"`
 	Value json.RawMessage `json:"value"`
 }
@@ -211,12 +211,13 @@ func (c *Config) GuardedSettings() []GuardedSetting { //nolint:funlen // one fla
 	}
 }
 
-// Approve returns approved with l's phase settings recorded; others keep their record.
-func (l Layer) Approve(approved map[string]ApprovedSetting, phase Phase) map[string]ApprovedSetting {
+// RecordsAfterApproval returns a copy of approved, updated with l's phase settings.
+func (l Layer) RecordsAfterApproval(approved map[string]ApprovalRecord, phase Phase) map[string]ApprovalRecord {
 	records := maps.Clone(approved)
 	if records == nil {
-		records = make(map[string]ApprovedSetting)
+		records = make(map[string]ApprovalRecord)
 	}
+
 	for _, setting := range l.Config.GuardedSettings() {
 		if !setting.ReadBy(phase) {
 			continue
@@ -224,16 +225,17 @@ func (l Layer) Approve(approved map[string]ApprovedSetting, phase Phase) map[str
 		if setting.IsSet() {
 			// Config values are plain data and always marshal
 			value, _ := json.Marshal(setting.Value)
-			records[setting.Key] = ApprovedSetting{Hash: setting.hash(), Value: value}
+			records[setting.Key] = ApprovalRecord{Hash: setting.hash(), Value: value}
 		} else {
 			delete(records, setting.Key)
 		}
 	}
+
 	return records
 }
 
 // ChangedSettings returns l's phase settings that differ from approved; a missing key counts as approved unset.
-func (l Layer) ChangedSettings(approved map[string]ApprovedSetting, phase Phase) []GuardedSetting {
+func (l Layer) ChangedSettings(approved map[string]ApprovalRecord, phase Phase) []GuardedSetting {
 	var changed []GuardedSetting
 	for _, setting := range l.Config.GuardedSettings() {
 		if !setting.ReadBy(phase) {
@@ -253,7 +255,7 @@ func (l Layer) ChangedSettings(approved map[string]ApprovedSetting, phase Phase)
 
 // approvedValue decodes record as setting's type: the zero value when not recorded, nil when it doesn't decode.
 // Unknown fields fail it, so an older format shows in full, not as a diff.
-func approvedValue(setting GuardedSetting, record ApprovedSetting, recorded bool) any {
+func approvedValue(setting GuardedSetting, record ApprovalRecord, recorded bool) any {
 	valueType := reflect.TypeOf(setting.Value)
 	if !recorded {
 		return reflect.Zero(valueType).Interface()
