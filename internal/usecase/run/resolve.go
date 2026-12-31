@@ -63,62 +63,96 @@ func (s *Service) Resolve(req Request, prompter Prompter) (*Plan, error) {
 		return nil, err
 	}
 
-	project := req.Project.Config
-	if err := s.tools.CheckRedefined(project, req.Target.ToolName); err != nil {
+	if err := s.tools.CheckRedefined(req.Project.Config, req.Target.ToolName); err != nil {
 		return nil, err
 	}
-	unapproved, err := s.runTool(req, project)
+
+	requested, err := s.resolveRequested(req)
 	if err != nil {
 		return nil, err
 	}
 
-	// Only the credentials the run uses; approval still covers every entry
-	req.Project.Config = withRunCredentials(req, unapproved)
-
-	// Preflight reads the image
-	if req.Target.ImageName, err = s.imageName(req, project); err != nil {
-		return nil, err
-	}
-
 	// Before any prompt, so a run the runtime can't do doesn't waste the user's approvals
-	choice, r, err := s.preflight(req, unapproved)
+	choice, r, err := s.preflight(requested)
 	if err != nil {
 		return nil, err
 	}
 
 	// Before anything acts on the project config, which the agent can edit
-	if err := agentichome.CheckTrust(req.Project.WorkDir, home, req.Flags.TrustDir, prompter); err != nil {
+	if err := agentichome.CheckTrust(requested.Project.WorkDir, home, requested.Flags.TrustDir, prompter); err != nil {
 		return nil, err
 	}
 
 	// A run reads its settings only from what this approved
-	approved, err := agentichome.CheckSettings(req.Project, home, agenticrc.PhaseRun, prompter)
+	approved, err := agentichome.CheckSettings(requested.Project, home, agenticrc.PhaseRun, prompter)
 	if err != nil {
 		return nil, err
 	}
-	rc := approved.Config()
-	if req.Tool, err = s.approvedTool(req, rc); err != nil {
-		return nil, err
-	}
-	if req.Target.ImageName, err = s.imageName(req, rc); err != nil {
-		return nil, err
-	}
-	if err := requireSameRuntime(choice, req.Flags, rc); err != nil {
-		return nil, err
-	}
 
-	if err := s.checkTool(req, approved, prompter); err != nil {
-		return nil, err
-	}
-
-	c, err := s.approvedRun(req, approved, choice, r)
+	final, err := s.resolveFinal(requested, approved)
 	if err != nil {
 		return nil, err
 	}
+
+	if err := requireSameRuntime(choice, final.Flags, approved.Config()); err != nil {
+		return nil, err
+	}
+
+	if err := s.checkTool(final, approved, prompter); err != nil {
+		return nil, err
+	}
+
+	c, err := s.approvedRun(final, approved, choice, r)
+	if err != nil {
+		return nil, err
+	}
+
 	return &Plan{
 		runner: r,
 		config: c,
 	}, nil
+}
+
+// resolveRequested returns req completed from the unapproved config, only for the checks.
+func (s *Service) resolveRequested(req Request) (Request, error) {
+	project := req.Project.Config
+	tool, err := s.runTool(req, project)
+	if err != nil {
+		return Request{}, err
+	}
+
+	image, err := s.imageName(req, project)
+	if err != nil {
+		return Request{}, err
+	}
+
+	requested := req
+	requested.Tool = tool
+	requested.Target.ImageName = image
+	// Only the credentials the run uses; approval still covers every entry
+	requested.Project.Config = withRunCredentials(req, tool)
+
+	return requested, nil
+}
+
+// resolveFinal returns requested with the tool and image the approved config gives.
+func (s *Service) resolveFinal(requested Request, approved agentichome.Approved) (Request, error) {
+	rc := approved.Config()
+	tool, err := s.approvedTool(requested, rc)
+	if err != nil {
+		return Request{}, err
+	}
+
+	image, err := s.imageName(requested, rc)
+	if err != nil {
+		return Request{}, err
+	}
+
+	final := requested
+	final.Tool = tool
+	final.Target.ImageName = image
+
+	return final, nil
 }
 
 // withRunCredentials returns req's config with only the credentials a run of tool uses.
@@ -131,7 +165,7 @@ func withRunCredentials(req Request, tool tools.Tool) *agenticrc.Config {
 }
 
 // preflight checks req before any prompt and returns its runtime choice and runner.
-func (s *Service) preflight(req Request, tool tools.Tool) (runtimeChoice, runner, error) {
+func (s *Service) preflight(req Request) (runtimeChoice, runner, error) {
 	rc := req.Project.Config
 	choice := chooseRuntime(req.Flags, rc)
 	r, err := s.checkRuntime(req, choice)
@@ -144,7 +178,7 @@ func (s *Service) preflight(req Request, tool tools.Tool) (runtimeChoice, runner
 	if err := credentials.Check(rc.Run.Proxy.Credentials); err != nil {
 		return runtimeChoice{}, nil, err
 	}
-	if _, err := toolMarketplaces(tool, rc, req.Flags.ToolHome); err != nil {
+	if _, err := toolMarketplaces(req.Tool, rc, req.Flags.ToolHome); err != nil {
 		return runtimeChoice{}, nil, err
 	}
 
