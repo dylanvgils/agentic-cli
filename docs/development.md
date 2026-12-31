@@ -81,6 +81,12 @@ make build
 ./bin/agentic proxy update          # rebuild after editing code the proxy links in
 ```
 
+## Pull requests
+
+`all-checks-passed` in `.github/workflows/ci.yml` is the only check a PR needs to merge, and auto-merge waits for it. A new CI job that must pass goes in its `needs`.
+
+The `pr-title` job doesn't run when you edit the title. After fixing a rejected title, re-run the failed jobs.
+
 ## Docs site
 
 `docs/` is published to GitHub Pages with [Zensical](https://zensical.org), and `schemas/` is copied to `/schemas/` on the site. Pushes to main that change either one deploy it (`.github/workflows/docs.yml`). Preview the pages locally, without the schemas:
