@@ -80,23 +80,23 @@ sequenceDiagram
 
 ### Steps
 
-| Phase   | Step            | Where                          | Why                                                                                                  |
-| ------- | --------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| Parse   | Project dir     | `usecase/run`                  | Refuses a working dir Docker can't bind-mount, before its config is read.                            |
-| Resolve | Tool definition | `resolve.go`                   | Takes a custom tool from the project, else from what its image records.                              |
-| Resolve | Runtime         | `runtime.go`                   | Picks the runner and refuses a run it can't do safely.                                               |
-| Resolve | Credentials     | `network/credentials`          | Refuses a bad `[[run.proxy.credentials]]` entry before any prompt.                                   |
-| Resolve | Image           | `image.go`                     | Fails early when the tool image isn't built.                                                         |
-| Resolve | Trust, settings | `config/agentichome`           | Asks to trust the dir and approve changed settings; the approved config is the only one a run reads. |
-| Resolve | Tool            | `resolve.go`                   | Offers a due tool update and creates the tool's host files.                                          |
-| Resolve | Config          | `resolve.go`                   | Resolves flags against the approved config and inspects the image once.                              |
-| Apply   | Start           | `runtime.go`                   | Creates the RunID, watchdog and run temp dir before anything the run can leave behind.               |
-| Apply   | Instructions    | `instructions.go`              | Writes the [environment instructions](environment-instructions.md) snapshot.                         |
-| Apply   | RunSpec         | `runspec.go`, `mounts.go`      | Syncs marketplaces, checks mounts, resolves env and builds the `sandbox.RunSpec`.                    |
-| Apply   | Spec check      | `capabilities.go`              | Refuses a RunSpec needing a feature the runtime lacks.                                               |
-| Apply   | Run log         | `runlog.go`                    | Opens the run's log dir and `commands.jsonl`, which logs every docker and msb command.               |
-| Apply   | Runner          | `docker.go`, `microsandbox.go` | See below.                                                                                           |
-| End     | Cleanup         | `runtime.go`                   | Saves the instructions snapshot back and removes the temp dir, also when the runner failed.          |
+| Phase   | Step            | Where                                                  | Why                                                                                                  |
+| ------- | --------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| Parse   | Project dir     | `usecase/run`                                          | Refuses a working dir Docker can't bind-mount, before its config is read.                            |
+| Resolve | Tool definition | `resolve.go`                                           | Takes a custom tool from the project, else from what its image records.                              |
+| Resolve | Runtime         | `runtime.go`                                           | Picks the runner and refuses a run it can't do safely.                                               |
+| Resolve | Credentials     | `network/credentials`                                  | Refuses a bad `[[run.proxy.credentials]]` entry before any prompt.                                   |
+| Resolve | Image           | `image.go`                                             | Fails early when the tool image isn't built.                                                         |
+| Resolve | Trust, settings | `config/agentichome`                                   | Asks to trust the dir and approve changed settings; the approved config is the only one a run reads. |
+| Resolve | Tool            | `resolve.go`                                           | Offers a due tool update and creates the tool's host files.                                          |
+| Resolve | Config          | `resolve.go`                                           | Resolves flags against the approved config and inspects the image once.                              |
+| Apply   | Start           | `runtime.go`                                           | Creates the RunID, watchdog and run temp dir before anything the run can leave behind.               |
+| Apply   | Instructions    | `instructions.go`                                      | Writes the [environment instructions](environment-instructions.md) snapshot.                         |
+| Apply   | RunSpec         | `runspec.go`, `marketplaces.go`, `mounts.go`, `env.go` | Syncs marketplaces, checks mounts, resolves env and builds the `sandbox.RunSpec`.                    |
+| Apply   | Spec check      | `capabilities.go`                                      | Refuses a RunSpec needing a feature the runtime lacks.                                               |
+| Apply   | Run log         | `runlog.go`                                            | Opens the run's log dir and `commands.jsonl`, which logs every docker and msb command.               |
+| Apply   | Runner          | `docker.go`, `microsandbox.go`                         | See below.                                                                                           |
+| End     | Cleanup         | `runtime.go`                                           | Saves the instructions snapshot back and removes the temp dir, also when the runner failed.          |
 
 The **docker runner** creates named volumes and missing sidecar images, then `runtime/docker` sweeps orphans, creates the run network, starts the proxy and dind sidecars, runs the tool attached to the terminal, and stops the sidecars. It prints the proxy summary from the log last.
 
