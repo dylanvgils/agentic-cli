@@ -277,40 +277,6 @@ func Test_Server_passTunnelPath(t *testing.T) {
 	}
 }
 
-func Test_Server_checkPaths(t *testing.T) {
-	rules := []Rule{
-		{Host: "raw.example.test", Paths: []string{"/org/repo/**"}},
-		{Host: "api.example.test"},
-	}
-	s := NewServer(NewAllowlist(rules), NewLogger(nil), false, nil)
-
-	cases := map[string]struct {
-		host string
-		want string
-	}{
-		"path rule host drops the upgrade": {"raw.example.test", "|"},
-		"host without path rules keeps it": {"api.example.test", "h2c|AAMAAABkAARAAAAAAAIAAAAA"},
-	}
-	for name, c := range cases {
-		t.Run(name, func(t *testing.T) {
-			// Arrange
-			var got string
-			next := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
-				got = r.Header.Get("Upgrade") + "|" + r.Header.Get("HTTP2-Settings")
-			})
-			req := httptest.NewRequest(http.MethodGet, "https://"+c.host+"/org/repo/x", nil)
-			req.Header.Set("Upgrade", "h2c")
-			req.Header.Set("HTTP2-Settings", "AAMAAABkAARAAAAAAAIAAAAA")
-
-			// Act
-			s.checkPaths(next, Entry{Host: c.host}).ServeHTTP(httptest.NewRecorder(), req)
-
-			// Assert
-			assert.Equal(t, c.want, got)
-		})
-	}
-}
-
 func TestServerPathsUnrestricted(t *testing.T) {
 	// Arrange
 	plain := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -28,6 +28,9 @@ const (
 // injectPort is the only port intercepted for injection; other ports to a credentialed host tunnel untouched.
 const injectPort = portHTTPS
 
+// methodBlockedText is the body of a 405 for one of blockedMethods.
+const methodBlockedText = "method not allowed by agentic proxy"
+
 // blockedMethods are refused in an intercepted tunnel: TRACE/TRACK echo the secret, CONNECT would re-tunnel.
 var blockedMethods = []string{http.MethodConnect, http.MethodTrace, "TRACK"}
 
@@ -137,8 +140,7 @@ func (i *Injector) serve(tlsConn *tls.Conn, handler http.Handler) {
 		return
 	}
 
-	blocking := blockMethods(handler)
-	server := newHTTPServer(blocking)
+	server := newHTTPServer(handler)
 	server.Protocols = interceptProtocols()
 	listener := newOneConnListener(conn)
 	_ = server.Serve(listener)
@@ -207,36 +209,56 @@ func (s *Server) startIntercept(w http.ResponseWriter, entry Entry) (*tls.Conn, 
 	return tlsConn, entry, true
 }
 
-// interceptHandler returns the handler for a tunnel's decrypted requests.
+// interceptHandler checks and forwards a tunnel's decrypted requests.
 func (s *Server) interceptHandler(entry Entry, cred Credential, watch *authWatch) http.Handler {
-	// Wrapped inside out: blockMethods (in serve) runs first, then checkPaths, checkPull, allowPrivate
-	inject := s.injectHandler(entry, cred, watch)
-	handler := allowPrivate(inject, s.allow.exactMatch(entry.Host))
-	if cred.PullOnly {
-		handler = s.checkPull(handler, entry)
-	}
-
-	return s.checkPaths(handler, entry)
-}
-
-// injectHandler forwards each decrypted request with cred swapped in and scrubbed back out of the response.
-func (s *Server) injectHandler(entry Entry, cred Credential, watch *authWatch) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		first := watch.request(r.Header, cred)
-		if first && cred.Registry {
-			// Logged now, as the proxy can be killed before the tunnel closes
-			s.logLogin(entry)
+		if methodBlocked(r.Method) {
+			http.Error(w, methodBlockedText, http.StatusMethodNotAllowed)
+			return
 		}
 
-		// Per request, as the Basic forms to scrub depend on what this request sent
-		scrub := newScrubber(r.Header, cred)
-		reverse := s.inject.reverseProxy(entry.Host, entry.Port, cred, scrub, watch.response)
-		reverse.ErrorHandler = s.interceptFailed(entry)
-		reverse.ServeHTTP(&scrubWriter{ResponseWriter: w, scrub: scrub}, r)
+		if !s.passPath(w, entry, r.URL) {
+			return
+		}
 
-		// Trailers land in w's header after the body and are sent once the handler returns
-		scrubHeader(w.Header(), scrub)
+		if cred.PullOnly && !s.passPull(w, entry, r) {
+			return
+		}
+
+		// An upgraded connection would skip these checks
+		if cred.PullOnly || s.allow.pathRestricted(entry.Host) {
+			dropUpgrade(r.Header)
+		}
+
+		s.forwardIntercepted(w, r, entry, cred, watch)
 	})
+}
+
+// forwardIntercepted sends r with cred swapped in and scrubs it back out of the response.
+func (s *Server) forwardIntercepted(
+	w http.ResponseWriter,
+	r *http.Request,
+	entry Entry,
+	cred Credential,
+	watch *authWatch,
+) {
+	first := watch.request(r.Header, cred)
+	if first && cred.Registry {
+		// Logged now, as the proxy can be killed before the tunnel closes
+		s.logLogin(entry)
+	}
+
+	// Per request, as the Basic forms to scrub depend on what this request sent
+	scrub := newScrubber(r.Header, cred)
+	reverse := s.inject.reverseProxy(entry.Host, entry.Port, cred, scrub, watch.response)
+	reverse.ErrorHandler = s.interceptFailed(entry)
+
+	ctx := s.upstreamContext(r, entry.Host)
+	out := r.WithContext(ctx)
+	reverse.ServeHTTP(&scrubWriter{ResponseWriter: w, scrub: scrub}, out)
+
+	// Trailers land in w's header after the body and are sent once the handler returns
+	scrubHeader(w.Header(), scrub)
 }
 
 // logLogin logs that entry's tunnel sent its registry login.
@@ -331,13 +353,9 @@ func awaitFirstByte(conn net.Conn, timeout time.Duration) (net.Conn, error) {
 	return &bufferedConn{Conn: conn, reader: reader}, nil
 }
 
-// blockMethods answers blockedMethods with 405, in any case, as some upstreams ignore it.
-func blockMethods(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if slices.ContainsFunc(blockedMethods, func(m string) bool { return strings.EqualFold(m, r.Method) }) {
-			http.Error(w, "method not allowed by agentic proxy", http.StatusMethodNotAllowed)
-			return
-		}
-		next.ServeHTTP(w, r)
+// methodBlocked matches blockedMethods in any case, as some upstreams ignore it.
+func methodBlocked(method string) bool {
+	return slices.ContainsFunc(blockedMethods, func(blocked string) bool {
+		return strings.EqualFold(blocked, method)
 	})
 }

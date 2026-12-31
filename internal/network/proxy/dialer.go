@@ -116,14 +116,6 @@ func newGuardedDialer(blocked func(addr netip.Addr, privateOK bool) bool) *net.D
 	}
 }
 
-// allowPrivate passes whether next's upstream dials may reach private addresses.
-func allowPrivate(next http.Handler, ok bool) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ctx := withPrivateOK(r.Context(), ok)
-		next.ServeHTTP(w, r.WithContext(ctx))
-	})
-}
-
 // withPrivateOK returns ctx carrying whether a dial may reach private addresses.
 func withPrivateOK(ctx context.Context, ok bool) context.Context {
 	return context.WithValue(ctx, privateOKKey{}, ok)
