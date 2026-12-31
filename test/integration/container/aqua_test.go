@@ -22,6 +22,7 @@ func TestAquaUpdate(t *testing.T) {
 	dir := platform.TempDirIn(t, platform.RootDir())
 	rcPath := filepath.Join(dir, ".agenticrc.toml")
 	require.NoError(t, os.WriteFile(rcPath, []byte(oldAquaRC), 0o600))
+	require.NoError(t, platform.ApproveSettings(rcPath))
 
 	// Act
 	out, err := platform.AgenticCmdIn(dir, "aqua", "update", "--yes").CombinedOutput()

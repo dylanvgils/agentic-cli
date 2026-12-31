@@ -424,7 +424,7 @@ func (r *ToolRun) workDir() string {
 	dir := TempDirIn(r.t, rootDir)
 	rcPath := filepath.Join(dir, ".agenticrc.toml")
 	require.NoError(r.t, os.WriteFile(rcPath, r.rc(), 0o644))
-	require.NoError(r.t, approveSettings(rcPath))
+	require.NoError(r.t, ApproveSettings(rcPath))
 	r.dir = dir
 	return r.dir
 }
