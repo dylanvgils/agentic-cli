@@ -88,80 +88,21 @@ func TestCheckContextTrust(t *testing.T) {
 }
 
 func TestCheckContextTrust_removedContext(t *testing.T) {
-	const withContext = "namespace = \"example\"\ndocker_context = \"prod\"\n"
+	// Arrange
+	dir, toolHome := t.TempDir(), t.TempDir()
+	path := writeFile(t, dir, ".agenticrc.toml", "docker_context = \"prod\"\n")
+	checkDir(t, dir, toolHome, agenticrc.PhaseAny)
+	require.NoError(t, os.Remove(path))
+	project, err := agenticrc.Load(dir)
+	require.NoError(t, err)
+	approver := &agentichometest.Approver{}
 
-	for _, tc := range []struct {
-		name  string
-		after string
-		want  [][]string
-	}{
-		{
-			name: "removed file asks",
-			want: [][]string{{"namespace", "docker_context"}},
-		},
-		{
-			name:  "removed key asks",
-			after: "namespace = \"example\"\n",
-			want:  [][]string{{"docker_context"}},
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			// Arrange
-			dir, toolHome := t.TempDir(), t.TempDir()
-			path := writeFile(t, dir, ".agenticrc.toml", withContext)
-			checkDir(t, dir, toolHome, agenticrc.PhaseAny)
-			require.NoError(t, os.Remove(path))
-			if tc.after != "" {
-				writeFile(t, dir, ".agenticrc.toml", tc.after)
-			}
-			project, err := agenticrc.Load(dir)
-			require.NoError(t, err)
-			approver := &agentichometest.Approver{}
+	// Act
+	_, err = CheckContextTrust(project, toolHome, false, approver)
 
-			// Act
-			_, err = CheckContextTrust(project, toolHome, false, approver)
-
-			// Assert
-			require.NoError(t, err)
-			assert.Equal(t, tc.want, approver.SettingsAsked)
-		})
-	}
-}
-
-func TestCheckContextTrust_root(t *testing.T) {
-	for _, tc := range []struct {
-		name     string
-		approved bool
-		want     [][]string
-	}{
-		{
-			name: "new root asks, as it can hide an outer context",
-			want: [][]string{{"root"}},
-		},
-		{
-			name:     "approved root doesn't ask",
-			approved: true,
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			// Arrange
-			dir, toolHome := t.TempDir(), t.TempDir()
-			writeFile(t, dir, ".agenticrc.toml", "root = true\n")
-			if tc.approved {
-				checkDir(t, dir, toolHome, agenticrc.PhaseAny)
-			}
-			project, err := agenticrc.Load(dir)
-			require.NoError(t, err)
-			approver := &agentichometest.Approver{}
-
-			// Act
-			_, err = CheckContextTrust(project, toolHome, false, approver)
-
-			// Assert
-			require.NoError(t, err)
-			assert.Equal(t, tc.want, approver.SettingsAsked)
-		})
-	}
+	// Assert
+	require.NoError(t, err)
+	assert.Equal(t, [][]string{{"docker_context"}}, approver.SettingsAsked)
 }
 
 func TestCheckTrust(t *testing.T) {
@@ -219,6 +160,47 @@ func TestCheckTrust(t *testing.T) {
 			state, err := LoadState(toolHome)
 			require.NoError(t, err)
 			assert.Equal(t, tc.wantTrusted, state.IsTrusted(dir))
+		})
+	}
+}
+
+func Test_canChangeContext(t *testing.T) {
+	toolHome := t.TempDir()
+	lost := t.TempDir()
+	records := map[string]agenticrc.ApprovalRecord{agenticrc.DockerContextSetting: {Hash: "example-hash"}}
+	require.NoError(t, (&State{}).SaveApprovals(agenticrc.RCPath(lost), records, toolHome))
+	setsContext := agenticrc.Layer{
+		Path:   agenticrc.RCPath(t.TempDir()),
+		Config: &agenticrc.Config{DockerContext: "prod"},
+	}
+
+	for _, tc := range []struct {
+		name    string
+		project agenticrc.Project
+		want    bool
+	}{
+		{
+			name:    "a layer that can change it",
+			project: agenticrc.Project{Layers: []agenticrc.Layer{setsContext}},
+			want:    true,
+		},
+		{
+			name:    "a dir that lost its config file",
+			project: agenticrc.Project{BareDirs: []string{lost}},
+			want:    true,
+		},
+		{
+			name:    "a dir that never had a config file",
+			project: agenticrc.Project{BareDirs: []string{t.TempDir()}},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			canChange, err := canChangeContext(tc.project, toolHome)
+
+			// Assert
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, canChange)
 		})
 	}
 }

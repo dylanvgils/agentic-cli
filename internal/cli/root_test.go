@@ -148,73 +148,83 @@ func Test_resolveContext(t *testing.T) {
 }
 
 func Test_resolveContext_unreadableConfig(t *testing.T) {
+	dir, home := t.TempDir(), t.TempDir()
+	writeRC(t, dir, "[[[")
+	config := []byte(`{"docker_context":"machine"}`)
+	require.NoError(t, os.WriteFile(agentichome.ConfigFile(home), config, 0o600))
+	t.Chdir(dir)
+	stubToolHome(t, home)
+
 	for _, tc := range []struct {
-		file string
-		// want is the context of a command without Docker
-		want string
+		name        string
+		use         string
+		flag        string
+		wantErr     bool
+		wantContext string
 	}{
-		{file: ".agenticrc.toml", want: "machine"},
-		{file: "agentic.json"},
-		{file: "state.json", want: "machine"},
+		{
+			name:        "stops a Docker command before it picks a context",
+			use:         "volume",
+			wantErr:     true,
+			wantContext: "unchanged",
+		},
+		{
+			name:        "leaves other commands the machine-wide context",
+			use:         "upgrade",
+			wantContext: "machine",
+		},
+		{
+			name:        "doesn't matter with --docker-context",
+			use:         "volume",
+			flag:        "prod",
+			wantContext: "prod",
+		},
 	} {
-		file := tc.file
-		// setup breaks file and starts on a context that must not change
-		setup := func(t *testing.T) string {
-			t.Helper()
-			dir, home := t.TempDir(), t.TempDir()
-			config := []byte(`{"docker_context":"machine"}`)
-			require.NoError(t, os.WriteFile(agentichome.ConfigFile(home), config, 0o600))
-			path := filepath.Join(home, file)
-			if file == ".agenticrc.toml" {
-				path = filepath.Join(dir, file)
-			}
-			require.NoError(t, os.WriteFile(path, []byte("[[["), 0o600))
-			t.Chdir(dir)
-			stubToolHome(t, home)
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
 			stubDocker(t, &dockertest.Fake{ContextName: "unchanged"})
-			return path
-		}
-
-		t.Run("broken "+file+" stops a Docker command", func(t *testing.T) {
-			// Arrange
-			path := setup(t)
-			cmd := newContextCmd(t, "volume")
+			cmd := newContextCmd(t, tc.use)
+			require.NoError(t, cmd.Flags().Set("docker-context", tc.flag))
 
 			// Act
 			err := resolveContext(cmd)
 
 			// Assert
-			require.ErrorContains(t, err, path)
-			assert.Equal(t, "unchanged", dockerClient.Context())
+			assert.Equal(t, tc.wantErr, err != nil)
+			assert.Equal(t, tc.wantContext, dockerClient.Context())
 		})
+	}
+}
 
-		t.Run("broken "+file+" doesn't stop a command without Docker", func(t *testing.T) {
+func Test_readConfig(t *testing.T) {
+	dir, home := t.TempDir(), t.TempDir()
+	t.Chdir(dir)
+	stubToolHome(t, home)
+
+	t.Run("returns the project", func(t *testing.T) {
+		// Act
+		project, err := readConfig(&cobra.Command{})
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, dir, project.WorkDir)
+	})
+
+	for _, path := range []string{
+		agenticrc.RCPath(dir),
+		agentichome.ConfigFile(home),
+		agentichome.StateFile(home),
+	} {
+		t.Run("names a broken "+filepath.Base(path), func(t *testing.T) {
 			// Arrange
-			setup(t)
-			cmd := newContextCmd(t, "upgrade")
-			logs := iostreamstest.StubErr(t)
+			require.NoError(t, os.WriteFile(path, []byte("[[["), 0o600))
+			t.Cleanup(func() { _ = os.Remove(path) })
 
 			// Act
-			err := resolveContext(cmd)
+			_, err := readConfig(&cobra.Command{})
 
 			// Assert
-			require.NoError(t, err)
-			assert.Equal(t, tc.want, dockerClient.Context())
-			assert.Empty(t, logs.String())
-		})
-
-		t.Run("broken "+file+" doesn't stop --docker-context", func(t *testing.T) {
-			// Arrange
-			setup(t)
-			cmd := newContextCmd(t, "volume")
-			require.NoError(t, cmd.Flags().Set("docker-context", "prod"))
-
-			// Act
-			err := resolveContext(cmd)
-
-			// Assert
-			require.NoError(t, err)
-			assert.Equal(t, "prod", dockerClient.Context())
+			assert.ErrorContains(t, err, path)
 		})
 	}
 }

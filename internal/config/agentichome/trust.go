@@ -3,6 +3,7 @@ package agentichome
 import (
 	"fmt"
 	"path/filepath"
+	"slices"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 )
@@ -62,25 +63,13 @@ func canChangeContext(project agenticrc.Project, toolHome string) (bool, error) 
 		return false, fmt.Errorf("load trust state: %w", err)
 	}
 
-	for _, layer := range project.Layers {
-		approved := state.ApprovedSettingsOf(layer.Path)
-		_, hadContext := approved[agenticrc.DockerContextSetting]
-		_, hadRoot := approved[agenticrc.RootSetting]
-		// Hides the files above it, and so their context
-		newRoot := layer.Config.Root && !hadRoot
-		if layer.Config.DockerContext != "" || hadContext || newRoot {
-			return true, nil
-		}
-	}
-
-	for _, dir := range project.BareDirs {
+	bareLost := func(dir string) bool {
 		path := agenticrc.RCPath(dir)
-		if _, hadContext := state.ApprovedSettingsOf(path)[agenticrc.DockerContextSetting]; hadContext {
-			return true, nil
-		}
+		return state.hasApproved(path, agenticrc.DockerContextSetting)
 	}
-
-	return false, nil
+	canChange := slices.ContainsFunc(project.Layers, state.layerCanChangeContext) ||
+		slices.ContainsFunc(project.BareDirs, bareLost)
+	return canChange, nil
 }
 
 // workspaceLayer returns dir's own config file from layers.
