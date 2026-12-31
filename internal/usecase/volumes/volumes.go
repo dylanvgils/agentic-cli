@@ -1,4 +1,3 @@
-// Package volumes lists and removes agentic's named volumes across every runtime.
 package volumes
 
 import (
@@ -11,12 +10,6 @@ import (
 
 // removalAction names the action in a removal error.
 const removalAction = "removal"
-
-// Service manages agentic's named volumes in every runtime.
-type Service struct {
-	docker Docker
-	others []Runtime // runtimes besides Docker, listed best-effort
-}
 
 // Runtime is a runtime besides Docker that holds named volumes.
 type Runtime struct {
@@ -36,11 +29,6 @@ func (v Volume) Label() string {
 		return v.Name
 	}
 	return v.Name + " (" + string(v.Runtime) + ")"
-}
-
-// New returns a Service over Docker volumes and those of the other installed runtimes.
-func New(d Docker, others ...Runtime) *Service {
-	return &Service{docker: d, others: others}
 }
 
 // List returns agentic's Docker volumes, then each other runtime's; a runtime that can't list them is skipped with a

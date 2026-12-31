@@ -1,4 +1,3 @@
-// Package sidecar builds the proxy and DinD sidecar images and decides when they need a refresh.
 package sidecar
 
 import (
@@ -7,16 +6,6 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 )
-
-// Service builds and refreshes the sidecar images.
-type Service struct {
-	docker Docker
-}
-
-// New returns a Service that talks to Docker through d.
-func New(d Docker) *Service {
-	return &Service{docker: d}
-}
 
 // Ensure refreshes the image of each enabled sidecar when needed.
 func (s *Service) Ensure(proxy, dind bool, registry string) error {

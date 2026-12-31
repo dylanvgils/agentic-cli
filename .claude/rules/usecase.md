@@ -7,6 +7,7 @@ paths:
 Template: `internal/usecase/build`.
 
 - `deps.go` declares one interface per client with only the methods used; `deps_test.go` checks each with `var _`.
+- `service.go` holds only the package comment, `Service` and `New`, plus consts only `New` uses.
 - `Service` gets its clients from `New`.
 - Exported entry points that need a client are `Service` methods. An unexported helper is a method only if it uses a `Service` field or method.
 - A new action that first works out its targets runs in this order:

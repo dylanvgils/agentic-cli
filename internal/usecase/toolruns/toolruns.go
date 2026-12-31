@@ -1,4 +1,3 @@
-// Package toolruns reads what agentic's tools have on every runtime, without running anything: running tools and their images.
 package toolruns
 
 import (
@@ -12,12 +11,6 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
-// Service lists the tools running in Docker containers and microsandbox VMs, and their images.
-type Service struct {
-	docker Docker
-	msb    Microsandbox
-}
-
 // Run is a running tool, in a container or a VM.
 type Run struct {
 	Tool      string
@@ -28,14 +21,6 @@ type Run struct {
 	Name      string
 	// Ports are the forwarded ports like `docker ps` shows them, without the loopback address they all bind
 	Ports string
-}
-
-// New returns a Service listing tools on Docker and microsandbox.
-func New(d Docker, msb Microsandbox) *Service {
-	return &Service{
-		docker: d,
-		msb:    msb,
-	}
 }
 
 // List returns the tools running in namespace, or in every namespace when it is empty, leaving out sidecars; a runtime
