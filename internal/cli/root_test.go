@@ -190,6 +190,28 @@ func Test_persistentPreRunE(t *testing.T) {
 		require.NoError(t, err)
 	})
 
+	t.Run("migrates before checking trust for the context", func(t *testing.T) {
+		// Arrange
+		dir := t.TempDir()
+		writeRC(t, dir, `docker_context = "prod"`)
+		t.Chdir(dir)
+		home := t.TempDir()
+		legacy := `{"trusted_dirs":["/example/other"]}`
+		require.NoError(t, os.WriteFile(agentichome.ConfigFile(home), []byte(legacy), 0o644))
+		stubToolHome(t, home)
+		cmd := newCmd(t, "status")
+		wantErr := fmt.Sprintf("directory %s is not trusted; run interactively or pass --trust-dir to approve", describeDir(dir))
+
+		// Act
+		err := persistentPreRunE(cmd, nil)
+
+		// Assert
+		require.EqualError(t, err, wantErr)
+		state, err := agentichome.LoadState(home)
+		require.NoError(t, err)
+		assert.Equal(t, []string{"/example/other"}, state.TrustedDirs)
+	})
+
 	t.Run("migration failure aborts the command", func(t *testing.T) {
 		// Arrange
 		home := t.TempDir()
