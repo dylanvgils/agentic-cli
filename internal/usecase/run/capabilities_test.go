@@ -287,6 +287,24 @@ func Test_checkCapabilities(t *testing.T) {
 			wantWarn: "msb's network rules can't limit hosts to paths, so they allow the hosts of [[run.proxy.allowed_paths]] in /example.test/project/.agenticrc.toml on every path; use --proxy-backend agentic to limit them",
 		},
 		{
+			name: "path rules with only credentials warn that there is no allowlist",
+			req: msbRequest(Flags{}, func(rc *agenticrc.Config) {
+				rc.Run.Proxy.AllowedPaths = []agenticrc.AllowedPath{
+					{
+						Host:  "raw.example.test",
+						Paths: []string{"/a"},
+					},
+				}
+				rc.Run.Proxy.Credentials = []agenticrc.Credential{
+					{
+						Preset: "github",
+						Secret: "/example.test/token",
+					},
+				}
+			}),
+			wantWarn: "the run has no egress allowlist, so [[run.proxy.allowed_paths]] in /example.test/project/.agenticrc.toml limits nothing; use --proxy-backend agentic to enforce it",
+		},
+		{
 			name:     "missing dind limits only warn",
 			req:      msbRequest(dindLimits, nil),
 			wantWarn: "--runtime microsandbox ignores the Docker daemon limits ([run.dind] or --dind-*); dockerd shares the VM's CPUs and memory",

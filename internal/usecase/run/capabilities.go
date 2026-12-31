@@ -49,10 +49,7 @@ var featureRules = []featureRule{
 		needed: func(flags Flags, rc *agenticrc.Config) bool { return setsPathRules(rc) && viaProxy(flags, rc) },
 		relied: func(rs sandbox.RunSpec) bool { return rs.ProxyEnabled() && rs.Egress.HasPathRules() },
 		spec:   "path rules",
-		warn: func(req Request) string {
-			rules := pathRulesSource(req)
-			return fmt.Sprintf("msb's network rules can't limit hosts to paths, so they allow the hosts of %s on every path; use --proxy-backend agentic to limit them", rules)
-		},
+		warn:   warnPathRules,
 	},
 	{
 		field: func(f *sandbox.Features) *bool { return &f.PidsLimit },
@@ -175,6 +172,17 @@ func refusePortsWithProxy(req Request, runtime sandbox.Runtime) error {
 func refusePullOnly(req Request, _ sandbox.Runtime) error {
 	source := layerSource(req.Project.Layers, "[[run.proxy.credentials]]", setsPullOnly)
 	return fmt.Errorf("msb's network rules can't keep the docker-registry login of %s pull-only; use --proxy-backend agentic, or set push = true on it to allow pushes", source)
+}
+
+// warnPathRules says why msb's network rules don't limit hosts to paths.
+func warnPathRules(req Request) string {
+	rules := pathRulesSource(req)
+	proxyMode := precedence.RequestedProxyMode(req.Flags.Proxy, req.Project.Config)
+	if !proxyMode.Enabled() {
+		return fmt.Sprintf("the run has no egress allowlist, so %s limits nothing; use --proxy-backend agentic to enforce it", rules)
+	}
+
+	return fmt.Sprintf("msb's network rules can't limit hosts to paths, so they allow the hosts of %s on every path; use --proxy-backend agentic to limit them", rules)
 }
 
 // needsProxyMonitor reports whether flags or rc ask for the proxy's monitor mode.
