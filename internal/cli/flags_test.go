@@ -1,8 +1,10 @@
 package cli
 
 import (
+	"os"
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
 	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
@@ -118,17 +120,35 @@ func Test_dindInput(t *testing.T) {
 }
 
 func Test_buildInput(t *testing.T) {
-	// Arrange
+	home := t.TempDir()
+	stubToolHome(t, home)
 	cmd := &cobra.Command{Use: "test"}
 	addBuildFlags(cmd)
-	require.NoError(t, cmd.Flags().Set("base-exact", ""))
 
-	// Act
-	flags := buildInput(cmd)
+	t.Run("empty --base-exact still sets exact mode, for debian only", func(t *testing.T) {
+		// Arrange
+		require.NoError(t, cmd.Flags().Set("base-exact", ""))
 
-	// Assert - an empty --base-exact still sets exact mode, for debian only
-	assert.Equal(t, &[]string{}, flags.BasesExact)
-	assert.Nil(t, flags.AptPackagesExact)
+		// Act
+		flags, err := buildInput(cmd)
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, &[]string{}, flags.BasesExact)
+		assert.Nil(t, flags.AptPackagesExact)
+	})
+
+	t.Run("broken agentic.json is an error", func(t *testing.T) {
+		// Arrange
+		path := agentichome.ConfigFile(home)
+		require.NoError(t, os.WriteFile(path, []byte("[[["), 0o600))
+
+		// Act
+		_, err := buildInput(cmd)
+
+		// Assert
+		assert.ErrorContains(t, err, path)
+	})
 }
 
 func Test_requireArgOrAll(t *testing.T) {

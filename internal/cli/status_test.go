@@ -4,8 +4,10 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"os"
 	"testing"
 
+	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
@@ -16,6 +18,8 @@ import (
 )
 
 func Test_runStatus(t *testing.T) {
+	t.Chdir(t.TempDir())
+	stubToolHome(t, t.TempDir())
 	noContainers := func() ([]*docker.ContainerInfo, error) { return nil, nil }
 
 	for _, tc := range []struct {
@@ -90,6 +94,25 @@ func Test_runStatus(t *testing.T) {
 			assert.Equal(t, tc.want, out)
 		})
 	}
+
+	t.Run("unreadable config warns", func(t *testing.T) {
+		// Arrange
+		home := t.TempDir()
+		stubToolHome(t, home)
+		path := agentichome.ConfigFile(home)
+		require.NoError(t, os.WriteFile(path, []byte("[[["), 0o600))
+		stubMicrosandbox(t, &microsandboxtest.Fake{})
+		stubDocker(t, &dockertest.Fake{ListRunningContainersFn: noContainers})
+		iostreamstest.StubOut(t)
+		logs := iostreamstest.StubErr(t)
+
+		// Act
+		err := runStatus(statusCmd, nil)
+
+		// Assert
+		require.NoError(t, err)
+		assert.Contains(t, logs.String(), "agentic: warning: can't read the config: parse "+path)
+	})
 
 	t.Run("container list error leaves out the count with a warning", func(t *testing.T) {
 		// Arrange

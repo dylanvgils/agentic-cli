@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
+	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
 	"github.com/dylanvgils/agentic-cli/internal/infra/buildinfo"
 	"github.com/dylanvgils/agentic-cli/internal/infra/git"
@@ -29,7 +30,9 @@ var (
 	completionCmds = []string{cobra.ShellCompRequestCmd, cobra.ShellCompNoDescRequestCmd}
 
 	// noDockerCmds lists subcommands that do not require a running Docker daemon.
-	noDockerCmds = append([]string{"completion", "aliases", "version", "upgrade", "status", "marketplace", "marketplaces", "instructions", "migrate", "secret", "secrets"}, completionCmds...)
+	noDockerCmds = append([]string{"completion", "help", "aliases", "version", "upgrade", statusCmdName, "marketplace", "marketplaces", "instructions", "migrate", "secret", "secrets"}, completionCmds...)
+	// showDockerCmds lists the noDockerCmds that show Docker data.
+	showDockerCmds = []string{"aliases", "instructions", statusCmdName}
 	// noUpdateCmds lists subcommands that skip the automatic update check.
 	noUpdateCmds = append([]string{"completion", "aliases", "upgrade"}, completionCmds...)
 	// noMigrateCmds lists subcommands that skip the automatic migration check.
@@ -122,34 +125,90 @@ func persistentPreRunE(cmd *cobra.Command, args []string) error {
 
 // resolveContext resolves the active Docker context from --docker-context, .agenticrc.toml, or agentic.json and points dockerClient at it; if none are set, the docker CLI's own context resolution applies.
 func resolveContext(cmd *cobra.Command) error {
-	// A broken config (nil Config) doesn't stop commands that don't need it; the ones that do report it
-	project, _ := currentProject(cmd)
-
 	dockerContext, _ := cmd.Flags().GetString(dockerContextFlagName)
 	if dockerContext == "" {
-		approved, err := agentichome.CheckContextTrust(project, toolHome, flagTrustDir, newTTYPrompter())
+		configured, err := configuredContext(cmd)
 		if err != nil {
 			return err
 		}
-		dockerContext = precedence.DockerContext(approved.Config(), toolHome)
+
+		dockerContext = configured
 	}
 
 	dockerClient.UseContext(dockerContext)
+
 	return nil
+}
+
+// configuredContext returns the config's context; only a Docker command asks or fails.
+func configuredContext(cmd *cobra.Command) (string, error) {
+	if needsDocker(cmd) {
+		if _, err := readConfig(cmd); err != nil {
+			return "", err
+		}
+
+		return approvedContext(cmd, newTTYPrompter())
+	}
+
+	// Without a terminal it refuses instead of asking
+	configured, err := approvedContext(cmd, ttyPrompter{})
+	if err == nil {
+		return configured, nil
+	}
+
+	if inCommandChain(cmd, showDockerCmds) {
+		logging.Warn("the Docker context may not be the project's, run `agentic ps` to see why")
+	}
+
+	machineWide, _ := precedence.DockerContext(nil, toolHome)
+	return machineWide, nil
+}
+
+// approvedContext returns the config's Docker context once approver approved it.
+func approvedContext(cmd *cobra.Command, approver agentichome.Approver) (string, error) {
+	project, err := currentProject(cmd)
+	if err != nil {
+		return "", err
+	}
+
+	approved, err := agentichome.CheckContextTrust(project, toolHome, flagTrustDir, approver)
+	if err != nil {
+		return "", err
+	}
+
+	return precedence.DockerContext(approved.Config(), toolHome)
+}
+
+// readConfig returns cmd's project, or an error if it or the agentic home can't be read.
+func readConfig(cmd *cobra.Command) (agenticrc.Project, error) {
+	project, err := currentProject(cmd)
+	if err != nil {
+		return agenticrc.Project{}, err
+	}
+
+	if _, err := agentichome.LoadConfig(toolHome); err != nil {
+		return agenticrc.Project{}, err
+	}
+
+	if _, err := agentichome.LoadState(toolHome); err != nil {
+		return agenticrc.Project{}, err
+	}
+
+	return project, nil
 }
 
 // checkDocker verifies the Docker daemon is reachable before any subcommand that needs it runs.
 func checkDocker(cmd *cobra.Command, _ []string) error {
-	// Bare `agentic` (no subcommand) just shows help - no Docker needed.
-	if cmd.Parent() == nil {
-		return nil
-	}
-
-	if inCommandChain(cmd, noDockerCmds) {
+	if !needsDocker(cmd) {
 		return nil
 	}
 
 	return dockerClient.CheckDaemon()
+}
+
+// needsDocker reports whether cmd uses Docker; bare `agentic` only shows help.
+func needsDocker(cmd *cobra.Command) bool {
+	return cmd.HasParent() && !inCommandChain(cmd, noDockerCmds)
 }
 
 // checkGit verifies git is on the host PATH before `run` starts a tool that needs it to sync configured marketplaces.

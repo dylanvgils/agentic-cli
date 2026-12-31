@@ -18,25 +18,31 @@ func Namespace(flagVal string, rc *agenticrc.Config) string {
 }
 
 // Registry returns the active registry: flagVal > agentic.json's registry field (loaded from homeDir).
-func Registry(flagVal, homeDir string) string {
+func Registry(flagVal, homeDir string) (string, error) {
 	if flagVal != "" {
-		return flagVal
+		return flagVal, nil
 	}
-	if cfg, err := agentichome.LoadConfig(homeDir); err == nil {
-		return cfg.Registry
+
+	cfg, err := agentichome.LoadConfig(homeDir)
+	if err != nil {
+		return "", err
 	}
-	return ""
+
+	return cfg.Registry, nil
 }
 
 // DockerContext returns the active Docker context: rc.DockerContext > agentic.json's docker_context; empty if neither is set, letting the docker CLI's own resolution apply.
-func DockerContext(rc *agenticrc.Config, homeDir string) string {
+func DockerContext(rc *agenticrc.Config, homeDir string) (string, error) {
 	if rc != nil && rc.DockerContext != "" {
-		return rc.DockerContext
+		return rc.DockerContext, nil
 	}
-	if cfg, err := agentichome.LoadConfig(homeDir); err == nil && cfg.DockerContext != "" {
-		return cfg.DockerContext
+
+	cfg, err := agentichome.LoadConfig(homeDir)
+	if err != nil {
+		return "", err
 	}
-	return ""
+
+	return cfg.DockerContext, nil
 }
 
 // setTrue reports whether an optional setting is set to true.

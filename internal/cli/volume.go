@@ -65,7 +65,11 @@ func init() {
 
 func runVolumeCreate(cmd *cobra.Command, args []string) error {
 	name := args[0]
-	registry := collectRegistry(cmd)
+	registry, err := collectRegistry(cmd)
+	if err != nil {
+		return err
+	}
+
 	busybox := buildsteps.BusyboxImageFor(registry)
 	owner := platform.HostUser()
 

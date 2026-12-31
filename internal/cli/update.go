@@ -54,7 +54,11 @@ func runUpdate(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	flags := buildInput(cmd)
+	flags, err := buildInput(cmd)
+	if err != nil {
+		return err
+	}
+
 	warnSkipInstallChecksum(flags)
 
 	all, _ := cmd.Flags().GetBool(allFlagName)

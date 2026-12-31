@@ -35,10 +35,11 @@ func TestNamespace(t *testing.T) {
 
 func TestRegistry(t *testing.T) {
 	for _, tc := range []struct {
-		name   string
-		flag   string
-		config string
-		want   string
+		name    string
+		flag    string
+		config  string
+		want    string
+		wantErr bool
 	}{
 		{
 			name:   "flag takes priority over config",
@@ -52,7 +53,11 @@ func TestRegistry(t *testing.T) {
 			want:   "config.example.com",
 		},
 		{name: "empty when neither set"},
-		{name: "empty when agentic.json is invalid", config: "invalid json"},
+		{
+			name:    "error when agentic.json is invalid",
+			config:  "invalid json",
+			wantErr: true,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
@@ -62,9 +67,10 @@ func TestRegistry(t *testing.T) {
 			}
 
 			// Act
-			result := Registry(tc.flag, homeDir)
+			result, err := Registry(tc.flag, homeDir)
 
 			// Assert
+			assert.Equal(t, tc.wantErr, err != nil)
 			assert.Equal(t, tc.want, result)
 		})
 	}
@@ -75,14 +81,20 @@ func TestDockerContext(t *testing.T) {
 	fromConfig := `{"docker_context":"fromconfig"}`
 
 	for _, tc := range []struct {
-		name   string
-		rc     *agenticrc.Config
-		config string
-		want   string
+		name    string
+		rc      *agenticrc.Config
+		config  string
+		want    string
+		wantErr bool
 	}{
 		{name: "rc value wins over agentic.json", rc: rc, config: fromConfig, want: "fromrc"},
 		{name: "agentic.json wins when rc unset", config: fromConfig, want: "fromconfig"},
 		{name: "empty when nothing set"},
+		{
+			name:    "error when agentic.json is invalid",
+			config:  "invalid json",
+			wantErr: true,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
@@ -92,9 +104,10 @@ func TestDockerContext(t *testing.T) {
 			}
 
 			// Act
-			result := DockerContext(tc.rc, homeDir)
+			result, err := DockerContext(tc.rc, homeDir)
 
 			// Assert
+			assert.Equal(t, tc.wantErr, err != nil)
 			assert.Equal(t, tc.want, result)
 		})
 	}

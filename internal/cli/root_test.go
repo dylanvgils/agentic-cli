@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
+	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
@@ -33,6 +34,7 @@ func Test_checkDocker(t *testing.T) {
 		{name: "completion command", cmd: childOf("completion")},
 		{name: "shell completion", cmd: childOf(cobra.ShellCompRequestCmd)},
 		{name: "aliases command", cmd: aliasesCmd},
+		{name: "help command", cmd: childOf("help")},
 		// migrate only touches the filesystem under TOOL_HOME, no Docker needed
 		{name: "migrate command", cmd: migrateCmd},
 	} {
@@ -132,10 +134,8 @@ func Test_resolveContext(t *testing.T) {
 		dir := t.TempDir()
 		writeRC(t, dir, `docker_context = "prod"`)
 		t.Chdir(dir)
-		restoreDockerContext(t)
 		stubToolHome(t, t.TempDir())
-		cmd := &cobra.Command{}
-		cmd.Flags().String("docker-context", "", "")
+		cmd := newContextCmd(t, "volume")
 
 		// Act
 		err := resolveContext(cmd)
@@ -145,25 +145,155 @@ func Test_resolveContext(t *testing.T) {
 	})
 }
 
+func Test_resolveContext_unreadableConfig(t *testing.T) {
+	dir, home := t.TempDir(), t.TempDir()
+	writeRC(t, dir, "[[[")
+	config := []byte(`{"docker_context":"machine"}`)
+	require.NoError(t, os.WriteFile(agentichome.ConfigFile(home), config, 0o600))
+	t.Chdir(dir)
+	stubToolHome(t, home)
+
+	for _, tc := range []struct {
+		name        string
+		use         string
+		flag        string
+		wantErr     bool
+		wantContext string
+	}{
+		{
+			name:        "stops a Docker command before it picks a context",
+			use:         "volume",
+			wantErr:     true,
+			wantContext: "unchanged",
+		},
+		{
+			name:        "leaves other commands the machine-wide context",
+			use:         "upgrade",
+			wantContext: "machine",
+		},
+		{
+			name:        "doesn't matter with --docker-context",
+			use:         "volume",
+			flag:        "prod",
+			wantContext: "prod",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			stubDocker(t, &dockertest.Fake{ContextName: "unchanged"})
+			cmd := newContextCmd(t, tc.use)
+			require.NoError(t, cmd.Flags().Set("docker-context", tc.flag))
+
+			// Act
+			err := resolveContext(cmd)
+
+			// Assert
+			assert.Equal(t, tc.wantErr, err != nil)
+			assert.Equal(t, tc.wantContext, dockerClient.Context())
+		})
+	}
+}
+
+func Test_resolveContext_unapproved(t *testing.T) {
+	dir, home := t.TempDir(), t.TempDir()
+	writeRC(t, dir, "root = true")
+	config := []byte(`{"docker_context":"machine"}`)
+	require.NoError(t, os.WriteFile(agentichome.ConfigFile(home), config, 0o600))
+	t.Chdir(dir)
+	stubToolHome(t, home)
+	warning := "agentic: warning: the Docker context may not be the project's, run `agentic ps` to see why\n"
+
+	for _, tc := range []struct {
+		use      string
+		wantLogs string
+	}{
+		{use: cobra.ShellCompRequestCmd},
+		{use: "completion"},
+		{use: "version"},
+		{use: "aliases", wantLogs: warning},
+		{use: "instructions", wantLogs: warning},
+		{use: "status", wantLogs: warning},
+	} {
+		t.Run(tc.use+" uses the machine-wide context without asking", func(t *testing.T) {
+			// Arrange
+			cmd := newContextCmd(t, tc.use)
+			iostreamstest.StubTerminal(t, "")
+			logs := iostreamstest.StubErr(t)
+
+			// Act
+			err := resolveContext(cmd)
+
+			// Assert
+			require.NoError(t, err)
+			assert.Equal(t, "machine", dockerClient.Context())
+			assert.Equal(t, tc.wantLogs, logs.String())
+		})
+	}
+}
+
+func Test_resolveContext_brokenHomeConfig(t *testing.T) {
+	// Arrange
+	dir, home := t.TempDir(), t.TempDir()
+	writeRC(t, dir, `docker_context = "prod"`)
+	t.Chdir(dir)
+	stubToolHome(t, home)
+	project, err := agenticrc.Load(dir)
+	require.NoError(t, err)
+	_, err = agentichome.CheckContextTrust(project, home, true, acceptingPrompter{})
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(agentichome.ConfigFile(home), []byte("[[["), 0o600))
+	cmd := newContextCmd(t, "status")
+
+	// Act
+	err = resolveContext(cmd)
+
+	// Assert - the approved project context doesn't need agentic.json
+	require.NoError(t, err)
+	assert.Equal(t, "prod", dockerClient.Context())
+}
+
+func Test_readConfig(t *testing.T) {
+	dir, home := t.TempDir(), t.TempDir()
+	t.Chdir(dir)
+	stubToolHome(t, home)
+
+	t.Run("returns the project", func(t *testing.T) {
+		// Act
+		project, err := readConfig(&cobra.Command{})
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, dir, project.WorkDir)
+	})
+
+	for _, path := range []string{
+		agenticrc.RCPath(dir),
+		agentichome.ConfigFile(home),
+		agentichome.StateFile(home),
+	} {
+		t.Run("names a broken "+filepath.Base(path), func(t *testing.T) {
+			// Arrange
+			require.NoError(t, os.WriteFile(path, []byte("[[["), 0o600))
+			t.Cleanup(func() { _ = os.Remove(path) })
+
+			// Act
+			_, err := readConfig(&cobra.Command{})
+
+			// Assert
+			assert.ErrorContains(t, err, path)
+		})
+	}
+}
+
 func Test_persistentPreRunE(t *testing.T) {
 	// Keep the repo's own .agenticrc.toml out of the test
 	t.Chdir(t.TempDir())
-
-	// newCmd returns a command named use under a fake root, with the root's --docker-context flag.
-	newCmd := func(t *testing.T, use string) *cobra.Command {
-		t.Helper()
-		restoreDockerContext(t)
-		cmd := &cobra.Command{Use: use}
-		cmd.Flags().String("docker-context", "", "")
-		(&cobra.Command{Use: "agentic"}).AddCommand(cmd)
-		return cmd
-	}
 
 	t.Run("loads the project onto the command's context and creates agentic.json", func(t *testing.T) {
 		// Arrange
 		home := filepath.Join(t.TempDir(), "home")
 		stubToolHome(t, home)
-		cmd := newCmd(t, "status")
+		cmd := newContextCmd(t, "status")
 
 		// Act
 		err := persistentPreRunE(cmd, nil)
@@ -199,7 +329,7 @@ func Test_persistentPreRunE(t *testing.T) {
 		legacy := `{"trusted_dirs":["/example/other"]}`
 		require.NoError(t, os.WriteFile(agentichome.ConfigFile(home), []byte(legacy), 0o644))
 		stubToolHome(t, home)
-		cmd := newCmd(t, "status")
+		cmd := newContextCmd(t, "volume")
 		wantErr := fmt.Sprintf("directory %s is not trusted; run interactively or pass --trust-dir to approve", describeDir(dir))
 
 		// Act
@@ -217,7 +347,7 @@ func Test_persistentPreRunE(t *testing.T) {
 		home := t.TempDir()
 		require.NoError(t, os.WriteFile(filepath.Join(home, ".migrations.json"), []byte("not json"), 0o644))
 		stubToolHome(t, home)
-		cmd := newCmd(t, "status")
+		cmd := newContextCmd(t, "status")
 
 		// Act
 		err := persistentPreRunE(cmd, nil)
@@ -237,7 +367,7 @@ func Test_persistentPreRunE(t *testing.T) {
 			// Arrange
 			home := filepath.Join(t.TempDir(), "home")
 			stubToolHome(t, home)
-			cmd := newCmd(t, tc.use)
+			cmd := newContextCmd(t, tc.use)
 
 			// Act
 			err := persistentPreRunE(cmd, nil)
@@ -431,4 +561,14 @@ func Test_failUnknownHelpTopic(t *testing.T) {
 		require.NoError(t, err)
 		assert.Contains(t, out.String(), "a subcommand")
 	})
+}
+
+// newContextCmd returns a subcommand named use that has the root's --docker-context flag.
+func newContextCmd(t *testing.T, use string) *cobra.Command {
+	t.Helper()
+	restoreDockerContext(t)
+	cmd := &cobra.Command{Use: use}
+	cmd.Flags().String("docker-context", "", "")
+	(&cobra.Command{Use: "agentic"}).AddCommand(cmd)
+	return cmd
 }

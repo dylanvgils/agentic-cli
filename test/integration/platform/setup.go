@@ -496,7 +496,7 @@ func writeWorkDir() error {
 
 // approveWorkDir approves the work dir's .agenticrc.toml settings.
 func approveWorkDir() error {
-	if err := approveSettings(filepath.Join(workDir, ".agenticrc.toml")); err != nil {
+	if err := ApproveSettings(filepath.Join(workDir, ".agenticrc.toml")); err != nil {
 		return fmt.Errorf("approve work dir settings: %w", err)
 	}
 	return nil

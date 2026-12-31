@@ -19,16 +19,15 @@ type Approver interface {
 	SettingsApprover
 }
 
-// CheckContextTrust trusts and approves the config when it sets docker_context.
+// CheckContextTrust trusts and approves the config when it can change the Docker context.
 func CheckContextTrust(project agenticrc.Project, toolHome string, trustFlag bool, approver Approver) (Approved, error) {
-	layers := project.Layers
-	setsContext := func(l agenticrc.Layer) bool { return l.Config.DockerContext != "" }
-	if !slices.ContainsFunc(layers, setsContext) {
-		return Approved{}, nil
+	canChange, err := canChangeContext(project, toolHome)
+	if err != nil || !canChange {
+		return Approved{}, err
 	}
 
 	dir := project.WorkDir
-	if layer, ok := workspaceLayer(dir, layers); ok && layer.Config.DockerContext != "" {
+	if layer, ok := workspaceLayer(dir, project.Layers); ok && layer.Config.DockerContext != "" {
 		if err := CheckTrust(dir, toolHome, trustFlag, approver); err != nil {
 			return Approved{}, err
 		}
@@ -55,6 +54,22 @@ func CheckTrust(dir, toolHome string, trustFlag bool, truster DirTruster) error 
 	}
 
 	return state.Trust(dir, toolHome)
+}
+
+// canChangeContext reports whether project sets or lost a docker_context or adds a root.
+func canChangeContext(project agenticrc.Project, toolHome string) (bool, error) {
+	state, err := LoadState(toolHome)
+	if err != nil {
+		return false, fmt.Errorf("load trust state: %w", err)
+	}
+
+	bareLost := func(dir string) bool {
+		path := agenticrc.RCPath(dir)
+		return state.hasApproved(path, agenticrc.DockerContextSetting)
+	}
+	canChange := slices.ContainsFunc(project.Layers, state.layerCanChangeContext) ||
+		slices.ContainsFunc(project.BareDirs, bareLost)
+	return canChange, nil
 }
 
 // workspaceLayer returns dir's own config file from layers.

@@ -112,6 +112,21 @@ func (state *State) MarkBaseChecked(image string, at time.Time, toolHome string)
 	return state.Save(toolHome)
 }
 
+// hasApproved reports whether key was approved as set for the dir of the config at path.
+func (state *State) hasApproved(path, key string) bool {
+	_, ok := state.ApprovedSettingsOf(path)[key]
+	return ok
+}
+
+// layerCanChangeContext reports whether layer sets or lost a docker_context or adds root.
+func (state *State) layerCanChangeContext(layer agenticrc.Layer) bool {
+	setsContext := layer.Config.DockerContext != ""
+	hadContext := state.hasApproved(layer.Path, agenticrc.DockerContextSetting)
+	// Hides the files above it, and so their context
+	newRoot := layer.Config.Root && !state.hasApproved(layer.Path, agenticrc.RootSetting)
+	return setsContext || hadContext || newRoot
+}
+
 // StateFile returns the path of state.json, which must never be mounted into a container.
 func StateFile(toolHome string) string {
 	return filepath.Join(toolHome, "state.json")

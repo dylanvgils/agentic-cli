@@ -19,7 +19,7 @@ The root pre-run (`internal/cli/root.go`) runs before every subcommand, except a
 | -------------- | ----------------------------------------------------------------------------- |
 | Config         | Loads `.agenticrc.toml` once for every later step.                            |
 | Migrate        | Updates `$AGENTIC_HOME` (`usecase/migrate`) and creates `agentic.json`.       |
-| Docker context | Picks the context; one from a config file needs approval first.               |
+| Docker context | Picks it from the approved config; Docker commands stop on a broken one.      |
 | Docker         | Fails early when the daemon is unreachable.                                   |
 | git            | Only for `run`, when the tool syncs marketplaces.                             |
 | Upgrade        | Offers a due upgrade, then reruns on the new binary (`usecase/upgradecheck`). |

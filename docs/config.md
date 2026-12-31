@@ -226,15 +226,17 @@ The agent can edit `.agenticrc.toml` and tool files, so a changed key below need
 
 Removing an approved file also needs your approval, even if you only switched to a git branch without it.
 
+Commands that don't need Docker, such as `agentic status`, never ask. They ignore an unapproved `docker_context`.
+
 The prompt shows each changed key, what it controls and what was added (`+`) or removed (`-`), a screen at a time. It warns when a new [tool](tools.md#your-own-tool) reuses a name.
 
-| Keys                                                                                                                                         | Asked by                                                           |
-| -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `root`, `namespace`, `docker_context`                                                                                                        | run, build and update; any command if `docker_context` is set      |
-| `build.*`                                                                                                                                    | `agentic build`, `agentic update`, the update `agentic run` offers |
-| `run.allowed_tools`                                                                                                                          | run, build and update                                              |
-| `marketplaces`, other `run.*` (except limits, `sandbox_dirs`, `sandbox_dirs_storage`, `check_updates`, `instructions`, `proxy.integrations`) | `agentic run`                                                      |
-| [`.agentic/tools`](tools.md#your-own-tool) files                                                                                             | run, build and update                                              |
+| Keys                                                                                                                                         | Asked by                                                                                                 |
+| -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `root`, `namespace`, `docker_context`                                                                                                        | run, build and update; any Docker command if `docker_context` is set or was removed, or for a new `root` |
+| `build.*`                                                                                                                                    | `agentic build`, `agentic update`, the update `agentic run` offers                                       |
+| `run.allowed_tools`                                                                                                                          | run, build and update                                                                                    |
+| `marketplaces`, other `run.*` (except limits, `sandbox_dirs`, `sandbox_dirs_storage`, `check_updates`, `instructions`, `proxy.integrations`) | `agentic run`                                                                                            |
+| [`.agentic/tools`](tools.md#your-own-tool) files                                                                                             | run, build and update                                                                                    |
 
 ## Merge semantics
 
@@ -285,6 +287,8 @@ For a scalar, the flag wins, then the innermost file, then the default. Exceptio
 | `versions`          | `--<layer>` (e.g. `--java 17`), then `[build.versions]` per key, then the bundled default                                       |
 | `[run.dind]` limits | `--dind-*` flag, then `[run.dind]`, then the tool's resolved value                                                              |
 | `docker_context`    | `--docker-context`, then the innermost file, then `agentic.json`, then the Docker CLI's own choice (including `DOCKER_CONTEXT`) |
+
+A command that uses Docker stops when it can't read `.agenticrc.toml`, `agentic.json` or `state.json`. With `--docker-context`, it stops only if it needs another setting from the file.
 
 List settings combine instead:
 

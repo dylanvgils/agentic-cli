@@ -260,6 +260,57 @@ func Test_State_SaveApprovals(t *testing.T) {
 	}
 }
 
+func Test_State_layerCanChangeContext(t *testing.T) {
+	path := agenticrc.RCPath(t.TempDir())
+
+	for _, tc := range []struct {
+		name string
+		// approved is the key approved before, if any
+		approved string
+		config   agenticrc.Config
+		want     bool
+	}{
+		{name: "nothing set or approved"},
+		{
+			name:   "sets a context",
+			config: agenticrc.Config{DockerContext: "prod"},
+			want:   true,
+		},
+		{
+			name:     "lost its context",
+			approved: agenticrc.DockerContextSetting,
+			want:     true,
+		},
+		{
+			name:   "new root",
+			config: agenticrc.Config{Root: true},
+			want:   true,
+		},
+		{
+			name:     "approved root",
+			approved: agenticrc.RootSetting,
+			config:   agenticrc.Config{Root: true},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			state := &State{}
+			records := map[string]agenticrc.ApprovalRecord{tc.approved: {Hash: "example-hash"}}
+			require.NoError(t, state.SaveApprovals(path, records, t.TempDir()))
+			layer := agenticrc.Layer{
+				Path:   path,
+				Config: &tc.config,
+			}
+
+			// Act
+			canChange := state.layerCanChangeContext(layer)
+
+			// Assert
+			assert.Equal(t, tc.want, canChange)
+		})
+	}
+}
+
 func TestStateFile(t *testing.T) {
 	// Act
 	path := StateFile("/example.test/agentic")
