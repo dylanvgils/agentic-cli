@@ -1,26 +1,15 @@
-// Package update resolves and rebuilds the tool images of `agentic update`.
 package update
 
 import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
-	"github.com/dylanvgils/agentic-cli/internal/image/layers"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
-
-// Service resolves and rebuilds tool images for `agentic update`.
-type Service struct {
-	docker   Docker
-	upstream Upstream
-	tools    *tools.Registry
-	layers   *layers.Set
-	home     string // agentic data dir, for the custom installs store
-}
 
 // Target is one tool image to rebuild, with its resolved build options.
 type Target struct {
@@ -57,17 +46,6 @@ type Request struct {
 	// PullExplicit is set by --pull, skipping the pull throttle
 	PullExplicit bool
 	Project      agenticrc.Project
-}
-
-// New returns a Service updating registry's tools, keeping custom installs under home.
-func New(d Docker, u Upstream, registry *tools.Registry, set *layers.Set, home string) *Service {
-	return &Service{
-		docker:   d,
-		upstream: u,
-		tools:    registry,
-		layers:   set,
-		home:     home,
-	}
 }
 
 // Resolve returns the plan for req's scope once approver approved changed build settings.

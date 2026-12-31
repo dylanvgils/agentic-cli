@@ -1,4 +1,3 @@
-// Package clean removes agentic's images and shared Docker resources for `agentic clean` and `agentic prune`.
 package clean
 
 import (
@@ -9,7 +8,6 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
 	"github.com/dylanvgils/agentic-cli/internal/image/toolimage"
-	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 )
@@ -22,15 +20,6 @@ const (
 	baseLabel    = "base"
 	networkLabel = "network"
 )
-
-// Service removes agentic-owned images from every runtime and shared Docker resources.
-type Service struct {
-	docker   Docker
-	tools    *tools.Registry
-	runs     ActiveRuns
-	runtimes []ImageCleaner // other runtimes holding copies of the tool images, cleaned best-effort
-	home     string         // agentic data dir, for the custom installs store and sidecar state
-}
 
 // Target is one tool image to remove, with the label to report it under.
 type Target struct {
@@ -77,17 +66,6 @@ type Scope struct {
 	WholeNamespace bool
 	// Data also removes the tools' data dirs, also of unknown tools.
 	Data bool
-}
-
-// New returns a Service cleaning agentic state under home and registry's tool images from every runtime.
-func New(home string, d Docker, registry *tools.Registry, runs ActiveRuns, runtimes ...ImageCleaner) *Service {
-	return &Service{
-		docker:   d,
-		tools:    registry,
-		runs:     runs,
-		runtimes: runtimes,
-		home:     home,
-	}
 }
 
 // Resolve returns the plan for scope; a bare All also removes the shared resources.

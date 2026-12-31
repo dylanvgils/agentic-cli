@@ -1,4 +1,3 @@
-// Package build builds tool images for `agentic build`, printing generated Dockerfiles instead in dry-run mode.
 package build
 
 import (
@@ -16,14 +15,6 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
-
-// Service builds tool images for `agentic build`.
-type Service struct {
-	docker Docker
-	tools  *tools.Registry
-	layers *layers.Set
-	home   string // agentic data dir, for the custom installs store and update check timestamps
-}
 
 // Request is the tools to build, the build flags and the unapproved project.
 type Request struct {
@@ -48,16 +39,6 @@ type Target struct {
 type Plan struct {
 	Targets []Target
 	Opts    toolimage.BuildOptions
-}
-
-// New returns a Service building registry's tools, keeping custom installs under home.
-func New(d Docker, registry *tools.Registry, set *layers.Set, home string) *Service {
-	return &Service{
-		docker: d,
-		tools:  registry,
-		layers: set,
-		home:   home,
-	}
 }
 
 // Resolve returns the plan to build req's tools once approver approved changed build settings.

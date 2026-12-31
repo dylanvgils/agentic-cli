@@ -1,4 +1,3 @@
-// Package upgradecheck checks for and offers to apply a newer agentic CLI release from PersistentPreRunE, as update.Offer does per tool.
 package upgradecheck
 
 import (
@@ -10,20 +9,6 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/infra/selfupdate"
 )
-
-// Service checks for and applies newer agentic releases.
-type Service struct {
-	releases Releases
-	version  string // the installed agentic version
-}
-
-// New returns a Service that upgrades this build and fetches releases through r.
-func New(r Releases) *Service {
-	return &Service{
-		releases: r,
-		version:  buildinfo.Version,
-	}
-}
 
 // Check checks for a newer release at most once per CheckInterval and applies it when prompter accepts. updated reports
 // that the binary was replaced, so the caller should exit; err that applying it failed.
