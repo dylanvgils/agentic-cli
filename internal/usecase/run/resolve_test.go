@@ -477,6 +477,53 @@ func TestService_Resolve_imageDefinitionCredentials(t *testing.T) {
 	assert.Len(t, plan.config.Egress.Credentials, 1, "the definition the image records has the preset")
 }
 
+func Test_Service_resolveRequested(t *testing.T) {
+	// Arrange
+	defined := projectTool()
+	used := agenticrc.Credential{Hosts: []string{"api.example.test"}}
+	unused := agenticrc.Credential{
+		Hosts: []string{"other.example.test"},
+		Tools: []string{"claude"},
+	}
+	req := newResolveRequest(t)
+	req.Target.ToolName = "testtool"
+	req.Project.Config.Namespace = "example"
+	req.Project.Config.Tools = []agenticrc.Tool{defined}
+	req.Project.Config.Run.Proxy.Credentials = []agenticrc.Credential{used, unused}
+
+	// Act
+	requested, err := newTestService(&dockertest.Fake{}, nil).resolveRequested(req)
+
+	// Assert
+	require.NoError(t, err)
+	assert.Equal(t, tools.FromConfig(defined), requested.Tool)
+	assert.Equal(t, "example-testtool", requested.Target.ImageName)
+	assert.Equal(t, []agenticrc.Credential{used}, requested.Project.Config.Run.Proxy.Credentials)
+}
+
+func Test_Service_resolveFinal(t *testing.T) {
+	// Arrange
+	defined := projectTool()
+	requested := newResolveRequest(t)
+	requested.Target = Target{
+		ToolName:  "testtool",
+		ImageName: "unapproved-testtool",
+	}
+	project := agenticrc.Project{Config: &agenticrc.Config{
+		Namespace: "example",
+		Tools:     []agenticrc.Tool{defined},
+	}}
+	approved := approvedProject(t, project)
+
+	// Act
+	final, err := newTestService(&dockertest.Fake{}, nil).resolveFinal(requested, approved)
+
+	// Assert
+	require.NoError(t, err)
+	assert.Equal(t, tools.FromConfig(defined), final.Tool)
+	assert.Equal(t, "example-testtool", final.Target.ImageName)
+}
+
 func Test_Service_approvedTool(t *testing.T) {
 	defined := projectTool()
 	recorded := projectTool()
