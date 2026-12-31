@@ -111,6 +111,8 @@ func (h dindHandle) runArgs(rs toolRun) []string {
 		// No --rm, so a crashed sidecar keeps its logs for waitReady
 		"run",
 		"--detach",
+		// Reaps the shims inner containers leave behind, as rootlesskit doesn't
+		"--init",
 		readOnlyFlag,
 		pullNeverFlag,
 		arg("name", h.container),

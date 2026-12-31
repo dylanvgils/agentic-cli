@@ -7,6 +7,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/test/integration/platform"
@@ -99,4 +101,39 @@ func loginScript() string {
 	return `echo "login=$(jq -r '` + auth + `' "$DOCKER_CONFIG/config.json" | base64 -d)"` + "\n" +
 		`{ env; cat "$DOCKER_CONFIG/config.json"; jq -r '` + auth + ` | @base64d' "$DOCKER_CONFIG/config.json"; } | ` +
 		`grep -q '` + registryPassword + `' && echo leak=yes || echo leak=no` + "\n"
+}
+
+// containersScript runs count containers of an image it builds from /bin/true.
+func containersScript(count int) string {
+	return "set -e\n" +
+		"mkdir -p /tmp/true/root\n" +
+		"cp --dereference --parents /bin/true $(ldd /bin/true | grep -o '/[^ ]*') /tmp/true/root\n" +
+		"printf 'FROM scratch\\nCOPY root /\\n' > /tmp/true/Dockerfile\n" +
+		"docker build --tag true /tmp/true\n" +
+		fmt.Sprintf("for i in $(seq %d); do docker run --rm --network=none true /bin/true; done\n", count)
+}
+
+// sidecarOf returns the name of a started run's Docker sidecar.
+func sidecarOf(t *testing.T, tool *platform.ToolRun) string {
+	t.Helper()
+	names := tool.Containers()
+	i := slices.IndexFunc(names, func(name string) bool { return strings.HasPrefix(name, "agentic-docker-") })
+	require.GreaterOrEqual(t, i, 0, "run has no docker sidecar: %v", names)
+
+	return names[i]
+}
+
+// zombies returns the exited processes in container that nothing reaped.
+func zombies(t *testing.T, container string) []string {
+	t.Helper()
+	processes := platform.Docker(t, "exec", container, "ps", "-o", "stat,comm")
+
+	var result []string
+	for line := range strings.Lines(processes) {
+		if strings.HasPrefix(line, "Z") {
+			result = append(result, strings.TrimSpace(line))
+		}
+	}
+
+	return result
 }
