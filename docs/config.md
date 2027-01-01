@@ -226,7 +226,7 @@ The agent can edit `.agenticrc.toml` and tool files, so a changed key below need
 
 Removing an approved file also needs your approval, even if you only switched to a git branch without it.
 
-Commands that don't need Docker, such as `agentic status`, never ask. They ignore an unapproved `docker_context`.
+Commands that don't need Docker, such as `agentic status` and `agentic config`, never ask. They ignore an unapproved `docker_context`.
 
 The prompt shows each changed key, what it controls and what was added (`+`), removed (`-`) or reordered, a screen at a time. It warns when a new [tool](tools.md#your-own-tool) reuses a name. For an update, it also says to run `agentic build` to apply all `[build]` changes.
 

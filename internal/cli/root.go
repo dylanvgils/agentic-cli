@@ -30,7 +30,7 @@ var (
 	completionCmds = []string{cobra.ShellCompRequestCmd, cobra.ShellCompNoDescRequestCmd}
 
 	// noDockerCmds lists subcommands that do not require a running Docker daemon.
-	noDockerCmds = append([]string{"completion", "help", "aliases", "version", "upgrade", statusCmdName, "marketplace", "marketplaces", "instructions", "migrate", "secret", "secrets"}, completionCmds...)
+	noDockerCmds = append([]string{"completion", "help", "aliases", "config", "version", "upgrade", statusCmdName, "marketplace", "marketplaces", "instructions", "migrate", "secret", "secrets"}, completionCmds...)
 	// showDockerCmds lists the noDockerCmds that show Docker data.
 	showDockerCmds = []string{"aliases", "instructions", statusCmdName}
 	// noUpdateCmds lists subcommands that skip the automatic update check.

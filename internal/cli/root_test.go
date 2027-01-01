@@ -34,6 +34,7 @@ func Test_checkDocker(t *testing.T) {
 		{name: "completion command", cmd: childOf("completion")},
 		{name: "shell completion", cmd: childOf(cobra.ShellCompRequestCmd)},
 		{name: "aliases command", cmd: aliasesCmd},
+		{name: "config command", cmd: configCmd},
 		{name: "help command", cmd: childOf("help")},
 		// migrate only touches the filesystem under TOOL_HOME, no Docker needed
 		{name: "migrate command", cmd: migrateCmd},
@@ -210,6 +211,7 @@ func Test_resolveContext_unapproved(t *testing.T) {
 		{use: cobra.ShellCompRequestCmd},
 		{use: "completion"},
 		{use: "version"},
+		{use: "config"},
 		{use: "aliases", wantLogs: warning},
 		{use: "instructions", wantLogs: warning},
 		{use: "status", wantLogs: warning},
