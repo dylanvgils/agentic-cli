@@ -11,19 +11,10 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
-// proxyRules resolves the proxy's allow rules, allowing path rule hosts whole on a runtime that can't match paths.
-func proxyRules(
-	tool tools.Tool,
-	rc *agenticrc.Config,
-	dindEnabled bool,
-	caps sandbox.Capabilities,
-) []sandbox.AllowRule {
+// proxyRules resolves the proxy's allow rules.
+func proxyRules(tool tools.Tool, rc *agenticrc.Config, dindEnabled bool) []sandbox.AllowRule {
 	credentialHosts := credentials.Hosts(rc.Run.Proxy.Credentials)
-	rules := precedence.ProxyRules(tool.Runtime.AllowedHosts, credentialHosts, dindEnabled, rc)
-	if caps.PathRules {
-		return rules
-	}
-	return sandbox.AllowWhole(rules)
+	return precedence.ProxyRules(tool.Runtime.AllowedHosts, credentialHosts, dindEnabled, rc)
 }
 
 // proxyIntegrations returns the flag's and rc's proxy integrations when egress goes through the proxy.

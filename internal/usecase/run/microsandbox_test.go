@@ -95,6 +95,49 @@ func Test_microsandboxRunner_Check(t *testing.T) {
 		assert.EqualError(t, err, `--dind needs the docker CLI in "agentic-claude"; rebuild with "agentic build claude --base docker"`)
 	})
 
+	t.Run("agentic-proxy needs a local Docker context", func(t *testing.T) {
+		proxyOn := precedence.ProxyInput{ProxyFlag: true}
+		for _, tc := range []struct {
+			name    string
+			flags   Flags
+			agentic bool
+			wantErr string
+		}{
+			{
+				name:    "refuses a remote one",
+				flags:   Flags{Proxy: proxyOn},
+				agentic: true,
+				wantErr: "microsandbox can't reach agentic-proxy on it (--proxy-backend native doesn't need it)",
+			},
+			{name: "not on a dry run", flags: Flags{Proxy: proxyOn, DryRun: true}, agentic: true},
+			{name: "not without the proxy", agentic: true},
+			{name: "not with the native backend", flags: Flags{Proxy: proxyOn}},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				// Arrange
+				req := newResolveRequest(t)
+				req.Flags = tc.flags
+				runner := microsandboxRunner{
+					docker: &dockertest.Fake{RequireLocalContextFn: func(reason string) error {
+						return errors.New(reason)
+					}},
+					microsandbox: &microsandboxtest.Fake{},
+					agenticProxy: tc.agentic,
+				}
+
+				// Act
+				err := runner.Check(req)
+
+				// Assert
+				if tc.wantErr == "" {
+					assert.NoError(t, err)
+					return
+				}
+				assert.EqualError(t, err, tc.wantErr)
+			})
+		}
+	})
+
 	t.Run("dry run skips the msb check", func(t *testing.T) {
 		// Arrange
 		req := newResolveRequest(t)

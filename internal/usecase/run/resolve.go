@@ -364,7 +364,7 @@ func resolveEgress(req Request, rc *agenticrc.Config, caps sandbox.Capabilities)
 	dindEnabled := precedence.DindEnabled(req.Flags.Dind, rc)
 	return egressConfig{
 		Mode:         mode,
-		Rules:        proxyRules(req.Tool, rc, dindEnabled, caps),
+		Rules:        proxyRules(req.Tool, rc, dindEnabled),
 		Integrations: proxyIntegrations(flags, rc, mode, caps),
 	}, nil
 }

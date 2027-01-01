@@ -39,7 +39,7 @@ func (r microsandboxRunner) CPUs() (int, error) {
 	return 0, nil
 }
 
-// Check refuses dind without the docker layer and, except on a dry run, a missing or old msb.
+// Check refuses what r can't run; a dry run skips the checks of msb and the Docker context.
 func (r microsandboxRunner) Check(req Request) error {
 	if precedence.DindEnabled(req.Flags.Dind, req.Project.Config) {
 		if err := requireDockerLayer(r.docker, req); err != nil {
@@ -49,6 +49,13 @@ func (r microsandboxRunner) Check(req Request) error {
 
 	if req.Flags.DryRun {
 		return nil
+	}
+
+	if r.agenticProxy && viaProxy(req.Flags, req.Project.Config) {
+		reason := "microsandbox can't reach agentic-proxy on it (--proxy-backend native doesn't need it)"
+		if err := r.docker.RequireLocalContext(reason); err != nil {
+			return err
+		}
 	}
 
 	if err := r.microsandbox.Available(); err != nil {

@@ -170,7 +170,7 @@ func Test_checkCapabilities(t *testing.T) {
 			name:    "a missing monitor mode is an error pointing to --proxy",
 			req:     msbRequest(Flags{Proxy: precedence.ProxyInput{MonitorFlag: true}}, nil),
 			offered: msb,
-			wantErr: "--runtime microsandbox does not support proxy monitor mode (--proxy-monitor); pass --proxy to enforce the allowlist instead, or use --runtime docker",
+			wantErr: "msb's network rules have no monitor mode (--proxy-monitor); use --proxy-backend agentic, or pass --proxy to enforce the allowlist instead",
 		},
 		{
 			name:    "ports with the proxy flag are an error with the opt-out",
@@ -202,10 +202,27 @@ func Test_checkCapabilities(t *testing.T) {
 			wantErr: "msb's network rules can't keep the docker-registry login of [[run.proxy.credentials]] in /example.test/project/.agenticrc.toml pull-only; use --proxy-backend agentic, or set push = true on it to allow pushes",
 		},
 		{
+			name: "path rules with the proxy on name the layer",
+			req: msbRequest(Flags{Proxy: precedence.ProxyInput{ProxyFlag: true}}, func(rc *agenticrc.Config) {
+				rc.Run.Proxy.AllowedPaths = []agenticrc.AllowedPath{{Host: "raw.example.test", Paths: []string{"/a"}}}
+			}),
+			offered: msb,
+			wantErr: "msb's network rules can't limit hosts to the paths of [[run.proxy.allowed_paths]] in /example.test/project/.agenticrc.toml; use --proxy-backend agentic",
+		},
+		{
+			name: "path rules with only credentials are an error too",
+			req: msbRequest(Flags{}, func(rc *agenticrc.Config) {
+				rc.Run.Proxy.AllowedPaths = []agenticrc.AllowedPath{{Host: "raw.example.test", Paths: []string{"/a"}}}
+				rc.Run.Proxy.Credentials = []agenticrc.Credential{{Preset: "github", Secret: "/example.test/token"}}
+			}),
+			offered: msb,
+			wantErr: "msb's network rules can't limit hosts to the paths of [[run.proxy.allowed_paths]] in /example.test/project/.agenticrc.toml; use --proxy-backend agentic",
+		},
+		{
 			name:    "a missing monitor mode asked for in config names the layer",
 			req:     msbRequest(Flags{}, func(rc *agenticrc.Config) { rc.Run.Proxy.Mode = agenticrc.ModeMonitor }),
 			offered: msb,
-			wantErr: "--runtime microsandbox does not support proxy monitor mode ([run.proxy] mode in /example.test/project/.agenticrc.toml); pass --proxy to enforce the allowlist instead, or use --runtime docker",
+			wantErr: "msb's network rules have no monitor mode ([run.proxy] mode in /example.test/project/.agenticrc.toml); use --proxy-backend agentic, or pass --proxy to enforce the allowlist instead",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -242,21 +259,18 @@ func Test_checkCapabilities(t *testing.T) {
 		// Arrange
 		errLog := iostreamstest.StubErr(t)
 		flags := Flags{
-			Proxy:      precedence.ProxyInput{ProxyFlag: true},
 			Dind:       precedence.DindInput{DindFlag: true},
 			Limits:     sandbox.ResourceLimits{PidsLimit: "50"},
 			DindLimits: sandbox.ResourceLimits{Memory: "8g"},
 		}
-		req := msbRequest(flags, func(rc *agenticrc.Config) {
-			rc.Run.Proxy.AllowedPaths = []agenticrc.AllowedPath{{Host: "raw.example.test", Paths: []string{"/a"}}}
-		})
+		req := msbRequest(flags, nil)
 
 		// Act
 		err := checkCapabilities(req, sandbox.RuntimeDocker, msb)
 
 		// Assert
 		require.NoError(t, err)
-		assert.Regexp(t, "(?s)Docker daemon limits.*allowed_paths.*process limit", errLog.String())
+		assert.Regexp(t, "(?s)Docker daemon limits.*process limit", errLog.String())
 	})
 
 	dindLimits := Flags{Dind: precedence.DindInput{DindFlag: true}, DindLimits: sandbox.ResourceLimits{Memory: "8g"}}
@@ -278,31 +292,6 @@ func Test_checkCapabilities(t *testing.T) {
 		{
 			name: "a missing pids limit is silent",
 			req:  msbRequest(Flags{}, nil),
-		},
-		{
-			name: "missing path rules only warn, naming the layer",
-			req: msbRequest(Flags{Proxy: precedence.ProxyInput{ProxyFlag: true}}, func(rc *agenticrc.Config) {
-				rc.Run.Proxy.AllowedPaths = []agenticrc.AllowedPath{{Host: "raw.example.test", Paths: []string{"/a"}}}
-			}),
-			wantWarn: "msb's network rules can't limit hosts to paths, so they allow the hosts of [[run.proxy.allowed_paths]] in /example.test/project/.agenticrc.toml on every path; use --proxy-backend agentic to limit them",
-		},
-		{
-			name: "path rules with only credentials warn that there is no allowlist",
-			req: msbRequest(Flags{}, func(rc *agenticrc.Config) {
-				rc.Run.Proxy.AllowedPaths = []agenticrc.AllowedPath{
-					{
-						Host:  "raw.example.test",
-						Paths: []string{"/a"},
-					},
-				}
-				rc.Run.Proxy.Credentials = []agenticrc.Credential{
-					{
-						Preset: "github",
-						Secret: "/example.test/token",
-					},
-				}
-			}),
-			wantWarn: "the run has no egress allowlist, so [[run.proxy.allowed_paths]] in /example.test/project/.agenticrc.toml limits nothing; use --proxy-backend agentic to enforce it",
 		},
 		{
 			name:     "missing dind limits only warn",

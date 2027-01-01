@@ -87,15 +87,6 @@ func (p EgressPolicy) WholeHosts() []string {
 	return hosts
 }
 
-// AllowWhole returns rules with each one allowing every path, for a runtime that can't match paths.
-func AllowWhole(rules []AllowRule) []AllowRule {
-	whole := make([]AllowRule, len(rules))
-	for i, rule := range rules {
-		whole[i] = AllowRule{Host: rule.Host}
-	}
-	return whole
-}
-
 // redactedKey returns "[redacted]" for a set key, else "".
 func redactedKey(key []byte) string {
 	if len(key) == 0 {

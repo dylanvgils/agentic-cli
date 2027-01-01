@@ -125,7 +125,8 @@ func newPlan(t *testing.T, svc *Service, c runConfig) *Plan {
 	t.Helper()
 	t.Setenv("TMPDIR", t.TempDir())
 	require.NoError(t, setupToolState(c.Tool, c.Homes.Tool))
-	r, err := svc.runner(c.Runtime.Name, "")
+	backend := precedence.ProxyBackend(precedence.ProxyInput{}, c.RC)
+	r, err := svc.runner(c.Runtime.Name, backend)
 	require.NoError(t, err)
 	return &Plan{
 		runner: r,

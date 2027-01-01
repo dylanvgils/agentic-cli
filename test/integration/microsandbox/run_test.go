@@ -153,20 +153,40 @@ func TestMicrosandboxRun(t *testing.T) {
 	t.Run("allowlist blocks other hosts", func(t *testing.T) {
 		t.Parallel()
 
-		// Arrange
 		platform.SkipWithoutInternet(t, "example.com")
 		script := reachableScript("allowed", "https://example.com") + "; " + reachableScript("other", "https://example.org")
+		for _, tc := range []struct {
+			name string
+			run  func(t *testing.T) *platform.ToolRun
+		}{
+			{
+				name: "with agentic-proxy by default",
+				run:  platform.NewToolRun,
+			},
+			{
+				name: "with msb rules",
+				run: func(t *testing.T) *platform.ToolRun {
+					return platform.NewToolRun(t).WithProxyBackend("native")
+				},
+			},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
 
-		// Act
-		out := platform.NewToolRun(t).
-			InMicrosandbox().
-			Allowing("example.com").
-			WithProxy().
-			Run(script)
+				// Arrange
+				run := tc.run(t).
+					InMicrosandbox().
+					Allowing("example.com").
+					WithProxy()
 
-		// Assert
-		assert.Contains(t, out, "allowed=ok")
-		assert.Contains(t, out, "other=blocked")
+				// Act
+				out := run.Run(script)
+
+				// Assert
+				assert.Contains(t, out, "allowed=ok")
+				assert.Contains(t, out, "other=blocked")
+			})
+		}
 	})
 
 	t.Run("without the proxy blocks the host", func(t *testing.T) {
