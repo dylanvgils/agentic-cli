@@ -187,9 +187,38 @@ func installBinary(stagingPath, targetPath string) error {
 		return fmt.Errorf("set permissions on new binary: %w", err)
 	}
 
-	if err := os.Rename(stagingPath, targetPath); err != nil {
+	if err := replaceBinary(stagingPath, targetPath); err != nil {
 		_ = os.Remove(stagingPath)
 		return fmt.Errorf("replace binary: %w", err)
+	}
+
+	return nil
+}
+
+// replaceBinary renames stagingPath to targetPath, which may be the running binary.
+func replaceBinary(stagingPath, targetPath string) error {
+	if runtime.GOOS == "windows" {
+		return swapBinary(stagingPath, targetPath)
+	}
+
+	return os.Rename(stagingPath, targetPath)
+}
+
+// swapBinary first moves targetPath to .old, as Windows can't replace a running binary.
+func swapBinary(stagingPath, targetPath string) error {
+	// Left by the previous upgrade, as a running binary can't be deleted either
+	oldPath := targetPath + ".old"
+	if err := os.Remove(oldPath); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+
+	if err := os.Rename(targetPath, oldPath); err != nil {
+		return err
+	}
+
+	if err := os.Rename(stagingPath, targetPath); err != nil {
+		restoreErr := os.Rename(oldPath, targetPath)
+		return errors.Join(err, restoreErr)
 	}
 
 	return nil

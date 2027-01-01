@@ -1,6 +1,6 @@
 name: Install scripts
 
-# Installs the latest release on the systems the unit tests don't run on
+# Installs the latest release for real; the unit tests only use fake downloads
 on:
   pull_request:
     paths:
@@ -19,9 +19,14 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  macos:
-    runs-on: macos-latest
+  unix:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.name }}-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        name: [ubuntu, macos]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 

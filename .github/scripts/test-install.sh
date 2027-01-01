@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs one step of the macOS job in install.yml: test-install.sh <step>
+# Runs one step of the Linux and macOS jobs in install.yml: test-install.sh <step>
 set -euo pipefail
 
 # --- Variables ---
