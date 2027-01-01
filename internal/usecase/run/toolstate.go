@@ -31,6 +31,16 @@ func setupToolState(t tools.Tool, toolHome string) error {
 	return nil
 }
 
+// stateFilePaths returns the host path of each of t's StateFiles.
+func stateFilePaths(t tools.Tool, toolHome string) []string {
+	paths := make([]string, len(t.Runtime.StateFiles))
+	for i, file := range t.Runtime.StateFiles {
+		name := filepath.FromSlash(file.Path)
+		paths[i] = filepath.Join(toolHome, tools.ToolsDirName, t.Name, name)
+	}
+	return paths
+}
+
 // writeIfMissing writes content to path unless path exists.
 func writeIfMissing(path, content string) error {
 	_, err := os.Stat(path)

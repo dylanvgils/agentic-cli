@@ -143,19 +143,26 @@ func (m mountSet) checkConfigNotMounted() error {
 // runMountList lists the tool's mounts: its own, flag and config mounts, sandbox dirs, marketplaces, instructions, then the CA bundle.
 func runMountList(c runConfig, files runFiles, marketplaceMounts []string) ([]sandbox.Mount, error) {
 	mounts := slices.Concat(c.Mounts.Base, c.Mounts.SandboxDirs)
-	specs := slices.Clone(marketplaceMounts)
-	for _, spec := range []string{files.Instructions, files.CABundle} {
-		if spec != "" {
-			specs = append(specs, spec)
-		}
+	stateFiles := stateFilePaths(c.Tool, c.Homes.Tool)
+	for i, m := range mounts {
+		mounts[i].File = slices.Contains(stateFiles, m.Source)
 	}
-	for _, spec := range specs {
+
+	fileSpecs := []string{files.Instructions, files.CABundle}
+	for _, spec := range slices.Concat(marketplaceMounts, fileSpecs) {
+		if spec == "" {
+			continue
+		}
+
 		m, err := sandbox.ParseMount(spec, c.Homes.Tool, c.Homes.Container)
 		if err != nil {
 			return nil, err
 		}
+
+		m.File = slices.Contains(fileSpecs, spec)
 		mounts = append(mounts, m)
 	}
+
 	return mounts, nil
 }
 
