@@ -15,22 +15,31 @@ import (
 )
 
 // prepareInstructions writes content into run id's instructions snapshot and returns its mount spec, or strips any stale
-// managed block in place and returns "" when content is empty; a tool without an instructions file gets "".
+// managed block in place and returns "" when content is empty; a tool without an instructions file gets "". A dry run
+// writes nothing.
 func (s *Service) prepareInstructions(c runConfig, id sandbox.RunID, content string) (string, error) {
 	if !c.Tool.Runtime.HasInstructions() {
 		return "", nil
 	}
 	if content == "" {
+		if c.DryRun {
+			return "", nil
+		}
 		return "", writeToolInstructions(c.Tool.Runtime, c.Homes.Tool, "")
 	}
 
 	toolsDir := filepath.Join(c.Homes.Tool, tools.ToolsDirName)
 	hostPath := c.Tool.Runtime.InstructionsHostPath(c.Homes.Tool)
 	path := snapshotPath(id, hostPath)
+	mount := sandbox.VolumeMount(path, c.Tool.Runtime.InstructionsContainerPath)
+	if c.DryRun {
+		return mount, nil
+	}
+
 	if err := instructions.PrepareSnapshot(toolsDir, hostPath, content, path); err != nil {
 		return "", err
 	}
-	return sandbox.VolumeMount(path, c.Tool.Runtime.InstructionsContainerPath), nil
+	return mount, nil
 }
 
 // buildInstructions assembles the environment-instructions Markdown for the tool's global instructions file, or "" when disabled via [run.instructions].

@@ -19,7 +19,7 @@ func (s *Service) ToolNeedsMarketplaceSync(tool tools.Tool, rc *agenticrc.Config
 	return err == nil && len(marketplaces) > 0
 }
 
-// syncToolMarketplaces syncs the marketplaces c's tool configures and returns each mount spec plus name.
+// syncToolMarketplaces returns each marketplace's mount spec and name, synced unless it's a dry run.
 func (s *Service) syncToolMarketplaces(c runConfig) (mounts, names []string, err error) {
 	tool := c.Target.ToolName
 	if len(c.Marketplaces) == 0 {
@@ -28,6 +28,11 @@ func (s *Service) syncToolMarketplaces(c runConfig) (mounts, names []string, err
 
 	baseDir := filepath.Join(c.Homes.Tool, agentichome.MarketplacesDirName)
 	entries := marketplaceEntries(c.Marketplaces)
+	if c.DryRun {
+		mounts, names = toolMarketplaceMounts(unsyncedResults(entries))
+		return mounts, names, nil
+	}
+
 	results, err := s.syncMarketplaces(entries, func(e marketplace.Entry) string {
 		cloneDir := marketplace.CloneDirName(e.URL)
 		return filepath.Join(baseDir, cloneDir)
@@ -67,6 +72,15 @@ func marketplaceEntries(configured []precedence.Marketplace) []marketplace.Entry
 		}
 	}
 	return entries
+}
+
+// unsyncedResults returns a result for each entry as if it was synced.
+func unsyncedResults(entries []marketplace.Entry) []marketplace.Result {
+	results := make([]marketplace.Result, len(entries))
+	for i, e := range entries {
+		results[i] = marketplace.Result{Entry: e}
+	}
+	return results
 }
 
 // marketplacePlugins returns the plugins of configured, each as <marketplace>/<plugin>.

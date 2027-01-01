@@ -2,6 +2,7 @@ package run
 
 import (
 	"flag"
+	"io/fs"
 	"net"
 	"os"
 	"path/filepath"
@@ -458,6 +459,32 @@ func marketplaceRun(t *testing.T, toolHome string, rc *agenticrc.Config) runConf
 func builtinRegistry() *tools.Registry {
 	builtinTools := builtin.Tools()
 	return tools.NewRegistry(builtinTools...)
+}
+
+// readTree returns the content of every file below dir by relative path, and "dir" for each dir.
+func readTree(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	tree := map[string]string{}
+	err := filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+
+		rel, err := filepath.Rel(dir, path)
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			tree[rel] = "dir"
+			return nil
+		}
+
+		content, err := os.ReadFile(path)
+		tree[rel] = string(content)
+		return err
+	})
+	require.NoError(t, err)
+	return tree
 }
 
 // writePackageJSON makes dir a Node package, creating it if needed.
