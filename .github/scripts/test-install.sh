@@ -7,7 +7,7 @@ set -euo pipefail
 INSTALL_PATH="${HOME}/.local/bin/agentic"
 DATA_DIR="${HOME}/.agentic"
 OLD_BINARY="${RUNNER_TEMP}/agentic-old"
-# Older than any release, so an install or upgrade always changes the version
+# Older than the latest release, so an install or upgrade changes the version
 OLD_VERSION="v0.1.0"
 VERSION_VAR="github.com/dylanvgils/agentic-cli/internal/infra/buildinfo.Version"
 
@@ -39,13 +39,31 @@ check_version_changed() {
   fi
 }
 
+# start_old_binary leaves it waiting for a secret on an open stdin and sets OLD_PID.
+start_old_binary() {
+  local stdin="${RUNNER_TEMP}/stdin"
+  mkfifo "${stdin}"
+  exec 3<>"${stdin}"
+
+  "${INSTALL_PATH}" secret set install-test <&3 &
+  OLD_PID=$!
+  sleep 5
+}
+
+stop_old_binary() {
+  if ! kill "${OLD_PID}"; then
+    fail "the running agentic stopped before the install was done"
+  fi
+}
+
 build_old() {
   go build -ldflags "-X ${VERSION_VAR}=${OLD_VERSION}" -o "${OLD_BINARY}" ./cmd/cli
 }
 
-# use_github_token avoids the rate limit for anonymous API calls on shared runner IPs.
+# use_github_token sends it only to the API, which rate limits anonymous calls per IP.
 use_github_token() {
-  echo "header = \"Authorization: Bearer ${GITHUB_TOKEN}\"" >"${HOME}/.curlrc"
+  echo "machine api.github.com login x-access-token password ${GITHUB_TOKEN}" >"${HOME}/.netrc"
+  echo "netrc" >"${HOME}/.curlrc"
 }
 
 install_latest() {
@@ -55,20 +73,9 @@ install_latest() {
 
 install_while_running() {
   place_old_binary
-
-  # Waits for a secret on the open stdin
-  local stdin="${RUNNER_TEMP}/stdin"
-  mkfifo "${stdin}"
-  exec 3<>"${stdin}"
-  "${INSTALL_PATH}" secret set install-test <&3 &
-  local pid=$!
-  sleep 5
-
+  start_old_binary
   run_install_script
-
-  if ! kill "${pid}"; then
-    fail "the running agentic stopped before the install was done"
-  fi
+  stop_old_binary
   check_version_changed
 }
 

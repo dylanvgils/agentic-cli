@@ -8,7 +8,7 @@ $InstallDir = Join-Path $env:LOCALAPPDATA "Programs\agentic"
 $InstallPath = Join-Path $InstallDir "agentic.exe"
 $DataDir = Join-Path $env:APPDATA "agentic"
 $OldBinary = Join-Path $env:RUNNER_TEMP "agentic-old.exe"
-# Older than any release, so an install or upgrade always changes the version
+# Older than the latest release, so an install or upgrade changes the version
 $OldVersion = "v0.1.0"
 $VersionVar = "github.com/dylanvgils/agentic-cli/internal/infra/buildinfo.Version"
 
@@ -30,7 +30,7 @@ function Assert-ExitCode {
 
 function Assert-VersionChanged {
   $Version = & $InstallPath version | Out-String
-  Assert-ExitCode "agentic version"
+  Assert-ExitCode -Command "agentic version"
   Write-Host $Version
 
   if ($Version.Contains($OldVersion)) {
@@ -38,9 +38,37 @@ function Assert-VersionChanged {
   }
 }
 
+function Copy-OldBinary {
+  Copy-Item $OldBinary $InstallPath -Force
+}
+
+# Returns the process, which waits for a secret on an open stdin.
+function Start-OldBinary {
+  $Start = New-Object `
+    -TypeName System.Diagnostics.ProcessStartInfo `
+    -ArgumentList $InstallPath, "secret set install-test"
+  $Start.UseShellExecute = $false
+  $Start.RedirectStandardInput = $true
+
+  $Process = [System.Diagnostics.Process]::Start($Start)
+  Start-Sleep -Seconds 5
+  return $Process
+}
+
+function Stop-OldBinary {
+  param([System.Diagnostics.Process]$Process)
+
+  if ($Process.HasExited) {
+    throw "the running agentic stopped before the install was done"
+  }
+
+  $Process.Kill()
+  $Process.WaitForExit()
+}
+
 function Build-Old {
   go build -ldflags "-X $VersionVar=$OldVersion" -o $OldBinary ./cmd/cli
-  Assert-ExitCode "go build"
+  Assert-ExitCode -Command "go build"
 }
 
 function Test-Install {
@@ -49,38 +77,30 @@ function Test-Install {
 }
 
 function Test-InstallWhileRunning {
-  Copy-Item $OldBinary $InstallPath -Force
-
-  # Waits for a secret on the open stdin
-  $Start = New-Object System.Diagnostics.ProcessStartInfo $InstallPath, "secret set install-test"
-  $Start.UseShellExecute = $false
-  $Start.RedirectStandardInput = $true
-  $Running = [System.Diagnostics.Process]::Start($Start)
-  Start-Sleep -Seconds 5
-
+  Copy-OldBinary
+  $Process = Start-OldBinary
   Invoke-InstallScript
-
-  if ($Running.HasExited) {
-    throw "the running agentic stopped before the install was done"
-  }
-  $Running.Kill()
-  $Running.WaitForExit()
+  Stop-OldBinary -Process $Process
   Assert-VersionChanged
 }
 
 function Test-Upgrade {
-  Copy-Item $OldBinary $InstallPath -Force
+  Copy-OldBinary
 
   & $InstallPath upgrade
-  Assert-ExitCode "agentic upgrade"
+  Assert-ExitCode -Command "agentic upgrade"
   Assert-VersionChanged
 }
 
 function Test-Remove {
   New-Item -ItemType Directory -Force -Path $DataDir | Out-Null
 
-  $Out = powershell -NonInteractive -ExecutionPolicy Bypass -File .\install.ps1 -Remove | Out-String
-  Assert-ExitCode "install.ps1 -Remove"
+  $Out = powershell `
+    -NonInteractive `
+    -ExecutionPolicy Bypass `
+    -File .\install.ps1 `
+    -Remove | Out-String
+  Assert-ExitCode -Command "install.ps1 -Remove"
   Write-Host $Out
 
   if (-not $Out.Contains("Kept $DataDir")) {
