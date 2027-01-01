@@ -49,7 +49,7 @@ func (s *Service) Apply(plan *Plan) error {
 	return plan.runner.Run(rs, plan.config.Registry, logDir)
 }
 
-// DryRun prints the commands Apply would run; its run gets a temp dir for the snapshot but no watchdog.
+// DryRun prints the commands Apply would run; its run gets a temp dir but no watchdog.
 func (s *Service) DryRun(plan *Plan) error {
 	run, rs, err := s.start(plan, false)
 	if err != nil {
@@ -59,6 +59,7 @@ func (s *Service) DryRun(plan *Plan) error {
 		endErr := s.endRun(run)
 		warnOnEndRunError(endErr)
 	}()
+
 	logDir := runLogDir(run, time.Now())
 	return plan.runner.DryRun(rs, logDir)
 }

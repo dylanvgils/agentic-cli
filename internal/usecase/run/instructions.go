@@ -14,22 +14,24 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
-// prepareInstructions writes content into run id's instructions snapshot and returns its mount spec, or strips any stale
-// managed block in place and returns "" when content is empty; a tool without an instructions file gets "".
+// prepareInstructions returns run id's snapshot mount, written unless it's a dry run.
 func (s *Service) prepareInstructions(c runConfig, id sandbox.RunID, content string) (string, error) {
 	if !c.Tool.Runtime.HasInstructions() {
 		return "", nil
 	}
-	if content == "" {
-		return "", writeToolInstructions(c.Tool.Runtime, c.Homes.Tool, "")
-	}
 
-	toolsDir := filepath.Join(c.Homes.Tool, tools.ToolsDirName)
 	hostPath := c.Tool.Runtime.InstructionsHostPath(c.Homes.Tool)
 	path := snapshotPath(id, hostPath)
-	if err := instructions.PrepareSnapshot(toolsDir, hostPath, content, path); err != nil {
-		return "", err
+	if !c.DryRun {
+		if err := writeRunInstructions(c, path, content); err != nil {
+			return "", err
+		}
 	}
+
+	if content == "" {
+		return "", nil
+	}
+
 	return sandbox.VolumeMount(path, c.Tool.Runtime.InstructionsContainerPath), nil
 }
 
@@ -122,6 +124,17 @@ func (s *Service) saveSnapshot(run sandbox.RunRef) error {
 		return fmt.Errorf("save instructions: %w", err)
 	}
 	return nil
+}
+
+// writeRunInstructions writes the snapshot to path; without content it strips the block.
+func writeRunInstructions(c runConfig, path, content string) error {
+	if content == "" {
+		return writeToolInstructions(c.Tool.Runtime, c.Homes.Tool, "")
+	}
+
+	toolsDir := filepath.Join(c.Homes.Tool, tools.ToolsDirName)
+	hostPath := c.Tool.Runtime.InstructionsHostPath(c.Homes.Tool)
+	return instructions.PrepareSnapshot(toolsDir, hostPath, content, path)
 }
 
 // writeToolInstructions writes content as the managed block of rt's global instructions file.

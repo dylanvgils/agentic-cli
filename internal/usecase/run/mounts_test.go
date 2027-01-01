@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
+	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
@@ -240,9 +241,17 @@ func Test_mountSet_checkConfigNotMounted(t *testing.T) {
 func Test_runMountList(t *testing.T) {
 	// Arrange
 	base := sandbox.Mount{Source: "/flag", Target: "/flag"}
+	stateFile := sandbox.Mount{
+		Source: filepath.Join("/tool-home", tools.ToolsDirName, "testtool", "state.json"),
+		Target: "/state.json",
+	}
 	c := runConfig{
+		Tool: tools.Tool{
+			Name:    "testtool",
+			Runtime: tools.Runtime{StateFiles: []tools.StateFile{{Path: "state.json"}}},
+		},
 		Homes:  homes{Tool: "/tool-home", Container: "/home/agent"},
-		Mounts: runMounts{Base: []sandbox.Mount{base}},
+		Mounts: runMounts{Base: []sandbox.Mount{base, stateFile}},
 	}
 	files := runFiles{Instructions: "/snapshot.md:$CONTAINER_HOME/instructions.md"}
 
@@ -253,8 +262,17 @@ func Test_runMountList(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []sandbox.Mount{
 		base,
+		{
+			Source: stateFile.Source,
+			Target: stateFile.Target,
+			File:   true,
+		},
 		{Source: "/tool-home/marketplace", Target: "/marketplace", ReadOnly: true},
-		{Source: "/snapshot.md", Target: "/home/agent/instructions.md"},
+		{
+			Source: "/snapshot.md",
+			Target: "/home/agent/instructions.md",
+			File:   true,
+		},
 	}, result)
 }
 

@@ -465,8 +465,13 @@ func credentialEnv(rs sandbox.RunSpec) []string {
 
 // mountArg maps a bind mount to --mount-file or --mount-dir, keeping only the ro option.
 func mountArg(m sandbox.Mount) string {
+	isFile := m.File
+	if info, err := os.Stat(m.Source); err == nil {
+		isFile = !info.IsDir()
+	}
+
 	flag := "mount-dir"
-	if info, err := os.Stat(m.Source); err == nil && !info.IsDir() {
+	if isFile {
 		flag = "mount-file"
 	}
 

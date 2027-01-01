@@ -1,6 +1,7 @@
 package run
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -115,6 +116,27 @@ func Test_Service_syncToolMarketplaces(t *testing.T) {
 			tools.MarketplaceMount("acme", wantDirName),
 		}, mounts)
 		assert.Equal(t, []string{"acme"}, names)
+	})
+
+	t.Run("dry run returns mounts and names without syncing or recording usage", func(t *testing.T) {
+		// Arrange
+		home := t.TempDir()
+		sync := func([]marketplace.Entry, func(marketplace.Entry) string) ([]marketplace.Result, error) {
+			return nil, errors.New("synced")
+		}
+		svc := newSyncingService(&dockertest.Fake{}, sync)
+		c := marketplaceRun(t, home, acme)
+		c.DryRun = true
+
+		// Act
+		mounts, names, err := svc.syncToolMarketplaces(c)
+
+		// Assert
+		require.NoError(t, err)
+		cloneDir := marketplace.CloneDirName("git@example.com:acme.git")
+		assert.Equal(t, []string{tools.MarketplaceMount("acme", cloneDir)}, mounts)
+		assert.Equal(t, []string{"acme"}, names)
+		assert.NoDirExists(t, filepath.Join(home, "marketplaces"))
 	})
 
 	t.Run("sync error is wrapped with tool name", func(t *testing.T) {

@@ -54,10 +54,6 @@ func NewSyncer(g Git) *Syncer {
 
 // Sync clones each entry (if missing) or fetches+resets it (if present), in order.
 func (s *Syncer) Sync(entries []Entry, dirFor func(e Entry) string) ([]Result, error) {
-	if err := checkDuplicateNames(entries); err != nil {
-		return nil, err
-	}
-
 	results := make([]Result, 0, len(entries))
 	for _, e := range entries {
 		dir := dirFor(e)
@@ -114,17 +110,6 @@ func urlSlug(url string) string {
 		return "marketplace"
 	}
 	return safeSlugPattern.ReplaceAllString(trimmed, "-")
-}
-
-func checkDuplicateNames(entries []Entry) error {
-	seen := make(map[string]bool, len(entries))
-	for _, e := range entries {
-		if seen[e.Name] {
-			return fmt.Errorf("duplicate marketplace name %q", e.Name)
-		}
-		seen[e.Name] = true
-	}
-	return nil
 }
 
 func dirExists(dir string) (bool, error) {
