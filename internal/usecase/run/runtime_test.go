@@ -98,6 +98,7 @@ func TestService_Apply(t *testing.T) {
 		svc.watchdog = w
 		c := newTestRunConfig(t)
 		c.Runtime.Name = sandbox.RuntimeMicrosandbox
+		c.RC.Run.Proxy.Backend = agenticrc.BackendNative
 		c.Egress.Mode = sandbox.EgressMonitor
 		plan := newPlan(t, svc, c)
 
@@ -177,6 +178,7 @@ func TestService_DryRun(t *testing.T) {
 		svc := newTestService(&dockertest.Fake{}, m)
 		c := newTestRunConfig(t)
 		c.Runtime.Name = sandbox.RuntimeMicrosandbox
+		c.RC.Run.Proxy.Backend = agenticrc.BackendNative
 		c.Egress.Mode = sandbox.EgressMonitor
 		plan := newPlan(t, svc, c)
 
@@ -195,7 +197,6 @@ func TestService_Capabilities(t *testing.T) {
 		// Arrange
 		rc := &agenticrc.Config{Run: agenticrc.Run{
 			Runtime: string(sandbox.RuntimeMicrosandbox),
-			Proxy:   agenticrc.Proxy{Backend: agenticrc.BackendAgentic},
 		}}
 
 		// Act
@@ -233,9 +234,9 @@ func Test_Service_runner(t *testing.T) {
 		assert.Equal(t, dockerRunner{docker: svc.docker, sidecarImages: svc.sidecarImages}, empty)
 	})
 
-	t.Run("microsandbox gets the microsandbox runner", func(t *testing.T) {
+	t.Run("microsandbox with the native backend gets the runner without agentic-proxy", func(t *testing.T) {
 		// Act
-		r, err := svc.runner(sandbox.RuntimeMicrosandbox, "")
+		r, err := svc.runner(sandbox.RuntimeMicrosandbox, agenticrc.BackendNative)
 
 		// Assert
 		require.NoError(t, err)
@@ -246,9 +247,9 @@ func Test_Service_runner(t *testing.T) {
 		}, r)
 	})
 
-	t.Run("microsandbox with the agentic backend gets the agentic-proxy runner", func(t *testing.T) {
+	t.Run("microsandbox gets the agentic-proxy runner by default", func(t *testing.T) {
 		// Act
-		r, err := svc.runner(sandbox.RuntimeMicrosandbox, agenticrc.BackendAgentic)
+		r, err := svc.runner(sandbox.RuntimeMicrosandbox, "")
 
 		// Assert
 		require.NoError(t, err)
@@ -284,6 +285,7 @@ func Test_Service_checkRuntime(t *testing.T) {
 		// Arrange
 		req := newResolveRequest(t)
 		req.Flags.Runtime = sandbox.RuntimeMicrosandbox
+		req.Flags.Proxy.Backend = agenticrc.BackendNative
 		req.Flags.Proxy.MonitorFlag = true
 		checked := false
 		m := &microsandboxtest.Fake{AvailableFn: func() error {
@@ -295,7 +297,7 @@ func Test_Service_checkRuntime(t *testing.T) {
 		_, err := newTestService(&dockertest.Fake{}, m).checkRuntime(req, chooseRuntime(req.Flags, req.Project.Config))
 
 		// Assert
-		require.ErrorContains(t, err, "does not support proxy monitor mode (--proxy-monitor)")
+		require.ErrorContains(t, err, "have no monitor mode (--proxy-monitor)")
 		assert.False(t, checked)
 	})
 
@@ -316,6 +318,7 @@ func Test_Service_checkRuntime(t *testing.T) {
 		errLog := iostreamstest.StubErr(t)
 		req := newResolveRequest(t)
 		req.Flags.Runtime = sandbox.RuntimeMicrosandbox
+		req.Flags.Proxy.Backend = agenticrc.BackendNative
 		req.Flags.Proxy.ProxyFlag = true
 		req.Flags.Proxy.Integrations = []string{"maven"}
 		svc := newTestService(&dockertest.Fake{}, &microsandboxtest.Fake{})

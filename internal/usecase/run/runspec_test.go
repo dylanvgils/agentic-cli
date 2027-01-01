@@ -165,9 +165,12 @@ func Test_Service_buildSpec(t *testing.T) {
 			wantMode: sandbox.EgressEnforce,
 		},
 		{
-			name:     "microsandbox credentials wired without the proxy, placeholder env or image inspect",
-			svc:      newTestService(&dockertest.Fake{}, &microsandboxtest.Fake{}),
-			flags:    Flags{Runtime: sandbox.RuntimeMicrosandbox},
+			name: "native microsandbox credentials wired without the proxy, placeholder env or image inspect",
+			svc:  newTestService(&dockertest.Fake{}, &microsandboxtest.Fake{}),
+			flags: Flags{
+				Runtime: sandbox.RuntimeMicrosandbox,
+				Proxy:   precedence.ProxyInput{Backend: agenticrc.BackendNative},
+			},
 			wantMode: sandbox.EgressOff,
 		},
 	} {

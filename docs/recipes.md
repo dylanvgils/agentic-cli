@@ -146,7 +146,7 @@ Let the agent pull private images with [`--dind`](docker-in-docker.md#private-re
     agentic run claude -- docker pull harbor.example.com/<project>/<image>
     ```
 
-A Harbor on a private IP works too, if its certificate comes from a public CA. With microsandbox, this recipe needs [`backend = "agentic"`](egress-proxy.md#with-microsandbox).
+A Harbor on a private IP works too, if its certificate comes from a public CA. With microsandbox, this recipe doesn't work with [`backend = "native"`](egress-proxy.md#with-microsandbox).
 
 ### With your own Harbor account
 

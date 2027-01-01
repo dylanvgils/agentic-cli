@@ -149,7 +149,7 @@ func (s *Service) runner(runtime sandbox.Runtime, backend string) (runner, error
 			docker:        s.docker,
 			microsandbox:  s.microsandbox,
 			sidecarImages: s.sidecarImages,
-			agenticProxy:  backend == agenticrc.BackendAgentic,
+			agenticProxy:  backend != agenticrc.BackendNative,
 		}, nil
 	default:
 		return nil, fmt.Errorf("unknown runtime %q", runtime)

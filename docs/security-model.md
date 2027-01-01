@@ -39,7 +39,7 @@ flowchart LR
         tool[Tool]
         dockerd["dockerd<br/>(--dind)"]
     end
-    egress["msb rules or agentic-proxy<br/>(--proxy)"]
+    egress["agentic-proxy or msb rules<br/>(--proxy)"]
     net((Internet))
 
     files --> tool
@@ -51,7 +51,7 @@ flowchart LR
 
 - **Inside**: the same mounts, its own kernel and a disk that's discarded on exit. The container's read-only root and dropped capabilities don't apply.
 - **Docker**: with `--dind` the tool can become root in the VM, as dockerd runs as root there.
-- **Network**: msb or [agentic-proxy](egress-proxy.md#with-microsandbox) enforces the allowlist from outside the VM. Without `--proxy` (dotted line), the VM can't reach your LAN or the host.
+- **Network**: [agentic-proxy, or msb](egress-proxy.md#with-microsandbox), enforces the allowlist from outside the VM. Without `--proxy` (dotted line), the VM can't reach your LAN or the host.
 
 ## Layers
 

@@ -180,10 +180,15 @@ func Test_Service_buildInstructions(t *testing.T) {
 			tool:   "opencode",
 			flags: Flags{
 				Runtime: sandbox.RuntimeMicrosandbox,
-				Proxy:   precedence.ProxyInput{ProxyFlag: true},
-				Dind:    precedence.DindInput{DindFlag: true},
+				Proxy: precedence.ProxyInput{
+					ProxyFlag: true,
+					Backend:   agenticrc.BackendNative,
+				},
+				Dind: precedence.DindInput{DindFlag: true},
 			},
-			rc: agenticrc.Run{Proxy: proxyRC},
+			rc: agenticrc.Run{Proxy: agenticrc.Proxy{
+				AllowedHosts: []string{"extra.example.test", "raw.example.test"},
+			}},
 		},
 		{
 			golden: "vm-registry-dind",
@@ -192,6 +197,7 @@ func Test_Service_buildInstructions(t *testing.T) {
 			tool:   "claude",
 			flags: Flags{
 				Runtime: sandbox.RuntimeMicrosandbox,
+				Proxy:   precedence.ProxyInput{Backend: agenticrc.BackendNative},
 				Dind:    precedence.DindInput{DindFlag: true},
 			},
 			rc: agenticrc.Run{Proxy: pushRC},
@@ -214,11 +220,8 @@ func Test_Service_buildInstructions(t *testing.T) {
 			tool:   "claude",
 			flags: Flags{
 				Runtime: sandbox.RuntimeMicrosandbox,
-				Proxy: precedence.ProxyInput{
-					ProxyFlag: true,
-					Backend:   agenticrc.BackendAgentic,
-				},
-				Dind: precedence.DindInput{DindFlag: true},
+				Proxy:   precedence.ProxyInput{ProxyFlag: true},
+				Dind:    precedence.DindInput{DindFlag: true},
 			},
 		},
 	}

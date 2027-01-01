@@ -158,7 +158,7 @@
             "backend": {
               "type": "string",
               "enum": ["native", "agentic"],
-              "description": "What enforces the allowlist on microsandbox: \"native\" msb rules or \"agentic\" agentic-proxy. Docker always uses agentic-proxy. --proxy-backend overrides it. Default: native."
+              "description": "What enforces the allowlist on microsandbox: \"agentic\" agentic-proxy or \"native\" msb rules. Docker always uses agentic-proxy. --proxy-backend overrides it. Default: agentic."
             },
             "allowed_hosts": {
               "type": "array",

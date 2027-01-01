@@ -12,9 +12,9 @@ Pick one per run with `--runtime`, or per project with [`runtime`](config.md#run
 | **Boundary**           | The Docker host's kernel, shared with other containers | Its own kernel                                                           |
 | **Inside**             | Non-root, read-only root filesystem, no capabilities   | Non-root, writable root filesystem that's discarded on exit              |
 | **Network by default** | The internet, your LAN and the Docker host             | The internet, not your LAN or the host                                   |
-| **With `--proxy`**     | agentic-proxy enforces and logs the allowlist          | msb's rules, or [agentic-proxy](egress-proxy.md#with-microsandbox)       |
+| **With `--proxy`**     | agentic-proxy enforces and logs the allowlist          | The same, or [msb's own rules](egress-proxy.md#with-microsandbox)        |
 | **With `--dind`**      | A rootless Docker daemon in a sidecar                  | A Docker daemon in the VM, through which the agent can become root there |
-| **Needs**              | Docker                                                 | Docker to build the images, msb and hardware virtualization              |
+| **Needs**              | Docker                                                 | Docker for the images and the proxy, msb and hardware virtualization     |
 | **Maturity**           | Well tested                                            | Newer, see [Layers](security-model.md#layers)                            |
 
 Start with the container. Use the microVM when a kernel exploit in the sandbox must not reach your machine.

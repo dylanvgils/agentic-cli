@@ -86,7 +86,7 @@ type Proxy struct {
 	AllowedHosts []string `toml:"allowed_hosts,omitempty"`
 	// Mode selects how the proxy enforces AllowedHosts: "enforce" (default) blocks disallowed hosts, "monitor" only logs the verdict.
 	Mode string `toml:"mode,omitempty"`
-	// Backend picks what enforces AllowedHosts on microsandbox: "native" (default) msb rules or "agentic" agentic-proxy.
+	// Backend enforces AllowedHosts on microsandbox: "agentic" (default) or "native" msb rules.
 	Backend     string       `toml:"backend,omitempty"`
 	Credentials []Credential `toml:"credentials,omitempty"`
 	// AllowedPaths allows only some paths on hosts not in AllowedHosts; the proxy decrypts them to check each request

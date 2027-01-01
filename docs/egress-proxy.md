@@ -82,20 +82,20 @@ Also allow the other hosts your build downloads from, such as the Gradle wrapper
 
 ## With microsandbox
 
-With the [microsandbox runtime](microsandbox.md), msb's own network rules enforce the allowlist by default. Set `backend = "agentic"` (or `--proxy-backend agentic`) to use agentic-proxy instead. Docker runs always use agentic-proxy.
+With the [microsandbox runtime](microsandbox.md), agentic-proxy enforces the allowlist too. Set `backend = "native"` (or `--proxy-backend native`) to use msb's own network rules instead, for example when your Docker context is on another machine. Docker runs always use agentic-proxy.
 
-|                                                                   | msb rules (default)                                                                    | agentic-proxy             |
-| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------- |
-| Access log, summary                                               | No                                                                                     | Yes                       |
-| Monitor mode                                                      | Refused                                                                                | Yes                       |
-| [Path rules](#path-rules)                                         | Not enforced: the host, and its credentials, are allowed on every path, with a warning | Yes                       |
-| [Credentials](credential-injection.md)                            | Injected by msb                                                                        | Injected by the proxy     |
-| [Pull-only registries](docker-in-docker.md#private-registries)    | Refused: needs `push = true`                                                           | Yes                       |
-| Proxy env vars, [integrations](#tools-that-ignore-proxy-env-vars) | Not set, not needed                                                                    | Yes, with a per-run token |
-| Reachable                                                         | DNS and allowed hosts on ports 80 and 443                                              | Only the proxy, no DNS    |
+|                                                                   | agentic-proxy (default)                          | msb rules                                                      |
+| ----------------------------------------------------------------- | ------------------------------------------------ | -------------------------------------------------------------- |
+| Access log, summary                                               | Yes                                              | No                                                             |
+| Monitor mode                                                      | Yes                                              | Refused                                                        |
+| [Path rules](#path-rules)                                         | Yes                                              | Refused                                                        |
+| [Credentials](credential-injection.md)                            | Injected by the proxy, and turn the allowlist on | Injected by msb, without an allowlist unless you add `--proxy` |
+| [Pull-only registries](docker-in-docker.md#private-registries)    | Yes                                              | Refused: needs `push = true`                                   |
+| Proxy env vars, [integrations](#tools-that-ignore-proxy-env-vars) | Yes, with a per-run token                        | Not set, not needed                                            |
+| Reachable                                                         | Only the proxy, no DNS                           | DNS and allowed hosts on ports 80 and 443                      |
 
+- **agentic-proxy** runs on your local Docker (a run with a Docker context on another machine is refused) on a random `127.0.0.1` port. Anyone who can read the run's environment can use the proxy token while the run lasts. With `--dind`, pulls, builds and containers in the VM go through the proxy, except under [`run -- <cmd>`](commands.md#running-a-command) without a `docker-registry` credential.
 - **msb rules** inspect all HTTPS, so the tool must trust msb's CA (curl, git, Bun and Java do) and tools that pin certificates fail. Internal hosts that resolve to a private address aren't reachable. `allowed_hosts` entries must be hostnames.
-- **agentic-proxy** runs on your local Docker (the Docker context must be on this machine) on a random `127.0.0.1` port. Anyone who can read the run's environment can use the proxy token while the run lasts. With `--dind`, pulls, builds and containers in the VM go through the proxy, except under [`run -- <cmd>`](commands.md#running-a-command) without a `docker-registry` credential.
 
 ## Access log
 

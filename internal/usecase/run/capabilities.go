@@ -49,7 +49,7 @@ var featureRules = []featureRule{
 		needed: func(flags Flags, rc *agenticrc.Config) bool { return setsPathRules(rc) && viaProxy(flags, rc) },
 		relied: func(rs sandbox.RunSpec) bool { return rs.ProxyEnabled() && rs.Egress.HasPathRules() },
 		spec:   "path rules",
-		warn:   warnPathRules,
+		refuse: refusePathRules,
 	},
 	{
 		field: func(f *sandbox.Features) *bool { return &f.PidsLimit },
@@ -147,11 +147,10 @@ func warnIgnored(req Request, missing sandbox.Features) {
 	}
 }
 
-// refuseProxyMonitor errors on monitor mode on a runtime whose proxy only enforces.
+// refuseProxyMonitor errors on monitor mode, which msb's own rules don't have.
 func refuseProxyMonitor(req Request, _ sandbox.Runtime) error {
-	runtime := runtimeSource(req)
 	source := proxySource(req)
-	return fmt.Errorf("%s does not support proxy monitor mode (%s); pass --proxy to enforce the allowlist instead, or use --runtime docker", runtime, source)
+	return fmt.Errorf("msb's network rules have no monitor mode (%s); use --proxy-backend agentic, or pass --proxy to enforce the allowlist instead", source)
 }
 
 // refusePortsWithProxy errors on ports in a run of req on runtime whose egress goes through the proxy, naming what turns
@@ -174,15 +173,10 @@ func refusePullOnly(req Request, _ sandbox.Runtime) error {
 	return fmt.Errorf("msb's network rules can't keep the docker-registry login of %s pull-only; use --proxy-backend agentic, or set push = true on it to allow pushes", source)
 }
 
-// warnPathRules says why msb's network rules don't limit hosts to paths.
-func warnPathRules(req Request) string {
-	rules := pathRulesSource(req)
-	proxyMode := precedence.RequestedProxyMode(req.Flags.Proxy, req.Project.Config)
-	if !proxyMode.Enabled() {
-		return fmt.Sprintf("the run has no egress allowlist, so %s limits nothing; use --proxy-backend agentic to enforce it", rules)
-	}
-
-	return fmt.Sprintf("msb's network rules can't limit hosts to paths, so they allow the hosts of %s on every path; use --proxy-backend agentic to limit them", rules)
+// refusePathRules errors on path rules msb can't enforce.
+func refusePathRules(req Request, _ sandbox.Runtime) error {
+	source := pathRulesSource(req)
+	return fmt.Errorf("msb's network rules can't limit hosts to the paths of %s; use --proxy-backend agentic", source)
 }
 
 // needsProxyMonitor reports whether flags or rc ask for the proxy's monitor mode.

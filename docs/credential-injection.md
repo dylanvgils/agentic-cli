@@ -21,7 +21,7 @@ Credential injection keeps API keys out of the tool. The tool gets a random plac
 
 3. Run the tool and approve the entry when asked. Each run prints `agentic: injecting credentials for <hosts> (<secret path or store:name>)`.
 
-With the [microsandbox runtime](microsandbox.md), msb swaps the key in itself, unless agentic-proxy is the [backend](egress-proxy.md#with-microsandbox).
+With the [microsandbox runtime](microsandbox.md) and [`backend = "native"`](egress-proxy.md#with-microsandbox), msb swaps the key in itself.
 
 ## Presets
 
@@ -77,7 +77,7 @@ A host `GITHUB_TOKEN` wins over `github-public`. When GitHub rejects that token,
 ## How it works
 
 - **Proxy on**: credentials turn the proxy on in enforce mode, unless monitor mode is set. Their hosts join the allowlist, limited to their [paths](egress-proxy.md#path-rules) when `allowed_paths` names them.
-- **Not with msb rules**: with the microsandbox runtime's default [backend](egress-proxy.md#with-microsandbox), credentials don't limit the network. Add `--proxy` to turn the allowlist on.
+- **Not with msb rules**: with [`backend = "native"`](egress-proxy.md#with-microsandbox) on microsandbox, credentials don't limit the network. Add `--proxy` to turn the allowlist on.
 - **Only credential and path-limited hosts are decrypted**, with a per-run CA that can sign nothing else. Other HTTPS stays an end-to-end encrypted tunnel, and plain HTTP never gets a key.
 - **Only the placeholder is swapped**, in the entry's headers (decoding `Basic` auth first). A request without it passes unchanged.
 - **Missing placeholder**: if a credential host rejects a request (401 or 403) that never sent the placeholder, the run ends with a warning and the log marks it `no-placeholder`, as the tool likely ran unauthenticated. The msb rules don't check this.

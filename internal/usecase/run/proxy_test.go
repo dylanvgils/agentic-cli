@@ -13,6 +13,7 @@ import (
 )
 
 func Test_proxyRules(t *testing.T) {
+	// Arrange
 	rc := &agenticrc.Config{}
 	rc.Run.Proxy.AllowedPaths = []agenticrc.AllowedPath{{Host: "raw.example.test", Paths: []string{"/a"}}}
 	rc.Run.Proxy.Credentials = []agenticrc.Credential{
@@ -20,32 +21,15 @@ func Test_proxyRules(t *testing.T) {
 	}
 	tool := tools.Tool{Runtime: tools.Runtime{AllowedHosts: []string{"api.example.test"}}}
 
-	t.Run("a runtime with path rules keeps the paths", func(t *testing.T) {
-		// Arrange
-		caps := sandbox.Capabilities{Features: sandbox.Features{PathRules: true}}
+	// Act
+	rules := proxyRules(tool, rc, false)
 
-		// Act
-		rules := proxyRules(tool, rc, false, caps)
-
-		// Assert
-		assert.Equal(t, []sandbox.AllowRule{
-			{Host: "api.example.test"},
-			{Host: "cred.example.test"},
-			{Host: "raw.example.test", Paths: []string{"/a"}},
-		}, rules)
-	})
-
-	t.Run("a runtime without path rules allows their hosts whole", func(t *testing.T) {
-		// Act
-		rules := proxyRules(tool, rc, false, sandbox.Capabilities{})
-
-		// Assert
-		assert.Equal(t, []sandbox.AllowRule{
-			{Host: "api.example.test"},
-			{Host: "cred.example.test"},
-			{Host: "raw.example.test"},
-		}, rules)
-	})
+	// Assert
+	assert.Equal(t, []sandbox.AllowRule{
+		{Host: "api.example.test"},
+		{Host: "cred.example.test"},
+		{Host: "raw.example.test", Paths: []string{"/a"}},
+	}, rules)
 }
 
 func Test_proxyIntegrations(t *testing.T) {
