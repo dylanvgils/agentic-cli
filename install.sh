@@ -9,7 +9,7 @@ DATA_DIR="${AGENTIC_HOME:-${HOME}/.agentic}"
 CERT_IDENTITY="https://github.com/dylanvgils/agentic-cli/.github/workflows/nightly-release.yml@refs/heads/main"
 CERT_ISSUER="https://token.actions.githubusercontent.com"
 FIRST_SIGNED_VERSION="0.53.0"
-VERIFY_DOCS="https://github.com/dylanvgils/agentic-cli/blob/main/docs/installation.md#verifying-a-release"
+VERIFY_DOCS="https://dylanvgils.github.io/agentic-cli/installation/#verifying-a-release"
 
 # --- Functions ---
 

@@ -18,7 +18,7 @@ const (
 	certIssuer   = "https://token.actions.githubusercontent.com"
 
 	// verifyDocs explains the signature check.
-	verifyDocs = "https://github.com/dylanvgils/agentic-cli/blob/main/docs/installation.md#verifying-a-release"
+	verifyDocs = "https://dylanvgils.github.io/agentic-cli/installation/#verifying-a-release"
 
 	// firstSignedVersion is the first release published with a signature bundle.
 	firstSignedVersion = "v0.53.0"

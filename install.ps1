@@ -10,7 +10,7 @@ $DataDir = if ($env:AGENTIC_HOME) { $env:AGENTIC_HOME } else { Join-Path $env:AP
 $CertIdentity = "https://github.com/dylanvgils/agentic-cli/.github/workflows/nightly-release.yml@refs/heads/main"
 $CertIssuer = "https://token.actions.githubusercontent.com"
 $FirstSignedVersion = "0.53.0"
-$VerifyDocs = "https://github.com/dylanvgils/agentic-cli/blob/main/docs/installation.md#verifying-a-release"
+$VerifyDocs = "https://dylanvgils.github.io/agentic-cli/installation/#verifying-a-release"
 
 # --- Functions ---
 
