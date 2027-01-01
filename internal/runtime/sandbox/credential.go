@@ -31,6 +31,8 @@ type Credential struct {
 	Username string
 	// PullOnly limits a Docker registry login to pulls
 	PullOnly bool
+	// ExchangesToken marks Hosts that swap the key for a token the tool sends instead
+	ExchangesToken bool
 }
 
 // IsRegistryLogin reports whether c logs docker in to its host.

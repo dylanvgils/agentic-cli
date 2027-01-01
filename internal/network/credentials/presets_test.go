@@ -46,6 +46,19 @@ func Test_presets(t *testing.T) {
 	}
 }
 
+func Test_presets_exchangesToken(t *testing.T) {
+	// Act
+	var exchanging []string
+	for name, p := range presets {
+		if p.exchangesToken {
+			exchanging = append(exchanging, name)
+		}
+	}
+
+	// Assert
+	assert.ElementsMatch(t, []string{"copilot", "docker-registry"}, exchanging)
+}
+
 func Test_presets_github(t *testing.T) {
 	secret := writeSecret(t, "test-secret")
 	tests := []struct {
@@ -143,12 +156,13 @@ func Test_presets_dockerRegistry(t *testing.T) {
 		require.Len(t, resolved, 2)
 		assert.Equal(t, Resolved{
 			Credential: sandbox.Credential{
-				Name:     "AGENTIC_REGISTRY_1",
-				Hosts:    []string{"registry.example.test"},
-				Headers:  []string{"Authorization"},
-				Secret:   "test-secret",
-				Username: "robot$test",
-				PullOnly: true,
+				Name:           "AGENTIC_REGISTRY_1",
+				Hosts:          []string{"registry.example.test"},
+				Headers:        []string{"Authorization"},
+				Secret:         "test-secret",
+				Username:       "robot$test",
+				PullOnly:       true,
+				ExchangesToken: true,
 			},
 			Origin: Origin{
 				Source: secret,

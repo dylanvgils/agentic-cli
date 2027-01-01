@@ -79,15 +79,18 @@ A host `GITHUB_TOKEN` wins over `github-public`. When GitHub rejects that token,
 - **Proxy on**: credentials turn the proxy on in enforce mode, unless monitor mode is set. Their hosts join the allowlist, limited to their [paths](egress-proxy.md#path-rules) when `allowed_paths` names them.
 - **Not with msb rules**: with [`backend = "native"`](egress-proxy.md#with-microsandbox) on microsandbox, credentials don't limit the network. Add `--proxy` to turn the allowlist on.
 - **Only credential and path-limited hosts are decrypted**, with a per-run CA that can sign nothing else. Other HTTPS stays an end-to-end encrypted tunnel, and plain HTTP never gets a key.
-- **Only the placeholder is swapped**, in the entry's headers (decoding `Basic` auth first). A request without it passes unchanged.
+- **Only the placeholder is swapped**, in the entry's headers (decoding `Basic` auth first). A request without any credential passes unchanged.
+- **Other credentials are blocked**: on a key's hosts, one in the entry's header, `Authorization` or `X-Api-Key` gets a 403, so the agent can't send data out with someone else's key. Monitor mode only logs it. The `copilot` and `docker-registry` presets and the msb rules don't check it.
 - **Missing placeholder**: if a credential host rejects a request (401 or 403) that never sent the placeholder, the run ends with a warning and the log marks it `no-placeholder`, as the tool likely ran unauthenticated. The msb rules don't check this.
 - **Secrets stay on the host**: read when the run starts and copied into the proxy, which is removed when the run ends. A secret inside the current directory or any mounted path is refused, as is a mount that contains or sits inside the [secret store](#stored-secrets)'s directory, or running from inside it.
 - **CA trust**: agentic mounts the image's system bundle plus the CA over `/etc/ssl/certs/ca-certificates.crt` and points `SSL_CERT_FILE`, `CURL_CA_BUNDLE`, `GIT_SSL_CAINFO`, `REQUESTS_CA_BUNDLE` and `NODE_EXTRA_CA_CERTS` at it. On the `java` base, the entrypoint adds the CA (and msb's, when msb enforces the allowlist) to a copy of the JDK trust store through `JDK_JAVA_OPTIONS`, keeping your options; the JVM prints `NOTE: Picked up JDK_JAVA_OPTIONS`. These vars and the entries' `env` names are [reserved](volumes-and-ports.md#environment-variables).
 
 ## Limitations
 
+- **Saved logins**: a tool that uses its saved login instead of the key gets a 403. Log out in the tool, or remove the entry.
+- **Placeholder only**: the header may add only a scheme (`Bearer`) or a `Basic` username or short password. Your own `hosts` can't swap the key for another token.
 - **Static keys only**: OAuth logins (Claude subscription, Copilot device flow) keep their token in the tool home, where the agent can read it. Setting a key's env var (e.g. `ANTHROPIC_API_KEY`) switches the tool to API-key auth.
-- **Headers only**: a key sent in the URL or body, or used to sign requests (e.g. AWS SigV4), can't be a placeholder.
+- **Headers only**: a key sent in the URL or body, or used to sign requests (e.g. AWS SigV4), can't be a placeholder, and another credential there or in a cookie isn't blocked.
 - **git**: git over HTTPS sends no credentials, as no credential helper is set. The `github` preset covers API calls only.
 - **Copilot**: a run with both the `copilot` and `github` presets is refused, as `copilot` already covers GitHub. Keep only `copilot`, or set `tools` on the `github` entry to your other tools.
 - **`ghe.com` tenants**: with [`host`](config.md#runproxycredentials), the `copilot` placeholder looks like a real token, so secret scanners may flag it.

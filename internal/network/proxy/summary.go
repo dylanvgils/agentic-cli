@@ -19,6 +19,7 @@ type Summary struct {
 	Denied     HostCount
 	Paths      HostCount
 	Pushes     HostCount
+	Foreign    HostCount
 	Refused    HostCount
 	Mismatched HostCount
 	Missed     HostCount
@@ -52,6 +53,7 @@ func (s Summary) Flagged() bool {
 		s.Denied,
 		s.Paths,
 		s.Pushes,
+		s.Foreign,
 		s.Refused,
 		s.Mismatched,
 		s.Missed,
@@ -79,6 +81,8 @@ func (s *Summary) add(entry Entry) {
 		if entry.refusedPush() {
 			s.Pushes.add(entry.Host)
 		}
+	case ReasonForeignCredential:
+		s.Foreign.add(entry.Host)
 	case ReasonBlockedAddr:
 		s.Refused.add(entry.Host)
 	case ReasonSNIMismatch:
@@ -120,8 +124,9 @@ func (l *loginTracker) missing() HostCount {
 // repeatsAttempt reports whether e adds to an attempt that has its own entry.
 func (e Entry) repeatsAttempt() bool {
 	insideTunnel := e.Intercepted && e.Reason != ""
-	observedPath := e.Reason == ReasonPathBlocked && !e.Enforced
-	return insideTunnel || observedPath
+	monitored := e.Reason == ReasonPathBlocked || e.Reason == ReasonForeignCredential
+	observed := monitored && !e.Enforced
+	return insideTunnel || observed
 }
 
 // ReadSummary sums up the access log at path, skipping unparsable lines; an unreadable log sums to nothing.

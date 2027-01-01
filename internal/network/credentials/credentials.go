@@ -103,12 +103,13 @@ func Check(entries []agenticrc.Credential) error {
 // ForProxy returns cred as the proxy's credential for placeholder.
 func ForProxy(cred sandbox.Credential, placeholder string) proxy.Credential {
 	return proxy.Credential{
-		Hosts:       cred.Hosts,
-		Headers:     cred.Headers,
-		Placeholder: placeholder,
-		Secret:      cred.Secret,
-		Registry:    cred.IsRegistryLogin(),
-		PullOnly:    cred.PullOnly,
+		Hosts:          cred.Hosts,
+		Headers:        cred.Headers,
+		Placeholder:    placeholder,
+		Secret:         cred.Secret,
+		Registry:       cred.IsRegistryLogin(),
+		PullOnly:       cred.PullOnly,
+		ExchangesToken: cred.ExchangesToken,
 	}
 }
 
@@ -184,15 +185,16 @@ func (res resolver) resolveEntry(entry agenticrc.Credential, number int) (Resolv
 
 	name, aliases := envNames(e.env, number)
 	cred := sandbox.Credential{
-		Name:     name,
-		Aliases:  aliases,
-		Hosts:    e.hosts,
-		Headers:  e.headers,
-		Secret:   secret.Value,
-		HostEnv:  e.hostEnv,
-		Format:   e.format,
-		Username: entry.Username,
-		PullOnly: entry.PullOnly(),
+		Name:           name,
+		Aliases:        aliases,
+		Hosts:          e.hosts,
+		Headers:        e.headers,
+		Secret:         secret.Value,
+		HostEnv:        e.hostEnv,
+		Format:         e.format,
+		Username:       entry.Username,
+		PullOnly:       entry.PullOnly(),
+		ExchangesToken: e.exchangesToken,
 	}
 
 	validation := validationCredential(cred, 0)
