@@ -1,6 +1,7 @@
 package run
 
 import (
+	"encoding/json"
 	"flag"
 	"net"
 	"os"
@@ -475,4 +476,16 @@ func testResolved(env ...string) []credentials.Resolved {
 			Aliases: env[1:],
 		},
 	}}
+}
+
+// blockWorkspace lists dir in toolHome's agentic.json and returns the path of that file.
+func blockWorkspace(t *testing.T, toolHome, dir string) string {
+	t.Helper()
+	config := agentichome.Config{BlockedWorkspaces: []string{dir}}
+	data, err := json.Marshal(config)
+	require.NoError(t, err)
+
+	path := agentichome.ConfigFile(toolHome)
+	require.NoError(t, os.WriteFile(path, data, 0o600))
+	return path
 }

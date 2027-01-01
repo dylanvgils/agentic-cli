@@ -49,6 +49,7 @@ func Test_printGlobalConfig(t *testing.T) {
 				"  log_retention_days: 3  (default)\n" +
 				"  apt_refresh_days: 7  (default)\n" +
 				"  allowed_tools: all tools\n" +
+				"  blocked_workspaces: (none)\n" +
 				"  marketplaces: (none)\n" +
 				"  trusted_dirs: (none)  [" + stateFile + "]\n",
 		},
@@ -60,6 +61,10 @@ func Test_printGlobalConfig(t *testing.T) {
 				LogRetentionDays: 9,
 				AptRefreshDays:   5,
 				AllowedTools:     []string{"claude", "copilot"},
+				BlockedWorkspaces: []string{
+					"~/private",
+					"/example/secrets",
+				},
 				Marketplaces: []agenticrc.Marketplace{
 					{
 						Name: "acme",
@@ -74,6 +79,9 @@ func Test_printGlobalConfig(t *testing.T) {
 				"  log_retention_days: 9\n" +
 				"  apt_refresh_days: 5\n" +
 				"  allowed_tools: claude, copilot\n" +
+				"  blocked_workspaces:\n" +
+				"    - ~/private\n" +
+				"    - /example/secrets\n" +
 				"  marketplaces:\n" +
 				"    - acme (https://git.example.test/acme.git)\n" +
 				"  trusted_dirs:  [" + stateFile + "]\n" +

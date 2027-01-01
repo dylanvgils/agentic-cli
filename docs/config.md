@@ -23,6 +23,7 @@ Stored at `$AGENTIC_HOME/agentic.json`. Agentic creates it when missing and neve
 | `log_retention_days` | scalar | Days to keep [log dirs](disk-space.md#data-directory). Default: `3`.                                                       | -                  |
 | `apt_refresh_days`   | scalar | Days between [reinstalls](images.md#versions-and-updates) of the apt packages. Default: `7`.                               | -                  |
 | `allowed_tools`      | list   | Tools you can build and run on this machine; projects can only narrow it, and `update --all` skips the rest. Default: all. | -                  |
+| `blocked_workspaces` | list   | Directories agentic [refuses to run in](volume-mounts.md#mount-safety), next to the built-in ones. Default: none.          | -                  |
 | `marketplaces`       | list   | [Marketplaces](#marketplaces) to [use in every project](marketplaces.md#use-in-every-project).                             | -                  |
 
 ## `state.json`

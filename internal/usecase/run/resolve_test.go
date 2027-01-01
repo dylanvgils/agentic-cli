@@ -712,6 +712,18 @@ func TestCheckProjectDir(t *testing.T) {
 		require.ErrorContains(t, err, "can't use /etc as the workspace")
 	})
 
+	t.Run("blocked workspace is refused", func(t *testing.T) {
+		// Arrange
+		dir, home := t.TempDir(), t.TempDir()
+		configFile := blockWorkspace(t, home, dir)
+
+		// Act
+		err := CheckProjectDir(dir, home)
+
+		// Assert
+		require.EqualError(t, err, "can't use "+dir+" as the workspace: it overlaps "+dir+", which blocked_workspaces in "+configFile+" lists; run agentic in a project directory instead")
+	})
+
 	t.Run("local dir is allowed", func(t *testing.T) {
 		// Act
 		err := CheckProjectDir(t.TempDir(), t.TempDir())

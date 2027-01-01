@@ -121,9 +121,80 @@ func Test_checkWorkspace(t *testing.T) {
 	})
 }
 
+func Test_checkWorkspace_blockedWorkspaces(t *testing.T) {
+	home := stubHome(t)
+	private := filepath.Join(home, "documents", "private")
+	require.NoError(t, os.MkdirAll(private, 0o700))
+	linked := filepath.Join(t.TempDir(), "linked")
+	require.NoError(t, os.Symlink(private, linked))
+
+	toolHome := t.TempDir()
+	configFile := blockWorkspace(t, toolHome, "~/documents/private")
+
+	refused := func(dir string) string {
+		return "can't use " + dir + " as the workspace: it overlaps " + private +
+			", which blocked_workspaces in " + configFile + " lists; run agentic in a project directory instead"
+	}
+	for _, tc := range []struct {
+		name    string
+		dir     string
+		wantErr string
+	}{
+		{
+			name:    "listed dir",
+			dir:     private,
+			wantErr: refused(private),
+		},
+		{
+			name:    "dir in a listed dir",
+			dir:     filepath.Join(private, "ssh"),
+			wantErr: refused(filepath.Join(private, "ssh")),
+		},
+		{
+			name:    "parent of a listed dir",
+			dir:     filepath.Dir(private),
+			wantErr: refused(filepath.Dir(private)),
+		},
+		{
+			name:    "link to a listed dir",
+			dir:     linked,
+			wantErr: refused(linked),
+		},
+		{
+			name: "dir whose name starts the same",
+			dir:  private + "-old",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			err := checkWorkspace(tc.dir, toolHome)
+
+			// Assert
+			if tc.wantErr == "" {
+				require.NoError(t, err)
+				return
+			}
+			require.EqualError(t, err, tc.wantErr)
+		})
+	}
+
+	t.Run("unusable agentic.json", func(t *testing.T) {
+		// Arrange
+		brokenHome := t.TempDir()
+		path := blockWorkspace(t, brokenHome, "private")
+
+		// Act
+		err := checkWorkspace(filepath.Join(home, "project"), brokenHome)
+
+		// Assert
+		require.EqualError(t, err, path+`: blocked_workspaces path "private" must be absolute or start with ~`)
+	})
+}
+
 func Test_checkUserMount(t *testing.T) {
 	home := stubHome(t)
 	toolHome := t.TempDir()
+	blockWorkspace(t, toolHome, "~/private")
 	movedTools := t.TempDir()
 	require.NoError(t, os.Symlink(movedTools, filepath.Join(toolHome, "tools")))
 	socketDir := shortTempDir(t)
@@ -204,6 +275,10 @@ func Test_checkUserMount(t *testing.T) {
 		{
 			name: "missing path",
 			host: filepath.Join(home, "missing"),
+		},
+		{
+			name: "dir in blocked_workspaces",
+			host: filepath.Join(home, "private"),
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

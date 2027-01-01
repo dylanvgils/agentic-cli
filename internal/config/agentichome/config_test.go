@@ -71,6 +71,58 @@ func TestLoadConfig(t *testing.T) {
 	}
 }
 
+func TestConfig_BlockedWorkspaceDirs(t *testing.T) {
+	home, err := os.UserHomeDir()
+	require.NoError(t, err)
+	abs := t.TempDir()
+
+	for _, tc := range []struct {
+		name    string
+		paths   []string
+		want    []string
+		wantErr string
+	}{
+		{name: "not configured blocks nothing"},
+		{
+			name: "expands the home dir and keeps absolute paths",
+			paths: []string{
+				"~/private/",
+				abs,
+			},
+			want: []string{
+				filepath.Join(home, "private"),
+				abs,
+			},
+		},
+		{
+			name:    "refuses a relative path",
+			paths:   []string{"private"},
+			wantErr: `blocked_workspaces path "private" must be absolute or start with ~`,
+		},
+		{
+			name:    "refuses an empty path",
+			paths:   []string{""},
+			wantErr: `blocked_workspaces path "" must be absolute or start with ~`,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			cfg := &Config{BlockedWorkspaces: tc.paths}
+
+			// Act
+			dirs, err := cfg.BlockedWorkspaceDirs()
+
+			// Assert
+			if tc.wantErr != "" {
+				require.EqualError(t, err, tc.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, dirs)
+		})
+	}
+}
+
 func TestConfigFile(t *testing.T) {
 	// Act
 	path := ConfigFile("/example.test/agentic")

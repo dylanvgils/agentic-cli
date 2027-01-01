@@ -38,6 +38,11 @@
       },
       "description": "Tools that can be built and run on this machine. Empty allows all."
     },
+    "blocked_workspaces": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Directories agentic refuses to run in, next to the built-in ones. Absolute or starting with ~ (e.g. \"~/private\")."
+    },
     "marketplaces": {
       "$ref": "agenticrc.schema.json#/properties/marketplaces",
       "description": "Marketplaces to use in every project."

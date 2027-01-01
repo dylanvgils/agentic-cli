@@ -22,8 +22,17 @@ It refuses to run in:
 - `.ssh`, `.gnupg`, `.aws`, `.azure`, `.kube`, `.docker` or `.config` in your home directory, or anything inside them.
 - A system directory such as `/etc` or `/usr`, or anything inside it. Of `/var` and `/run`, only the directory itself is refused.
 - A directory your own mounts can't use either, as listed below.
+- A directory in `blocked_workspaces` in [`agentic.json`](config.md#agenticjson), anything inside it, or a parent of it.
 
-To give the tool a secret or system directory, run it in a project and mount that directory with [`--volume`](volumes-and-ports.md#volumes).
+Use `blocked_workspaces` for your own directories with private files. Paths are absolute or start with `~`:
+
+```json
+{
+  "blocked_workspaces": ["~/private"]
+}
+```
+
+To give the tool a secret, system or blocked directory, run it in a project and mount that directory with [`--volume`](volumes-and-ports.md#volumes).
 
 It refuses these mounts:
 
