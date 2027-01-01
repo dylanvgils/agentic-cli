@@ -44,7 +44,9 @@ func TestIsNewer(t *testing.T) {
 		want    bool
 	}{
 		{name: "same version returns false", current: "v1.2.3", latest: "v1.2.3"},
-		{name: "different version returns true", current: "v1.2.2", latest: "v1.2.3", want: true},
+		{name: "newer version returns true", current: "v1.2.9", latest: "v1.2.10", want: true},
+		{name: "older version returns false", current: "v1.2.3", latest: "v1.2.2"},
+		{name: "dev build returns true", current: "dev", latest: "v1.2.3", want: true},
 		{name: "pre-release current returns false", current: "v1.2.3-alpha.1", latest: "v1.2.3"},
 		{name: "empty current returns false", latest: "v1.2.3"},
 		{name: "empty latest returns false", current: "v1.2.3"},

@@ -16,7 +16,7 @@ import (
 func Test_updater_checkSignature(t *testing.T) {
 	archiveBytes := []byte("archive")
 
-	t.Run("skips silently without cosign", func(t *testing.T) {
+	t.Run("skips with a tip without cosign", func(t *testing.T) {
 		// Arrange
 		u, buf := newTestUpdater(t, "")
 
@@ -25,7 +25,7 @@ func Test_updater_checkSignature(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		assert.Empty(t, buf.String())
+		assert.Contains(t, buf.String(), "install cosign to also verify the release signature, see "+verifyDocs)
 	})
 
 	t.Run("falls back to the checksum on a missing bundle before the first signed release", func(t *testing.T) {
@@ -193,6 +193,7 @@ func Test_certIdentity(t *testing.T) {
 			require.NoError(t, err)
 			assert.Contains(t, string(content), certIdentity)
 			assert.Contains(t, string(content), certIssuer)
+			assert.Contains(t, string(content), verifyDocs)
 		})
 	}
 }
