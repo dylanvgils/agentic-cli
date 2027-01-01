@@ -39,7 +39,7 @@ type Config struct {
 	Marketplaces     []agenticrc.Marketplace `json:"marketplaces,omitempty"`
 }
 
-// LoadConfig reads toolHome's agentic.json, empty when missing, and refuses unknown keys.
+// LoadConfig reads toolHome's agentic.json, refusing unknown keys.
 func LoadConfig(toolHome string) (*Config, error) {
 	path := ConfigFile(toolHome)
 	data, err := hostfs.LoadJSON[json.RawMessage](path)
@@ -126,7 +126,7 @@ func ConfigFile(toolHome string) string {
 	return filepath.Join(toolHome, "agentic.json")
 }
 
-// decodeConfig decodes agentic.json's data, accepting only Config's keys and $schema.
+// decodeConfig decodes data, accepting only Config's keys and $schema.
 func decodeConfig(data []byte) (*Config, error) {
 	var file struct {
 		Schema string `json:"$schema"`
