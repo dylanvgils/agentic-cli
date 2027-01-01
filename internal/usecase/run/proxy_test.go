@@ -7,7 +7,9 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
+	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/network/proxy"
+	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
 )
@@ -30,6 +32,74 @@ func Test_proxyRules(t *testing.T) {
 		{Host: "cred.example.test"},
 		{Host: "raw.example.test", Paths: []string{"/a"}},
 	}, rules)
+}
+
+func Test_printEgressNotices(t *testing.T) {
+	java := &docker.ImageInfo{Base: "java@21"}
+	viaProxy := sandbox.Capabilities{Isolation: sandbox.Isolation{EgressViaProxy: true}}
+	javaNotice := "agentic: Maven and Gradle ignore the egress proxy, so their downloads fail unless you list them in " +
+		"[run.proxy] integrations\n"
+
+	for _, tc := range []struct {
+		name         string
+		mode         sandbox.EgressMode
+		image        *docker.ImageInfo
+		caps         sandbox.Capabilities
+		integrations []string
+		want         string
+	}{
+		{
+			name:  "says what opened the network",
+			image: java,
+			caps:  viaProxy,
+			want:  "agentic: the network is open, as the egress proxy is off (--no-proxy)\n",
+		},
+		{
+			name:  "java without integrations",
+			mode:  sandbox.EgressEnforce,
+			image: java,
+			caps:  viaProxy,
+			want:  javaNotice,
+		},
+		{
+			name:         "java with an integration is silent",
+			mode:         sandbox.EgressEnforce,
+			image:        java,
+			caps:         viaProxy,
+			integrations: []string{"maven"},
+		},
+		{
+			name:  "java behind msb's own rules is silent",
+			mode:  sandbox.EgressEnforce,
+			image: java,
+		},
+		{
+			name:  "an image without java is silent",
+			mode:  sandbox.EgressEnforce,
+			image: &docker.ImageInfo{},
+			caps:  viaProxy,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			logs := iostreamstest.StubErr(t)
+			req := Request{Flags: Flags{Proxy: precedence.ProxyInput{NoProxy: true}}}
+			c := runConfig{
+				Image:   tc.image,
+				Runtime: runtimeConfig{Caps: tc.caps},
+				Egress: egressConfig{
+					Mode:         tc.mode,
+					Integrations: tc.integrations,
+				},
+			}
+
+			// Act
+			printEgressNotices(req, c)
+
+			// Assert
+			assert.Equal(t, tc.want, logs.String())
+		})
+	}
 }
 
 func Test_proxyIntegrations(t *testing.T) {

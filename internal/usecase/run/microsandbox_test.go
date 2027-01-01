@@ -96,7 +96,7 @@ func Test_microsandboxRunner_Check(t *testing.T) {
 	})
 
 	t.Run("agentic-proxy needs a local Docker context", func(t *testing.T) {
-		proxyOn := precedence.ProxyInput{ProxyFlag: true}
+		noProxy := precedence.ProxyInput{NoProxy: true}
 		for _, tc := range []struct {
 			name    string
 			flags   Flags
@@ -105,13 +105,12 @@ func Test_microsandboxRunner_Check(t *testing.T) {
 		}{
 			{
 				name:    "refuses a remote one",
-				flags:   Flags{Proxy: proxyOn},
 				agentic: true,
 				wantErr: "microsandbox can't reach agentic-proxy on it (--proxy-backend native doesn't need it)",
 			},
-			{name: "not on a dry run", flags: Flags{Proxy: proxyOn, DryRun: true}, agentic: true},
-			{name: "not without the proxy", agentic: true},
-			{name: "not with the native backend", flags: Flags{Proxy: proxyOn}},
+			{name: "not on a dry run", flags: Flags{DryRun: true}, agentic: true},
+			{name: "not without the proxy", flags: Flags{Proxy: noProxy}, agentic: true},
+			{name: "not with the native backend"},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				// Arrange

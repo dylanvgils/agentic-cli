@@ -33,7 +33,7 @@ func (s *Service) BuildProxy(opts sidecars.BuildOptions) error {
 	return nil
 }
 
-// ensureProxy builds the proxy image if missing or stamped with a different CLI version, so `--proxy` picks up proxy changes shipped with a CLI update.
+// ensureProxy builds the proxy image if missing or stamped with a different CLI version, so a run picks up proxy changes shipped with a CLI update.
 func (s *Service) ensureProxy(registry string) error {
 	info, err := s.docker.InspectImage(sidecars.ProxyImage)
 	if err != nil {

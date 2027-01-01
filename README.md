@@ -23,7 +23,7 @@ Both run the same image, built on your machine with the runtimes and packages yo
 - **Per-project config** - `.agenticrc.toml` files merge up the directory tree; namespaces keep separate image sets per project
 - **Saved state** - logins, settings and sessions survive between runs; add volumes for anything else you want to keep
 - **Shared plugins** - use your git [marketplaces](docs/marketplaces.md) of skills, agents and MCP servers in every tool that supports them
-- **[Egress allowlist](docs/egress-proxy.md)** (opt-in) - limit which hosts the agent can reach
+- **[Egress allowlist](docs/egress-proxy.md)** - the agent only reaches the hosts you allow
 - **[Credential injection](docs/credential-injection.md)** (opt-in) - the agent uses API keys and registry logins it can't read
 - **[Docker for the agent](docs/docker-in-docker.md)** (opt-in) - its own daemon, never the host's socket
 
@@ -60,13 +60,13 @@ See [First run](docs/first-run.md) for the trust prompt and signing in, [Shell s
 
 ## 🔒 Security
 
-The container is the best tested but shares the Docker host's kernel, while the microVM has its own kernel but is newer. The allowlist, credential injection and Docker daemon are opt-in in both. See [Security model](docs/security-model.md) for what each layer stops.
+The container is the best tested but shares the Docker host's kernel, while the microVM has its own kernel but is newer. The egress allowlist is on by default in both, credential injection and the Docker daemon are opt-in. See [Security model](docs/security-model.md) for what each layer stops.
 
 What it doesn't protect against:
 
 - **Credentials it can read**: the agent can read its own login token and any file you mount. Use [credential injection](docs/credential-injection.md) for API keys.
 - **Workspace changes**: the agent can edit git hooks, `Makefile` and scripts that later run on your machine. Review diffs.
-- **Network access**: without `--proxy` the agent reaches the whole internet, and from a container your LAN too. With it, it can still send data to any allowed host. See [Egress proxy](docs/egress-proxy.md).
+- **Network access**: the agent can send data to any host on the allowlist. With `--no-proxy` it reaches the whole internet, and from a container your LAN too. See [Egress proxy](docs/egress-proxy.md).
 
 See [Leftover risk](docs/security-model.md#leftover-risk) for the full list.
 

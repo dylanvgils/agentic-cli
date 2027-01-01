@@ -1,24 +1,38 @@
 # Egress proxy
 
-The egress proxy limits which hosts a tool can reach and logs every attempt. Use it on projects you don't fully trust, to keep the agent from sending data anywhere it likes. It can also hold API keys for the tool: see [Credential injection](credential-injection.md).
+The egress proxy limits which hosts a tool can reach and logs every attempt, to keep the agent from sending data anywhere it likes. It's on by default. It can also hold API keys for the tool: see [Credential injection](credential-injection.md).
 
 ## Usage
 
 ```bash
-agentic run --proxy claude           # block hosts not on the allowlist
+agentic run claude                   # block hosts not on the allowlist
 agentic run --proxy-monitor claude   # log only, don't enforce the allowlist
-agentic run --no-proxy claude        # turn off a proxy enabled in config
+agentic run --no-proxy claude        # turn the proxy off, which opens the network
 ```
 
-Or per project, with the keys in [`[run.proxy]`](config.md#runproxy):
+Allow more hosts per project, with the keys in [`[run.proxy]`](config.md#runproxy):
 
 ```toml
 [run.proxy]
-enabled = true
 allowed_hosts = ["registry.npmjs.org", ".github.com"]
 ```
 
-With the proxy on, the tool has no direct internet access. agentic sets `HTTP_PROXY`/`HTTPS_PROXY` (and lowercase), plus `NODE_USE_ENV_PROXY=1` so Node 22.21+ and 24.5+ use them too. The proxy image builds on first use; `agentic proxy update` rebuilds it.
+The tool has no direct internet access. agentic sets `HTTP_PROXY`/`HTTPS_PROXY` (and lowercase), plus `NODE_USE_ENV_PROXY=1` so Node 22.21+ and 24.5+ use them too. The proxy image builds on first use; `agentic proxy update` rebuilds it.
+
+### Turning it off
+
+With the proxy off, the agent reaches the whole internet, and from a container your LAN and services on the Docker host too. Each such run prints what turned it off.
+
+- **For one run**: pass `--no-proxy`.
+- **For one project**: set `enabled = false` in its `.agenticrc.toml`.
+- **For every project in your home directory**: set it in `~/.agenticrc.toml`, which [applies to everything below it](config.md#agenticrctoml):
+
+    ```toml
+    [run.proxy]
+    enabled = false
+    ```
+
+`--proxy` turns it back on for one run.
 
 ## Allowlist
 
@@ -33,7 +47,7 @@ Only ports 80 and 443 are allowed. Git over SSH fails, so use HTTPS remotes.
 1. Run with `--proxy-monitor` and use the tool as usual.
 2. At the end, the run lists the hosts and paths that _would_ have been blocked.
 3. Add the ones you trust to `allowed_hosts` or `allowed_paths`.
-4. Switch to `--proxy`.
+4. Run without `--proxy-monitor` again.
 
 ### Path rules
 
@@ -70,7 +84,6 @@ agentic configures Maven and Gradle for you when you list them in `integrations`
 
 ```toml
 [run.proxy]
-enabled = true
 integrations = ["maven", "gradle"]
 allowed_hosts = ["repo.maven.apache.org"]
 ```
@@ -84,22 +97,22 @@ Also allow the other hosts your build downloads from, such as the Gradle wrapper
 
 With the [microsandbox runtime](microsandbox.md), agentic-proxy enforces the allowlist too. Set `backend = "native"` (or `--proxy-backend native`) to use msb's own network rules instead, for example when your Docker context is on another machine. Docker runs always use agentic-proxy.
 
-|                                                                   | agentic-proxy (default)                          | msb rules                                                      |
-| ----------------------------------------------------------------- | ------------------------------------------------ | -------------------------------------------------------------- |
-| Access log, summary                                               | Yes                                              | No                                                             |
-| Monitor mode                                                      | Yes                                              | Refused                                                        |
-| [Path rules](#path-rules)                                         | Yes                                              | Refused                                                        |
-| [Credentials](credential-injection.md)                            | Injected by the proxy, and turn the allowlist on | Injected by msb, without an allowlist unless you add `--proxy` |
-| [Pull-only registries](docker-in-docker.md#private-registries)    | Yes                                              | Refused: needs `push = true`                                   |
-| Proxy env vars, [integrations](#tools-that-ignore-proxy-env-vars) | Yes, with a per-run token                        | Not set, not needed                                            |
-| Reachable                                                         | Only the proxy, no DNS                           | DNS and allowed hosts on ports 80 and 443                      |
+|                                                                   | agentic-proxy (default)                            | msb rules                                 |
+| ----------------------------------------------------------------- | -------------------------------------------------- | ----------------------------------------- |
+| Access log, summary                                               | Yes                                                | No                                        |
+| Monitor mode                                                      | Yes                                                | Refused                                   |
+| [Path rules](#path-rules)                                         | Yes                                                | Refused                                   |
+| [Credentials](credential-injection.md)                            | Injected by the proxy, so they refuse `--no-proxy` | Injected by msb, also with `--no-proxy`   |
+| [Pull-only registries](docker-in-docker.md#private-registries)    | Yes                                                | Refused: needs `push = true`              |
+| Proxy env vars, [integrations](#tools-that-ignore-proxy-env-vars) | Yes, with a per-run token                          | Not set, not needed                       |
+| Reachable                                                         | Only the proxy, no DNS                             | DNS and allowed hosts on ports 80 and 443 |
 
 - **agentic-proxy** runs on your local Docker (a run with a Docker context on another machine is refused) on a random `127.0.0.1` port. Anyone who can read the run's environment can use the proxy token while the run lasts. With `--dind`, pulls, builds and containers in the VM go through the proxy, except under [`run -- <cmd>`](commands.md#running-a-command) without a `docker-registry` credential.
 - **msb rules** inspect all HTTPS, so the tool must trust msb's CA (curl, git, Bun and Java do) and tools that pin certificates fail. Internal hosts that resolve to a private address aren't reachable. `allowed_hosts` entries must be hostnames.
 
 ## Access log
 
-Blocked hosts are printed at the end of the run. Every attempt is logged as JSON lines in `proxy.jsonl` in the run's [log dir](disk-space.md#data-directory), with `"decision"` `allow` or `deny`; very long values are cut and end in `...`. Monitor mode logs the real decision, tagged `"enforced": false` unless it blocked the request.
+Blocked hosts are printed at the end of the run, as an `allowed_hosts` line to copy. Keep only the hosts you trust, and add them to the list you already have. Every attempt is logged as JSON lines in `proxy.jsonl` in the run's [log dir](disk-space.md#data-directory), with `"decision"` `allow` or `deny`; very long values are cut and end in `...`. Monitor mode logs the real decision, tagged `"enforced": false` unless it blocked the request.
 
 - `"upstream_connect_ms"` and `"dns_ms"`: a tunnel's connect and DNS time, to tell a slow upstream from a slow tool.
 - `"handshake_ms"`: a decrypted tunnel's TLS handshake time with the tool.

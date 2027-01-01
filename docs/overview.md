@@ -6,16 +6,16 @@ Agentic runs AI coding agents (Claude Code, GitHub Copilot CLI, OpenCode, Pi, or
 
 Pick one per run with `--runtime`, or per project with [`runtime`](config.md#run). Both run the same image and read the same config.
 
-|                        | Container (default)                                    | microVM                                                                  |
-| ---------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------ |
-| **Runs on**            | Docker                                                 | [microsandbox](microsandbox.md) (`msb`)                                  |
-| **Boundary**           | The Docker host's kernel, shared with other containers | Its own kernel                                                           |
-| **Inside**             | Non-root, read-only root filesystem, no capabilities   | Non-root, writable root filesystem that's discarded on exit              |
-| **Network by default** | The internet, your LAN and the Docker host             | The internet, not your LAN or the host                                   |
-| **With `--proxy`**     | agentic-proxy enforces and logs the allowlist          | The same, or [msb's own rules](egress-proxy.md#with-microsandbox)        |
-| **With `--dind`**      | A rootless Docker daemon in a sidecar                  | A Docker daemon in the VM, through which the agent can become root there |
-| **Needs**              | Docker                                                 | Docker for the images and the proxy, msb and hardware virtualization     |
-| **Maturity**           | Well tested                                            | Newer, see [Layers](security-model.md#layers)                            |
+|                        | Container (default)                                           | microVM                                                                   |
+| ---------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| **Runs on**            | Docker                                                        | [microsandbox](microsandbox.md) (`msb`)                                   |
+| **Boundary**           | The Docker host's kernel, shared with other containers        | Its own kernel                                                            |
+| **Inside**             | Non-root, read-only root filesystem, no capabilities          | Non-root, writable root filesystem that's discarded on exit               |
+| **Network by default** | Hosts on the allowlist, which agentic-proxy enforces and logs | The same, or through [msb's own rules](egress-proxy.md#with-microsandbox) |
+| **With `--no-proxy`**  | The internet, your LAN and the Docker host                    | The internet, not your LAN or the host                                    |
+| **With `--dind`**      | A rootless Docker daemon in a sidecar                         | A Docker daemon in the VM, through which the agent can become root there  |
+| **Needs**              | Docker                                                        | Docker for the images and the proxy, msb and hardware virtualization      |
+| **Maturity**           | Well tested                                                   | Newer, see [Layers](security-model.md#layers)                             |
 
 Start with the container. Use the microVM when a kernel exploit in the sandbox must not reach your machine.
 
@@ -28,7 +28,7 @@ Start with the container. Use the microVM when a kernel exploit in the sandbox m
 - **Per-project config** - `.agenticrc.toml` files merge up the directory tree; namespaces keep separate image sets per project
 - **Saved state** - logins, settings and sessions survive between runs; add volumes for anything else you want to keep
 - **Shared plugins** - use your git [marketplaces](marketplaces.md) of skills, agents and MCP servers in every tool that supports them
-- **[Egress allowlist](egress-proxy.md)** (opt-in) - limit which hosts the agent can reach
+- **[Egress allowlist](egress-proxy.md)** - the agent only reaches the hosts you allow
 - **[Credential injection](credential-injection.md)** (opt-in) - the agent uses API keys and registry logins it can't read
 - **[Docker for the agent](docker-in-docker.md)** (opt-in) - its own daemon, never the host's socket
 

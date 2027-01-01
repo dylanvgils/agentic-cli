@@ -21,7 +21,7 @@ memory = "8g" # sidecar only
 
 Inner containers' published ports are reachable from the tool at `agentic-docker:<port>`. To open one on your machine, [forward a port](volumes-and-ports.md#forwarding-ports).
 
-With `--proxy`, pulls, builds and containers go through the allowlist. Docker Hub is allowed automatically; allow other registries yourself, e.g. `allowed_hosts = ["ghcr.io"]`.
+Pulls, builds and containers go through the [allowlist](egress-proxy.md). Docker Hub is allowed automatically; allow other registries yourself, e.g. `allowed_hosts = ["ghcr.io"]`.
 
 ### Private registries
 

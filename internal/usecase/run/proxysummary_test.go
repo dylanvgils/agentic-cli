@@ -106,13 +106,13 @@ func Test_printFlagged(t *testing.T) {
 			name:  "enforced mode reports blocked hosts",
 			print: func() { printDenied(summary, false) },
 			want: "agentic: proxy blocked 1 request(s) to: evil.example.test\n" +
-				"   add them to [run.proxy] allowed_hosts (or pass --no-proxy) to permit.\n",
+				"   add the ones you trust to [run.proxy] in .agenticrc.toml: allowed_hosts = [\"evil.example.test\"]\n",
 		},
 		{
 			name:  "monitor mode reports would-be-blocked hosts out of all attempts",
 			print: func() { printDenied(summary, true) },
 			want: "agentic: proxy (monitor mode) observed 2 request(s); 1 would be blocked under the current allowlist: evil.example.test\n" +
-				"   add the ones you want to allow to [run.proxy] allowed_hosts, then drop --proxy-monitor.\n",
+				"   add the ones you trust to [run.proxy] in .agenticrc.toml, then drop --proxy-monitor: allowed_hosts = [\"evil.example.test\"]\n",
 		},
 		{
 			name:  "nothing denied prints nothing",
@@ -174,6 +174,37 @@ func Test_printFlagged(t *testing.T) {
 
 			// Assert
 			assert.Equal(t, tc.want, buf.String())
+		})
+	}
+}
+
+func Test_allowedHostsLine(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		hosts []string
+		want  string
+	}{
+		{
+			name:  "quotes every host",
+			hosts: []string{"a.example.test", "192.0.2.1"},
+			want:  `allowed_hosts = ["a.example.test", "192.0.2.1"]`,
+		},
+		{
+			name:  "leaves out a name that could break out of the line",
+			hosts: []string{"a.example.test", `b"]#`},
+			want:  `allowed_hosts = ["a.example.test"]`,
+		},
+		{
+			name:  "is empty without a valid host",
+			hosts: []string{"*"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			line := allowedHostsLine(tc.hosts)
+
+			// Assert
+			assert.Equal(t, tc.want, line)
 		})
 	}
 }

@@ -17,8 +17,7 @@ import (
 func TestClosedTerminal(t *testing.T) {
 	// Arrange
 	tool := platform.NewToolRun(t).
-		Allowing("example.test").
-		WithProxy()
+		Allowing("example.test")
 	cmd, _ := tool.Start()
 	running := tool.Containers()
 	require.Len(t, running, 2, "expected the tool container and the proxy")

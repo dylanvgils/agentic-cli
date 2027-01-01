@@ -170,7 +170,7 @@ func (c *Config) GuardedSettings() []GuardedSetting { //nolint:funlen // one fla
 			Key:    "run.proxy.enabled",
 			Value:  c.Run.Proxy.Enabled,
 			Phase:  PhaseRun,
-			Effect: "whether egress is limited to the allowlist proxy",
+			Effect: "whether egress is limited to the allowlist proxy; false opens the network",
 		},
 		{
 			Key:    "run.proxy.mode",

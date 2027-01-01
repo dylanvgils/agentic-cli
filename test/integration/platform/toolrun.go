@@ -136,9 +136,9 @@ func (r *ToolRun) Integrating(names ...string) *ToolRun {
 	return r
 }
 
-// WithProxy runs with --proxy.
-func (r *ToolRun) WithProxy() *ToolRun {
-	r.flags = append(r.flags, "--proxy")
+// WithoutProxy runs with --no-proxy.
+func (r *ToolRun) WithoutProxy() *ToolRun {
+	r.flags = append(r.flags, "--no-proxy")
 	return r
 }
 

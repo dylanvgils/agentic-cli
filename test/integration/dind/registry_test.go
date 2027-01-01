@@ -16,7 +16,6 @@ func TestDindTrustsProxyCA(t *testing.T) {
 	// Arrange
 	registry := startRegistry(t)
 	tool := dindRun(t, registry).
-		WithProxy().
 		AllowingPaths(registryHost, "/v2/**", "/service/token")
 
 	// Act

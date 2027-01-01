@@ -50,7 +50,6 @@ func TestMavenProxySettings(t *testing.T) {
 	// Act
 	out := platform.NewToolRun(t).
 		InNamespace(platform.LayersNamespace).
-		WithProxy().
 		WithIntegrationFlag("maven").
 		ViaEntrypoint().
 		Run(`echo "maven=$MAVEN_ARGS"; grep -c '<port>3128</port>' "${MAVEN_ARGS#--global-settings }"`)

@@ -17,7 +17,7 @@ func TestPorts(t *testing.T) {
 	// Arrange
 	skipWithRemoteDaemon(t)
 	hostPort := freePort(t)
-	run := platform.NewToolRun(t).WithPort(hostPort + ":8080")
+	run := platform.NewToolRun(t).WithoutProxy().WithPort(hostPort + ":8080")
 
 	run.During(func() {
 		platform.Docker(t, "exec", "--detach", run.Containers()[0], "sh", "-c", serveScript)

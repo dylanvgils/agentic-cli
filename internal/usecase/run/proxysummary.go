@@ -1,9 +1,11 @@
 package run
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
+	"github.com/dylanvgils/agentic-cli/internal/infra/urlmatch"
 	"github.com/dylanvgils/agentic-cli/internal/network/proxy"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
@@ -33,14 +35,31 @@ func printDenied(s proxy.Summary, monitor bool) {
 	}
 
 	hosts := strings.Join(s.Denied.Hosts, ", ")
+	hint := "add the ones you trust to [run.proxy] in .agenticrc.toml"
 	if monitor {
+		hint += ", then drop --proxy-monitor"
 		logging.Infof("proxy (monitor mode) observed %d request(s); %d would be blocked under the current allowlist: %s", s.Attempts, s.Denied.Count, hosts)
-		logging.Detail("add the ones you want to allow to [run.proxy] allowed_hosts, then drop --proxy-monitor.")
-		return
+	} else {
+		logging.Infof("proxy blocked %d request(s) to: %s", s.Denied.Count, hosts)
 	}
 
-	logging.Infof("proxy blocked %d request(s) to: %s", s.Denied.Count, hosts)
-	logging.Detail("add them to [run.proxy] allowed_hosts (or pass --no-proxy) to permit.")
+	if line := allowedHostsLine(s.Denied.Hosts); line != "" {
+		logging.Detail(hint + ": " + line)
+	}
+}
+
+// allowedHostsLine returns allowed_hosts with the valid names in hosts, or "" without any.
+func allowedHostsLine(hosts []string) string {
+	var quoted []string
+	for _, host := range hosts {
+		if urlmatch.ValidHost(host) {
+			quoted = append(quoted, strconv.Quote(host))
+		}
+	}
+	if len(quoted) == 0 {
+		return ""
+	}
+	return "allowed_hosts = [" + strings.Join(quoted, ", ") + "]"
 }
 
 // printPaths reports paths the path rules blocked, or would have blocked in monitor mode.

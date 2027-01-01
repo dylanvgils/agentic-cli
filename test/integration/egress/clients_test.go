@@ -14,7 +14,7 @@ import (
 func TestEgressClientNets(t *testing.T) {
 	cases := map[string]func(t *testing.T) *platform.ToolRun{
 		"without credentials": func(t *testing.T) *platform.ToolRun {
-			return platform.NewToolRun(t).Allowing(credentialHost).WithProxy()
+			return platform.NewToolRun(t).Allowing(credentialHost)
 		},
 		"with credentials": func(t *testing.T) *platform.ToolRun {
 			return platform.NewToolRun(t).WithCredential(credentialHost, secretFile(t))
@@ -50,7 +50,6 @@ func TestEgressProxyToken(t *testing.T) {
 	out := platform.NewToolRun(t).
 		On(rt).
 		Allowing(allowedHost).
-		WithProxy().
 		Run(tokenlessScript(allowedHost))
 
 	// Assert

@@ -93,6 +93,7 @@ func TestService_Resolve(t *testing.T) {
 			request: func(t *testing.T) Request {
 				req := newResolveRequest(t)
 				req.Flags.Ports = []string{strconv.Itoa(int(busyPort(t)))}
+				req.Flags.Proxy = precedence.ProxyInput{NoProxy: true}
 				return req
 			},
 			docker:  &dockertest.Fake{InspectImageFn: built},
@@ -367,7 +368,7 @@ func TestService_Resolve(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		assert.Empty(t, plan.config.Egress.Credentials)
-		assert.Equal(t, sandbox.EgressOff, plan.config.Egress.Mode)
+		assert.Equal(t, sandbox.EgressEnforce, plan.config.Egress.Mode)
 	})
 
 	t.Run("a registry login is inactive without dind", func(t *testing.T) {
@@ -381,7 +382,7 @@ func TestService_Resolve(t *testing.T) {
 		// Assert
 		require.NoError(t, err, "the missing secret isn't read")
 		assert.Empty(t, plan.config.Egress.Credentials)
-		assert.Equal(t, sandbox.EgressOff, plan.config.Egress.Mode)
+		assert.Equal(t, sandbox.EgressEnforce, plan.config.Egress.Mode)
 		assert.Equal(t, [][]string{{agenticrc.CredentialsSetting}}, p.SettingsAsked, "it still needs approval")
 	})
 
@@ -923,15 +924,20 @@ func Test_Service_resolveRun(t *testing.T) {
 		require.ErrorContains(t, err, `--proxy-integration: unknown integration "bogus"`)
 	})
 
-	t.Run("credentials leave the proxy off when the runtime injects them", func(t *testing.T) {
+	t.Run("the proxy may be off when the runtime injects the credentials", func(t *testing.T) {
 		// Arrange
 		rc := &agenticrc.Config{}
 		rc.Run.Proxy.Credentials = []agenticrc.Credential{
 			{Hosts: []string{"api.example.test"}, Header: "X-Api-Key", Secret: "/example.test/key"},
 		}
+		req := Request{
+			Target: target,
+			Tool:   toolConfig("claude"),
+			Flags:  Flags{Proxy: precedence.ProxyInput{NoProxy: true}},
+		}
 
 		// Act
-		c, err := resolveWith(t, newSvc(sandbox.Capabilities{}), Request{Target: target, Tool: toolConfig("claude")}, rc)
+		c, err := resolveWith(t, newSvc(sandbox.Capabilities{}), req, rc)
 
 		// Assert
 		require.NoError(t, err)

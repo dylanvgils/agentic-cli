@@ -38,8 +38,7 @@ func TestPerfLocalUpstream(t *testing.T) {
 		t.Run(rt.Name, func(t *testing.T) {
 			tool := platform.NewToolRun(t).
 				On(rt).
-				Allowing(upstreamHost).
-				WithProxy()
+				Allowing(upstreamHost)
 			rep.run(t, rt.Name+" agentic tunnel", url, localLoads, tool.Run)
 		})
 	}
@@ -61,34 +60,34 @@ func TestPerfPublicHost(t *testing.T) {
 		{
 			name: "docker agentic tunnel",
 			tool: func(t *testing.T) *platform.ToolRun {
-				return platform.NewToolRun(t).Allowing(publicHost).WithProxy()
+				return platform.NewToolRun(t).Allowing(publicHost)
 			},
 		},
 		{
 			name: "docker agentic decrypted",
 			tool: func(t *testing.T) *platform.ToolRun {
-				return platform.NewToolRun(t).AllowingPaths(publicHost, "/**").WithProxy()
+				return platform.NewToolRun(t).AllowingPaths(publicHost, "/**")
 			},
 		},
 		{
 			name: "msb native",
 			msb:  true,
 			tool: func(t *testing.T) *platform.ToolRun {
-				return platform.NewToolRun(t).InMicrosandbox().WithProxyBackend("native").Allowing(publicHost).WithProxy()
+				return platform.NewToolRun(t).InMicrosandbox().WithProxyBackend("native").Allowing(publicHost)
 			},
 		},
 		{
 			name: "msb agentic tunnel",
 			msb:  true,
 			tool: func(t *testing.T) *platform.ToolRun {
-				return platform.NewToolRun(t).InMicrosandbox().WithProxyBackend("agentic").Allowing(publicHost).WithProxy()
+				return platform.NewToolRun(t).InMicrosandbox().WithProxyBackend("agentic").Allowing(publicHost)
 			},
 		},
 		{
 			name: "msb agentic decrypted",
 			msb:  true,
 			tool: func(t *testing.T) *platform.ToolRun {
-				return platform.NewToolRun(t).InMicrosandbox().WithProxyBackend("agentic").AllowingPaths(publicHost, "/**").WithProxy()
+				return platform.NewToolRun(t).InMicrosandbox().WithProxyBackend("agentic").AllowingPaths(publicHost, "/**")
 			},
 		},
 	} {

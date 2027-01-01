@@ -12,7 +12,7 @@ import (
 // hostListenPort is the fake host service's port, apart from platform.ListenPort as it shares the daemon's network namespace.
 const hostListenPort = "18080"
 
-// TestToolNetwork checks the run's own network isolates the tool container from other runs and host containers.
+// TestToolNetwork checks the run's own network isolates a tool without the proxy from other runs and host containers.
 func TestToolNetwork(t *testing.T) {
 	t.Run("cannot reach another run's container", func(t *testing.T) {
 		// Arrange
@@ -23,7 +23,9 @@ func TestToolNetwork(t *testing.T) {
 			Create()
 
 		// Act
-		out := platform.NewToolRun(t).Run(reachScript(target.IP(), platform.ListenPort))
+		out := platform.NewToolRun(t).
+			WithoutProxy().
+			Run(reachScript(target.IP(), platform.ListenPort))
 
 		// Assert
 		assert.Contains(t, out, "reach=no")
@@ -37,7 +39,9 @@ func TestToolNetwork(t *testing.T) {
 			Create()
 
 		// Act
-		out := platform.NewToolRun(t).Run(reachScript(target.IP(), platform.ListenPort))
+		out := platform.NewToolRun(t).
+			WithoutProxy().
+			Run(reachScript(target.IP(), platform.ListenPort))
 
 		// Assert
 		assert.Contains(t, out, "reach=no")
@@ -51,7 +55,9 @@ func TestToolNetwork(t *testing.T) {
 			Create()
 
 		// Act
-		out := platform.NewToolRun(t).Run(reachScript(target.IP(), platform.ListenPort))
+		out := platform.NewToolRun(t).
+			WithoutProxy().
+			Run(reachScript(target.IP(), platform.ListenPort))
 
 		// Assert
 		assert.Contains(t, out, "reach=no")
@@ -65,14 +71,16 @@ func TestToolNetwork(t *testing.T) {
 			Create()
 
 		// Act
-		out := platform.NewToolRun(t).Run(gatewayScript(hostListenPort))
+		out := platform.NewToolRun(t).
+			WithoutProxy().
+			Run(gatewayScript(hostListenPort))
 
 		// Assert
 		assert.Contains(t, out, "reach=yes")
 	})
 }
 
-// TestProxyNetwork checks a --proxy run's internal network leaves the proxy as the tool's only way out.
+// TestProxyNetwork checks a default run's internal network leaves the proxy as the tool's only way out.
 func TestProxyNetwork(t *testing.T) {
 	t.Run("cannot reach another run's container", func(t *testing.T) {
 		// Arrange
@@ -83,9 +91,7 @@ func TestProxyNetwork(t *testing.T) {
 			Create()
 
 		// Act
-		out := platform.NewToolRun(t).
-			WithProxy().
-			Run(reachScript(target.IP(), platform.ListenPort))
+		out := platform.NewToolRun(t).Run(reachScript(target.IP(), platform.ListenPort))
 
 		// Assert
 		assert.Contains(t, out, "reach=no")
@@ -99,9 +105,7 @@ func TestProxyNetwork(t *testing.T) {
 			Create()
 
 		// Act
-		out := platform.NewToolRun(t).
-			WithProxy().
-			Run(gatewayScript(hostListenPort))
+		out := platform.NewToolRun(t).Run(gatewayScript(hostListenPort))
 
 		// Assert
 		assert.Contains(t, out, "reach=no")

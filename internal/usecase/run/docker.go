@@ -62,7 +62,7 @@ func (r dockerRunner) Check(req Request) error {
 		return fmt.Errorf("read the Docker Engine version: %w", err)
 	}
 	if engine != dockerEngineName {
-		logging.Warnf("%s %s isn't Docker Engine, so agentic can't check that it's recent enough to keep --proxy runs from leaking DNS", engine, version)
+		logging.Warnf("%s %s isn't Docker Engine, so agentic can't check that it's recent enough to keep runs with the proxy from leaking DNS", engine, version)
 		return nil
 	}
 	return requireVersion("Docker Engine", version, minDockerEngine)

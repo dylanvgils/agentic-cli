@@ -176,8 +176,7 @@ func TestMicrosandboxRun(t *testing.T) {
 				// Arrange
 				run := tc.run(t).
 					InMicrosandbox().
-					Allowing("example.com").
-					WithProxy()
+					Allowing("example.com")
 
 				// Act
 				out := run.Run(script)
@@ -199,6 +198,7 @@ func TestMicrosandboxRun(t *testing.T) {
 		// Act
 		out := platform.NewToolRun(t).
 			InMicrosandbox().
+			WithoutProxy().
 			Run(script)
 
 		// Assert

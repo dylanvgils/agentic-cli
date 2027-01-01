@@ -19,15 +19,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// registryLoginRC is a config with a Docker registry login.
-const registryLoginRC = `
-[[run.proxy.credentials]]
-preset = "docker-registry"
-host = "registry.example.test"
-username = "test"
-secret = "store:registry"
-`
-
 func Test_printGlobalConfig(t *testing.T) {
 	home := filepath.Join("/home", "user", ".agentic")
 	configFile := filepath.Join(home, "agentic.json")
@@ -160,7 +151,7 @@ func Test_printProjectConfig(t *testing.T) {
     custom: (none)
 
   [run.proxy]
-    enabled: false  (default)
+    enabled: true  (default)
     mode: enforce  (default)
     backend: agentic  (default)
     allowed_hosts: (none)
@@ -210,36 +201,29 @@ func Test_projectSections(t *testing.T) {
 		{
 			name:        "docker defaults to agentic-proxy",
 			caps:        dockerCaps,
-			wantEnabled: "false",
+			wantEnabled: "true",
 			wantBackend: agenticrc.BackendAgentic,
 		},
 		{
 			name:        "docker ignores a native backend",
 			inner:       "[run.proxy]\nbackend = \"native\"\n",
 			caps:        dockerCaps,
-			wantEnabled: "false",
+			wantEnabled: "true",
 			wantBackend: agenticrc.BackendAgentic,
 		},
 		{
-			name:        "msb native credentials leave the proxy off",
+			name:        "msb native rules are on by default",
 			outer:       "[run]\nruntime = \"microsandbox\"\n",
-			inner:       "[[run.proxy.credentials]]\npreset = \"github\"\nsecret = \"~/.config/test-secret\"\n",
+			inner:       "[run.proxy]\nbackend = \"native\"\n",
 			caps:        (&microsandbox.Client{}).Capabilities(false),
-			wantEnabled: "false",
+			wantEnabled: "true",
 			wantBackend: agenticrc.BackendNative,
 		},
 		{
-			name:        "a registry login leaves the proxy off without dind",
-			inner:       registryLoginRC,
+			name:        "a layer turns the proxy off",
+			inner:       "[run.proxy]\nenabled = false\n",
 			caps:        dockerCaps,
 			wantEnabled: "false",
-			wantBackend: agenticrc.BackendAgentic,
-		},
-		{
-			name:        "a registry login turns the proxy on with dind",
-			inner:       "[run.dind]\nenabled = true\n" + registryLoginRC,
-			caps:        dockerCaps,
-			wantEnabled: "true",
 			wantBackend: agenticrc.BackendAgentic,
 		},
 		{
@@ -247,7 +231,7 @@ func Test_projectSections(t *testing.T) {
 			outer:       "[run]\ncpus = \"8\"\n",
 			inner:       "[run.dind]\nmemory = \"16g\"\n",
 			caps:        dockerCaps,
-			wantEnabled: "false",
+			wantEnabled: "true",
 			wantBackend: agenticrc.BackendAgentic,
 		},
 	} {

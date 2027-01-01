@@ -169,7 +169,10 @@ func Test_Service_buildSpec(t *testing.T) {
 			svc:  newTestService(&dockertest.Fake{}, &microsandboxtest.Fake{}),
 			flags: Flags{
 				Runtime: sandbox.RuntimeMicrosandbox,
-				Proxy:   precedence.ProxyInput{Backend: agenticrc.BackendNative},
+				Proxy: precedence.ProxyInput{
+					NoProxy: true,
+					Backend: agenticrc.BackendNative,
+				},
 			},
 			wantMode: sandbox.EgressOff,
 		},

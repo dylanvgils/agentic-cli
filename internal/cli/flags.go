@@ -93,8 +93,8 @@ func addResourceLimitFlags(cmd *cobra.Command) {
 // addProxyFlags registers the mutually exclusive --proxy, --no-proxy, and --proxy-monitor flags, plus --proxy-integration
 // and --proxy-backend, shared by the run and instructions commands.
 func addProxyFlags(cmd *cobra.Command) {
-	cmd.Flags().Bool("proxy", false, "route egress through the allowlist proxy (overrides config)")
-	cmd.Flags().Bool(noProxyFlagName, false, "disable the egress proxy for this run (overrides config)")
+	cmd.Flags().Bool("proxy", false, "route egress through the allowlist proxy, the default (overrides config)")
+	cmd.Flags().Bool(noProxyFlagName, false, "disable the egress proxy for this run, which opens the network (overrides config)")
 	cmd.Flags().Bool(proxyMonitorFlagName, false, "route egress through the proxy without enforcing the allowlist, logging every host (overrides config)")
 	cmd.Flags().StringSlice(proxyIntegrationFlag, nil, "route a tool that ignores the proxy env vars through the proxy: "+strings.Join(sandbox.EgressIntegrations(), ", ")+"; repeatable or comma-separated, added to .agenticrc.toml's integrations")
 	cmd.Flags().String(proxyBackendFlag, "", "what enforces the allowlist on microsandbox: "+agenticrc.BackendAgentic+" (agentic-proxy, default) or "+agenticrc.BackendNative+" (msb rules); Docker always uses agentic-proxy (overrides config)")

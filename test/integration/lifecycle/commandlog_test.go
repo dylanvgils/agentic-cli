@@ -16,8 +16,7 @@ func TestCommandLog(t *testing.T) {
 	// Arrange
 	before := commandLogs(t)
 	tool := platform.NewToolRun(t).
-		Allowing("example.test").
-		WithProxy()
+		Allowing("example.test")
 
 	// Act
 	tool.Run("true")

@@ -156,13 +156,14 @@ func refuseProxyMonitor(req Request, _ sandbox.Runtime) error {
 // refusePortsWithProxy errors on ports in a run of req on runtime whose egress goes through the proxy, naming what turns
 // it on.
 func refusePortsWithProxy(req Request, runtime sandbox.Runtime) error {
-	cause := credentialsSource(req)
-	hint := "use --runtime microsandbox"
-	proxyMode := precedence.RequestedProxyMode(req.Flags.Proxy, req.Project.Config)
-	if proxyMode.Enabled() {
-		cause = proxySource(req)
-		hint = "pass --no-proxy or " + hint
+	cause := proxySource(req)
+	hint := "pass --no-proxy or use --runtime microsandbox"
+	if setsCredentials(req.Project.Config) {
+		// They refuse --no-proxy
+		cause = credentialsSource(req)
+		hint = "use --runtime microsandbox"
 	}
+
 	ports := portsSource(req)
 	return fmt.Errorf("%s can't be used with the egress proxy (%s) on the %s runtime, as its run network has no route to the host; %s", ports, cause, runtime, hint)
 }

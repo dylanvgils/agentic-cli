@@ -22,7 +22,7 @@ func TestProxyMode(t *testing.T) {
 		want    sandbox.EgressMode
 		wantErr string
 	}{
-		{name: "no flag and no config defaults off", injects: true, want: sandbox.EgressOff},
+		{name: "no flag and no config defaults to enforce", injects: true, want: sandbox.EgressEnforce},
 		{
 			name:    "config enabled is honored",
 			proxy:   agenticrc.Proxy{Enabled: &enabled},
@@ -68,7 +68,7 @@ func TestProxyMode(t *testing.T) {
 			want:    sandbox.EgressOff,
 		},
 		{
-			name:    "credentials turn the proxy on",
+			name:    "credentials keep the default",
 			proxy:   agenticrc.Proxy{Credentials: creds},
 			injects: true,
 			want:    sandbox.EgressEnforce,
@@ -99,11 +99,6 @@ func TestProxyMode(t *testing.T) {
 			proxy:   agenticrc.Proxy{Enabled: &disabled, Credentials: creds},
 			injects: true,
 			want:    sandbox.EgressEnforce,
-		},
-		{
-			name:  "credentials leave the proxy off when it doesn't inject them",
-			proxy: agenticrc.Proxy{Credentials: creds},
-			want:  sandbox.EgressOff,
 		},
 		{
 			name:  "no-proxy flag with credentials is allowed when the proxy doesn't inject them",
@@ -137,9 +132,13 @@ func TestProxyMode(t *testing.T) {
 
 func TestRequestedProxyMode(t *testing.T) {
 	// Arrange
+	disabled := false
 	rc := &agenticrc.Config{
 		Run: agenticrc.Run{
-			Proxy: agenticrc.Proxy{Credentials: []agenticrc.Credential{{Hosts: []string{"api.example.test"}}}},
+			Proxy: agenticrc.Proxy{
+				Enabled:     &disabled,
+				Credentials: []agenticrc.Credential{{Hosts: []string{"api.example.test"}}},
+			},
 		},
 	}
 
