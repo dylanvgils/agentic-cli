@@ -189,7 +189,7 @@ func (s *Service) preflight(req Request) (runtimeChoice, runner, error) {
 	return choice, r, nil
 }
 
-// checkTool offers a due tool update and creates the tool's host files; a dry run does neither.
+// checkTool offers a due tool update and creates the tool's host files for a real run.
 func (s *Service) checkTool(req Request, approved agentichome.Approved, prompter Prompter) error {
 	if req.Flags.DryRun {
 		return nil

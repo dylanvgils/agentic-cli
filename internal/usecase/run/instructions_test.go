@@ -269,6 +269,38 @@ func Test_Service_prepareInstructions(t *testing.T) {
 		assert.Empty(t, string(got))
 	})
 
+	for _, tc := range []struct {
+		name    string
+		content string
+		mounted bool
+	}{
+		{name: "dry run mounts the snapshot without writing", content: "generated block", mounted: true},
+		{name: "disabled dry run keeps the persistent file", content: ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			stubRunTempDir(t)
+			c := newTestRunConfig(t)
+			c.DryRun = true
+			require.NoError(t, writeToolInstructions(c.Tool.Runtime, c.Homes.Tool, "stale block"))
+			hostPath := c.Tool.Runtime.InstructionsHostPath(c.Homes.Tool)
+			before, err := os.ReadFile(hostPath)
+			require.NoError(t, err)
+			svc := newTestService(&dockertest.Fake{}, nil)
+
+			// Act
+			mountSpec, err := svc.prepareInstructions(c, testRunID, tc.content)
+
+			// Assert
+			require.NoError(t, err)
+			assert.Equal(t, tc.mounted, mountSpec != "")
+			assert.NoFileExists(t, snapshotPath(testRunID, hostPath))
+			after, err := os.ReadFile(hostPath)
+			require.NoError(t, err)
+			assert.Equal(t, string(before), string(after))
+		})
+	}
+
 	t.Run("tool without an instructions file mounts nothing", func(t *testing.T) {
 		// Arrange
 		stubRunTempDir(t)

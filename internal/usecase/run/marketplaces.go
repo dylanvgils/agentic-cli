@@ -19,7 +19,7 @@ func (s *Service) ToolNeedsMarketplaceSync(tool tools.Tool, rc *agenticrc.Config
 	return err == nil && len(marketplaces) > 0
 }
 
-// syncToolMarketplaces returns each marketplace's mount spec and name, synced unless it's a dry run.
+// syncToolMarketplaces returns the marketplaces' mounts and names, synced for a real run.
 func (s *Service) syncToolMarketplaces(c runConfig) (mounts, names []string, err error) {
 	tool := c.Target.ToolName
 	if len(c.Marketplaces) == 0 {
@@ -29,7 +29,8 @@ func (s *Service) syncToolMarketplaces(c runConfig) (mounts, names []string, err
 	baseDir := filepath.Join(c.Homes.Tool, agentichome.MarketplacesDirName)
 	entries := marketplaceEntries(c.Marketplaces)
 	if c.DryRun {
-		mounts, names = toolMarketplaceMounts(unsyncedResults(entries))
+		results := unsyncedResults(entries)
+		mounts, names = toolMarketplaceMounts(results)
 		return mounts, names, nil
 	}
 

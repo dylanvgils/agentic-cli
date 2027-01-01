@@ -6,9 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
-	"github.com/dylanvgils/agentic-cli/internal/image/marketplace"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
@@ -188,55 +186,6 @@ func TestService_DryRun(t *testing.T) {
 		// Assert
 		assert.ErrorContains(t, err, "can't enforce proxy monitor mode")
 	})
-}
-
-func TestService_DryRun_toolHome(t *testing.T) {
-	for _, tc := range []struct {
-		name         string
-		instructions bool
-	}{
-		{name: "instructions on", instructions: true},
-		{name: "instructions off", instructions: false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			// Arrange
-			iostreamstest.StubErr(t)
-			t.Setenv("TMPDIR", t.TempDir())
-			var printed sandbox.RunSpec
-			d := &dockertest.Fake{
-				InspectImageFn: dockertest.InspectReturns(&docker.ImageInfo{ContainerHome: "/home/agent"}, nil),
-				DryRunFn: func(rs sandbox.RunSpec, _ string) error {
-					printed = rs
-					return nil
-				},
-			}
-			svc := newSyncingService(d, func([]marketplace.Entry, func(marketplace.Entry) string) ([]marketplace.Result, error) {
-				t.Error("synced the marketplaces")
-				return nil, nil
-			})
-			req := newResolveRequest(t)
-			req.Flags.DryRun = true
-			rc := req.Project.Config
-			rc.Run.Instructions.Enabled = &tc.instructions
-			rc.Marketplaces = []agenticrc.Marketplace{{Name: "acme", URL: "https://git.example.test/acme.git"}}
-			home := req.Flags.ToolHome
-			require.NoError(t, writeToolInstructions(req.Tool.Runtime, home, "old block"))
-			before := readTree(t, home)
-			plan, err := svc.Resolve(req, &fakePrompter{})
-			require.NoError(t, err)
-
-			// Act
-			err = svc.DryRun(plan)
-
-			// Assert
-			require.NoError(t, err)
-			after := readTree(t, home)
-			delete(after, filepath.Base(agentichome.StateFile(home)))
-			assert.Equal(t, before, after)
-			findMountTarget(t, printed.Mounts, "/home/agent/marketplaces/acme")
-			assert.Equal(t, tc.instructions, hasTarget(printed.Mounts, "/home/agent/.claude/CLAUDE.md"))
-		})
-	}
 }
 
 func TestService_Capabilities(t *testing.T) {

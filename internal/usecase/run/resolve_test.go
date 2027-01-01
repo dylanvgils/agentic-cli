@@ -263,7 +263,7 @@ func TestService_Resolve(t *testing.T) {
 		require.EqualError(t, err, "update failed")
 	})
 
-	t.Run("dry run offers no tool update", func(t *testing.T) {
+	t.Run("dry run offers no tool update and creates no tool state", func(t *testing.T) {
 		// Arrange
 		req := newResolveRequest(t)
 		req.Flags.DryRun = true
@@ -276,6 +276,7 @@ func TestService_Resolve(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		assert.Empty(t, p.updatesOffered)
+		assert.NoDirExists(t, filepath.Join(req.Flags.ToolHome, tools.ToolsDirName))
 	})
 
 	t.Run("tool setup error is wrapped with the tool name", func(t *testing.T) {
