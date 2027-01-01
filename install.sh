@@ -57,12 +57,13 @@ version_at_least() {
   done
 }
 
-# install_binary moves a copy of $1 into place, as a running binary can't be written to.
+# install_binary moves a copy of the binary into place, as a running one can't be written to.
 install_binary() {
+  local binary="$1"
   local staging="${INSTALL_PATH}.new"
 
   mkdir -p "${INSTALL_DIR}"
-  cp "$1" "${staging}"
+  cp "${binary}" "${staging}"
   chmod +x "${staging}"
   mv -f "${staging}" "${INSTALL_PATH}"
   echo "Installed agentic to ${INSTALL_PATH}"
