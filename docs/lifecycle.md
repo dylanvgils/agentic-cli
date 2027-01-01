@@ -82,9 +82,9 @@ sequenceDiagram
 
 | Phase   | Step            | Where                                                  | Why                                                                                                  |
 | ------- | --------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| Parse   | Project dir     | `usecase/run`                                          | Refuses a working dir Docker can't bind-mount, before its config is read.                            |
+| Parse   | Project dir     | `usecase/run`                                          | Refuses a working dir that can't or shouldn't be the workspace, before its config is read.           |
 | Resolve | Tool definition | `resolve.go`                                           | Takes a custom tool from the project, else from what its image records.                              |
-| Resolve | Runtime         | `runtime.go`                                           | Picks the runner and refuses a run it can't do safely.                                               |
+| Resolve | Runtime         | `runtime.go`                                           | Refuses to run as root, picks the runner and refuses a run it can't do safely.                       |
 | Resolve | Credentials     | `network/credentials`                                  | Refuses a bad `[[run.proxy.credentials]]` entry before any prompt.                                   |
 | Resolve | Image           | `image.go`                                             | Fails early when the tool image isn't built.                                                         |
 | Resolve | Trust, settings | `config/agentichome`                                   | Asks to trust the dir and approve changed settings; the approved config is the only one a run reads. |

@@ -46,7 +46,7 @@ See the [Harbor recipe](recipes.md#private-harbor-registry) and the [unsupported
 ## How it stays isolated
 
 - **Tool container**: keeps all its [restrictions](security-model.md#layers), and only gains a client cert and the [reserved](volumes-and-ports.md#environment-variables) `DOCKER_*` env vars.
-- **Rootless daemon**: runs as your user in a user namespace, never `--privileged`. Running agentic as root with `--dind` is refused.
+- **Rootless daemon**: runs as your user in a user namespace, never `--privileged`.
 - **Id mapping**: files inner containers write to `/workspace` as root are owned by you. Other inner ids map to a range from 2,000,000,000 that no host account owns.
 - **Sidecar privileges**: only the sidecar gets namespace-scoped capabilities, unconfined AppArmor, an unmasked `/proc` and `/dev/net/tun`, and runs without `no-new-privileges`. It needs these to create the user namespace.
 - **Seccomp**: Docker's default profile, minus kernel interfaces nested containers don't need (`bpf`, `perf_event_open`, `syslog`, ...). Keyring syscalls stay blocked.

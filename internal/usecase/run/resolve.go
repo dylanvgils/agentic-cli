@@ -9,6 +9,7 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/config/precedence"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
+	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
 	"github.com/dylanvgils/agentic-cli/internal/network/credentials"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -166,6 +167,10 @@ func withRunCredentials(req Request, tool tools.Tool) *agenticrc.Config {
 
 // preflight checks req before any prompt and returns its runtime choice and runner.
 func (s *Service) preflight(req Request) (runtimeChoice, runner, error) {
+	if err := checkHostUser(platform.HostUser(), req.Flags.DryRun); err != nil {
+		return runtimeChoice{}, nil, err
+	}
+
 	rc := req.Project.Config
 	choice := chooseRuntime(req.Flags, rc)
 	r, err := s.checkRuntime(req, choice)
@@ -257,12 +262,12 @@ func (s *Service) builtImage(req Request, rc *agenticrc.Config) (*docker.ImageIn
 	return s.requireImage(name, req.Target.ToolName)
 }
 
-// CheckProjectDir refuses a working dir Docker can't bind-mount; run it before reading the dir's config.
-func CheckProjectDir(dir string) error {
+// CheckProjectDir refuses an unusable or risky workspace; run it before reading its config.
+func CheckProjectDir(dir, toolHome string) error {
 	if sandbox.IsUNCPath(dir) {
 		return fmt.Errorf("working directory %q is on a network share; Docker cannot bind-mount UNC paths", dir)
 	}
-	return nil
+	return checkWorkspace(dir, toolHome)
 }
 
 // approvedRun resolves req against the approved config on choice's runner r, credentials included.

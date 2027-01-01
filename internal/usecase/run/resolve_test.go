@@ -698,15 +698,23 @@ func Test_Service_offerToolUpdate(t *testing.T) {
 func TestCheckProjectDir(t *testing.T) {
 	t.Run("network share is refused", func(t *testing.T) {
 		// Act
-		err := CheckProjectDir("//server.example.test/share/project")
+		err := CheckProjectDir("//server.example.test/share/project", t.TempDir())
 
 		// Assert
 		require.ErrorContains(t, err, "is on a network share")
 	})
 
+	t.Run("risky workspace is refused", func(t *testing.T) {
+		// Act
+		err := CheckProjectDir("/etc", t.TempDir())
+
+		// Assert
+		require.ErrorContains(t, err, "can't use /etc as the workspace")
+	})
+
 	t.Run("local dir is allowed", func(t *testing.T) {
 		// Act
-		err := CheckProjectDir(t.TempDir())
+		err := CheckProjectDir(t.TempDir(), t.TempDir())
 
 		// Assert
 		require.NoError(t, err)
@@ -728,7 +736,13 @@ func Test_resolveMounts(t *testing.T) {
 
 	// Assert
 	require.NoError(t, err)
-	assert.Equal(t, parseMounts(t, "", "mine:/workspace/.cache"), mounts.Base)
+	volume := sandbox.Mount{
+		Source: "mine",
+		Target: "/workspace/.cache",
+		Named:  true,
+		User:   true,
+	}
+	assert.Equal(t, []sandbox.Mount{volume}, mounts.Base)
 	require.Len(t, mounts.SandboxDirs, 1)
 	assert.Equal(t, "/workspace/.venv", mounts.SandboxDirs[0].Target)
 	assert.True(t, mounts.SandboxDirs[0].Disk)
@@ -820,7 +834,12 @@ func Test_Service_resolveRun(t *testing.T) {
 			},
 			Mounts: runMounts{Base: []sandbox.Mount{
 				{Source: "/example.test/home/data", Target: "/home/agent/.data"},
-				{Source: "/example.test/a", Target: "/a", ReadOnly: true},
+				{
+					Source:   "/example.test/a",
+					Target:   "/a",
+					ReadOnly: true,
+					User:     true,
+				},
 			}},
 			Env:      []string{"FROM=rc", "FOO=bar"},
 			ToolArgs: []string{"--from-rc"},

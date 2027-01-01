@@ -16,8 +16,14 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
 
+// goosDarwin is runtime.GOOS on macOS.
+const goosDarwin = "darwin"
+
 // caseInsensitivePaths reports whether host paths differing only in case name the same file, as on default macOS and Windows filesystems.
-const caseInsensitivePaths = runtime.GOOS == "darwin" || runtime.GOOS == "windows"
+const caseInsensitivePaths = runtime.GOOS == goosDarwin || runtime.GOOS == "windows"
+
+// macDataVolume is where macOS also shows the files of /Users and other writable dirs.
+const macDataVolume = "/System/Volumes/Data"
 
 // mountSet is the tool container's mounts, plus the tool home holding the config they must not expose.
 type mountSet struct {
@@ -50,8 +56,7 @@ func (m mountSet) hostPaths() []string {
 	return paths
 }
 
-// checkMounts refuses unresolvable mounts, mounts through a workspace symlink and mounts exposing agentic.json, state.json
-// or the secret store.
+// checkMounts refuses mounts that can't be resolved or expose what the tool must not reach.
 func (m mountSet) checkMounts() error {
 	if err := m.checkResolvable(); err != nil {
 		return err
@@ -60,6 +65,9 @@ func (m mountSet) checkMounts() error {
 		return err
 	}
 	if err := m.checkSandboxDirs(); err != nil {
+		return err
+	}
+	if err := m.checkHostPaths(); err != nil {
 		return err
 	}
 	return m.checkConfigNotMounted()
@@ -116,6 +124,29 @@ func (m mountSet) checkSandboxDirs() error {
 		}
 		if err := checkSandboxDir(workspaceDir(mount), cwd); err != nil {
 			return fmt.Errorf("sandbox dir %w", err)
+		}
+	}
+	return nil
+}
+
+// checkHostPaths refuses a risky workspace and risky user mounts.
+func (m mountSet) checkHostPaths() error {
+	for _, mount := range m.mounts {
+		if mount.Named {
+			continue
+		}
+
+		if path.Clean(mount.Target) == sandbox.WorkspaceContainerPath {
+			if err := checkWorkspace(mount.Source, m.toolHome); err != nil {
+				return err
+			}
+		}
+
+		if !mount.User {
+			continue
+		}
+		if err := checkUserMount(mount.Source, m.toolHome); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -265,12 +296,27 @@ func pathForms(path string, ignoreCase bool) []string {
 		forms = append(forms, resolved)
 	}
 
+	if runtime.GOOS == goosDarwin {
+		for i, form := range forms {
+			forms[i] = trimDataVolume(form)
+		}
+	}
+
 	if ignoreCase {
 		for i, form := range forms {
 			forms[i] = strings.ToLower(form)
 		}
 	}
 	return forms
+}
+
+// trimDataVolume returns path without macOS's data volume prefix.
+func trimDataVolume(path string) string {
+	rest, ok := strings.CutPrefix(path, macDataVolume)
+	if !ok || (rest != "" && rest[0] != '/') {
+		return path
+	}
+	return "/" + strings.TrimPrefix(rest, "/")
 }
 
 // workspaceSymlink returns the first symlink below cwd that host goes through, dangling ones included.

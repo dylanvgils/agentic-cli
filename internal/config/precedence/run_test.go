@@ -68,8 +68,18 @@ func TestMounts(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, []sandbox.Mount{
 			{Source: "/tool/claude/data", Target: "/root/.claude"},
-			{Source: "/host/flag", Target: "/mnt/flag", ReadOnly: true},
-			{Source: "/host/rc", Target: "/mnt/rc", ReadOnly: true},
+			{
+				Source:   "/host/flag",
+				Target:   "/mnt/flag",
+				ReadOnly: true,
+				User:     true,
+			},
+			{
+				Source:   "/host/rc",
+				Target:   "/mnt/rc",
+				ReadOnly: true,
+				User:     true,
+			},
 		}, result)
 	})
 
