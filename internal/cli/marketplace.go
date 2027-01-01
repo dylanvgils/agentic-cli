@@ -134,6 +134,9 @@ func logPruneReport(report []marketplace.PruneResult) error {
 			logging.Stepf("%s (no project references it; clone dir kept for other name(s))", a.Name)
 		case marketplace.PruneKept:
 			logging.Stepf("%s (used by %s, kept)", a.Name, strings.Join(a.Projects, ", "))
+			for _, warning := range a.Warnings {
+				logging.Warnf("%s: %v", a.Name, warning)
+			}
 		case marketplace.PruneFailed:
 			failures.Fail(a.Name, a.Err)
 		}

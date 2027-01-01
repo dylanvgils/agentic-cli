@@ -45,7 +45,7 @@ func Test_liveProjects(t *testing.T) {
 			}
 
 			// Act
-			live := liveProjects(dirName, "acme", []string{proj}, MachineWide{})
+			live, _ := liveProjects(dirName, "acme", []string{proj}, MachineWide{})
 
 			// Assert
 			if tc.wantLive {
@@ -97,7 +97,7 @@ func Test_liveProjects_machineWide(t *testing.T) {
 			}
 
 			// Act
-			live := liveProjects(dirName, "acme", tc.projects, machine)
+			live, _ := liveProjects(dirName, "acme", tc.projects, machine)
 
 			// Assert
 			assert.Equal(t, tc.want, live)
@@ -126,6 +126,46 @@ func TestPrune(t *testing.T) {
 		assert.Equal(t, PruneResult{Kind: PruneKept, DirName: dirName, Name: "acme", Projects: []string{proj}}, report[0])
 		require.Len(t, updated.Marketplaces[dirName], 1)
 		assert.Equal(t, []string{proj}, updated.Marketplaces[dirName][0].Projects)
+	})
+
+	t.Run("keeps a clone of a project whose config doesn't load", func(t *testing.T) {
+		// Arrange
+		baseDir := t.TempDir()
+		proj := t.TempDir()
+		require.NoError(t, os.WriteFile(agenticrc.RCPath(proj), []byte("unknown = true\n"), 0o644))
+		dirName := makeClone(t, baseDir)
+		reg := &Registry{Marketplaces: map[string][]RegistryEntry{
+			dirName: {{Name: "acme", URL: "git@example.com:acme.git", Projects: []string{proj}}},
+		}}
+
+		// Act
+		updated, _, err := Prune(baseDir, reg, MachineWide{})
+
+		// Assert
+		require.NoError(t, err)
+		assert.DirExists(t, filepath.Join(baseDir, dirName))
+		assert.Equal(t, reg.Marketplaces, updated.Marketplaces)
+	})
+
+	t.Run("removes a clone of a deleted project under a config that doesn't load", func(t *testing.T) {
+		// Arrange
+		baseDir := t.TempDir()
+		parent := t.TempDir()
+		proj := filepath.Join(parent, "gone")
+		require.NoError(t, os.WriteFile(agenticrc.RCPath(parent), []byte("unknown = true\n"), 0o644))
+		dirName := makeClone(t, baseDir)
+		reg := &Registry{Marketplaces: map[string][]RegistryEntry{
+			dirName: {{Name: "acme", URL: "git@example.com:acme.git", Projects: []string{proj}}},
+		}}
+
+		// Act
+		updated, report, err := Prune(baseDir, reg, MachineWide{})
+
+		// Assert
+		require.NoError(t, err)
+		assert.NoDirExists(t, filepath.Join(baseDir, dirName))
+		assert.Equal(t, []PruneResult{{Kind: PruneRemoved, DirName: dirName, Name: "acme"}}, report)
+		assert.Empty(t, updated.Marketplaces)
 	})
 
 	t.Run("removes a clone no project references anymore", func(t *testing.T) {

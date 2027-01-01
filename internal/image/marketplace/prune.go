@@ -1,6 +1,7 @@
 package marketplace
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -27,6 +28,7 @@ type PruneResult struct {
 	DirName  string
 	Name     string   // empty for PruneNoRecord
 	Projects []string // populated for PruneKept
+	Warnings []error  // one per project whose config doesn't load, for PruneKept
 	Err      error    // why the clone dir couldn't be removed, for PruneFailed
 }
 
@@ -47,9 +49,8 @@ func (m MachineWide) cloneURL(dirName string) string {
 	return ""
 }
 
-// liveProjects returns the projects, and machine's config file, that use name/dirName.
-func liveProjects(dirName, name string, projects []string, machine MachineWide) []string {
-	var live []string
+// liveProjects returns what may use name/dirName, and a warning per config that doesn't load.
+func liveProjects(dirName, name string, projects []string, machine MachineWide) (live []string, warnings []error) {
 	if declares(machine.Marketplaces, dirName, name) {
 		live = append(live, machine.ConfigFile)
 	}
@@ -62,6 +63,12 @@ func liveProjects(dirName, name string, projects []string, machine MachineWide) 
 
 		project, err := agenticrc.Load(dir)
 		if err != nil {
+			if isDeleted(dir) {
+				continue
+			}
+
+			live = append(live, dir)
+			warnings = append(warnings, fmt.Errorf("can't tell if %s still uses it: %w", dir, err))
 			continue
 		}
 
@@ -72,7 +79,13 @@ func liveProjects(dirName, name string, projects []string, machine MachineWide) 
 		}
 	}
 
-	return live
+	return live, warnings
+}
+
+// isDeleted reports whether dir is known to no longer exist.
+func isDeleted(dir string) bool {
+	exists, err := dirExists(dir)
+	return err == nil && !exists
 }
 
 // declares reports whether marketplaces has one called name with its clone in dirName.
@@ -119,7 +132,7 @@ func Prune(baseDir string, reg *Registry, machine MachineWide) (*Registry, []Pru
 
 // pruneDir returns the entries of dirName to keep, removing the clone dir once nothing survives.
 func pruneDir(baseDir, dirName string, entries []RegistryEntry, machine MachineWide) ([]RegistryEntry, []PruneResult) {
-	survivors, dead := splitLiveEntries(dirName, entries, machine)
+	survivors, dead, kept := splitLiveEntries(dirName, entries, machine)
 
 	if len(survivors) == 0 {
 		dir := filepath.Join(baseDir, dirName)
@@ -129,27 +142,35 @@ func pruneDir(baseDir, dirName string, entries []RegistryEntry, machine MachineW
 		return nil, pruneResults(dirName, PruneRemoved, dead)
 	}
 
-	report := pruneResults(dirName, PruneDropped, dead)
-	for _, entry := range survivors {
-		report = append(report, PruneResult{Kind: PruneKept, DirName: dirName, Name: entry.Name, Projects: entry.Projects})
-	}
-
-	return survivors, report
+	dropped := pruneResults(dirName, PruneDropped, dead)
+	return survivors, append(dropped, kept...)
 }
 
-// splitLiveEntries splits entries by whether they're still used, trimming survivors' Projects.
-func splitLiveEntries(dirName string, entries []RegistryEntry, machine MachineWide) (survivors, dead []RegistryEntry) {
+// splitLiveEntries splits entries by whether they're used, with a PruneKept result per survivor.
+func splitLiveEntries(
+	dirName string,
+	entries []RegistryEntry,
+	machine MachineWide,
+) (survivors, dead []RegistryEntry, kept []PruneResult) {
 	for _, entry := range entries {
-		live := liveProjects(dirName, entry.Name, entry.Projects, machine)
+		live, warnings := liveProjects(dirName, entry.Name, entry.Projects, machine)
 		if len(live) == 0 {
 			dead = append(dead, entry)
 			continue
 		}
+
 		entry.Projects = live
 		survivors = append(survivors, entry)
+		kept = append(kept, PruneResult{
+			Kind:     PruneKept,
+			DirName:  dirName,
+			Name:     entry.Name,
+			Projects: live,
+			Warnings: warnings,
+		})
 	}
 
-	return survivors, dead
+	return survivors, dead, kept
 }
 
 // pruneResults builds one report entry of kind per entry, name-only (no Projects).
