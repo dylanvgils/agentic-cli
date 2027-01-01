@@ -111,7 +111,8 @@ func printGlobalConfig(home string, cfg *agentichome.Config, state *agentichome.
 	writeGlobalDays(&b, "log_retention_days", cfg.LogRetentionDays, cfg.LogRetention())
 	writeGlobalDays(&b, "apt_refresh_days", cfg.AptRefreshDays, cfg.AptRefresh())
 	fmt.Fprintf(&b, "  allowed_tools: %s\n", allowedTools(cfg.AllowedTools))
-	writeGlobalMarketplaces(&b, cfg.Marketplaces)
+	writeGlobalList(&b, "blocked_workspaces", cfg.BlockedWorkspaces)
+	writeGlobalList(&b, "marketplaces", marketplaceNames(cfg.Marketplaces))
 
 	stateFile := agentichome.StateFile(home)
 	if len(state.TrustedDirs) == 0 {
@@ -137,16 +138,16 @@ func writeGlobalDays(b *strings.Builder, key string, configured int, used time.D
 	fmt.Fprintf(b, "  %s: %d%s\n", key, days, tag)
 }
 
-// writeGlobalMarketplaces writes agentic.json's marketplaces, one per line.
-func writeGlobalMarketplaces(b *strings.Builder, marketplaces []agenticrc.Marketplace) {
-	if len(marketplaces) == 0 {
-		b.WriteString("  marketplaces: (none)\n")
+// writeGlobalList writes key with one value per line.
+func writeGlobalList(b *strings.Builder, key string, values []string) {
+	if len(values) == 0 {
+		fmt.Fprintf(b, "  %s: (none)\n", key)
 		return
 	}
 
-	b.WriteString("  marketplaces:\n")
-	for _, name := range marketplaceNames(marketplaces) {
-		fmt.Fprintf(b, "    - %s\n", name)
+	fmt.Fprintf(b, "  %s:\n", key)
+	for _, value := range values {
+		fmt.Fprintf(b, "    - %s\n", value)
 	}
 }
 

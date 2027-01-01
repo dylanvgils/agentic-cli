@@ -343,6 +343,20 @@ func Test_recheckMounts(t *testing.T) {
 		assert.ErrorContains(t, err, "mounts changed after the run was checked: can't use "+ws.dir+" as the workspace")
 	})
 
+	t.Run("workspace blocked after the check is refused", func(t *testing.T) {
+		// Arrange
+		home := t.TempDir()
+		rs := sandbox.RunSpec{ToolHome: home, Mounts: parseMounts(t, "", "$PWD:/workspace")}
+		require.NoError(t, recheckMounts(rs))
+		configFile := blockWorkspace(t, home, ws.dir)
+
+		// Act
+		err := recheckMounts(rs)
+
+		// Assert
+		assert.EqualError(t, err, "mounts changed after the run was checked: can't use "+ws.dir+" as the workspace: it overlaps "+ws.dir+", which blocked_workspaces in "+configFile+" lists; run agentic in a project directory instead")
+	})
+
 	t.Run("user mount that became a socket after the check is refused", func(t *testing.T) {
 		// Arrange
 		dir := shortTempDir(t)

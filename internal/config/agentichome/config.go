@@ -15,6 +15,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
 	"github.com/dylanvgils/agentic-cli/internal/infra/hostfs"
+	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
 )
 
 // defaultLogRetentionDays is how long log dirs are kept when agentic.json sets no retention.
@@ -31,12 +32,13 @@ const configSchemaURL = "https://dylanvgils.github.io/agentic-cli/schemas/agenti
 
 // Config holds the machine-wide settings in agentic.json, which users edit.
 type Config struct {
-	Registry         string                  `json:"registry,omitempty"`
-	DockerContext    string                  `json:"docker_context,omitempty"`
-	LogRetentionDays int                     `json:"log_retention_days,omitempty"`
-	AptRefreshDays   int                     `json:"apt_refresh_days,omitempty"`
-	AllowedTools     agenticrc.ToolList      `json:"allowed_tools,omitempty"`
-	Marketplaces     []agenticrc.Marketplace `json:"marketplaces,omitempty"`
+	Registry          string                  `json:"registry,omitempty"`
+	DockerContext     string                  `json:"docker_context,omitempty"`
+	LogRetentionDays  int                     `json:"log_retention_days,omitempty"`
+	AptRefreshDays    int                     `json:"apt_refresh_days,omitempty"`
+	AllowedTools      agenticrc.ToolList      `json:"allowed_tools,omitempty"`
+	BlockedWorkspaces []string                `json:"blocked_workspaces,omitempty"`
+	Marketplaces      []agenticrc.Marketplace `json:"marketplaces,omitempty"`
 }
 
 // LoadConfig reads toolHome's agentic.json, refusing unknown keys.
@@ -89,6 +91,25 @@ func (c *Config) LogRetention() time.Duration {
 // AptRefresh returns the apt package age limit: apt_refresh_days, else the default.
 func (c *Config) AptRefresh() time.Duration {
 	return daysOr(c.AptRefreshDays, defaultAptRefreshDays)
+}
+
+// BlockedWorkspaceDirs returns blocked_workspaces with the home dir filled in.
+func (c *Config) BlockedWorkspaceDirs() ([]string, error) {
+	var dirs []string
+	for _, path := range c.BlockedWorkspaces {
+		dir, err := platform.ExpandHome(path)
+		if err != nil {
+			return nil, err
+		}
+
+		if !filepath.IsAbs(dir) {
+			return nil, fmt.Errorf("blocked_workspaces path %q must be absolute or start with ~", path)
+		}
+
+		dirs = append(dirs, filepath.Clean(dir))
+	}
+
+	return dirs, nil
 }
 
 // CheckTool refuses a tool that project or toolHome's agentic.json disallows.

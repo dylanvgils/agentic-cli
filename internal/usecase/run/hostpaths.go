@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/infra/platform"
 )
@@ -67,7 +68,7 @@ var homeRuntimeSockets = []string{
 	".local/share/containers/podman/machine/*/podman.sock",
 }
 
-// checkWorkspace refuses a dir with system files, secrets, agentic's data or a runtime socket.
+// checkWorkspace refuses a risky dir and one the user blocked in agentic.json.
 func checkWorkspace(dir, toolHome string) error {
 	reason, err := workspaceRisk(dir, toolHome)
 	if err != nil {
@@ -141,7 +142,28 @@ func workspaceRisk(dir, toolHome string) (string, error) {
 		return fmt.Sprintf("it would expose the container runtime socket %s, which gives root on this machine", socket), nil
 	}
 
-	return "", nil
+	return blockedRisk(dir, toolHome)
+}
+
+// blockedRisk returns why toolHome's agentic.json blocks dir, empty when it doesn't.
+func blockedRisk(dir, toolHome string) (string, error) {
+	cfg, err := agentichome.LoadConfig(toolHome)
+	if err != nil {
+		return "", err
+	}
+
+	configFile := agentichome.ConfigFile(toolHome)
+	blocked, err := cfg.BlockedWorkspaceDirs()
+	if err != nil {
+		return "", fmt.Errorf("%s: %w", configFile, err)
+	}
+
+	path, ok := overlappingPath(dir, blocked)
+	if !ok {
+		return "", nil
+	}
+
+	return fmt.Sprintf("it overlaps %s, which blocked_workspaces in %s lists", path, configFile), nil
 }
 
 // systemDirs returns the host's system dirs, which never have projects in them.
