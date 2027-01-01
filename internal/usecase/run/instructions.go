@@ -31,6 +31,7 @@ func (s *Service) prepareInstructions(c runConfig, id sandbox.RunID, content str
 	if content == "" {
 		return "", nil
 	}
+
 	return sandbox.VolumeMount(path, c.Tool.Runtime.InstructionsContainerPath), nil
 }
 
@@ -125,7 +126,7 @@ func (s *Service) saveSnapshot(run sandbox.RunRef) error {
 	return nil
 }
 
-// writeRunInstructions writes content's snapshot to path, or strips a stale block without content.
+// writeRunInstructions writes the snapshot to path; without content it strips the block.
 func writeRunInstructions(c runConfig, path, content string) error {
 	if content == "" {
 		return writeToolInstructions(c.Tool.Runtime, c.Homes.Tool, "")

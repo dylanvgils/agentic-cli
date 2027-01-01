@@ -81,6 +81,7 @@ func unsyncedResults(entries []marketplace.Entry) []marketplace.Result {
 	for i, e := range entries {
 		results[i] = marketplace.Result{Entry: e}
 	}
+
 	return results
 }
 

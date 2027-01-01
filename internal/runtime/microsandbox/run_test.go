@@ -833,9 +833,13 @@ func Test_mountArg(t *testing.T) {
 			want:  "--mount-file=" + file + ":/home/claude/.claude.json:stat-virt=off",
 		},
 		{
-			name:  "mounts a file that doesn't exist yet with --mount-file",
-			mount: sandbox.Mount{Source: "/example/missing.json", Target: "/missing.json", File: true},
-			want:  "--mount-file=/example/missing.json:/missing.json:stat-virt=off",
+			name: "mounts a file that doesn't exist yet with --mount-file",
+			mount: sandbox.Mount{
+				Source: "/example/missing.json",
+				Target: "/missing.json",
+				File:   true,
+			},
+			want: "--mount-file=/example/missing.json:/missing.json:stat-virt=off",
 		},
 		{
 			name:  "adds ro and drops other options",

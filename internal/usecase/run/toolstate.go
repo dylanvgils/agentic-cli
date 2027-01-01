@@ -22,12 +22,14 @@ func setupToolState(t tools.Tool, toolHome string) error {
 			return err
 		}
 	}
-	for _, file := range t.Runtime.StateFiles {
-		path := filepath.Join(stateDir, filepath.FromSlash(file.Path))
-		if err := writeIfMissing(path, file.Content); err != nil {
+
+	paths := stateFilePaths(t, toolHome)
+	for i, file := range t.Runtime.StateFiles {
+		if err := writeIfMissing(paths[i], file.Content); err != nil {
 			return err
 		}
 	}
+
 	return nil
 }
 
@@ -38,6 +40,7 @@ func stateFilePaths(t tools.Tool, toolHome string) []string {
 		name := filepath.FromSlash(file.Path)
 		paths[i] = filepath.Join(toolHome, tools.ToolsDirName, t.Name, name)
 	}
+
 	return paths
 }
 

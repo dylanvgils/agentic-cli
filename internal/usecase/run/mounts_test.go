@@ -262,9 +262,17 @@ func Test_runMountList(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []sandbox.Mount{
 		base,
-		{Source: stateFile.Source, Target: stateFile.Target, File: true},
+		{
+			Source: stateFile.Source,
+			Target: stateFile.Target,
+			File:   true,
+		},
 		{Source: "/tool-home/marketplace", Target: "/marketplace", ReadOnly: true},
-		{Source: "/snapshot.md", Target: "/home/agent/instructions.md", File: true},
+		{
+			Source: "/snapshot.md",
+			Target: "/home/agent/instructions.md",
+			File:   true,
+		},
 	}, result)
 }
 

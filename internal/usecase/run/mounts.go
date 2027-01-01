@@ -142,14 +142,48 @@ func (m mountSet) checkConfigNotMounted() error {
 
 // runMountList lists the tool's mounts: its own, flag and config mounts, sandbox dirs, marketplaces, instructions, then the CA bundle.
 func runMountList(c runConfig, files runFiles, marketplaceMounts []string) ([]sandbox.Mount, error) {
-	mounts := slices.Concat(c.Mounts.Base, c.Mounts.SandboxDirs)
+	own := slices.Concat(c.Mounts.Base, c.Mounts.SandboxDirs)
+	markStateFiles(c, own)
+
+	marketplaces, err := parseMountSpecs(c, marketplaceMounts)
+	if err != nil {
+		return nil, err
+	}
+
+	generated, err := runFileMounts(c, files)
+	if err != nil {
+		return nil, err
+	}
+
+	return slices.Concat(own, marketplaces, generated), nil
+}
+
+// markStateFiles marks the mounts of the tool's state files as files.
+func markStateFiles(c runConfig, mounts []sandbox.Mount) {
 	stateFiles := stateFilePaths(c.Tool, c.Homes.Tool)
 	for i, m := range mounts {
 		mounts[i].File = slices.Contains(stateFiles, m.Source)
 	}
+}
 
-	fileSpecs := []string{files.Instructions, files.CABundle}
-	for _, spec := range slices.Concat(marketplaceMounts, fileSpecs) {
+// runFileMounts returns the mounts of the run's own files, marked as files.
+func runFileMounts(c runConfig, files runFiles) ([]sandbox.Mount, error) {
+	mounts, err := parseMountSpecs(c, []string{files.Instructions, files.CABundle})
+	if err != nil {
+		return nil, err
+	}
+
+	for i := range mounts {
+		mounts[i].File = true
+	}
+
+	return mounts, nil
+}
+
+// parseMountSpecs parses specs, skipping empty ones.
+func parseMountSpecs(c runConfig, specs []string) ([]sandbox.Mount, error) {
+	var mounts []sandbox.Mount
+	for _, spec := range specs {
 		if spec == "" {
 			continue
 		}
@@ -158,8 +192,6 @@ func runMountList(c runConfig, files runFiles, marketplaceMounts []string) ([]sa
 		if err != nil {
 			return nil, err
 		}
-
-		m.File = slices.Contains(fileSpecs, spec)
 		mounts = append(mounts, m)
 	}
 
