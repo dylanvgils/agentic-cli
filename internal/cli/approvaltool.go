@@ -6,7 +6,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"reflect"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
@@ -190,17 +189,11 @@ func diffTool(oldTool, newTool agenticrc.Tool) []valueLine {
 func diffSection(before, after toolSection) ([]valueLine, int) {
 	oldItems := lineItems(before.lines)
 	newItems := lineItems(after.lines)
-	added, unchanged := subtractItems(newItems, oldItems)
-	removed, _ := subtractItems(oldItems, newItems)
+	lines, unchanged := diffItems(oldItems, newItems)
 
 	indent := nested + after.indent()
-	lines := markItems(lineAdded, indent+"+ ", added)
-	lines = append(lines, markItems(lineRemoved, indent+"- ", removed)...)
-
-	oldKept, _ := subtractItems(oldItems, removed)
-	newKept, _ := subtractItems(newItems, added)
-	if !reflect.DeepEqual(oldKept, newKept) {
-		lines = append(lines, valueLine{lineValue, indent + "order changed"})
+	for i := range lines {
+		lines[i].text = indent + lines[i].text
 	}
 	return lines, unchanged
 }

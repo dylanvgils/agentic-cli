@@ -60,19 +60,31 @@ func fullValue(setting agenticrc.GuardedSetting) []valueLine {
 	return lines
 }
 
-// diffValue returns the items added and removed from oldValue to newValue, and a count of the rest.
+// diffValue returns the items added, removed and reordered, and a count of the unchanged.
 func diffValue(oldValue, newValue any) []valueLine {
 	oldItems := valueItems(oldValue)
 	newItems := valueItems(newValue)
+	lines, unchanged := diffItems(oldItems, newItems)
+	if unchanged > 0 {
+		lines = append(lines, valueLine{lineUnchanged, unchangedCount(unchanged)})
+	}
+	return lines
+}
+
+// diffItems returns lines for items added, removed and reordered, and how many stayed.
+func diffItems(oldItems, newItems [][]string) ([]valueLine, int) {
 	added, unchanged := subtractItems(newItems, oldItems)
 	removed, _ := subtractItems(oldItems, newItems)
 
 	lines := markItems(lineAdded, "+ ", added)
 	lines = append(lines, markItems(lineRemoved, "- ", removed)...)
-	if unchanged > 0 {
-		lines = append(lines, valueLine{lineUnchanged, unchangedCount(unchanged)})
+
+	oldKept, _ := subtractItems(oldItems, removed)
+	newKept, _ := subtractItems(newItems, added)
+	if !reflect.DeepEqual(oldKept, newKept) {
+		lines = append(lines, valueLine{lineValue, "order changed"})
 	}
-	return lines
+	return lines, unchanged
 }
 
 // valueItems splits value into its lines per list element or map entry, or one item for a scalar; none when unset.

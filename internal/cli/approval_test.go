@@ -231,6 +231,25 @@ func Test_diffValue(t *testing.T) {
 			},
 		},
 		{
+			name:     "reordered list says the order changed",
+			oldValue: []string{"a.example.test", "b.example.test"},
+			newValue: []string{"b.example.test", "a.example.test"},
+			want: []valueLine{
+				{lineValue, "order changed"},
+				{lineUnchanged, "(2 unchanged)"},
+			},
+		},
+		{
+			name:     "new order shows next to an added item",
+			oldValue: []string{"a.example.test", "b.example.test"},
+			newValue: []string{"b.example.test", "a.example.test", "c.example.test"},
+			want: []valueLine{
+				{lineAdded, "+ c.example.test"},
+				{lineValue, "order changed"},
+				{lineUnchanged, "(2 unchanged)"},
+			},
+		},
+		{
 			name:     "repeated item counts each copy",
 			oldValue: []string{"A=1"},
 			newValue: []string{"A=1", "A=1"},
