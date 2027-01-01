@@ -14,7 +14,7 @@ Set the [data directory](disk-space.md#data-directory) with `AGENTIC_HOME` or `-
 
 ## `agentic.json`
 
-Stored at `$AGENTIC_HOME/agentic.json`. Agentic creates it when missing and never changes your settings; edit it with any text editor.
+Stored at `$AGENTIC_HOME/agentic.json`. Agentic creates it when missing and never changes your settings; edit it with any text editor. An unknown key is an error, so a typo never drops a setting without notice.
 
 | Key                  | Type   | Description                                                                                                                | CLI flag           |
 | -------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------- | ------------------ |

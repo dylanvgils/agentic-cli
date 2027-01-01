@@ -2,6 +2,8 @@
 package agentichome
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -37,14 +39,24 @@ type Config struct {
 	Marketplaces     []agenticrc.Marketplace `json:"marketplaces,omitempty"`
 }
 
-// LoadConfig reads $AGENTIC_HOME/agentic.json, returning an empty Config if the file does not exist.
+// LoadConfig reads toolHome's agentic.json, empty when missing, and refuses unknown keys.
 func LoadConfig(toolHome string) (*Config, error) {
 	path := ConfigFile(toolHome)
-	cfg, err := hostfs.LoadJSON[Config](path)
+	data, err := hostfs.LoadJSON[json.RawMessage](path)
 	if err != nil {
 		return nil, err
 	}
-	return &cfg, nil
+
+	if data == nil {
+		return &Config{}, nil
+	}
+
+	cfg, err := decodeConfig(data)
+	if err != nil {
+		return nil, fmt.Errorf("parse %s: %w", path, err)
+	}
+
+	return cfg, nil
 }
 
 // CreateConfig creates a missing agentic.json without settings, unless toolHome is read-only.
@@ -112,6 +124,23 @@ func AllowedTools(toolHome string, rc *agenticrc.Config, names []string) ([]stri
 // ConfigFile returns the path of agentic.json, which must never be mounted into a container.
 func ConfigFile(toolHome string) string {
 	return filepath.Join(toolHome, "agentic.json")
+}
+
+// decodeConfig decodes agentic.json's data, accepting only Config's keys and $schema.
+func decodeConfig(data []byte) (*Config, error) {
+	var file struct {
+		Schema string `json:"$schema"`
+		Config
+	}
+
+	reader := bytes.NewReader(data)
+	decoder := json.NewDecoder(reader)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&file); err != nil {
+		return nil, err
+	}
+
+	return &file.Config, nil
 }
 
 // daysOr returns days, at most maxDays, as a duration, or fallback when not positive.

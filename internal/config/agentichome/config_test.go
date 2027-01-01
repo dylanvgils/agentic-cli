@@ -1,6 +1,7 @@
 package agentichome
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -14,19 +15,60 @@ import (
 )
 
 func TestLoadConfig(t *testing.T) {
-	// Arrange
-	dir := t.TempDir()
-	content := `{"docker_context":"example","log_retention_days":7,"registry":"registry.example.test"}`
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "agentic.json"), []byte(content), 0o640))
+	for _, tc := range []struct {
+		name    string
+		content string
+		want    *Config
+		wantErr string
+	}{
+		{
+			name: "missing file is empty",
+			want: &Config{},
+		},
+		{
+			name:    "reads the settings next to $schema",
+			content: `{"$schema":"https://example.test/schema.json","docker_context":"example","log_retention_days":7}`,
+			want: &Config{
+				DockerContext:    "example",
+				LogRetentionDays: 7,
+			},
+		},
+		{
+			name:    "refuses an unknown key",
+			content: `{"allowed_tool":["claude"]}`,
+			wantErr: `parse %s: json: unknown field "allowed_tool"`,
+		},
+		{
+			name:    "refuses an unknown marketplace key",
+			content: `{"marketplaces":[{"name":"acme","url":"https://git.example.test/acme.git","tool":["claude"]}]}`,
+			wantErr: `parse %s: json: unknown field "tool"`,
+		},
+		{
+			name:    "refuses data after the object",
+			content: `{"registry":"registry.example.test"} {}`,
+			wantErr: "parse %s: invalid character '{' after top-level value",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			home := t.TempDir()
+			path := ConfigFile(home)
+			if tc.content != "" {
+				require.NoError(t, os.WriteFile(path, []byte(tc.content), 0o600))
+			}
 
-	// Act
-	cfg, err := LoadConfig(dir)
+			// Act
+			cfg, err := LoadConfig(home)
 
-	// Assert
-	require.NoError(t, err)
-	assert.Equal(t, "example", cfg.DockerContext)
-	assert.Equal(t, 7, cfg.LogRetentionDays)
-	assert.Equal(t, "registry.example.test", cfg.Registry)
+			// Assert
+			if tc.wantErr != "" {
+				require.EqualError(t, err, fmt.Sprintf(tc.wantErr, path))
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, cfg)
+		})
+	}
 }
 
 func TestConfigFile(t *testing.T) {
