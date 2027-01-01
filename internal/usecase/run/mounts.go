@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
+	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 )
@@ -196,6 +197,31 @@ func parseMountSpecs(c runConfig, specs []string) ([]sandbox.Mount, error) {
 	}
 
 	return mounts, nil
+}
+
+// warnMissingMounts warns about tool home mounts that only a real run creates.
+func warnMissingMounts(rs sandbox.RunSpec) {
+	missing := missingToolMounts(rs)
+	if len(missing) == 0 {
+		return
+	}
+
+	logging.Warnf("these mounts don't exist yet: %s", strings.Join(missing, ", "))
+	logging.Detail("do a real run before you use the printed commands, else missing files can become directories.")
+}
+
+// missingToolMounts returns the host paths of rs's mounts that don't exist in the tool home.
+func missingToolMounts(rs sandbox.RunSpec) []string {
+	m := mountSet{mounts: rs.Mounts, toolHome: rs.ToolHome}
+	var missing []string
+	for _, host := range m.hostPaths() {
+		_, err := os.Stat(host)
+		if errors.Is(err, fs.ErrNotExist) && within(host, rs.ToolHome) {
+			missing = append(missing, host)
+		}
+	}
+
+	return missing
 }
 
 // recheckMounts runs the mount checks on rs's mounts again.
