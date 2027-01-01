@@ -314,12 +314,11 @@ Mount strings (`mounts`, `--volume`) expand these placeholders at runtime. The `
 | Placeholder       | Side of `:`       | Expands to                                 |
 | ----------------- | ----------------- | ------------------------------------------ |
 | `~`, `$HOME`      | host (left)       | Your home directory                        |
-| `$TOOL_HOME`      | host (left)       | Agentic data directory (e.g. `~/.agentic`) |
 | `$PWD`            | host (left)       | Current directory, mounted as `/workspace` |
 | `$CONTAINER_HOME` | container (right) | Container home (e.g. `/home/claude`)       |
 
 Single-quote them so your shell doesn't expand them first:
 
 ```bash
-agentic run --volume '$TOOL_HOME/custom:$CONTAINER_HOME/.custom:rw' claude
+agentic run --volume '~/custom:$CONTAINER_HOME/.custom:rw' claude
 ```

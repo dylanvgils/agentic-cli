@@ -1,6 +1,6 @@
 # Volume mounts
 
-The mounts agentic adds for every tool, and the [checks](#mount-safety) every mount passes. Each tool's own mounts are in [Tools](tools.md), and yours in [Volumes](volumes-and-ports.md#volumes).
+The mounts agentic adds for every tool, and the [checks](#mount-safety) the workspace and every mount pass. Each tool's own mounts are in [Tools](tools.md), and yours in [Volumes](volumes-and-ports.md#volumes).
 
 ## All tools
 
@@ -14,9 +14,21 @@ With the [microsandbox runtime](microsandbox.md), `/tmp` and the npm cache are o
 
 ## Mount safety
 
-agentic checks every bind mount before the run, and again right before anything mounts it. It refuses:
+agentic checks the workspace and every bind mount before the run, and again right before anything mounts it.
 
-- A mount that would expose `agentic.json`, `state.json` or the [secret store](credential-injection.md#stored-secrets), such as the agentic home or a parent like `~`.
+It refuses to run in:
+
+- `/`, your home directory or a parent of it.
+- `.ssh`, `.gnupg`, `.aws`, `.azure`, `.kube`, `.docker` or `.config` in your home directory, or anything inside them.
+- A system directory such as `/etc` or `/usr`, or anything inside it. Of `/var` and `/run`, only the directory itself is refused.
+- A directory your own mounts can't use either, as listed below.
+
+To give the tool a secret or system directory, run it in a project and mount that directory with [`--volume`](volumes-and-ports.md#volumes).
+
+It refuses these mounts:
+
+- One of yours that contains or is inside the [agentic home](disk-space.md#data-directory), as that holds every tool's login.
+- One of yours that is or holds a Docker, containerd or Podman socket, also read-only, as that gives root on your machine. Use [`--dind`](docker-in-docker.md) instead.
 - A path through a symlink inside the workspace, so a planted `.git -> ~/.ssh` can't be mounted. Mount the real path instead.
 - A path under `/proc`, or one that can't be resolved.
 

@@ -120,7 +120,7 @@ func newRunService() *run.Service {
 func parseInvocation(cmd *cobra.Command, args []string) (invocation, error) {
 	// Check the dir before the config, so a refused dir isn't reported as a config error
 	project, loadErr := currentProject(cmd)
-	if err := run.CheckProjectDir(project.WorkDir); err != nil {
+	if err := run.CheckProjectDir(project.WorkDir, toolHome); err != nil {
 		return invocation{}, err
 	}
 	if loadErr != nil {

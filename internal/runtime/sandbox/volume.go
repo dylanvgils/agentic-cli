@@ -19,6 +19,7 @@ type Mount struct {
 	Disk     bool     // a Named volume on a disk of its own, where the runtime has them
 	ReadOnly bool     // ro
 	File     bool     // Source is a file, also when it doesn't exist yet
+	User     bool     // from the user's flags or config, not added by agentic
 	Options  []string // the other options in the given order, rw included; only Docker passes them on
 }
 
@@ -63,7 +64,7 @@ func IsUNCPath(path string) bool {
 		strings.HasPrefix(path, `//`)
 }
 
-func parseMount(spec, toolHome, containerHome string, readOnlyByDefault bool) (Mount, error) {
+func parseMount(spec, toolHome, containerHome string, user bool) (Mount, error) {
 	host, rest := splitMountHost(spec)
 	if rest == "" {
 		return Mount{}, fmt.Errorf("invalid volume %q: expected host:container[:options]", spec)
@@ -80,6 +81,7 @@ func parseMount(spec, toolHome, containerHome string, readOnlyByDefault bool) (M
 		Source: normalizeHostPath(host),
 		Target: target,
 		Named:  validVolumeName.MatchString(host),
+		User:   user,
 	}
 	accessSet := false
 	for opt := range strings.SplitSeq(opts, ",") {
@@ -94,7 +96,7 @@ func parseMount(spec, toolHome, containerHome string, readOnlyByDefault bool) (M
 			m.Options = append(m.Options, opt)
 		}
 	}
-	if readOnlyByDefault && !m.Named && !accessSet {
+	if user && !m.Named && !accessSet {
 		m.ReadOnly = true
 	}
 	return m, nil

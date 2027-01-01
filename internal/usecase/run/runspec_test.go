@@ -46,7 +46,13 @@ func Test_Service_buildSpec(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		assert.Contains(t, rs.Mounts, sandbox.Mount{Source: "/host", Target: "/container", Options: []string{"rw"}})
+		volume := sandbox.Mount{
+			Source:  "/host",
+			Target:  "/container",
+			User:    true,
+			Options: []string{"rw"},
+		}
+		assert.Contains(t, rs.Mounts, volume)
 		assert.Equal(t, []sandbox.PortMapping{{Host: 3000, Guest: 3000}}, rs.Ports)
 		assert.Equal(t, platform.HostUser(), *rs.User)
 		assert.Equal(t, iostreams.IsTerminal(), rs.TTY, "a TTY only when stdin is a terminal")

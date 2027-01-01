@@ -159,23 +159,57 @@ func TestParseUserMount(t *testing.T) {
 		spec string
 		want Mount
 	}{
-		{name: "bind mount becomes read-only", spec: "/host:/a", want: Mount{Source: "/host", Target: "/a", ReadOnly: true}},
+		{
+			name: "bind mount becomes read-only",
+			spec: "/host:/a",
+			want: Mount{
+				Source:   "/host",
+				Target:   "/a",
+				ReadOnly: true,
+				User:     true,
+			},
+		},
 		{
 			name: "rw stays read-write",
 			spec: "/host:/a:rw",
-			want: Mount{Source: "/host", Target: "/a", Options: []string{"rw"}},
+			want: Mount{
+				Source:  "/host",
+				Target:  "/a",
+				User:    true,
+				Options: []string{"rw"},
+			},
 		},
 		{
 			name: "rw among other options stays read-write",
 			spec: "/host:/a:z,rw",
-			want: Mount{Source: "/host", Target: "/a", Options: []string{"z", "rw"}},
+			want: Mount{
+				Source:  "/host",
+				Target:  "/a",
+				User:    true,
+				Options: []string{"z", "rw"},
+			},
 		},
 		{
 			name: "other options become read-only",
 			spec: "/host:/a:z",
-			want: Mount{Source: "/host", Target: "/a", ReadOnly: true, Options: []string{"z"}},
+			want: Mount{
+				Source:   "/host",
+				Target:   "/a",
+				ReadOnly: true,
+				User:     true,
+				Options:  []string{"z"},
+			},
 		},
-		{name: "named volume stays read-write", spec: "maven:/a", want: Mount{Source: "maven", Target: "/a", Named: true}},
+		{
+			name: "named volume stays read-write",
+			spec: "maven:/a",
+			want: Mount{
+				Source: "maven",
+				Target: "/a",
+				Named:  true,
+				User:   true,
+			},
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act

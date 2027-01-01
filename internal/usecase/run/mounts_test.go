@@ -89,6 +89,30 @@ func Test_mountSet_checkMounts(t *testing.T) {
 		// Assert
 		assert.ErrorContains(t, err, "would expose")
 	})
+
+	t.Run("user mount in the agentic home is refused", func(t *testing.T) {
+		// Arrange
+		mount, err := sandbox.ParseUserMount("$TOOL_HOME/tools:/tools:rw", toolHome, "/home/agent")
+		require.NoError(t, err)
+		mounts := mountSet{mounts: []sandbox.Mount{mount}, toolHome: toolHome}
+
+		// Act
+		err = mounts.checkMounts()
+
+		// Assert
+		assert.ErrorContains(t, err, "mount "+filepath.Join(toolHome, "tools")+" would expose "+toolHome)
+	})
+
+	t.Run("agentic's own mount of a tool's state passes", func(t *testing.T) {
+		// Arrange
+		mounts := mountSet{mounts: parseMounts(t, toolHome, "$TOOL_HOME/tools/claude:/state"), toolHome: toolHome}
+
+		// Act
+		err := mounts.checkMounts()
+
+		// Assert
+		assert.NoError(t, err)
+	})
 }
 
 func Test_mountSet_checkResolvable(t *testing.T) {
@@ -306,6 +330,34 @@ func Test_recheckMounts(t *testing.T) {
 		assert.EqualError(t, err, "mounts changed after the run was checked: mount "+data+" goes through workspace symlink "+data+"; mount the real path instead")
 	})
 
+	t.Run("workspace that became the home dir after the check is refused", func(t *testing.T) {
+		// Arrange
+		rs := sandbox.RunSpec{ToolHome: t.TempDir(), Mounts: parseMounts(t, "", "$PWD:/workspace")}
+		require.NoError(t, recheckMounts(rs))
+		t.Setenv("HOME", ws.dir)
+
+		// Act
+		err := recheckMounts(rs)
+
+		// Assert
+		assert.ErrorContains(t, err, "mounts changed after the run was checked: can't use "+ws.dir+" as the workspace")
+	})
+
+	t.Run("user mount that became a socket after the check is refused", func(t *testing.T) {
+		// Arrange
+		dir := shortTempDir(t)
+		mount := sandbox.Mount{Source: dir, Target: "/data", User: true}
+		rs := sandbox.RunSpec{ToolHome: t.TempDir(), Mounts: []sandbox.Mount{mount}}
+		require.NoError(t, recheckMounts(rs))
+		listenSocket(t, dir, "docker.sock")
+
+		// Act
+		err := recheckMounts(rs)
+
+		// Assert
+		assert.ErrorContains(t, err, "mounts changed after the run was checked: mount "+dir+" would expose the container runtime socket")
+	})
+
 	t.Run("sandbox dir swapped for a symlink after the check is refused", func(t *testing.T) {
 		// Arrange
 		m := sandboxDirMount(ws.dir, "modules")
@@ -465,6 +517,38 @@ func Test_pathForms(t *testing.T) {
 
 			// Assert
 			assert.Equal(t, []string{tc.want(path)}, forms)
+		})
+	}
+}
+
+func Test_trimDataVolume(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		path string
+		want string
+	}{
+		{
+			name: "path on the data volume",
+			path: "/System/Volumes/Data/work/project",
+			want: "/work/project",
+		},
+		{
+			name: "data volume itself",
+			path: "/System/Volumes/Data",
+			want: "/",
+		},
+		{
+			name: "name sharing the prefix",
+			path: "/System/Volumes/Database",
+			want: "/System/Volumes/Database",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			trimmed := trimDataVolume(tc.path)
+
+			// Assert
+			assert.Equal(t, tc.want, trimmed)
 		})
 	}
 }
