@@ -274,8 +274,12 @@ func Test_Service_prepareInstructions(t *testing.T) {
 		content string
 		mounted bool
 	}{
-		{name: "dry run mounts the snapshot without writing", content: "generated block", mounted: true},
-		{name: "disabled dry run keeps the persistent file", content: ""},
+		{
+			name:    "dry run mounts the snapshot without writing",
+			content: "generated block",
+			mounted: true,
+		},
+		{name: "disabled dry run keeps the persistent file"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange

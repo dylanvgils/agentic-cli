@@ -61,12 +61,7 @@ func (s *Service) DryRun(plan *Plan) error {
 	}()
 
 	logDir := runLogDir(run, time.Now())
-	if err := plan.runner.DryRun(rs, logDir); err != nil {
-		return err
-	}
-
-	warnMissingMounts(rs)
-	return nil
+	return plan.runner.DryRun(rs, logDir)
 }
 
 // Teardown removes everything run left: its runtime resources first, so nothing writes its host files while endRun

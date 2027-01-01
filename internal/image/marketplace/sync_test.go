@@ -112,21 +112,6 @@ func TestSyncer_Sync(t *testing.T) {
 		assert.Equal(t, 1, cloneCalls, "second entry must not be attempted after the first hard-fails")
 	})
 
-	t.Run("duplicate name rejected", func(t *testing.T) {
-		// Arrange
-		entries := []Entry{
-			{Name: "acme", URL: "git@example.com:acme/one.git"},
-			{Name: "acme", URL: "git@example.com:acme/two.git"},
-		}
-
-		// Act
-		results, err := NewSyncer(&fakeGit{}).Sync(entries, dirForBase(t.TempDir()))
-
-		// Assert
-		require.ErrorContains(t, err, "duplicate marketplace name")
-		assert.Nil(t, results)
-	})
-
 	t.Run("different names, same url, share one clone", func(t *testing.T) {
 		// Arrange - clone must create dir on disk, like real git, so the second entry sees it as synced
 		var cloneCalls, fetchResetCalls int

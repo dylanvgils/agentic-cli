@@ -154,16 +154,13 @@ func TestService_DryRun(t *testing.T) {
 		svc.watchdog = w
 		svc.commandLog = l
 		c := newTestRunConfig(t)
-		c.Mounts.Base = parseMounts(t, c.Homes.Tool, "$TOOL_HOME/missing:/missing")
 		plan := newPlan(t, svc, c)
-		logs := iostreamstest.StubErr(t)
 
 		// Act
 		err := svc.DryRun(plan)
 
 		// Assert
 		require.NoError(t, err)
-		assert.Contains(t, logs.String(), "these mounts don't exist yet")
 		assert.Equal(t, "agentic-claude", printed.Image)
 		assert.Empty(t, w.spawned)
 		assert.NoDirExists(t, sandbox.RunTempDir(printed.RunID))

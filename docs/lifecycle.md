@@ -49,7 +49,7 @@ flowchart LR
 
 - **Resolve** covers everything up to the resolved config, the same for every runtime. It picks the runner, and nothing is started yet.
 - **Checks before prompts**: a run the runtime can't do, a bad credential or a missing image fails before the user approves anything.
-- **Apply** starts the run, builds its RunSpec, runs it on the runner and ends it. `DryRun` builds the same RunSpec and prints the docker or msb commands instead, without syncing marketplaces or writing tool state. It warns about tool mounts that only a real run creates.
+- **Apply** starts the run, builds its RunSpec, runs it on the runner and ends it. `DryRun` builds the same RunSpec and prints the docker or msb commands instead, without syncing marketplaces or writing tool state.
 
 ### Docker run over time
 

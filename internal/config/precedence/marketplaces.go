@@ -82,10 +82,13 @@ func addProjectMarketplace(merged []Marketplace, m agenticrc.Marketplace) ([]Mar
 		return merged, nil
 	}
 
-	nameTaken := slices.ContainsFunc(merged, func(other Marketplace) bool {
-		return other.MachineWide && other.Name == m.Name
+	sameName := slices.IndexFunc(merged, func(other Marketplace) bool {
+		return other.Name == m.Name
 	})
-	if nameTaken {
+	if sameName != -1 && !merged[sameName].MachineWide {
+		return nil, fmt.Errorf("duplicate marketplace name %q", m.Name)
+	}
+	if sameName != -1 {
 		return nil, fmt.Errorf("marketplace %q: .agenticrc.toml and agentic.json list different repos", m.Name)
 	}
 

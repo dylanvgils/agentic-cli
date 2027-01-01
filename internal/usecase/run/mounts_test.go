@@ -9,7 +9,6 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
-	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
 	"github.com/dylanvgils/agentic-cli/internal/infra/secretstore"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
 	"github.com/stretchr/testify/assert"
@@ -275,47 +274,6 @@ func Test_runMountList(t *testing.T) {
 			File:   true,
 		},
 	}, result)
-}
-
-func Test_warnMissingMounts(t *testing.T) {
-	toolHome := t.TempDir()
-
-	t.Run("names the tool home mounts that don't exist yet", func(t *testing.T) {
-		// Arrange
-		logs := iostreamstest.StubErr(t)
-		mounts := parseMounts(t, toolHome,
-			"$TOOL_HOME:/existing",
-			"$TOOL_HOME/missing:/missing",
-			"/example/missing:/outside",
-			"cache:/cache",
-		)
-		rs := sandbox.RunSpec{
-			ToolHome: toolHome,
-			Mounts:   mounts,
-		}
-
-		// Act
-		warnMissingMounts(rs)
-
-		// Assert
-		missing := filepath.Join(toolHome, "missing")
-		assert.Contains(t, logs.String(), "these mounts don't exist yet: "+missing+"\n")
-	})
-
-	t.Run("says nothing when all exist", func(t *testing.T) {
-		// Arrange
-		logs := iostreamstest.StubErr(t)
-		rs := sandbox.RunSpec{
-			ToolHome: toolHome,
-			Mounts:   parseMounts(t, toolHome, "$TOOL_HOME:/existing"),
-		}
-
-		// Act
-		warnMissingMounts(rs)
-
-		// Assert
-		assert.Empty(t, logs.String())
-	})
 }
 
 func Test_recheckMounts(t *testing.T) {

@@ -221,6 +221,24 @@ func Test_addProjectMarketplace(t *testing.T) {
 			assert.Equal(t, tc.want, result)
 		})
 	}
+
+	t.Run("refuses a name the project already lists", func(t *testing.T) {
+		// Arrange
+		merged := []Marketplace{{
+			Marketplace: acme,
+			ProjectName: "acme",
+		}}
+		other := agenticrc.Marketplace{
+			Name: "acme",
+			URL:  teamURL,
+		}
+
+		// Act
+		_, err := addProjectMarketplace(merged, other)
+
+		// Assert
+		assert.EqualError(t, err, `duplicate marketplace name "acme"`)
+	})
 }
 
 func TestSameRepo(t *testing.T) {
