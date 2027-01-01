@@ -46,6 +46,8 @@ func Test_printGlobalConfig(t *testing.T) {
 			want: "Global (" + configFile + ")\n" +
 				"  registry: (not set)\n" +
 				"  docker_context: (not set)\n" +
+				"  log_retention_days: 3  (default)\n" +
+				"  apt_refresh_days: 7  (default)\n" +
 				"  allowed_tools: all tools\n" +
 				"  marketplaces: (none)\n" +
 				"  trusted_dirs: (none)  [" + stateFile + "]\n",
@@ -53,9 +55,11 @@ func Test_printGlobalConfig(t *testing.T) {
 		{
 			name: "every setting set",
 			cfg: &agentichome.Config{
-				Registry:      "myregistry.example.com",
-				DockerContext: "prod",
-				AllowedTools:  []string{"claude", "copilot"},
+				Registry:         "myregistry.example.com",
+				DockerContext:    "prod",
+				LogRetentionDays: 9,
+				AptRefreshDays:   5,
+				AllowedTools:     []string{"claude", "copilot"},
 				Marketplaces: []agenticrc.Marketplace{
 					{
 						Name: "acme",
@@ -67,6 +71,8 @@ func Test_printGlobalConfig(t *testing.T) {
 			want: "Global (" + configFile + ")\n" +
 				"  registry: myregistry.example.com\n" +
 				"  docker_context: prod\n" +
+				"  log_retention_days: 9\n" +
+				"  apt_refresh_days: 5\n" +
 				"  allowed_tools: claude, copilot\n" +
 				"  marketplaces:\n" +
 				"    - acme (https://git.example.test/acme.git)\n" +
@@ -122,6 +128,7 @@ func Test_printProjectConfig(t *testing.T) {
 
   [build]
     bases: (none)
+    versions: (none)
     apt_packages: (none)
     aqua_packages: (none)
     custom_installs: (none)
@@ -228,9 +235,9 @@ func Test_projectSections(t *testing.T) {
 			wantBackend: agenticrc.BackendAgentic,
 		},
 		{
-			name:        "limits and versions merge over layers",
-			outer:       "[build]\nbases = [\"java\", \"go\"]\nversions = { java = \"11\", go = \"1.25\" }\n[run]\ncpus = \"8\"\n",
-			inner:       "[build]\nversions = { java = \"17\" }\n[run.dind]\nmemory = \"16g\"\n",
+			name:        "limits merge over layers",
+			outer:       "[run]\ncpus = \"8\"\n",
+			inner:       "[run.dind]\nmemory = \"16g\"\n",
 			caps:        dockerCaps,
 			wantEnabled: "false",
 			wantBackend: agenticrc.BackendAgentic,
@@ -242,10 +249,6 @@ func Test_projectSections(t *testing.T) {
 			rc := project.Config
 			limits := precedence.ResourceLimitsFor(sandbox.ResourceLimits{}, rc)
 			dindLimits := precedence.DindResourceLimitsFor(sandbox.ResourceLimits{}, rc, limits)
-			var wantBases []string
-			for _, base := range rc.Build.Bases {
-				wantBases = append(wantBases, base+"@"+rc.Build.Versions[base])
-			}
 
 			// Act
 			sections := projectSections(project.Layers, rc, tc.caps)
@@ -258,7 +261,6 @@ func Test_projectSections(t *testing.T) {
 			assert.Equal(t, []string{dindLimits.PidsLimit}, shown["run.dind.pids_limit"])
 			assert.Equal(t, []string{dindLimits.CPUs}, shown["run.dind.cpus"])
 			assert.Equal(t, []string{dindLimits.Memory}, shown["run.dind.memory"])
-			assert.Equal(t, wantBases, shown["build.bases"])
 		})
 	}
 }
@@ -268,8 +270,6 @@ func Test_projectSections_everyKey(t *testing.T) {
 	notShown := []string{
 		// Only stops the layer search
 		"root",
-		// Shown inline on bases as name@version
-		"build.versions",
 	}
 	cfg := agenticrctest.Filled[agenticrc.Config]("x")
 	layers := []agenticrc.Layer{{Path: "/example.test/.agenticrc.toml", Config: &cfg}}
@@ -395,6 +395,33 @@ func Test_listField(t *testing.T) {
 	}}, f)
 }
 
+func Test_versionsField(t *testing.T) {
+	// Arrange
+	outer := "[build.versions]\njava = \"11\"\ngo = \"1.25\"\n"
+	inner := "[build.versions]\njava = \"17\"\ngo = \"\"\n"
+	project := loadLayers(t, outer, inner)
+
+	// Act
+	result := versionsField(project.Layers, project.Config.Build.Versions)
+
+	// Assert
+	want := field{
+		key:  "versions",
+		list: true,
+		entries: []entry{
+			{
+				value:  "go@1.25",
+				source: project.Layers[0].Path,
+			},
+			{
+				value:  "java@17",
+				source: project.Layers[1].Path,
+			},
+		},
+	}
+	assert.Equal(t, want, result)
+}
+
 func Test_allowedTools(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
@@ -499,18 +526,6 @@ func Test_writeField(t *testing.T) {
 			assert.Equal(t, tc.want, b.String())
 		})
 	}
-}
-
-func Test_baseNames(t *testing.T) {
-	// Arrange
-	rc := &agenticrc.Config{}
-	rc.Build.Bases = []string{"go", "node"}
-
-	// Act
-	result := baseNames(rc, map[string]string{"go": "1.27"})
-
-	// Assert
-	assert.Equal(t, []string{"go@1.27", "node"}, result)
 }
 
 func Test_customInstallNames(t *testing.T) {
@@ -735,6 +750,22 @@ func Test_showConfig_format(t *testing.T) {
 		// Assert
 		require.ErrorContains(t, err, `unknown --format "yaml"`)
 	})
+}
+
+func Test_showConfig_brokenHome(t *testing.T) {
+	// Arrange
+	home := t.TempDir()
+	stubToolHome(t, home)
+	t.Chdir(t.TempDir())
+	configFile := agentichome.ConfigFile(home)
+	require.NoError(t, os.WriteFile(configFile, []byte(`{"example":true}`), 0o600))
+	stubFlag(t, configCmd, "format", "toml")
+
+	// Act
+	err := showConfig(configCmd, nil)
+
+	// Assert - toml doesn't show agentic.json, but still refuses a broken one
+	assert.EqualError(t, err, "parse "+configFile+`: json: unknown field "example"`)
 }
 
 func TestConfigDocs_everyKey(t *testing.T) {

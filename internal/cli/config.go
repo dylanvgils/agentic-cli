@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
@@ -52,7 +53,7 @@ func init() {
 }
 
 func showConfig(cmd *cobra.Command, _ []string) error {
-	project, err := loadCurrentProject()
+	project, err := readConfig(cmd)
 	if err != nil {
 		return err
 	}
@@ -107,6 +108,8 @@ func printGlobalConfig(home string, cfg *agentichome.Config, state *agentichome.
 	fmt.Fprintf(&b, "Global (%s)\n", agentichome.ConfigFile(home))
 	fmt.Fprintf(&b, "  registry: %s\n", cmp.Or(cfg.Registry, "(not set)"))
 	fmt.Fprintf(&b, "  docker_context: %s\n", cmp.Or(cfg.DockerContext, "(not set)"))
+	writeGlobalDays(&b, "log_retention_days", cfg.LogRetentionDays, cfg.LogRetention())
+	writeGlobalDays(&b, "apt_refresh_days", cfg.AptRefreshDays, cfg.AptRefresh())
 	fmt.Fprintf(&b, "  allowed_tools: %s\n", allowedTools(cfg.AllowedTools))
 	writeGlobalMarketplaces(&b, cfg.Marketplaces)
 
@@ -121,6 +124,17 @@ func printGlobalConfig(home string, cfg *agentichome.Config, state *agentichome.
 	}
 
 	iostreams.Print(b.String())
+}
+
+// writeGlobalDays writes key with the days in use, marked as default when not configured.
+func writeGlobalDays(b *strings.Builder, key string, configured int, used time.Duration) {
+	tag := ""
+	if configured <= 0 {
+		tag = sourceTag("")
+	}
+
+	days := int(used / (24 * time.Hour))
+	fmt.Fprintf(b, "  %s: %d%s\n", key, days, tag)
 }
 
 // writeGlobalMarketplaces writes agentic.json's marketplaces, one per line.
@@ -186,10 +200,9 @@ func rootSection(layers []agenticrc.Layer, rc *agenticrc.Config) section {
 
 // buildSection returns the [build] keys.
 func buildSection(layers []agenticrc.Layer, rc *agenticrc.Config) section {
-	versions := rc.Build.Versions
-	bases := func(rc *agenticrc.Config) []string { return baseNames(rc, versions) }
 	return section{header: "build", fields: []field{
-		listField(layers, "bases", bases),
+		listField(layers, "bases", rcBases),
+		versionsField(layers, rc.Build.Versions),
 		listField(layers, "apt_packages", rcAptPackages),
 		listField(layers, "aqua_packages", rcAquaPackages),
 		listField(layers, "custom_installs", customInstallNames),
@@ -293,6 +306,24 @@ func listField(layers []agenticrc.Layer, key string, get func(*agenticrc.Config)
 	return f
 }
 
+// versionsField shows each merged version pin with the innermost layer that sets it.
+func versionsField(layers []agenticrc.Layer, versions map[string]string) field {
+	f := field{key: "versions", list: true}
+	for _, name := range slices.Sorted(maps.Keys(versions)) {
+		path, _ := agenticrc.InnermostLayer(layers, func(rc *agenticrc.Config) bool {
+			return rc.Build.Versions[name] != ""
+		})
+
+		pin := entry{
+			value:  name + "@" + versions[name],
+			source: path,
+		}
+		f.entries = append(f.entries, pin)
+	}
+
+	return f
+}
+
 // writeSection writes s's header, if any, and its fields indented below it.
 func writeSection(b *strings.Builder, s section) {
 	indent := "  "
@@ -329,19 +360,6 @@ func sourceTag(source string) string {
 		return "  (default)"
 	}
 	return "  [" + source + "]"
-}
-
-// baseNames returns rc's bases, with their effective version inlined as name@version.
-func baseNames(rc *agenticrc.Config, versions map[string]string) []string {
-	names := make([]string, len(rc.Build.Bases))
-	for i, name := range rc.Build.Bases {
-		if v, ok := versions[name]; ok {
-			names[i] = name + "@" + v
-		} else {
-			names[i] = name
-		}
-	}
-	return names
 }
 
 // customInstallNames returns the names of rc's custom installs.
@@ -458,6 +476,9 @@ func rcNamespace(rc *agenticrc.Config) string { return rc.Namespace }
 
 // rcDockerContext returns rc's docker_context.
 func rcDockerContext(rc *agenticrc.Config) string { return rc.DockerContext }
+
+// rcBases returns rc's [build] bases.
+func rcBases(rc *agenticrc.Config) []string { return rc.Build.Bases }
 
 // rcAptPackages returns rc's [build] apt_packages.
 func rcAptPackages(rc *agenticrc.Config) []string { return rc.Build.AptPackages }
