@@ -120,6 +120,41 @@ func Test_installBinary(t *testing.T) {
 	}
 }
 
+func Test_swapBinary(t *testing.T) {
+	t.Run("moves the current binary over an older one", func(t *testing.T) {
+		// Arrange
+		targetPath := filepath.Join(t.TempDir(), "agentic.exe")
+		stagingPath := targetPath + ".new"
+		oldPath := targetPath + ".old"
+		require.NoError(t, os.WriteFile(targetPath, []byte("current"), 0o755))
+		require.NoError(t, os.WriteFile(stagingPath, []byte("new"), 0o755))
+		require.NoError(t, os.WriteFile(oldPath, []byte("older"), 0o755))
+
+		// Act
+		err := swapBinary(stagingPath, targetPath)
+
+		// Assert
+		require.NoError(t, err)
+		assertFileContent(t, targetPath, "new")
+		assertFileContent(t, oldPath, "current")
+		assert.NoFileExists(t, stagingPath)
+	})
+
+	t.Run("puts the current binary back when the new one can't be placed", func(t *testing.T) {
+		// Arrange
+		targetPath := filepath.Join(t.TempDir(), "agentic.exe")
+		require.NoError(t, os.WriteFile(targetPath, []byte("current"), 0o755))
+
+		// Act
+		err := swapBinary(targetPath+".new", targetPath)
+
+		// Assert
+		require.ErrorIs(t, err, os.ErrNotExist)
+		assertFileContent(t, targetPath, "current")
+		assert.NoFileExists(t, targetPath+".old")
+	})
+}
+
 func Test_updater_update(t *testing.T) {
 	binaryContent := []byte("#!/bin/sh\necho hello")
 	archiveBytes := makeTarGz(t, binaryContent)

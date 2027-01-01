@@ -1,0 +1,89 @@
+name: Install scripts
+
+# Installs the latest release for real; the unit tests only use fake downloads
+on:
+  pull_request:
+    paths:
+      - install.sh
+      - install.ps1
+      - internal/infra/selfupdate/**
+      - .github/scripts/test-install.*
+      - .github/workflows/install.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: install-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  unix:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.name }}-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        name: [ubuntu, macos]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup-go
+
+      - name: Build an old version
+        run: .github/scripts/test-install.sh build-old
+
+      - name: Give curl a GitHub token
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: .github/scripts/test-install.sh use-github-token
+
+      - name: Install
+        run: .github/scripts/test-install.sh install
+
+      - name: Install over a running binary
+        run: .github/scripts/test-install.sh install-while-running
+
+      - name: Upgrade
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: .github/scripts/test-install.sh upgrade
+
+      - name: Remove without a terminal
+        run: .github/scripts/test-install.sh remove
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: powershell # 5.1, the one Windows ships with
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup-go
+
+      - name: Build an old version
+        run: .\.github\scripts\test-install.ps1 build-old
+
+      - name: Install
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: .\.github\scripts\test-install.ps1 install
+
+      - name: Install over a running binary
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: .\.github\scripts\test-install.ps1 install-while-running
+
+      - name: Upgrade
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: .\.github\scripts\test-install.ps1 upgrade
+
+      # Runs after a failed upgrade too, as it doesn't depend on it
+      - name: Remove without a terminal
+        if: ${{ !cancelled() }}
+        run: .\.github\scripts\test-install.ps1 remove
