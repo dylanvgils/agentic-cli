@@ -85,7 +85,7 @@ make build
 
 `all-checks-passed` in `.github/workflows/ci.yml` is the only check a PR needs to merge, and auto-merge waits for it. A new CI job that must pass goes in its `needs`.
 
-A PR that touches the install scripts or `internal/infra/selfupdate` also runs `.github/workflows/install.yml`, which installs, upgrades and removes agentic on Linux, macOS and Windows. It doesn't block merging, so check its result before you enable auto-merge.
+A PR that touches the install scripts or `internal/infra/selfupdate` also runs `.github/workflows/reusable-install.yml`, which installs, upgrades and removes agentic on Linux, macOS and Windows. It must pass before the PR can merge; other PRs skip it.
 
 The `pr-title` job doesn't run when you edit the title. After fixing a rejected title, re-run the failed jobs.
 

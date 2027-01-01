@@ -1,4 +1,4 @@
-# Runs one step of the Windows job in install.yml: test-install.ps1 <step>
+# Runs one step of the Windows job in reusable-install.yml: test-install.ps1 <step>
 param([string]$Step)
 
 # --- Variables ---

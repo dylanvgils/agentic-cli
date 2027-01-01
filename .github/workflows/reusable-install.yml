@@ -1,22 +1,13 @@
-name: Install scripts
+name: Install scripts (reusable)
 
+# Called by CI when a PR changes what it tests; workflow_dispatch runs it alone on any branch.
 # Installs the latest release for real; the unit tests only use fake downloads
 on:
-  pull_request:
-    paths:
-      - install.sh
-      - install.ps1
-      - internal/infra/selfupdate/**
-      - .github/scripts/test-install.*
-      - .github/workflows/install.yml
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
-
-concurrency:
-  group: install-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   unix:
@@ -29,6 +20,10 @@ jobs:
         name: [ubuntu, macos]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The docs run ./install.sh, the steps below only feed it to bash
+      - name: Check that install.sh is executable
+        run: test -x install.sh
 
       - uses: ./.github/actions/setup-go
 
