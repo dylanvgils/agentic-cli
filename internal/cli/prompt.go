@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agenticrc"
@@ -21,6 +22,7 @@ const removeAction = "remove them"
 type ttyPrompter struct {
 	terminal bool
 	yes      bool   // answers yes to every Confirm question
+	update   bool   // approved build settings are for an update
 	home     string // agentic data dir, to warn about a tool name in use
 }
 
@@ -30,6 +32,13 @@ func newTTYPrompter() ttyPrompter {
 		terminal: iostreams.IsTerminal(),
 		home:     toolHome,
 	}
+}
+
+// newUpdatePrompter returns a ttyPrompter for a command that can update an image.
+func newUpdatePrompter() ttyPrompter {
+	prompter := newTTYPrompter()
+	prompter.update = true
+	return prompter
 }
 
 // newConfirmPrompter returns a ttyPrompter that doesn't ask when cmd has --yes.
@@ -76,6 +85,10 @@ func (p ttyPrompter) ApproveSettings(layer agenticrc.Layer, changed []agenticrc.
 	}
 
 	logging.Blank()
+	if p.update && slices.ContainsFunc(changed, isBuildSetting) {
+		logging.Info("update may apply only some of the [build] settings; run 'agentic build <tool>' to apply them all")
+	}
+
 	logging.Prompt("apply these settings? [y/N] ")
 	if !confirmed() {
 		return fmt.Errorf("settings in %s not approved", path)
@@ -174,6 +187,11 @@ func (p ttyPrompter) ask(question, hint string) bool {
 
 	logging.Prompt(question + " [y/N] ")
 	return confirmed()
+}
+
+// isBuildSetting reports whether only building an image reads setting.
+func isBuildSetting(setting agenticrc.GuardedSetting) bool {
+	return setting.Phase == agenticrc.PhaseBuild
 }
 
 // unapprovedError returns the error for layer's changed settings without a terminal.

@@ -83,7 +83,7 @@ func runTool(cmd *cobra.Command, args []string) error {
 	}
 
 	svc := newRunService()
-	plan, err := svc.Resolve(req, newTTYPrompter())
+	plan, err := svc.Resolve(req, newUpdatePrompter())
 	if err != nil {
 		return err
 	}

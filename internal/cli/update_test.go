@@ -82,6 +82,24 @@ func Test_runUpdate(t *testing.T) {
 		assert.Contains(t, out, "FROM")
 	})
 
+	t.Run("changed build setting says update may apply only some", func(t *testing.T) {
+		// Arrange
+		withTempToolHome(t)
+		dir := t.TempDir()
+		t.Chdir(dir)
+		writeRC(t, dir, "[build]\napt_packages = [\"example\"]\n")
+		stubBuildTool(t, built)
+		iostreamstest.StubTerminal(t, "y\n")
+		logs := iostreamstest.StubErr(t)
+
+		// Act
+		err := runUpdate(updateCmd, []string{"claude"})
+
+		// Assert
+		require.NoError(t, err)
+		assert.Contains(t, logs.String(), "update may apply only some of the [build] settings")
+	})
+
 	t.Run("all without images prints message", func(t *testing.T) {
 		// Arrange
 		stubDocker(t, &dockertest.Fake{})

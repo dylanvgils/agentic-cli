@@ -52,6 +52,27 @@ func Test_runTool(t *testing.T) {
 		require.Len(t, spawned.spawned, 1)
 		assert.Equal(t, rs.RunID, spawned.spawned[0].ID)
 	})
+
+	t.Run("update offer says it may apply only some build settings", func(t *testing.T) {
+		// Arrange
+		dir := t.TempDir()
+		t.Chdir(dir)
+		withTempToolHome(t)
+		writeRC(t, dir, "[build]\napt_packages = [\"example\"]\n")
+		stubUpstream(t, "2.0.0")
+		captureToolRun(t)
+		stubBuildTool(t, &docker.ImageInfo{Version: "1.0.0"})
+		stubWatchdogs(t)
+		iostreamstest.StubTerminal(t, "y\ny\n")
+		logs := iostreamstest.StubErr(t)
+
+		// Act
+		err := runTool(runToolCmd, []string{"claude"})
+
+		// Assert
+		require.NoError(t, err)
+		assert.Contains(t, logs.String(), "update may apply only some of the [build] settings")
+	})
 }
 
 func Test_parseInvocation_projectTool(t *testing.T) {

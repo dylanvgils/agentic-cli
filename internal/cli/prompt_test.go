@@ -222,6 +222,63 @@ func Test_ttyPrompter_ApproveSettings(t *testing.T) {
 		// Assert
 		require.EqualError(t, err, "settings in /example.test/.agenticrc.toml not approved")
 	})
+
+	buildSetting := agenticrc.GuardedSetting{
+		Key:   "build.apt_packages",
+		Value: []string{"example"},
+		Phase: agenticrc.PhaseBuild,
+	}
+	sharedSetting := agenticrc.GuardedSetting{
+		Key:   "namespace",
+		Value: "last",
+		Phase: agenticrc.PhaseAny,
+	}
+	note := "agentic: update may apply only some of the [build] settings; " +
+		"run 'agentic build <tool>' to apply them all\n"
+	question := "agentic: apply these settings? [y/N] "
+
+	for _, tc := range []struct {
+		name    string
+		update  bool
+		changed []agenticrc.GuardedSetting
+		want    string
+	}{
+		{
+			name:    "update with a changed build setting says it may apply only some",
+			update:  true,
+			changed: []agenticrc.GuardedSetting{buildSetting, sharedSetting},
+			want:    "\n" + note + question,
+		},
+		{
+			name:    "update without a changed build setting only asks",
+			update:  true,
+			changed: []agenticrc.GuardedSetting{sharedSetting},
+			want:    "\n" + question,
+		},
+		{
+			name:    "other commands only ask",
+			changed: []agenticrc.GuardedSetting{buildSetting, sharedSetting},
+			want:    "\n" + question,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			iostreamstest.StubIn(t, "y\n")
+			logs := iostreamstest.StubErr(t)
+			prompter := ttyPrompter{
+				terminal: true,
+				update:   tc.update,
+			}
+
+			// Act
+			err := prompter.ApproveSettings(layer, tc.changed)
+
+			// Assert
+			require.NoError(t, err)
+			_, afterSettings, _ := strings.Cut(logs.String(), "     last\n")
+			assert.Equal(t, tc.want, afterSettings)
+		})
+	}
 }
 
 func Test_ttyPrompter_yesNo(t *testing.T) {
