@@ -252,6 +252,27 @@ func Test_resolveContext_brokenHomeConfig(t *testing.T) {
 	assert.Equal(t, "prod", dockerClient.Context())
 }
 
+func Test_resolveContext_unmigratedConfig(t *testing.T) {
+	home := t.TempDir()
+	legacy := []byte(`{"trusted_dirs":["/example/other"]}`)
+	require.NoError(t, os.WriteFile(agentichome.ConfigFile(home), legacy, 0o600))
+	t.Chdir(t.TempDir())
+	stubToolHome(t, home)
+
+	for _, use := range noMigrateCmds {
+		t.Run(use+" still works", func(t *testing.T) {
+			// Arrange
+			cmd := newContextCmd(t, use)
+
+			// Act
+			err := resolveContext(cmd)
+
+			// Assert
+			require.NoError(t, err)
+		})
+	}
+}
+
 func Test_readConfig(t *testing.T) {
 	dir, home := t.TempDir(), t.TempDir()
 	t.Chdir(dir)
