@@ -14,6 +14,7 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/infra/cleanup"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
+	"github.com/dylanvgils/agentic-cli/internal/infra/version"
 )
 
 const (
@@ -60,7 +61,7 @@ func ShouldCheck(lastCheck *time.Time) bool {
 	return time.Since(*lastCheck) >= checkInterval
 }
 
-// IsNewer reports whether latest is a different version than current; false if either is empty or current is a pre-release (contains "-").
+// IsNewer reports if latest is newer; never for a pre-release, always for a dev build.
 func IsNewer(current, latest string) bool {
 	if current == "" || latest == "" {
 		return false
@@ -70,7 +71,8 @@ func IsNewer(current, latest string) bool {
 		return false
 	}
 
-	return latest != current
+	upToDate, err := version.AtLeast(current, latest)
+	return err != nil || !upToDate
 }
 
 // Update downloads the given release version and replaces the running binary, verifying its signature when cosign is

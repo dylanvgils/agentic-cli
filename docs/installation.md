@@ -19,7 +19,7 @@ cd agentic-cli
 .\install.ps1       # Windows (PowerShell)
 ```
 
-The installer fetches the latest release for your platform and verifies its checksum, and its signature if [cosign](#verifying-a-release) is installed.
+The installer fetches the latest release for your platform and verifies its checksum, and its signature if [cosign](#verifying-a-release) is installed. On Linux and macOS, the checksum needs `sha256sum` or `shasum`; without either, the install stops.
 
 > **Windows:** if running scripts is disabled, set the execution policy for your user:
 >
@@ -43,7 +43,7 @@ On Windows the installer adds it to your user PATH; restart your terminal.
 
 ## Verifying a release
 
-Releases from v0.53.0 on sign `checksums.txt` (covering the archives and SBOMs) with [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) keyless signing. With cosign installed, the install scripts and `agentic upgrade` verify it and fail on a missing signature. To verify by hand:
+Releases from v0.53.0 on sign `checksums.txt` (covering the archives and SBOMs) with [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) keyless signing. With cosign installed, the install scripts and `agentic upgrade` verify it and fail on a missing signature; without it, they print a tip and check only the checksum. To verify by hand:
 
 1. Download `checksums.txt` and `checksums.txt.sigstore.json` from the release, plus the archive you want.
 2. Verify the signature:

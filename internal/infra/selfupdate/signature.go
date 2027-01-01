@@ -17,6 +17,9 @@ const (
 	certIdentity = "https://github.com/dylanvgils/agentic-cli/.github/workflows/nightly-release.yml@refs/heads/main"
 	certIssuer   = "https://token.actions.githubusercontent.com"
 
+	// verifyDocs explains the signature check.
+	verifyDocs = "https://github.com/dylanvgils/agentic-cli/blob/main/docs/installation.md#verifying-a-release"
+
 	// firstSignedVersion is the first release published with a signature bundle.
 	firstSignedVersion = "v0.53.0"
 
@@ -31,6 +34,7 @@ var errSignatureVerification = errors.New("signature verification failed")
 // A missing bundle is only accepted before firstSignedVersion; from it on, or for an unreadable version, it's an error.
 func (u updater) checkSignature(rel releaseFiles, checksumsPath string) error {
 	if u.cosign == "" {
+		logging.Detail("install cosign to also verify the release signature, see " + verifyDocs)
 		return nil
 	}
 

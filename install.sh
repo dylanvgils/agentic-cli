@@ -57,6 +57,17 @@ version_at_least() {
   done
 }
 
+# install_binary moves a copy of $1 into place, as a running binary can't be written to.
+install_binary() {
+  local staging="${INSTALL_PATH}.new"
+
+  mkdir -p "${INSTALL_DIR}"
+  cp "$1" "${staging}"
+  chmod +x "${staging}"
+  mv -f "${staging}" "${INSTALL_PATH}"
+  echo "Installed agentic to ${INSTALL_PATH}"
+}
+
 install_from_source() {
   if ! command -v docker &>/dev/null; then
     echo "Error: Docker is not installed or not on PATH." >&2
@@ -80,10 +91,7 @@ install_from_source() {
     exit 1
   fi
 
-  mkdir -p "${INSTALL_DIR}"
-  cp "${binary_src}" "${INSTALL_PATH}"
-  chmod +x "${INSTALL_PATH}"
-  echo "Installed agentic to ${INSTALL_PATH}"
+  install_binary "${binary_src}"
 }
 
 install_from_release() {
@@ -161,8 +169,8 @@ install_from_release() {
   elif command -v shasum &>/dev/null; then
     actual=$(shasum -a 256 "${tmpdir}/${archive}" | awk '{print $1}')
   else
-    echo "Warning: cannot verify checksum, neither sha256sum nor shasum found." >&2
-    actual="${expected}"
+    echo "Error: cannot verify checksum, neither sha256sum nor shasum found." >&2
+    exit 1
   fi
 
   if [[ "${actual}" != "${expected}" ]]; then
@@ -172,10 +180,7 @@ install_from_release() {
 
   tar -xzf "${tmpdir}/${archive}" -C "${tmpdir}"
 
-  mkdir -p "${INSTALL_DIR}"
-  cp "${tmpdir}/agentic" "${INSTALL_PATH}"
-  chmod +x "${INSTALL_PATH}"
-  echo "Installed agentic to ${INSTALL_PATH}"
+  install_binary "${tmpdir}/agentic"
 
   if [[ -n "${tip}" ]]; then
     echo "${tip}"

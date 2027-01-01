@@ -5,6 +5,7 @@ param([switch]$Remove, [switch]$FromSource)
 $ErrorActionPreference = "Stop"
 $InstallDir = Join-Path $env:LOCALAPPDATA "Programs\agentic"
 $InstallPath = Join-Path $InstallDir "agentic.exe"
+$OldPath = "$InstallPath.old"
 $DataDir = if ($env:AGENTIC_HOME) { $env:AGENTIC_HOME } else { Join-Path $env:APPDATA "agentic" }
 $CertIdentity = "https://github.com/dylanvgils/agentic-cli/.github/workflows/nightly-release.yml@refs/heads/main"
 $CertIssuer = "https://token.actions.githubusercontent.com"
@@ -12,6 +13,24 @@ $FirstSignedVersion = "0.53.0"
 $VerifyDocs = "https://github.com/dylanvgils/agentic-cli/blob/main/docs/installation.md#verifying-a-release"
 
 # --- Functions ---
+
+# Moves a running binary aside, as Windows can't overwrite or delete it.
+function Install-Binary {
+  param([string]$Source)
+
+  $StagingPath = "$InstallPath.new"
+  New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
+  Copy-Item $Source $StagingPath -Force
+
+  Remove-Item -Force $OldPath -ErrorAction SilentlyContinue
+  if (Test-Path $InstallPath) {
+    Move-Item $InstallPath $OldPath
+  }
+
+  Move-Item $StagingPath $InstallPath
+  Remove-Item -Force $OldPath -ErrorAction SilentlyContinue
+  Write-Host "Installed agentic to $InstallPath"
+}
 
 function Install-FromSource {
   if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
@@ -42,9 +61,7 @@ function Install-FromSource {
     exit 1
   }
 
-  New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
-  Copy-Item $BinarySrc $InstallPath -Force
-  Write-Host "Installed agentic to $InstallPath"
+  Install-Binary -Source $BinarySrc
 }
 
 function Install-FromRelease {
@@ -78,9 +95,7 @@ function Install-FromRelease {
 
     Expand-Archive -Path (Join-Path $TmpDir $Archive) -DestinationPath $TmpDir -Force
 
-    New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
-    Copy-Item (Join-Path $TmpDir "agentic.exe") $InstallPath -Force
-    Write-Host "Installed agentic to $InstallPath"
+    Install-Binary -Source (Join-Path $TmpDir "agentic.exe")
 
     if ($Tip) {
       Write-Host $Tip
@@ -174,6 +189,7 @@ function Uninstall {
     Remove-Item -Force $InstallPath
     Write-Host "Removed $InstallPath"
   }
+  Remove-Item -Force $OldPath -ErrorAction SilentlyContinue
 
   if ((Test-Path $InstallDir) -and -not (Get-ChildItem $InstallDir)) {
     Remove-Item -Force -Recurse $InstallDir
