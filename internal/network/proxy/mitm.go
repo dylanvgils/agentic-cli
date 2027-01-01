@@ -88,6 +88,15 @@ func (i *Injector) credentialFor(host, port string) (Credential, bool) {
 	return cred, ok
 }
 
+// hostCredential returns host's credential on any port, if any; safe on a nil Injector.
+func (i *Injector) hostCredential(host string) Credential {
+	if i == nil {
+		return Credential{}
+	}
+
+	return i.creds[urlmatch.NormalizeHost(host)]
+}
+
 // intercepts reports whether tunnels to port can be decrypted; safe on a nil Injector.
 func (i *Injector) intercepts(port string) bool {
 	return i != nil && port == i.port
@@ -225,7 +234,11 @@ func (s *Server) interceptHandler(entry Entry, cred Credential, watch *authWatch
 			return
 		}
 
-		// An upgraded connection would skip these checks
+		if !s.passForeign(w, entry, cred, r) {
+			return
+		}
+
+		// An upgraded connection would skip the path and pull checks
 		if cred.PullOnly || s.allow.pathRestricted(entry.Host) {
 			dropUpgrade(r.Header)
 		}

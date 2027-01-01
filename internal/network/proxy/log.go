@@ -72,6 +72,9 @@ const (
 	// ReasonPullOnly is a non-pull request or plain tunnel to a pull-only registry.
 	ReasonPullOnly Reason = "pull-only"
 
+	// ReasonForeignCredential is a credential other than the placeholder.
+	ReasonForeignCredential Reason = "foreign-credential"
+
 	// ReasonNoPlaceholder is a closed credential tunnel the upstream rejected (401/403) and whose requests never carried
 	// the placeholder. It repeats the tunnel's entry rather than counting a new attempt.
 	ReasonNoPlaceholder Reason = "no-placeholder"

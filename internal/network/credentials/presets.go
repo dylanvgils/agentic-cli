@@ -22,20 +22,12 @@ var presets = map[string]preset{
 		headers: []string{authorizationHeader},
 		env:     []string{"OPENROUTER_API_KEY"},
 	},
-	agenticrc.PresetGitHub: githubPreset(nil, nil),
-	// GitHub plus the Copilot API and remote GitHub MCP server, which Copilot sends the GitHub token to directly
-	agenticrc.PresetCopilot: githubPreset(
-		[]string{
-			"api.githubcopilot.com",
-			"api.individual.githubcopilot.com",
-			"api.business.githubcopilot.com",
-			"api.enterprise.githubcopilot.com",
-		},
-		[]string{"copilot-api." + tenantHost},
-	),
+	agenticrc.PresetGitHub:  githubPreset(nil, nil),
+	agenticrc.PresetCopilot: copilotPreset(),
 	agenticrc.PresetDockerRegistry: {
-		headers:  []string{authorizationHeader},
-		registry: true,
+		headers:        []string{authorizationHeader},
+		registry:       true,
+		exchangesToken: true,
 	},
 }
 
@@ -56,6 +48,8 @@ type preset struct {
 	tenant *tenant
 	// registry marks a Docker registry login
 	registry bool
+	// exchangesToken marks hosts that swap the key for a token the tool sends instead
+	exchangesToken bool
 	// hostEnv is plain KEY=VALUE tool env for an entry's host
 	hostEnv []string
 	// format is the placeholder shape, empty for the default
@@ -98,4 +92,19 @@ func githubPreset(hosts, tenantHosts []string) preset {
 			format: sandbox.PlaceholderGitHubPAT,
 		},
 	}
+}
+
+// copilotPreset returns the GitHub preset plus the Copilot API and GitHub MCP server.
+func copilotPreset() preset {
+	hosts := []string{
+		"api.githubcopilot.com",
+		"api.individual.githubcopilot.com",
+		"api.business.githubcopilot.com",
+		"api.enterprise.githubcopilot.com",
+	}
+	tenantHosts := []string{"copilot-api." + tenantHost}
+
+	p := githubPreset(hosts, tenantHosts)
+	p.exchangesToken = true
+	return p
 }

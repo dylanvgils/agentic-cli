@@ -111,7 +111,12 @@ func (s *Server) handleHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if s.inject.pullOnly(host) && !s.passPull(w, entry, r) {
+	cred := s.inject.hostCredential(host)
+	if cred.PullOnly && !s.passPull(w, entry, r) {
+		return
+	}
+
+	if !s.passForeign(w, entry, cred, r) {
 		return
 	}
 

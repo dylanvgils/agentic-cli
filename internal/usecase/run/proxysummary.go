@@ -19,6 +19,7 @@ func printProxySummary(logFile string, mode sandbox.EgressMode) {
 	printDenied(s, mode == sandbox.EgressMonitor)
 	printPaths(s.Paths, mode == sandbox.EgressMonitor)
 	printPushes(s.Pushes)
+	printForeign(s.Foreign, mode == sandbox.EgressMonitor)
 	printRefused(s.Refused)
 	printMismatched(s.Mismatched, mode == sandbox.EgressMonitor)
 	printMissed(s.Missed)
@@ -65,6 +66,21 @@ func printPushes(pushes proxy.HostCount) {
 	hosts := strings.Join(pushes.Hosts, ", ")
 	logging.Infof("proxy blocked %d push, delete or undecrypted request(s) to pull-only registries: %s", pushes.Count, hosts)
 	logging.Detail("set push = true on the registry's [[run.proxy.credentials]] entry to permit.")
+}
+
+// printForeign warns about credentials other than the key, refused unless monitor.
+func printForeign(foreign proxy.HostCount, monitor bool) {
+	if foreign.Count == 0 {
+		return
+	}
+
+	verb := "blocked"
+	if monitor {
+		verb = "would block"
+	}
+	hosts := strings.Join(foreign.Hosts, ", ")
+	logging.Warnf("proxy %s %d request(s) with a credential other than the injected key: %s", verb, foreign.Count, hosts)
+	logging.Detail("if the tool still uses a saved login, log it out so it uses the key; otherwise the agent may be using someone else's key.")
 }
 
 // printRefused reports hosts the address guard refused, which it does in both modes.

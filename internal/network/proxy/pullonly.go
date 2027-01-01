@@ -3,8 +3,6 @@ package proxy
 import (
 	"net/http"
 	"strings"
-
-	"github.com/dylanvgils/agentic-cli/internal/infra/urlmatch"
 )
 
 const (
@@ -20,11 +18,7 @@ const (
 
 // pullOnly reports whether host's credential may only pull; safe on a nil Injector.
 func (i *Injector) pullOnly(host string) bool {
-	if i == nil {
-		return false
-	}
-
-	return i.creds[urlmatch.NormalizeHost(host)].PullOnly
+	return i.hostCredential(host).PullOnly
 }
 
 // passPull reports whether r to a pull-only host may go on, which only a read may.

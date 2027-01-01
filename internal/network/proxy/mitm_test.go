@@ -118,6 +118,21 @@ func TestServerConnectInject(t *testing.T) {
 		assert.Eventually(t, func() bool { return strings.Contains(logBuf.String(), `"intercepted":true`) }, 5*time.Second, 10*time.Millisecond)
 	})
 
+	t.Run("foreign key is refused before reaching the upstream", func(t *testing.T) {
+		// Arrange
+		_, client, _ := startInjecting(t, io.Discard)
+
+		// Act
+		resp, err := client.Do(withKey(t, "/echo", "foreign-key"))
+
+		// Assert
+		require.NoError(t, err)
+		defer resp.Body.Close() //nolint:errcheck
+		body, _ := io.ReadAll(resp.Body)
+		assert.Equal(t, http.StatusForbidden, resp.StatusCode)
+		assert.NotContains(t, string(body), "foreign-key")
+	})
+
 	t.Run("intercepted request is served while the log write is held", func(t *testing.T) {
 		// Arrange
 		_, client, _ := startInjecting(t, stubBlockedLog(t))

@@ -20,10 +20,11 @@ const (
 	DecisionAllow = "allow"
 	DecisionDeny  = "deny"
 
-	ReasonBlockedAddr = "blocked-address"
-	ReasonSNIMismatch = "sni-mismatch"
-	ReasonPathBlocked = "path-blocked"
-	ReasonPullOnly    = "pull-only"
+	ReasonBlockedAddr       = "blocked-address"
+	ReasonSNIMismatch       = "sni-mismatch"
+	ReasonPathBlocked       = "path-blocked"
+	ReasonPullOnly          = "pull-only"
+	ReasonForeignCredential = "foreign-credential"
 
 	EventClose = "close"
 )

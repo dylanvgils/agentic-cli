@@ -43,6 +43,28 @@ func TestProxyCredentials(t *testing.T) {
 		})
 	})
 
+	t.Run("foreign credential is refused", func(t *testing.T) {
+		// Act
+		out := env.curl("https://"+credentialHost+"/",
+			"--cacert", certsDir+"/proxy-ca.pem",
+			"--include",
+			"--header", "Authorization: Bearer foreign-key",
+		)
+
+		// Assert
+		assert.Contains(t, out, "HTTP/2 403")
+		assert.Contains(t, out, "credential blocked by agentic proxy")
+		assert.Contains(t, run.log(), platform.ProxyEntry{
+			Protocol:    platform.ProtocolHTTPS,
+			Host:        credentialHost,
+			Port:        "443",
+			Decision:    platform.DecisionDeny,
+			Enforced:    true,
+			Intercepted: true,
+			Reason:      platform.ReasonForeignCredential,
+		})
+	})
+
 	t.Run("CA key and credentials are deleted once loaded", func(t *testing.T) {
 		// Act
 		keyLeft := run.credentialFileExists(proxy.CAKeyFile)

@@ -38,6 +38,8 @@ type Credential struct {
 	Registry bool `json:"registry,omitempty"`
 	// PullOnly refuses requests that could change anything on Hosts
 	PullOnly bool `json:"pull_only,omitempty"`
+	// ExchangesToken marks Hosts that swap the key for a token the tool sends instead
+	ExchangesToken bool `json:"exchanges_token,omitempty"`
 }
 
 // credentialFile is a Credential as the credentials file holds it.

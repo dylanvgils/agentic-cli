@@ -19,6 +19,7 @@ func Test_printProxySummary(t *testing.T) {
 			`{"host":"api.example.test","decision":"allow","intercepted":true,"reason":"no-placeholder"}`,
 			`{"host":"registry.example.test","decision":"allow","intercepted":true,"reason":"no-login"}`,
 			`{"host":"pull.example.test","decision":"deny","intercepted":true,"path":"/v2/app","reason":"pull-only"}`,
+			`{"host":"key.example.test","decision":"deny","intercepted":true,"reason":"foreign-credential"}`,
 		)
 		buf := iostreamstest.StubErr(t)
 
@@ -31,6 +32,7 @@ func Test_printProxySummary(t *testing.T) {
 		assert.Contains(t, buf.String(), "without the placeholder")
 		assert.Contains(t, buf.String(), "registries without their login")
 		assert.Contains(t, buf.String(), "pull-only registries: pull.example.test")
+		assert.Contains(t, buf.String(), "other than the injected key: key.example.test")
 	})
 
 	t.Run("nothing flagged prints nothing", func(t *testing.T) {
@@ -49,6 +51,7 @@ func Test_printProxySummary(t *testing.T) {
 func Test_printFlagged(t *testing.T) {
 	pushes := proxy.HostCount{Hosts: []string{"registry.example.test"}, Count: 2}
 	paths := proxy.HostCount{Hosts: []string{"raw.example.test/other"}, Count: 2}
+	foreign := proxy.HostCount{Hosts: []string{"api.example.test"}, Count: 2}
 	summary := proxy.Summary{Denied: proxy.HostCount{Hosts: []string{"evil.example.test"}, Count: 1}, Attempts: 2}
 	mismatched := proxy.HostCount{Hosts: []string{"cdn.example.test"}, Count: 1}
 
@@ -82,6 +85,22 @@ func Test_printFlagged(t *testing.T) {
 		{
 			name:  "no blocked pushes print nothing",
 			print: func() { printPushes(proxy.HostCount{}) },
+		},
+		{
+			name:  "warns about blocked foreign credentials",
+			print: func() { printForeign(foreign, false) },
+			want: "agentic: warning: proxy blocked 2 request(s) with a credential other than the injected key: api.example.test\n" +
+				"   if the tool still uses a saved login, log it out so it uses the key; otherwise the agent may be using someone else's key.\n",
+		},
+		{
+			name:  "monitor mode warns about would-be-blocked foreign credentials",
+			print: func() { printForeign(foreign, true) },
+			want: "agentic: warning: proxy would block 2 request(s) with a credential other than the injected key: api.example.test\n" +
+				"   if the tool still uses a saved login, log it out so it uses the key; otherwise the agent may be using someone else's key.\n",
+		},
+		{
+			name:  "no foreign credentials print nothing",
+			print: func() { printForeign(proxy.HostCount{}, false) },
 		},
 		{
 			name:  "enforced mode reports blocked hosts",
