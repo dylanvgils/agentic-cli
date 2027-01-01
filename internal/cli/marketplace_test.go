@@ -145,6 +145,36 @@ func Test_runMarketplacesPrune_unreadableConfig(t *testing.T) {
 	assert.DirExists(t, clone)
 }
 
+func Test_runMarketplacesPrune_unreadableProject(t *testing.T) {
+	// Arrange
+	withTempToolHome(t)
+	logBuf := iostreamstest.StubErr(t)
+	baseDir := filepath.Join(toolHome, "marketplaces")
+	clone := filepath.Join(baseDir, "a")
+	require.NoError(t, os.MkdirAll(clone, 0o755))
+	proj := t.TempDir()
+	writeRC(t, proj, "unknown = true\n")
+	reg := &marketplace.Registry{Marketplaces: map[string][]marketplace.RegistryEntry{
+		"a": {{
+			Name:     "acme",
+			Projects: []string{proj},
+		}},
+	}}
+	require.NoError(t, marketplace.SaveRegistry(baseDir, reg))
+
+	// Act
+	err := runMarketplacePrune(marketplacePruneCmd, nil)
+
+	// Assert
+	require.NoError(t, err)
+	assert.DirExists(t, clone)
+	rcPath := filepath.Join(proj, ".agenticrc.toml")
+	want := "agentic: pruning 1 marketplace(s)\n" +
+		"=> acme (used by " + proj + ", kept)\n" +
+		"agentic: warning: acme: can't tell if " + proj + " still uses it: " + rcPath + ": unknown keys: [unknown]\n"
+	assert.Equal(t, want, logBuf.String())
+}
+
 func Test_marketplaceRows(t *testing.T) {
 	t.Run("tracked dir lists one row per entry", func(t *testing.T) {
 		// Arrange
