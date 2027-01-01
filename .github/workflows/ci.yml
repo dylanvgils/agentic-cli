@@ -62,10 +62,43 @@ jobs:
       pull-requests: read
     uses: ./.github/workflows/reusable-pr-title.yml
 
+  install-changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2 # The PR's merge commit and its parents; the first is the base
+
+      # Without rename detection a moved file also counts as deleted from its old path
+      - name: Look for changes to what the install tests cover
+        id: diff
+        run: |
+          files=$(git diff --name-only --no-renames HEAD^1 HEAD -- \
+            install.sh \
+            install.ps1 \
+            internal/infra/selfupdate \
+            '.github/scripts/test-install.*' \
+            .github/workflows/reusable-install.yml)
+          echo "Changed files: ${files:-none}"
+
+          if [[ -n "${files}" ]]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  install:
+    needs: [install-changes]
+    if: needs.install-changes.outputs.changed == 'true'
+    uses: ./.github/workflows/reusable-install.yml
+
   # The only check main's ruleset requires; a new job that must pass goes in needs
   all-checks-passed:
     name: all-checks-passed
-    needs: [renovate-checksums, pr-title, validate]
+    needs: [renovate-checksums, pr-title, validate, install-changes, install]
     if: always()
     runs-on: ubuntu-latest
     permissions: {}
