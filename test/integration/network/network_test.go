@@ -12,7 +12,7 @@ import (
 // hostListenPort is the fake host service's port, apart from platform.ListenPort as it shares the daemon's network namespace.
 const hostListenPort = "18080"
 
-// TestToolNetwork checks the run's own network isolates a tool without the proxy from other runs and host containers.
+// TestToolNetwork checks a run without the proxy is isolated from other containers.
 func TestToolNetwork(t *testing.T) {
 	t.Run("cannot reach another run's container", func(t *testing.T) {
 		// Arrange
@@ -80,7 +80,7 @@ func TestToolNetwork(t *testing.T) {
 	})
 }
 
-// TestProxyNetwork checks a default run's internal network leaves the proxy as the tool's only way out.
+// TestProxyNetwork checks the proxy is the tool's only way out of a default run.
 func TestProxyNetwork(t *testing.T) {
 	t.Run("cannot reach another run's container", func(t *testing.T) {
 		// Arrange

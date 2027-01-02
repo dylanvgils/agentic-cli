@@ -42,7 +42,7 @@ func proxySource(req Request) string {
 	}
 }
 
-// noProxySource names what turns the proxy off in req: --no-proxy, or the innermost layer setting enabled.
+// noProxySource names what turns the proxy off in req: its flag or innermost layer.
 func noProxySource(req Request) string {
 	if req.Flags.Proxy.NoProxy {
 		return "--no-proxy"

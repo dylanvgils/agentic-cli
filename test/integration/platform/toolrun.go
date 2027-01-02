@@ -70,7 +70,7 @@ type ToolRun struct {
 	entrypoint bool
 	dir        string
 	container  string
-	logFile    string
+	logFiles   []string // proxy logs created during the run, also by parallel runs
 }
 
 // NewToolRun starts building a run in the shared work dir.
@@ -330,8 +330,8 @@ func (r *ToolRun) Proxy() string {
 // ProxyLogFile returns the access log of the run's proxy, which the sidecar keeps writing until the run ends.
 func (r *ToolRun) ProxyLogFile() string {
 	r.t.Helper()
-	require.NotEmpty(r.t, r.logFile, "run started no proxy")
-	return r.logFile
+	require.Len(r.t, r.logFiles, 1, "expected one proxy log; a run that reads it can't be parallel")
+	return r.logFiles[0]
 }
 
 // stop lets a started tool exit, logs the run's output and returns its error.
@@ -374,19 +374,14 @@ func (r *ToolRun) command(args []string) *exec.Cmd {
 	return cmd
 }
 
-// recordProxyLog records the proxy log the run created, the one not in before; none means the run had no proxy.
+// recordProxyLog records the proxy logs not in before.
 func (r *ToolRun) recordProxyLog(before map[string]bool) {
 	r.t.Helper()
-	var created []string
+	r.logFiles = nil
 	for path := range proxyLogs(r.t) {
 		if !before[path] {
-			created = append(created, path)
+			r.logFiles = append(r.logFiles, path)
 		}
-	}
-
-	require.LessOrEqual(r.t, len(created), 1, "run created several proxy logs: %v", created)
-	if len(created) == 1 {
-		r.logFile = created[0]
 	}
 }
 

@@ -46,6 +46,7 @@ func Test_printEgressNotices(t *testing.T) {
 		image        *docker.ImageInfo
 		caps         sandbox.Capabilities
 		integrations []string
+		skip         bool
 		want         string
 	}{
 		{
@@ -69,6 +70,13 @@ func Test_printEgressNotices(t *testing.T) {
 			integrations: []string{"maven"},
 		},
 		{
+			name:  "java without the entrypoint is silent",
+			mode:  sandbox.EgressEnforce,
+			image: java,
+			caps:  viaProxy,
+			skip:  true,
+		},
+		{
 			name:  "java behind msb's own rules is silent",
 			mode:  sandbox.EgressEnforce,
 			image: java,
@@ -85,6 +93,7 @@ func Test_printEgressNotices(t *testing.T) {
 			logs := iostreamstest.StubErr(t)
 			req := Request{Flags: Flags{Proxy: precedence.ProxyInput{NoProxy: true}}}
 			c := runConfig{
+				Target:  Target{SkipEntrypoint: tc.skip},
 				Image:   tc.image,
 				Runtime: runtimeConfig{Caps: tc.caps},
 				Egress: egressConfig{

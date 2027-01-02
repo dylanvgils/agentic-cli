@@ -63,6 +63,44 @@ func Test_Entry_repeatsAttempt(t *testing.T) {
 	}
 }
 
+func Test_Entry_allowable(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		entry Entry
+		want  bool
+	}{
+		{
+			name:  "a denied name",
+			entry: Entry{Host: "a.example.test", Port: "443", Decision: DecisionDeny},
+			want:  true,
+		},
+		{
+			name:  "an allowed name",
+			entry: Entry{Host: "a.example.test", Port: "443", Decision: DecisionAllow},
+		},
+		{
+			name:  "another port",
+			entry: Entry{Host: "a.example.test", Port: "8443", Decision: DecisionDeny},
+		},
+		{
+			name:  "an IP",
+			entry: Entry{Host: "192.0.2.1", Port: "443", Decision: DecisionDeny},
+		},
+		{
+			name:  "a name that could break out of the line",
+			entry: Entry{Host: `b"]#`, Port: "443", Decision: DecisionDeny},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			got := tc.entry.allowable()
+
+			// Assert
+			assert.Equal(t, tc.want, got)
+		})
+	}
+}
+
 func Test_loginTracker_missing(t *testing.T) {
 	const host = "registry.example.test"
 	refused := Entry{Host: host, Reason: ReasonNoLogin}

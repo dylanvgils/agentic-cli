@@ -13,7 +13,7 @@ import (
 const integrationsScript = `echo "maven=$AGENTIC_MAVEN_PROXY_USER@$AGENTIC_MAVEN_PROXY_HOST"; echo "gradle=$GRADLE_OPTS"; ` +
 	`nc -z -w 3 "$AGENTIC_MAVEN_PROXY_HOST" "$AGENTIC_MAVEN_PROXY_PORT" && echo proxy=reachable || echo proxy=unreachable`
 
-// TestEgressIntegrations checks the integrations point the tool at the run's proxy, unless it's off.
+// TestEgressIntegrations checks the integrations point at the proxy, unless it's off.
 func TestEgressIntegrations(t *testing.T) {
 	forEachRuntime(t, func(t *testing.T, rt platform.Runtime) {
 		// Arrange

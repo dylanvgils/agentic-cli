@@ -50,7 +50,7 @@ func TestEnsure(t *testing.T) {
 		err := New(fake).Ensure(true, true, "")
 
 		// Assert
-		require.EqualError(t, err, "proxy build failed")
+		require.EqualError(t, err, "build the egress proxy image (a run without injected credentials can skip it with --no-proxy): proxy build failed")
 		assert.Empty(t, built())
 	})
 

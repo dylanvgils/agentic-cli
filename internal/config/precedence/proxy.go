@@ -40,7 +40,7 @@ func ProxyMode(in ProxyInput, rc *agenticrc.Config, proxyInjects bool) (sandbox.
 	if in.NoProxy {
 		return sandbox.EgressOff, fmt.Errorf("--no-proxy cannot be used with [[run.proxy.credentials]], which the proxy injects")
 	}
-	return sandbox.EgressOff, fmt.Errorf("[run.proxy] enabled = false cannot be used with [[run.proxy.credentials]], which the proxy injects")
+	return sandbox.EgressOff, fmt.Errorf("[run.proxy] enabled = false cannot be used with [[run.proxy.credentials]], which the proxy injects; pass --proxy or set enabled = true in the project")
 }
 
 // ProxyBackend returns the proxy backend --proxy-backend or rc picks, or "" for the runtime's default.

@@ -671,6 +671,43 @@ func Test_Service_approvedRun_changedDefinition(t *testing.T) {
 	}
 }
 
+func Test_Service_approvedRun_openNetwork(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		dryRun bool
+		want   string
+	}{
+		{
+			name: "a real run says the network is open",
+			want: "agentic: the network is open, as the egress proxy is off (--no-proxy)\n",
+		},
+		{
+			name:   "a dry run doesn't",
+			dryRun: true,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			logs := iostreamstest.StubErr(t)
+			svc := newTestService(&dockertest.Fake{}, nil)
+			req := newResolveRequest(t)
+			req.Flags.DryRun = tc.dryRun
+			req.Flags.Proxy = precedence.ProxyInput{NoProxy: true}
+			approved := approvedProject(t, req.Project)
+			choice := chooseRuntime(req.Flags, approved.Config())
+			r, err := svc.runner(choice.name, choice.backend)
+			require.NoError(t, err)
+
+			// Act
+			_, err = svc.approvedRun(req, approved, choice, r)
+
+			// Assert
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, logs.String())
+		})
+	}
+}
+
 func Test_Service_offerToolUpdate(t *testing.T) {
 	// Arrange
 	req := newResolveRequest(t)

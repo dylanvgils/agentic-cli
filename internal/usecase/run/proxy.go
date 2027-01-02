@@ -35,7 +35,7 @@ func proxyLogFile(rs sandbox.RunSpec, logDir string) string {
 	return filepath.Join(logDir, proxy.LogFileName)
 }
 
-// printEgressNotices says when c's network is open, or when its Java build tools miss the proxy.
+// printEgressNotices says when c's network is open or its Java tools miss the proxy.
 func printEgressNotices(req Request, c runConfig) {
 	if !c.Egress.Mode.Enabled() {
 		logging.Infof("the network is open, as the egress proxy is off (%s)", noProxySource(req))
@@ -47,8 +47,10 @@ func printEgressNotices(req Request, c runConfig) {
 	}
 }
 
-// missesJavaIntegrations reports whether c has Java behind agentic-proxy without integrations.
+// missesJavaIntegrations reports whether c has Java but no proxy integrations.
 func missesJavaIntegrations(c runConfig) bool {
 	hasJava := c.Image != nil && c.Image.HasLayer(layers.JavaName)
-	return hasJava && c.Runtime.Caps.EgressViaProxy && len(c.Egress.Integrations) == 0
+	// Skipping the entrypoint skips the integrations too
+	canIntegrate := c.Runtime.Caps.EgressViaProxy && !c.Target.SkipEntrypoint
+	return hasJava && canIntegrate && len(c.Egress.Integrations) == 0
 }

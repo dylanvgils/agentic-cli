@@ -26,7 +26,7 @@ The login is saved in the tool's home under `$AGENTIC_HOME/tools/<tool>`, so it 
 
 ## When something is blocked
 
-The tool only reaches the hosts on its allowlist: its [own](tools.md) and the ones you add. The run ends with the hosts it blocked, as a line you can copy into the project's `.agenticrc.toml`:
+The tool only reaches the hosts on its allowlist: its [own](tools.md) and the ones you add. The run ends with the hosts it blocked, and a line you can copy into the project's `.agenticrc.toml`:
 
 ```toml
 # .agenticrc.toml
@@ -34,19 +34,20 @@ The tool only reaches the hosts on its allowlist: its [own](tools.md) and the on
 allowed_hosts = ["registry.npmjs.org"]
 ```
 
-Add only hosts you trust, as the agent can send data there.
+Add only hosts you trust, as the agent can send data there. If the file already has `allowed_hosts`, add them to that list, as the key can appear only once.
 
-| You use                     | What to do                                                                                                      |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| npm                         | Allow `registry.npmjs.org`                                                                                      |
-| pip                         | Allow `pypi.org` and `files.pythonhosted.org`                                                                   |
-| Go modules                  | Allow `proxy.golang.org` and `sum.golang.org`                                                                   |
-| Maven or Gradle             | Turn on their [integration](egress-proxy.md#tools-that-ignore-proxy-env-vars) and allow `repo.maven.apache.org` |
-| Git over SSH                | Use an HTTPS remote and allow its host                                                                          |
-| Another model provider      | Allow its API and sign-in hosts                                                                                 |
-| Copilot                     | Sign in once with `agentic run --no-proxy copilot`                                                              |
-| `--port` with a container   | Use [microsandbox or turn the proxy off](volumes-and-ports.md#forwarding-ports)                                 |
-| Docker Engine older than 26 | Upgrade it, as agentic refuses it                                                                               |
+| You use                        | What to do                                                                                                                                                    |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| npm                            | Allow `registry.npmjs.org`                                                                                                                                    |
+| pip                            | Allow `pypi.org` and `files.pythonhosted.org`                                                                                                                 |
+| Go modules                     | Allow `proxy.golang.org` and `sum.golang.org`                                                                                                                 |
+| Maven or Gradle                | Turn on their [integration](egress-proxy.md#tools-that-ignore-proxy-env-vars) and allow `repo.maven.apache.org`, for Gradle also the wrapper and plugin hosts |
+| Git over SSH                   | Use an HTTPS remote and allow its host                                                                                                                        |
+| Another model provider         | Allow its API and sign-in hosts                                                                                                                               |
+| Copilot                        | Sign in once with `agentic run --no-proxy copilot`, then exit and start it without the flag                                                                   |
+| `--port` with a container      | Use [microsandbox or turn the proxy off](volumes-and-ports.md#forwarding-ports)                                                                               |
+| Your own `HTTP_PROXY` in `env` | Remove it or [turn the proxy off](egress-proxy.md#turning-it-off), as agentic sets these vars                                                                 |
+| Docker Engine older than 26    | Upgrade it, as agentic refuses it                                                                                                                             |
 
 Not sure what a tool needs? Use [monitor mode](egress-proxy.md#monitor-mode). To work without the proxy, see [Turning it off](egress-proxy.md#turning-it-off).
 

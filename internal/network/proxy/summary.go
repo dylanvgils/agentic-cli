@@ -3,8 +3,11 @@ package proxy
 import (
 	"bufio"
 	"encoding/json"
+	"net"
 	"os"
 	"slices"
+
+	"github.com/dylanvgils/agentic-cli/internal/infra/urlmatch"
 )
 
 // HostCount counts one kind of access-log entry and keeps their unique hosts in first-seen order, made safe to print.
@@ -16,7 +19,9 @@ type HostCount struct {
 
 // Summary counts a run's access log by kind of refusal, plus the connection attempts.
 type Summary struct {
-	Denied     HostCount
+	Denied HostCount
+	// Allowable are the denied hosts an allowed_hosts entry would permit, without IPs
+	Allowable  HostCount
 	Paths      HostCount
 	Pushes     HostCount
 	Foreign    HostCount
@@ -93,6 +98,9 @@ func (s *Summary) add(entry Entry) {
 		if entry.Decision == DecisionDeny {
 			s.Denied.add(entry.Host)
 		}
+		if entry.allowable() {
+			s.Allowable.add(entry.Host)
+		}
 	}
 }
 
@@ -127,6 +135,12 @@ func (e Entry) repeatsAttempt() bool {
 	monitored := e.Reason == ReasonPathBlocked || e.Reason == ReasonForeignCredential
 	observed := monitored && !e.Enforced
 	return insideTunnel || observed
+}
+
+// allowable reports whether to suggest e's host; an IP may be on the user's network.
+func (e Entry) allowable() bool {
+	isName := urlmatch.ValidHost(e.Host) && net.ParseIP(e.Host) == nil
+	return e.Decision == DecisionDeny && isName && slices.Contains(DefaultPorts, e.Port)
 }
 
 // ReadSummary sums up the access log at path, skipping unparsable lines; an unreadable log sums to nothing.

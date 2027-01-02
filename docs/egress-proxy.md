@@ -21,7 +21,7 @@ The tool has no direct internet access. agentic sets `HTTP_PROXY`/`HTTPS_PROXY` 
 
 ### Turning it off
 
-With the proxy off, the agent reaches the whole internet, and from a container your LAN and services on the Docker host too. Each such run prints what turned it off.
+With the proxy off, the agent reaches the whole internet, and from a container your LAN and services on the Docker host too. Each such run, except a dry run, prints what turned it off.
 
 - **For one run**: pass `--no-proxy`.
 - **For one project**: set `enabled = false` in its `.agenticrc.toml`.
@@ -32,7 +32,7 @@ With the proxy off, the agent reaches the whole internet, and from a container y
     enabled = false
     ```
 
-`--proxy` turns it back on for one run.
+`--proxy` turns it back on for one run. A project with [injected credentials](credential-injection.md) needs the proxy, so set `enabled = true` there if an outer file turns it off.
 
 ## Allowlist
 
@@ -112,7 +112,9 @@ With the [microsandbox runtime](microsandbox.md), agentic-proxy enforces the all
 
 ## Access log
 
-Blocked hosts are printed at the end of the run, as an `allowed_hosts` line to copy. Keep only the hosts you trust, and add them to the list you already have. Every attempt is logged as JSON lines in `proxy.jsonl` in the run's [log dir](disk-space.md#data-directory), with `"decision"` `allow` or `deny`; very long values are cut and end in `...`. Monitor mode logs the real decision, tagged `"enforced": false` unless it blocked the request.
+Blocked hosts are printed at the end of the run, with an `allowed_hosts` line to copy. Keep only the hosts you trust, and add them to the list you already have.
+
+Every attempt is logged as JSON lines in `proxy.jsonl` in the run's [log dir](disk-space.md#data-directory), with `"decision"` `allow` or `deny`; very long values are cut and end in `...`. Monitor mode logs the real decision, tagged `"enforced": false` unless it blocked the request.
 
 - `"upstream_connect_ms"` and `"dns_ms"`: a tunnel's connect and DNS time, to tell a slow upstream from a slow tool.
 - `"handshake_ms"`: a decrypted tunnel's TLS handshake time with the tool.
