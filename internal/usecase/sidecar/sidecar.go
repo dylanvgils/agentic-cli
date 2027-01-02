@@ -51,6 +51,7 @@ func (s *Service) ensureProxy(registry string) error {
 	if err := s.buildProxy(sidecars.BuildOptions{Registry: registry}); err != nil {
 		return fmt.Errorf("build the egress proxy image (a run without injected credentials can skip it with --no-proxy): %w", err)
 	}
+
 	return nil
 }
 

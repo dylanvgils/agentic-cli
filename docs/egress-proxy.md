@@ -1,6 +1,6 @@
 # Egress proxy
 
-The egress proxy limits which hosts a tool can reach and logs every attempt, to keep the agent from sending data anywhere it likes. It's on by default. It can also hold API keys for the tool: see [Credential injection](credential-injection.md).
+The egress proxy limits which hosts a tool can reach and logs every attempt, to keep the agent from sending data anywhere it likes. It's on by default, and can also [hold API keys](credential-injection.md) for the tool.
 
 ## Usage
 
@@ -19,7 +19,7 @@ allowed_hosts = ["registry.npmjs.org", ".github.com"]
 
 The tool has no direct internet access. agentic sets `HTTP_PROXY`/`HTTPS_PROXY` (and lowercase), plus `NODE_USE_ENV_PROXY=1` so Node 22.21+ and 24.5+ use them too. The proxy image builds on first use; `agentic proxy update` rebuilds it.
 
-To turn the proxy off for a project, set `enabled = false`. The agent then reaches the whole internet, and from a container your LAN too.
+To turn the proxy off for a project, set `enabled = false`, which [opens the network](security-model.md#leftover-risk).
 
 ## Allowlist
 

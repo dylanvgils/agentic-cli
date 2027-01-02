@@ -28,8 +28,7 @@ func TestWatchdog(t *testing.T) {
 
 	t.Run("tears down a run killed during setup", func(t *testing.T) {
 		// Arrange
-		cmd := platform.NewToolRun(t).
-			Launch()
+		cmd := platform.NewToolRun(t).Launch()
 		id := platform.WatchdogRunID(t, cmd.Process.Pid)
 		require.Eventually(t, func() bool {
 			return platform.DockerOK("network", "inspect", "agentic-run-"+id)

@@ -98,6 +98,7 @@ func (s *Summary) add(entry Entry) {
 		if entry.Decision == DecisionDeny {
 			s.Denied.add(entry.Host)
 		}
+
 		if entry.allowable() {
 			s.Allowable.add(entry.Host)
 		}

@@ -52,6 +52,7 @@ func validateEnv(entries []string, proxyEnabled, dindEnabled bool, integrations 
 		if !isReservedEnvName(key, false, dindEnabled, integrations) {
 			return fmt.Errorf("--env or [run] env: %q is set by the egress proxy, which is on by default; remove it or turn the proxy off", key)
 		}
+
 		return fmt.Errorf("--env: %q is managed by agentic and cannot be overridden", key)
 	}
 
