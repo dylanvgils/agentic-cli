@@ -6,6 +6,7 @@ import (
 	"net"
 	"os"
 	"slices"
+	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/infra/urlmatch"
 )
@@ -138,10 +139,9 @@ func (e Entry) repeatsAttempt() bool {
 	return insideTunnel || observed
 }
 
-// allowable reports whether to suggest e's host; an IP may be on the user's network.
+// allowable reports whether to suggest e's host for allowed_hosts.
 func (e Entry) allowable() bool {
-	isName := urlmatch.ValidHost(e.Host) && net.ParseIP(e.Host) == nil
-	return e.Decision == DecisionDeny && isName && slices.Contains(DefaultPorts, e.Port)
+	return e.Decision == DecisionDeny && isPublicName(e.Host) && slices.Contains(DefaultPorts, e.Port)
 }
 
 // ReadSummary sums up the access log at path, skipping unparsable lines; an unreadable log sums to nothing.
@@ -171,4 +171,23 @@ func ReadSummary(path string) Summary {
 
 	s.NoLogin = logins.missing()
 	return s
+}
+
+// isPublicName reports whether host is a DNS name that doesn't look local.
+func isPublicName(host string) bool {
+	if !urlmatch.ValidHost(host) || net.ParseIP(host) != nil {
+		return false
+	}
+
+	name := urlmatch.NormalizeHost(host)
+	isLocal := func(suffix string) bool { return strings.HasSuffix(name, suffix) }
+	localSuffixes := []string{
+		".home.arpa",
+		".internal",
+		".lan",
+		".local",
+		".localhost",
+	}
+
+	return strings.Contains(name, ".") && !slices.ContainsFunc(localSuffixes, isLocal)
 }

@@ -83,17 +83,37 @@ func Test_Entry_allowable(t *testing.T) {
 			entry: Entry{Host: "a.example.test", Port: "8443", Decision: DecisionDeny},
 		},
 		{
-			name:  "an IP",
-			entry: Entry{Host: "192.0.2.1", Port: "443", Decision: DecisionDeny},
-		},
-		{
-			name:  "a name that could break out of the line",
-			entry: Entry{Host: `b"]#`, Port: "443", Decision: DecisionDeny},
+			name:  "a local name",
+			entry: Entry{Host: "nas", Port: "443", Decision: DecisionDeny},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
 			got := tc.entry.allowable()
+
+			// Assert
+			assert.Equal(t, tc.want, got)
+		})
+	}
+}
+
+func Test_isPublicName(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		host string
+		want bool
+	}{
+		{name: "a public name", host: "a.example.test", want: true},
+		{name: "a local word inside a public name", host: "a.local.example.test", want: true},
+		{name: "an IP", host: "192.0.2.1"},
+		{name: "a single label", host: "nas"},
+		{name: "a local suffix", host: "host.docker.internal"},
+		{name: "a local suffix in capitals with a root dot", host: "NAS.LAN."},
+		{name: "a name that could break out of the line", host: `b"]#`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			got := isPublicName(tc.host)
 
 			// Assert
 			assert.Equal(t, tc.want, got)

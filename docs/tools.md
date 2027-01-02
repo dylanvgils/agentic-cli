@@ -29,7 +29,7 @@ What each tool gets on top of the [mounts every tool gets](volume-mounts.md#all-
 ## OpenCode
 
 - **Command**: `opencode`
-- **Sign in**: `agentic run opencode auth login`
+- **Sign in**: `agentic run opencode auth login`, after allowing your provider's hosts
 - **Allowed hosts**: `opencode.ai`
 - **Instructions file**: `~/.config/opencode/AGENTS.md`
 
@@ -44,7 +44,7 @@ What each tool gets on top of the [mounts every tool gets](volume-mounts.md#all-
 ## Pi
 
 - **Command**: `pi`
-- **Sign in**: `/login` in the tool
+- **Sign in**: `/login` in the tool, after allowing your provider's hosts
 - **Allowed hosts**: `pi.dev`
 - **Instructions file**: `~/.pi/agent/AGENTS.md`
 - **Image**: always includes Node.js, ripgrep and fd

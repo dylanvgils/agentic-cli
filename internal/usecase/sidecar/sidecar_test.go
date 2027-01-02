@@ -145,6 +145,22 @@ func Test_ensureProxy(t *testing.T) {
 		require.NoError(t, err)
 		assert.False(t, built)
 	})
+
+	t.Run("failed refresh of an existing image only warns", func(t *testing.T) {
+		// Arrange
+		logBuf := iostreamstest.StubErr(t)
+		svc := New(&dockertest.Fake{
+			InspectImageFn:    dockertest.InspectReturns(&docker.ImageInfo{CLIVersion: "0.1.0"}, nil),
+			BuildProxyImageFn: func(string, string, string, sidecars.BuildOptions) error { return fmt.Errorf("offline") },
+		})
+
+		// Act
+		err := svc.ensureProxy("")
+
+		// Assert
+		require.NoError(t, err)
+		assert.Contains(t, logBuf.String(), "could not refresh agentic-proxy, using the image of agentic 0.1.0")
+	})
 }
 
 func Test_ensureDind(t *testing.T) {

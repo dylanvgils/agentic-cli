@@ -35,7 +35,7 @@ func (s *Service) BuildProxy(opts sidecars.BuildOptions) error {
 	return nil
 }
 
-// ensureProxy builds the proxy image if missing or built by another CLI version.
+// ensureProxy builds the proxy image if missing or outdated; a failed refresh only warns.
 func (s *Service) ensureProxy(registry string) error {
 	info, err := s.docker.InspectImage(sidecars.ProxyImage)
 	if err != nil {
@@ -48,7 +48,13 @@ func (s *Service) ensureProxy(registry string) error {
 	}
 
 	logging.Infof("building %s (%s)...", sidecars.ProxyImage, reason)
-	if err := s.buildProxy(sidecars.BuildOptions{Registry: registry}); err != nil {
+	err = s.buildProxy(sidecars.BuildOptions{Registry: registry})
+	if err != nil && info != nil {
+		logging.Warnf("could not refresh %s, using the image of agentic %s, which may lack newer protections: %v", sidecars.ProxyImage, info.CLIVersion, err)
+		return nil
+	}
+
+	if err != nil {
 		return fmt.Errorf("build the egress proxy image (a run without injected credentials can skip it with --no-proxy): %w", err)
 	}
 
