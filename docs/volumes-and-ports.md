@@ -67,7 +67,7 @@ agentic run --runtime microsandbox --port 8080:5173 claude
 - The server in the tool must listen on `0.0.0.0`, not `localhost`. For Vite, that's `vite --host`.
 - Pages you open from a forwarded port run in your browser. See [Leftover risk](security-model.md#leftover-risk).
 - A run refuses a host port that's already in use, and Docker refuses ports on a remote [Docker context](commands.md#global-flags).
-- Docker can't forward ports with the [egress proxy](egress-proxy.md) on. Use the [microsandbox runtime](microsandbox.md), or turn the proxy [off](egress-proxy.md#turning-it-off), which opens the network and doesn't work with [injected credentials](credential-injection.md).
+- Docker can't forward ports with the [egress proxy](egress-proxy.md) on. Use the [microsandbox runtime](microsandbox.md), or `--no-proxy` if the run has no [injected credentials](credential-injection.md).
 - On Docker, ports that [`--dind`](docker-in-docker.md) containers publish stay inside the run. To open one, the agent relays a forwarded port to it; the [environment instructions](environment-instructions.md) tell it how.
 - `agentic ps` lists each run's forwarded ports.
 

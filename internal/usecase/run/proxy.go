@@ -50,7 +50,5 @@ func printEgressNotices(req Request, c runConfig) {
 // missesJavaIntegrations reports whether c has Java but no proxy integrations.
 func missesJavaIntegrations(c runConfig) bool {
 	hasJava := c.Image != nil && c.Image.HasLayer(layers.JavaName)
-	// Skipping the entrypoint skips the integrations too
-	canIntegrate := c.Runtime.Caps.EgressViaProxy && !c.Target.SkipEntrypoint
-	return hasJava && canIntegrate && len(c.Egress.Integrations) == 0
+	return hasJava && c.Runtime.Caps.EgressViaProxy && len(c.Egress.Integrations) == 0
 }

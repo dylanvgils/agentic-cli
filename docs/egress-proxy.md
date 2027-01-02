@@ -7,7 +7,7 @@ The egress proxy limits which hosts a tool can reach and logs every attempt, to 
 ```bash
 agentic run claude                   # block hosts not on the allowlist
 agentic run --proxy-monitor claude   # log only, don't enforce the allowlist
-agentic run --no-proxy claude        # turn the proxy off, which opens the network
+agentic run --no-proxy claude        # turn the proxy off
 ```
 
 Allow more hosts per project, with the keys in [`[run.proxy]`](config.md#runproxy):
@@ -19,20 +19,7 @@ allowed_hosts = ["registry.npmjs.org", ".github.com"]
 
 The tool has no direct internet access. agentic sets `HTTP_PROXY`/`HTTPS_PROXY` (and lowercase), plus `NODE_USE_ENV_PROXY=1` so Node 22.21+ and 24.5+ use them too. The proxy image builds on first use; `agentic proxy update` rebuilds it.
 
-### Turning it off
-
-With the proxy off, the agent reaches the whole internet, and from a container your LAN and services on the Docker host too. Each such run, except a dry run, prints what turned it off.
-
-- **For one run**: pass `--no-proxy`.
-- **For one project**: set `enabled = false` in its `.agenticrc.toml`.
-- **For every project in your home directory**: set it in `~/.agenticrc.toml`, which [applies to everything below it](config.md#agenticrctoml):
-
-    ```toml
-    [run.proxy]
-    enabled = false
-    ```
-
-`--proxy` turns it back on for one run. A project with [injected credentials](credential-injection.md) needs the proxy, so set `enabled = true` there if an outer file turns it off.
+To turn the proxy off for a project, set `enabled = false`. The agent then reaches the whole internet, and from a container your LAN too.
 
 ## Allowlist
 
@@ -112,9 +99,7 @@ With the [microsandbox runtime](microsandbox.md), agentic-proxy enforces the all
 
 ## Access log
 
-Blocked hosts are printed at the end of the run, with an `allowed_hosts` line to copy. Keep only the hosts you trust, and add them to the list you already have.
-
-Every attempt is logged as JSON lines in `proxy.jsonl` in the run's [log dir](disk-space.md#data-directory), with `"decision"` `allow` or `deny`; very long values are cut and end in `...`. Monitor mode logs the real decision, tagged `"enforced": false` unless it blocked the request.
+Blocked hosts are printed at the end of the run. Every attempt is logged as JSON lines in `proxy.jsonl` in the run's [log dir](disk-space.md#data-directory), with `"decision"` `allow` or `deny`; very long values are cut and end in `...`. Monitor mode logs the real decision, tagged `"enforced": false` unless it blocked the request.
 
 - `"upstream_connect_ms"` and `"dns_ms"`: a tunnel's connect and DNS time, to tell a slow upstream from a slow tool.
 - `"handshake_ms"`: a decrypted tunnel's TLS handshake time with the tool.

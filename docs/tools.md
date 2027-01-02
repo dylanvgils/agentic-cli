@@ -17,7 +17,7 @@ What each tool gets on top of the [mounts every tool gets](volume-mounts.md#all-
 ## GitHub Copilot CLI
 
 - **Command**: `copilot`
-- **Sign in**: `/login` in the tool, once with `agentic run --no-proxy copilot`, as it needs `github.com`. Then exit and start it without the flag.
+- **Sign in**: `/login` in a one-time `agentic run --no-proxy copilot`, as it needs `github.com`
 - **Allowed hosts**: `.githubcopilot.com`, `api.github.com`, `docs.github.com`
 - **Instructions file**: `~/.copilot/copilot-instructions.md`
 

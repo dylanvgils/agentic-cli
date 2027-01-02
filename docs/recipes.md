@@ -33,13 +33,7 @@ mounts = [
 ]
 ```
 
-Both ignore the [egress proxy](egress-proxy.md#tools-that-ignore-proxy-env-vars), so turn on its integration and allow your repositories:
-
-```toml
-[run.proxy]
-integrations = ["maven"]
-allowed_hosts = ["repo.maven.apache.org"]
-```
+Also turn on the [proxy integration](egress-proxy.md#tools-that-ignore-proxy-env-vars).
 
 ## Node projects
 

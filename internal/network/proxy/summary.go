@@ -20,7 +20,7 @@ type HostCount struct {
 // Summary counts a run's access log by kind of refusal, plus the connection attempts.
 type Summary struct {
 	Denied HostCount
-	// Allowable are the denied hosts an allowed_hosts entry would permit, without IPs
+	// Allowable are the denied hosts to suggest for allowed_hosts
 	Allowable  HostCount
 	Paths      HostCount
 	Pushes     HostCount

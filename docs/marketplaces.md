@@ -41,7 +41,6 @@ plugins = ["dev"]
 - Images built before agentic supported this need an `agentic build` first.
 - To turn a plugin off, remove it from `plugins` and disable it in the tool.
 - Plugins are shared with other projects using the same marketplace, and uninstalled with it.
-- A plugin that downloads from another host needs it in [`allowed_hosts`](egress-proxy.md#allowlist).
 - A failed install only warns. Plugins that install by running a command always fail; install those by hand.
 
 ## Manage clones

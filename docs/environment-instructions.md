@@ -15,8 +15,8 @@ Each run writes a block into the tool's global instructions file (see [Tools](to
 
 ```bash
 agentic instructions claude
-agentic instructions claude --no-proxy --runtime microsandbox
-agentic instructions claude --no-proxy --dind --port 3000
+agentic instructions claude --no-proxy
+agentic instructions claude --runtime microsandbox --dind --port 3000
 ```
 
 It takes the same proxy, `--dind`, `--port`, `--runtime` and limit flags as `agentic run`, and prints the whole file as that run would see it, except mounts you add with `--volume`.
