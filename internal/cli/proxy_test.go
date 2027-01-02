@@ -1,10 +1,15 @@
 package cli
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/dylanvgils/agentic-cli/internal/image/sidecars"
 	"github.com/dylanvgils/agentic-cli/internal/infra/iostreams/iostreamstest"
+	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
+	"github.com/dylanvgils/agentic-cli/internal/network/proxy"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker/dockertest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox/microsandboxtest"
@@ -117,4 +122,64 @@ func Test_runProxyClean(t *testing.T) {
 			assert.Equal(t, tc.wantLog, logBuf.String())
 		})
 	}
+}
+
+func Test_runProxyLog(t *testing.T) {
+	t.Run("no run with a proxy log says so", func(t *testing.T) {
+		// Arrange
+		withTempToolHome(t)
+		buf := iostreamstest.StubCombined(t)
+
+		// Act
+		err := runProxyLog(proxyLogCmd, nil)
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, "agentic: no run has a proxy log\n", buf.String())
+	})
+
+	for _, tc := range []struct {
+		name string
+		args []string
+		want string
+	}{
+		{
+			name: "reports the latest run by default",
+			want: "0123456789ab",
+		},
+		{
+			name: "reports the given run",
+			args: []string{"ba9876543210"},
+			want: "ba9876543210",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			withTempToolHome(t)
+			writeProxyLog(t)
+			older := logging.Dir(toolHome, "ba9876543210", time.Now().Add(-time.Hour))
+			require.NoError(t, os.MkdirAll(older, 0o750))
+			require.NoError(t, os.WriteFile(filepath.Join(older, proxy.LogFileName), []byte("{}\n"), 0o600))
+			buf := iostreamstest.StubCombined(t)
+
+			// Act
+			err := runProxyLog(proxyLogCmd, tc.args)
+
+			// Assert
+			require.NoError(t, err)
+			assert.Equal(t, "agentic: the proxy flagged nothing in run "+tc.want+" (1 request)\n", buf.String())
+		})
+	}
+
+	t.Run("an unknown run is an error", func(t *testing.T) {
+		// Arrange
+		withTempToolHome(t)
+		logs := filepath.Join(toolHome, logging.DirName)
+
+		// Act
+		err := runProxyLog(proxyLogCmd, []string{"ba9876543210"})
+
+		// Assert
+		assert.EqualError(t, err, "no run ba9876543210 in "+logs+"; logs are removed after log_retention_days")
+	})
 }

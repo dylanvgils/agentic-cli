@@ -1,9 +1,12 @@
 package logging
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"time"
 )
 
@@ -13,13 +16,49 @@ const DirName = "logs"
 // logTimeLayout stamps a log dir with its local start time.
 const logTimeLayout = "20060102-150405"
 
-// logDirPattern matches Dir names, capturing the start time.
-var logDirPattern = regexp.MustCompile(`^(\d{8}-\d{6})-.+$`)
+// logDirPattern matches Dir names, capturing the start time and name.
+var logDirPattern = regexp.MustCompile(`^(\d{8}-\d{6})-(.+)$`)
+
+// LogDir is the log dir of a run or command.
+type LogDir struct {
+	Path    string
+	Name    string
+	Started time.Time
+}
 
 // Dir returns the log dir of name (a run ID or command), started at start, under home.
 func Dir(home, name string, start time.Time) string {
 	dirName := start.Format(logTimeLayout) + "-" + name
 	return filepath.Join(home, DirName, dirName)
+}
+
+// Dirs returns the log dirs under home, newest first.
+func Dirs(home string) ([]LogDir, error) {
+	dir := filepath.Join(home, DirName)
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	var dirs []LogDir
+	for _, entry := range entries {
+		name, started, ok := parseDirName(entry.Name())
+		if !ok || !entry.IsDir() {
+			continue
+		}
+
+		dirs = append(dirs, LogDir{
+			Path:    filepath.Join(dir, entry.Name()),
+			Name:    name,
+			Started: started,
+		})
+	}
+
+	slices.SortStableFunc(dirs, func(a, b LogDir) int { return b.Started.Compare(a.Started) })
+	return dirs, nil
 }
 
 // Prune removes the log dirs and loose log files under home older than maxAge (<= 0 removes all), ignoring errors.
@@ -51,10 +90,17 @@ func logEntryTime(entry os.DirEntry) (time.Time, bool) {
 		return info.ModTime(), true
 	}
 
-	m := logDirPattern.FindStringSubmatch(entry.Name())
+	_, started, ok := parseDirName(entry.Name())
+	return started, ok
+}
+
+// parseDirName returns the name and start time in a log dir's name.
+func parseDirName(dirName string) (string, time.Time, bool) {
+	m := logDirPattern.FindStringSubmatch(dirName)
 	if m == nil {
-		return time.Time{}, false
+		return "", time.Time{}, false
 	}
+
 	started, err := time.ParseInLocation(logTimeLayout, m[1], time.Local)
-	return started, err == nil
+	return m[2], started, err == nil
 }

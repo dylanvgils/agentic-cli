@@ -1,6 +1,6 @@
 # Egress proxy
 
-The egress proxy limits which hosts a tool can reach and logs every attempt, to keep the agent from sending data anywhere it likes. It's on by default, and can also [hold API keys](credential-injection.md) for the tool.
+The egress proxy limits which hosts a tool can reach and [logs every attempt](proxy-log.md), to keep the agent from sending data anywhere it likes. It's on by default, and can also [hold API keys](credential-injection.md) for the tool.
 
 ## Usage
 
@@ -86,7 +86,7 @@ With the [microsandbox runtime](microsandbox.md), agentic-proxy enforces the all
 
 |                                                                   | agentic-proxy (default)                            | msb rules                                 |
 | ----------------------------------------------------------------- | -------------------------------------------------- | ----------------------------------------- |
-| Access log, summary                                               | Yes                                                | No                                        |
+| [Access log](proxy-log.md), summary                               | Yes                                                | No                                        |
 | Monitor mode                                                      | Yes                                                | Refused                                   |
 | [Path rules](#path-rules)                                         | Yes                                                | Refused                                   |
 | [Credentials](credential-injection.md)                            | Injected by the proxy, so they refuse `--no-proxy` | Injected by msb, also with `--no-proxy`   |
@@ -96,32 +96,6 @@ With the [microsandbox runtime](microsandbox.md), agentic-proxy enforces the all
 
 - **agentic-proxy** runs on your local Docker (a run with a Docker context on another machine is refused) on a random `127.0.0.1` port. Anyone who can read the run's environment can use the proxy token while the run lasts. With `--dind`, pulls, builds and containers in the VM go through the proxy, except under [`run -- <cmd>`](commands.md#running-a-command) without a `docker-registry` credential.
 - **msb rules** inspect all HTTPS, so the tool must trust msb's CA (curl, git, Bun and Java do) and tools that pin certificates fail. Internal hosts that resolve to a private address aren't reachable. `allowed_hosts` entries must be hostnames.
-
-## Access log
-
-Blocked hosts are printed at the end of the run. Every attempt is logged as JSON lines in `proxy.jsonl` in the run's [log dir](disk-space.md#data-directory), with `"decision"` `allow` or `deny`; very long values are cut and end in `...`. Monitor mode logs the real decision, tagged `"enforced": false` unless it blocked the request.
-
-- `"upstream_connect_ms"` and `"dns_ms"`: a tunnel's connect and DNS time, to tell a slow upstream from a slow tool.
-- `"handshake_ms"`: a decrypted tunnel's TLS handshake time with the tool.
-- `"event": "close"`: a tunnel's closing line, with `"duration_ms"`, and for an undecrypted tunnel `"bytes_sent"`, `"bytes_received"` and `"closed_by"`.
-- `"event": "login"`: `docker` sent a registry its [login](docker-in-docker.md#private-registries).
-- `"has_authorization": true`: a refused registry request with an `Authorization` header.
-- `"intercepted": true`: a decrypted host. Its tunnel is logged allowed first, then each refused request gets its own deny line.
-
-A host that isn't on the allowlist gets a 403 and `deny`, without a reason. Other failed requests get a `"reason"`, with the cause in `"error"`:
-
-| Reason               | Tool sees                 | When                                                                                                                         |
-| -------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `upstream-failed`    | 502                       | The upstream host fails; `"error"` can name resolved IPs the tool shouldn't see.                                             |
-| `proxy-failed`       | 500, or a closed tunnel   | The proxy itself fails, e.g. on a TLS handshake the tool rejects.                                                            |
-| `client-closed`      | -                         | The tool hung up before the response, harmless when it races connections.                                                    |
-| `no-placeholder`     | The host's 401 or 403     | The tool never sent the [placeholder](credential-injection.md#how-it-works).                                                 |
-| `no-login`           | The registry's 401 or 403 | `docker` didn't send its login, normal when the host also has a `login` event.                                               |
-| `foreign-credential` | 403                       | A [credential other than the placeholder](credential-injection.md#how-it-works).                                             |
-| `path-blocked`       | 403                       | No [path rule](#path-rules) allows the `"path"`.                                                                             |
-| `pull-only`          | 405                       | A `"method"` other than a pull, or an undecrypted tunnel, to a [pull-only registry](docker-in-docker.md#private-registries). |
-| `blocked-address`    | 403                       | The host resolves to a [refused address](#local-and-private-addresses).                                                      |
-| `sni-mismatch`       | Closed tunnel             | The tunnel's TLS server name isn't the host it asked for, or it isn't TLS (e.g. SSH through `CONNECT`).                      |
 
 ## Limits
 

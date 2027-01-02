@@ -23,6 +23,48 @@ func TestDir(t *testing.T) {
 	assert.Equal(t, filepath.Join("/example.test/home", DirName, "20261120-153045-build"), dir)
 }
 
+func TestDirs(t *testing.T) {
+	t.Run("lists the log dirs newest first", func(t *testing.T) {
+		// Arrange
+		home := t.TempDir()
+		start := time.Date(2027, 1, 2, 9, 5, 11, 0, time.Local)
+		oldDir := Dir(home, "0123456789ab", start)
+		newDir := Dir(home, "image-prune", start.Add(time.Hour))
+		for _, dir := range []string{oldDir, newDir, filepath.Join(home, DirName, "other")} {
+			require.NoError(t, os.MkdirAll(dir, 0o750))
+		}
+		looseFile := Dir(home, "file", start)
+		require.NoError(t, os.WriteFile(looseFile, nil, 0o600))
+
+		// Act
+		dirs, err := Dirs(home)
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, []LogDir{
+			{
+				Path:    newDir,
+				Name:    "image-prune",
+				Started: start.Add(time.Hour),
+			},
+			{
+				Path:    oldDir,
+				Name:    "0123456789ab",
+				Started: start,
+			},
+		}, dirs)
+	})
+
+	t.Run("a home without logs has none", func(t *testing.T) {
+		// Act
+		dirs, err := Dirs(t.TempDir())
+
+		// Assert
+		require.NoError(t, err)
+		assert.Empty(t, dirs)
+	})
+}
+
 func TestPrune(t *testing.T) {
 	old := time.Now().Add(-48 * time.Hour)
 	recent := time.Now().Add(-time.Hour)

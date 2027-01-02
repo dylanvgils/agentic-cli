@@ -2,7 +2,9 @@ package proxy
 
 import (
 	"bufio"
+	"cmp"
 	"encoding/json"
+	"fmt"
 	"net"
 	"os"
 	"slices"
@@ -10,6 +12,9 @@ import (
 
 	"github.com/dylanvgils/agentic-cli/internal/infra/urlmatch"
 )
+
+// maxStoredHosts is the most unique hosts a HostCount keeps.
+const maxStoredHosts = 1000
 
 // localSuffixes aren't suggested, as an exact allowed_hosts entry permits private IPs.
 var localSuffixes = []string{
@@ -20,11 +25,20 @@ var localSuffixes = []string{
 	".localhost", // this machine (RFC 6761)
 }
 
-// HostCount counts one kind of access-log entry and keeps their unique hosts in first-seen order, made safe to print.
+// HostHits is a host, made safe to print, and how many entries it has.
+type HostHits struct {
+	Host string
+	Hits int
+}
+
+// HostCount counts one kind of entry and keeps its first unique hosts in first-seen order.
 type HostCount struct {
-	Hosts []string
+	Hosts []HostHits
 	Count int
-	seen  map[string]bool
+	// Truncated reports whether hosts past maxStoredHosts are missing
+	Truncated bool
+	// index holds each raw host's place in Hosts
+	index map[string]int
 }
 
 // Summary counts a run's access log by kind of refusal, plus the connection attempts.
@@ -40,26 +54,58 @@ type Summary struct {
 	Missed     HostCount
 	NoLogin    HostCount
 	Attempts   int
+	// Monitor reports whether the log has decisions the proxy didn't enforce
+	Monitor bool
 }
 
 // loginTracker finds the registries that never got their login.
 type loginTracker struct {
+	// refused holds the raw hosts, to match loggedIn
 	refused  []string
+	refusals map[string]int
 	loggedIn map[string]bool
 }
 
-// add counts an entry for host.
-func (c *HostCount) add(host string) {
-	c.Count++
-	if c.seen[host] {
+// Names returns the stored hosts in first-seen order.
+func (c HostCount) Names() []string {
+	names := make([]string, 0, len(c.Hosts))
+	for _, host := range c.Hosts {
+		names = append(names, host.Host)
+	}
+
+	return names
+}
+
+// ByHits returns the stored hosts, most hits first and ties in first-seen order.
+func (c HostCount) ByHits() []HostHits {
+	hosts := slices.Clone(c.Hosts)
+	slices.SortStableFunc(hosts, func(a, b HostHits) int { return cmp.Compare(b.Hits, a.Hits) })
+
+	return hosts
+}
+
+// add counts hits entries for host, storing a new host only below the limit.
+func (c *HostCount) add(host string, hits int) {
+	c.Count += hits
+	if i, ok := c.index[host]; ok {
+		c.Hosts[i].Hits += hits
 		return
 	}
 
-	if c.seen == nil {
-		c.seen = make(map[string]bool)
+	if len(c.Hosts) >= maxStoredHosts {
+		c.Truncated = true
+		return
 	}
-	c.seen[host] = true
-	c.Hosts = append(c.Hosts, DisplayHost(host))
+
+	if c.index == nil {
+		c.index = make(map[string]int)
+	}
+
+	c.index[host] = len(c.Hosts)
+	c.Hosts = append(c.Hosts, HostHits{
+		Host: DisplayHost(host),
+		Hits: hits,
+	})
 }
 
 // Flagged reports whether the log shows anything the user should hear about.
@@ -80,6 +126,10 @@ func (s Summary) Flagged() bool {
 
 // add counts entry as an attempt unless it repeats one or closes a tunnel, and under its refusal kind.
 func (s *Summary) add(entry Entry) {
+	if !entry.Enforced {
+		s.Monitor = true
+	}
+
 	if entry.Event == EventClose || entry.Event == EventLogin {
 		return
 	}
@@ -90,28 +140,36 @@ func (s *Summary) add(entry Entry) {
 
 	switch entry.Reason {
 	case ReasonPathBlocked:
-		s.Paths.add(entry.Host + entry.Path)
+		s.Paths.add(entry.Host+entry.Path, 1)
 	case ReasonPullOnly:
 		// Docker always tries its login as a POST first
 		if entry.refusedPush() {
-			s.Pushes.add(entry.Host)
+			s.Pushes.add(entry.Host, 1)
 		}
 	case ReasonForeignCredential:
-		s.Foreign.add(entry.Host)
+		s.Foreign.add(entry.Host, 1)
 	case ReasonBlockedAddr:
-		s.Refused.add(entry.Host)
+		s.Refused.add(entry.Host, 1)
 	case ReasonSNIMismatch:
-		s.Mismatched.add(entry.Host)
+		s.Mismatched.add(entry.Host, 1)
 	case ReasonNoPlaceholder:
-		s.Missed.add(entry.Host)
+		s.Missed.add(entry.Host, 1)
 	default:
 		if entry.Decision == DecisionDeny {
-			s.Denied.add(entry.Host)
+			s.Denied.add(entry.Host, 1)
 		}
 
 		if entry.allowable() {
-			s.Allowable.add(entry.Host)
+			s.Allowable.add(entry.Host, 1)
 		}
+	}
+}
+
+// newLoginTracker returns an empty loginTracker.
+func newLoginTracker() loginTracker {
+	return loginTracker{
+		refusals: make(map[string]int),
+		loggedIn: make(map[string]bool),
 	}
 }
 
@@ -123,7 +181,10 @@ func (l *loginTracker) add(entry Entry) {
 	case entry.Event == EventLogin:
 		l.loggedIn[entry.Host] = true
 	case entry.Reason == ReasonNoLogin:
-		l.refused = append(l.refused, entry.Host)
+		if l.refusals[entry.Host] == 0 {
+			l.refused = append(l.refused, entry.Host)
+		}
+		l.refusals[entry.Host]++
 	}
 }
 
@@ -133,7 +194,7 @@ func (l *loginTracker) missing() HostCount {
 	for _, host := range l.refused {
 		// Docker always tries without the login first
 		if !l.loggedIn[host] {
-			missing.add(host)
+			missing.add(host, l.refusals[host])
 		}
 	}
 
@@ -153,16 +214,16 @@ func (e Entry) allowable() bool {
 	return e.Decision == DecisionDeny && isPublicName(e.Host) && slices.Contains(DefaultPorts, e.Port)
 }
 
-// ReadSummary sums up the access log at path, skipping unparsable lines; an unreadable log sums to nothing.
-func ReadSummary(path string) Summary {
+// ReadSummary sums up the parsable lines of the access log at path, up to a read error.
+func ReadSummary(path string) (Summary, error) {
 	f, err := os.Open(path)
 	if err != nil {
-		return Summary{}
+		return Summary{}, err
 	}
 	defer func() { _ = f.Close() }()
 
 	var s Summary
-	logins := loginTracker{loggedIn: make(map[string]bool)}
+	logins := newLoginTracker()
 
 	scanner := bufio.NewScanner(f)
 	for scanner.Scan() {
@@ -175,11 +236,12 @@ func ReadSummary(path string) Summary {
 		logins.add(entry)
 	}
 
-	// A read error only means the summary covers what was scanned before it
-	_ = scanner.Err()
-
 	s.NoLogin = logins.missing()
-	return s
+	if err := scanner.Err(); err != nil {
+		return s, fmt.Errorf("read %s: %w", path, err)
+	}
+
+	return s, nil
 }
 
 // isPublicName reports whether host is a DNS name that doesn't look local.

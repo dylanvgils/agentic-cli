@@ -76,7 +76,7 @@ Also published at [dylanvgils.github.io/agentic-cli](https://dylanvgils.github.i
 
 **Get started:** [Overview](docs/overview.md) · [Installation](docs/installation.md) · [First run](docs/first-run.md) · [Comparison](docs/comparison.md)
 
-**Guides:** [Shell setup](docs/shell-setup.md) · [Volumes, ports and env vars](docs/volumes-and-ports.md) · [Images](docs/images.md) · [Egress proxy](docs/egress-proxy.md) · [Credential injection](docs/credential-injection.md) · [Microsandbox runtime](docs/microsandbox.md) · [Docker-in-Docker](docs/docker-in-docker.md) · [Marketplaces](docs/marketplaces.md) · [Data and disk space](docs/disk-space.md) · [Recipes](docs/recipes.md)
+**Guides:** [Shell setup](docs/shell-setup.md) · [Volumes, ports and env vars](docs/volumes-and-ports.md) · [Images](docs/images.md) · [Egress proxy](docs/egress-proxy.md) · [Proxy log](docs/proxy-log.md) · [Credential injection](docs/credential-injection.md) · [Microsandbox runtime](docs/microsandbox.md) · [Docker-in-Docker](docs/docker-in-docker.md) · [Marketplaces](docs/marketplaces.md) · [Data and disk space](docs/disk-space.md) · [Recipes](docs/recipes.md)
 
 **Reference:** [Commands](docs/commands.md) · [Configuration](docs/config.md) · [Tools](docs/tools.md) · [Volume mounts](docs/volume-mounts.md) · [Environment instructions](docs/environment-instructions.md)
 

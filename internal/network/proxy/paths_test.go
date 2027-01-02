@@ -175,9 +175,10 @@ func TestServerPaths(t *testing.T) {
 		// Act
 		resp := proxyGet(t, proxy.URL, "http://"+net.JoinHostPort(goneHost, gonePort)+"/other")
 		defer resp.Body.Close() //nolint:errcheck
-		summary := ReadSummary(logPath)
+		summary, err := ReadSummary(logPath)
 
 		// Assert
+		require.NoError(t, err)
 		assert.Equal(t, http.StatusBadGateway, resp.StatusCode)
 		assert.Equal(t, 1, summary.Paths.Count)
 		assert.Zero(t, summary.Denied.Count)

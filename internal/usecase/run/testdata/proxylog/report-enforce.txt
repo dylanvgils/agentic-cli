@@ -1,0 +1,43 @@
+run 0123456789ab, started 2027-01-02 09:05:11, 14 requests
+log: /example/proxy.jsonl
+
+Credential other than the injected key, blocked (1)
+  1  key.example.test
+
+  If the tool still uses a saved login, log it out so it uses the key; otherwise the agent may be using someone else's key.
+
+TLS server name other than the host, blocked (1)
+  1  cdn.example.test
+
+  The tool may be reaching a site that isn't allowlisted through an allowed host; tunnels must carry TLS for that host.
+
+Credential hosts reached without the placeholder (1)
+  1  sonar.example.test
+
+  Check that the tool reads one of the credential's env names and sends it in a listed header.
+
+Registries that never got their login (1)
+  1  registry.example.test
+
+  Docker reads the login from DOCKER_CONFIG; check that the tool doesn't change it or log out. A registry with its token service on another host (e.g. GitLab) isn't supported.
+
+Hosts not on the allowlist, blocked (11)
+  10  logs.example.test
+   1  stats.example.test
+
+  Add the ones you trust to [run.proxy] in .agenticrc.toml, or to the list it already has: allowed_hosts = ["stats.example.test", "logs.example.test"]
+
+Paths no rule allows, blocked (1)
+  1  raw.example.test/other
+
+  Add the ones you want to allow to their host's paths in [[run.proxy.allowed_paths]].
+
+Push, delete or undecrypted requests to pull-only registries, blocked (1)
+  1  pull.example.test
+
+  Set push = true on the registry's [[run.proxy.credentials]] entry to permit.
+
+Local or private addresses, blocked (1)
+  1  localhost
+
+  List an internal host exactly in [run.proxy] allowed_hosts to permit its private address; loopback and link-local stay refused.
