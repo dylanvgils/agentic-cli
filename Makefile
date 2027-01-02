@@ -26,7 +26,9 @@ install: INSTALL_METHOD = make
 install:
 	$(GOFLAGS) go build -trimpath -ldflags="$(LDFLAGS)" -o bin/$(BINARY) ./cmd/cli
 	@mkdir -p ~/.local/bin
-	cp bin/$(BINARY) ~/.local/bin/$(BINARY)
+	@# Rename into place: overwriting a running binary breaks it
+	cp bin/$(BINARY) ~/.local/bin/.$(BINARY).new
+	mv -f ~/.local/bin/.$(BINARY).new ~/.local/bin/$(BINARY)
 	@if ! echo "$$PATH" | grep -q "$$HOME/.local/bin"; then \
 		echo "Note: add ~/.local/bin to your PATH (e.g. export PATH=\"\$$HOME/.local/bin:\$$PATH\")"; \
 	fi
