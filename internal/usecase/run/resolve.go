@@ -294,6 +294,10 @@ func (s *Service) approvedRun(req Request, approved agentichome.Approved, choice
 	warnNotices(creds)
 	c.Egress.Credentials = creds
 
+	if !c.DryRun {
+		printEgressNotices(req, c)
+	}
+
 	return c, nil
 }
 

@@ -39,6 +39,10 @@ func Test_proxySource(t *testing.T) {
 			layers: []agenticrc.Layer{enabledLayer},
 			want:   "[run.proxy] enabled in /example.test/inner/.agenticrc.toml",
 		},
+		{
+			name: "says it's the default when nothing asks for it",
+			want: "on by default",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
@@ -46,6 +50,40 @@ func Test_proxySource(t *testing.T) {
 
 			// Act
 			source := proxySource(req)
+
+			// Assert
+			assert.Equal(t, tc.want, source)
+		})
+	}
+}
+
+func Test_noProxySource(t *testing.T) {
+	disabled := false
+	layer := agenticrc.Layer{Path: "/example.test/.agenticrc.toml", Config: &agenticrc.Config{}}
+	layer.Config.Run.Proxy.Enabled = &disabled
+
+	for _, tc := range []struct {
+		name  string
+		flags precedence.ProxyInput
+		want  string
+	}{
+		{
+			name:  "names the flag over the config",
+			flags: precedence.ProxyInput{NoProxy: true},
+			want:  "--no-proxy",
+		},
+		{
+			name: "names the key and its layer",
+			want: "[run.proxy] enabled = false in /example.test/.agenticrc.toml",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			req := Request{Flags: Flags{Proxy: tc.flags}}
+			req.Project.Layers = []agenticrc.Layer{layer}
+
+			// Act
+			source := noProxySource(req)
 
 			// Assert
 			assert.Equal(t, tc.want, source)

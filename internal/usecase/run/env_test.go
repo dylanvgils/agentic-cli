@@ -61,7 +61,7 @@ func Test_validateEnv(t *testing.T) {
 		{name: "accepts ordinary KEY=VALUE", env: "MAVEN_OPTS=-Dfoo=bar"},
 		{name: "accepts bare KEY", env: "CI"},
 		{name: "accepts proxy var when proxy disabled", env: "HTTP_PROXY=http://my-corp-proxy"},
-		{name: "rejects proxy var when proxy enabled", env: "HTTP_PROXY=http://evil", proxy: true, wantErr: "HTTP_PROXY"},
+		{name: "rejects proxy var when proxy enabled", env: "HTTP_PROXY=http://evil", proxy: true, wantErr: `"HTTP_PROXY" is set by the egress proxy`},
 		{name: "accepts docker var when dind disabled", env: "DOCKER_HOST=tcp://build-host:2376"},
 		{name: "rejects docker var when dind enabled", env: "DOCKER_CERT_PATH=/tmp", dind: true, wantErr: "DOCKER_CERT_PATH"},
 		{

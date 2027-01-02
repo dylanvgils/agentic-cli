@@ -93,6 +93,7 @@ func TestService_Resolve(t *testing.T) {
 			request: func(t *testing.T) Request {
 				req := newResolveRequest(t)
 				req.Flags.Ports = []string{strconv.Itoa(int(busyPort(t)))}
+				req.Flags.Proxy = precedence.ProxyInput{NoProxy: true}
 				return req
 			},
 			docker:  &dockertest.Fake{InspectImageFn: built},
@@ -367,7 +368,7 @@ func TestService_Resolve(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		assert.Empty(t, plan.config.Egress.Credentials)
-		assert.Equal(t, sandbox.EgressOff, plan.config.Egress.Mode)
+		assert.Equal(t, sandbox.EgressEnforce, plan.config.Egress.Mode)
 	})
 
 	t.Run("a registry login is inactive without dind", func(t *testing.T) {
@@ -381,7 +382,7 @@ func TestService_Resolve(t *testing.T) {
 		// Assert
 		require.NoError(t, err, "the missing secret isn't read")
 		assert.Empty(t, plan.config.Egress.Credentials)
-		assert.Equal(t, sandbox.EgressOff, plan.config.Egress.Mode)
+		assert.Equal(t, sandbox.EgressEnforce, plan.config.Egress.Mode)
 		assert.Equal(t, [][]string{{agenticrc.CredentialsSetting}}, p.SettingsAsked, "it still needs approval")
 	})
 
@@ -670,6 +671,43 @@ func Test_Service_approvedRun_changedDefinition(t *testing.T) {
 	}
 }
 
+func Test_Service_approvedRun_openNetwork(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		dryRun bool
+		want   string
+	}{
+		{
+			name: "a real run says the network is open",
+			want: "agentic: the network is open, as the egress proxy is off (--no-proxy)\n",
+		},
+		{
+			name:   "a dry run doesn't",
+			dryRun: true,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			logs := iostreamstest.StubErr(t)
+			svc := newTestService(&dockertest.Fake{}, nil)
+			req := newResolveRequest(t)
+			req.Flags.DryRun = tc.dryRun
+			req.Flags.Proxy = precedence.ProxyInput{NoProxy: true}
+			approved := approvedProject(t, req.Project)
+			choice := chooseRuntime(req.Flags, approved.Config())
+			r, err := svc.runner(choice.name, choice.backend)
+			require.NoError(t, err)
+
+			// Act
+			_, err = svc.approvedRun(req, approved, choice, r)
+
+			// Assert
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, logs.String())
+		})
+	}
+}
+
 func Test_Service_offerToolUpdate(t *testing.T) {
 	// Arrange
 	req := newResolveRequest(t)
@@ -923,15 +961,20 @@ func Test_Service_resolveRun(t *testing.T) {
 		require.ErrorContains(t, err, `--proxy-integration: unknown integration "bogus"`)
 	})
 
-	t.Run("credentials leave the proxy off when the runtime injects them", func(t *testing.T) {
+	t.Run("the proxy may be off when the runtime injects the credentials", func(t *testing.T) {
 		// Arrange
 		rc := &agenticrc.Config{}
 		rc.Run.Proxy.Credentials = []agenticrc.Credential{
 			{Hosts: []string{"api.example.test"}, Header: "X-Api-Key", Secret: "/example.test/key"},
 		}
+		req := Request{
+			Target: target,
+			Tool:   toolConfig("claude"),
+			Flags:  Flags{Proxy: precedence.ProxyInput{NoProxy: true}},
+		}
 
 		// Act
-		c, err := resolveWith(t, newSvc(sandbox.Capabilities{}), Request{Target: target, Tool: toolConfig("claude")}, rc)
+		c, err := resolveWith(t, newSvc(sandbox.Capabilities{}), req, rc)
 
 		// Assert
 		require.NoError(t, err)

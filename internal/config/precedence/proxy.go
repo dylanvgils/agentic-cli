@@ -29,8 +29,7 @@ type ProxyInput struct {
 	Backend string
 }
 
-// ProxyMode resolves whether the proxy is off, enforcing or monitoring; when proxyInjects, credentials turn it on and refuse an
-// explicit off.
+// ProxyMode resolves the proxy's mode; when proxyInjects, credentials refuse an off.
 func ProxyMode(in ProxyInput, rc *agenticrc.Config, proxyInjects bool) (sandbox.EgressMode, error) {
 	proxy := rc.Run.Proxy
 	mode := RequestedProxyMode(in, rc)
@@ -41,11 +40,7 @@ func ProxyMode(in ProxyInput, rc *agenticrc.Config, proxyInjects bool) (sandbox.
 	if in.NoProxy {
 		return sandbox.EgressOff, fmt.Errorf("--no-proxy cannot be used with [[run.proxy.credentials]], which the proxy injects")
 	}
-	if setFalse(proxy.Enabled) {
-		return sandbox.EgressOff, fmt.Errorf("[run.proxy] enabled = false cannot be used with [[run.proxy.credentials]], which the proxy injects")
-	}
-
-	return sandbox.EgressEnforce, nil
+	return sandbox.EgressOff, fmt.Errorf("[run.proxy] enabled = false cannot be used with [[run.proxy.credentials]], which the proxy injects; pass --proxy or set enabled = true in the project")
 }
 
 // ProxyBackend returns the proxy backend --proxy-backend or rc picks, or "" for the runtime's default.
@@ -95,7 +90,7 @@ func ProxyRules(toolAllowedHosts, credentialHosts []string, dindEnabled bool, rc
 	return append(rules, pathRules...)
 }
 
-// RequestedProxyMode applies flags, then config, ignoring credentials. --no-proxy/enabled=false always wins; monitor implies enabled.
+// RequestedProxyMode applies flags, then config, then enforce, ignoring credentials.
 func RequestedProxyMode(in ProxyInput, rc *agenticrc.Config) sandbox.EgressMode {
 	if in.NoProxy {
 		return sandbox.EgressOff
@@ -107,19 +102,14 @@ func RequestedProxyMode(in ProxyInput, rc *agenticrc.Config) sandbox.EgressMode 
 		return sandbox.EgressEnforce
 	}
 
-	enabled := rc.Run.Proxy.Enabled
-	if setFalse(enabled) {
+	if setFalse(rc.Run.Proxy.Enabled) {
 		return sandbox.EgressOff
 	}
 	if ProxyModeName(rc) == agenticrc.ModeMonitor {
 		return sandbox.EgressMonitor
 	}
 
-	if setTrue(enabled) {
-		return sandbox.EgressEnforce
-	}
-
-	return sandbox.EgressOff
+	return sandbox.EgressEnforce
 }
 
 // proxyAllowList merges the tool's allowlist with user hosts and credential hosts, plus Docker Hub when dind is on,

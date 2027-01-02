@@ -17,8 +17,7 @@ func TestEgressAllowlist(t *testing.T) {
 		// Arrange
 		tool := platform.NewToolRun(t).
 			On(rt).
-			Allowing(allowedHost).
-			WithProxy()
+			Allowing(allowedHost)
 		script := requestScript(allowedHost) + "; " + requestScript(otherHost) + "; " + tunnelScript(allowedHost)
 
 		// Act
@@ -47,8 +46,7 @@ func TestEgressAddressGuard(t *testing.T) {
 		// Arrange
 		tool := platform.NewToolRun(t).
 			On(rt).
-			Allowing(".egress.test").
-			WithProxy()
+			Allowing(".egress.test")
 
 		// Act
 		out := tool.Run(requestScript(allowedHost))
@@ -127,7 +125,6 @@ func TestEgressBypass(t *testing.T) {
 		out := platform.NewToolRun(t).
 			On(rt).
 			Allowing(allowedHost).
-			WithProxy().
 			Run(bypassScript(upstream.IP()))
 
 		// Assert - only the upstream's own answer proves a bypass, not an error something on the way sends

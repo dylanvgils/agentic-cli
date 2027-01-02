@@ -45,9 +45,15 @@ func runEnv(c runConfig, files runFiles, mounts mountSet, marketplaceNames []str
 func validateEnv(entries []string, proxyEnabled, dindEnabled bool, integrations []string) error {
 	for _, entry := range entries {
 		key, _, _ := strings.Cut(entry, "=")
-		if isReservedEnvName(key, proxyEnabled, dindEnabled, integrations) {
-			return fmt.Errorf("--env: %q is managed by agentic and cannot be overridden", key)
+		if !isReservedEnvName(key, proxyEnabled, dindEnabled, integrations) {
+			continue
 		}
+
+		if !isReservedEnvName(key, false, dindEnabled, integrations) {
+			return fmt.Errorf("--env or [run] env: %q is set by the egress proxy, which is on by default; remove it or turn the proxy off", key)
+		}
+
+		return fmt.Errorf("--env: %q is managed by agentic and cannot be overridden", key)
 	}
 
 	return nil

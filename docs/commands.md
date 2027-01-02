@@ -41,9 +41,9 @@ Commands that ask before removing or overwriting something take `--yes` to skip 
 agentic's flags go before the tool name. Everything after it goes to the tool:
 
 ```bash
-agentic run --proxy claude --resume        # --proxy for agentic, --resume for Claude
+agentic run --dind claude --resume         # --dind for agentic, --resume for Claude
 agentic run --runtime microsandbox claude  # run in a microVM instead
-agentic run --dry-run --proxy claude       # print the docker or msb commands, start nothing
+agentic run --dry-run claude               # print the docker or msb commands, start nothing
 ```
 
 `--namespace` picks a separate image set, named `<namespace>-<tool>`. See [Per-project image set](recipes.md#per-project-image-set).
@@ -52,7 +52,7 @@ agentic run --dry-run --proxy claude       # print the docker or msb commands, s
 
 `agentic run <tool> -- <cmd>` runs a command in the tool's sandbox, e.g. `-- bash` for a shell. It skips the image entrypoint and [`[run.args]`](config.md#runargs), so these aren't set up:
 
-- [Proxy integrations](egress-proxy.md#tools-that-ignore-proxy-env-vars): Maven runs without the proxy.
+- [Proxy integrations](egress-proxy.md#tools-that-ignore-proxy-env-vars): Maven gets no proxy settings, so its downloads fail.
 - [Java CA trust](credential-injection.md#how-it-works): Java's TLS to credential and path-limited hosts fails, and to every host with msb's own proxy rules.
 - With [agentic-proxy in a VM](egress-proxy.md#with-microsandbox) and `--dind`: inner containers get no proxy, unless the run has a [`docker-registry`](docker-in-docker.md#private-registries) credential.
 - [Marketplaces](marketplaces.md): not registered, and their plugins aren't installed.

@@ -1,6 +1,6 @@
 # Tools
 
-What each tool gets on top of the [mounts every tool gets](volume-mounts.md#all-tools). Add your model provider's hosts with `allowed_hosts`. Mount host paths are under `$AGENTIC_HOME/tools`, container paths under `$CONTAINER_HOME`.
+What each tool gets on top of the [mounts every tool gets](volume-mounts.md#all-tools). The [egress proxy](egress-proxy.md) blocks all other hosts, so add your model provider's with `allowed_hosts`. Mount host paths are under `$AGENTIC_HOME/tools`, container paths under `$CONTAINER_HOME`.
 
 ## Claude Code
 
@@ -17,7 +17,7 @@ What each tool gets on top of the [mounts every tool gets](volume-mounts.md#all-
 ## GitHub Copilot CLI
 
 - **Command**: `copilot`
-- **Sign in**: `/login` in the tool
+- **Sign in**: `/login` in a one-time `agentic run --no-proxy copilot`, as it needs `github.com`
 - **Allowed hosts**: `.githubcopilot.com`, `api.github.com`, `docs.github.com`
 - **Instructions file**: `~/.copilot/copilot-instructions.md`
 
@@ -29,7 +29,7 @@ What each tool gets on top of the [mounts every tool gets](volume-mounts.md#all-
 ## OpenCode
 
 - **Command**: `opencode`
-- **Sign in**: `agentic run opencode auth login`
+- **Sign in**: `agentic run opencode auth login`, after allowing your provider's hosts
 - **Allowed hosts**: `opencode.ai`
 - **Instructions file**: `~/.config/opencode/AGENTS.md`
 
@@ -44,7 +44,7 @@ What each tool gets on top of the [mounts every tool gets](volume-mounts.md#all-
 ## Pi
 
 - **Command**: `pi`
-- **Sign in**: `/login` in the tool
+- **Sign in**: `/login` in the tool, after allowing your provider's hosts
 - **Allowed hosts**: `pi.dev`
 - **Instructions file**: `~/.pi/agent/AGENTS.md`
 - **Image**: always includes Node.js, ripgrep and fd

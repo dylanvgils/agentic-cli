@@ -54,6 +54,18 @@ These are hard limits for this run. If a task needs more, tell the user so they 
 - Non-root user, all Linux capabilities dropped, no privilege escalation.
 - `sudo`, apt and binding ports below 1024 fail.
 
+## Network
+
+- All traffic goes through an egress proxy.
+- Only these hosts are reachable, and only on ports 80 and 443 (HTTP and HTTPS):
+  - .anthropic.com
+  - .claude.ai
+  - .claude.com
+- Everything else is blocked: other hosts, other ports and SSH, git over SSH included. A blocked request gets HTTP 403 from the proxy (curl: `CONNECT tunnel failed, response 403`).
+- Web search (`WebSearch`) runs on the model provider's side and reaches any site. Fetching a page (a fetch tool, `curl`, `wget`) only reaches the hosts above.
+- A blocked host is blocked for every tool. Don't retry it another way (curl, another fetch tool, a mirror).
+- If a task needs a blocked host, tell the user which host and why, so they can add it to allowed_hosts in .agenticrc.toml and rerun.
+
 ## Additional instructions
 
 Always run go test before finishing.

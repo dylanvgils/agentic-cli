@@ -132,7 +132,7 @@ func Test_dockerRunner_Check(t *testing.T) {
 	t.Run("doesn't warn for agentic-proxy or a run without the proxy", func(t *testing.T) {
 		for _, proxy := range []precedence.ProxyInput{
 			{ProxyFlag: true, Backend: agenticrc.BackendAgentic},
-			{Backend: agenticrc.BackendNative},
+			{NoProxy: true, Backend: agenticrc.BackendNative},
 		} {
 			// Arrange
 			buf := iostreamstest.StubErr(t)

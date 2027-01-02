@@ -292,8 +292,8 @@ func envSteps() []step {
 func toolRunSteps(set ImageSet) []step {
 	steps := append(envSteps(), imageSteps(set)...)
 	return append(steps,
-		// With --proxy so it also creates agentic-net, the proxy's egress network the tests attach fakes to
-		step{"first agentic run", func() error { return runAgentic("run", "--trust-dir", "--proxy", Tool, "--", "true") }},
+		// Its proxy also creates agentic-net, the egress network the tests attach fakes to
+		step{"first agentic run", func() error { return runAgentic("run", "--trust-dir", Tool, "--", "true") }},
 	)
 }
 

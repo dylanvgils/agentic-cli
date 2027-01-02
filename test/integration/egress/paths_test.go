@@ -21,7 +21,6 @@ func TestEgressPaths(t *testing.T) {
 		tool := platform.NewToolRun(t).
 			On(rt).
 			AllowingPaths(pathHost, "/org/repo/**").
-			WithProxy().
 			ViaEntrypoint()
 
 		// Act

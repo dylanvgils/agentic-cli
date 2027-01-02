@@ -50,7 +50,7 @@ func TestEnsure(t *testing.T) {
 		err := New(fake).Ensure(true, true, "")
 
 		// Assert
-		require.EqualError(t, err, "proxy build failed")
+		require.EqualError(t, err, "build the egress proxy image (a run without injected credentials can skip it with --no-proxy): proxy build failed")
 		assert.Empty(t, built())
 	})
 
@@ -144,6 +144,22 @@ func Test_ensureProxy(t *testing.T) {
 		// Assert
 		require.NoError(t, err)
 		assert.False(t, built)
+	})
+
+	t.Run("failed refresh of an existing image only warns", func(t *testing.T) {
+		// Arrange
+		logBuf := iostreamstest.StubErr(t)
+		svc := New(&dockertest.Fake{
+			InspectImageFn:    dockertest.InspectReturns(&docker.ImageInfo{CLIVersion: "0.1.0"}, nil),
+			BuildProxyImageFn: func(string, string, string, sidecars.BuildOptions) error { return fmt.Errorf("offline") },
+		})
+
+		// Act
+		err := svc.ensureProxy("")
+
+		// Assert
+		require.NoError(t, err)
+		assert.Contains(t, logBuf.String(), "could not refresh agentic-proxy, using the image of agentic 0.1.0")
 	})
 }
 

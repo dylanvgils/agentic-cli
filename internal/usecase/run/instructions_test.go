@@ -92,6 +92,7 @@ func Test_Service_buildInstructions(t *testing.T) {
 			golden: "no-image",
 			docker: &dockertest.Fake{},
 			tool:   "claude",
+			flags:  Flags{Proxy: precedence.ProxyInput{NoProxy: true}},
 		},
 		{
 			golden: "container",
@@ -104,6 +105,7 @@ func Test_Service_buildInstructions(t *testing.T) {
 			golden: "container-sandbox-dirs",
 			docker: built,
 			tool:   "claude",
+			flags:  Flags{Proxy: precedence.ProxyInput{NoProxy: true}},
 			pin: func(c *runConfig) {
 				c.Mounts.SandboxDirs = parseMounts(t, "", "app-modules:/workspace/node_modules", "app-venv:/workspace/.venv")
 			},
@@ -197,8 +199,11 @@ func Test_Service_buildInstructions(t *testing.T) {
 			tool:   "claude",
 			flags: Flags{
 				Runtime: sandbox.RuntimeMicrosandbox,
-				Proxy:   precedence.ProxyInput{Backend: agenticrc.BackendNative},
-				Dind:    precedence.DindInput{DindFlag: true},
+				Proxy: precedence.ProxyInput{
+					NoProxy: true,
+					Backend: agenticrc.BackendNative,
+				},
+				Dind: precedence.DindInput{DindFlag: true},
 			},
 			rc: agenticrc.Run{Proxy: pushRC},
 		},
@@ -209,6 +214,7 @@ func Test_Service_buildInstructions(t *testing.T) {
 			tool:   "claude",
 			flags: Flags{
 				Runtime: sandbox.RuntimeMicrosandbox,
+				Proxy:   precedence.ProxyInput{NoProxy: true},
 				Dind:    precedence.DindInput{DindFlag: true},
 				Ports:   []string{"3000"},
 			},
@@ -220,7 +226,6 @@ func Test_Service_buildInstructions(t *testing.T) {
 			tool:   "claude",
 			flags: Flags{
 				Runtime: sandbox.RuntimeMicrosandbox,
-				Proxy:   precedence.ProxyInput{ProxyFlag: true},
 				Dind:    precedence.DindInput{DindFlag: true},
 			},
 		},

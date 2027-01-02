@@ -59,15 +59,15 @@ On microsandbox, `sandbox_dirs_storage = "disk"` is faster with many small files
 `--port` forwards a port on your machine to the tool, for example to open a dev server the agent started. It takes `PORT` or `HOST:GUEST`, optionally with `/tcp`, and can be repeated.
 
 ```bash
-agentic run --port 3000 claude              # localhost:3000 -> 3000 in the tool
-agentic run --port 8080:5173 --port 4200 claude
+agentic run --no-proxy --port 3000 claude                # localhost:3000 -> 3000 in the tool
+agentic run --runtime microsandbox --port 8080:5173 claude
 ```
 
 - TCP only, bound to `127.0.0.1`.
 - The server in the tool must listen on `0.0.0.0`, not `localhost`. For Vite, that's `vite --host`.
 - Pages you open from a forwarded port run in your browser. See [Leftover risk](security-model.md#leftover-risk).
 - A run refuses a host port that's already in use, and Docker refuses ports on a remote [Docker context](commands.md#global-flags).
-- Docker can't forward ports with [`--proxy`](egress-proxy.md) or [injected credentials](credential-injection.md). Use the [microsandbox runtime](microsandbox.md), or `--no-proxy` if the run has no credentials.
+- Docker can't forward ports with the [egress proxy](egress-proxy.md) on. Use the [microsandbox runtime](microsandbox.md), or `--no-proxy` if the run has no [injected credentials](credential-injection.md).
 - On Docker, ports that [`--dind`](docker-in-docker.md) containers publish stay inside the run. To open one, the agent relays a forwarded port to it; the [environment instructions](environment-instructions.md) tell it how.
 - `agentic ps` lists each run's forwarded ports.
 
@@ -88,7 +88,7 @@ Names agentic manages are refused:
 | Names                                                                                                                                                                              | Reserved                                                                                             |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `TOOL_HOME`, `CONTAINER_HOME`, `AGENTIC_MARKETPLACES`, `AGENTIC_MARKETPLACE_PLUGINS`, `AGENTIC_PROXY_CA`, `AGENTIC_DOCKER_CONFIG`, `AGENTIC_SKIP_ENTRYPOINT`, `AGENTIC_REGISTRY_*` | Always                                                                                               |
-| `HTTP_PROXY`, `HTTPS_PROXY`, `NODE_USE_ENV_PROXY` and the other proxy vars                                                                                                         | With [`--proxy`](egress-proxy.md)                                                                    |
+| `HTTP_PROXY`, `HTTPS_PROXY`, `NODE_USE_ENV_PROXY` and the other proxy vars                                                                                                         | With the [egress proxy](egress-proxy.md) on                                                          |
 | `DOCKER_HOST`, `DOCKER_TLS_VERIFY`, `DOCKER_CERT_PATH`, `DOCKER_CONFIG`, `DOCKER_CONTEXT`                                                                                          | With [`--dind`](docker-in-docker.md)                                                                 |
 | `AGENTIC_MAVEN_PROXY_*`, `GRADLE_OPTS`                                                                                                                                             | With the `maven` and `gradle` [proxy integrations](egress-proxy.md#tools-that-ignore-proxy-env-vars) |
 | The [CA trust vars](credential-injection.md#how-it-works)                                                                                                                          | With credential injection or [path rules](egress-proxy.md#path-rules)                                |

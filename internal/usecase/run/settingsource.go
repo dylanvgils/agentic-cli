@@ -35,9 +35,19 @@ func proxySource(req Request) string {
 		return "--proxy"
 	case setsProxyMonitor(req.Project.Config):
 		return layerSource(req.Project.Layers, "[run.proxy] mode", setsProxyMonitor)
-	default:
+	case setsProxyEnabled(req.Project.Config):
 		return layerSource(req.Project.Layers, "[run.proxy] enabled", setsProxyEnabled)
+	default:
+		return "on by default"
 	}
+}
+
+// noProxySource names what turns the proxy off in req: its flag or innermost layer.
+func noProxySource(req Request) string {
+	if req.Flags.Proxy.NoProxy {
+		return "--no-proxy"
+	}
+	return layerSource(req.Project.Layers, "[run.proxy] enabled = false", setsProxyEnabled)
 }
 
 // dindSource names what asks for the Docker daemon in req: --dind, or [run.dind] enabled and the innermost layer setting it.

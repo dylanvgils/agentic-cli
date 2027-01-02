@@ -148,12 +148,12 @@
           "properties": {
             "enabled": {
               "type": "boolean",
-              "description": "Route the tool's egress through the allowlist proxy. Default: false."
+              "description": "Route the tool's egress through the allowlist proxy. false opens the network. Default: true."
             },
             "mode": {
               "type": "string",
               "enum": ["enforce", "monitor"],
-              "description": "\"enforce\" blocks disallowed hosts; \"monitor\" logs the allowlist verdict without enforcing it. Setting mode = \"monitor\" implies the proxy is enabled, unless enabled = false is also set. Default: enforce."
+              "description": "\"enforce\" blocks disallowed hosts; \"monitor\" logs the allowlist verdict without enforcing it. Default: enforce."
             },
             "backend": {
               "type": "string",

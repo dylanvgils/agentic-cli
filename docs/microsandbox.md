@@ -37,8 +37,8 @@ The first run of an image copies it into msb, which takes a while. Later runs re
 
 - **Hardening**: the VM is the boundary. The read-only root, dropped capabilities and `no-new-privileges` of a container don't apply.
 - **Filesystem**: the VM's root is writable but discarded on exit. The workspace, tool home and `--volume` mounts work as with Docker, but `chown` on them always fails.
-- **Network**: without the proxy, the VM can't reach your LAN or the host. With it, [agentic-proxy](egress-proxy.md#with-microsandbox) runs in your local Docker, unless you pick msb's own rules.
-- **Ports**: [forwarded](volumes-and-ports.md#forwarding-ports) with `--proxy` too.
+- **Network**: [agentic-proxy](egress-proxy.md#with-microsandbox) runs in your local Docker, unless you pick msb's own rules. With `--no-proxy`, the VM still can't reach your LAN or the host.
+- **Ports**: [forwarded](volumes-and-ports.md#forwarding-ports) with the proxy on too.
 - **Named volumes**: stored as `agentic-<name>`. See [Volumes](volumes-and-ports.md#volumes).
 - **Limits**: `cpus` (rounded up to a whole number) and `memory` apply to the VM. `pids_limit` is ignored.
 
@@ -58,7 +58,7 @@ agentic run --runtime microsandbox --dind claude
 
 ### HTTPS in inner containers
 
-With `--proxy`, HTTPS is decrypted with a CA that inner containers don't trust. With agentic-proxy that's only the HTTPS of credential and path-limited hosts, with msb rules all of it. Give a container the VM's CA bundle:
+The proxy decrypts some HTTPS with a CA that inner containers don't trust. With agentic-proxy that's only the HTTPS of credential and path-limited hosts, with msb rules all of it. Give a container the VM's CA bundle:
 
 ```bash
 docker run -v /etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro <image>

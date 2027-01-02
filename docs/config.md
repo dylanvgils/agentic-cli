@@ -30,13 +30,13 @@ Stored at `$AGENTIC_HOME/agentic.json`. Agentic creates it when missing and neve
 
 Agentic records what it learns at `$AGENTIC_HOME/state.json`, apart from your settings. Delete an entry to revoke it, or the whole file to reset all trust and approvals.
 
-| Key                       | Description                                                                               |
-| ------------------------- | ----------------------------------------------------------------------------------------- |
-| `trusted_dirs`            | Directories you trusted, by prompt or `--trust-dir`, stored as real paths                 |
-| `setting_approvals`       | Your [setting approvals](#setting-approval) per dir with a config or tool files           |
-| `last_update_check`       | When agentic last checked for a new release                                               |
-| `last_tool_version_check` | When agentic last checked each tool for an update                                         |
-| `last_base_check`         | When agentic last found each image on the current base image                              |
+| Key                       | Description                                                                     |
+| ------------------------- | ------------------------------------------------------------------------------- |
+| `trusted_dirs`            | Directories you trusted, by prompt or `--trust-dir`, stored as real paths       |
+| `setting_approvals`       | Your [setting approvals](#setting-approval) per dir with a config or tool files |
+| `last_update_check`       | When agentic last checked for a new release                                     |
+| `last_tool_version_check` | When agentic last checked each tool for an update                               |
+| `last_base_check`         | When agentic last found each image on the current base image                    |
 
 ## `.agenticrc.toml`
 
@@ -138,8 +138,8 @@ Always run `go test ./...` before considering a task finished.
 
 | Key             | Type   | Description                                                                                                                                                                          | CLI flag                 | Default     |
 | --------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------ | ----------- |
-| `enabled`       | bool   | Route egress through the allowlist proxy                                                                                                                                             | `--proxy` / `--no-proxy` | `false`     |
-| `mode`          | string | `"enforce"` blocks hosts not on the allowlist; `"monitor"` only logs them, and turns the proxy on unless `enabled = false`.                                                          | `--proxy-monitor`        | `"enforce"` |
+| `enabled`       | bool   | Route egress through the allowlist proxy                                                                                                                                             | `--proxy` / `--no-proxy` | `true`      |
+| `mode`          | string | `"enforce"` blocks hosts not on the allowlist; `"monitor"` only logs them.                                                                                                           | `--proxy-monitor`        | `"enforce"` |
 | `backend`       | string | What enforces the allowlist on microsandbox: `"agentic"` agentic-proxy or `"native"` msb rules. See [With microsandbox](egress-proxy.md#with-microsandbox).                          | `--proxy-backend`        | `"agentic"` |
 | `allowed_hosts` | list   | Hosts added to the tool's baseline. Exact (`"api.github.com"`), or `.`/`*.` prefix for a domain and its subdomains (`".github.com"`).                                                | -                        | -           |
 | `integrations`  | list   | Tools that ignore the proxy env vars, to route through the proxy: `"maven"` or `"gradle"`. See [Tools that ignore proxy env vars](egress-proxy.md#tools-that-ignore-proxy-env-vars). | `--proxy-integration`    | -           |

@@ -1,6 +1,6 @@
 //go:build integration
 
-// Package network checks the run networks isolate the tool container, with and without --proxy.
+// Package network checks the run networks isolate the tool, with and without the proxy.
 package network
 
 import (

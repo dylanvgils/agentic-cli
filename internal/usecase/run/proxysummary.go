@@ -1,6 +1,7 @@
 package run
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
@@ -33,14 +34,26 @@ func printDenied(s proxy.Summary, monitor bool) {
 	}
 
 	hosts := strings.Join(s.Denied.Hosts, ", ")
+	hint := "add the ones you trust to [run.proxy] in .agenticrc.toml, or to the list it already has"
 	if monitor {
+		hint += ", then drop --proxy-monitor"
 		logging.Infof("proxy (monitor mode) observed %d request(s); %d would be blocked under the current allowlist: %s", s.Attempts, s.Denied.Count, hosts)
-		logging.Detail("add the ones you want to allow to [run.proxy] allowed_hosts, then drop --proxy-monitor.")
-		return
+	} else {
+		logging.Infof("proxy blocked %d request(s) to: %s", s.Denied.Count, hosts)
 	}
 
-	logging.Infof("proxy blocked %d request(s) to: %s", s.Denied.Count, hosts)
-	logging.Detail("add them to [run.proxy] allowed_hosts (or pass --no-proxy) to permit.")
+	if allowable := s.Allowable.Hosts; len(allowable) > 0 {
+		logging.Detail(hint + ": " + allowedHostsLine(allowable))
+	}
+}
+
+// allowedHostsLine returns hosts as an allowed_hosts line.
+func allowedHostsLine(hosts []string) string {
+	quoted := make([]string, 0, len(hosts))
+	for _, host := range hosts {
+		quoted = append(quoted, strconv.Quote(host))
+	}
+	return "allowed_hosts = [" + strings.Join(quoted, ", ") + "]"
 }
 
 // printPaths reports paths the path rules blocked, or would have blocked in monitor mode.

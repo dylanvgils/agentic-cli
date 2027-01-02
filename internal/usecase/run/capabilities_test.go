@@ -13,7 +13,7 @@ import (
 )
 
 func Test_requiredFeatures(t *testing.T) {
-	proxyFlag := precedence.ProxyInput{ProxyFlag: true}
+	noProxy := precedence.ProxyInput{NoProxy: true}
 	paths := []agenticrc.AllowedPath{{Host: "raw.example.test", Paths: []string{"/a"}}}
 	creds := []agenticrc.Credential{{Preset: "github", Secret: "/example.test/token"}}
 
@@ -67,35 +67,37 @@ func Test_requiredFeatures(t *testing.T) {
 			want: sandbox.Features{},
 		},
 		{
-			name: "path rules without the proxy or credentials need nothing",
-			rc:   agenticrc.Config{Run: agenticrc.Run{Proxy: agenticrc.Proxy{AllowedPaths: paths}}},
-			want: sandbox.Features{},
-		},
-		{
-			name:  "path rules ask for path rule support with the proxy",
-			flags: Flags{Proxy: proxyFlag},
+			name:  "path rules without the proxy or credentials need nothing",
+			flags: Flags{Proxy: noProxy},
 			rc:    agenticrc.Config{Run: agenticrc.Run{Proxy: agenticrc.Proxy{AllowedPaths: paths}}},
-			want:  sandbox.Features{PathRules: true},
+			want:  sandbox.Features{},
 		},
 		{
-			name: "path rules ask for path rule support with credentials",
-			rc:   agenticrc.Config{Run: agenticrc.Run{Proxy: agenticrc.Proxy{AllowedPaths: paths, Credentials: creds}}},
+			name: "path rules ask for path rule support with the proxy",
+			rc:   agenticrc.Config{Run: agenticrc.Run{Proxy: agenticrc.Proxy{AllowedPaths: paths}}},
 			want: sandbox.Features{PathRules: true},
 		},
 		{
+			name:  "path rules ask for path rule support with credentials",
+			flags: Flags{Proxy: noProxy},
+			rc:    agenticrc.Config{Run: agenticrc.Run{Proxy: agenticrc.Proxy{AllowedPaths: paths, Credentials: creds}}},
+			want:  sandbox.Features{PathRules: true},
+		},
+		{
 			name:  "ports without the proxy or credentials need nothing",
-			flags: Flags{Ports: []string{"3000"}},
+			flags: Flags{Proxy: noProxy, Ports: []string{"3000"}},
 			want:  sandbox.Features{},
 		},
 		{
 			name:  "ports ask for ports with the proxy when it's on",
-			flags: Flags{Proxy: proxyFlag, Ports: []string{"3000"}},
+			flags: Flags{Ports: []string{"3000"}},
 			want:  sandbox.Features{PortsWithProxy: true},
 		},
 		{
-			name: "config ports ask for ports with the proxy with credentials",
-			rc:   agenticrc.Config{Run: agenticrc.Run{Ports: []string{"3000"}, Proxy: agenticrc.Proxy{Credentials: creds}}},
-			want: sandbox.Features{PortsWithProxy: true},
+			name:  "config ports ask for ports with the proxy with credentials",
+			flags: Flags{Proxy: noProxy},
+			rc:    agenticrc.Config{Run: agenticrc.Run{Ports: []string{"3000"}, Proxy: agenticrc.Proxy{Credentials: creds}}},
+			want:  sandbox.Features{PortsWithProxy: true},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -178,6 +180,11 @@ func Test_checkCapabilities(t *testing.T) {
 			wantErr: "--port can't be used with the egress proxy (--proxy) on the docker runtime, as its run network has no route to the host; pass --no-proxy or use --runtime microsandbox",
 		},
 		{
+			name:    "ports with the default proxy say it's on by default",
+			req:     dockerRequest(Flags{Ports: []string{"3000"}}, nil),
+			wantErr: "--port can't be used with the egress proxy (on by default) on the docker runtime, as its run network has no route to the host; pass --no-proxy or use --runtime microsandbox",
+		},
+		{
 			name: "config ports with credentials name both layers",
 			req: dockerRequest(Flags{}, func(rc *agenticrc.Config) {
 				rc.Run.Ports = []string{"3000"}
@@ -211,7 +218,7 @@ func Test_checkCapabilities(t *testing.T) {
 		},
 		{
 			name: "path rules with only credentials are an error too",
-			req: msbRequest(Flags{}, func(rc *agenticrc.Config) {
+			req: msbRequest(Flags{Proxy: precedence.ProxyInput{NoProxy: true}}, func(rc *agenticrc.Config) {
 				rc.Run.Proxy.AllowedPaths = []agenticrc.AllowedPath{{Host: "raw.example.test", Paths: []string{"/a"}}}
 				rc.Run.Proxy.Credentials = []agenticrc.Credential{{Preset: "github", Secret: "/example.test/token"}}
 			}),

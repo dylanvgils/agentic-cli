@@ -13,7 +13,7 @@ import (
 const integrationsScript = `echo "maven=$AGENTIC_MAVEN_PROXY_USER@$AGENTIC_MAVEN_PROXY_HOST"; echo "gradle=$GRADLE_OPTS"; ` +
 	`nc -z -w 3 "$AGENTIC_MAVEN_PROXY_HOST" "$AGENTIC_MAVEN_PROXY_PORT" && echo proxy=reachable || echo proxy=unreachable`
 
-// TestEgressIntegrations checks the integrations point the tool at the run's proxy, only with --proxy.
+// TestEgressIntegrations checks the integrations point at the proxy, unless it's off.
 func TestEgressIntegrations(t *testing.T) {
 	forEachRuntime(t, func(t *testing.T, rt platform.Runtime) {
 		// Arrange
@@ -25,7 +25,6 @@ func TestEgressIntegrations(t *testing.T) {
 		// Act
 		out := platform.NewToolRun(t).
 			On(rt).
-			WithProxy().
 			WithIntegrationFlag("maven", "gradle").
 			Run(integrationsScript)
 
@@ -39,7 +38,6 @@ func TestEgressIntegrations(t *testing.T) {
 		// Act
 		out := platform.NewToolRun(t).
 			Integrating("maven", "gradle").
-			WithProxy().
 			Run(integrationsScript)
 
 		// Assert
@@ -50,6 +48,7 @@ func TestEgressIntegrations(t *testing.T) {
 	t.Run("without the proxy the env is unset", func(t *testing.T) {
 		// Act
 		out := platform.NewToolRun(t).
+			WithoutProxy().
 			WithIntegrationFlag("maven", "gradle").
 			Run(integrationsScript)
 

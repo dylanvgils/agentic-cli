@@ -33,6 +33,8 @@ mounts = [
 ]
 ```
 
+Also turn on the [proxy integration](egress-proxy.md#tools-that-ignore-proxy-env-vars).
+
 ## Node projects
 
 On a Mac or Windows, give the sandbox its own `node_modules`, as yours holds binaries for your machine:
@@ -45,7 +47,7 @@ On a Mac or Windows, give the sandbox its own `node_modules`, as yours holds bin
     sandbox_dirs = ["node_modules"]
     ```
 
-2. With [`--proxy`](egress-proxy.md), also allow the registry:
+2. Allow the registry in the [egress proxy](egress-proxy.md):
 
     ```toml
     [run.proxy]
@@ -103,7 +105,7 @@ The sandbox doesn't get the login in your `~/.npmrc`. Don't mount that file, as 
     secret = "store:azure-npm"
     ```
 
-5. Run `agentic run claude -- npm ci` and approve the settings. This turns the [proxy](egress-proxy.md) on.
+5. Run `agentic run claude -- npm ci` and approve the settings.
 
 6. If the run reports a blocked Azure storage host, add that exact host to `allowed_hosts`. Avoid `.blob.core.windows.net`, as anyone can create storage there.
 

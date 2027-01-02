@@ -41,7 +41,7 @@ type Isolation struct {
 	ReadOnlyRoot bool
 	// DropsPrivileges drops all Linux capabilities and blocks privilege escalation.
 	DropsPrivileges bool
-	// CredentialsViaProxy means the proxy injects the credentials, so they turn it on.
+	// CredentialsViaProxy means the proxy injects the credentials, so they need it on.
 	CredentialsViaProxy bool
 	// EgressViaProxy means agentic-proxy enforces the allowlist, answering 403.
 	EgressViaProxy bool

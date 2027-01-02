@@ -63,6 +63,64 @@ func Test_Entry_repeatsAttempt(t *testing.T) {
 	}
 }
 
+func Test_Entry_allowable(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		entry Entry
+		want  bool
+	}{
+		{
+			name:  "a denied name",
+			entry: Entry{Host: "a.example.test", Port: "443", Decision: DecisionDeny},
+			want:  true,
+		},
+		{
+			name:  "an allowed name",
+			entry: Entry{Host: "a.example.test", Port: "443", Decision: DecisionAllow},
+		},
+		{
+			name:  "another port",
+			entry: Entry{Host: "a.example.test", Port: "8443", Decision: DecisionDeny},
+		},
+		{
+			name:  "a local name",
+			entry: Entry{Host: "nas", Port: "443", Decision: DecisionDeny},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			got := tc.entry.allowable()
+
+			// Assert
+			assert.Equal(t, tc.want, got)
+		})
+	}
+}
+
+func Test_isPublicName(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		host string
+		want bool
+	}{
+		{name: "a public name", host: "a.example.test", want: true},
+		{name: "a local word inside a public name", host: "a.local.example.test", want: true},
+		{name: "an IP", host: "192.0.2.1"},
+		{name: "a single label", host: "nas"},
+		{name: "a local suffix", host: "host.docker.internal"},
+		{name: "a local suffix in capitals", host: "NAS.LAN"},
+		{name: "a name that could break out of the line", host: `b"]#`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			got := isPublicName(tc.host)
+
+			// Assert
+			assert.Equal(t, tc.want, got)
+		})
+	}
+}
+
 func Test_loginTracker_missing(t *testing.T) {
 	const host = "registry.example.test"
 	refused := Entry{Host: host, Reason: ReasonNoLogin}
@@ -116,7 +174,7 @@ func TestReadSummary(t *testing.T) {
 			`{"host":"api.anthropic.com","decision":"allow"}`,
 			`{"host":"evil.com","decision":"deny"}`,
 			`{"host":"evil.com","decision":"deny"}`,
-			`{"host":"tracker.net","decision":"deny"}`,
+			`{"host":"tracker.net","port":"443","decision":"deny"}`,
 		)
 
 		// Act
@@ -124,6 +182,7 @@ func TestReadSummary(t *testing.T) {
 
 		// Assert
 		assert.Equal(t, []string{"evil.com", "tracker.net"}, summary.Denied.Hosts)
+		assert.Equal(t, []string{"tracker.net"}, summary.Allowable.Hosts, "only hosts to suggest")
 		assert.Equal(t, 3, summary.Denied.Count)
 		assert.Equal(t, 4, summary.Attempts)
 	})

@@ -6,7 +6,7 @@ Each run writes a block into the tool's global instructions file (see [Tools](to
 
 - **What's installed**: the base toolchain, runtimes, apt and aqua packages and custom installs, read from the built image.
 - **What's restricted**: writable paths, resource limits and privileges. In a container that's a read-only root and dropped capabilities; with the [microsandbox runtime](microsandbox.md), a writable root that's discarded when the VM exits.
-- **Network**, with `--proxy`: no direct internet access, the allowlist, and a note to tell you about blocked hosts so you can allow them.
+- **Network**, unless the proxy is off: no direct internet access, the allowlist, and a note to tell you about blocked hosts so you can allow them.
 - **Forwarded ports**, with [`--port`](volumes-and-ports.md#forwarding-ports): which ports you open on your machine, and how to show a `--dind` container on one.
 - **Docker**, with `--dind`: how to reach the daemon and its ports, which paths it can bind mount, its limits, and the registries it's logged in to or can only pull from.
 - **Your own text** from `custom`, appended last.
@@ -15,11 +15,11 @@ Each run writes a block into the tool's global instructions file (see [Tools](to
 
 ```bash
 agentic instructions claude
-agentic instructions claude --proxy --runtime microsandbox
-agentic instructions claude --dind --port 3000
+agentic instructions claude --no-proxy
+agentic instructions claude --runtime microsandbox --dind --port 3000
 ```
 
-It takes the same `--proxy`, `--dind`, `--port`, `--runtime` and limit flags as `agentic run`, and prints the whole file as that run would see it, except mounts you add with `--volume`.
+It takes the same proxy, `--dind`, `--port`, `--runtime` and limit flags as `agentic run`, and prints the whole file as that run would see it, except mounts you add with `--volume`.
 
 ## How the file is handled
 

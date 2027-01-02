@@ -76,8 +76,8 @@ A host `GITHUB_TOKEN` wins over `github-public`. When GitHub rejects that token,
 
 ## How it works
 
-- **Proxy on**: credentials turn the proxy on in enforce mode, unless monitor mode is set. Their hosts join the allowlist, limited to their [paths](egress-proxy.md#path-rules) when `allowed_paths` names them.
-- **Not with msb rules**: with [`backend = "native"`](egress-proxy.md#with-microsandbox) on microsandbox, credentials don't limit the network. Add `--proxy` to turn the allowlist on.
+- **Proxy required**: a run with credentials refuses `--no-proxy` and `enabled = false`. Their hosts join the allowlist, limited to their [paths](egress-proxy.md#path-rules) when `allowed_paths` names them.
+- **Not with msb rules**: with [`backend = "native"`](egress-proxy.md#with-microsandbox) on microsandbox, credentials also work with the proxy off.
 - **Only credential and path-limited hosts are decrypted**, with a per-run CA that can sign nothing else. Other HTTPS stays an end-to-end encrypted tunnel, and plain HTTP never gets a key.
 - **Only the placeholder is swapped**, in the entry's headers (decoding `Basic` auth first). A request without any credential passes unchanged.
 - **Other credentials are blocked**: on a key's hosts, one in the entry's header, `Authorization` or `X-Api-Key` gets a 403, so the agent can't send data out with someone else's key. Monitor mode only logs it. The `copilot` and `docker-registry` presets and the msb rules don't check it.
