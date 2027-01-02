@@ -30,11 +30,9 @@ func TestDirs(t *testing.T) {
 		start := time.Date(2027, 1, 2, 9, 5, 11, 0, time.Local)
 		oldDir := Dir(home, "0123456789ab", start)
 		newDir := Dir(home, "image-prune", start.Add(time.Hour))
-		for _, dir := range []string{oldDir, newDir, filepath.Join(home, DirName, "other")} {
+		for _, dir := range []string{oldDir, newDir} {
 			require.NoError(t, os.MkdirAll(dir, 0o750))
 		}
-		looseFile := Dir(home, "file", start)
-		require.NoError(t, os.WriteFile(looseFile, nil, 0o600))
 
 		// Act
 		dirs, err := Dirs(home)
@@ -150,6 +148,33 @@ func TestPrune(t *testing.T) {
 		// Act + Assert
 		assert.NotPanics(t, func() { Prune(home, 24*time.Hour) })
 	})
+}
+
+func Test_logDirs(t *testing.T) {
+	// Arrange
+	home := t.TempDir()
+	start := time.Date(2027, 1, 2, 9, 5, 11, 0, time.Local)
+	logs := filepath.Join(home, DirName)
+	runDir := Dir(home, "0123456789ab", start)
+	for _, dir := range []string{runDir, filepath.Join(logs, "undated")} {
+		require.NoError(t, os.MkdirAll(dir, 0o750))
+	}
+	looseFile := Dir(home, "file", start)
+	require.NoError(t, os.WriteFile(looseFile, nil, 0o600))
+	entries, err := os.ReadDir(logs)
+	require.NoError(t, err)
+
+	// Act
+	dirs := logDirs(logs, entries)
+
+	// Assert
+	assert.Equal(t, []LogDir{
+		{
+			Path:    runDir,
+			Name:    "0123456789ab",
+			Started: start,
+		},
+	}, dirs, "undated dirs and loose files are left out")
 }
 
 // runLogDirAt returns a fixture creating a run's log dir started at start, holding a log file.

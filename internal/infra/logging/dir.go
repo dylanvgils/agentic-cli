@@ -43,20 +43,7 @@ func Dirs(home string) ([]LogDir, error) {
 		return nil, err
 	}
 
-	var dirs []LogDir
-	for _, entry := range entries {
-		name, started, ok := parseDirName(entry.Name())
-		if !ok || !entry.IsDir() {
-			continue
-		}
-
-		dirs = append(dirs, LogDir{
-			Path:    filepath.Join(dir, entry.Name()),
-			Name:    name,
-			Started: started,
-		})
-	}
-
+	dirs := logDirs(dir, entries)
 	slices.SortStableFunc(dirs, func(a, b LogDir) int { return b.Started.Compare(a.Started) })
 	return dirs, nil
 }
@@ -78,6 +65,25 @@ func Prune(home string, maxAge time.Duration) {
 		path := filepath.Join(dir, entry.Name())
 		_ = os.RemoveAll(path)
 	}
+}
+
+// logDirs returns the log dirs among the entries of dir.
+func logDirs(dir string, entries []os.DirEntry) []LogDir {
+	var dirs []LogDir
+	for _, entry := range entries {
+		name, started, ok := parseDirName(entry.Name())
+		if !ok || !entry.IsDir() {
+			continue
+		}
+
+		dirs = append(dirs, LogDir{
+			Path:    filepath.Join(dir, entry.Name()),
+			Name:    name,
+			Started: started,
+		})
+	}
+
+	return dirs
 }
 
 // logEntryTime returns a log dir's start time from its name or a loose file's mtime; false for anything else.

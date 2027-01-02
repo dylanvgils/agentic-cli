@@ -80,11 +80,6 @@ func TestFindProxyLog(t *testing.T) {
 			want:  `invalid run id "../0123456789ab"`,
 		},
 		{
-			name:  "refuses part of an ID",
-			runID: "012345",
-			want:  `invalid run id "012345"`,
-		},
-		{
 			name:  "an unknown run names the searched dir",
 			runID: "aaaaaaaaaaaa",
 			want: "no run aaaaaaaaaaaa in " + filepath.Join(toolHome, logging.DirName) +

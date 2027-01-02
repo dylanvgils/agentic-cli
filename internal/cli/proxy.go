@@ -98,14 +98,24 @@ func runProxyClean(_ *cobra.Command, _ []string) error {
 
 func runProxyLog(_ *cobra.Command, args []string) error {
 	if len(args) > 0 {
-		log, err := run.FindProxyLog(toolHome, args[0])
-		if err != nil {
-			return err
-		}
-
-		return log.Report()
+		return reportRun(args[0])
 	}
 
+	return reportLatestRun()
+}
+
+// reportRun prints what the proxy flagged in run runID.
+func reportRun(runID string) error {
+	log, err := run.FindProxyLog(toolHome, runID)
+	if err != nil {
+		return err
+	}
+
+	return log.Report()
+}
+
+// reportLatestRun prints what the proxy flagged in the run that started last.
+func reportLatestRun() error {
 	log, found, err := run.LatestProxyLog(toolHome)
 	if err != nil {
 		return err

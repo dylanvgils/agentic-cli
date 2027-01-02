@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"slices"
@@ -222,10 +223,20 @@ func ReadSummary(path string) (Summary, error) {
 	}
 	defer func() { _ = f.Close() }()
 
+	s, err := summarize(f)
+	if err != nil {
+		return s, fmt.Errorf("read %s: %w", path, err)
+	}
+
+	return s, nil
+}
+
+// summarize sums up the parsable lines of log, up to a read error.
+func summarize(log io.Reader) (Summary, error) {
 	var s Summary
 	logins := newLoginTracker()
 
-	scanner := bufio.NewScanner(f)
+	scanner := bufio.NewScanner(log)
 	for scanner.Scan() {
 		var entry Entry
 		if err := json.Unmarshal(scanner.Bytes(), &entry); err != nil {
@@ -237,11 +248,7 @@ func ReadSummary(path string) (Summary, error) {
 	}
 
 	s.NoLogin = logins.missing()
-	if err := scanner.Err(); err != nil {
-		return s, fmt.Errorf("read %s: %w", path, err)
-	}
-
-	return s, nil
+	return s, scanner.Err()
 }
 
 // isPublicName reports whether host is a DNS name that doesn't look local.

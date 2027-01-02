@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -57,21 +58,18 @@ func FindProxyLog(toolHome, runID string) (ProxyLog, error) {
 		return ProxyLog{}, fmt.Errorf("list the log dirs: %w", err)
 	}
 
-	for _, dir := range dirs {
-		if dir.Name != id.String() {
-			continue
-		}
-
-		log := newProxyLog(id, dir)
-		if !log.exists() {
-			return ProxyLog{}, fmt.Errorf("run %s has no proxy log, as it didn't use agentic-proxy", id)
-		}
-
-		return log, nil
+	i := slices.IndexFunc(dirs, func(dir logging.LogDir) bool { return dir.Name == id.String() })
+	if i < 0 {
+		logsDir := filepath.Join(toolHome, logging.DirName)
+		return ProxyLog{}, fmt.Errorf("no run %s in %s; logs are removed after log_retention_days", id, logsDir)
 	}
 
-	logsDir := filepath.Join(toolHome, logging.DirName)
-	return ProxyLog{}, fmt.Errorf("no run %s in %s; logs are removed after log_retention_days", id, logsDir)
+	log := newProxyLog(id, dirs[i])
+	if !log.exists() {
+		return ProxyLog{}, fmt.Errorf("run %s has no proxy log, as it didn't use agentic-proxy", id)
+	}
+
+	return log, nil
 }
 
 // newProxyLog returns run id's proxy log in dir, which may not exist.
