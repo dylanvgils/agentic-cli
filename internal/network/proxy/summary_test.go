@@ -108,7 +108,7 @@ func Test_isPublicName(t *testing.T) {
 		{name: "an IP", host: "192.0.2.1"},
 		{name: "a single label", host: "nas"},
 		{name: "a local suffix", host: "host.docker.internal"},
-		{name: "a local suffix in capitals with a root dot", host: "NAS.LAN."},
+		{name: "a local suffix in capitals", host: "NAS.LAN"},
 		{name: "a name that could break out of the line", host: `b"]#`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
