@@ -11,6 +11,15 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/infra/urlmatch"
 )
 
+// localSuffixes aren't suggested, as an exact allowed_hosts entry permits private IPs.
+var localSuffixes = []string{
+	".home.arpa", // home networks (RFC 8375)
+	".internal",  // private networks and host.docker.internal
+	".lan",       // the default of many home routers
+	".local",     // devices found over mDNS (RFC 6762)
+	".localhost", // this machine (RFC 6761)
+}
+
 // HostCount counts one kind of access-log entry and keeps their unique hosts in first-seen order, made safe to print.
 type HostCount struct {
 	Hosts []string
@@ -181,13 +190,6 @@ func isPublicName(host string) bool {
 
 	name := urlmatch.NormalizeHost(host)
 	isLocal := func(suffix string) bool { return strings.HasSuffix(name, suffix) }
-	localSuffixes := []string{
-		".home.arpa",
-		".internal",
-		".lan",
-		".local",
-		".localhost",
-	}
 
 	return strings.Contains(name, ".") && !slices.ContainsFunc(localSuffixes, isLocal)
 }

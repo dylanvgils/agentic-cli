@@ -174,7 +174,7 @@ func TestReadSummary(t *testing.T) {
 			`{"host":"api.anthropic.com","decision":"allow"}`,
 			`{"host":"evil.com","decision":"deny"}`,
 			`{"host":"evil.com","decision":"deny"}`,
-			`{"host":"tracker.net","decision":"deny"}`,
+			`{"host":"tracker.net","port":"443","decision":"deny"}`,
 		)
 
 		// Act
@@ -182,6 +182,7 @@ func TestReadSummary(t *testing.T) {
 
 		// Assert
 		assert.Equal(t, []string{"evil.com", "tracker.net"}, summary.Denied.Hosts)
+		assert.Equal(t, []string{"tracker.net"}, summary.Allowable.Hosts, "only hosts to suggest")
 		assert.Equal(t, 3, summary.Denied.Count)
 		assert.Equal(t, 4, summary.Attempts)
 	})
