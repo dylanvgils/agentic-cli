@@ -5,14 +5,15 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/infra/buildinfo"
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
+	"github.com/dylanvgils/agentic-cli/internal/usecase/run"
 	"github.com/dylanvgils/agentic-cli/internal/usecase/sidecar"
 	"github.com/spf13/cobra"
 )
 
-// proxyCmd groups commands that manage the egress proxy sidecar image.
+// proxyCmd groups commands for the egress proxy.
 var proxyCmd = &cobra.Command{
 	Use:   "proxy",
-	Short: "Manage the egress proxy image",
+	Short: "Manage the egress proxy image and show what the proxy flagged",
 	Args:  cobra.NoArgs,
 	RunE:  showHelp,
 }
@@ -38,9 +39,17 @@ var proxyCleanCmd = &cobra.Command{
 	RunE:  runProxyClean,
 }
 
+var proxyLogCmd = &cobra.Command{
+	Use:               proxyLogCmdName + " [run-id]",
+	Short:             "Show what the proxy flagged in a run, the latest by default",
+	Args:              cobra.MaximumNArgs(1),
+	ValidArgsFunction: cobra.NoFileCompletions,
+	RunE:              runProxyLog,
+}
+
 func init() {
 	rootCmd.AddCommand(proxyCmd)
-	proxyCmd.AddCommand(proxyBuildCmd, proxyUpdateCmd, proxyCleanCmd)
+	proxyCmd.AddCommand(proxyBuildCmd, proxyUpdateCmd, proxyCleanCmd, proxyLogCmd)
 
 	proxyBuildCmd.Flags().Bool(noCacheFlagName, false, "disable Docker layer cache for a fully fresh build")
 
@@ -85,6 +94,39 @@ func runProxyClean(_ *cobra.Command, _ []string) error {
 
 	svc := newCleanService()
 	return svc.CleanProxy()
+}
+
+func runProxyLog(_ *cobra.Command, args []string) error {
+	if len(args) > 0 {
+		return reportRun(args[0])
+	}
+
+	return reportLatestRun()
+}
+
+// reportRun prints what the proxy flagged in run runID.
+func reportRun(runID string) error {
+	log, err := run.FindProxyLog(toolHome, runID)
+	if err != nil {
+		return err
+	}
+
+	return log.Report()
+}
+
+// reportLatestRun prints what the proxy flagged in the run that started last.
+func reportLatestRun() error {
+	log, found, err := run.LatestProxyLog(toolHome)
+	if err != nil {
+		return err
+	}
+
+	if !found {
+		logging.Info("no run has a proxy log")
+		return nil
+	}
+
+	return log.Report()
 }
 
 // printProxyDockerfile prints the proxy image's generated Dockerfile for --dry-run.

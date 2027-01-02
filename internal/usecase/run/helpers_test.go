@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome"
 	"github.com/dylanvgils/agentic-cli/internal/config/agentichome/agentichometest"
@@ -17,7 +18,9 @@ import (
 	"github.com/dylanvgils/agentic-cli/internal/image/marketplace"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools"
 	"github.com/dylanvgils/agentic-cli/internal/image/tools/builtin"
+	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
 	"github.com/dylanvgils/agentic-cli/internal/network/credentials"
+	"github.com/dylanvgils/agentic-cli/internal/network/proxy"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/docker"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/microsandbox/microsandboxtest"
 	"github.com/dylanvgils/agentic-cli/internal/runtime/sandbox"
@@ -348,6 +351,33 @@ func writeProxyLog(t *testing.T, lines ...string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "proxy_abc.jsonl")
 	require.NoError(t, os.WriteFile(path, []byte(strings.Join(lines, "\n")+"\n"), 0o600))
+	return path
+}
+
+// hostCount returns a count of hits entries for one host.
+func hostCount(host string, hits int) proxy.HostCount {
+	stored := proxy.HostHits{
+		Host: host,
+		Hits: hits,
+	}
+
+	return proxy.HostCount{
+		Hosts: []proxy.HostHits{stored},
+		Count: hits,
+	}
+}
+
+// writeRunLog writes name's log dir, with a proxy log if there are lines.
+func writeRunLog(t *testing.T, toolHome, name string, start time.Time, lines ...string) string {
+	t.Helper()
+	dir := logging.Dir(toolHome, name, start)
+	require.NoError(t, os.MkdirAll(dir, 0o750))
+
+	path := filepath.Join(dir, proxy.LogFileName)
+	if len(lines) > 0 {
+		require.NoError(t, os.WriteFile(path, []byte(strings.Join(lines, "\n")+"\n"), 0o600))
+	}
+
 	return path
 }
 

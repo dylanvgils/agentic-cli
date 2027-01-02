@@ -10,7 +10,7 @@
 - `marketplaces/` - [marketplace](marketplaces.md) clones.
 - `logs/<YYYYMMDD>-<HHMMSS>-<id>/` - one dir per run, kept for [`log_retention_days`](config.md#agenticjson):
     - `commands.jsonl` - every `docker` and `msb` command of the run, with start time, exit code and duration. `--env` values show as `***`.
-    - `proxy.jsonl` - the proxy's [access log](egress-proxy.md#access-log), with the proxy on.
+    - `proxy.jsonl` - the proxy's [access log](proxy-log.md#access-log), with the proxy on.
 - `custom-installs/` - the [custom installs](config.md#buildcustom_installs) each image was built with, for `agentic update`. `agentic prune` removes unused ones.
 - `custom-tools/` - the [custom tool](tools.md#your-own-tool) definitions each image was built from. `agentic prune` removes unused ones.
 

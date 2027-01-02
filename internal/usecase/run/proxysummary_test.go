@@ -1,6 +1,9 @@
 package run
 
 import (
+	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -35,6 +38,19 @@ func Test_printProxySummary(t *testing.T) {
 		assert.Contains(t, buf.String(), "other than the injected key: key.example.test")
 	})
 
+	t.Run("an unreadable log warns", func(t *testing.T) {
+		// Arrange
+		logFile := filepath.Join(t.TempDir(), "absent.jsonl")
+		_, openErr := os.Open(logFile)
+		buf := iostreamstest.StubErr(t)
+
+		// Act
+		printProxySummary(logFile, sandbox.EgressEnforce)
+
+		// Assert
+		assert.Equal(t, fmt.Sprintf("\nagentic: warning: the proxy summary may be incomplete: %v\n", openErr), buf.String())
+	})
+
 	t.Run("nothing flagged prints nothing", func(t *testing.T) {
 		// Arrange
 		logFile := writeProxyLog(t, `{"host":"api.anthropic.com","decision":"allow"}`)
@@ -49,16 +65,16 @@ func Test_printProxySummary(t *testing.T) {
 }
 
 func Test_printFlagged(t *testing.T) {
-	pushes := proxy.HostCount{Hosts: []string{"registry.example.test"}, Count: 2}
-	paths := proxy.HostCount{Hosts: []string{"raw.example.test/other"}, Count: 2}
-	foreign := proxy.HostCount{Hosts: []string{"api.example.test"}, Count: 2}
-	denied := proxy.HostCount{Hosts: []string{"evil.example.test"}, Count: 1}
+	pushes := hostCount("registry.example.test", 2)
+	paths := hostCount("raw.example.test/other", 2)
+	foreign := hostCount("api.example.test", 2)
+	denied := hostCount("evil.example.test", 1)
 	summary := proxy.Summary{
 		Denied:    denied,
 		Allowable: denied,
 		Attempts:  2,
 	}
-	mismatched := proxy.HostCount{Hosts: []string{"cdn.example.test"}, Count: 1}
+	mismatched := hostCount("cdn.example.test", 1)
 
 	for _, tc := range []struct {
 		name  string
@@ -130,7 +146,7 @@ func Test_printFlagged(t *testing.T) {
 		},
 		{
 			name:  "reports hosts the address guard refused",
-			print: func() { printRefused(proxy.HostCount{Hosts: []string{"localhost"}, Count: 1}) },
+			print: func() { printRefused(hostCount("localhost", 1)) },
 			want: "agentic: proxy refused 1 request(s) to local or private addresses: localhost\n" +
 				"   list an internal host exactly in [run.proxy] allowed_hosts to permit its private address; loopback and link-local stay refused.\n",
 		},
@@ -156,13 +172,13 @@ func Test_printFlagged(t *testing.T) {
 		},
 		{
 			name:  "warns about credential hosts reached without the placeholder",
-			print: func() { printMissed(proxy.HostCount{Hosts: []string{"api.example.test"}, Count: 1}) },
+			print: func() { printMissed(hostCount("api.example.test", 1)) },
 			want: "agentic: warning: proxy saw 1 connection(s) to credential hosts without the placeholder, so they likely ran unauthenticated: api.example.test\n" +
 				"   check that the tool reads one of the credential's env names and sends it in a listed header.\n",
 		},
 		{
 			name:  "warns about registries without their login",
-			print: func() { printNoLogin(proxy.HostCount{Hosts: []string{"registry.example.test"}, Count: 1}) },
+			print: func() { printNoLogin(hostCount("registry.example.test", 1)) },
 			want: "agentic: warning: proxy saw 1 refused connection(s) to registries without their login: registry.example.test\n" +
 				"   docker reads the login from DOCKER_CONFIG; check that the tool doesn't change it or log out. A registry with its token service on another host (e.g. GitLab) isn't supported.\n",
 		},
@@ -186,12 +202,4 @@ func Test_printFlagged(t *testing.T) {
 			assert.Equal(t, tc.want, buf.String())
 		})
 	}
-}
-
-func Test_allowedHostsLine(t *testing.T) {
-	// Act
-	line := allowedHostsLine([]string{"a.example.test", "b.example.test"})
-
-	// Assert
-	assert.Equal(t, `allowed_hosts = ["a.example.test", "b.example.test"]`, line)
 }

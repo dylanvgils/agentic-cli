@@ -67,6 +67,39 @@ func Test_checkDocker(t *testing.T) {
 	})
 }
 
+func Test_needsDocker(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		cmd  *cobra.Command
+		want bool
+	}{
+		{name: "proxy log", cmd: proxyLogCmd},
+		{
+			name: "proxy build",
+			cmd:  proxyBuildCmd,
+			want: true,
+		},
+		{
+			name: "proxy update",
+			cmd:  proxyUpdateCmd,
+			want: true,
+		},
+		{
+			name: "proxy clean",
+			cmd:  proxyCleanCmd,
+			want: true,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			got := needsDocker(tc.cmd)
+
+			// Assert
+			assert.Equal(t, tc.want, got)
+		})
+	}
+}
+
 func Test_checkGit(t *testing.T) {
 	runCmd := &cobra.Command{Use: "run"}
 	// No git on PATH, so every check that runs fails

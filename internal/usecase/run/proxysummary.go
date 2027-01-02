@@ -1,7 +1,6 @@
 package run
 
 import (
-	"strconv"
 	"strings"
 
 	"github.com/dylanvgils/agentic-cli/internal/infra/logging"
@@ -11,12 +10,16 @@ import (
 
 // printProxySummary reports what the proxy log at logFile flagged, if anything, set apart from the tool output above it.
 func printProxySummary(logFile string, mode sandbox.EgressMode) {
-	s := proxy.ReadSummary(logFile)
-	if !s.Flagged() {
+	s, err := proxy.ReadSummary(logFile)
+	if err == nil && !s.Flagged() {
 		return
 	}
 
 	logging.Blank()
+	if err != nil {
+		logging.Warnf("the proxy summary may be incomplete: %v", err)
+	}
+
 	printDenied(s, mode == sandbox.EgressMonitor)
 	printPaths(s.Paths, mode == sandbox.EgressMonitor)
 	printPushes(s.Pushes)
@@ -33,27 +36,16 @@ func printDenied(s proxy.Summary, monitor bool) {
 		return
 	}
 
-	hosts := strings.Join(s.Denied.Hosts, ", ")
-	hint := "add the ones you trust to [run.proxy] in .agenticrc.toml, or to the list it already has"
+	hosts := strings.Join(s.Denied.Names(), ", ")
 	if monitor {
-		hint += ", then drop --proxy-monitor"
 		logging.Infof("proxy (monitor mode) observed %d request(s); %d would be blocked under the current allowlist: %s", s.Attempts, s.Denied.Count, hosts)
 	} else {
 		logging.Infof("proxy blocked %d request(s) to: %s", s.Denied.Count, hosts)
 	}
 
-	if allowable := s.Allowable.Hosts; len(allowable) > 0 {
-		logging.Detail(hint + ": " + allowedHostsLine(allowable))
+	if hint := deniedHint(s.Allowable, monitor); hint != "" {
+		logging.Detail(hint)
 	}
-}
-
-// allowedHostsLine returns hosts as an allowed_hosts line.
-func allowedHostsLine(hosts []string) string {
-	quoted := make([]string, 0, len(hosts))
-	for _, host := range hosts {
-		quoted = append(quoted, strconv.Quote(host))
-	}
-	return "allowed_hosts = [" + strings.Join(quoted, ", ") + "]"
 }
 
 // printPaths reports paths the path rules blocked, or would have blocked in monitor mode.
@@ -62,12 +54,12 @@ func printPaths(paths proxy.HostCount, monitor bool) {
 		return
 	}
 
-	verb := "blocked"
+	verb := blockedVerb
 	if monitor {
 		verb = "would block"
 	}
-	logging.Infof("proxy %s %d request(s) to paths no rule allows: %s", verb, paths.Count, strings.Join(paths.Hosts, ", "))
-	logging.Detail("add the ones you want to allow to their host's paths in [[run.proxy.allowed_paths]].")
+	logging.Infof("proxy %s %d request(s) to paths no rule allows: %s", verb, paths.Count, strings.Join(paths.Names(), ", "))
+	logging.Detail(pathsHint)
 }
 
 // printPushes reports requests to pull-only registries, blocked in both modes.
@@ -76,9 +68,9 @@ func printPushes(pushes proxy.HostCount) {
 		return
 	}
 
-	hosts := strings.Join(pushes.Hosts, ", ")
+	hosts := strings.Join(pushes.Names(), ", ")
 	logging.Infof("proxy blocked %d push, delete or undecrypted request(s) to pull-only registries: %s", pushes.Count, hosts)
-	logging.Detail("set push = true on the registry's [[run.proxy.credentials]] entry to permit.")
+	logging.Detail(pushesHint)
 }
 
 // printForeign warns about credentials other than the key, refused unless monitor.
@@ -87,13 +79,13 @@ func printForeign(foreign proxy.HostCount, monitor bool) {
 		return
 	}
 
-	verb := "blocked"
+	verb := blockedVerb
 	if monitor {
 		verb = "would block"
 	}
-	hosts := strings.Join(foreign.Hosts, ", ")
+	hosts := strings.Join(foreign.Names(), ", ")
 	logging.Warnf("proxy %s %d request(s) with a credential other than the injected key: %s", verb, foreign.Count, hosts)
-	logging.Detail("if the tool still uses a saved login, log it out so it uses the key; otherwise the agent may be using someone else's key.")
+	logging.Detail(foreignHint)
 }
 
 // printRefused reports hosts the address guard refused, which it does in both modes.
@@ -102,9 +94,9 @@ func printRefused(refused proxy.HostCount) {
 		return
 	}
 
-	hosts := strings.Join(refused.Hosts, ", ")
+	hosts := strings.Join(refused.Names(), ", ")
 	logging.Infof("proxy refused %d request(s) to local or private addresses: %s", refused.Count, hosts)
-	logging.Detail("list an internal host exactly in [run.proxy] allowed_hosts to permit its private address; loopback and link-local stay refused.")
+	logging.Detail(refusedHint)
 }
 
 // printMismatched warns about tunnels whose TLS server name wasn't the host they asked for, refused unless monitor.
@@ -117,9 +109,9 @@ func printMismatched(mismatched proxy.HostCount, monitor bool) {
 	if monitor {
 		verb = "saw"
 	}
-	hosts := strings.Join(mismatched.Hosts, ", ")
+	hosts := strings.Join(mismatched.Names(), ", ")
 	logging.Warnf("proxy %s %d tunnel(s) whose TLS server name wasn't the host they connected to: %s", verb, mismatched.Count, hosts)
-	logging.Detail("the tool may be reaching a site that isn't allowlisted through an allowed host; tunnels must carry TLS for that host.")
+	logging.Detail(mismatchedHint)
 }
 
 // printMissed warns about credential hosts the tool reached without the placeholder.
@@ -128,9 +120,9 @@ func printMissed(missed proxy.HostCount) {
 		return
 	}
 
-	hosts := strings.Join(missed.Hosts, ", ")
+	hosts := strings.Join(missed.Names(), ", ")
 	logging.Warnf("proxy saw %d connection(s) to credential hosts without the placeholder, so they likely ran unauthenticated: %s", missed.Count, hosts)
-	logging.Detail("check that the tool reads one of the credential's env names and sends it in a listed header.")
+	logging.Detail(missedHint)
 }
 
 // printNoLogin warns about registries that never got their login.
@@ -139,7 +131,7 @@ func printNoLogin(noLogin proxy.HostCount) {
 		return
 	}
 
-	hosts := strings.Join(noLogin.Hosts, ", ")
+	hosts := strings.Join(noLogin.Names(), ", ")
 	logging.Warnf("proxy saw %d refused connection(s) to registries without their login: %s", noLogin.Count, hosts)
-	logging.Detail("docker reads the login from DOCKER_CONFIG; check that the tool doesn't change it or log out. A registry with its token service on another host (e.g. GitLab) isn't supported.")
+	logging.Detail(noLoginHint)
 }

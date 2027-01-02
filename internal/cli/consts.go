@@ -38,6 +38,9 @@ const (
 	// statusCmdName names the command that shows whether the runtimes are up.
 	statusCmdName = "status"
 
+	// proxyLogCmdName names the command that shows what the proxy flagged in a run.
+	proxyLogCmdName = "log"
+
 	// watchCmdName names the hidden command a run reruns agentic as, to tear the run down once it exits.
 	watchCmdName = "__watch"
 

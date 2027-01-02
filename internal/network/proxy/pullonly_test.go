@@ -242,11 +242,12 @@ func TestServerPullOnly_summary(t *testing.T) {
 	defer create.Body.Close() //nolint:errcheck
 
 	// Act
-	summary := ReadSummary(path)
+	summary, err := ReadSummary(path)
 
 	// Assert
+	require.NoError(t, err)
 	assert.Equal(t, 1, summary.Pushes.Count, "docker's login attempt isn't a push")
-	assert.Equal(t, []string{host}, summary.Pushes.Hosts)
+	assert.Equal(t, []string{host}, summary.Pushes.Names())
 
 	log, err := os.ReadFile(path)
 	require.NoError(t, err)

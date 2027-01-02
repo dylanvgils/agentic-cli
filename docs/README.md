@@ -15,6 +15,7 @@ For LLMs: [llms.txt](https://dylanvgils.github.io/agentic-cli/llms.txt) indexes 
 - [Volumes, ports and env vars](volumes-and-ports.md) - extra mounts, forwarded ports, env vars
 - [Images](images.md) - runtimes, versions, apt packages, registry proxy
 - [Egress proxy](egress-proxy.md) - limit and log a tool's network access
+- [Proxy log](proxy-log.md) - what the proxy blocked in a run, and why
 - [Credential injection](credential-injection.md) - API keys the agent never sees
 - [Docker-in-Docker](docker-in-docker.md) - a Docker daemon for the tool, never the host's
 - [Microsandbox runtime](microsandbox.md) - run a tool in a microVM

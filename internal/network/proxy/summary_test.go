@@ -1,14 +1,89 @@
 package proxy
 
 import (
+	"bufio"
+	"fmt"
+	"io/fs"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func TestHostCount_ByHits(t *testing.T) {
+	// Arrange
+	hosts := []HostHits{
+		{
+			Host: "a.example.test",
+			Hits: 1,
+		},
+		{
+			Host: "b.example.test",
+			Hits: 3,
+		},
+		{
+			Host: "c.example.test",
+			Hits: 1,
+		},
+	}
+	count := HostCount{Hosts: slices.Clone(hosts)}
+
+	// Act
+	sorted := count.ByHits()
+
+	// Assert
+	assert.Equal(t, []HostHits{hosts[1], hosts[0], hosts[2]}, sorted)
+	assert.Equal(t, hosts, count.Hosts, "the stored order stays")
+}
+
+func Test_HostCount_add(t *testing.T) {
+	t.Run("counts hits per host in first-seen order", func(t *testing.T) {
+		// Arrange
+		var count HostCount
+
+		// Act
+		count.add("b.example.test", 1)
+		count.add("a.example.test", 2)
+		count.add("b.example.test", 1)
+
+		// Assert
+		assert.Equal(t, []HostHits{
+			{
+				Host: "b.example.test",
+				Hits: 2,
+			},
+			{
+				Host: "a.example.test",
+				Hits: 2,
+			},
+		}, count.Hosts)
+		assert.Equal(t, 4, count.Count)
+		assert.False(t, count.Truncated)
+	})
+
+	t.Run("past the limit only stored hosts get hits", func(t *testing.T) {
+		// Arrange
+		var count HostCount
+		for i := range maxStoredHosts {
+			count.add(fmt.Sprintf("%d.example.test", i), 1)
+		}
+		require.False(t, count.Truncated)
+
+		// Act
+		count.add("new.example.test", 1)
+		count.add("0.example.test", 1)
+
+		// Assert
+		assert.Len(t, count.Hosts, maxStoredHosts)
+		assert.Equal(t, 2, count.Hosts[0].Hits)
+		assert.Equal(t, maxStoredHosts+2, count.Count)
+		assert.True(t, count.Truncated)
+	})
+}
 
 func Test_Summary_Flagged(t *testing.T) {
 	cases := map[string]struct {
@@ -153,7 +228,7 @@ func Test_loginTracker_missing(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
-			logins := loginTracker{loggedIn: make(map[string]bool)}
+			logins := newLoginTracker()
 			for _, entry := range tc.entries {
 				logins.add(entry)
 			}
@@ -167,6 +242,20 @@ func Test_loginTracker_missing(t *testing.T) {
 	}
 }
 
+func Test_loginTracker_add(t *testing.T) {
+	// Arrange
+	logins := newLoginTracker()
+
+	// Act
+	for range 5 {
+		logins.add(Entry{Host: "registry.example.test", Reason: ReasonNoLogin})
+	}
+
+	// Assert
+	assert.Equal(t, []string{"registry.example.test"}, logins.refused)
+	assert.Equal(t, 5, logins.missing().Count)
+}
+
 func TestReadSummary(t *testing.T) {
 	t.Run("collects unique denied hosts in first-seen order and their total", func(t *testing.T) {
 		// Arrange
@@ -178,11 +267,12 @@ func TestReadSummary(t *testing.T) {
 		)
 
 		// Act
-		summary := ReadSummary(path)
+		summary, err := ReadSummary(path)
 
 		// Assert
-		assert.Equal(t, []string{"evil.com", "tracker.net"}, summary.Denied.Hosts)
-		assert.Equal(t, []string{"tracker.net"}, summary.Allowable.Hosts, "only hosts to suggest")
+		require.NoError(t, err)
+		assert.Equal(t, []string{"evil.com", "tracker.net"}, summary.Denied.Names())
+		assert.Equal(t, []string{"tracker.net"}, summary.Allowable.Names(), "only hosts to suggest")
 		assert.Equal(t, 3, summary.Denied.Count)
 		assert.Equal(t, 4, summary.Attempts)
 	})
@@ -202,20 +292,21 @@ func TestReadSummary(t *testing.T) {
 		)
 
 		// Act
-		summary := ReadSummary(path)
+		summary, err := ReadSummary(path)
 
 		// Assert
+		require.NoError(t, err)
 		assert.Equal(t, []string{
 			"down.example.test",
-		}, summary.Denied.Hosts, "a denied host whose upstream failed in monitor mode still counts")
-		assert.Equal(t, []string{"raw.example.test/other"}, summary.Paths.Hosts)
-		assert.Equal(t, []string{"pull.example.test"}, summary.Pushes.Hosts)
+		}, summary.Denied.Names(), "a denied host whose upstream failed in monitor mode still counts")
+		assert.Equal(t, []string{"raw.example.test/other"}, summary.Paths.Names())
+		assert.Equal(t, []string{"pull.example.test"}, summary.Pushes.Names())
 		assert.Equal(t, 1, summary.Pushes.Count, "docker's login attempt isn't a push")
-		assert.Equal(t, []string{"key.example.test"}, summary.Foreign.Hosts)
-		assert.Equal(t, []string{"local.example.test"}, summary.Refused.Hosts)
-		assert.Equal(t, []string{"cdn.example.test"}, summary.Mismatched.Hosts)
-		assert.Equal(t, []string{"api.example.test"}, summary.Missed.Hosts)
-		assert.Equal(t, []string{"registry.example.test"}, summary.NoLogin.Hosts)
+		assert.Equal(t, []string{"key.example.test"}, summary.Foreign.Names())
+		assert.Equal(t, []string{"local.example.test"}, summary.Refused.Names())
+		assert.Equal(t, []string{"cdn.example.test"}, summary.Mismatched.Names())
+		assert.Equal(t, []string{"api.example.test"}, summary.Missed.Names())
+		assert.Equal(t, []string{"registry.example.test"}, summary.NoLogin.Names())
 		assert.Equal(t, 3, summary.Attempts, "entries that repeat an attempt aren't counted")
 	})
 
@@ -229,9 +320,10 @@ func TestReadSummary(t *testing.T) {
 		)
 
 		// Act
-		summary := ReadSummary(path)
+		summary, err := ReadSummary(path)
 
 		// Assert
+		require.NoError(t, err)
 		assert.Equal(t, 3, summary.Pushes.Count)
 		assert.Equal(t, 3, summary.Attempts, "a decrypted tunnel, a plain HTTP request and a refused tunnel")
 	})
@@ -245,9 +337,10 @@ func TestReadSummary(t *testing.T) {
 		)
 
 		// Act
-		summary := ReadSummary(path)
+		summary, err := ReadSummary(path)
 
 		// Assert
+		require.NoError(t, err)
 		assert.Equal(t, 1, summary.Denied.Count)
 		assert.Equal(t, 1, summary.Attempts)
 	})
@@ -257,10 +350,11 @@ func TestReadSummary(t *testing.T) {
 		path := writeAccessLog(t, `{"host":"evil\u202e.test","decision":"deny"}`)
 
 		// Act
-		summary := ReadSummary(path)
+		summary, err := ReadSummary(path)
 
 		// Assert
-		assert.Equal(t, []string{`"evil\u202e.test"`}, summary.Denied.Hosts)
+		require.NoError(t, err)
+		assert.Equal(t, []string{`"evil\u202e.test"`}, summary.Denied.Names())
 	})
 
 	t.Run("skips lines it can't parse", func(t *testing.T) {
@@ -268,20 +362,59 @@ func TestReadSummary(t *testing.T) {
 		path := writeAccessLog(t, `not json`, `{"host":"evil.com","decision":"deny"}`)
 
 		// Act
-		summary := ReadSummary(path)
+		summary, err := ReadSummary(path)
 
 		// Assert
+		require.NoError(t, err)
 		assert.Equal(t, 1, summary.Denied.Count)
 		assert.Equal(t, 1, summary.Attempts)
 	})
 
-	t.Run("missing log yields nothing", func(t *testing.T) {
+	t.Run("a missing log is an error", func(t *testing.T) {
 		// Act
-		summary := ReadSummary(filepath.Join(t.TempDir(), "absent.jsonl"))
+		_, err := ReadSummary(filepath.Join(t.TempDir(), "absent.jsonl"))
 
 		// Assert
-		assert.Equal(t, Summary{}, summary)
+		assert.ErrorIs(t, err, fs.ErrNotExist)
 	})
+
+	t.Run("a failed read returns what came before it", func(t *testing.T) {
+		// Arrange
+		tooLong := strings.Repeat("a", bufio.MaxScanTokenSize)
+		path := writeAccessLog(t, `{"host":"evil.example.test","decision":"deny"}`, tooLong)
+
+		// Act
+		summary, err := ReadSummary(path)
+
+		// Assert
+		require.ErrorIs(t, err, bufio.ErrTooLong)
+		assert.Equal(t, 1, summary.Denied.Count)
+	})
+
+	for _, tc := range []struct {
+		name string
+		last string
+		want bool
+	}{
+		{
+			name: "an unenforced entry means monitor mode",
+			last: `{"decision":"allow","enforced":false}`,
+			want: true,
+		},
+		{name: "only enforced entries mean enforce mode", last: `{"decision":"allow","enforced":true}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			path := writeAccessLog(t, `{"decision":"deny","enforced":true}`, tc.last)
+
+			// Act
+			summary, err := ReadSummary(path)
+
+			// Assert
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, summary.Monitor)
+		})
+	}
 }
 
 func TestReadSummary_longValues(t *testing.T) {
@@ -313,10 +446,11 @@ func TestReadSummary_longValues(t *testing.T) {
 			}
 
 			// Act
-			summary := ReadSummary(path)
+			summary, err := ReadSummary(path)
 
 			// Assert
-			assert.Equal(t, []string{"first.example", tc.want, "evil.example"}, summary.Denied.Hosts)
+			require.NoError(t, err)
+			assert.Equal(t, []string{"first.example", tc.want, "evil.example"}, summary.Denied.Names())
 			assert.Equal(t, 3, summary.Denied.Count)
 		})
 	}
@@ -334,10 +468,11 @@ func TestReadSummary_longValues(t *testing.T) {
 		}
 
 		// Act
-		summary := ReadSummary(path)
+		summary, err := ReadSummary(path)
 
 		// Assert
-		assert.Equal(t, []string{"first.example", "evil.example"}, summary.Denied.Hosts)
-		assert.Equal(t, []string{"path.example" + longPath[:maxLoggedPath] + "..."}, summary.Paths.Hosts)
+		require.NoError(t, err)
+		assert.Equal(t, []string{"first.example", "evil.example"}, summary.Denied.Names())
+		assert.Equal(t, []string{"path.example" + longPath[:maxLoggedPath] + "..."}, summary.Paths.Names())
 	})
 }
